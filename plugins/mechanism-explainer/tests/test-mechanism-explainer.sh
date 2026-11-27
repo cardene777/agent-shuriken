@@ -359,6 +359,137 @@ PY
   done
 }
 
+# The plan follows the structure of explaining: musubi.json names explaining/structure, and SKILL.md tells
+# the agent to read references/structure.md of explaining before it plans the questions (#569).
+follows_explaining() {
+  local musubi="$SKILL/musubi.json" plan guide
+  [ -f "$musubi" ] || { why="musubi.json is missing"; return 1; }
+  jq -e '.follows["explaining/structure"].version | type == "string"' "$musubi" >/dev/null 2>&1 \
+    || { why="musubi.json does not follow explaining/structure"; return 1; }
+  grep -q -F 'open the `explaining` skill by name and read the file it names for `structure`' "$DOC" \
+    || { why="SKILL.md does not tell the agent to read the structure of explaining"; return 1; }
+  plan="$(grep -n -m1 -F 'read the file it names for `structure`' "$DOC" | cut -d: -f1)"
+  guide="$(first_line 'layout: guide')"
+  [ -n "$plan" ] && [ -n "$guide" ] && [ "$plan" -lt "$guide" ] \
+    || { why="SKILL.md reads the structure of explaining after it writes the page (line $plan, page line $guide)"; return 1; }
+}
+
+TEMPLATES="$SKILL/references/templates.json"
+STRUCTURES="$ROOT/plugins/diagram-styles/skills/article-diagram-styles/data/built-in-structures.json"
+TYPES="mechanism exchange decision comparison state structure record procedure terms"
+# The kinds dragon 0.89.0 draws, from the table of kinds in its skill and its catalog.
+DRAGON_KINDS="sequence architecture state git time tree lineup try checkout pipe chart flow cycle mind er matrix venn sankey judge cards"
+
+# Prints why the templates file at $1 is wrong, or nothing. $2 is the check: types, structures, or kinds.
+template_problem() {
+  python3 - "$1" "$2" "$STRUCTURES" "$TYPES" "$DRAGON_KINDS" <<'PY5'
+import json, sys
+path, what, structures_path, types, kinds = sys.argv[1:6]
+try:
+    data = json.load(open(path, encoding="utf-8"))
+except (OSError, ValueError) as error:
+    print(f"templates.json cannot be read: {error}"); sys.exit(0)
+templates = data.get("templates", [])
+ids = [t.get("id") for t in templates]
+if what == "types":
+    if ids != types.split():
+        print(f"templates.json lists {ids}, not the nine types in order"); sys.exit(0)
+    for t in templates:
+        heads = t.get("headings", [])
+        if not isinstance(heads, list) or len(heads) < (1 if t["id"] == "terms" else 2):
+            print(f"the template {t['id']} names too few #### headings"); sys.exit(0)
+        if not str(t.get("question", "")).strip() or not str(t.get("tables", "")).strip():
+            print(f"the template {t['id']} lacks its question or its tables or code"); sys.exit(0)
+        if "figure" not in t:
+            print(f"the template {t['id']} does not say which figure it holds"); sys.exit(0)
+    sys.exit(0)
+known = set(json.load(open(structures_path, encoding="utf-8")).get("structures", {}))
+figures = [(t["id"], t["figure"]) for t in templates if t.get("figure")]
+if what == "structures":
+    for tid, figure in figures:
+        if figure.get("structure") not in known:
+            print(f"the template {tid} names the structure {figure.get('structure')}, which article-diagram-styles does not provide"); sys.exit(0)
+    sys.exit(0)
+gaps = {g.get("structure"): g for g in data.get("gaps", [])}
+kinds = set(kinds.split())
+for tid, figure in figures:
+    kind, structure = figure.get("kind"), figure.get("structure")
+    if kind in kinds:
+        continue
+    gap = gaps.get(structure)
+    if kind is None and gap and gap.get("closest") in kinds and str(gap.get("why", "")).strip():
+        continue
+    print(f"the template {tid} draws {structure} in {kind}, which is neither a dragon kind nor a listed gap"); sys.exit(0)
+PY5
+}
+
+# The skill holds one page template for each of the nine question types, each with its #### headings in
+# order, its figure, and its tables or code, and SKILL.md tells the agent to lay out each question from it (#569).
+holds_templates() {
+  local out
+  [ -f "$TEMPLATES" ] || { why="references/templates.json is missing"; return 1; }
+  grep -q -F 'references/templates.json' "$DOC" || { why="SKILL.md does not name references/templates.json"; return 1; }
+  out="$(template_problem "$TEMPLATES" types)"
+  [ -z "$out" ] || { why="$out"; return 1; }
+}
+
+# Every figure structure a template names is one article-diagram-styles provides, musubi.json follows
+# article-diagram-styles/structures, and a template with a structure it does not provide is refused (#569).
+picks_structures() {
+  local out bad="$T/bad-templates.json"
+  [ -f "$TEMPLATES" ] || { why="references/templates.json is missing"; return 1; }
+  jq -e '.follows["article-diagram-styles/structures"].version | type == "string"' "$SKILL/musubi.json" >/dev/null 2>&1 \
+    || { why="musubi.json does not follow article-diagram-styles/structures"; return 1; }
+  jq -e '.provides.structures.file == "references/structures.md"' \
+    "$ROOT/plugins/diagram-styles/skills/article-diagram-styles/musubi.json" >/dev/null 2>&1 \
+    || { why="article-diagram-styles does not provide its structures as the content structures"; return 1; }
+  out="$(template_problem "$TEMPLATES" structures)"
+  [ -z "$out" ] || { why="$out"; return 1; }
+  jq '(.templates[] | select(.figure != null) | .figure.structure) |= "no-such-structure"' "$TEMPLATES" > "$bad"
+  out="$(template_problem "$bad" structures)"
+  [ -n "$out" ] || { why="a template with a structure article-diagram-styles does not provide is not refused"; return 1; }
+}
+
+# Every structure the templates use is drawn in a dragon kind, or is named in the gap list with the closest
+# kind and why dragon cannot draw it yet, so the later dragon issue reads one list (#569).
+maps_kinds() {
+  local out
+  [ -f "$TEMPLATES" ] || { why="references/templates.json is missing"; return 1; }
+  out="$(template_problem "$TEMPLATES" kinds)"
+  [ -z "$out" ] || { why="$out"; return 1; }
+}
+
+# Each question uses the examples it needs, instead of one example for the whole explainer (#569).
+many_examples() {
+  grep -q -F 'each question uses the examples it needs' "$DOC" \
+    || { why="SKILL.md does not let each question use the examples it needs"; return 1; }
+  if grep -q -i -E 'one (running )?example (for|through) the whole' "$DOC"; then
+    why="SKILL.md still limits the explainer to one example"; return 1
+  fi
+}
+
+# Every template has an example page on a public subject that the pinned dragon checks and exports without an
+# error. Skipped when the pinned dragon is not on the machine, so nothing is fetched (#569).
+examples_pass() {
+  local version id md out
+  version="$(grep -o -E '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' "$DOC" | head -1)"
+  for id in $TYPES; do
+    md="$SKILL/examples/$id.md"
+    [ -f "$md" ] || { why="examples/$id.md is missing"; return 1; }
+  done
+  mkdir -p "$T/examples"
+  if ! (cd "$T/examples" && npm exec --offline --yes --package="$version" -- dragon --version >/dev/null 2>&1); then
+    why="dragon ${version#@cardenelabs/dragon@} is not on this machine"; return 77
+  fi
+  for id in $TYPES; do
+    cp "$SKILL/examples/$id.md" "$T/examples/$id.md"
+    out="$(cd "$T/examples" && npm exec --offline --yes --package="$version" -- dragon check "$id.md" 2>&1)" \
+      || { why="dragon check examples/$id.md: $(printf '%s' "$out" | head -2 | tr '\n' ' ')"; return 1; }
+    (cd "$T/examples" && npm exec --offline --yes --package="$version" -- dragon export "$id.md" >/dev/null 2>&1) \
+      && [ -s "$T/examples/$id.html" ] || { why="dragon export examples/$id.md wrote no page"; return 1; }
+  done
+}
+
 # The repository's manifest check, relayed from scripts/check.sh.
 repo_manifests() {
   local out
@@ -390,6 +521,12 @@ check "the skill describes question pages and the docs menu" describes_question_
 check "the skill asks for one figure and headings per question" asks_one_figure
 check "mechanism-explainer follows rules of japanese-writing for Japanese pages" follows_japanese_rules
 check "plugin manifests agree" repo_manifests
+check "the skill follows the structure of explaining" follows_explaining
+check "the skill holds a page template for each of the nine question types" holds_templates
+check "the templates pick figure structures that article-diagram-styles provides" picks_structures
+check "every structure of the templates maps to a dragon kind or the gap list" maps_kinds
+check "the skill lets each question use the examples it needs" many_examples
+check "every template example passes dragon check and export" examples_pass
 
 printf 'mechanism-explainer: ran %d checks, %d failed, %d skipped\n' "$((PASS + FAIL + SKIP))" "$FAIL" "$SKIP"
 [ "$FAIL" -eq 0 ]
