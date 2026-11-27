@@ -498,6 +498,15 @@ repo_manifests() {
     || { why="$(printf '%s\n' "$out" | grep -A3 'plugin manifests agree' | head -4 | tr '\n' ' ')"; return 1; }
 }
 
+# The musubi declarations check of scripts/check.sh, relayed so this test names it: the follows of explaining
+# and article-diagram-styles must match the contents those skills provide (#569).
+repo_musubi() {
+  local out
+  out="$(cd "$ROOT" && bash scripts/check.sh 2>&1)"
+  printf '%s\n' "$out" | grep -q -x 'ok    musubi declarations match the contents they follow' \
+    || { why="$(printf '%s\n' "$out" | grep -A3 'musubi declarations' | head -4 | tr '\n' ' ')"; return 1; }
+}
+
 check "the marketplace lists the plugin with its pages" marketplace_and_pages
 check "AGENTS.md names the plugin's dragon use" agents_dragon
 check "the skill plans questions and figures first" plans_first
@@ -521,6 +530,7 @@ check "the skill describes question pages and the docs menu" describes_question_
 check "the skill asks for one figure and headings per question" asks_one_figure
 check "mechanism-explainer follows rules of japanese-writing for Japanese pages" follows_japanese_rules
 check "plugin manifests agree" repo_manifests
+check "musubi declarations match the contents they follow" repo_musubi
 check "the skill follows the structure of explaining" follows_explaining
 check "the skill holds a page template for each of the nine question types" holds_templates
 check "the templates pick figure structures that article-diagram-styles provides" picks_structures
