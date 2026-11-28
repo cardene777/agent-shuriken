@@ -12,10 +12,6 @@
     "style-catalog": {
       "version": "1.2.0",
       "file": "references/style-catalog.md"
-    },
-    "structures": {
-      "version": "1.0.0",
-      "file": "references/structures.md"
     }
   }
 }
