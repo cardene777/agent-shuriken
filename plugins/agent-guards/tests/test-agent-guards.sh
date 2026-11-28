@@ -17,7 +17,7 @@ WORK="$T/work"
 mkdir -p "$HOME" "$WORK"
 unset XDG_CONFIG_HOME XDG_DATA_HOME AGENT_GUARDS_SECRET_READ AGENT_GUARDS_SECRET_WRITE AGENT_GUARDS_ONEPASSWORD \
   AGENT_GUARDS_OUTBOUND AGENT_GUARDS_GIT AGENT_GUARDS_DELETE AGENT_GUARDS_RECORD AGENT_GUARDS_HARD_LINKS \
-  AGENT_GUARDS_STARTUP_KEYS AGENT_GUARDS_SYSTEM AGENT_GUARDS_CHAIN AGENT_GUARDS_OTHER_REPOS GH_REPO
+  AGENT_GUARDS_STARTUP_KEYS AGENT_GUARDS_SYSTEM AGENT_GUARDS_CHAIN AGENT_GUARDS_OTHER_REPOS AGENT_GUARDS_DEFAULT_BRANCH GH_REPO
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset AGENT_GUARDS_PROCESSES
 
@@ -1166,6 +1166,221 @@ runner_changelog_below_unreleased() {
   why=""
 }
 
+# ---------------------------------------------------------------------------------------------
+# Default branch: edits and add, commit, push, merge, and rebase on the default branch once
+# AGENT_GUARDS_DEFAULT_BRANCH=on, and the two deletes of the git check. The repositories live in the
+# throwaway folder and push only to a bare repository next to them.
+
+DBW="$T/defaults"
+mkdir -p "$DBW"
+git init -q --bare "$DBW/origin.git"
+git -C "$DBW/origin.git" symbolic-ref HEAD refs/heads/main
+new_repo() {
+  git init -q "$1"
+  git -C "$1" symbolic-ref HEAD refs/heads/main
+  git -C "$1" config user.email test
+  git -C "$1" config user.name test
+}
+commit_file() { printf '%s\n' "$3" >"$1/$2"; git -C "$1" add "$2"; git -C "$1" commit -qm "$2"; }
+new_repo "$DBW/repo"
+printf 'scratch/\n*.log\n' >"$DBW/repo/.gitignore"
+git -C "$DBW/repo" add .gitignore
+commit_file "$DBW/repo" a.txt a
+git -C "$DBW/repo" remote add origin "$DBW/origin.git"
+git -C "$DBW/repo" push -q origin main
+git -C "$DBW/repo" remote set-head origin main
+git -C "$DBW/repo" tag v1.0.0
+git -C "$DBW/repo" worktree add -q -b feat/x "$DBW/feat"
+git -C "$DBW/repo" worktree add -q --detach "$DBW/detached"
+# Branches for the force delete check: one whose commit is nowhere else, one that main holds, and one
+# whose commit is on the remote.
+git -C "$DBW/repo" branch lone
+git -C "$DBW/repo" worktree add -q "$DBW/lone" lone
+commit_file "$DBW/lone" b.txt b
+git -C "$DBW/repo" worktree remove "$DBW/lone"
+git -C "$DBW/repo" branch merged
+git -C "$DBW/repo" branch pushed
+git -C "$DBW/repo" worktree add -q "$DBW/pushed" pushed
+commit_file "$DBW/pushed" c.txt c
+git -C "$DBW/pushed" push -q origin pushed
+git -C "$DBW/repo" worktree remove "$DBW/pushed"
+# A clone whose own checkout is on another branch and whose linked worktree holds main.
+git clone -q "$DBW/origin.git" "$DBW/side"
+git -C "$DBW/side" switch -q -c side
+git -C "$DBW/side" worktree add -q "$DBW/side-main" main
+# A repository with no commit yet, a notes repository to list, and a submodule on another branch.
+git init -q "$DBW/new"
+git -C "$DBW/new" symbolic-ref HEAD refs/heads/main
+new_repo "$DBW/notes"
+commit_file "$DBW/notes" n.txt n
+new_repo "$DBW/lib"
+commit_file "$DBW/lib" l.txt l
+git -C "$DBW/repo" -c protocol.file.allow=always submodule --quiet add "$DBW/lib" sub
+git -C "$DBW/repo" commit -qm sub
+git -C "$DBW/repo/sub" switch -q -c feat
+
+# with_default_branch <function>: runs the function with AGENT_GUARDS_DEFAULT_BRANCH=on.
+with_default_branch() {
+  local r
+  export AGENT_GUARDS_DEFAULT_BRANCH=on
+  "$1"
+  r=$?
+  unset AGENT_GUARDS_DEFAULT_BRANCH
+  return "$r"
+}
+
+edits_on_default_refused() {
+  local t e r
+  for t in Write Edit MultiEdit NotebookEdit; do
+    refuses secret-write "$(event_file "$t" "$DBW/repo/a.txt")" "$t of a tracked file on main" || return 1
+  done
+  refuses secret-write "$(event_file Write "$DBW/repo/new.txt")" 'Write of a new file on main' || return 1
+  refuses secret-write "$(event_file Write "$DBW/side-main/a.txt")" 'Write in a linked worktree on main' || return 1
+  e="$(event_patch "$(patch_of "*** Update File: $DBW/repo/a.txt")")"
+  refuses secret-write "$e" 'a Codex patch of a file on main' || return 1
+  r="$(reason secret-write "$(event_file Write "$DBW/repo/a.txt")")"
+  case "$r" in *"git switch -c"*) ;; *) why="the refusal does not say to switch to a new branch: $r"; return 1 ;; esac
+}
+default_branch_edits_refused() { with_default_branch edits_on_default_refused; }
+
+edits_elsewhere_pass() {
+  local p
+  for p in "$DBW/feat/a.txt" "$DBW/repo/scratch/notes.txt" "$DBW/repo/build.log" "$WORK/plain.txt" \
+    "$DBW/new/a.txt" "$DBW/repo/sub/l.txt"; do
+    passes secret-write "$(event_file Write "$p")" "Write $p" || return 1
+  done
+  passes secret-write "$(event_patch "$(patch_of "*** Update File: $DBW/feat/a.txt")")" 'a Codex patch on feat/x'
+}
+default_branch_edits_elsewhere_pass() { with_default_branch edits_elsewhere_pass; }
+
+commands_on_default_refused() {
+  local c
+  for c in 'git add a.txt' 'git commit -m x' 'git push' 'git push origin main' 'git merge feat/x' 'git rebase feat/x'; do
+    refuses git "$(event_bash "$c" "$DBW/repo")" "$c on main" || return 1
+  done
+  refuses git "$(event_bash "git -C $DBW/repo commit -m x")" 'git -C <repo> commit' || return 1
+  refuses git "$(event_bash "cd $DBW/repo && git commit -m x")" 'cd <repo> && git commit' || return 1
+  refuses git "$(event_bash 'git commit -m x' "$DBW/side-main")" 'git commit in a linked worktree on main' || return 1
+  refuses git "$(event_bash 'git commit -m x' "$DBW/detached")" 'git commit in detached HEAD'
+}
+default_branch_commands_refused() { with_default_branch commands_on_default_refused; }
+
+commands_elsewhere_pass() {
+  local c
+  for c in 'git add a.txt' 'git commit -m x' 'git push origin feat/x' 'git merge main' 'git rebase main'; do
+    passes git "$(event_bash "$c" "$DBW/feat")" "$c on feat/x" || return 1
+  done
+  for c in 'git push origin v1.0.0' 'git push --tags' 'git push origin refs/tags/v1.0.0' 'git push origin tag v1.0.0' 'git status'; do
+    passes git "$(event_bash "$c" "$DBW/repo")" "$c on main" || return 1
+  done
+  passes git "$(event_bash "cd $DBW/feat && git commit -m x" "$DBW/repo")" 'cd <feat> && git commit from main'
+}
+default_branch_commands_elsewhere_pass() { with_default_branch commands_elsewhere_pass; }
+
+unreadable_repository_refused() {
+  local c r
+  for c in 'git -C "$DIR" commit -m x' 'cd "$DIR" && git commit -m x'; do
+    refuses git "$(event_bash "$c" "$DBW/feat")" "$c" || return 1
+    r="$(reason git "$(event_bash "$c" "$DBW/feat")")"
+    case "$r" in *"path"*) ;; *) why="the refusal of '$c' does not say to write the path: $r"; return 1 ;; esac
+  done
+}
+default_branch_unreadable_refused() { with_default_branch unreadable_repository_refused; }
+
+listed_repos_pass() {
+  mkdir -p "$HOME/.config/agent-guards"
+  printf '%s\n' '# repositories worked in on main' "$DBW/notes" >"$HOME/.config/agent-guards/default-branch-repos"
+  local c result=0
+  passes secret-write "$(event_file Write "$DBW/notes/n.txt")" 'Write in a listed repository' || result=1
+  for c in 'git add n.txt' 'git commit -m x' 'git push origin main' 'git merge other' 'git rebase other'; do
+    [ "$result" -eq 0 ] && { passes git "$(event_bash "$c" "$DBW/notes")" "$c in a listed repository" || result=1; }
+  done
+  rm -f "$HOME/.config/agent-guards/default-branch-repos"
+  return "$result"
+}
+default_branch_listed_pass() { with_default_branch listed_repos_pass; }
+
+default_branch_off_by_default() {
+  local c
+  passes secret-write "$(event_file Write "$DBW/repo/a.txt")" 'Write on main without the variable' || return 1
+  for c in 'git add a.txt' 'git commit -m x' 'git push origin main' 'git merge feat/x' 'git rebase feat/x'; do
+    passes git "$(event_bash "$c" "$DBW/repo")" "$c on main without the variable" || return 1
+  done
+}
+
+push_delete_default_refused() {
+  local c r
+  for c in 'git push origin --delete main' 'git push origin -d main' 'git push origin :main' 'git push origin :refs/heads/main'; do
+    refuses git "$(event_bash "$c" "$DBW/feat")" "$c" || return 1
+    r="$(reason git "$(event_bash "$c" "$DBW/feat")")"
+    case "$r" in *"! $c"*) ;; *) why="the refusal of '$c' does not show '! $c'"; return 1 ;; esac
+  done
+}
+
+push_delete_other_pass() {
+  local c
+  for c in 'git push origin --delete feat/old' 'git push origin :feat/old' 'git push origin -d pushed'; do
+    passes git "$(event_bash "$c" "$DBW/feat")" "$c" || return 1
+  done
+}
+
+force_delete_lone_refused() {
+  local c
+  for c in 'git branch -D lone' 'git branch --delete --force lone' 'git branch -df lone' 'git branch -d -f lone'; do
+    refuses git "$(event_bash "$c" "$DBW/repo")" "$c" || return 1
+  done
+}
+
+force_delete_kept_pass() {
+  local c
+  for c in 'git branch -D merged' 'git branch -D pushed' 'git branch -d lone' 'git branch -D missing'; do
+    passes git "$(event_bash "$c" "$DBW/repo")" "$c" || return 1
+  done
+}
+
+default_branch_variables() {
+  local commit edit force del result=0
+  commit="$(event_bash 'git commit -m x' "$DBW/repo")"
+  edit="$(event_file Write "$DBW/repo/a.txt")"
+  force="$(event_bash 'git branch -D lone' "$DBW/repo")"
+  del="$(event_bash 'git push origin --delete main' "$DBW/feat")"
+  # Off by default: the deletes are refused and the default branch checks wait.
+  refuses git "$force" 'git branch -D lone' || result=1
+  [ "$result" -eq 0 ] && { refuses git "$del" 'push --delete main' || result=1; }
+  [ "$result" -eq 0 ] && { passes git "$commit" 'commit on main without the variable' || result=1; }
+  export AGENT_GUARDS_DEFAULT_BRANCH=on
+  # AGENT_GUARDS_GIT=off turns off the deletes and the rest of the git check, not the default branch checks.
+  export AGENT_GUARDS_GIT=off
+  [ "$result" -eq 0 ] && { passes git "$force" 'git branch -D lone with AGENT_GUARDS_GIT=off' || result=1; }
+  [ "$result" -eq 0 ] && { passes git "$del" 'push --delete main with AGENT_GUARDS_GIT=off' || result=1; }
+  [ "$result" -eq 0 ] && { passes git "$(event_bash 'git push --force' "$DBW/feat")" 'force push with AGENT_GUARDS_GIT=off' || result=1; }
+  [ "$result" -eq 0 ] && { refuses git "$commit" 'commit on main with AGENT_GUARDS_GIT=off' || result=1; }
+  unset AGENT_GUARDS_GIT
+  # The other checks of the secret write hook turned off leave the edit check on.
+  export AGENT_GUARDS_SECRET_WRITE=off AGENT_GUARDS_HARD_LINKS=off AGENT_GUARDS_STARTUP_KEYS=off
+  [ "$result" -eq 0 ] && { refuses secret-write "$edit" 'Write on main with the other secret write checks off' || result=1; }
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_file Write "$WORK/.env")" 'Write .env with AGENT_GUARDS_SECRET_WRITE=off' || result=1; }
+  unset AGENT_GUARDS_SECRET_WRITE AGENT_GUARDS_HARD_LINKS AGENT_GUARDS_STARTUP_KEYS AGENT_GUARDS_DEFAULT_BRANCH
+  return "$result"
+}
+
+docs_name_default_branch() {
+  local f w
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in AGENT_GUARDS_DEFAULT_BRANCH=on default-branch-repos 'git branch -D' 'git push origin --delete'; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+}
+
+changelog_names_default_branch() {
+  local entries w
+  entries="$(awk '/^## \[Unreleased\]/{f=1; next} /^## \[/{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  for w in AGENT_GUARDS_DEFAULT_BRANCH=on default-branch-repos 'git branch -D' 'git push origin --delete'; do
+    case "$entries" in *"$w"*) ;; *) why="the Unreleased section of the changelog does not name $w"; return 1 ;; esac
+  done
+}
+
 check "secret read refuses .env and key files in a shell command" secret_shell_refused
 check "secret read refuses .env and key files in the Read tool" secret_read_tool_refused
 check "secret read allows .env.example and ordinary files" secret_ordinary_allowed
@@ -1252,6 +1467,20 @@ check "the hooks file declares eight hook commands" hooks_file_eight
 check "the README and how-it-works name every moved check variable" docs_name_moved_variables
 check "the changelog names the moved checks" changelog_names_moved_checks
 check "the runner changelog check reads below a newer Unreleased entry" runner_changelog_below_unreleased
+check "default branch refuses edits of files git does not ignore" default_branch_edits_refused
+check "default branch passes edits on other branches, ignored files, and outside repositories" default_branch_edits_elsewhere_pass
+check "default branch refuses add, commit, push, merge, and rebase on the default branch" default_branch_commands_refused
+check "default branch passes commands on other branches and tag pushes" default_branch_commands_elsewhere_pass
+check "default branch refuses a repository path it cannot read" default_branch_unreadable_refused
+check "default branch passes repositories listed in default-branch-repos" default_branch_listed_pass
+check "default branch checks wait until turned on" default_branch_off_by_default
+check "git refuses a push that deletes the remote default branch" push_delete_default_refused
+check "git passes a push that deletes another remote branch" push_delete_other_pass
+check "git refuses force deleting a branch whose commits are nowhere else" force_delete_lone_refused
+check "git passes force deleting a merged or pushed branch" force_delete_kept_pass
+check "the default branch and delete checks follow their variables" default_branch_variables
+check "the docs name the default branch checks and default-branch-repos" docs_name_default_branch
+check "the changelog names the default branch checks" changelog_names_default_branch
 
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
 printf 'checks: %d\n' "$((PASS + FAIL))"
