@@ -230,13 +230,13 @@ PY2
 }
 
 # The skill keeps an explainer with one topic on one page, and splits one with two or more topics into an
-# overview page and one page per topic with no tabs at the top (#560). No page still says topic tabs, the
+# overview page and one page per topic (#560). No page still says topic tabs, the
 # shape of #547, or one page per question, the shape of #533. The Japanese phrases are written as escapes:
 # "the overview tab", "a tab per topic", and "the topic tab".
 splits_topics() {
   [ -f "$DOC" ] || { why="SKILL.md is missing"; return 1; }
   local phrase f
-  for phrase in 'one topic is one page' 'two or more topics' 'an overview page' 'one page per topic' 'no tabs at the top'; do
+  for phrase in 'one topic is one page' 'two or more topics' 'an overview page' 'one page per topic'; do
     grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md does not say '$phrase'"; return 1; }
   done
   for f in "${PAGES[@]}"; do
@@ -287,25 +287,50 @@ links_overview() {
   grep -q -F -- 'Every box of the overview figure' "$DOC" || { why="SKILL.md does not link every box of the overview figure"; return 1; }
 }
 
-# Every dragon the skill and its pages run is 0.89.0 or later, the first version that drops the tabs at the
-# top and lists the topics, the questions, and the headings of the open page in a side menu that opens and
-# closes with arrows (#560).
-pins_docs_menu_dragon() {
-  local f v
+# Every dragon the skill and its pages run is 0.91.0 or later, the first version that puts a tab for the
+# overview and each topic in the header and lists only the questions of the open topic and the headings of the
+# open page in the menu, with no numbers and no arrows. SKILL.md exports through one exact version (#569).
+pins_chapter_tabs_dragon() {
+  local f v versions
   for f in "$DOC" "$PLUGIN/README.md" "$PLUGIN/README.ja.md" "$PLUGIN/docs/how-it-works.md" "$PLUGIN/docs/how-it-works.ja.md"; do
     for v in $(grep -o -E 'dragon@?[ ]?[0-9]+\.[0-9]+\.[0-9]+' "$f" | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | sort -u); do
-      python3 -c 'import sys; a = tuple(map(int, sys.argv[1].split("."))); sys.exit(0 if a >= (0, 89, 0) else 1)' "$v" \
-        || { why="${f#"$ROOT"/} runs dragon $v, older than 0.89.0"; return 1; }
+      python3 -c 'import sys; a = tuple(map(int, sys.argv[1].split("."))); sys.exit(0 if a >= (0, 91, 0) else 1)' "$v" \
+        || { why="${f#"$ROOT"/} runs dragon $v, older than 0.91.0"; return 1; }
     done
   done
+  versions="$(grep -o -E '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' "$DOC" | sort -u | wc -l | tr -d ' ')"
+  [ "$versions" = "1" ] || { why="SKILL.md runs $versions versions of dragon, not one"; return 1; }
 }
 
-# SKILL.md tells the agent that each question is its own page, that the side menu has no numbers,
-# and that it lists the headings of the open page (#554, #560).
-describes_question_pages() {
-  local phrase
-  for phrase in 'each question is its own page' 'side menu without numbers' 'headings of the open page' 'opens and closes with an arrow'; do
+# SKILL.md tells the agent the page of dragon 0.91.0: each question is its own page, the header holds a tab
+# for the overview and each topic, and the menu lists the questions of the open topic and the headings of the
+# open page with no numbers and no arrows. No page still says that there are no tabs at the top, that the
+# menu lists every topic, that its levels open and close with an arrow, or that questions are numbered (#569).
+# The Japanese phrases are written as escapes: "open and close with an arrow", "a tab at the top of the
+# page", "every topic in the side menu", and "numbered per topic".
+describes_chapter_tabs() {
+  local phrase f hit
+  for phrase in 'each question is its own page' 'a tab for the overview and each topic' 'questions of the open topic' 'headings of the open page' 'no numbers and no arrows'; do
     grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md does not say '$phrase'"; return 1; }
+  done
+  for f in "${PAGES[@]}"; do
+    hit="$(python3 - "$f" <<'PY6'
+import re, sys
+pattern = re.compile(
+    r"open(s|ing)? and clos(e|es|ing) (with an arrow|its arrows)|tabs at the top|menu lists (every topic|the topics)"
+    r"|lists every topic|numbered per topic"
+    "|矢印で開け閉め|頁の上(に|の)タブ"
+    "|目次に全ての話題|話題ごとに番号",
+    re.IGNORECASE,
+)
+for number, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
+    found = pattern.search(line)
+    if found:
+        print(f"{number} '{found.group(0)}'")
+        break
+PY6
+)"
+    [ -z "$hit" ] || { why="${f#"$ROOT"/}:$hit still describes the menu of dragon 0.89.0"; return 1; }
   done
 }
 
@@ -377,7 +402,7 @@ follows_explaining() {
 TEMPLATES="$SKILL/references/templates.json"
 STRUCTURES="$ROOT/plugins/diagram-styles/skills/article-diagram-styles/data/built-in-structures.json"
 TYPES="mechanism exchange decision comparison state structure record procedure terms"
-# The kinds dragon 0.89.0 draws, from the table of kinds in its skill and its catalog.
+# The kinds dragon 0.91.0 draws, from the table of kinds in its skill and its catalog.
 DRAGON_KINDS="sequence architecture state git time tree lineup try checkout pipe chart flow cycle mind er matrix venn sankey judge cards"
 
 # Prints why the templates file at $1 is wrong, or nothing. $2 is the check: types, structures, or kinds.
@@ -692,13 +717,13 @@ check "the skill names each question for the side menu" menu_names
 check "the skill explains every figure before and after it" figure_explained
 check "the test page has an overview and menu names" test_page_overview
 check "no page calls the explainer one page" no_one_page
-check "the skill splits two or more topics into pages without tabs" splits_topics
+check "the skill splits two or more topics into pages" splits_topics
 check "the skill splits at six questions or more than one kind" splits_by_count
 check "the skill sorts the topics by kind" sorts_kinds
 check "the skill puts a question after the topic it needs" orders_needed
 check "the skill links overview boxes to their topics" links_overview
-check "the skill pins a dragon with the docs menu" pins_docs_menu_dragon
-check "the skill describes question pages and the docs menu" describes_question_pages
+check "the skill pins a dragon with chapter tabs" pins_chapter_tabs_dragon
+check "the skill describes question pages and chapter tabs" describes_chapter_tabs
 check "the skill asks for one figure and headings per question" asks_one_figure
 check "mechanism-explainer follows rules of japanese-writing for Japanese pages" follows_japanese_rules
 check "the skill plans the outline and shows it before writing" outline_first
