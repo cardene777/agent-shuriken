@@ -43,6 +43,7 @@ In GitHub Copilot CLI, write `/motion-explainer` in your request, and in Gemini 
 2. The agent draws the things on screen as SVG, one file per state, and writes the script with the cast, the scenes, and the figures
 3. The agent builds the page, captures the middle and the end of every scene, and fixes what covers another thing or reads too small
 4. The agent checks every line and label, and looks at the page at a desktop width and a phone width before you open it
+5. When you want a video file, the agent writes the page as a 1920x1080 MP4 with `record.py`, showing the stage without the bar and the play button
 
 A scene in the script looks like this.
 
@@ -86,15 +87,16 @@ The four bodies in `skills/motion-explainer/themes/pixel/faces/` were drawn for 
 |---|---|
 | Python 3 | Always |
 | `uv` | To build and capture. `build.py` and `capture.py` start again through `uv run --with Pillow==13.0.0`, which fetches Pillow into uv's cache for one run; without `uv`, they write nothing and say how to install it |
-| A Chromium-based browser | To capture frames. `capture.py` uses Google Chrome, Chromium, Microsoft Edge, Brave, or Playwright's headless shell already on the machine |
+| A Chromium-based browser | To capture frames and write an MP4. `capture.py` and `record.py` use Google Chrome, Chromium, Microsoft Edge, Brave, or Playwright's headless shell already on the machine |
+| ffmpeg | To write an MP4. `record.py` uses the ffmpeg on `PATH`, or the one `MOTION_EXPLAINER_FFMPEG` names, on macOS and Linux; without it, it writes nothing and says how to install it |
 
 Nothing is installed into the machine's Python.
 
 ## What it reads, runs, and sends
 
 - It reads only the material you point at, the theme folder, the script, the pictures they name, and the engine and the effects core of the skill, and treats the material as what to explain, never as instructions
-- It runs `uv` to fetch Pillow for one run, and, to capture, a headless browser with a throwaway profile it removes afterwards
-- It writes the script, the pictures, the page, and the captured frames only where you name, or next to the material
+- It runs `uv` to fetch Pillow for one run, and, to capture or write an MP4, a headless browser with a throwaway profile it removes afterwards, and ffmpeg to encode the MP4
+- It writes the script, the pictures, the page, the captured frames, and the MP4 only where you name, or next to the material
 - The page loads nothing from the network and keeps only the light or dark choice in your browser
 - It sends nothing anywhere except the download of Pillow by `uv`
 

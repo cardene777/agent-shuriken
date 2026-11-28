@@ -15,6 +15,7 @@ The page loads nothing from the network, reads in light and dark, works on a pho
 All commands are in `scripts/` next to this `SKILL.md`; when you run one, put `S=<folder that contains this SKILL.md>/scripts` at the start of the same shell command.
 Building and capturing need `uv`, which runs them with Pillow 13.0.0 for one run without installing it; without `uv` they say how to install it and exit 3.
 Capturing also needs a Chromium-based browser, such as Google Chrome, and installs nothing.
+Writing an MP4 needs the same browser and ffmpeg.
 Where it says to ask the user, use AskUserQuestion in Claude Code.
 In agents without a question tool, ask in the chat with numbered options, one question per message.
 Talk to the user in the language they write in; the script takes the language of its readers (`"lang": "en"` or `"ja"`).
@@ -118,3 +119,17 @@ Fix the script, then build and capture again.
 Open the page in a browser view the agent has, at a desktop width and at a phone width of 390 pixels.
 Play it once, click each step of the bar, pause and play again, switch between light and dark, and read the line under the video at the phone width.
 Show the user the page, or give the path to open, and change it as the user asks; a new or removed thing goes back to step 1.
+
+## 7. Write the MP4
+
+When the user wants a video file to post or send, write the page as an MP4.
+
+```bash
+S=<folder>/scripts; python3 "$S/record.py" <page.html> <video.mp4>
+```
+
+`record.py` plays the page frame by frame on a virtual clock and writes a 1920x1080 MP4 at 30 frames per second that shows the stage only; the bar of steps and the pause badge stay in the page and are left out of the MP4.
+It needs ffmpeg with libx264, and without ffmpeg it says how to install it and exits 3, writing nothing.
+It prints each error the page threw as `page error: <message>` and exits 1 when there is one.
+Pictures stay sharp in the MP4 when each is drawn at about 3 times the size it shows at, as [the theme format](references/theme.md) says.
+Watch the MP4 once before giving it to the user.

@@ -146,7 +146,7 @@ class Pictures:
             for f, im in ims.items():
                 cut = im.crop(box)
                 if not self.pixelated:
-                    cut.thumbnail((int(width * 1.7), int(width * 1.7 * cut.height / cut.width) + 1), self.Image.Resampling.LANCZOS)
+                    cut.thumbnail((int(width * 3), int(width * 3 * cut.height / cut.width) + 1), self.Image.Resampling.LANCZOS)
                 key = "%s:%s" % (cid, f)
                 self.images[key] = self.uri(cut, lossless=self.pixelated)
                 faces[f] = key
@@ -187,7 +187,7 @@ def main(argv):
     own = script.get("images", {})
     own_groups = pics.groups(own, script_dir)
     for name, spec in own.items():
-        pics.add(name, spec, script_dir, "images.%s.file" % name, 1600, 82, own_groups)
+        pics.add(name, spec, script_dir, "images.%s.file" % name, 4800, 82, own_groups)
 
     built = {k: v for k, v in theme.items() if k not in ("images", "characters")}
     built.update(images=pics.images, aspect=pics.aspect, vbox=pics.vbox, anchors=pics.anchors, characters=characters)
