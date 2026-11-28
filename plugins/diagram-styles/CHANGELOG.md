@@ -5,7 +5,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-11-27
+## [0.5.0] - 2026-11-29
 
 - `article-diagram-styles` provides its sixteen figure structures as the musubi content `structures`, the file `references/structures.md`, so a skill that writes explainers can pick a figure structure from the question the reader asks and is told by `musubi check` when the structures change
 

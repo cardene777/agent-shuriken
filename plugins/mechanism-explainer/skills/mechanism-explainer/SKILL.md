@@ -1,6 +1,6 @@
 ---
 name: mechanism-explainer
-description: Writes an explainer of a system, a mechanism, or a piece of research in HTML and prints it to a PDF. It first draws the outline of the explainer as a light HTML page with a toggle per chapter, and writes nothing before the person approves it. Each question then gets a page divided by `####` headings, with one figure drawn in the dragon notation that follows the flow or the mechanism, at most two. An explainer of one kind of material with five or fewer questions is one page, and one with six or more questions or more than one kind of material is split into an overview page and one page per topic, with no tabs at the top and a side menu of topics, questions, and the headings of the open page, ordered so the mechanism comes before its background and records. Use when the user asks for an explainer, a learning guide, a document with figures, or an overview of how something works, from a topic, notes, or a Markdown file.
+description: Writes an explainer of a system, a mechanism, or a piece of research in HTML and prints it to a PDF. It first draws the outline of the explainer as a light HTML page with a toggle per chapter, and writes nothing before the person approves it. Each question then gets a page laid out from the template of its question type and divided by `####` headings, with one figure drawn in the dragon notation that follows the flow or the mechanism, at most two. An explainer of one kind of material with five or fewer questions is one page, and one with six or more questions or more than one kind of material is split into an overview page and one page per topic, with a tab for the overview and each topic in the header and a menu of the questions of the open topic and the headings of the open page, ordered so the mechanism comes before its background and records. Use when the user asks for an explainer, a learning guide, a document with figures, or an overview of how something works, from a topic, notes, or a Markdown file.
 ---
 
 # Mechanism explainer
@@ -9,7 +9,7 @@ Write an explainer that gives the reader what they came to learn, with the answe
 Before anything is written, the skill draws the outline of the explainer as one light HTML page, opens it in a browser, and changes it until the user approves it.
 Material of one kind with five or fewer questions makes one topic, and an explainer with one topic is one page.
 Six or more questions, or more than one kind of material, make two or more topics, and an explainer with two or more topics is split into an overview page and one page per topic, so the reader never scrolls through every topic at once.
-The page has no tabs at the top: like a documentation site, a side menu lists the topics, the questions of each topic, and the headings of the open page, and each level opens and closes with an arrow.
+Like a documentation site, a header holds the title and a tab for the overview and each topic, and a menu on the left lists the questions of the open topic and the headings of the open page, with no numbers and no arrows.
 Each topic page opens with a map: the part of the overview figure it explains and the one-sentence answers of its questions.
 Each page answers one question: its one-sentence answer comes first, then the page is laid out from the template of its question type: `####` headings in the template's order, one figure per question that follows the flow or the mechanism the question asks about, at most two, and tables or code where they are enough.
 The figures come first and the prose follows them, and every long explanation sits in a card that opens just below the box it belongs to.
@@ -23,10 +23,10 @@ The examples write into `explainer/<slug>/` of the folder the user works in; use
 
 ## 1. Check the setup
 
-The page is drawn by dragon 0.89.0, fetched by npm into its cache on first use.
+The page is drawn by dragon 0.91.0, fetched by npm into its cache on first use.
 
 ```bash
-npx -y @cardenelabs/dragon@0.89.0 --version
+npx -y @cardenelabs/dragon@0.91.0 --version
 ```
 
 - When `npx` is missing, stop and tell the user to install Node.js 20 or later from nodejs.org.
@@ -127,7 +127,7 @@ When the `article-diagram-styles` skill is installed, write in the `structures` 
 If the `musubi` command is available, run `musubi check` before reading, and stop if it fails.
 If the `article-diagram-styles` skill is not installed, go on without the `structures` of `article-diagram-styles`.
 
-Then read `references/templates.json` next to this `SKILL.md`, which holds one page template for each type of question.
+Then read `references/templates.json` next to this `SKILL.md`, which holds one page template for each type of question, and open `examples/<type>.md` for a page written from the template of that type.
 
 The plan follows these rules whichever way it is written.
 
@@ -135,12 +135,12 @@ The plan follows these rules whichever way it is written.
 - Unlike that structure, each question uses the examples it needs: an explainer may hold more than one example, and an example keeps the same names and values wherever it appears.
 
 - Plan one overview figure of the whole mechanism first: the parts, what goes between them, and which topic explains which part. It is the map the reader sees before any question.
-- Give each question a short menu name that keeps its key word: at most 12 characters for Japanese and 24 characters for English, so it fits on one line of the side menu.
+- Give each question a short menu name that keeps its key word: at most 12 characters for Japanese and 24 characters for English, so it fits on one line of the menu.
 - Give each question a type from `references/templates.json` by what the reader asks: mechanism, exchange, decision, comparison, state, structure, record, procedure, or terms. Lay out its page from that type's template: the `####` headings in the template's order, the figure in the template's structure and dragon kind, and the template's tables or code.
 - Plan one figure per question that follows the flow or the mechanism the question asks about, under the `####` heading it belongs to.
 - Add a second figure only when the question cannot be answered without it, so a page holds at most two figures. Two figures that show the same thing the same way are one figure too many.
 - Write what a table or code says well enough, such as a list of values, the fields of a record, or a command, as tables or code instead of figures.
-- When a question needs a figure its template does not name, pick the structure from the structures of `article-diagram-styles` by the question the reader wants answered, and draw it in the dragon kind the templates map that structure to. A structure listed under `gaps` in `references/templates.json` is drawn in its closest kind and named in the report of step 7.
+- When a question needs a figure its template does not name, pick the structure from the structures of `article-diagram-styles` by the question the reader wants answered, and draw it in the dragon kind a template draws that structure in, or else the kind whose line in dragon's cheatsheet fits it. A structure listed under `gaps` in `references/templates.json` is drawn in its closest kind and named in the report of step 8.
 
 Show the plan to the user as a table with one row per figure: its question, the question's type, its `####` heading, its structure, its kind, and what the reader sees in it, and change it until the user agrees.
 Do not write the page before the user agrees with the plan.
@@ -164,14 +164,16 @@ If the `dragon` skill is not installed, go on without the `cheatsheet` of `drago
 Without the `dragon` skill, follow the shape below and dragon's [notation guide](https://github.com/cardene777/dragon/blob/main/packages/dragon/examples/quick-start.en.md).
 
 The page starts with `layout: guide` and `note: pop` between `---` lines.
-dragon numbers the questions per topic in the page, such as `2-1`, and turns every box note into a card that opens on a click.
+dragon turns every box note into a card that opens on a click.
 With one topic, every question stacks on one page.
-With two or more topics, the page has no tabs at the top, and dragon splits it into an overview page and one page per topic.
-A side menu without numbers holds three levels: the topics (`##`), the questions of each topic (`###`), and the headings (`####`) of the open question's page.
-Each level opens and closes with an arrow, and the menu opens the topic and the question on screen.
-The overview page shows the title, the page lead, the overview figure, and the topics in order.
-A topic page opens on its map and the one-sentence answers of its questions, and each question is its own page: a question in the side menu or a row of the answers shows only that question.
-Pressing a heading in the side menu scrolls to it, and the menu marks the heading on screen.
+With two or more topics, dragon splits the page into an overview page and one page per topic.
+A header holds the title and a tab for the overview and each topic, and the open tab is bold and underlined.
+The overview page shows the title, the page lead, the overview figure, and the topics in order, with no menu.
+A topic page opens on its map and the one-sentence answers of its questions, and each question is its own page: a question in the menu or a row of the answers shows only that question.
+The menu on the left lists the questions of the open topic (`###`) and, under the open question, the headings of the open page (`####`), with no numbers and no arrows.
+The open page has a gray background and bold text in the menu.
+Pressing a heading in the menu scrolls to it, and the menu marks the heading on screen.
+At a width of 860 pixels or less, the menu folds into a menu button above the page, and choosing a page closes it.
 Each page ends with links to the previous and next pages, in the order overview, then each topic's map and its questions.
 
 Write the page lead, after the `#` title and before the first topic, in this order.
@@ -209,8 +211,8 @@ If the `japanese-writing` skill is not installed, go on without the `rules` of `
 ## 5. Check the notation and the layout
 
 ```bash
-npx -y @cardenelabs/dragon@0.89.0 check explainer/<slug>/<slug>.md
-npx -y @cardenelabs/dragon@0.89.0 check --layout explainer/<slug>/<slug>.md
+npx -y @cardenelabs/dragon@0.91.0 check explainer/<slug>/<slug>.md
+npx -y @cardenelabs/dragon@0.91.0 check --layout explainer/<slug>/<slug>.md
 ```
 
 Fix every error that `check` prints, one at a time, and run it again until it prints none.
@@ -221,8 +223,8 @@ Add `--lang ja` to both commands when the page is in Japanese, so the messages a
 ## 6. Export the page
 
 ```bash
-npx -y @cardenelabs/dragon@0.89.0 export explainer/<slug>/<slug>.md
-npx -y @cardenelabs/dragon@0.89.0 embed explainer/<slug>/<slug>.html
+npx -y @cardenelabs/dragon@0.91.0 export explainer/<slug>/<slug>.md
+npx -y @cardenelabs/dragon@0.91.0 embed explainer/<slug>/<slug>.html
 ```
 
 - `export` writes `<slug>.html` next to the Markdown. Add `--lang ja` when the page is in Japanese, so the words dragon adds to the page are Japanese.
@@ -236,7 +238,7 @@ D=<folder of this SKILL.md>; python3 "$D/scripts/to-pdf.py" explainer/<slug>/<sl
 
 It prints the page with a Chromium-based browser already on the machine, on A3 paper unless `--paper a4` or `--paper letter` is given, and writes `<slug>.offline.pdf`.
 The PDF holds what dragon's print styles draw.
-With dragon 0.89.0, that is the overview and every topic in order, also when the screen splits them into pages, without the side menu or the previous and next links, with the steps of each figure drawn two to a sheet, the check answers open, and the box cards open under each figure.
+With dragon 0.91.0, that is the overview and every topic in order, also when the screen splits them into pages, without the header, the menu, or the previous and next links, with the steps of each figure drawn two to a sheet, the check answers open, and the box cards open under each figure.
 
 | Exit code | What to do |
 |---|---|
@@ -246,7 +248,7 @@ With dragon 0.89.0, that is the overview and every topic in order, also when the
 
 ## 8. Look at it and hand it over
 
-Open `<slug>.offline.html` in a browser, at a desktop width and at a phone width, look at the overview, press the overview boxes to open their topics, and open every question and heading through the side menu, opening and closing its arrows.
+Open `<slug>.offline.html` in a browser, at a desktop width and at a phone width, look at the overview, press the overview boxes to open their topics, open every topic through its tab in the header, and open every question and heading through the menu, which folds into a menu button at a phone width.
 Fix figures that break, cards that do not open, and pages whose answer or figures say little, then run steps 5 to 7 again.
 
 Report to the user:
