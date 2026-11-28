@@ -13,6 +13,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - `build.py` refuses an unknown field, character, face, thing, or state, and a picture that loads from outside or runs a script, naming the field. It runs through `uv run --with Pillow==13.0.0`, and without `uv` it says how to install it
 - `record.py <page.html> <video.mp4>` writes the page as a 1920x1080 MP4 at 30 frames per second, frame by frame on a virtual clock, showing the stage without the bar of steps and the pause badge. It drives the browser over the DevTools protocol with the Python standard library and encodes with the ffmpeg on `PATH`; without ffmpeg, it writes nothing and says how to install it
 - `build.py` keeps each face of a character at 3 times the width it shows at, and a picture of a script at up to 4800 pixels, so the MP4 stays sharp; a theme picture should be drawn at about 3 times the size it shows at
+- `build.py` encodes WebP pictures at method 4, the default of Pillow, instead of the slowest method 6, so a theme drawn at 3 times builds in seconds of CPU instead of minutes; the pictures grow by about 3 percent
 - `capture.py scenes` saves the middle and the end of every scene, and `capture.py sheet` saves one picture with a frame every few hundred milliseconds; both print every error the page threw
 
 ## [0.1.0] - 2026-11-27

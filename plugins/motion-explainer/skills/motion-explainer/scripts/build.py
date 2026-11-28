@@ -80,9 +80,9 @@ class Pictures:
             im.convert("RGB").save(buf, "JPEG", quality=86, optimize=True)
             return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
         if lossless:
-            im.save(buf, "WEBP", lossless=True, quality=100, method=6)
+            im.save(buf, "WEBP", lossless=True, quality=100, method=4)
         else:
-            im.save(buf, "WEBP", quality=quality, method=6)
+            im.save(buf, "WEBP", quality=quality, method=4)
         return "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode()
 
     def svg(self, name, path, field):
