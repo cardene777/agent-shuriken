@@ -30,6 +30,16 @@
           "ja"
         ]
       }
+    },
+    "explaining/structure": {
+      "version": "^1.0.0",
+      "integrity": "sha256-sEkq01XSe69PqnaIgAJScoL24WprMXK9DVVNcmag+aM=",
+      "optional": true
+    },
+    "article-diagram-styles/structures": {
+      "version": "^1.0.0",
+      "integrity": "sha256-XD5MmWmOY+VvBtR83mefbFMMod7lT8FwWsyMw8y5LRE=",
+      "optional": true
     }
   }
 }

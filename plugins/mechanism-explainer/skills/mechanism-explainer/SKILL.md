@@ -11,7 +11,7 @@ Material of one kind with five or fewer questions makes one topic, and an explai
 Six or more questions, or more than one kind of material, make two or more topics, and an explainer with two or more topics is split into an overview page and one page per topic, so the reader never scrolls through every topic at once.
 The page has no tabs at the top: like a documentation site, a side menu lists the topics, the questions of each topic, and the headings of the open page, and each level opens and closes with an arrow.
 Each topic page opens with a map: the part of the overview figure it explains and the one-sentence answers of its questions.
-Each page answers one question: its one-sentence answer comes first, then `####` headings divide the page, with one figure per question that follows the flow or the mechanism the question asks about, at most two, and tables or code where they are enough.
+Each page answers one question: its one-sentence answer comes first, then the page is laid out from the template of its question type: `####` headings in the template's order, one figure per question that follows the flow or the mechanism the question asks about, at most two, and tables or code where they are enough.
 The figures come first and the prose follows them, and every long explanation sits in a card that opens just below the box it belongs to.
 dragon draws the figures and exports the page, so this skill plans the outline and the figures, writes the page in dragon's Markdown, checks it, exports it, and prints the PDF.
 
@@ -119,16 +119,30 @@ When the `dragon` skill is installed, write in the `plan` format of the `dragon`
 If the `musubi` command is available, run `musubi check` before reading, and stop if it fails.
 If the `dragon` skill is not installed, go on without the `plan` of `dragon`.
 
+When the `explaining` skill is installed, write in the `structure` format of the `explaining` skill: open the `explaining` skill by name and read the file it names for `structure`.
+If the `musubi` command is available, run `musubi check` before reading, and stop if it fails.
+If the `explaining` skill is not installed, go on without the `structure` of `explaining`.
+
+When the `article-diagram-styles` skill is installed, write in the `structures` format of the `article-diagram-styles` skill: open the `article-diagram-styles` skill by name and read the file it names for `structures`.
+If the `musubi` command is available, run `musubi check` before reading, and stop if it fails.
+If the `article-diagram-styles` skill is not installed, go on without the `structures` of `article-diagram-styles`.
+
+Then read `references/templates.json` next to this `SKILL.md`, which holds one page template for each type of question.
+
 The plan follows these rules whichever way it is written.
+
+- Build the explainer on the structure of `explaining`: open with the question the explainer answers, show the map of the stages as the overview figure, give each stage its own question, tell similar things apart and rule out misreadings where the reader meets them, and close with a table of roles and one sentence.
+- Unlike that structure, each question uses the examples it needs: an explainer may hold more than one example, and an example keeps the same names and values wherever it appears.
 
 - Plan one overview figure of the whole mechanism first: the parts, what goes between them, and which topic explains which part. It is the map the reader sees before any question.
 - Give each question a short menu name that keeps its key word: at most 12 characters for Japanese and 24 characters for English, so it fits on one line of the side menu.
+- Give each question a type from `references/templates.json` by what the reader asks: mechanism, exchange, decision, comparison, state, structure, record, procedure, or terms. Lay out its page from that type's template: the `####` headings in the template's order, the figure in the template's structure and dragon kind, and the template's tables or code.
 - Plan one figure per question that follows the flow or the mechanism the question asks about, under the `####` heading it belongs to.
 - Add a second figure only when the question cannot be answered without it, so a page holds at most two figures. Two figures that show the same thing the same way are one figure too many.
 - Write what a table or code says well enough, such as a list of values, the fields of a record, or a command, as tables or code instead of figures.
-- Pick the kind by what the question asks: the parts and what goes between them, which cases pass and which stop, how two cases differ, one case step by step, or an amount against a limit.
+- When a question needs a figure its template does not name, pick the structure from the structures of `article-diagram-styles` by the question the reader wants answered, and draw it in the dragon kind the templates map that structure to. A structure listed under `gaps` in `references/templates.json` is drawn in its closest kind and named in the report of step 7.
 
-Show the plan to the user as a table with one row per figure: its question, its `####` heading, its kind, and what the reader sees in it, and change it until the user agrees.
+Show the plan to the user as a table with one row per figure: its question, the question's type, its `####` heading, its structure, its kind, and what the reader sees in it, and change it until the user agrees.
 Do not write the page before the user agrees with the plan.
 
 ## 4. Write the page
@@ -176,7 +190,7 @@ Write each question in this order.
 
 1. `### <page name> [menu: <short name>]`, with the name of the page in the outline and the menu name from the plan
 2. `> <the point of the page>`, right under the heading
-3. `#### <section name>` lines with the names of the page's sections in the outline, each followed by its point as the first sentence under it
+3. `#### <section name>` lines with the names of the page's sections in the outline, in the order of the question's template, each followed by its point as the first sentence under it
 4. Under the heading it belongs to, the figure of the plan: one sentence before each figure that says what to look at, the figure, and two to four sentences after it that say what the figure shows and what follows from it
 5. Tables or code blocks under the headings where they say enough without a figure
 6. One or two check questions as `<details>` blocks, when they help the reader test what they read
@@ -240,6 +254,7 @@ Report to the user:
 - The paths of the outline page, the Markdown, the offline HTML, and the PDF
 - The questions the page answers, one line each
 - Every line of `check --layout` that was kept, with its step and the parts it names
+- Every figure drawn in the closest kind because its structure is listed under `gaps`
 
 Keep `outline.json`, the Markdown, and `glossary.md` next to the page, so the page can be changed and exported again.
 
