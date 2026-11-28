@@ -22,6 +22,7 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 | `git.sh` | git | シェルの命令の前 | `AGENT_GUARDS_GIT=off` |
 | `delete.sh` | 削除 | シェルの命令の前 | `AGENT_GUARDS_DELETE=off` |
 | `delete.sh` | システム | シェルの命令の前 | `AGENT_GUARDS_SYSTEM=off` |
+| `delete.sh` | プロセス | シェルの命令の前 | `AGENT_GUARDS_PROCESSES=off` |
 
 ## 命令の読み方
 
@@ -29,8 +30,10 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 `;`、`&&`、`||`、`|`、`&`、括弧、改行で命令を区切り、区切った1つずつを読みます。
 先頭の変数の代入と、`sudo`、`doas`、`env`、`command`、`builtin`、`nohup`、`nice`、`time`、`timeout`、`exec`の語をそのオプションごと飛ばすので、`sudo rm -rf /`は`rm`として読みます。
 値を取るオプションは値ごと飛ばすので、`sudo -u root rm -rf /`、`nice -n 10 rm -rf /`、`env -C /tmp rm -rf ~`も`rm`として読みます。
+`if`、`then`、`else`、`elif`、`do`、`while`、`until`、`!`、`coproc`のシェルの語も飛ばすので、`if`、`while`、`until`、`for`の本体、`else`と`elif`の枝、`!`と`coproc`の後ろの命令も、その命令として読みます。
 `env -S`の後の文字列は、envが分けるのと同じく、後に続く語として読みます。
 `bash -c`、`sh -c`、`zsh -c`、`eval`の後の文と、`xargs`が走らせる命令と、`find`の`-exec`、`-execdir`、`-ok`、`-okdir`の後の命令と、`watch`が走らせる文は、3段まで別の命令として読みます。
+`$(...)`の置き換え、バッククォートの置き換え、`<(...)`と`>(...)`のプロセスの置き換えの文も、二重引用符の中でも、同じ3段の中で別の命令として読みます。`$((...))`は計算として扱い、単一引用符の中と`#`のコメントの後の文は読みません。
 引用符の外で始めたヒアドキュメントの本文は、命令として読みません。
 `~`、`$HOME`、`${HOME}`はホームのフォルダにし、それ以外の変数と命令の置き換えは分からない物として残します。
 
@@ -224,6 +227,8 @@ RPCのURLのpathはAPIの鍵を持つことがあるので、断る時はホス�
 | ルート、ホームのフォルダ、今のフォルダ、`..`、`*`、`/usr`や`/Users`のような最上位のシステムのフォルダに対する`rm -r`か`mv` | `rm -rf /`、`rm -rf ~`、`rm -rf .` |
 | それらの置き場から始める`-delete`か`-exec rm`付きの`find`。今のフォルダから始める時は、`-name`、`-path`、`-regex`が在れば通す | `find / -delete` |
 | `protected-paths`の一覧の置き場かその中に対する`rm`、`mv`、`rmdir`、`unlink`、`find -delete` | `rm ~/work/keep/a.txt` |
+| `protected-paths`の一覧の置き場かその中への上書き。そこを書き先にする`cp`、`install`、`ln`、`rsync`、`scp`、`mv` (`-t`か`--target-directory`で書き先を渡す形も含む)、`tee`、`dd of=`、`sed -i`、`truncate`と、リダイレクトの`>`、`>>`、`&>`。置き場から外へのコピーと、エージェントのWriteとEditの道具は通す | `cp build/claude ~/.local/bin/claude`、`echo x > ~/work/keep/a.txt` |
+| `protected-paths`の一覧の置き場かその中に対する`git rm`。`-r`、`--cached`、`git -C <folder>`の形も含む | `git rm -r ~/work/keep` |
 | それらの置き場か`protected-paths`の一覧の置き場に対する、`-R`か`--recursive`付きの`chmod`、`chown`、`chgrp`。木の全体から権限を外すと、消した時と同じく入れなくなるため。最初の語は権限か持ち主で、`-w`のような権限も権限として読む | `chmod -R 000 ~`、`chown -R nobody ~` |
 
 ## システム
@@ -242,6 +247,26 @@ RPCのURLのpathはAPIの鍵を持つことがあるので、断る時はホス�
 `grep mount notes.txt`のように引数に在るだけの名前と、管理者の権限を使わない`osascript`は通します。
 断る時は、先頭に`!`を付けた同じ命令で終えます。
 
+## プロセス
+
+検査は、PC全体に及ぶか、動かす前に調べられないプロセスを止める命令を断ります。
+
+| 断る物 | 理由 |
+|---|---|
+| `kill -9 -1`や`kill -- -4242`のような、PID 1、PID 0、負のPIDへの`kill` | PID 1はlaunchdかinit、PID 0はエージェント自身のプロセスグループ、負のPIDはプロセスグループで、`-1`はユーザーが信号を送れる全てのプロセス |
+| `ps -o pid=,comm= -p <PID>`がシステムのプロセスと答えるPIDへの`kill` | launchd、WindowServer、Finder、Dock、loginwindow、systemd、dbus-daemon、画面のサーバー、sshdのようなプロセスを止めると、デスクトップの作業、ログイン、PCそのものが止まる |
+| システムのプロセスの名前への`killall`と、`pkill -f .`のように`pgrep`がPID 1かシステムのプロセスに当てる名前かパターンへの`pkill`と`killall -m` | 同じプロセスを名前で選ぶ |
+| `pkill -u alice`のようにユーザーだけでプロセスを選ぶ`pkill`と`killall` | そのユーザーの全てのプロセスを、エージェントとそのターミナルも含めて止める |
+| `ps`が答える名前で`Terminal`、`iTerm2`、ghostty、wezterm-gui、alacritty、kitty、gnome-terminal-server、konsole、xtermのどれかのターミナルのアプリへの`killall`、`pkill`、`kill` | アプリを止めると、エージェント自身の窓も含めて、そのアプリの全ての窓が閉じる |
+| `$!`と`$$`以外の、変数か命令の置き換えから対象が来る`kill`、`pkill`、`killall` | 止めるプロセスを動かす前に調べられない。断る時は、PIDを調べて名指すように言う |
+
+`pkill`は、信号を除いた同じオプションとパターンで`pgrep`に尋ねるので、調べるPIDは`pkill`が止めるPIDと同じです。
+`2>&1`や`2>/dev/null`のようなリダイレクトはリダイレクトとして読み、その数をPIDと取りません。`kill 2 > out.txt`のように空白で離した数はPIDのままです。
+bashは`kill`の`-s`と`-n`を全て読むので、最後の物が信号を決めます。`kill -0 -9 1`のように2つ目の`-<信号>`の語があると信号が定まらないので、プロセスを止める命令として判断します。
+信号のオプションが1つだけの`kill -0`の確かめは信号を送らないので、`kill -0 $PPID`のようにどの対象でも通します。ジョブへの`kill %1`、`kill -l`、プロセスの無いPIDも通します。
+命令の読み方の節のとおり、`sudo`、`env`、`bash -c`の後ろでも読みます。
+断る時は、先頭に`!`を付けた同じ命令で終えます。
+
 ## 判断できない時
 
 出来事を読めないか判断の途中で失敗したフックは、黙って通さずに、呼び出しを断ってそう伝えます。
@@ -253,7 +278,9 @@ Python 3が無いと、各フックは毎回断り、Python 3を入れるか検�
 - フックが見るのは、エージェントが送る命令の文だけです。命令が動かすスクリプトのファイルは読まないので、`bash cleanup.sh`の中身は調べません
 - ランダムなパスワードのように決まった前置きを持たない鍵の形は見つけません
 - `printf`の出力を`sh`に渡すように、動かす時に作る命令は読みません
+- ヒアドキュメントの本文は読みません。引用符の無い語で始めた本文の置き換えはシェルが走らせます
 - 書く先が変数から来る書き込みは断りません。`python3 -c "open('.env', 'w')"`のように、プログラム自身のコードが書く物も読みません
 - `cp`でほかのファイルを上書きして書いた起動ファイルは、命令の文だけを読むので、鍵を調べません
 - `hardhat run`やスクリプトが走らせる配備と、設定の`defaultNetwork`で選んだHardhatのネットワークは読みません
 - `curl`でGitHubのAPIへ送るように、プログラム自身のコードがGitHubへ送る物は読みません
+- `pgrep -f node | xargs kill`のように標準入力から読むPIDへの`kill`は、止めるプロセスを調べません。`ps`と`pgrep`の無いPCでは、`kill`、`pkill`、`killall`を通します

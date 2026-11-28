@@ -7,6 +7,10 @@ Versions follow semantic versioning, as [Releasing](docs/releasing.md) describes
 
 ## [Unreleased]
 
+### Added
+
+- The motion-explainer plugin, whose skill explains how a mechanism works with a short video of one running example on one offline HTML page, built from a theme folder and a script, with characters in speech bubbles, effects on each change, the things of each subject drawn as SVG, and figures under the video drawn from the same things. It ships a pixel-art theme and takes the theme folder of another plugin
+
 ### Changed
 
 - `scripts/check.sh` runs the new `scripts/check-musubi.sh`, which checks the musubi declarations of every skill with `musubi-cli` 0.3.0, and the follows of dragon against the dragon skill on dragon's default branch, so a fingerprint that no longer matches fails the checks instead of waiting for a release

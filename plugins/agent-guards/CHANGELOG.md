@@ -5,6 +5,21 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-28
+
+- Every Bash check reads a command in the body of `if`, `while`, `until`, and `for`, in an `else` or `elif` branch, after `!` and `coproc`, and inside a backtick, a `$(...)` in double quotes, and a `<(...)` or `>(...)` process substitution, so `if true; then rm -rf ~; fi`, `` echo `git reset --hard` ``, and `echo "$(cat ~/.ssh/id_ed25519)"` are refused like the plain commands. Text in single quotes stays text
+- The process check refuses ending a terminal app, such as Terminal, iTerm2, ghostty, wezterm-gui, alacritty, kitty, gnome-terminal-server, konsole, or xterm, with `killall`, `pkill`, or `kill`, since it closes the agent's own window
+- The process check no longer refuses `kill <PID> 2>&1` and other commands with a redirect, which it read as PID 1, and it passes a `kill -0` probe whose target comes from a variable, such as `kill -0 $PPID`
+- The process check reads every `-s` and `-n` option of `kill`, so `kill -0 -s 9 1`, which sends SIGKILL to PID 1, is refused instead of passing as a probe, and a second signal word, as in `kill -0 -9 1`, is judged as ending processes
+
+## [0.5.0] - 2026-11-27
+
+- The delete hook refuses `kill` of PID 1, PID 0, or a negative PID such as `-1`, `kill` of a system process such as launchd, WindowServer, Finder, systemd, or sshd, `pkill` and `killall` of a system process or that pick processes only by user, and targets taken from a variable or a command substitution. It asks `ps` and `pgrep` which processes a command names. Turn it off with `AGENT_GUARDS_PROCESSES=off`
+
+## [0.4.0] - 2026-11-27
+
+- The delete hook also refuses writing over a place in `~/.config/agent-guards/protected-paths`: `cp`, `install`, `ln`, `rsync`, `scp`, or `mv` into it (also with `-t` or `--target-directory`), `tee`, `dd of=`, `sed -i`, `truncate`, and redirects into it, and `git rm` of it. Copying out of the place and the agent's Write and Edit tools stay allowed
+
 ## [0.3.0] - 2026-11-27
 
 - The secret write hook refuses a write through a file that has a second name (hard link), since a harmless name can overwrite a key file under its other name. Turn it off with `AGENT_GUARDS_HARD_LINKS=off`
@@ -32,7 +47,10 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The git hook refuses force pushes, `git reset --hard`, `--no-verify`, `git clean -f`, and commands that throw away uncommitted changes, and the delete hook refuses deletes of the root, the home folder, the current folder, and system folders; both show the refused command with a leading `!`
 - `~/.config/agent-guards/secret-paths` and `protected-paths` add your own places, each hook turns off with its own `AGENT_GUARDS_*` variable, and `AGENT_GUARDS_RECORD=on` writes one line per refusal
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.3.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.6.0...HEAD
+[0.6.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.6.0
+[0.5.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.5.0
+[0.4.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.4.0
 [0.3.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.3.0
 [0.2.1]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.2.1
 [0.2.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.2.0

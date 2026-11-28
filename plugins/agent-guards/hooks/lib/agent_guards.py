@@ -142,6 +142,8 @@ RUNNERS = {
 }
 FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# Shell words that run the command written after them, so the command of a part is the word after.
+SHELL_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "coproc"}
 
 
 def strip_heredocs(text):
@@ -222,6 +224,107 @@ def unquoted_newlines_to_semicolons(text):
     return "".join(out)
 
 
+HEREDOC_OPEN = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+
+
+def skip_heredoc_bodies(text, i, pending):
+    """The index after the here-document bodies that start at text[i], the line after their `<<WORD`."""
+    n = len(text)
+    for word, tabs in pending:
+        while i < n:
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            line = text[i:end]
+            i = end + 1
+            if (line.lstrip("\t") if tabs else line) == word:
+                break
+    return i
+
+
+def close_paren(text, i):
+    """The index of the `)` that closes the substitution whose text starts at text[i], or the end of the
+    text when none does. Quotes, nested parentheses, comments, and here-document bodies are skipped."""
+    n, depth, quote, pending = len(text), 1, None, []
+    while i < n:
+        c = text[i]
+        if quote == "'":
+            quote = None if c == "'" else quote
+            i += 1
+            continue
+        if c == "\\":
+            i += 2
+            continue
+        if quote == '"':
+            quote = None if c == '"' else quote
+            i += 1
+            continue
+        if c in ("'", '"'):
+            quote = c
+        elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        elif text.startswith("<<", i) and not text.startswith("<<<", i):
+            m = HEREDOC_OPEN.match(text, i)
+            if m:
+                pending.append((m.group(3), m.group(1) == "-"))
+                i = m.end()
+                continue
+        elif c == "\n" and pending:
+            i = skip_heredoc_bodies(text, i + 1, pending)
+            pending = []
+            continue
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return n
+
+
+def substitution_texts(text):
+    """The texts of the substitutions a shell text runs: `$(...)`, backticks, `<(...)`, and `>(...)`,
+    also inside double quotes. Text in single quotes and comments is not read, and `$((...))` is
+    arithmetic. The bodies of here-documents opened outside quotes are already gone from the text."""
+    out, i, n, quote = [], 0, len(text), None
+    while i < n:
+        c = text[i]
+        if quote == "'":
+            quote = None if c == "'" else quote
+            i += 1
+            continue
+        if c == "\\":
+            i += 2
+            continue
+        if c == "'" and quote is None:
+            quote = "'"
+        elif c == '"':
+            quote = None if quote == '"' else '"'
+        elif c == "#" and quote is None and (i == 0 or text[i - 1] in " \t\n;&|()"):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        elif c == "`":
+            end = i + 1
+            while end < n and text[end] != "`":
+                end += 2 if text[end] == "\\" else 1
+            out.append(text[i + 1:end].replace("\\`", "`"))
+            i = end + 1
+            continue
+        elif text.startswith("$((", i):
+            i += 3
+            continue
+        elif text.startswith("$(", i) or (quote is None and text.startswith(("<(", ">("), i)):
+            end = close_paren(text, i + 2)
+            out.append(text[i + 2:end])
+            i = end + 1
+            continue
+        i += 1
+    return out
+
+
 def tokens(text):
     lexer = shlex.shlex(unquoted_newlines_to_semicolons(strip_heredocs(text)), posix=True, punctuation_chars=";&|()<>")
     lexer.whitespace_split = True
@@ -233,7 +336,8 @@ def tokens(text):
 
 
 def segments(text, depth=0):
-    """Simple commands of a shell text, each a list of words, with the commands they run inside them."""
+    """Simple commands of a shell text, each a list of words, with the commands they run inside them and
+    the commands of their substitutions, up to three levels deep."""
     words = tokens(text)
     if words is None:
         return None
@@ -248,6 +352,9 @@ def segments(text, depth=0):
     nested = []
     for seg in out:
         nested.extend(nested_segments(seg, depth))
+    if depth < 3:
+        for inner in substitution_texts(strip_heredocs(text)):
+            nested.extend(segments(inner, depth + 1) or [])
     return out + nested
 
 
@@ -319,14 +426,15 @@ def env_split_string(seg, i):
 
 
 def command_of(seg):
-    """The command name of a simple command and its arguments, past assignments and wrappers. The
+    """The command name of a simple command and its arguments, past assignments, the shell words of
+    SHELL_KEYWORDS, and wrappers. The
     value of a wrapper option is skipped with it, and the string of `env -S` is read as the words that
     follow, as env splits it."""
     i = 0
     while i < len(seg):
         w = seg[i]
         name = os.path.basename(w)
-        if ASSIGNMENT.match(w):
+        if ASSIGNMENT.match(w) or w in SHELL_KEYWORDS:
             i += 1
             continue
         if name not in WRAPPERS:
@@ -659,13 +767,17 @@ def patch_files(text):
 WRITES_THROUGH = {"tee", "cp", "scp", "truncate", "dd"}
 
 
+def redirect_write_targets(seg):
+    """The files the redirects of a simple command write. `2>&1` points a stream at another stream."""
+    return [seg[i + 1] for i, w in enumerate(seg[:-1])
+            if w in WRITE_REDIRECTS and not (w == ">&" and (seg[i + 1].isdigit() or seg[i + 1] == "-"))]
+
+
 def write_through_targets(seg):
     cmd, _ = command_of(seg)
-    redirected = [seg[i + 1] for i, w in enumerate(seg[:-1])
-                  if w in WRITE_REDIRECTS and not (w == ">&" and (seg[i + 1].isdigit() or seg[i + 1] == "-"))]
     if cmd in WRITES_THROUGH:
         return write_targets(seg)
-    return redirected
+    return redirect_write_targets(seg)
 
 
 def second_name(word, cwd):
@@ -1580,6 +1692,44 @@ def delete_targets(cmd, args):
 CHMOD_OPTION = re.compile(r"^(-[RfvhHLPc]+|--[a-z-]+(=.*)?)$")
 
 
+def target_directory(args):
+    """The folder given with `-t <folder>`, `--target-directory <folder>`, or `--target-directory=<folder>`."""
+    for i, a in enumerate(args):
+        if a in ("-t", "--target-directory") and i + 1 < len(args):
+            return args[i + 1]
+        if a.startswith("--target-directory="):
+            return a.split("=", 1)[1]
+    return None
+
+
+def overwrite_targets(seg):
+    """The places a simple command writes over: its redirects and the files `write_targets` names, or the
+    folder a copy names with `-t`, whose last word is then a source."""
+    cmd, args = command_of(seg)
+    folder = target_directory(args) if cmd in LAST_IS_TARGET else None
+    if folder is None:
+        return write_targets(seg)
+    return redirect_write_targets(seg) + [folder]
+
+
+def git_rm_targets(args, cwd):
+    """The folder `git rm` paths are relative to, and the paths it removes."""
+    sub, rest, folder = git_parts(args)
+    base = cwd
+    if folder is not None:
+        path = expand(folder)
+        base = absolute(path, cwd) if path else cwd
+    if sub != "rm":
+        return base, []
+    paths, past_options = [], False
+    for a in rest:
+        if not past_options and a == "--":
+            past_options = True
+        elif past_options or not a.startswith("-"):
+            paths.append(a)
+    return base, paths
+
+
 def delete_hook(event):
     cwd = event.get("cwd") or os.getcwd()
     text = command_text(event)
@@ -1595,6 +1745,18 @@ def delete_hook(event):
             if (recursive or cmd == "mv") and broad(target, cwd):
                 raise Refusal("broad delete", f"`{target}` would remove a whole folder tree such as the root, "
                               "the home folder, or the current folder." + run_it_yourself(text))
+        # Copying, linking, or writing over a file replaces what a protected place holds as surely as
+        # deleting it, so the places a command writes are held to the same list.
+        for target in overwrite_targets(seg):
+            if protected(target, cwd):
+                raise Refusal("protected path", f"`{target}` is in your protected-paths list, and the command "
+                              "would write over it." + run_it_yourself(text))
+        if cmd == "git":
+            base, paths = git_rm_targets(args, cwd)
+            for target in paths:
+                if protected(target, base):
+                    raise Refusal("protected path", f"`git rm` would remove `{target}`, which is in your "
+                                  "protected-paths list." + run_it_yourself(text))
         if cmd in ("chmod", "chown", "chgrp") and ("--recursive" in args or "R" in short_flags(args)):
             # The first word is the mode or the owner; the rest are the places it changes. A mode can
             # start with `-`, as in `-w`, so only the options of these commands are skipped.
@@ -1649,6 +1811,202 @@ def system_commands(event):
                       "not run it." + run_it_yourself(text))
 
 
+# ---------------------------------------------------------------------------------------------
+# processes: commands that end processes
+
+# Processes the desktop session, logins, or the machine itself stop without. Linux names also appear
+# cut to the 15 characters `ps` shows of them.
+SYSTEM_PROCESSES = {
+    "launchd", "kernel_task", "WindowServer", "loginwindow", "Finder", "Dock", "SystemUIServer", "cfprefsd",
+    "coreaudiod", "bluetoothd", "mds", "mds_stores", "securityd", "tccd", "notifyd", "trustd", "apsd", "syslogd",
+    "installd", "mdmclient", "nsurlsessiond", "configd", "powerd", "hidd", "opendirectoryd", "distnoted", "lsd",
+    "sandboxd", "logd", "fseventsd", "diskarbitrationd", "coreservicesd", "UserEventAgent",
+    "init", "systemd", "systemd-journald", "systemd-journal", "systemd-logind", "systemd-udevd", "systemd-resolved",
+    "systemd-resolve", "dbus-daemon", "dbus-broker", "Xorg", "Xwayland", "gnome-shell", "kwin_x11", "kwin_wayland",
+    "plasmashell", "gdm", "gdm3", "sddm", "lightdm", "NetworkManager", "polkitd", "kthreadd",
+    "sshd",
+}
+# Terminal apps, by the names `ps` reports. Ending one closes every window it holds, the agent's own included.
+TERMINAL_APPS = {
+    "Terminal", "iTerm2", "ghostty", "wezterm-gui", "alacritty", "kitty", "gnome-terminal-server", "konsole", "xterm",
+}
+# Redirect operators of a simple command; each takes the next word as its target.
+REDIRECTS = WRITE_REDIRECTS | {"<", "<<", "<<<", "<&", "<>"}
+# `$!` is the agent's own last background job and `$$` its own shell, so both name a known process.
+KNOWN_PID_WORDS = {"$!", "$$"}
+# Options of pkill and killall that take a value, so the value is not read as a name or a pattern.
+PKILL_VALUES = {"-u", "-U", "-G", "-g", "-P", "-s", "-t", "-F", "--signal", "--euid", "--uid", "--group", "--pgroup",
+                "--parent", "--session", "--terminal", "--pidfile"}
+KILLALL_VALUES = {"-u", "-t", "-s", "-c", "--user", "--signal", "-o", "-y", "--older-than", "--younger-than"}
+USER_OPTIONS = {"-u", "-U", "--user", "--euid", "--uid"}
+SIGNAL_OPTION = re.compile(r"^-(?:[0-9]+|[A-Z][A-Z0-9+-]*|SIG[A-Z0-9+-]+)$")
+
+
+def process_names(pids):
+    """The names `ps` reports for the PIDs, as {pid: name}. A PID with no process, or a machine
+    without `ps`, gives no name, and the command goes on to the agent's own permission rules."""
+    if not pids:
+        return {}
+    try:
+        out = subprocess.run(["ps", "-o", "pid=,comm=", "-p", ",".join(str(p) for p in pids)],
+                             capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    names = {}
+    for line in out.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2 and parts[0].isdigit():
+            names[int(parts[0])] = os.path.basename(parts[1].strip())
+    return names
+
+
+def matching_pids(pgrep_args):
+    """The PIDs `pgrep` matches with the given options and pattern."""
+    try:
+        out = subprocess.run(["pgrep", *pgrep_args], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [int(w) for w in out.split() if w.isdigit()]
+
+
+def unreadable(word):
+    return word not in KNOWN_PID_WORDS and ("$" in word or "`" in word)
+
+
+def without_redirects(args, text):
+    """The arguments of a simple command without its redirects and their targets. A file descriptor
+    number written against its operator in the text, such as the `2` of `2>&1`, goes with it, since the
+    tokenizer splits it off; `kill 2 > out.txt` keeps PID 2."""
+    out, i = [], 0
+    while i < len(args):
+        if args[i] in REDIRECTS:
+            if out and out[-1].isdigit() and re.search(rf"(?<![\w$-]){out[-1]}{re.escape(args[i])}", text):
+                out.pop()
+            i += 2
+            continue
+        out.append(args[i])
+        i += 1
+    return out
+
+
+def kill_targets(args):
+    """The targets of `kill` past its signal options, and whether it surely sends signal 0, which ends
+    nothing. None for `kill -l`, which only lists the signals. bash reads every `-s` and `-n` option, so
+    a later one replaces the signal; a second `-<signal>` word is a process group to bash and a signal to
+    another `kill`, so it is kept as a target and leaves the signal uncertain."""
+    targets, signals, i = [], [], 0
+    while i < len(args):
+        a = args[i]
+        if a == "--":
+            targets.extend(args[i + 1:])
+            break
+        if not signals and (a in ("-l", "-L", "--list") or a.startswith("--list=")):
+            return None, False
+        if a in ("-s", "-n", "--signal"):
+            signals.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+            continue
+        if a.startswith("--signal="):
+            signals.append(a.split("=", 1)[1])
+            i += 1
+            continue
+        if a.startswith("-") and len(a) > 1:
+            if signals:
+                targets.append(a)
+            signals.append(a[1:])
+            i += 1
+            continue
+        targets.append(a)
+        i += 1
+    return targets, len(signals) == 1 and signals[0] in ("0", "SIG0")
+
+
+def selector_words(args, values):
+    """The names or patterns of `pkill` and `killall` past their options, and whether an option picks a user."""
+    words, by_user, i = [], False, 0
+    while i < len(args):
+        a = args[i]
+        if a == "--":
+            words.extend(args[i + 1:])
+            break
+        if a in values:
+            by_user = by_user or a in USER_OPTIONS
+            i += 2
+            continue
+        if a.startswith("-") and len(a) > 1:
+            by_user = by_user or a.split("=", 1)[0] in USER_OPTIONS
+            i += 1
+            continue
+        words.append(a)
+        i += 1
+    return words, by_user
+
+
+def process_kills(event):
+    text = command_text(event)
+    segs = segments(text)
+    if segs is None:
+        return
+    for seg in segs:
+        cmd, args = command_of(seg)
+        if cmd not in ("kill", "pkill", "killall"):
+            continue
+        args = without_redirects(args, text)
+        if cmd == "kill":
+            targets, probe = kill_targets(args)
+            selected, by_user = targets or [], False
+        else:
+            selected, by_user = selector_words(args, PKILL_VALUES if cmd == "pkill" else KILLALL_VALUES)
+            probe = False
+        if probe:
+            continue
+        for word in selected:
+            if unreadable(word):
+                raise Refusal("unreadable process target", f"`{cmd}` takes its target `{word}` from a variable or a "
+                              "command substitution, so the processes it ends cannot be checked. Look up the PID "
+                              "first and name it in the command." + run_it_yourself(text))
+        if cmd != "kill" and not selected:
+            if by_user:
+                raise Refusal("user-wide kill", f"`{cmd}` with only a user ends every process of that user, the agent "
+                              "and its terminal included." + run_it_yourself(text))
+            continue
+        if cmd == "kill":
+            pids = [int(w) for w in selected if re.fullmatch(r"-?[0-9]+", w)]
+            for pid in pids:
+                if pid <= 1:
+                    why = {1: "PID 1 is launchd or init, the parent of every process",
+                           0: "PID 0 is every process in the agent's own process group"}.get(
+                        pid, f"PID {pid} is a process group, and -1 is every process the user can signal")
+                    raise Refusal("whole-machine kill", f"`kill` of {why}." + run_it_yourself(text))
+        elif cmd == "killall" and not any(a in ("-m", "-r", "--regexp") for a in args):
+            hit = next((w for w in selected if w in SYSTEM_PROCESSES), None)
+            if hit:
+                raise Refusal("system process kill", f"`killall {hit}` ends a system process the desktop session or "
+                              "the machine needs." + run_it_yourself(text))
+            hit = next((w for w in selected if w in TERMINAL_APPS), None)
+            if hit:
+                raise Refusal("terminal app kill", f"`killall {hit}` ends a terminal app with every window it holds, "
+                              "the agent's own included." + run_it_yourself(text))
+            continue
+        else:
+            if cmd == "killall":
+                pids = [p for w in selected for p in matching_pids([w])]
+            else:
+                pids = matching_pids([a for a in args if not SIGNAL_OPTION.match(a)
+                                      and not a.startswith("--signal")])
+            if 1 in pids:
+                raise Refusal("system process kill", f"`{cmd}` matches PID 1, launchd or init." + run_it_yourself(text))
+        names = process_names(sorted(set(p for p in pids if p > 1)))
+        hit = next(((p, n) for p, n in names.items() if n in SYSTEM_PROCESSES), None)
+        if hit:
+            raise Refusal("system process kill", f"`{cmd}` would end `{hit[1]}` (PID {hit[0]}), a system process "
+                          "the desktop session or the machine needs." + run_it_yourself(text))
+        hit = next(((p, n) for p, n in names.items() if n in TERMINAL_APPS), None)
+        if hit:
+            raise Refusal("terminal app kill", f"`{cmd}` would end `{hit[1]}` (PID {hit[0]}), a terminal app with "
+                          "every window it holds, the agent's own included." + run_it_yourself(text))
+
+
 HOOKS = {"secret-read": secret_read, "secret-write": secret_write, "onepassword": onepassword,
          "outbound": outbound, "git": git_hook, "delete": delete_hook}
 
@@ -1657,7 +2015,7 @@ HOOKS = {"secret-read": secret_read, "secret-write": secret_write, "onepassword"
 CHECKS = {hook: [(OFF_VARS[hook], run)] for hook, run in HOOKS.items()}
 CHECKS["secret-write"] += [("AGENT_GUARDS_HARD_LINKS", hard_links), ("AGENT_GUARDS_STARTUP_KEYS", startup_keys)]
 CHECKS["outbound"] += [("AGENT_GUARDS_CHAIN", chain_sends), ("AGENT_GUARDS_OTHER_REPOS", other_repos)]
-CHECKS["delete"] += [("AGENT_GUARDS_SYSTEM", system_commands)]
+CHECKS["delete"] += [("AGENT_GUARDS_SYSTEM", system_commands), ("AGENT_GUARDS_PROCESSES", process_kills)]
 
 
 def judged(hook, event):

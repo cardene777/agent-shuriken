@@ -8,12 +8,12 @@
     },
     "dragon/page": {
       "version": "^1.0.0",
-      "integrity": "sha256-aEnEVfFt8izpFGKVMZYwwKUIRv6Mqcs9CT7GfB6wuHE=",
+      "integrity": "sha256-Fr+QMkeIz/qAjdAzfNObcIlYd7LhC+qun2H4VjEJs5M=",
       "optional": true
     },
     "dragon/cheatsheet": {
       "version": "^1.0.0",
-      "integrity": "sha256-oHFS9MSyutSsORRpP9XNRP4laQMI9EYDhJsPokXLlRk=",
+      "integrity": "sha256-W77t8ZWOBlsLeYTVDCSDeia6rlBqD8+OIv4IC6zCzNU=",
       "optional": true
     },
     "dragon/notation": {

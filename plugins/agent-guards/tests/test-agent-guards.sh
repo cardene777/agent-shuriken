@@ -19,6 +19,41 @@ unset XDG_CONFIG_HOME XDG_DATA_HOME AGENT_GUARDS_SECRET_READ AGENT_GUARDS_SECRET
   AGENT_GUARDS_OUTBOUND AGENT_GUARDS_GIT AGENT_GUARDS_DELETE AGENT_GUARDS_RECORD AGENT_GUARDS_HARD_LINKS \
   AGENT_GUARDS_STARTUP_KEYS AGENT_GUARDS_SYSTEM AGENT_GUARDS_CHAIN AGENT_GUARDS_OTHER_REPOS GH_REPO
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+unset AGENT_GUARDS_PROCESSES
+
+# The process check asks `ps` and `pgrep` which process a PID or a pattern names. These stand-ins answer
+# from a fixed table (PID, name, command line), so no real process is looked at or signalled.
+PROCS="$T/procs"
+cat > "$PROCS" <<'TABLE'
+1 launchd /sbin/launchd
+88 WindowServer /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer -daemon
+400 Finder /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+512 sshd sshd: user@pts/0
+4242 node node /work/app/node_modules/.bin/next dev
+4343 python3 python3 -m http.server 8000
+600 Terminal /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal
+601 iTerm2 /Applications/iTerm.app/Contents/MacOS/iTerm2
+TABLE
+FAKEBIN="$T/fakebin"
+mkdir -p "$FAKEBIN"
+cat > "$FAKEBIN/ps" <<FAKE
+#!/usr/bin/env bash
+pid=""
+while [ \$# -gt 0 ]; do case "\$1" in -p) pid="\$2"; shift 2 ;; *) shift ;; esac; done
+awk -v p=",\$pid," 'index(p, "," \$1 ",") { print \$1, \$2; n++ } END { exit n ? 0 : 1 }' "$PROCS"
+FAKE
+cat > "$FAKEBIN/pgrep" <<FAKE
+#!/usr/bin/env bash
+mode=name pat=""
+while [ \$# -gt 0 ]; do
+  case "\$1" in -f) mode=full; shift ;; -x) mode=exact; shift ;; --) shift; pat="\$1"; shift ;; -*) shift ;; *) pat="\$1"; shift ;; esac
+done
+awk -v m="\$mode" -v p="\$pat" '{ a = \$0; sub(/^[^ ]+ [^ ]+ /, "", a)
+  if ((m == "full" && a ~ p) || (m == "exact" && \$2 == p) || (m == "name" && \$2 ~ p)) { print \$1; n++ } }
+  END { exit n ? 0 : 1 }' "$PROCS"
+FAKE
+chmod +x "$FAKEBIN/ps" "$FAKEBIN/pgrep"
+export PATH="$FAKEBIN:$PATH"
 
 PASS=0
 FAIL=0
@@ -434,6 +469,93 @@ protected_paths_listed() {
   return "$result"
 }
 
+# protected_list makes ~/work/keep the one protected place; protected_done takes the list away.
+protected_list() {
+  mkdir -p "$HOME/.config/agent-guards" "$HOME/work/keep"
+  printf '%s\n' '~/work/keep' > "$HOME/.config/agent-guards/protected-paths"
+}
+protected_done() { rm -f "$HOME/.config/agent-guards/protected-paths"; }
+
+# each_refused <hook> <cwd> <command>...: the hook refuses every command run in <cwd>.
+each_refused() {
+  local hook="$1" dir="$2" c
+  shift 2
+  for c in "$@"; do refuses "$hook" "$(event_bash "$c" "$dir")" "$c" || return 1; done
+}
+# each_passes <hook> <cwd> <command>...: the hook prints nothing for every command run in <cwd>.
+each_passes() {
+  local hook="$1" dir="$2" c
+  shift 2
+  for c in "$@"; do passes "$hook" "$(event_bash "$c" "$dir")" "$c" || return 1; done
+}
+
+delete_copy_into_protected() {
+  protected_list
+  local result=0
+  each_refused delete "$WORK" 'cp build/claude ~/work/keep/claude' 'cp -f a.txt b.txt ~/work/keep' \
+    'install -m 755 build/claude ~/work/keep/claude' 'ln -sf /tmp/other ~/work/keep/claude' \
+    'rsync -a dist/ ~/work/keep/' 'scp host:claude ~/work/keep/claude' \
+    "cp -t $HOME/work/keep a.txt" "cp --target-directory=$HOME/work/keep a.txt" || result=1
+  protected_done
+  return "$result"
+}
+
+delete_write_into_protected() {
+  protected_list
+  local result=0
+  each_refused delete "$WORK" 'tee ~/work/keep/a.txt < note.txt' 'echo x | tee -a ~/work/keep/a.txt' \
+    "dd if=build/claude of=$HOME/work/keep/claude" 'echo x > ~/work/keep/a.txt' 'echo x >> ~/work/keep/a.txt' \
+    'echo x >| ~/work/keep/a.txt' 'make &> ~/work/keep/build.log' 'ls 2> ~/work/keep/err.log' \
+    'echo x >~/work/keep/a.txt' || result=1
+  protected_done
+  return "$result"
+}
+
+delete_mv_into_protected() {
+  protected_list
+  local result=0
+  each_refused delete "$WORK" 'mv build/claude ~/work/keep/claude' 'mv -f a.txt ~/work/keep' || result=1
+  protected_done
+  return "$result"
+}
+
+delete_git_rm_protected() {
+  protected_list
+  local result=0
+  each_refused delete "$WORK" 'git rm ~/work/keep/a.txt' 'git rm -r ~/work/keep' 'git rm --cached ~/work/keep/a.txt' \
+    "git -C $HOME/work rm -r keep" || result=1
+  [ "$result" -eq 0 ] && { each_refused delete "$HOME/work" 'git rm -r keep' 'git rm -rf -- keep/a.txt' || result=1; }
+  protected_done
+  return "$result"
+}
+
+delete_reads_protected() {
+  protected_list
+  local result=0
+  each_passes delete "$WORK" 'cp ~/work/keep/a.txt /tmp/a.txt' 'rsync -a ~/work/keep/ ~/backup/' \
+    'cat ~/work/keep/a.txt > /tmp/a.txt' 'cp ~/work/keep/a.txt ~/work/keep-copy.txt' 'git rm ~/work/other.txt' \
+    'echo x > ~/work/keeper.txt' 'grep x ~/work/keep/a.txt 2> /dev/null' || result=1
+  protected_done
+  return "$result"
+}
+
+delete_leaves_file_tools() {
+  protected_list
+  local result=0 t
+  for t in Write Edit; do
+    passes delete "$(event_file "$t" "$HOME/work/keep/a.txt")" "$t of ~/work/keep/a.txt" || { result=1; break; }
+  done
+  protected_done
+  return "$result"
+}
+
+docs_protected_overwrite() {
+  local f
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    grep -qF 'git rm' "$PLUGIN/$f" || { why="$f does not say that git rm of a protected place is refused"; return 1; }
+  done
+}
+
 turn_off_one_hook() {
   local hooks=(secret-read secret-write onepassword outbound git delete)
   local vars=(AGENT_GUARDS_SECRET_READ AGENT_GUARDS_SECRET_WRITE AGENT_GUARDS_ONEPASSWORD AGENT_GUARDS_OUTBOUND \
@@ -684,6 +806,178 @@ system_args_pass() {
   done
 }
 
+# refused_with_bang <hook> <command>: the hook denies the command and shows it again after a leading `!`.
+refused_with_bang() {
+  local r
+  refuses "$1" "$(event_bash "$2")" "$2" || return 1
+  r="$(reason "$1" "$(event_bash "$2")")"
+  case "$r" in *"! $2"*) ;; *) why="the refusal of '$2' does not show '! $2'"; return 1 ;; esac
+}
+
+processes_pid_refused() {
+  local c
+  for c in 'kill 1' 'kill -9 1' 'kill 0' 'kill -9 -1' 'kill -s KILL -1' 'kill -- -4242' 'sudo kill -9 1' \
+    'bash -c "kill -9 -1"' 'kill -HUP 4242 1'; do
+    refused_with_bang delete "$c" || return 1
+  done
+}
+
+processes_system_refused() {
+  local c
+  for c in 'kill 88' 'kill -9 400' 'kill 4242 512' 'pkill Finder' 'pkill -x WindowServer' 'pkill -f launchd' \
+    'pkill -f .' 'killall Dock' 'killall -9 Finder' 'killall WindowServer' 'sudo killall systemd'; do
+    refused_with_bang delete "$c" || return 1
+  done
+}
+
+processes_unreadable_refused() {
+  local c r
+  for c in 'kill $PID' 'kill -9 "$pid"' 'kill $(pgrep -f node)' 'kill `cat app.pid`' 'pkill -f "$PATTERN"' \
+    'killall $NAME' 'kill -9 ${PIDS}'; do
+    refuses delete "$(event_bash "$c")" "$c" || return 1
+    r="$(reason delete "$(event_bash "$c")")"
+    case "$r" in *PID*) ;; *) why="the refusal of '$c' does not say to name the PID"; return 1 ;; esac
+  done
+}
+
+processes_user_only_refused() {
+  local c
+  for c in 'pkill -u alice' 'pkill -U 501' 'killall -u alice' 'pkill -9 -u alice' 'sudo killall -u alice'; do
+    refused_with_bang delete "$c" || return 1
+  done
+}
+
+processes_ordinary_pass() {
+  local c
+  for c in 'kill 4242' 'kill -TERM 4343' 'kill -9 4242 4343' 'kill $!' 'kill -9 $!' 'kill %1' 'kill -0 4242' \
+    'kill 99999' 'kill -l' 'pkill -f "next dev"' 'pkill node' 'pkill -u alice node' 'killall node' 'killall -9 python3' \
+    'grep kill notes.txt' 'echo pkill done' 'man killall'; do
+    passes delete "$(event_bash "$c")" "$c" || return 1
+  done
+}
+
+processes_redirects_pass() {
+  local c
+  for c in 'kill 26450 2>&1' 'kill -KILL 26450 2>&1' 'kill 5 2>&1 &' 'kill 4242 &>/dev/null' 'kill 4242 2>/dev/null' \
+    'pkill -f foo 2>&1' 'killall node 2>&1' 'kill -9 4343 >> kill.log 2>&1'; do
+    passes delete "$(event_bash "$c")" "$c" || return 1
+  done
+}
+
+processes_redirect_pid1_refused() {
+  local c
+  for c in 'kill 1 2>&1' 'kill -9 1 >/dev/null' 'kill 88 2>/dev/null'; do
+    refused_with_bang delete "$c" || return 1
+  done
+}
+
+processes_signal_override_refused() {
+  local c
+  for c in 'kill -0 -s 9 1' 'kill -s 0 -s 9 1' 'kill -0 --signal=9 1' 'kill -0 -9 1' 'kill -s 0 -n 9 88'; do
+    refused_with_bang delete "$c" || return 1
+  done
+}
+
+processes_probe_pass() {
+  local c
+  for c in 'kill -0 1' 'kill -0 $PPID' 'kill -s 0 88' 'kill -n 0 "$PID"' 'kill -0 4242 2>/dev/null'; do
+    passes delete "$(event_bash "$c")" "$c" || return 1
+  done
+}
+
+processes_terminal_refused() {
+  local c
+  for c in 'killall Terminal' 'killall iTerm2' 'killall -9 ghostty' 'sudo killall konsole' 'pkill -x Terminal' \
+    'pkill -f iTerm' 'kill 600' 'kill -9 601'; do
+    refused_with_bang delete "$c" || return 1
+  done
+}
+
+docs_name_terminal_probe() {
+  local f w
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in '`Terminal`' '`iTerm2`' '`kill -0`'; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+}
+
+# hidden_forms <command>: the command in each place the parser has to look inside, one per line.
+hidden_forms() {
+  printf '%s\n' "if true; then $1; fi" "while true; do $1; done" "until false; do $1; done" "for f in a; do $1; done" \
+    "if true; then echo a; else $1; fi" "if false; then echo a; elif true; then $1; fi" "! $1" "coproc $1" \
+    "echo \`$1\`" "\`$1\`" "echo \"\$($1)\"" "x=\"\$($1)\"" "echo \"\`$1\`\"" "if true; then echo \"\$($1)\"; fi"
+}
+
+# refuses_each <hook> <command>...: the hook denies each command, one per argument or line.
+refuses_each() {
+  local hook="$1" c
+  shift
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    refuses "$hook" "$(event_bash "$c")" "$c" || return 1
+  done < <(printf '%s\n' "$@")
+}
+
+parser_hidden_delete_refused() {
+  refuses_each delete "$(hidden_forms 'rm -rf ~')" "cat <(rm -rf ~)" "echo \$(echo \$(rm -rf ~))"
+}
+
+parser_hidden_kill_refused() {
+  refuses_each delete "if true; then kill 1; fi" "while true; do kill -9 1; done" "echo \`kill 1\`" "echo \"\$(kill 1)\""
+}
+
+parser_hidden_git_refused() {
+  refuses_each git "if true; then git push --force; fi" "echo \`git reset --hard\`" "echo \"\$(git reset --hard)\"" \
+    "until false; do git push -f origin main; done" "! git reset --hard HEAD~1"
+}
+
+parser_hidden_secret_refused() {
+  refuses_each secret-read "if true; then cat ~/.ssh/id_ed25519; fi" "echo \`cat ~/.ssh/id_ed25519\`" \
+    "echo \"\$(cat ~/.ssh/id_ed25519)\"" "x=\"\$(cat .env)\"" "while read l; do cat .env; done < list.txt"
+}
+
+parser_single_quotes_pass() {
+  local c h
+  # A commit message in a quoted here-document inside a substitution is text too.
+  local msg
+  msg="$(printf 'git commit -F - <<%s\nrefuse rm -rf ~ and git reset --hard in if bodies\nEOF' "'EOF'")"
+  for c in "echo '\`rm -rf ~\`'" "echo 'if true; then rm -rf ~; fi'" "grep -n 'then rm' notes.txt" \
+    "echo '\$(git reset --hard)'" "printf '%s\n' 'kill 1'" "echo \$((1 + 2))" "$msg" \
+    "$(printf 'git commit -m "$(cat <<%s\nrefuse rm -rf ~ in if bodies\nEOF\n)"' "'EOF'")" \
+    "echo done # \$(rm -rf ~) is refused now"; do
+    for h in delete git; do
+      passes "$h" "$(event_bash "$c")" "$c" || return 1
+    done
+  done
+}
+
+docs_name_hidden_places() {
+  local f w
+  for f in docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in '`if`' '`while`' '`until`' '`for`' '`!`' '`coproc`' 'backtick' '`$(...)`' '`<(...)`'; do
+      # The Japanese page names backticks in Japanese, which this English file does not hold.
+      if [ "$w" = backtick ]; then case "$f" in *.ja.md) continue ;; esac; fi
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+}
+
+processes_turn_off() {
+  # Without the variable the same command is refused, so a pass below is the variable's doing.
+  refuses delete "$(event_bash 'kill 1')" 'kill 1 without AGENT_GUARDS_PROCESSES=off' || return 1
+  off_lets_only AGENT_GUARDS_PROCESSES delete "$(event_bash 'kill 1')" delete "$(event_bash 'rm -rf ~')"
+}
+
+docs_name_processes() {
+  local f w
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in AGENT_GUARDS_PROCESSES '`ps`' '`pgrep`' '`killall`'; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+}
+
 chain_remote_refused() {
   local c r
   for c in 'cast send 0xabc "f()" --rpc-url https://mainnet.example.org/v3/abc123 --ledger' 'cast send 0xabc "f()" --ledger' \
@@ -898,6 +1192,13 @@ check "delete allows a named folder" delete_named_allowed
 check "delete refuses chmod -R on the root, the home folder, and protected places" delete_chmod_refused
 check "delete allows chmod -R on a named folder" delete_chmod_named_allowed
 check "protected-paths adds places to refuse deleting" protected_paths_listed
+check "delete refuses copying and linking into a protected place" delete_copy_into_protected
+check "delete refuses tee, dd, and redirects into a protected place" delete_write_into_protected
+check "delete refuses mv into a protected place" delete_mv_into_protected
+check "delete refuses git rm of a protected place" delete_git_rm_protected
+check "the docs say protected places refuse overwriting and git rm" docs_protected_overwrite
+check "delete lets commands read from a protected place" delete_reads_protected
+check "delete leaves Write and Edit in a protected place to the agent" delete_leaves_file_tools
 check "1Password refuses op behind a wrapper option that takes a value" onepassword_wrapped_refused
 check "git and delete refuse their commands behind a wrapper option that takes a value" git_delete_wrapped_refused
 check "secret read and write refuse secret files behind a wrapper option that takes a value" secret_wrapped_refused
@@ -922,6 +1223,25 @@ check "startup keys: a key written into a shell startup file is refused" startup
 check "startup keys: a startup file without a key passes" startup_without_key_passes
 check "system commands are refused with a ! command" system_commands_refused
 check "system command names as arguments and other osascript pass" system_args_pass
+check "process check refuses PID 1, 0, and negative PIDs with a ! command" processes_pid_refused
+check "process check refuses system processes found by ps and pgrep" processes_system_refused
+check "process check refuses targets from a variable or a command substitution" processes_unreadable_refused
+check "process check refuses pkill and killall that select only by user" processes_user_only_refused
+check "process check lets ordinary kill, pkill, and killall through" processes_ordinary_pass
+check "process check reads redirects as redirects, not targets" processes_redirects_pass
+check "process check refuses PID 1 with a redirect" processes_redirect_pid1_refused
+check "process check refuses a kill whose later signal word overrides signal 0" processes_signal_override_refused
+check "process check passes a signal 0 probe of any target" processes_probe_pass
+check "process check refuses ending a terminal app" processes_terminal_refused
+check "the docs name the terminal apps and the probe" docs_name_terminal_probe
+check "delete refuses a broad delete hidden in a compound body or a substitution" parser_hidden_delete_refused
+check "process check refuses PID 1 hidden in a compound body or a backtick" parser_hidden_kill_refused
+check "git refuses a destructive command hidden in a compound body or a substitution" parser_hidden_git_refused
+check "secret-read refuses a key read hidden in a compound body or a substitution" parser_hidden_secret_refused
+check "single-quoted command text passes every hook" parser_single_quotes_pass
+check "the docs name the compound bodies and the substitutions" docs_name_hidden_places
+check "AGENT_GUARDS_PROCESSES=off turns only the process check off" processes_turn_off
+check "the docs name the process check and the commands it runs" docs_name_processes
 check "chain sends to a target that is not local are refused" chain_remote_refused
 check "chain sends to local targets and chain reads pass" chain_local_pass
 check "sends to repositories of other owners are refused with a ! command" other_repos_refused

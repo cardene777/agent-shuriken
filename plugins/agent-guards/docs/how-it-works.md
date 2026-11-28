@@ -22,6 +22,7 @@ Each check turns off with its own variable, and a hook whose checks are all off 
 | `git.sh` | Git | A shell command | `AGENT_GUARDS_GIT=off` |
 | `delete.sh` | Delete | A shell command | `AGENT_GUARDS_DELETE=off` |
 | `delete.sh` | System | A shell command | `AGENT_GUARDS_SYSTEM=off` |
+| `delete.sh` | Processes | A shell command | `AGENT_GUARDS_PROCESSES=off` |
 
 ## How a command is read
 
@@ -29,8 +30,10 @@ The hooks read the command the way a shell splits it.
 They cut the command at `;`, `&&`, `||`, `|`, `&`, parentheses, and line breaks, and read each part on its own.
 They skip leading variable assignments and the words `sudo`, `doas`, `env`, `command`, `builtin`, `nohup`, `nice`, `time`, `timeout`, and `exec` with their options, so `sudo rm -rf /` is read as `rm`.
 An option that takes a value is skipped with its value, so `sudo -u root rm -rf /`, `nice -n 10 rm -rf /`, and `env -C /tmp rm -rf ~` are read as `rm` too.
+They also pass over the shell words `if`, `then`, `else`, `elif`, `do`, `while`, `until`, `!`, and `coproc`, so a command in the body of `if`, `while`, `until`, or `for`, in an `else` or `elif` branch, or after `!` or `coproc` is read as itself.
 The string after `env -S` is read as the words that follow, as env splits it.
 They read the text after `bash -c`, `sh -c`, `zsh -c`, and `eval`, the command `xargs` runs, each command after `find -exec`, `-execdir`, `-ok`, and `-okdir`, and the text `watch` runs, as other commands, up to three levels deep.
+The text of each `$(...)` substitution, backtick substitution, and `<(...)` or `>(...)` process substitution is read as other commands too, also inside double quotes, within the same three levels; `$((...))` is arithmetic, and text in single quotes or after a `#` comment is not read.
 The body of a here-document opened outside quotes is not read as commands.
 `~`, `$HOME`, and `${HOME}` become your home folder; any other variable or command substitution is left unknown.
 
@@ -211,6 +214,8 @@ The refusal ends with the command after a leading `!`.
 | `rm -r` or `mv` of the root, the home folder, the current folder, `..`, `*`, or a top-level system folder such as `/usr` or `/Users` | `rm -rf /`, `rm -rf ~`, `rm -rf .` |
 | `find` with `-delete` or `-exec rm` that starts at one of those places; starting at the current folder is allowed with `-name`, `-path`, or `-regex` | `find / -delete` |
 | `rm`, `mv`, `rmdir`, `unlink`, or `find -delete` of a place in your `protected-paths` list, or inside one | `rm ~/work/keep/a.txt` |
+| Writing over a place in your `protected-paths` list, or inside one: `cp`, `install`, `ln`, `rsync`, `scp`, or `mv` with that destination (also through `-t` or `--target-directory`), `tee`, `dd of=`, `sed -i`, `truncate`, and the redirects `>`, `>>`, and `&>`. Copying out of the place and the agent's Write and Edit tools stay allowed | `cp build/claude ~/.local/bin/claude`, `echo x > ~/work/keep/a.txt` |
+| `git rm` of a place in your `protected-paths` list, or inside one, also with `-r`, `--cached`, or `git -C <folder>` | `git rm -r ~/work/keep` |
 | `chmod`, `chown`, or `chgrp` with `-R` or `--recursive` on one of those places or a place in your `protected-paths` list, since a whole tree without permissions locks you out like a delete. The first word is the mode or the owner, and a mode such as `-w` is read as the mode | `chmod -R 000 ~`, `chown -R nobody ~` |
 
 ## System
@@ -229,6 +234,26 @@ They are read behind `sudo`, `env`, an absolute path such as `/sbin/mount`, and 
 A name that is only an argument, such as `grep mount notes.txt`, and `osascript` without administrator privileges pass.
 The refusal ends with the command after a leading `!`.
 
+## Processes
+
+The check refuses commands that end processes when they hit the whole machine or cannot be checked before they run.
+
+| Refused | Why |
+|---|---|
+| `kill` of PID 1, PID 0, or a negative PID, as in `kill -9 -1` or `kill -- -4242` | PID 1 is launchd or init, PID 0 is the agent's own process group, a negative PID is a process group, and `-1` is every process the user can signal |
+| `kill` of a PID that `ps -o pid=,comm= -p <PID>` reports as a system process | Ending launchd, WindowServer, Finder, Dock, loginwindow, systemd, dbus-daemon, the display server, sshd, or a similar process ends the desktop session, the logins, or the machine |
+| `killall` of a system process name, and `pkill` or `killall -m` of a name or pattern that `pgrep` matches to PID 1 or a system process, as in `pkill -f .` | The same processes, chosen by name |
+| `pkill` and `killall` that pick processes only by user, as in `pkill -u alice` | They end every process of that user, the agent and its terminal included |
+| `killall`, `pkill`, or `kill` of a terminal app: `Terminal`, `iTerm2`, ghostty, wezterm-gui, alacritty, kitty, gnome-terminal-server, konsole, or xterm, by the name `ps` reports | Ending the app closes every window it holds, the agent's own included |
+| `kill`, `pkill`, or `killall` whose target comes from a variable or a command substitution, other than `$!` and `$$` | The processes it ends cannot be checked before it runs; the refusal says to look up the PID and name it |
+
+`pkill` asks `pgrep` with the same options and pattern, without the signal, so the PIDs checked are the ones `pkill` would end.
+A redirect such as `2>&1` or `2>/dev/null` is read as a redirect, so its numbers are never taken as PIDs; a number set apart by a space, as in `kill 2 > out.txt`, stays a PID.
+bash reads every `-s` and `-n` option of `kill`, so the last one decides the signal, and a second `-<signal>` word, as in `kill -0 -9 1`, makes the signal uncertain and the command is judged as one that ends processes.
+A `kill -0` probe with one signal option sends no signal, so it passes whatever its target, as in `kill -0 $PPID`; `kill %1` of a job, `kill -l`, and a PID with no process pass too.
+They are read behind `sudo`, `env`, and `bash -c`, as the section on reading a command says.
+The refusal ends with the command after a leading `!`.
+
 ## When a hook cannot judge
 
 A hook that cannot read the event, or fails while judging, refuses the call and says so, rather than letting it through unseen.
@@ -240,7 +265,9 @@ Each check turns off with its own variable set to `off`, as the table at the top
 - The hooks see only the command text the agent sends. A script file the command runs is not read, so `bash cleanup.sh` is not checked inside
 - Key shapes without a fixed prefix, such as a random password, are not found
 - A command built at run time, for example by `printf` piped into `sh`, is not read
+- The body of a here-document is not read, although the shell runs the substitutions in a body opened with an unquoted word
 - A write whose file comes from a variable is not refused, and a write by a program's own code, such as `python3 -c "open('.env', 'w')"`, is not read
 - A startup file written by copying another file over it, as with `cp`, is not read for keys, since only the command text is read
 - A deploy run by `hardhat run` or a script, and a Hardhat network chosen by `defaultNetwork` in the config, are not read
 - A send to GitHub by a program's own code, such as `curl` to the GitHub API, is not read
+- `kill` of PIDs read from standard input, as in `pgrep -f node | xargs kill`, is not checked against the processes it ends, and a machine without `ps` and `pgrep` lets `kill`, `pkill`, and `killall` through
