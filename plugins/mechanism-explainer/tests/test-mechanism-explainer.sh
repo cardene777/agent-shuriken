@@ -230,9 +230,8 @@ PY2
 }
 
 # The skill keeps an explainer with one topic on one page, and splits one with two or more topics into an
-# overview page and one page per topic (#560). No page still says topic tabs, the
-# shape of #547, or one page per question, the shape of #533. The Japanese phrases are written as escapes:
-# "the overview tab", "a tab per topic", and "the topic tab".
+# overview page and one page per topic (#560). No page still says one page per question, the shape of #533.
+# Tabs are not refused, since the header of dragon 0.91.0 holds a tab for the overview and each topic (#569).
 splits_topics() {
   [ -f "$DOC" ] || { why="SKILL.md is missing"; return 1; }
   local phrase f
@@ -243,14 +242,13 @@ splits_topics() {
     if python3 - "$f" <<'PY3'
 import re, sys
 pattern = re.compile(
-    r"one page per question|an overview tab|one tab per topic|topic tabs?\b"
-    "|\u5168\u4f53\u50cf\u306e\u30bf\u30d6|\u8a71\u984c\u3054\u3068\u306e\u30bf\u30d6|\u8a71\u984c\u306e\u30bf\u30d6",
+    r"one page per question",
     re.IGNORECASE,
 )
 sys.exit(0 if any(pattern.search(line) for line in open(sys.argv[1], encoding="utf-8")) else 1)
 PY3
     then
-      why="${f#"$ROOT"/} still splits the explainer into tabs or into one page per question"
+      why="${f#"$ROOT"/} still splits the explainer into one page per question"
       return 1
     fi
   done
