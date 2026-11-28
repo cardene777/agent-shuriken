@@ -11,6 +11,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - Each beat says what happens: a line in a speech bubble, a face, a move, a thing that turns to another state, a picture that flies, a stamp, a pointer that taps, and slots that fill. A beat can fire an effect from the core of Sakuga VFX by finktheartist, bundled unmodified under the MIT license; a jump and reduced motion fire none
 - Scenes with the same chapter make one step, and the bar under the video has one segment per step that plays the step from its start. The play button pauses and plays again from the same moment, and at a phone width the current line shows under the video
 - `build.py` refuses an unknown field, character, face, thing, or state, and a picture that loads from outside or runs a script, naming the field. It runs through `uv run --with Pillow==13.0.0`, and without `uv` it says how to install it
+- `record.py <page.html> <video.mp4>` writes the page as a 1920x1080 MP4 at 30 frames per second, frame by frame on a virtual clock, showing the stage without the bar of steps and the pause badge. It drives the browser over the DevTools protocol with the Python standard library and encodes with the ffmpeg on `PATH`; without ffmpeg, it writes nothing and says how to install it
+- `build.py` keeps each face of a character at 3 times the width it shows at, and a picture of a script at up to 4800 pixels, so the MP4 stays sharp; a theme picture should be drawn at about 3 times the size it shows at
 - `capture.py scenes` saves the middle and the end of every scene, and `capture.py sheet` saves one picture with a frame every few hundred milliseconds; both print every error the page threw
 
 ## [0.1.0] - 2026-11-27

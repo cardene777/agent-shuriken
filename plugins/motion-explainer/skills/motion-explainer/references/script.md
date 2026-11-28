@@ -35,7 +35,7 @@ The same character can be cast twice under two ids with two labels.
 | Field | Needed | What it holds |
 |---|---|---|
 | `file` | yes | The path of a PNG, WebP, JPEG, or SVG file, from the folder of the script |
-| `px` | no | The longest side a raster picture is shrunk to, 1600 when left out |
+| `px` | no | The longest side a raster picture is shrunk to, 4800 when left out, so a page zoomed in the 1920x1080 MP4 stays sharp |
 | `quality` | no | The WebP quality of a raster picture, 82 when left out |
 
 A name the theme already holds is refused, and an SVG drawing that runs a script or loads from outside is refused as in the theme.

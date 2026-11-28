@@ -16,7 +16,10 @@
 #      from the script's objects.
 #   4. capture.py saves scene frames and a sheet and prints the errors of the page, and both examples build
 #      with the default theme.
-#   5. references/ describes every field and beat action, SKILL.md walks the steps and keeps lines short,
+#   5. record.py writes a 1920x1080 MP4 at 30 fps without the bar of steps or the pause badge, and stops
+#      with how to install ffmpeg when ffmpeg is missing; the build keeps faces at 3 times the width they
+#      show at and pictures of a script up to 4800 pixels, so the MP4 stays sharp.
+#   6. references/ describes every field and beat action, SKILL.md walks the steps and keeps lines short,
 #      the effects core is bundled unmodified with its license, and no absolute path to another repository
 #      or a home folder is in the plugin.
 #
@@ -31,6 +34,7 @@ SKILL_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PLUGIN="$(cd "$SKILL_DIR/../.." && pwd)"
 BUILD="$SKILL_DIR/scripts/build.py"
 CAPTURE="$SKILL_DIR/scripts/capture.py"
+RECORD="$SKILL_DIR/scripts/record.py"
 SCHEMA="$SKILL_DIR/scripts/schema.py"
 BROWSER="$SKILL_DIR/scripts/browser.py"
 ENGINE="$SKILL_DIR/engine"
@@ -718,7 +722,171 @@ if got["scenes"] != len(s["scenes"]) or got["steps"] < 2 or got["figures"] != le
   done
 }
 
-# --- 5. references, SKILL.md, the bundle, and paths --------------------------------------------------
+# --- 5. the MP4 and the pixels it needs --------------------------------------------------------------
+
+# record_probe: records a short video of one scene (cast on the left only) as $WORK/rec.mp4 once, and
+# saves its end in milliseconds to $WORK/rec-end.json.
+record_probe() {
+  [ -s "$WORK/rec.mp4" ] && return 0
+  need "$RECORD" || return 1
+  make_outside || return 1
+  python3 - "$OUT_SCRIPT/script.json" "$OUT_SCRIPT/record.json" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1]))
+s["scenes"] = [s["scenes"][1]]
+s["figures"] = []
+json.dump(s, open(sys.argv[2], "w"), indent=1)
+PY
+  build "$OUT_THEME" "$OUT_SCRIPT/record.json" "$WORK/rec.html" || return 1
+  js rec-end <<'JS'
+out.end = MX.END;
+JS
+  probe_js "$WORK/rec.html" rec-end 1000 || return 1
+  python3 "$RECORD" "$WORK/rec.html" "$WORK/rec.mp4" > "$WORK/rec.out" 2>&1 || { why="record exited $?: $(head -3 "$WORK/rec.out" | tr '\n' ' ')"; return 1; }
+  [ -s "$WORK/rec.mp4" ] || { why="record wrote no MP4"; return 1; }
+}
+
+# frame_rgb <seconds> <x> <y> <w> <h> <out>: saves the pixels of a rect of the MP4 frame at a time as
+# raw RGB bytes.
+frame_rgb() {
+  command -v ffmpeg > /dev/null 2>&1 || { why="no ffmpeg to read the MP4 with"; return 1; }
+  ffmpeg -v error -y -ss "$1" -i "$WORK/rec.mp4" -frames:v 1 -vf "crop=$4:$5:$2:$3" -f rawvideo -pix_fmt rgb24 "$6" 2> "$6.err" \
+    || { why="ffmpeg could not read the frame at $1 s: $(head -1 "$6.err")"; return 1; }
+}
+
+record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video() {
+  record_probe || return 1
+  command -v ffprobe > /dev/null 2>&1 || { why="no ffprobe to read the MP4 with"; return 1; }
+  ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate:format=duration -of json "$WORK/rec.mp4" > "$WORK/rec.probe" 2>&1 \
+    || { why="ffprobe could not read the MP4: $(head -1 "$WORK/rec.probe")"; return 1; }
+  why="$(python3 - "$WORK/rec.probe" "$WORK/rec-end.json" <<'PY'
+import json, sys
+info = json.load(open(sys.argv[1]))
+stream, end = info["streams"][0], json.load(open(sys.argv[2]))["end"]
+if (stream["width"], stream["height"]) != (1920, 1080):
+    print("the MP4 is %d x %d" % (stream["width"], stream["height"])); sys.exit(1)
+if stream["r_frame_rate"] != "30/1":
+    print("the MP4 plays at %s frames per second" % stream["r_frame_rate"]); sys.exit(1)
+if float(info["format"]["duration"]) * 1000 < end:
+    print("the MP4 lasts %s s, shorter than the video's %d ms" % (info["format"]["duration"], end)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+the_mp4_shows_no_bar_of_steps_and_no_pause_badge() {
+  record_probe || return 1
+  local late last
+  read -r late last < <(python3 -c 'import json, sys; e = json.load(open(sys.argv[1]))["end"]; print("%.3f %.3f" % (e * 0.9 / 1000, e / 1000 + 0.3))' "$WORK/rec-end.json")
+  # The bar runs along the bottom of the frame; its middle holds nothing else in this scene. The pause
+  # badge sits at the bottom right, where no one stands, once the video has ended.
+  frame_rgb "$late" 600 1035 720 40 "$WORK/rec-bar-late.rgb" || return 1
+  frame_rgb "$last" 600 1035 720 40 "$WORK/rec-bar-last.rgb" || return 1
+  frame_rgb "$last" 1790 950 110 110 "$WORK/rec-badge.rgb" || return 1
+  why="$(python3 - "$WORK" <<'PY'
+import os, sys
+work = sys.argv[1]
+bg = (0xf6, 0xf1, 0xea)
+def marked(name):
+    raw = open(os.path.join(work, name), "rb").read()
+    return sum(1 for i in range(0, len(raw), 3) if max(abs(raw[i + k] - bg[k]) for k in range(3)) > 40)
+for name, what in (("rec-bar-late.rgb", "near the end"), ("rec-bar-last.rgb", "at the end")):
+    n = marked(name)
+    if n:
+        print("the bottom of the frame %s holds %d pixels of a bar" % (what, n)); sys.exit(1)
+n = marked("rec-badge.rgb")
+if n:
+    print("the bottom right of the last frame holds %d pixels of a pause badge" % n); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+record_without_ffmpeg_says_how_to_install_it_and_writes_nothing() {
+  need "$RECORD" || return 1
+  build_probe || return 1
+  local real status
+  real="$(python3 -c 'import os, sys; print(os.path.realpath(sys.executable))')"
+  mkdir -p "$WORK/noff"; ln -sf "$real" "$WORK/noff/python3"
+  env -u MOTION_EXPLAINER_FFMPEG PATH="$WORK/noff" "$WORK/noff/python3" "$RECORD" "$WORK/probe.html" "$WORK/noff/out.mp4" > "$WORK/noff.out" 2>&1; status=$?
+  [ "$status" -eq 3 ] || { why="record exited $status without ffmpeg: $(head -2 "$WORK/noff.out" | tr '\n' ' ')"; return 1; }
+  [ ! -e "$WORK/noff/out.mp4" ] || { why="record wrote a file without ffmpeg"; return 1; }
+  grep -qi "install ffmpeg" "$WORK/noff.out" || { why="record did not say how to install ffmpeg: $(head -2 "$WORK/noff.out" | tr '\n' ' ')"; return 1; }
+}
+
+build_keeps_faces_at_3_times_their_width_and_script_pictures_up_to_4800_pixels() {
+  need "$BUILD" || return 1
+  local big="$WORK/big"
+  mkdir -p "$big/theme" "$big/script"
+  python3 - "$OUT_THEME" "$big" <<'PY' || { why="the large pictures could not be written"; return 1; }
+import json, os, struct, sys, zlib
+src, big = sys.argv[1], sys.argv[2]
+def png(path, w, h, color):
+    row = b"\x00" + bytes(color) * w
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(row * h, 6)) + chunk(b"IEND", b""))
+# One character whose faces are 1000 pixels wide, shown at a quarter of that, 250 pixels.
+png(os.path.join(big, "theme", "face.png"), 1000, 1200, (40, 120, 120, 255))
+theme = json.load(open(os.path.join(src, "theme.json")))
+theme["characterScale"] = 0.25
+theme["characters"] = {"one": {"default": "wait", "faces": {"wait": "face.png"}}}
+theme["images"] = {}
+json.dump(theme, open(os.path.join(big, "theme", "theme.json"), "w"))
+# A picture of the script, 6000 pixels wide, without px.
+png(os.path.join(big, "script", "wide.png"), 6000, 300, (250, 250, 250, 255))
+script = {"lang": "en", "title": "Pixels", "cast": {"a": {"character": "one", "label": "A"}},
+          "images": {"wide": {"file": "wide.png"}},
+          "objects": {"page": {"type": "screen", "image": "wide", "address": "pixels", "width": 620}},
+          "scenes": [{"chapter": "One", "cast": ["a"], "objects": ["page"], "beats": [{"do": "say", "who": "a", "text": "A wide page."}]}],
+          "figures": []}
+json.dump(script, open(os.path.join(big, "script", "script.json"), "w"))
+PY
+  build "$big/theme" "$big/script/script.json" "$WORK/big.html" || return 1
+  why="$(python3 - "$WORK/big.html" <<'PY'
+import base64, sys
+from mxpage import held
+page = open(sys.argv[1]).read()
+theme = held(page, "MX_THEME")
+def size(uri):
+    raw = base64.b64decode(uri.split(",", 1)[1])
+    if raw[:4] != b"RIFF" or raw[8:12] != b"WEBP":
+        return None
+    kind = raw[12:16]
+    if kind == b"VP8X":
+        return 1 + int.from_bytes(raw[24:27], "little"), 1 + int.from_bytes(raw[27:30], "little")
+    if kind == b"VP8 ":
+        return int.from_bytes(raw[26:28], "little") & 0x3fff, int.from_bytes(raw[28:30], "little") & 0x3fff
+    if kind == b"VP8L":
+        bits = int.from_bytes(raw[21:25], "little")
+        return (bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1
+    return None
+one = theme["characters"]["one"]
+face = size(theme["images"][one["faces"]["wait"]])
+if one["width"] != 250 or not face or abs(face[0] - 750) > 1:
+    print("the character shows at %s pixels and its face is kept at %s" % (one["width"], face)); sys.exit(1)
+wide = size(theme["images"]["wide"])
+if not wide or wide[0] != 4800:
+    print("the 6000-pixel picture of the script is kept at %s" % (wide,)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times() {
+  python3 - "$SKILL_DIR/SKILL.md" "$SKILL_DIR/references/theme.md" <<'PY' || { why="SKILL.md does not name record.py for the MP4, or the theme reference does not ask for pictures 3 times the size they show at"; return 1; }
+import re, sys
+skill = " ".join(open(sys.argv[1]).read().split())
+theme = " ".join(open(sys.argv[2]).read().split())
+row = next((l for l in open(sys.argv[2]) if l.startswith("| `px` |")), "")
+ok = "record.py" in skill and "mp4" in skill.lower() and re.search(r"\b(3|three) times\b", row)
+sys.exit(0 if ok else 1)
+PY
+}
+
+# --- 6. references, SKILL.md, the bundle, and paths --------------------------------------------------
 
 references_describe_every_field_of_a_theme_and_a_script() {
   need "$SCHEMA" "$ENGINE/engine.js" || return 1
@@ -1012,6 +1180,11 @@ check "figures under the video draw from the script's objects" figures_under_the
 check "the effects core is bundled unmodified with its license" the_effects_core_is_bundled_unmodified_with_its_license
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
 check "both examples build as scripts with the default theme" both_examples_build_as_scripts_with_the_default_theme
+check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video
+check "the MP4 shows no bar of steps and no pause badge" the_mp4_shows_no_bar_of_steps_and_no_pause_badge
+check "record without ffmpeg says how to install it and writes nothing" record_without_ffmpeg_says_how_to_install_it_and_writes_nothing
+check "build keeps faces at 3 times their width and script pictures up to 4800 pixels" build_keeps_faces_at_3_times_their_width_and_script_pictures_up_to_4800_pixels
+check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show
 check "SKILL.md keeps lines to one sentence and labels to names" skill_md_keeps_lines_to_one_sentence_and_labels_to_names

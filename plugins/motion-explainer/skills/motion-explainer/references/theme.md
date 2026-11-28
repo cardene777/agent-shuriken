@@ -75,7 +75,7 @@ The faces are the poses of the character too: the four bodies of `themes/pixel` 
 | Field | Needed | What it holds |
 |---|---|---|
 | `file` | yes | The path of a PNG, WebP, JPEG, or SVG file |
-| `px` | no | The longest side the picture is shrunk to, 200 when left out. Give about twice the size it shows at |
+| `px` | no | The longest side the picture is shrunk to, 200 when left out. Give about 3 times the size it shows at, so the 1920x1080 MP4 of `record.py` stays sharp |
 | `crop` | no | `false` keeps the whole canvas; the picture is cut to what is visible when left out |
 | `group` | no | A name shared by the layers of one thing, such as the back and the front of a folder; they are cut by one box so they stay in register |
 | `jpeg` | no | `true` stores a large opaque picture, such as a background, as JPEG |
