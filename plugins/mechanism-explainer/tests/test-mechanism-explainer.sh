@@ -496,21 +496,22 @@ many_examples() {
 # Every template has an example page on a public subject that the pinned dragon checks and exports without an
 # error. Skipped when the pinned dragon is not on the machine, so nothing is fetched (#569).
 examples_pass() {
-  local version id md out
+  local version id md out dragon
   version="$(grep -o -E '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' "$DOC" | head -1)"
   for id in $TYPES; do
     md="$SKILL/examples/$id.md"
     [ -f "$md" ] || { why="examples/$id.md is missing"; return 1; }
   done
   mkdir -p "$T/examples"
-  if ! (cd "$T/examples" && npm exec --offline --yes --package="$version" -- dragon --version >/dev/null 2>&1); then
-    why="dragon ${version#@cardenelabs/dragon@} is not on this machine"; return 77
-  fi
+  # npm finds the cached dragon once, and the examples run its command directly, since each npm exec takes
+  # seconds on a loaded machine.
+  dragon="$(cd "$T/examples" && npm exec --offline --yes --package="$version" -- sh -c 'command -v dragon' 2>/dev/null)"
+  [ -n "$dragon" ] || { why="dragon ${version#@cardenelabs/dragon@} is not on this machine"; return 77; }
   for id in $TYPES; do
     cp "$SKILL/examples/$id.md" "$T/examples/$id.md"
-    out="$(cd "$T/examples" && npm exec --offline --yes --package="$version" -- dragon check "$id.md" 2>&1)" \
+    out="$(cd "$T/examples" && "$dragon" check "$id.md" 2>&1)" \
       || { why="dragon check examples/$id.md: $(printf '%s' "$out" | head -2 | tr '\n' ' ')"; return 1; }
-    (cd "$T/examples" && npm exec --offline --yes --package="$version" -- dragon export "$id.md" >/dev/null 2>&1) \
+    (cd "$T/examples" && "$dragon" export "$id.md" >/dev/null 2>&1) \
       && [ -s "$T/examples/$id.html" ] || { why="dragon export examples/$id.md wrote no page"; return 1; }
   done
 }
@@ -687,10 +688,17 @@ PY
 )" || { why="$out"; return 1; }
 }
 
+# scripts/check.sh runs once and the checks below read its lines, since one run takes minutes on a loaded
+# machine.
+repo_check() {
+  [ -f "$T/repo-check.out" ] || (cd "$ROOT" && bash scripts/check.sh > "$T/repo-check.out" 2>&1)
+  cat "$T/repo-check.out"
+}
+
 # The repository's manifest check, relayed from scripts/check.sh.
 repo_manifests() {
   local out
-  out="$(cd "$ROOT" && bash scripts/check.sh 2>&1)"
+  out="$(repo_check)"
   printf '%s\n' "$out" | grep -q -x 'ok    plugin manifests agree' \
     || { why="$(printf '%s\n' "$out" | grep -A3 'plugin manifests agree' | head -4 | tr '\n' ' ')"; return 1; }
 }
@@ -699,7 +707,7 @@ repo_manifests() {
 # and article-diagram-styles must match the contents those skills provide (#569).
 repo_musubi() {
   local out
-  out="$(cd "$ROOT" && bash scripts/check.sh 2>&1)"
+  out="$(repo_check)"
   printf '%s\n' "$out" | grep -q -x 'ok    musubi declarations match the contents they follow' \
     || { why="$(printf '%s\n' "$out" | grep -A3 'musubi declarations' | head -4 | tr '\n' ' ')"; return 1; }
 }
