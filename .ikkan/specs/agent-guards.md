@@ -133,3 +133,7 @@
 | `AGENT_GUARDS_PACKAGE_MANAGER=off`, `AGENT_GUARDS_COMMIT_SUBJECT=off`, and `AGENT_GUARDS_CI=off` each turn off only their own check | check `"each convention check turns off with its own variable"` | #630 |
 | README.md, README.ja.md, docs/how-it-works.md, and docs/how-it-works.ja.md name the conventions file, its three lines, and the three variables | check `"the docs name the convention checks"` | #630 |
 | The plugin's CHANGELOG.md names the three convention checks under Unreleased | check `"the changelog names the convention checks"` | #630 |
+| With a `default-branch` line in the conventions file and no variable, the secret write hook refuses an edit and the git hook refuses `git add`, `git commit`, `git push`, `git merge`, and `git rebase` on the default branch | check `"the default-branch line turns the default branch checks on"` | #635 |
+| `AGENT_GUARDS_DEFAULT_BRANCH=off` turns the default branch checks off even with the line, and the git and secret write hooks exit at once when every check of theirs is off | check `"the off variable wins over the default-branch line"` | #635 |
+| Without the line, `AGENT_GUARDS_DEFAULT_BRANCH=on` alone still turns the checks on, and without both nothing on the default branch is refused | check `"default branch checks wait until turned on"` | #635 |
+| README.md, README.ja.md, docs/how-it-works.md, docs/how-it-works.ja.md, and the Unreleased section of the changelog name the `default-branch` line | check `"the docs and the changelog name the default-branch line"` | #635 |
