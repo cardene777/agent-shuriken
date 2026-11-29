@@ -103,6 +103,8 @@
 .mx .cursor svg { width: 100%; height: 100%; display: block; }
 @keyframes mxclick { 0% { box-shadow: 0 0 0 calc(4px / var(--z)) var(--accent), 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 100% { box-shadow: 0 0 0 calc(4px / var(--z)) var(--accent), 0 0 0 calc(26px / var(--z)) transparent; } }
 .mx .pic { display: grid; place-items: center; }
+/* A card picture has a box of a set size; its one track takes that size, so max-height holds the picture inside. */
+.mx .part.pic { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .mx .prop { position: relative; display: grid; justify-items: center; }
 .mx .ppic { position: relative; width: 100%; }
 .mx .ppic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .15s; }

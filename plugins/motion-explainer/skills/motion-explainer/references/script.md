@@ -166,7 +166,7 @@ An `image` part and a `button` part sit in the middle of the card at their own s
 | `checks` | `items`, `style`, `look` | A list of checks, each with `id` and `text`; `set` gives one the state `ok` or `ng`. `style` `plain` drops the boxes |
 | `slots` | `count`, `cols`, `height`, `image`, `numbered` | Empty slots that `fill` fills with `image` one by one; `numbered` shows a number in each |
 | `counter` | `start`, `total`, `unit`, `label`, `look` | A count such as 3/20; `count` and `fill` move it. `label` names the bar of the Sakuga look |
-| `image` | `image`, `states`, `width`, `height` | A picture with states |
+| `image` | `image`, `states`, `width`, `height` | A picture with states, 110 wide when `width` is left out and as tall as the shape of the picture at that width when `height` is left out; the picture shows whole inside its box |
 | `field` | `label`, `placeholder` | An input box that `type` writes into |
 
 `look` `sakuga` draws a `button`, `checks`, or `counter` part as a control of Sakuga VFX, which reacts with its own effects as the beats play.
@@ -220,6 +220,7 @@ The arrow is a thick line and a notched head with an ink outline, and white dots
 | `hidden` | no | `true` keeps the arrow off until `show` names it |
 
 An arrow grows in as its scene starts and goes off with its scene.
+A label keeps its size while the things scale, so the gaps between the columns, and between the cast and the things, widen to hold the widest label of the scene, and the things shrink to make that room.
 Keep two arrows or fewer in a scene, so the labels do not crowd the things.
 
 ## Beats

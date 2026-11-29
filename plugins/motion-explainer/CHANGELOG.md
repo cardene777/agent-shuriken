@@ -22,6 +22,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - An arrow is a thick line and a notched head with an ink outline and a shadow, as the Sakuga controls have, and white dots flow along it toward the head. Its line ends inside the head, where before the round end of a thin line poked out past the tip, and an arrow with `dash` draws the same shape in a lighter color
 - A script takes `chapters: "bar"`, which shows nothing at the top of the frame and leaves the chapters to the bar of steps. `build.py` refuses another value of `chapters`, and with `tabs` the chosen tab keeps its words in line with the other tabs
 - A row of Sakuga checks that a beat marks holds the box of its checkbox and the shadow of the box inside its color
+- A card picture without `height` is as tall as the shape of its picture at its width, and every card picture shows whole inside its box. Before, the box was 80 pixels tall, and a picture taller than wide spilled out of it over the part below
+- The gaps between the columns of a scene, and between the cast and the things, widen to hold the widest arrow label of the scene. Before, a gap was 80 pixels at the scale of the scene, and a wider label covered the things beside it
 
 ## [1.0.0] - 2026-11-28
 
