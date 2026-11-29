@@ -5,6 +5,13 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-29
+
+- Each question gets one of nine types by what the reader asks: mechanism, exchange, decision, comparison, state, structure, record, procedure, or terms. `references/templates.json` holds one page template per type, naming its `####` headings in order, its figure structure from `article-diagram-styles` with the dragon kind that draws it, and its tables or code, and lists the structures dragon cannot draw yet with the closest kind to draw each in. `examples/<type>.md` holds one page written from each template
+- The plan follows the structure of the `explaining` skill and picks figure structures from the `structures` of `article-diagram-styles`, both read through musubi as optional follows, and the plan shown to the user names each question's type and each figure's structure
+- Each question uses the examples it needs, instead of one example for the whole explainer
+- The page is drawn by dragon 0.91.0: a header holds the title and a tab for the overview and each topic, and the menu on the left lists the questions of the open topic and the headings of the open page, with no numbers and no arrows. Questions are no longer numbered in the page
+
 ## [0.6.0] - 2026-11-27
 
 - Before anything is written, the skill writes the outline of the explainer as `outline.json`, draws it as one light HTML page with `scripts/outline.py`, and opens it in a browser. The page shows the title and its point first, then each chapter as a closed toggle with its point, and inside it the pages and their sections as headings with their points under them, with one button that opens and closes every chapter. The explainer is written only after the person approves the outline

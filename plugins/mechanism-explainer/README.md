@@ -1,7 +1,7 @@
 # Mechanism Explainer
 
-Write an explainer of a system, a mechanism, or a piece of research: the outline comes first as a light page you read and approve in your browser, then each question gets a page with a one-sentence answer, `####` headings, and one figure drawn in the dragon notation that follows the flow or the mechanism, and the same explainer prints to a PDF.
-An explainer of one kind of material with five or fewer questions is one page, and an explainer with six or more questions or more than one kind of material opens on an overview page and shows each topic on its own page, with a side menu like a documentation site.
+Write an explainer of a system, a mechanism, or a piece of research: the outline comes first as a light page you read and approve in your browser, then each question gets a page laid out from the template of its question type, with a one-sentence answer, `####` headings, and one figure drawn in the dragon notation that follows the flow or the mechanism, and the same explainer prints to a PDF.
+An explainer of one kind of material with five or fewer questions is one page, and an explainer with six or more questions or more than one kind of material opens on an overview page and shows each topic on its own page, opened from a tab in the header like a documentation site.
 
 English · [日本語](README.ja.md)
 
@@ -41,17 +41,20 @@ You can also call it: run `/mechanism-explainer:mechanism-explainer` in Claude C
 In GitHub Copilot CLI, write `/mechanism-explainer` in your request, and in Gemini CLI, describe the task.
 
 1. The agent reads the material you point to and opens the outline in your browser: the title and its point, then each chapter as a toggle with its point, holding its pages and their sections, each with its point. Change it until you approve it
-2. The agent shows the plan of the figures: for each question, the figure with its kind and what the reader sees in it. Change it until it fits
+2. The agent shows the plan of the figures: for each question, its type, and the figure with its structure, its kind, and what the reader sees in it. Change it until it fits
 3. The agent writes the page as Markdown with `layout: guide`, checks every figure and its layout with dragon, and fixes what dragon names
 4. The agent exports the page with dragon, prints the PDF, and gives you the paths of the Markdown, the HTML that opens offline, and the PDF
 
-The page opens with an overview figure of the whole mechanism, and a side menu lists every topic and its questions by short names, without numbers.
-In the page, questions are numbered per topic, such as `2-1`.
-With two or more topics, the page has no tabs at the top: it splits into an overview page and one page per topic, and each question is its own page inside its topic.
-The side menu lists the topics, their questions, and the headings of the open page, each level opens and closes with an arrow, and each page ends with links to the previous and next pages.
+The page opens with an overview figure of the whole mechanism.
+With two or more topics, the page splits into an overview page and one page per topic, and each question is its own page inside its topic.
+A header holds the title and a tab for the overview and each topic, and the menu on the left lists the questions of the open topic by short names and the headings of the open page, with no numbers and no arrows.
+Each page ends with links to the previous and next pages.
 The topics are ordered so the mechanism comes first and the records and the reference material come last.
 Pressing a box of the overview figure opens the topic that explains it, and each topic page opens with a map: the overview with that topic's boxes in color, and the one-sentence answers of its questions.
 Under each question, its one-sentence answer comes first, then `####` headings divide the page, and the figure has one sentence before it on what to look at and a short paragraph after it on what it shows.
+Each question gets one of nine types by what the reader asks: mechanism, exchange, decision, comparison, state, structure, record, procedure, or terms.
+The page of a question follows the template of its type in `skills/mechanism-explainer/references/templates.json`, which names the `####` headings in order, the figure structure from article-diagram-styles with the dragon kind that draws it, and the tables or code.
+`skills/mechanism-explainer/examples/` holds one page written from each template.
 Terms you may not know are underlined and open a card with their meaning, and check questions open their answer on a click.
 The PDF is printed on A3 paper by default. It holds the overview and every topic in order, with every step of each figure and the box cards open under each figure.
 By default the files are kept in `explainer/<name>/` of the folder you work in.
@@ -60,10 +63,12 @@ By default the files are kept in `explainer/<name>/` of the folder you work in.
 
 | Tool | When it's needed |
 |---|---|
-| Node.js 20 or later with `npx` | Always. The agent runs `npx -y @cardenelabs/dragon@0.89.0`, which fetches dragon into npm's cache on first use |
+| Node.js 20 or later with `npx` | Always. The agent runs `npx -y @cardenelabs/dragon@0.91.0`, which fetches dragon into npm's cache on first use |
 | `python3` | To draw the outline page and print the PDF. The one that ships with macOS works |
 | Chrome, Chromium, Edge, Brave, or Playwright's headless shell | To print the PDF. Without one, you still get the HTML, and any browser can print it |
 | The dragon plugin | Optional. When its `dragon` skill is installed, the agent plans and writes the figures on its `plan`, `page`, `notation`, and `cheatsheet` formats |
+| The explaining plugin | Optional. When its `explaining` skill is installed, the agent builds the explainer on its `structure` format |
+| The diagram-styles plugin | Optional. When its `article-diagram-styles` skill is installed, the agent picks the figure structures from its `structures` format |
 | The japanese-writing plugin | Optional. For a page in Japanese, the agent checks the prose against its writing rules, `japanese-writing/rules` |
 | The `musubi` command | Optional. When it is installed, the agent runs `musubi check` before reading the dragon formats and the writing rules of japanese-writing |
 
@@ -76,7 +81,7 @@ In short:
 - It runs dragon through `npx` on your machine. npm downloads the dragon package from the npm registry on first use; your material is never sent
 - It prints the PDF with your browser in headless mode and a throwaway profile, which is removed afterwards, so your own browser profile is never used
 - It writes the outline (`outline.json` and `outline.html`), the Markdown, the HTML, the offline HTML, and the PDF to `explainer/<name>/`, or to a folder you name, and keeps nothing else
-- `skills/mechanism-explainer/musubi.json` declares through musubi that the skill follows the `plan`, `page`, `notation`, and `cheatsheet` formats of the `dragon` skill, as optional follows with `"optional": true`. The agent reads them only when the dragon plugin is installed. It also declares `japanese-writing/rules`, the writing rules of japanese-writing, as an optional follow for Japanese only, with `"when": {"languages": ["ja"]}`, read only for a page in Japanese when japanese-writing is installed
+- `skills/mechanism-explainer/musubi.json` declares through musubi that the skill follows the `plan`, `page`, `notation`, and `cheatsheet` formats of the `dragon` skill, as optional follows with `"optional": true`. The agent reads them only when the dragon plugin is installed. It also declares `japanese-writing/rules`, the writing rules of japanese-writing, as an optional follow for Japanese only, with `"when": {"languages": ["ja"]}`, read only for a page in Japanese when japanese-writing is installed. `explaining/structure` and `article-diagram-styles/structures` are optional follows too, read only when the explaining or the diagram-styles plugin is installed
 
 ## License
 

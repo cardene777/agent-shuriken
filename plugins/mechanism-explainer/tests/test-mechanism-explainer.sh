@@ -230,27 +230,25 @@ PY2
 }
 
 # The skill keeps an explainer with one topic on one page, and splits one with two or more topics into an
-# overview page and one page per topic with no tabs at the top (#560). No page still says topic tabs, the
-# shape of #547, or one page per question, the shape of #533. The Japanese phrases are written as escapes:
-# "the overview tab", "a tab per topic", and "the topic tab".
+# overview page and one page per topic (#560). No page still says one page per question, the shape of #533.
+# Tabs are not refused, since the header of dragon 0.91.0 holds a tab for the overview and each topic (#569).
 splits_topics() {
   [ -f "$DOC" ] || { why="SKILL.md is missing"; return 1; }
   local phrase f
-  for phrase in 'one topic is one page' 'two or more topics' 'an overview page' 'one page per topic' 'no tabs at the top'; do
+  for phrase in 'one topic is one page' 'two or more topics' 'an overview page' 'one page per topic'; do
     grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md does not say '$phrase'"; return 1; }
   done
   for f in "${PAGES[@]}"; do
     if python3 - "$f" <<'PY3'
 import re, sys
 pattern = re.compile(
-    r"one page per question|an overview tab|one tab per topic|topic tabs?\b"
-    "|\u5168\u4f53\u50cf\u306e\u30bf\u30d6|\u8a71\u984c\u3054\u3068\u306e\u30bf\u30d6|\u8a71\u984c\u306e\u30bf\u30d6",
+    r"one page per question",
     re.IGNORECASE,
 )
 sys.exit(0 if any(pattern.search(line) for line in open(sys.argv[1], encoding="utf-8")) else 1)
 PY3
     then
-      why="${f#"$ROOT"/} still splits the explainer into tabs or into one page per question"
+      why="${f#"$ROOT"/} still splits the explainer into one page per question"
       return 1
     fi
   done
@@ -287,25 +285,50 @@ links_overview() {
   grep -q -F -- 'Every box of the overview figure' "$DOC" || { why="SKILL.md does not link every box of the overview figure"; return 1; }
 }
 
-# Every dragon the skill and its pages run is 0.89.0 or later, the first version that drops the tabs at the
-# top and lists the topics, the questions, and the headings of the open page in a side menu that opens and
-# closes with arrows (#560).
-pins_docs_menu_dragon() {
-  local f v
+# Every dragon the skill and its pages run is 0.91.0 or later, the first version that puts a tab for the
+# overview and each topic in the header and lists only the questions of the open topic and the headings of the
+# open page in the menu, with no numbers and no arrows. SKILL.md exports through one exact version (#569).
+pins_chapter_tabs_dragon() {
+  local f v versions
   for f in "$DOC" "$PLUGIN/README.md" "$PLUGIN/README.ja.md" "$PLUGIN/docs/how-it-works.md" "$PLUGIN/docs/how-it-works.ja.md"; do
     for v in $(grep -o -E 'dragon@?[ ]?[0-9]+\.[0-9]+\.[0-9]+' "$f" | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | sort -u); do
-      python3 -c 'import sys; a = tuple(map(int, sys.argv[1].split("."))); sys.exit(0 if a >= (0, 89, 0) else 1)' "$v" \
-        || { why="${f#"$ROOT"/} runs dragon $v, older than 0.89.0"; return 1; }
+      python3 -c 'import sys; a = tuple(map(int, sys.argv[1].split("."))); sys.exit(0 if a >= (0, 91, 0) else 1)' "$v" \
+        || { why="${f#"$ROOT"/} runs dragon $v, older than 0.91.0"; return 1; }
     done
   done
+  versions="$(grep -o -E '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' "$DOC" | sort -u | wc -l | tr -d ' ')"
+  [ "$versions" = "1" ] || { why="SKILL.md runs $versions versions of dragon, not one"; return 1; }
 }
 
-# SKILL.md tells the agent that each question is its own page, that the side menu has no numbers,
-# and that it lists the headings of the open page (#554, #560).
-describes_question_pages() {
-  local phrase
-  for phrase in 'each question is its own page' 'side menu without numbers' 'headings of the open page' 'opens and closes with an arrow'; do
+# SKILL.md tells the agent the page of dragon 0.91.0: each question is its own page, the header holds a tab
+# for the overview and each topic, and the menu lists the questions of the open topic and the headings of the
+# open page with no numbers and no arrows. No page still says that there are no tabs at the top, that the
+# menu lists every topic, that its levels open and close with an arrow, or that questions are numbered (#569).
+# The Japanese phrases are written as escapes: "open and close with an arrow", "a tab at the top of the
+# page", "every topic in the side menu", and "numbered per topic".
+describes_chapter_tabs() {
+  local phrase f hit
+  for phrase in 'each question is its own page' 'a tab for the overview and each topic' 'questions of the open topic' 'headings of the open page' 'no numbers and no arrows'; do
     grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md does not say '$phrase'"; return 1; }
+  done
+  for f in "${PAGES[@]}"; do
+    hit="$(python3 - "$f" <<'PY6'
+import re, sys
+pattern = re.compile(
+    r"open(s|ing)? and clos(e|es|ing) (with an arrow|its arrows)|tabs at the top|menu lists (every topic|the topics)"
+    r"|lists every topic|numbered per topic"
+    "|\u77e2\u5370\u3067\u958b\u3051\u9589\u3081|\u9801\u306e\u4e0a(\u306b|\u306e)\u30bf\u30d6"
+    "|\u76ee\u6b21\u306b\u5168\u3066\u306e\u8a71\u984c|\u8a71\u984c\u3054\u3068\u306b\u756a\u53f7",
+    re.IGNORECASE,
+)
+for number, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
+    found = pattern.search(line)
+    if found:
+        print(f"{number} '{found.group(0)}'")
+        break
+PY6
+)"
+    [ -z "$hit" ] || { why="${f#"$ROOT"/}:$hit still describes the menu of dragon 0.89.0"; return 1; }
   done
 }
 
@@ -356,6 +379,138 @@ PY
   local f
   for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
     grep -qF 'japanese-writing/rules' "$PLUGIN/$f" || { why="$f does not name japanese-writing/rules"; return 1; }
+  done
+}
+
+# The plan follows the structure of explaining: musubi.json names explaining/structure, and SKILL.md tells
+# the agent to read references/structure.md of explaining before it plans the questions (#569).
+follows_explaining() {
+  local musubi="$SKILL/musubi.json" plan guide
+  [ -f "$musubi" ] || { why="musubi.json is missing"; return 1; }
+  jq -e '.follows["explaining/structure"].version | type == "string"' "$musubi" >/dev/null 2>&1 \
+    || { why="musubi.json does not follow explaining/structure"; return 1; }
+  grep -q -F 'open the `explaining` skill by name and read the file it names for `structure`' "$DOC" \
+    || { why="SKILL.md does not tell the agent to read the structure of explaining"; return 1; }
+  plan="$(grep -n -m1 -F 'read the file it names for `structure`' "$DOC" | cut -d: -f1)"
+  guide="$(first_line 'layout: guide')"
+  [ -n "$plan" ] && [ -n "$guide" ] && [ "$plan" -lt "$guide" ] \
+    || { why="SKILL.md reads the structure of explaining after it writes the page (line $plan, page line $guide)"; return 1; }
+}
+
+TEMPLATES="$SKILL/references/templates.json"
+STRUCTURES="$ROOT/plugins/diagram-styles/skills/article-diagram-styles/data/built-in-structures.json"
+TYPES="mechanism exchange decision comparison state structure record procedure terms"
+# The kinds dragon 0.91.0 draws, from the table of kinds in its skill and its catalog.
+DRAGON_KINDS="sequence architecture state git time tree lineup try checkout pipe chart flow cycle mind er matrix venn sankey judge cards"
+
+# Prints why the templates file at $1 is wrong, or nothing. $2 is the check: types, structures, or kinds.
+template_problem() {
+  python3 - "$1" "$2" "$STRUCTURES" "$TYPES" "$DRAGON_KINDS" <<'PY5'
+import json, sys
+path, what, structures_path, types, kinds = sys.argv[1:6]
+try:
+    data = json.load(open(path, encoding="utf-8"))
+except (OSError, ValueError) as error:
+    print(f"templates.json cannot be read: {error}"); sys.exit(0)
+templates = data.get("templates", [])
+ids = [t.get("id") for t in templates]
+if what == "types":
+    if ids != types.split():
+        print(f"templates.json lists {ids}, not the nine types in order"); sys.exit(0)
+    for t in templates:
+        heads = t.get("headings", [])
+        if not isinstance(heads, list) or len(heads) < (1 if t["id"] == "terms" else 2):
+            print(f"the template {t['id']} names too few #### headings"); sys.exit(0)
+        if not str(t.get("question", "")).strip() or not str(t.get("tables", "")).strip():
+            print(f"the template {t['id']} lacks its question or its tables or code"); sys.exit(0)
+        if "figure" not in t:
+            print(f"the template {t['id']} does not say which figure it holds"); sys.exit(0)
+    sys.exit(0)
+known = set(json.load(open(structures_path, encoding="utf-8")).get("structures", {}))
+figures = [(t["id"], t["figure"]) for t in templates if t.get("figure")]
+if what == "structures":
+    for tid, figure in figures:
+        if figure.get("structure") not in known:
+            print(f"the template {tid} names the structure {figure.get('structure')}, which article-diagram-styles does not provide"); sys.exit(0)
+    sys.exit(0)
+gaps = {g.get("structure"): g for g in data.get("gaps", [])}
+kinds = set(kinds.split())
+for tid, figure in figures:
+    kind, structure = figure.get("kind"), figure.get("structure")
+    if kind in kinds:
+        continue
+    gap = gaps.get(structure)
+    if kind is None and gap and gap.get("closest") in kinds and str(gap.get("why", "")).strip():
+        continue
+    print(f"the template {tid} draws {structure} in {kind}, which is neither a dragon kind nor a listed gap"); sys.exit(0)
+PY5
+}
+
+# The skill holds one page template for each of the nine question types, each with its #### headings in
+# order, its figure, and its tables or code, and SKILL.md tells the agent to lay out each question from it (#569).
+holds_templates() {
+  local out
+  [ -f "$TEMPLATES" ] || { why="references/templates.json is missing"; return 1; }
+  grep -q -F 'references/templates.json' "$DOC" || { why="SKILL.md does not name references/templates.json"; return 1; }
+  out="$(template_problem "$TEMPLATES" types)"
+  [ -z "$out" ] || { why="$out"; return 1; }
+}
+
+# Every figure structure a template names is one article-diagram-styles provides, musubi.json follows
+# article-diagram-styles/structures, and a template with a structure it does not provide is refused (#569).
+picks_structures() {
+  local out bad="$T/bad-templates.json"
+  [ -f "$TEMPLATES" ] || { why="references/templates.json is missing"; return 1; }
+  jq -e '.follows["article-diagram-styles/structures"].version | type == "string"' "$SKILL/musubi.json" >/dev/null 2>&1 \
+    || { why="musubi.json does not follow article-diagram-styles/structures"; return 1; }
+  jq -e '.provides.structures.file == "references/structures.md"' \
+    "$ROOT/plugins/diagram-styles/skills/article-diagram-styles/musubi.json" >/dev/null 2>&1 \
+    || { why="article-diagram-styles does not provide its structures as the content structures"; return 1; }
+  out="$(template_problem "$TEMPLATES" structures)"
+  [ -z "$out" ] || { why="$out"; return 1; }
+  jq '(.templates[] | select(.figure != null) | .figure.structure) |= "no-such-structure"' "$TEMPLATES" > "$bad"
+  out="$(template_problem "$bad" structures)"
+  [ -n "$out" ] || { why="a template with a structure article-diagram-styles does not provide is not refused"; return 1; }
+}
+
+# Every structure the templates use is drawn in a dragon kind, or is named in the gap list with the closest
+# kind and why dragon cannot draw it yet, so the later dragon issue reads one list (#569).
+maps_kinds() {
+  local out
+  [ -f "$TEMPLATES" ] || { why="references/templates.json is missing"; return 1; }
+  out="$(template_problem "$TEMPLATES" kinds)"
+  [ -z "$out" ] || { why="$out"; return 1; }
+}
+
+# Each question uses the examples it needs, instead of one example for the whole explainer (#569).
+many_examples() {
+  grep -q -F 'each question uses the examples it needs' "$DOC" \
+    || { why="SKILL.md does not let each question use the examples it needs"; return 1; }
+  if grep -q -i -E 'one (running )?example (for|through) the whole' "$DOC"; then
+    why="SKILL.md still limits the explainer to one example"; return 1
+  fi
+}
+
+# Every template has an example page on a public subject that the pinned dragon checks and exports without an
+# error. Skipped when the pinned dragon is not on the machine, so nothing is fetched (#569).
+examples_pass() {
+  local version id md out dragon
+  version="$(grep -o -E '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' "$DOC" | head -1)"
+  for id in $TYPES; do
+    md="$SKILL/examples/$id.md"
+    [ -f "$md" ] || { why="examples/$id.md is missing"; return 1; }
+  done
+  mkdir -p "$T/examples"
+  # npm finds the cached dragon once, and the examples run its command directly, since each npm exec takes
+  # seconds on a loaded machine.
+  dragon="$(cd "$T/examples" && npm exec --offline --yes --package="$version" -- sh -c 'command -v dragon' 2>/dev/null)"
+  [ -n "$dragon" ] || { why="dragon ${version#@cardenelabs/dragon@} is not on this machine"; return 77; }
+  for id in $TYPES; do
+    cp "$SKILL/examples/$id.md" "$T/examples/$id.md"
+    out="$(cd "$T/examples" && "$dragon" check "$id.md" 2>&1)" \
+      || { why="dragon check examples/$id.md: $(printf '%s' "$out" | head -2 | tr '\n' ' ')"; return 1; }
+    (cd "$T/examples" && "$dragon" export "$id.md" >/dev/null 2>&1) \
+      && [ -s "$T/examples/$id.html" ] || { why="dragon export examples/$id.md wrote no page"; return 1; }
   done
 }
 
@@ -531,12 +686,28 @@ PY
 )" || { why="$out"; return 1; }
 }
 
+# scripts/check.sh runs once and the checks below read its lines, since one run takes minutes on a loaded
+# machine.
+repo_check() {
+  [ -f "$T/repo-check.out" ] || (cd "$ROOT" && bash scripts/check.sh > "$T/repo-check.out" 2>&1)
+  cat "$T/repo-check.out"
+}
+
 # The repository's manifest check, relayed from scripts/check.sh.
 repo_manifests() {
   local out
-  out="$(cd "$ROOT" && bash scripts/check.sh 2>&1)"
+  out="$(repo_check)"
   printf '%s\n' "$out" | grep -q -x 'ok    plugin manifests agree' \
     || { why="$(printf '%s\n' "$out" | grep -A3 'plugin manifests agree' | head -4 | tr '\n' ' ')"; return 1; }
+}
+
+# The musubi declarations check of scripts/check.sh, relayed so this test names it: the follows of explaining
+# and article-diagram-styles must match the contents those skills provide (#569).
+repo_musubi() {
+  local out
+  out="$(repo_check)"
+  printf '%s\n' "$out" | grep -q -x 'ok    musubi declarations match the contents they follow' \
+    || { why="$(printf '%s\n' "$out" | grep -A3 'musubi declarations' | head -4 | tr '\n' ' ')"; return 1; }
 }
 
 check "the marketplace lists the plugin with its pages" marketplace_and_pages
@@ -552,13 +723,13 @@ check "the skill names each question for the side menu" menu_names
 check "the skill explains every figure before and after it" figure_explained
 check "the test page has an overview and menu names" test_page_overview
 check "no page calls the explainer one page" no_one_page
-check "the skill splits two or more topics into pages without tabs" splits_topics
+check "the skill splits two or more topics into pages" splits_topics
 check "the skill splits at six questions or more than one kind" splits_by_count
 check "the skill sorts the topics by kind" sorts_kinds
 check "the skill puts a question after the topic it needs" orders_needed
 check "the skill links overview boxes to their topics" links_overview
-check "the skill pins a dragon with the docs menu" pins_docs_menu_dragon
-check "the skill describes question pages and the docs menu" describes_question_pages
+check "the skill pins a dragon with chapter tabs" pins_chapter_tabs_dragon
+check "the skill describes question pages and chapter tabs" describes_chapter_tabs
 check "the skill asks for one figure and headings per question" asks_one_figure
 check "mechanism-explainer follows rules of japanese-writing for Japanese pages" follows_japanese_rules
 check "the skill plans the outline and shows it before writing" outline_first
@@ -569,6 +740,13 @@ check "the outline script refuses a bullet" refuses_bullet
 check "the skill gives the reader-first writing rules" reader_first_rules
 check "the skill keeps the outline design rules with their sources" design_sources
 check "plugin manifests agree" repo_manifests
+check "musubi declarations match the contents they follow" repo_musubi
+check "the skill follows the structure of explaining" follows_explaining
+check "the skill holds a page template for each of the nine question types" holds_templates
+check "the templates pick figure structures that article-diagram-styles provides" picks_structures
+check "every structure of the templates maps to a dragon kind or the gap list" maps_kinds
+check "the skill lets each question use the examples it needs" many_examples
+check "every template example passes dragon check and export" examples_pass
 
 printf 'mechanism-explainer: ran %d checks, %d failed, %d skipped\n' "$((PASS + FAIL + SKIP))" "$FAIL" "$SKIP"
 [ "$FAIL" -eq 0 ]

@@ -1,0 +1,90 @@
+{
+  "about": "One page template per type of question. Give each question the type whose question matches what the reader asks, write its #### headings in this order with names for the question, draw its figure in the structure and the dragon kind named here, and write its tables or code. examples/<id>.md shows a page written from each template.",
+  "templates": [
+    {
+      "id": "mechanism",
+      "question": "How does it work?",
+      "headings": ["Parts", "Flow", "Limits"],
+      "figure": {"structure": "process-flow", "kind": "architecture"},
+      "tables": "A table of the parts with what each one does, and code only when the reader runs one line of it"
+    },
+    {
+      "id": "exchange",
+      "question": "Who sends what to whom, and in which order?",
+      "headings": ["Parties", "Messages", "Failures"],
+      "figure": {"structure": "message-sequence", "kind": "sequence"},
+      "tables": "A table of the messages with their fields, and one sample message as code"
+    },
+    {
+      "id": "decision",
+      "question": "What decides the outcome?",
+      "headings": ["Conditions", "Branches", "Cases"],
+      "figure": {"structure": "decision-branch", "kind": "flow"},
+      "tables": "A table of the conditions with a value that passes and a value that fails"
+    },
+    {
+      "id": "comparison",
+      "question": "How do the options differ?",
+      "headings": ["Options", "Differences", "Choice"],
+      "figure": {"structure": "side-by-side", "kind": "judge"},
+      "tables": "A table of the options against the same points, one row per point"
+    },
+    {
+      "id": "state",
+      "question": "Which states can it be in, and what moves it?",
+      "headings": ["States", "Transitions", "End states"],
+      "figure": {"structure": "state-machine", "kind": "state"},
+      "tables": "A table of the events with the state before and the state after"
+    },
+    {
+      "id": "structure",
+      "question": "What is it made of, and what holds what?",
+      "headings": ["Whole", "Parts", "Boundaries"],
+      "figure": {"structure": "tree", "kind": "mind"},
+      "tables": "A table of the parts with what each one holds, and the shape itself as code when the reader writes it"
+    },
+    {
+      "id": "record",
+      "question": "What was run, and what came out?",
+      "headings": ["Setup", "Run", "Results"],
+      "figure": {"structure": "quantity-trend", "kind": "chart"},
+      "tables": "The commands as code, and a table of the values that came out"
+    },
+    {
+      "id": "procedure",
+      "question": "How do I do it?",
+      "headings": ["Preparation", "Steps", "Check"],
+      "figure": {"structure": "process-flow", "kind": "flow"},
+      "tables": "Each command as code, and a table of the options the reader picks"
+    },
+    {
+      "id": "terms",
+      "question": "What does each word mean?",
+      "headings": ["Terms"],
+      "figure": null,
+      "tables": "A table of each term with its meaning and the question where it first appears"
+    }
+  ],
+  "gaps": [
+    {
+      "structure": "layers",
+      "closest": "architecture",
+      "why": "dragon has no kind that stacks levels on top of each other, so each level is drawn as a group of an architecture figure, from the top level down"
+    },
+    {
+      "structure": "nesting",
+      "closest": "architecture",
+      "why": "dragon draws no boundary inside another, so each boundary is drawn as a group of an architecture figure and the note of a box names the boundary that holds it"
+    },
+    {
+      "structure": "before-after",
+      "closest": "state",
+      "why": "dragon has no kind that shows one thing twice side by side, so the change is drawn as a state figure with the state before, the change, and the state after"
+    },
+    {
+      "structure": "journey-map",
+      "closest": "time",
+      "why": "dragon has no kind that lays out what a person does and feels at each stage, so the stages are drawn as spans of a time figure with a note for each"
+    }
+  ]
+}
