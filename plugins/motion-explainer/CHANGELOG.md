@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-28
+
 - A video is now built from a theme folder and a script by `build.py <theme-folder> <script.json> <page.html>`, which replaces `motion_explainer.py check` and `render` and the spec format. The theme holds the colors, the font, the characters with their faces, and its pictures with their anchors; the script holds the cast, the things on screen, the scenes of beats, and the figures. `references/theme.md` and `references/script.md` describe every field
 - The skill ships `themes/pixel`, the four pixel-art bodies (robot, android, guide, and drone) with the faces wait, explain, surprised, and cheer, and `build.py` takes the theme folder of another plugin
 - The things on screen can be a picture with states, things in rows joined by lines that stay in place while nodes pop in, things hung on a rail or standing in a tray on the line of an anchor, a captured page that zooms to one rect, and a small screen made of buttons, checks, slots, counters, and fields. The engine places the cast at the edges and the things between them so nothing overlaps
@@ -24,5 +26,6 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - Figures under the player answer one question each, drawn from the same art: the stage at the end of a scene with numbered labels, the order of states joined by arrows, two cases side by side, and a table
 - The page works at a phone width without sideways scroll, reads in light and dark, and names its colors and fonts after the keys of the shared theme file
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v0.1.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v1.0.0...HEAD
+[1.0.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v1.0.0
 [0.1.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v0.1.0
