@@ -91,7 +91,11 @@ function buildPart(oid, p) {
       // With the Sakuga look the count also fills a Sakuga progress bar toward the total.
       if (p.look === 'sakuga') { e = el('div', 'part counter skprog', `<sakuga-progress label="${esc(p.label || '')}"></sakuga-progress><p><b>${esc(p.start ?? 0)}</b> / ${esc(p.total)}${esc(p.unit || '')}</p>`); e._total = p.total; break; }
       e = el('div', 'part counter', `<b>${esc(p.start ?? 0)}</b>/${esc(p.total)}${esc(p.unit || '')}`); break;
-    case 'image': e = el('div', 'part pic'); e.style.width = (p.width || 110) + 'px'; e.style.height = (p.height || 80) + 'px'; images(e, p.image, p.states); break;
+    case 'image': {
+      // Without a height, the box takes the shape of its picture at its width, so the picture shows whole there.
+      const w = p.width || 110, h = p.height || Math.round(w * ((TH.aspect || {})[p.image] || 80 / 110));
+      e = el('div', 'part pic'); e.style.width = w + 'px'; e.style.height = h + 'px'; images(e, p.image, p.states); break;
+    }
     case 'field': e = el('div', 'part field', `<label>${esc(p.label)}</label><div class="box"><span class="val"></span><span class="ph">${esc(p.placeholder || '')}</span></div>`); break;
     default: throw new Error('unknown part type: ' + p.type);
   }
@@ -442,8 +446,16 @@ function layout() {
 
   // A scene with arrows leaves room for them: wider gaps between columns and from the cast.
   // An arrow from a member of the cast needs more room on that side, for the arrow and the label above it.
-  const gx = comp.links ? 80 : GAP, gy = comp.links ? 58 : GAP, room = comp.links ? 30 : 0;
-  const onLinks = (comp.linkIds || []).map(id => LK[id]), touches = side => onLinks.some(l => side.some(c => c.id === l.from || c.id === l.to)) ? 60 : 0;
+  // A label keeps its size while the things scale, so a gap holds the widest label of the scene and 16 pixels.
+  let gx = comp.links ? 80 : GAP;
+  const gy = comp.links ? 58 : GAP, room = comp.links ? 30 : 0;
+  const onLinks = (comp.linkIds || []).map(id => LK[id]);
+  const wide = ls => Math.max(0, ...ls.map(l => l.label ? l.label.offsetWidth + 16 : 0));
+  const need = wide(onLinks);
+  const touches = side => {
+    const ls = onLinks.filter(l => side.some(c => c.id === l.from || c.id === l.to));
+    return ls.length ? Math.max(60, wide(ls) - room - 4) : 0;
+  };
   const x0 = left.length ? x + 4 + room + touches(left) : 30, x1 = right.length ? xr - 4 - room - touches(right) : W - 30;
   const cols = comp.columns.map(c => c.filter(id => OBJ[id])).filter(c => c.length);
   const shown = new Set(cols.flat());
@@ -454,8 +466,15 @@ function layout() {
       const ws = c.map(id => OBJ[id].body.offsetWidth), hs = c.map(id => OBJ[id].body.offsetHeight);
       return { w: Math.max(...ws), h: hs.reduce((a, b) => a + b, 0) + gy * (c.length - 1), ws, hs };
     });
-    const totW = dims.reduce((a, d) => a + d.w, 0) + gx * (cols.length - 1), maxH = Math.max(...dims.map(d => d.h));
-    const s = Math.min(comp.zoom || 1.3, (x1 - x0) / totW, (BOTTOM - TOP) / maxH);
+    const sumW = dims.reduce((a, d) => a + d.w, 0), maxH = Math.max(...dims.map(d => d.h)), n = cols.length - 1;
+    const cap = Math.min(comp.zoom || 1.3, (BOTTOM - TOP) / maxH), scaleAt = g => Math.min(cap, (x1 - x0) / (sumW + g * n));
+    // Widen the gaps until a gap at the scale of the scene holds the label: at the scale the zoom and the height
+    // allow when the width still fits, or where the width sets the scale, at g * (x1 - x0) / (sumW + g * n) = need.
+    if (n && gx * scaleAt(gx) < need) {
+      const g = need / cap;
+      gx = scaleAt(g) >= cap ? g : need * sumW / Math.max(1, (x1 - x0) - need * n);
+    }
+    const totW = sumW + gx * n, s = scaleAt(gx);
     // The objects center on the frame, and move off the middle only as far as the cast needs.
     let cx = Math.max(x0, Math.min(x1 - totW * s, W / 2 - totW * s / 2));
     cols.forEach((c, i) => {

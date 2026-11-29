@@ -2235,6 +2235,95 @@ for r in rows:
 '
 }
 
+# card_pics: builds a probe page whose last scene holds one card with two pictures of the tag, which is taller
+# than wide: one with a width alone, and one with a height shorter than the tag at that width. It saves to
+# $WORK/cardpics.json, for each picture, the box of the part and of the picture it shows, in the pixels of
+# the card at its own size, and the shape of the picture as its height over its width.
+card_pics() {
+  [ -s "$WORK/cardpics.json" ] && return 0
+  script_variant cardpics '
+s["objects"]["tags"] = {"type": "card", "title": "Tags", "width": 240, "parts": [
+    {"type": "image", "id": "free", "image": "tag", "width": 60},
+    {"type": "text", "id": "t", "text": "Under the picture."},
+    {"type": "image", "id": "short", "image": "tag", "width": 60, "height": 40}]}
+s["scenes"].append({"chapter": "Pics", "cast": ["a"], "objects": ["tags"], "zoom": 1,
+    "beats": [{"do": "say", "who": "a", "text": "Two pictures."}]})
+' || return 1
+  build "$OUT_THEME" "$WORK/cardpics/script.json" "$WORK/cardpics/page.html" || return 1
+  js cardpics <<'JS'
+MX.seek(MX.END - 1, false);
+await wait(600);
+const card = video.querySelector('.obj[data-object="tags"] .card'), c = box(card), k = c[2] / 240;
+const at = e => { const b = box(e); return [(b[0] - c[0]) / k, (b[1] - c[1]) / k, b[2] / k, b[3] / k]; };
+const parts = [...card.querySelectorAll(':scope > .part.pic')];
+const read = p => { const im = [...p.querySelectorAll('img')].find(i => +getComputedStyle(i).opacity > 0.5);
+  return { box: at(p), pic: im ? at(im) : null, shape: im && im.naturalWidth ? im.naturalHeight / im.naturalWidth : null }; };
+out.free = parts[0] ? read(parts[0]) : null;
+out.short = parts[1] ? read(parts[1]) : null;
+out.text = at(card.querySelector(':scope > p.part'));
+JS
+  probe_js "$WORK/cardpics/page.html" cardpics 1000
+}
+
+a_card_picture_without_a_height_takes_the_shape_of_its_picture() {
+  card_pics || return 1
+  judge cardpics '
+p = got["free"]
+if not p or not p["pic"] or not p["shape"]:
+    print("the card shows no picture without a height"); sys.exit(1)
+b, s = p["box"], p["shape"]
+if abs(b[3] - b[2] * s) > 1:
+    print("the box of a picture %.1f wide is %.1f tall, want %.1f for its shape %.3f" % (b[2], b[3], b[2] * s, s)); sys.exit(1)
+i = p["pic"]
+if i[0] < b[0] - 0.5 or i[1] < b[1] - 0.5 or i[0] + i[2] > b[0] + b[2] + 0.5 or i[1] + i[3] > b[1] + b[3] + 0.5:
+    print("the picture spans %s, outside its box %s" % ([round(v, 1) for v in i], [round(v, 1) for v in b])); sys.exit(1)
+if i[1] + i[3] > got["text"][1] + 0.5:
+    print("the picture reaches y %.1f, over the text below it at %.1f" % (i[1] + i[3], got["text"][1])); sys.exit(1)
+'
+}
+
+a_card_picture_stays_inside_the_box_the_script_gives() {
+  card_pics || return 1
+  judge cardpics '
+p = got["short"]
+if not p or not p["pic"] or not p["shape"]:
+    print("the card shows no picture with a height"); sys.exit(1)
+b, i, s = p["box"], p["pic"], p["shape"]
+if abs(b[2] - 60) > 0.5 or abs(b[3] - 40) > 0.5:
+    print("the box of the picture is %.1f x %.1f, want 60 x 40" % (b[2], b[3])); sys.exit(1)
+if i[0] < b[0] - 0.5 or i[1] < b[1] - 0.5 or i[0] + i[2] > b[0] + b[2] + 0.5 or i[1] + i[3] > b[1] + b[3] + 0.5:
+    print("the picture spans %s, outside its box %s" % ([round(v, 1) for v in i], [round(v, 1) for v in b])); sys.exit(1)
+if abs(i[3] / i[2] - s) > 0.03:
+    print("the picture shows %.1f x %.1f, off its shape %.3f" % (i[2], i[3], s)); sys.exit(1)
+'
+}
+
+# An arrow label wider than 80 frame pixels in a scene of three columns, between each pair of columns.
+an_arrow_label_stands_clear_of_the_things_beside_it_in_a_scene_of_three_columns() {
+  script_variant widelabels '
+s["scenes"].append({"chapter": "Wide", "cast": ["a", {"id": "b", "side": "right"}], "objects": ["box", "note", "pic"],
+    "links": [{"id": "l-w1", "from": "box", "to": "note", "label": "a rather long label"},
+              {"id": "l-w2", "from": "note", "to": "pic", "label": "another long label", "dash": True}],
+    "beats": [{"do": "say", "who": "a", "text": "Long labels."}]})
+' || return 1
+  build "$OUT_THEME" "$WORK/widelabels/script.json" "$WORK/widelabels/page.html" || return 1
+  { printf '%s\n' "$ARROWS_JS"; echo 'out.s = arrows(MX.SCENE_T.length - 1);'; } | js widelabels
+  probe_js "$WORK/widelabels/page.html" widelabels 1000 || return 1
+  judge widelabels '
+s = got["s"]
+if sorted(t for t, _ in s["labels"]) != ["a rather long label", "another long label"]:
+    print("the scene shows the labels %s" % [t for t, _ in s["labels"]]); sys.exit(1)
+for text, b in s["labels"]:
+    if b[2] <= 80:
+        print("the label %r is %.1f pixels wide, not wider than 80" % (text, b[2])); sys.exit(1)
+    for name, t in s["things"].items():
+        dx = min(b[0] + b[2], t[0] + t[2]) - max(b[0], t[0])
+        dy = min(b[1] + b[3], t[1] + t[3]) - max(b[1], t[1])
+        if dx > 0 and dy > 0:
+            print("the label %r overlaps %s by %.1f x %.1f pixels" % (text, name, dx, dy)); sys.exit(1)
+'
+}
+
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
@@ -2294,6 +2383,9 @@ check "a script with chapters bar shows nothing at the top of the frame" a_scrip
 check "the chosen chapter tab keeps its words in line with the others" the_chosen_chapter_tab_keeps_its_words_in_line_with_the_others
 check "build refuses a chapters value other than tabs or bar" build_refuses_a_chapters_value_other_than_tabs_or_bar
 check "a marked row of Sakuga checks holds its box and the shadow of the box" a_marked_row_of_sakuga_checks_holds_its_box_and_the_shadow_of_the_box
+check "a card picture without a height takes the shape of its picture" a_card_picture_without_a_height_takes_the_shape_of_its_picture
+check "a card picture stays inside the box the script gives" a_card_picture_stays_inside_the_box_the_script_gives
+check "an arrow label stands clear of the things beside it in a scene of three columns" an_arrow_label_stands_clear_of_the_things_beside_it_in_a_scene_of_three_columns
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
 check "both examples build as scripts with the default theme" both_examples_build_as_scripts_with_the_default_theme
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video
