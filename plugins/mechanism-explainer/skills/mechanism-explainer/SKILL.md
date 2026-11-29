@@ -9,13 +9,15 @@ Write an explainer that gives the reader what they came to learn, with the answe
 Before anything is written, the skill draws the outline of the explainer as one light HTML page, opens it in a browser, and changes it until the user approves it.
 Material of one kind with five or fewer questions makes one topic, and an explainer with one topic is one page.
 Six or more questions, or more than one kind of material, make two or more topics, and an explainer with two or more topics is split into an overview page and one page per topic, so the reader never scrolls through every topic at once.
-Like a documentation site, a header holds the title and a tab for the overview and each topic, and a menu on the left lists the questions of the open topic and the headings of the open page, with no numbers and no arrows.
+Like a documentation site, a header holds the title and a tab for the overview and each topic, and a menu on the left lists the questions of the open topic and the headings of the open page, with no numbers, and a page row that lists headings or figure titles has an arrow that folds its list.
+The guide opens light even when the computer shows dark, and the switch at the right end of the header turns the page and its figures dark.
 Each topic page opens with a map: the part of the overview figure it explains and the one-sentence answers of its questions.
 Each page answers one question: its one-sentence answer comes first, then the page is laid out from the template of its question type: `####` headings in the template's order, one figure per question that follows the flow or the mechanism the question asks about, at most two, and tables or code where they are enough.
 The figures come first and the prose follows them, and every long explanation sits in a card that opens just below the box it belongs to.
 dragon draws the figures and exports the page, so this skill plans the outline and the figures, writes the page in dragon's Markdown, checks it, exports it, and prints the PDF.
 
-Talk to the user in the language they write in, and write the outline and the page in that language.
+Talk to the user in the language they write in, and write the outline and the page in that one language unless the user asks for another.
+When the user asks for English as well, add an English page as step 6 says, and when the user asks for the explainer in English, write only English.
 Where it says to ask the user, use AskUserQuestion in Claude Code, and ask in the chat with numbered options in other agents.
 
 All files are next to this `SKILL.md`, and the commands below set `D` to the absolute path of that folder at the start of the same shell command.
@@ -23,10 +25,10 @@ The examples write into `explainer/<slug>/` of the folder the user works in; use
 
 ## 1. Check the setup
 
-The page is drawn by dragon 0.91.0, fetched by npm into its cache on first use.
+The page is drawn by dragon 0.93.0, fetched by npm into its cache on first use.
 
 ```bash
-npx -y @cardenelabs/dragon@0.91.0 --version
+npx -y @cardenelabs/dragon@0.93.0 --version
 ```
 
 - When `npx` is missing, stop and tell the user to install Node.js 20 or later from nodejs.org.
@@ -170,7 +172,8 @@ With two or more topics, dragon splits the page into an overview page and one pa
 A header holds the title and a tab for the overview and each topic, and the open tab is bold and underlined.
 The overview page shows the title, the page lead, the overview figure, and the topics in order, with no menu.
 A topic page opens on its map and the one-sentence answers of its questions, and each question is its own page: a question in the menu or a row of the answers shows only that question.
-The menu on the left lists the questions of the open topic (`###`) and, under the open question, the headings of the open page (`####`), with no numbers and no arrows.
+The menu on the left lists the questions of the open topic (`###`) and, under the open question, the headings of the open page (`####`), with no numbers.
+A page row that lists headings or figure titles has an arrow on its left that points down for the open page, and pressing it folds or unfolds the list without leaving the page.
 The open page has a gray background and bold text in the menu.
 Pressing a heading in the menu scrolls to it, and the menu marks the heading on screen.
 At a width of 860 pixels or less, the menu folds into a menu button above the page, and choosing a page closes it.
@@ -211,8 +214,8 @@ If the `japanese-writing` skill is not installed, go on without the `rules` of `
 ## 5. Check the notation and the layout
 
 ```bash
-npx -y @cardenelabs/dragon@0.91.0 check explainer/<slug>/<slug>.md
-npx -y @cardenelabs/dragon@0.91.0 check --layout explainer/<slug>/<slug>.md
+npx -y @cardenelabs/dragon@0.93.0 check explainer/<slug>/<slug>.md
+npx -y @cardenelabs/dragon@0.93.0 check --layout explainer/<slug>/<slug>.md
 ```
 
 Fix every error that `check` prints, one at a time, and run it again until it prints none.
@@ -223,12 +226,22 @@ Add `--lang ja` to both commands when the page is in Japanese, so the messages a
 ## 6. Export the page
 
 ```bash
-npx -y @cardenelabs/dragon@0.91.0 export explainer/<slug>/<slug>.md
-npx -y @cardenelabs/dragon@0.91.0 embed explainer/<slug>/<slug>.html
+npx -y @cardenelabs/dragon@0.93.0 export explainer/<slug>/<slug>.md
+npx -y @cardenelabs/dragon@0.93.0 embed explainer/<slug>/<slug>.html
 ```
 
 - `export` writes `<slug>.html` next to the Markdown. Add `--lang ja` when the page is in Japanese, so the words dragon adds to the page are Japanese.
 - `embed` writes `<slug>.offline.html`, which carries its scripts and opens without a network connection. Hand this file to other people.
+
+When the user asks for English as well, write `explainer/<slug>/<slug>.en.md` in English beside `<slug>.md`, with the same topics, questions, `####` headings, check questions in each section, and terms, and give it its own terms file (`glossary.en.md`) when the page has one.
+Check it as step 5 says, then export both with one command, which writes one `<slug>.html` with a language switch in the header, and embed that file as above.
+
+```bash
+npx -y @cardenelabs/dragon@0.93.0 export explainer/<slug>/<slug>.md explainer/<slug>/<slug>.en.md
+```
+
+dragon names the file and line of every difference between the two pages; fix each one and export again.
+When the user asks for the explainer in English, write only English: write `<slug>.md` in English and export it alone.
 
 ## 7. Print the PDF
 
@@ -238,7 +251,7 @@ D=<folder of this SKILL.md>; python3 "$D/scripts/to-pdf.py" explainer/<slug>/<sl
 
 It prints the page with a Chromium-based browser already on the machine, on A3 paper unless `--paper a4` or `--paper letter` is given, and writes `<slug>.offline.pdf`.
 The PDF holds what dragon's print styles draw.
-With dragon 0.91.0, that is the overview and every topic in order, also when the screen splits them into pages, without the header, the menu, or the previous and next links, with the steps of each figure drawn two to a sheet, the check answers open, and the box cards open under each figure.
+With dragon 0.93.0, that is the overview and every topic in order, drawn light even when the reader switched the page dark, also when the screen splits them into pages, without the header, the menu, or the previous and next links, with the steps of each figure drawn two to a sheet, the check answers open, and the box cards open under each figure.
 
 | Exit code | What to do |
 |---|---|

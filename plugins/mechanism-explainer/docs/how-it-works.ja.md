@@ -10,7 +10,7 @@ Mechanism Explainerは、題材を、読み手の問いに順に答える説明�
 
 | 段 | 起きること | 実行する物 |
 |---|---|---|
-| 準備を確かめる | エージェントがdragon 0.91.0が動くかを確かめます | `npx -y @cardenelabs/dragon@0.91.0 --version` |
+| 準備を確かめる | エージェントがdragon 0.93.0が動くかを確かめます | `npx -y @cardenelabs/dragon@0.93.0 --version` |
 | 構成案を立てる | 題、章、章の中の頁、頁の中の節を、それぞれの要点の1文と共に`outline.json`に書きます。構成案を明るい頁にしてブラウザで開き、承認を受けるまで直します | `scripts/outline.py` |
 | 図の案を立てる | 問いごとに`references/templates.json`から型を当て、全体像の図と、問いごとに型のテンプレートの形と種類で構成案の`####`の見出しの下に置く図1枚 (多くて2枚) を決め、合うまで直します | なし |
 | 書く | `layout: guide`と`note: pop`を持つ`<name>.md`と、語を集めた`glossary.md`を書きます | なし |

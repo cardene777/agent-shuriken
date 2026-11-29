@@ -10,7 +10,7 @@ The design rules of the outline page and the source of each are in [outline-desi
 
 | Step | What happens | What it runs |
 |---|---|---|
-| Check the setup | The agent confirms that dragon 0.91.0 runs | `npx -y @cardenelabs/dragon@0.91.0 --version` |
+| Check the setup | The agent confirms that dragon 0.93.0 runs | `npx -y @cardenelabs/dragon@0.93.0 --version` |
 | Plan the outline | The agent writes `outline.json`: the title, the chapters, their pages, and their sections, each with its point in one sentence. It draws the outline as a light page, opens it in your browser, and changes it until you approve it | `scripts/outline.py` |
 | Plan the figures | The agent gives each question a type from `references/templates.json`, plans the overview figure and one figure per question (two at most) in the structure and the kind of the type's template, under the `####` headings of the outline, and changes the plan until you agree | Nothing |
 | Write | The agent writes `<name>.md` with `layout: guide` and `note: pop`, and a `glossary.md` for terms | Nothing |

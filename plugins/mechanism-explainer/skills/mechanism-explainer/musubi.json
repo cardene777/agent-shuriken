@@ -8,7 +8,7 @@
     },
     "dragon/page": {
       "version": "^1.0.0",
-      "integrity": "sha256-Fr+QMkeIz/qAjdAzfNObcIlYd7LhC+qun2H4VjEJs5M=",
+      "integrity": "sha256-PsWWRQX76PucdytV0dmybMdnMluAWxDLw2eCvRwSI8M=",
       "optional": true
     },
     "dragon/cheatsheet": {

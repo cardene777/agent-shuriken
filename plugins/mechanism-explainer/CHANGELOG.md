@@ -5,6 +5,11 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
+- When the user asks for English as well, the agent writes `<slug>.en.md` beside `<slug>.md` with the same topics, questions, headings, check questions, and terms, and exports both as one guide with a language switch in the header. When the user asks for the explainer in English, it writes only English. Otherwise it keeps writing one explainer in the language the user writes in
+- The page is drawn by dragon 0.93.0: the page and its figures open light even when the computer shows dark, the switch at the right end of the header turns them dark together, and the PDF prints light. In the menu, a page row that lists headings or figure titles has an arrow that folds its list
+
 ## [0.7.0] - 2026-11-29
 
 - Each question gets one of nine types by what the reader asks: mechanism, exchange, decision, comparison, state, structure, record, procedure, or terms. `references/templates.json` holds one page template per type, naming its `####` headings in order, its figure structure from `article-diagram-styles` with the dragon kind that draws it, and its tables or code, and lists the structures dragon cannot draw yet with the closest kind to draw each in. `examples/<type>.md` holds one page written from each template
