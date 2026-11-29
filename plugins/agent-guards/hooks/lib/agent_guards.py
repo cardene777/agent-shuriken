@@ -2247,14 +2247,23 @@ def inside(path, folder):
     return path == folder or path.startswith(folder.rstrip("/") + "/")
 
 
-# Places under the home folder that hold credentials or the shell's startup, refused for any delete or
-# move. Only the built-in places count; the places a user adds to secret-paths are kept from reads only.
+# Places under the home folder that hold credentials, the shell's startup, or programs started at login,
+# refused for any delete or move. Only the built-in places count; the places a user adds to secret-paths
+# are kept from reads only. The logout files are here rather than in STARTUP_NAMES, so the startup-key
+# check of the secret write hook reads the same files as before.
 CREDENTIAL_PLACES = (".ssh", ".aws", ".config/gcloud", ".azure", ".gnupg", ".docker", ".kube", ".npmrc",
                      ".git-credentials", ".netrc", ".pgpass", "Library/Keychains", "Library/Messages",
                      "Library/Mail", "Library/Calendars", "Library/Safari", "Library/Cookies",
                      "Library/Group Containers", "Library/Application Support/AddressBook",
                      "Library/Application Support/Google/Chrome", "Library/Application Support/Firefox",
-                     "Library/Application Support/1Password")
+                     "Library/Application Support/1Password",
+                     # Password stores: pass, GNOME Keyring, and the Bitwarden app and CLI.
+                     ".password-store", ".local/share/keyrings", "Library/Application Support/Bitwarden",
+                     "Library/Application Support/Bitwarden CLI", ".config/Bitwarden CLI",
+                     # The macOS privacy permissions granted to each app.
+                     "Library/Application Support/com.apple.TCC",
+                     # Programs launchd and systemd start for the user, and the files a shell runs at logout.
+                     "Library/LaunchAgents", ".config/systemd", ".zlogout", ".bash_logout")
 # Folders of the system, refused for any delete or move of a place inside them, except the temporary
 # folders below.
 SYSTEM_FOLDERS = ("/etc", "/usr", "/bin", "/sbin", "/var", "/System", "/Library", "/opt", "/root", "/boot",

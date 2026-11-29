@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- The delete check also refuses deleting and moving the password stores `~/.password-store` (pass), `~/.local/share/keyrings` (GNOME Keyring), and the data of the Bitwarden app and CLI, the macOS privacy permissions in `~/Library/Application Support/com.apple.TCC`, the programs started at login in `~/Library/LaunchAgents` and `~/.config/systemd`, and `~/.zlogout` and `~/.bash_logout`, with no `protected-paths` file, so `rm -rf ~/.password-store` and `rm -rf ~/Library/LaunchAgents` are refused like `rm -rf ~/.aws`.
+
 ## [0.8.0] - 2026-11-29
 
 - The delete check refuses `rm`, `mv`, and `find -delete` of the credential places and shell startup files in your home folder, such as `rm -rf ~/.aws`, `rm -rf ~/Library/Keychains`, and `rm -f ~/.zshrc`, of a place inside a system folder outside the temporary folders, such as `rm -rf /usr/local` and `rm -f /etc/hosts`, and of another account's home folder, such as `rm -rf /Users/<name>`. It refuses `rm -rf .git` and `mv .git`, while `rm -f .git/index.lock` passes.
