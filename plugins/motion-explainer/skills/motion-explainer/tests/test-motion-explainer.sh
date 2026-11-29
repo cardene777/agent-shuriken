@@ -27,7 +27,8 @@
 #      with their scene, the things center on the frame, and the pixel cast stands about 175 pixels tall.
 #      The controls react to the beats and reset on a jump back, a leaving bar stops drawing, a stamp sits
 #      on the corner of its card, a new speaker's bubble does not slide, a thing that leaves fades out
-#      first, a number keeps its unit on its line, and the play check reports overlaps while a page plays.
+#      first, a number keeps its unit on its line, and the play check reports overlaps while a page plays
+#      and finds none while both examples play.
 #
 # The browser cases open a copy of a built page with a probe script added. The probe drives window.MX and
 # writes what it saw into <pre id="mx-probe">, which `browser.py dump` prints. Animation frames do not run
@@ -1683,6 +1684,20 @@ PY
   ls "$WORK/pushed-frames"/*.png > /dev/null 2>&1 || { why="the play check saved no frame"; return 1; }
 }
 
+# In the redelivery example the parcel stays and slides while the phone arrives where it slides from, so
+# the phone must wait for the slide to end.
+both_examples_play_without_an_overlap() {
+  need "$CACHE_SCRIPT" "$REDELIVERY_SCRIPT" "$PIXEL/theme.json" || return 1
+  build "$PIXEL" "$CACHE_SCRIPT" "$WORK/cache-pixel.html" || return 1
+  build "$PIXEL" "$REDELIVERY_SCRIPT" "$WORK/redelivery-pixel.html" || return 1
+  local example
+  for example in cache redelivery; do
+    play_run "play-$example" "$WORK/$example-pixel.html" || return 1
+    grep -q "^page errors: none" "$WORK/play-$example.play" || { why="the play check did not run $example: $(head -2 "$WORK/play-$example.play" | tr '\n' ' ')"; return 1; }
+    [ "$(cat "$WORK/play-$example.status")" = 0 ] || { why="$example: $(grep -m2 '^scene ' "$WORK/play-$example.play" | tr '\n' ' ')"; return 1; }
+  done
+}
+
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
@@ -1721,6 +1736,7 @@ check "a new speaker's bubble appears without sliding across the frame" a_new_sp
 check "a thing that leaves fades out before the next one fades in" a_thing_that_leaves_fades_out_before_the_next_one_fades_in
 check "a number and its unit stay on one line" a_number_and_its_unit_stay_on_one_line
 check "the play check reports overlaps while the page plays" the_play_check_reports_overlaps_while_the_page_plays
+check "both examples play without an overlap" both_examples_play_without_an_overlap
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
 check "both examples build as scripts with the default theme" both_examples_build_as_scripts_with_the_default_theme
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video
