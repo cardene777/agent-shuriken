@@ -300,24 +300,25 @@ pins_chapter_tabs_dragon() {
   [ "$versions" = "1" ] || { why="SKILL.md runs $versions versions of dragon, not one"; return 1; }
 }
 
-# SKILL.md tells the agent the page of dragon 0.91.0: each question is its own page, the header holds a tab
+# SKILL.md tells the agent the page of dragon 0.93.0: each question is its own page, the header holds a tab
 # for the overview and each topic, and the menu lists the questions of the open topic and the headings of the
-# open page with no numbers and no arrows. No page still says that there are no tabs at the top, that the
-# menu lists every topic, that its levels open and close with an arrow, or that questions are numbered (#569).
-# The Japanese phrases are written as escapes: "open and close with an arrow", "a tab at the top of the
-# page", "every topic in the side menu", and "numbered per topic".
+# open page with no numbers, where a page row that lists headings or figure titles has an arrow that folds its
+# list (#642). No page still says that there are no tabs at the top, that the menu lists every topic, that the
+# menu has no numbers and no arrows, or that questions are numbered (#569, #642).
+# The Japanese phrases are written as escapes: "a tab at the top of the page", "every topic in the side
+# menu", "numbered per topic", and "no numbers and no fold marks".
 describes_chapter_tabs() {
   local phrase f hit
-  for phrase in 'each question is its own page' 'a tab for the overview and each topic' 'questions of the open topic' 'headings of the open page' 'no numbers and no arrows'; do
+  for phrase in 'each question is its own page' 'a tab for the overview and each topic' 'questions of the open topic' 'headings of the open page' 'with no numbers' 'has an arrow that folds its list'; do
     grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md does not say '$phrase'"; return 1; }
   done
   for f in "${PAGES[@]}"; do
     hit="$(python3 - "$f" <<'PY6'
 import re, sys
 pattern = re.compile(
-    r"open(s|ing)? and clos(e|es|ing) (with an arrow|its arrows)|tabs at the top|menu lists (every topic|the topics)"
-    r"|lists every topic|numbered per topic"
-    "|\u77e2\u5370\u3067\u958b\u3051\u9589\u3081|\u9801\u306e\u4e0a(\u306b|\u306e)\u30bf\u30d6"
+    r"tabs at the top|menu lists (every topic|the topics)"
+    r"|lists every topic|numbered per topic|no numbers and no arrows"
+    "|\u756a\u53f7\u3068\u958b\u3051\u9589\u3081\u306e\u5370|\u9801\u306e\u4e0a(\u306b|\u306e)\u30bf\u30d6"
     "|\u76ee\u6b21\u306b\u5168\u3066\u306e\u8a71\u984c|\u8a71\u984c\u3054\u3068\u306b\u756a\u53f7",
     re.IGNORECASE,
 )
@@ -328,7 +329,7 @@ for number, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
         break
 PY6
 )"
-    [ -z "$hit" ] || { why="${f#"$ROOT"/}:$hit still describes the menu of dragon 0.89.0"; return 1; }
+    [ -z "$hit" ] || { why="${f#"$ROOT"/}:$hit still describes an older menu of dragon"; return 1; }
   done
 }
 
@@ -710,6 +711,66 @@ repo_musubi() {
     || { why="$(printf '%s\n' "$out" | grep -A3 'musubi declarations' | head -4 | tr '\n' ' ')"; return 1; }
 }
 
+# SKILL.md keeps writing the outline and the page in the language the user writes in, in that one language
+# unless the user asks for another. No page says that the explainer is Japanese by default (#642).
+user_language() {
+  local f
+  grep -q -F -- 'Talk to the user in the language they write in' "$DOC" \
+    || { why="SKILL.md does not talk in the language the user writes in"; return 1; }
+  grep -q -E -- 'write the outline and the page in that (one )?language' "$DOC" \
+    || { why="SKILL.md does not write the outline and the page in the user's language"; return 1; }
+  for f in "${PAGES[@]}"; do
+    if grep -q -i -E -- 'Japanese (by default|unless)' "$f"; then
+      why="${f#"$ROOT"/} makes Japanese the default language"; return 1
+    fi
+  done
+}
+
+# When the user asks for English as well, SKILL.md writes <slug>.en.md with the same topics, questions,
+# headings, check questions, and terms, and exports both with one dragon export, which gives the guide a
+# language switch in the header; when the user asks for the explainer in English, it writes only English (#642).
+english_pair() {
+  local phrase
+  for phrase in 'asks for English as well' '`explainer/<slug>/<slug>.en.md`' 'the same topics, questions, `####` headings, check questions in each section, and terms' 'language switch in the header' 'asks for the explainer in English' 'write only English'; do
+    grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md does not say '$phrase'"; return 1; }
+  done
+  grep -q -E -- '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+ export explainer/<slug>/<slug>\.md explainer/<slug>/<slug>\.en\.md' "$DOC" \
+    || { why="SKILL.md does not export the Japanese and English pages with one dragon export"; return 1; }
+}
+
+# Every dragon the skill and its pages run is 0.93.0 or later, the first version that draws the figures with
+# the page's light or dark and puts a light and dark switch in the header (cardene777/dragon#4086), and
+# SKILL.md runs one exact version (#642).
+pins_switch_dragon() {
+  local f v versions
+  for f in "$DOC" "$PLUGIN/README.md" "$PLUGIN/README.ja.md" "$PLUGIN/docs/how-it-works.md" "$PLUGIN/docs/how-it-works.ja.md"; do
+    for v in $(grep -o -E 'dragon@?[ ]?[0-9]+\.[0-9]+\.[0-9]+' "$f" | grep -o -E '[0-9]+\.[0-9]+\.[0-9]+' | sort -u); do
+      python3 -c 'import sys; a = tuple(map(int, sys.argv[1].split("."))); sys.exit(0 if a >= (0, 93, 0) else 1)' "$v" \
+        || { why="${f#"$ROOT"/} runs dragon $v, older than 0.93.0"; return 1; }
+    done
+  done
+  versions="$(grep -o -E '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' "$DOC" | sort -u | wc -l | tr -d ' ')"
+  [ "$versions" = "1" ] || { why="SKILL.md runs $versions versions of dragon, not one"; return 1; }
+}
+
+# SKILL.md and the English README say that the guide opens light even when the computer shows dark and that
+# the switch in the header turns the page and its figures dark, and the Japanese README says the same (#642).
+# The Japanese phrases are written as escapes: "opens light even when the computer shows dark" and "the page
+# and the figures turn dark together".
+describes_theme_switch() {
+  local f phrase
+  for f in "$DOC" "$PLUGIN/README.md"; do
+    for phrase in 'opens light even when the computer shows dark' 'turns the page and its figures dark'; do
+      grep -q -F -- "$phrase" "$f" || { why="${f#"$ROOT"/} does not say '$phrase'"; return 1; }
+    done
+  done
+  python3 - "$PLUGIN/README.ja.md" <<'PY7' || { why="README.ja.md does not describe the light and dark switch"; return 1; }
+import sys
+text = open(sys.argv[1], encoding="utf-8").read()
+sys.exit(0 if all(p in text for p in ("\u30d1\u30bd\u30b3\u30f3\u306e\u8868\u793a\u304c\u30c0\u30fc\u30af\u3067\u3082\u30e9\u30a4\u30c8\u3067\u958b\u304d", "\u9801\u3068\u56f3\u304c\u305d\u308d\u3063\u3066\u30c0\u30fc\u30af")) else 1)
+PY7
+}
+
 check "the marketplace lists the plugin with its pages" marketplace_and_pages
 check "AGENTS.md names the plugin's dragon use" agents_dragon
 check "the skill plans questions and figures first" plans_first
@@ -747,6 +808,10 @@ check "the templates pick figure structures that article-diagram-styles provides
 check "every structure of the templates maps to a dragon kind or the gap list" maps_kinds
 check "the skill lets each question use the examples it needs" many_examples
 check "every template example passes dragon check and export" examples_pass
+check "the skill writes in the user's language unless asked for another" user_language
+check "the skill writes an English pair on request" english_pair
+check "the skill pins a dragon with the light and dark switch" pins_switch_dragon
+check "the skill describes the light and dark switch" describes_theme_switch
 
 printf 'mechanism-explainer: ran %d checks, %d failed, %d skipped\n' "$((PASS + FAIL + SKIP))" "$FAIL" "$SKIP"
 [ "$FAIL" -eq 0 ]
