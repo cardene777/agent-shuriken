@@ -18,6 +18,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The pictures of the `flow` and `compare` figures fit whole inside their boxes and keep their shape. Before, a picture kept its own height and the box cut it, so a reader saw only the top of a truck or a house
 - A page in Japanese breaks all its text between phrases with `word-break: auto-phrase`, so the bubble, the lead, the cards, and the figures keep each word on one line. A phrase longer than its box still wraps, and a page in English keeps its breaks between words
 - The badge of a paused video sits small at the right end of the row of the bar of steps. Before, it sat larger at the bottom right of the frame and covered the picture of a cast member standing at the right edge
+- The picture and the plain button of a card sit in its middle, as the Sakuga button already did, while the title, the text, and the checks keep their left edge. Before, a picture narrower than its card sat at the left and left an empty strip on its right
 
 ## [1.0.0] - 2026-11-28
 
