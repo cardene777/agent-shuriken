@@ -17,7 +17,8 @@ WORK="$T/work"
 mkdir -p "$HOME" "$WORK"
 unset XDG_CONFIG_HOME XDG_DATA_HOME AGENT_GUARDS_SECRET_READ AGENT_GUARDS_SECRET_WRITE AGENT_GUARDS_ONEPASSWORD \
   AGENT_GUARDS_OUTBOUND AGENT_GUARDS_GIT AGENT_GUARDS_DELETE AGENT_GUARDS_RECORD AGENT_GUARDS_HARD_LINKS \
-  AGENT_GUARDS_STARTUP_KEYS AGENT_GUARDS_SYSTEM AGENT_GUARDS_CHAIN AGENT_GUARDS_OTHER_REPOS AGENT_GUARDS_DEFAULT_BRANCH GH_REPO
+  AGENT_GUARDS_STARTUP_KEYS AGENT_GUARDS_SYSTEM AGENT_GUARDS_CHAIN AGENT_GUARDS_OTHER_REPOS AGENT_GUARDS_DEFAULT_BRANCH \
+  AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_CI GH_REPO
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset AGENT_GUARDS_PROCESSES
 
@@ -1381,6 +1382,172 @@ changelog_names_default_branch() {
   done
 }
 
+# ---------------------------------------------------------------------------------------------
+# Conventions: the package manager, the commit subject prefixes, and no CI, once written in the
+# conventions file. They hold in the user's own repositories, in repositories with no GitHub remote,
+# and outside repositories.
+
+conventions() { mkdir -p "$HOME/.config/agent-guards"; printf '%s\n' "$@" >"$HOME/.config/agent-guards/conventions"; }
+no_conventions() { rm -f "$HOME/.config/agent-guards/conventions"; }
+printf '%s\n' 'fix things' '' 'body' >"$WORK/msg-bad.txt"
+printf '%s\n' '✨ feat(tool): add a thing' '' 'body' >"$WORK/msg-good.txt"
+
+package_manager_refused() {
+  conventions '# my choices' 'package-manager pnpm'
+  local c r result=0
+  for c in 'npm install' 'npm i' 'npm add left-pad' 'npm ci' 'npm update' 'npm uninstall left-pad' 'yarn install' \
+    'yarn add left-pad' 'yarn remove left-pad' 'yarn upgrade' 'yarn' 'bun install' 'bun add left-pad' 'bun remove left-pad' \
+    'sudo npm install -g x' 'env CI=1 npm ci' 'bash -c "npm install"'; do
+    [ "$result" -eq 0 ] && { refuses git "$(event_bash "$c")" "$c with pnpm chosen" || result=1; }
+  done
+  r="$(reason git "$(event_bash 'npm add left-pad')")"
+  [ "$result" -eq 0 ] && case "$r" in *"pnpm add"*) ;; *) why="the refusal does not name pnpm add: $r"; result=1 ;; esac
+  no_conventions
+  return "$result"
+}
+
+package_manager_others_pass() {
+  conventions 'package-manager pnpm'
+  local c result=0
+  for c in 'npm run build' 'npm test' 'npm exec tsc' 'npx tsc' 'yarn run build' 'bun run dev' 'pnpm dlx create-x' \
+    'pnpm install' 'pnpm add left-pad' 'pnpm i' 'npm --version' 'grep npm install.md'; do
+    [ "$result" -eq 0 ] && { passes git "$(event_bash "$c")" "$c with pnpm chosen" || result=1; }
+  done
+  no_conventions
+  return "$result"
+}
+
+package_manager_pnpm_refused() {
+  local pm result=0 r
+  for pm in npm yarn bun; do
+    conventions "package-manager $pm"
+    [ "$result" -eq 0 ] && { refuses git "$(event_bash 'pnpm install')" "pnpm install with $pm chosen" || result=1; }
+    [ "$result" -eq 0 ] && { refuses git "$(event_bash 'pnpm add left-pad')" "pnpm add with $pm chosen" || result=1; }
+    r="$(reason git "$(event_bash 'pnpm add left-pad')")"
+    [ "$result" -eq 0 ] && case "$r" in *"$pm add"*) ;; *) why="with $pm chosen, the refusal does not name $pm add: $r"; result=1 ;; esac
+  done
+  no_conventions
+  return "$result"
+}
+
+commit_subject_refused() {
+  own_owners
+  conventions 'commit-prefixes ✨ 🐛 🔧'
+  local c d r result=0
+  for d in "$WORK/mine" "$DBW/notes"; do
+    for c in 'git commit -m "fix things"' 'git commit --message "fix things"' 'git commit --message=fix' \
+      'git commit -am "fix things"' "git commit -F $WORK/msg-bad.txt"; do
+      [ "$result" -eq 0 ] && { refuses git "$(event_bash "$c" "$d")" "$c in $d" || result=1; }
+    done
+  done
+  r="$(reason git "$(event_bash 'git commit -m "fix things"' "$WORK/mine")")"
+  [ "$result" -eq 0 ] && case "$r" in *"🐛"*) ;; *) why="the refusal does not name the prefixes: $r"; result=1 ;; esac
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+commit_subject_others_pass() {
+  own_owners
+  conventions 'commit-prefixes ✨ 🐛 🔧'
+  local c result=0
+  for c in 'git commit -m "✨ feat(tool): add a thing"' "git commit -F $WORK/msg-good.txt" 'git commit --amend --no-edit' \
+    'git commit --fixup HEAD' 'git commit' 'git commit -m "🐛 fix(tool): x" -m "body line without a prefix"'; do
+    [ "$result" -eq 0 ] && { passes git "$(event_bash "$c" "$WORK/mine")" "$c in mine" || result=1; }
+  done
+  for c in 'git commit -m "fix things"' "git commit -F $WORK/msg-bad.txt"; do
+    [ "$result" -eq 0 ] && { passes git "$(event_bash "$c" "$WORK/theirs")" "$c in theirs" || result=1; }
+    [ "$result" -eq 0 ] && { passes git "$(event_bash "$c" "$WORK/fork")" "$c in a fork with an upstream of another owner" || result=1; }
+  done
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+ci_refused() {
+  own_owners
+  conventions 'no-ci'
+  local p c result=0
+  for p in .github/workflows/ci.yml .gitlab-ci.yml .circleci/config.yml Jenkinsfile azure-pipelines.yml \
+    bitbucket-pipelines.yml .travis.yml .drone.yml .buildkite/pipeline.yml .husky/pre-commit lefthook.yml .lefthook.yaml \
+    .pre-commit-config.yaml; do
+    [ "$result" -eq 0 ] && { refuses secret-write "$(event_file Write "$WORK/mine/$p")" "Write $p" || result=1; }
+  done
+  [ "$result" -eq 0 ] && { refuses secret-write "$(event_file Edit "$WORK/mine/.github/workflows/ci.yml")" 'Edit of a workflow' || result=1; }
+  [ "$result" -eq 0 ] && { refuses secret-write "$(event_patch "$(patch_of "*** Add File: $WORK/mine/.github/workflows/a.yml")")" 'a Codex patch adding a workflow' || result=1; }
+  [ "$result" -eq 0 ] && { refuses secret-write "$(event_patch "$(patch_of "*** Update File: $WORK/mine/.gitlab-ci.yml")")" 'a Codex patch changing .gitlab-ci.yml' || result=1; }
+  for c in 'echo x > .github/workflows/ci.yml' 'printf x | tee .travis.yml' 'cp a.yml .github/workflows/b.yml'; do
+    [ "$result" -eq 0 ] && { refuses secret-write "$(event_bash "$c" "$WORK/mine")" "$c" || result=1; }
+  done
+  for c in 'npx husky init' 'pnpm exec husky init' 'husky install' 'lefthook install' 'pre-commit install' 'pnpm dlx husky init'; do
+    [ "$result" -eq 0 ] && { refuses git "$(event_bash "$c" "$WORK/mine")" "$c" || result=1; }
+  done
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+ci_others_pass() {
+  own_owners
+  conventions 'no-ci'
+  local result=0
+  passes secret-write "$(event_patch "$(patch_of "*** Delete File: $WORK/mine/.github/workflows/ci.yml")")" 'a Codex patch deleting a workflow' || result=1
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_bash 'rm .github/workflows/ci.yml' "$WORK/mine")" 'rm of a workflow' || result=1; }
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_file Write "$WORK/mine/README.md")" 'Write README.md' || result=1; }
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_file Write "$WORK/mine/docs/workflows.md")" 'Write docs/workflows.md' || result=1; }
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_file Write "$WORK/theirs/.github/workflows/ci.yml")" 'Write a workflow in theirs' || result=1; }
+  [ "$result" -eq 0 ] && { passes git "$(event_bash 'npx husky init' "$WORK/theirs")" 'npx husky init in theirs' || result=1; }
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+conventions_without_file_pass() {
+  no_conventions
+  local c
+  for c in 'npm install' 'yarn add left-pad' 'pnpm install' 'git commit -m "fix things"' 'npx husky init'; do
+    passes git "$(event_bash "$c" "$WORK/mine")" "$c without a conventions file" || return 1
+  done
+  passes secret-write "$(event_file Write "$WORK/mine/.github/workflows/ci.yml")" 'Write a workflow without a conventions file'
+}
+
+convention_variables() {
+  own_owners
+  conventions 'package-manager pnpm' 'commit-prefixes ✨' 'no-ci'
+  local pm cs ci result=0
+  pm="$(event_bash 'npm install' "$WORK/mine")"
+  cs="$(event_bash 'git commit -m "fix things"' "$WORK/mine")"
+  ci="$(event_file Write "$WORK/mine/.github/workflows/ci.yml")"
+  off_lets_only AGENT_GUARDS_PACKAGE_MANAGER git "$pm" git "$cs" secret-write "$ci" || result=1
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_COMMIT_SUBJECT git "$cs" git "$pm" secret-write "$ci" || result=1; }
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_CI secret-write "$ci" git "$pm" git "$cs" || result=1; }
+  # The git check and the secret write check turned off leave the convention checks in their hooks on.
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_GIT git "$(event_bash 'git push --force' "$WORK/mine")" git "$pm" git "$cs" || result=1; }
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_SECRET_WRITE secret-write "$(event_file Write "$WORK/.env")" secret-write "$ci" || result=1; }
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+CONVENTION_WORDS=(conventions package-manager commit-prefixes no-ci AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_CI)
+
+docs_name_conventions() {
+  local f w
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in "${CONVENTION_WORDS[@]}"; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+}
+
+changelog_names_conventions() {
+  local entries w
+  entries="$(awk '/^## \[Unreleased\]/{f=1; next} /^## \[/{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  for w in "${CONVENTION_WORDS[@]}"; do
+    case "$entries" in *"$w"*) ;; *) why="the Unreleased section of the changelog does not name $w"; return 1 ;; esac
+  done
+}
+
 check "secret read refuses .env and key files in a shell command" secret_shell_refused
 check "secret read refuses .env and key files in the Read tool" secret_read_tool_refused
 check "secret read allows .env.example and ordinary files" secret_ordinary_allowed
@@ -1481,6 +1648,17 @@ check "git passes force deleting a merged or pushed branch" force_delete_kept_pa
 check "the default branch and delete checks follow their variables" default_branch_variables
 check "the docs name the default branch checks and default-branch-repos" docs_name_default_branch
 check "the changelog names the default branch checks" changelog_names_default_branch
+check "conventions refuse installs by other package managers" package_manager_refused
+check "conventions pass scripts, runners, and the chosen package manager" package_manager_others_pass
+check "conventions refuse pnpm when another package manager is chosen" package_manager_pnpm_refused
+check "conventions refuse commit subjects without a listed prefix" commit_subject_refused
+check "conventions pass commit subjects with a prefix and commits in other owners' repositories" commit_subject_others_pass
+check "conventions refuse writes to CI files and git hook managers" ci_refused
+check "conventions pass CI deletes, other files, and other owners' repositories" ci_others_pass
+check "without conventions nothing is refused for a convention" conventions_without_file_pass
+check "each convention check turns off with its own variable" convention_variables
+check "the docs name the convention checks" docs_name_conventions
+check "the changelog names the convention checks" changelog_names_conventions
 
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
 printf 'checks: %d\n' "$((PASS + FAIL))"
