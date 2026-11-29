@@ -43,9 +43,12 @@ They also pass over the shell words `if`, `then`, `else`, `elif`, `do`, `while`,
 The string after `env -S` is read as the words that follow, as env splits it.
 They read the text after `bash -c`, `sh -c`, `zsh -c`, and `eval`, the command `xargs` runs, each command after `find -exec`, `-execdir`, `-ok`, and `-okdir`, and the text `watch` runs, as other commands, up to three levels deep.
 The text that `echo` or `printf` pipes into `bash`, `sh`, or `zsh` with no `-c` and no script file, and the text after `<<<` of such a shell, are read as other commands within the same three levels, so `echo 'rm -rf ~' | bash` is read as `rm -rf ~`.
+The words that `echo` or `printf` pipes into `xargs` are added to the command `xargs` runs, so `echo ~ | xargs rm -rf` is read as `rm -rf ~`.
+A `$'...'` string is read as the text bash makes of its escapes, so `eval $'rm -rf ~'` is read as `eval 'rm -rf ~'`.
 The text of each `$(...)` substitution, backtick substitution, and `<(...)` or `>(...)` process substitution is read as other commands too, also inside double quotes, within the same three levels; `$((...))` is arithmetic, and text in single quotes or after a `#` comment is not read.
 The body of a here-document opened outside quotes is not read as commands.
-`~`, `$HOME`, and `${HOME}` become your home folder; any other variable or command substitution is left unknown.
+`~`, `$HOME`, and `${HOME}` become your home folder, and `~name` becomes the home folder of the account `name`; any other variable or command substitution is left unknown.
+The delete check splits a word at `$IFS` and expands its braces as bash does, so `rm${IFS}-rf${IFS}~` and `{rm,-rf,~}` are read as `rm -rf ~`, and it reads `$(pwd)`, `` `pwd` ``, and `$PWD` as the current folder.
 The delete check also reads a variable that the same command sets earlier, or in front of the delete, as its value, so `x=~; rm -rf $x` is read as `rm -rf ~`, while `x=build; rm -rf $x` passes.
 It judges the words as written as well, because bash expands the words of a command before the assignments in front of it take effect, so `HOME=/tmp/x rm -rf $HOME` is still refused.
 
@@ -267,7 +270,11 @@ The `default-branch` line is the exception: like the variable, it holds in every
 
 | Refused | Examples |
 |---|---|
-| `rm -r` or `mv` of the root, the home folder, the current folder, `..`, `*`, or a top-level system folder such as `/usr` or `/Users` | `rm -rf /`, `rm -rf ~`, `rm -rf .` |
+| `rm -r` or `mv` of the root, the home folder, the current folder, a folder above the home folder or the current folder however the path reaches it, `*`, or a top-level system folder such as `/usr` or `/Users` | `rm -rf /`, `rm -rf ~`, `rm -rf .`, `rm -rf docs/../..` |
+| `rm`, `mv`, `rmdir`, `unlink`, or `find -delete` of a credential place or a shell startup file in your home folder, or of a folder that holds one: `.ssh`, `.aws`, `.config/gcloud`, `.azure`, `.gnupg`, `.docker`, `.kube`, `.npmrc`, `.git-credentials`, `.netrc`, `.pgpass`, the keychains, mail, messages, cookies, and browser data under `Library`, and `.zshrc`, `.zprofile`, `.zshenv`, `.zlogin`, `.bashrc`, `.bash_profile`, `.bash_login`, and `.profile`. The places you add to `secret-paths` are kept from reads only | `rm -rf ~/.aws`, `rm -rf ~/Library/Keychains`, `rm -f ~/.zshrc` |
+| The same commands on a place inside a system folder: `/etc`, `/usr`, `/bin`, `/sbin`, `/var`, `/System`, `/Library`, `/opt`, `/root`, `/boot`, `/dev`, `/proc`, `/sys`, `/run`, and the system folders under `/private`. `/tmp`, `/var/tmp`, the temporary folders under `/var/folders`, the folder in `TMPDIR`, your home folder, and the repository the command runs in stay allowed | `rm -rf /usr/local`, `rm -f /etc/hosts` |
+| The same commands on a place in the home folder of another account under `/Users` or `/home`, other than its shared folder `Shared` | `rm -rf /Users/<name>` |
+| `rm -r` or `mv` of a `.git` folder. A single file inside it, such as `.git/index.lock`, can still be removed | `rm -rf .git` |
 | `find` with `-delete` or `-exec rm` that starts at one of those places; starting at the current folder is allowed with `-name`, `-path`, or `-regex` | `find / -delete` |
 | `rm`, `mv`, `rmdir`, `unlink`, or `find -delete` of a place in your `protected-paths` list, or inside one | `rm ~/work/keep/a.txt` |
 | Writing over a place in your `protected-paths` list, or inside one: `cp`, `install`, `ln`, `rsync`, `scp`, or `mv` with that destination (also through `-t` or `--target-directory`), `tee`, `dd of=`, `sed -i`, `truncate`, and the redirects `>`, `>>`, and `&>`. Copying out of the place and the agent's Write and Edit tools stay allowed | `cp build/claude ~/.local/bin/claude`, `echo x > ~/work/keep/a.txt` |
