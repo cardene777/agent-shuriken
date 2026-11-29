@@ -54,7 +54,7 @@ Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用し
 どの見張りも、`echo`か`printf`が`-c`もスクリプトのファイルも持たないシェルへパイプで渡す文と、そのシェルの`<<<`の後の文を命令として読むので、`echo 'rm -rf ~' | bash`と`bash <<< 'rm -rf ~'`は断り、`echo 'ls' | bash`は通します。
 どの見張りも、`echo`か`printf`が`xargs`へパイプで渡す語を`xargs`が走らせる命令の一部として読むので`echo ~ | xargs rm -rf`を断り、`$'...'`の文字列をbashが作る文として読むので`eval $'rm -rf ~'`も断ります。
 削除の見張りは、語を`$IFS`で分けて波括弧を広げるので`{rm,-rf,~}`と`rm${IFS}-rf${IFS}~`を断り、`rm -rf docs/../..`や`rm -rf $(pwd)`のように今のフォルダかその上に届くパスは`rm -rf .`と同じく断ります。
-ホームのフォルダに在る鍵の置き場とシェルの起動ファイル (`rm -rf ~/.aws`、`rm -f ~/.zshrc`)、一時フォルダの外でシステムのフォルダの中に在る置き場 (`rm -rf /usr/local`)、ほかの利用者のホームのフォルダ (`rm -rf /Users/<name>`) に対する`rm`、`mv`、`find -delete`も断ります。`rm -rf .git`は断り、`rm -f .git/index.lock`は通します。
+ホームのフォルダに在る鍵の置き場、パスワードの保管場所、ログインの時に起動する物の置き場、シェルの起動とログアウトのファイル (`rm -rf ~/.aws`、`rm -rf ~/.password-store`、`rm -rf ~/Library/LaunchAgents`、`rm -f ~/.zshrc`)、一時フォルダの外でシステムのフォルダの中に在る置き場 (`rm -rf /usr/local`)、ほかの利用者のホームのフォルダ (`rm -rf /Users/<name>`) に対する`rm`、`mv`、`find -delete`も断ります。`rm -rf .git`は断り、`rm -f .git/index.lock`は通します。
 
 断ったgit、既定のブランチ、パッケージマネージャー、コミットの題、gitのフックの道具、削除、システム、プロセス、チェーン、他人のリポジトリの命令は、先頭に`!`を付けた同じ命令と一緒に返るので、本当に打つ時は自分で打てます。
 Claude Codeでは、先頭に`!`を付けて打った行は本人の命令としてシェルで動きます。
