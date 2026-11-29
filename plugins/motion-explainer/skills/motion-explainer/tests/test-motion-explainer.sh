@@ -1812,7 +1812,9 @@ a_japanese_bubble_breaks_its_lines_between_phrases() {
   build "$PIXEL" "$REDELIVERY_SCRIPT" "$WORK/redelivery-pixel.html" || return 1
   bubble_lines jabubble "$WORK/redelivery-pixel.html" || return 1
   judge jabubble '
-words, found = ["一度", "受け取れた", "積んだ", "留守だった"], set()
+# ichido (once), uketoreta (could take it), tsunda (loaded), rusu datta (was out), written as escapes so
+# the file stays in English.
+words, found = ["\u4e00\u5ea6", "\u53d7\u3051\u53d6\u308c\u305f", "\u7a4d\u3093\u3060", "\u7559\u5b88\u3060\u3063\u305f"], set()
 for text, cuts in got["lines"].items():
     for w in words:
         i = text.find(w)
@@ -1851,7 +1853,8 @@ if wrong:
 
 a_phrase_longer_than_the_bubble_still_wraps_inside_it() {
   need "$BUILD" || return 1
-  script_variant longja 's["lang"] = "ja"; s["scenes"][0]["beats"][4]["text"] = "スーパーカリフラジリスティックエクスピアリドーシャスだよ。"' || return 1
+  # A line of one katakana word of 25 characters and a particle, longer than a line of the bubble.
+  script_variant longja 's["lang"] = "ja"; s["scenes"][0]["beats"][4]["text"] = "\u30b9\u30fc\u30d1\u30fc\u30ab\u30ea\u30d5\u30e9\u30b8\u30ea\u30b9\u30c6\u30a3\u30c3\u30af\u30a8\u30af\u30b9\u30d4\u30a2\u30ea\u30c9\u30fc\u30b7\u30e3\u30b9\u3060\u3088\u3002"' || return 1
   build "$OUT_THEME" "$WORK/longja/script.json" "$WORK/longja/page.html" || return 1
   js longja <<'JS'
 MX.seek(MX.SCENE_T[1] - 1, false);
@@ -1865,7 +1868,7 @@ out.outside = rects.filter(x => x.left < b.left - 1 || x.right > b.right + 1).le
 JS
   probe_js "$WORK/longja/page.html" longja 1000 || return 1
   judge longja '
-if "スーパー" not in got["text"]:
+if "\u30b9\u30fc\u30d1\u30fc" not in got["text"]:
     print("the bubble shows %r, not the long line" % got["text"]); sys.exit(1)
 if got["lines"] < 2 or got["outside"]:
     print("the long line takes %d lines with %d pieces outside the bubble" % (got["lines"], got["outside"])); sys.exit(1)
