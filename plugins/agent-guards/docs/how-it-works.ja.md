@@ -43,12 +43,9 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 `env -S`の後の文字列は、envが分けるのと同じく、後に続く語として読みます。
 `bash -c`、`sh -c`、`zsh -c`、`eval`の後の文と、`xargs`が走らせる命令と、`find`の`-exec`、`-execdir`、`-ok`、`-okdir`の後の命令と、`watch`が走らせる文は、3段まで別の命令として読みます。
 `echo`か`printf`が、`-c`もスクリプトのファイルも持たない`bash`、`sh`、`zsh`へパイプで渡す文と、そのシェルの`<<<`の後の文も、同じ3段の中で別の命令として読むので、`echo 'rm -rf ~' | bash`は`rm -rf ~`として読みます。
-`echo`か`printf`が`xargs`へパイプで渡す語は、`xargs`が走らせる命令に加えて読むので、`echo ~ | xargs rm -rf`は`rm -rf ~`として読みます。
-`$'...'`の文字列は、bashがその中の`\`の書き方から作る文として読むので、`eval $'rm -rf ~'`は`eval 'rm -rf ~'`として読みます。
 `$(...)`の置き換え、バッククォートの置き換え、`<(...)`と`>(...)`のプロセスの置き換えの文も、二重引用符の中でも、同じ3段の中で別の命令として読みます。`$((...))`は計算として扱い、単一引用符の中と`#`のコメントの後の文は読みません。
 引用符の外で始めたヒアドキュメントの本文は、命令として読みません。
-`~`、`$HOME`、`${HOME}`はホームのフォルダにし、`~name`は利用者`name`のホームのフォルダにし、それ以外の変数と命令の置き換えは分からない物として残します。
-削除の見張りは、bashと同じように語を`$IFS`で分けて波括弧を広げるので、`rm${IFS}-rf${IFS}~`と`{rm,-rf,~}`は`rm -rf ~`として読み、`$(pwd)`、`` `pwd` ``、`$PWD`は今のフォルダとして読みます。
+`~`、`$HOME`、`${HOME}`はホームのフォルダにし、それ以外の変数と命令の置き換えは分からない物として残します。
 削除の見張りは、同じ命令が先に決めた変数と削除の前に置いた変数も、その値として読むので、`x=~; rm -rf $x`は`rm -rf ~`として読み、`x=build; rm -rf $x`は通します。
 bashは命令の語を、その前に置いた変数を決める前に展開するので、書いたままの語でも判定し、`HOME=/tmp/x rm -rf $HOME`も断ります。
 
@@ -284,11 +281,7 @@ upstreamがほかの持ち主のforkを含め、ほかの持ち主のプロジ�
 
 | 断る物 | 例 |
 |---|---|
-| ルート、ホームのフォルダ、今のフォルダ、どう書いたパスでもホームか今のフォルダより上のフォルダ、`*`、`/usr`や`/Users`のような最上位のシステムのフォルダに対する`rm -r`か`mv` | `rm -rf /`、`rm -rf ~`、`rm -rf .`、`rm -rf docs/../..` |
-| ホームのフォルダに在る鍵の置き場とシェルの起動ファイル、またはそれを含むフォルダに対する`rm`、`mv`、`rmdir`、`unlink`、`find -delete`。対象は`.ssh`、`.aws`、`.config/gcloud`、`.azure`、`.gnupg`、`.docker`、`.kube`、`.npmrc`、`.git-credentials`、`.netrc`、`.pgpass`、`Library`の下のキーチェーン、メール、メッセージ、クッキー、ブラウザのデータと、`.zshrc`、`.zprofile`、`.zshenv`、`.zlogin`、`.bashrc`、`.bash_profile`、`.bash_login`、`.profile`です。`secret-paths`に足した置き場は、読むのを止めるだけです | `rm -rf ~/.aws`、`rm -rf ~/Library/Keychains`、`rm -f ~/.zshrc` |
-| システムのフォルダの中の置き場に対する同じ命令。システムのフォルダは`/etc`、`/usr`、`/bin`、`/sbin`、`/var`、`/System`、`/Library`、`/opt`、`/root`、`/boot`、`/dev`、`/proc`、`/sys`、`/run`と、`/private`の下のシステムのフォルダです。`/tmp`、`/var/tmp`、`/var/folders`の下の一時フォルダ、`TMPDIR`のフォルダ、ホームのフォルダ、命令を走らせるリポジトリは通します | `rm -rf /usr/local`、`rm -f /etc/hosts` |
-| `/Users`か`/home`の下に在る、ほかの利用者のホームのフォルダの中の置き場に対する同じ命令。`/Users/Shared`は除きます | `rm -rf /Users/someoneelse` |
-| `.git`のフォルダに対する`rm -r`か`mv`。`.git/index.lock`のような中のファイル1つは消せます | `rm -rf .git` |
+| ルート、ホームのフォルダ、今のフォルダ、`..`、`*`、`/usr`や`/Users`のような最上位のシステムのフォルダに対する`rm -r`か`mv` | `rm -rf /`、`rm -rf ~`、`rm -rf .` |
 | それらの置き場から始める`-delete`か`-exec rm`付きの`find`。今のフォルダから始める時は、`-name`、`-path`、`-regex`が在れば通す | `find / -delete` |
 | `protected-paths`の一覧の置き場かその中に対する`rm`、`mv`、`rmdir`、`unlink`、`find -delete` | `rm ~/work/keep/a.txt` |
 | `protected-paths`の一覧の置き場かその中への上書き。そこを書き先にする`cp`、`install`、`ln`、`rsync`、`scp`、`mv` (`-t`か`--target-directory`で書き先を渡す形も含む)、`tee`、`dd of=`、`sed -i`、`truncate`と、リダイレクトの`>`、`>>`、`&>`。置き場から外へのコピーと、エージェントのWriteとEditの道具は通す | `cp build/claude ~/.local/bin/claude`、`echo x > ~/work/keep/a.txt` |

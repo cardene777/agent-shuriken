@@ -18,7 +18,6 @@ the data folder; the line never holds the command or a value.
 import fnmatch
 import json
 import os
-import pwd
 import re
 import shlex
 import stat
@@ -227,62 +226,6 @@ def unquoted_newlines_to_semicolons(text):
     return "".join(out)
 
 
-ANSI_C_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f",
-                  "v": "\v", "\\": "\\", "'": "'", '"': '"', "?": "?"}
-
-
-def dollar_quotes(text):
-    """The text with each `$'...'` string outside other quotes written as a plain single-quoted string
-    holding what bash makes of its escapes, so `eval $'rm -rf ~'` is read as `eval 'rm -rf ~'`."""
-    out, quote, i = [], None, 0
-    while i < len(text):
-        c = text[i]
-        if quote:
-            if c == "\\" and quote == '"' and i + 1 < len(text):
-                out.append(text[i:i + 2])
-                i += 2
-                continue
-            if c == quote:
-                quote = None
-            out.append(c)
-            i += 1
-            continue
-        if c == "\\" and i + 1 < len(text):
-            out.append(text[i:i + 2])
-            i += 2
-            continue
-        if c in ("'", '"'):
-            quote = c
-            out.append(c)
-            i += 1
-            continue
-        if text.startswith("$'", i):
-            j, value = i + 2, []
-            while j < len(text) and text[j] != "'":
-                if text[j] == "\\" and j + 1 < len(text):
-                    e = text[j + 1]
-                    m = re.match(r"x([0-9A-Fa-f]{1,2})|u([0-9A-Fa-f]{1,4})|U([0-9A-Fa-f]{1,8})|([0-7]{1,3})", text[j + 1:])
-                    if e in ANSI_C_ESCAPES:
-                        value.append(ANSI_C_ESCAPES[e])
-                        j += 2
-                    elif m:
-                        digits = next(g for g in m.groups() if g)
-                        value.append(chr(int(digits, 8 if m.group(4) else 16) % 0x110000))
-                        j += 1 + len(m.group(0))
-                    else:
-                        value.append(text[j:j + 2])
-                        j += 2
-                    continue
-                value.append(text[j])
-                j += 1
-            out.append("'" + "".join(value).replace("'", "'\\''") + "'")
-            i = j + 1
-            continue
-        out.append(c)
-        i += 1
-    return "".join(out)
-
-
 HEREDOC_OPEN = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 
 
@@ -385,8 +328,7 @@ def substitution_texts(text):
 
 
 def tokens(text):
-    lexer = shlex.shlex(unquoted_newlines_to_semicolons(dollar_quotes(strip_heredocs(text))), posix=True,
-                        punctuation_chars=";&|()<>")
+    lexer = shlex.shlex(unquoted_newlines_to_semicolons(strip_heredocs(text)), posix=True, punctuation_chars=";&|()<>")
     lexer.whitespace_split = True
     lexer.commenters = "#"
     try:
@@ -420,11 +362,6 @@ def segments(text, depth=0):
             fed = printed_text(out[i - 1])
             if fed:
                 nested.extend(segments(fed, depth + 1) or [])
-        if i and before[i] in ("|", "|&") and command_of(seg)[0] == "xargs":
-            # xargs adds the words it reads to its command, so `echo ~ | xargs rm -rf` runs `rm -rf ~`.
-            fed = printed_text(out[i - 1]).split()
-            if fed:
-                nested.extend(run + fed for run in run_commands("xargs", command_of(seg)[1]))
     if depth < 3:
         for inner in substitution_texts(strip_heredocs(text)):
             nested.extend(segments(inner, depth + 1) or [])
@@ -561,13 +498,6 @@ def expand(word):
     """The word with ~ and $HOME expanded, or None when another variable or a substitution is left."""
     if word == "~" or word.startswith("~/"):
         word = home() + word[1:]
-    m = re.match(r"^~([A-Za-z_][A-Za-z0-9_.-]*)(/.*)?$", word)
-    if m:
-        # `~name` is the home folder of the account `name`, as bash reads it; an unknown name stays as written.
-        try:
-            word = pwd.getpwnam(m.group(1)).pw_dir + (m.group(2) or "")
-        except KeyError:
-            pass
     word = word.replace("${HOME}", home())
     word = re.sub(r"\$HOME(?![A-Za-z0-9_])", lambda _match: home(), word)
     if "`" in word or "$" in word:
@@ -2234,110 +2164,10 @@ def broad(word, cwd):
     if path is None:
         return False
     path = os.path.normpath(path)
-    parts = [p for p in path.split("/") if p]
-    if os.path.isabs(path) and len(parts) == 1 and parts[0] in SYSTEM_TOP:
+    if path in ("/", home(), os.path.normpath(cwd)) and os.path.isabs(path):
         return True
-    # Removing a folder removes all it holds, so the home folder, the current folder, and every folder
-    # above either of them count, however the path reaches them, as with `docs/../..`.
-    return any(inside(os.path.normpath(inner), absolute(path, cwd)) for inner in (home(), cwd))
-
-
-def inside(path, folder):
-    """Whether the absolute path is the folder or lies within it."""
-    return path == folder or path.startswith(folder.rstrip("/") + "/")
-
-
-# Places under the home folder that hold credentials or the shell's startup, refused for any delete or
-# move. Only the built-in places count; the places a user adds to secret-paths are kept from reads only.
-CREDENTIAL_PLACES = (".ssh", ".aws", ".config/gcloud", ".azure", ".gnupg", ".docker", ".kube", ".npmrc",
-                     ".git-credentials", ".netrc", ".pgpass", "Library/Keychains", "Library/Messages",
-                     "Library/Mail", "Library/Calendars", "Library/Safari", "Library/Cookies",
-                     "Library/Group Containers", "Library/Application Support/AddressBook",
-                     "Library/Application Support/Google/Chrome", "Library/Application Support/Firefox",
-                     "Library/Application Support/1Password")
-# Folders of the system, refused for any delete or move of a place inside them, except the temporary
-# folders below.
-SYSTEM_FOLDERS = ("/etc", "/usr", "/bin", "/sbin", "/var", "/System", "/Library", "/opt", "/root", "/boot",
-                  "/dev", "/proc", "/sys", "/run", "/private/etc", "/private/var", "/private/usr",
-                  "/private/bin", "/private/sbin")
-TEMP_PLACES = re.compile(r"^(/private)?(/tmp|/var/tmp|/var/folders/[^/]+/[^/]+/T)(/|$)")
-
-
-def credential_place(path):
-    """The credential place or startup file a delete of the absolute path removes, or None."""
-    base = os.path.normpath(home())
-    for name in CREDENTIAL_PLACES + tuple(sorted(STARTUP_NAMES)):
-        place = os.path.join(base, name)
-        if inside(path, place) or (inside(place, path) and path != "/"):
-            return place
-    return None
-
-
-def project_root(cwd):
-    """The nearest folder at or above cwd that holds `.git`, or None."""
-    folder = os.path.normpath(cwd)
-    while True:
-        if os.path.exists(os.path.join(folder, ".git")):
-            return folder
-        parent = os.path.dirname(folder)
-        if parent == folder:
-            return None
-        folder = parent
-
-
-def system_place(path, cwd):
-    """Whether the absolute path lies inside a system folder and outside the temporary folders, the home
-    folder, and the repository the command runs in."""
-    if not any(inside(path, folder) for folder in SYSTEM_FOLDERS) or TEMP_PLACES.match(path):
-        return False
-    root = project_root(cwd)
-    for base in (home(), os.environ.get("TMPDIR"), root if root and not system_root(root) else None):
-        if base and inside(path, os.path.normpath(base)):
-            return False
-    return True
-
-
-def system_root(folder):
-    return folder in SYSTEM_FOLDERS or os.path.dirname(folder) == "/"
-
-
-def other_home(path):
-    """Whether the absolute path lies in the home folder of another account, under /Users or /home."""
-    m = re.match(r"^/(Users|home)/([^/]+)(/|$)", path)
-    if not m or m.group(2) == "Shared" or inside(path, os.path.normpath(home())):
-        return False
-    try:
-        me = pwd.getpwuid(os.getuid()).pw_name
-    except KeyError:
-        me = None
-    return m.group(2) != me
-
-
-IFS_WORD = re.compile(r"\$\{IFS\}|\$IFS(?![A-Za-z0-9_])")
-BRACE = re.compile(r"(?<!\$)\{([^{}]*,[^{}]*)\}")
-
-
-def brace_words(word, limit=64):
-    """The words bash makes of one word by brace expansion, as `{rm,-rf,~}` becomes `rm -rf ~`."""
-    m = BRACE.search(word)
-    if not m:
-        return [word]
-    out = []
-    for alt in m.group(1).split(","):
-        out.extend(brace_words(word[:m.start()] + alt + word[m.end():], limit))
-        if len(out) >= limit:
-            break
-    return out[:limit]
-
-
-def shell_words(seg):
-    """The words of a simple command after bash splits them at `$IFS` and expands their braces."""
-    out = []
-    for w in seg:
-        for piece in IFS_WORD.split(w):
-            if piece:
-                out.extend(brace_words(piece))
-    return out
+    parts = [p for p in path.split("/") if p]
+    return os.path.isabs(path) and len(parts) == 1 and parts[0] in SYSTEM_TOP
 
 
 def protected(word, cwd):
@@ -2403,40 +2233,15 @@ def with_assigned(word, assigned):
     return VAR.sub(value, word)
 
 
-def place_refusal(cmd, recursive, target, cwd, text):
-    """Refuse a delete or move of a credential place, a place inside a system folder or another
-    account's home folder, or a whole `.git` folder."""
-    path = expand(target)
-    if path is None:
-        return
-    path = absolute(path, cwd)
-    place = credential_place(path)
-    if place:
-        raise Refusal("credential place", f"`{target}` would remove `{place}`, which holds credentials or "
-                      "the shell's startup." + run_it_yourself(text))
-    if system_place(path, cwd):
-        raise Refusal("system place", f"`{target}` is inside a folder of the system." + run_it_yourself(text))
-    if other_home(path):
-        raise Refusal("other home", f"`{target}` is in the home folder of another account." + run_it_yourself(text))
-    if (recursive or cmd == "mv") and os.path.basename(path) == ".git":
-        raise Refusal("git folder", f"`{target}` would remove the history of a repository. A single file "
-                      "inside it, such as `.git/index.lock`, can be removed." + run_it_yourself(text))
-
-
-PWD_SUBSTITUTION = re.compile(r"\$\(\s*pwd(\s+-[LP])?\s*\)|`\s*pwd(\s+-[LP])?\s*`")
-
-
 def delete_hook(event):
     cwd = event.get("cwd") or os.getcwd()
     text = command_text(event)
-    # `$(pwd)` and `` `pwd` `` print the current folder, which `$PWD` holds, so they are read as `$PWD`.
-    segs = segments(PWD_SUBSTITUTION.sub("$PWD", text))
+    segs = segments(text)
     if segs is None:
         return
     # A variable set earlier in the command, or before a command, holds what the delete removes, as in
-    # `x=~; rm -rf $x`. A variable the command does not set is left for expand, which knows only HOME;
-    # PWD starts as the current folder.
-    assigned = {"PWD": os.path.normpath(cwd)}
+    # `x=~; rm -rf $x`. A variable the command does not set is left for expand, which knows only HOME.
+    assigned = {}
     for seg in segs:
         for w in seg:
             if not ASSIGNMENT.match(w):
@@ -2453,7 +2258,6 @@ def delete_hook(event):
 def delete_checks(seg, cwd, text):
     """Refuse when one simple command deletes, moves, writes over, or changes the permissions of a
     protected place or a whole folder tree. `text` is the whole command, shown in the refusal."""
-    seg = shell_words(seg)
     cmd, args = command_of(seg)
     recursive = cmd == "rm" and ("--recursive" in args or re.search(r"[rR]", short_flags(args) or ""))
     for target in delete_targets(cmd, args):
@@ -2462,7 +2266,6 @@ def delete_checks(seg, cwd, text):
         if (recursive or cmd == "mv") and broad(target, cwd):
             raise Refusal("broad delete", f"`{target}` would remove a whole folder tree such as the root, "
                           "the home folder, or the current folder." + run_it_yourself(text))
-        place_refusal(cmd, recursive, target, cwd, text)
     # Copying, linking, or writing over a file replaces what a protected place holds as surely as
     # deleting it, so the places a command writes are held to the same list.
     for target in overwrite_targets(seg):
@@ -2496,7 +2299,6 @@ def delete_checks(seg, cwd, text):
                 raise Refusal("protected path", f"`{s}` is in your protected-paths list." + run_it_yourself(text))
             if broad(s, cwd) and not (filtered and s in (".", "./")):
                 raise Refusal("broad delete", f"`find {s}` with -delete would remove a whole folder tree." + run_it_yourself(text))
-            place_refusal("find", True, s, cwd, text)
 
 
 # ---------------------------------------------------------------------------------------------
