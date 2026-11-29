@@ -39,6 +39,10 @@
 #      cast, a thing, or the bubble.
 #  11. The picture and the buttons of a card sit in its middle at the size the script gives them, while its
 #      title, text, and checks start at its left edge, and a button in a row keeps the place of its row.
+#  12. An arrow is an outlined line whose white dots flow toward its head, its line ends inside the head, and
+#      its label stays clear of the outline. A script with chapters bar shows nothing at the top of the
+#      frame, the chosen tab keeps its words in line, build refuses another value, and a marked row of
+#      Sakuga checks holds its box and the box's shadow.
 #
 # The browser cases open a copy of a built page with a probe script added. The probe drives window.MX and
 # writes what it saw into <pre id="mx-probe">, which `browser.py dump` prints. Animation frames do not run
@@ -1326,14 +1330,17 @@ s["scenes"].append({"chapter": "Six", "cast": ["a"], "objects": ["box"], "zoom":
   build "$OUT_THEME" "$WORK/sk/script.json" "$WORK/sk/page.html"
 }
 
-# The probe body that reads the arrows at the end of a scene: each shown arrow as its two ends and 40 points
-# along it, each shown label as its text and box, and the boxes of the things and the cast.
+# The probe body that reads the arrows at the end of a scene: each shown arrow as 41 points along its line
+# and the tip of its head, each shown label as its text and box, and the boxes of the things and the cast.
 ARROWS_JS='
 const arrows = i => {
   MX.seek((MX.SCENE_T[i + 1] ?? MX.END) - 1, false);
   const lines = [...video.querySelectorAll(".links .link")].filter(g => !g.hasAttribute("data-off")).map(g => {
     const p = g.querySelector("path.line"), n = p.getTotalLength();
-    return Array.from({ length: 41 }, (_, k) => { const q = p.getPointAtLength(n * k / 40); return [q.x, q.y]; });
+    const pts = Array.from({ length: 41 }, (_, k) => { const q = p.getPointAtLength(n * k / 40); return [q.x, q.y]; });
+    const tip = (g.querySelector("path.head").getAttribute("d") || "").match(/M(-?[\d.]+) (-?[\d.]+)/);
+    if (tip) pts.push([+tip[1], +tip[2]]);
+    return pts;
   });
   const labels = [...video.querySelectorAll(".linklabels .llabel")].filter(e => !e.hasAttribute("data-off") && +getComputedStyle(e).opacity > 0.1).map(e => [e.textContent, box(e)]);
   const things = {};
@@ -1490,6 +1497,18 @@ out.played = { impacts, ticks, checked: [...deal().querySelectorAll('sakuga-chec
   done: deal().querySelector('sakuga-button') && deal().querySelector('sakuga-button').ok ? deal().querySelector('sakuga-button').ok.to : null };
 const card = box(deal().firstElementChild), st = deal().querySelector('.stamp');
 out.stamp = { card, stamp: st ? box(st) : null, cross: (() => { const li = deal().querySelector('.checks li[data-s="ng"]'); return li ? getComputedStyle(li, '::after').content : ''; })() };
+out.marked = [...deal().querySelectorAll('.checks li[data-s]')].map(li => {
+  const c = li.querySelector('sakuga-checkbox'), bx = c && c.shadowRoot && c.shadowRoot.querySelector('.box');
+  if (!bx) return { s: li.dataset.s, box: null };
+  const r = li.getBoundingClientRect(), b = bx.getBoundingClientRect(), k = r.width / li.offsetWidth, kb = b.width / bx.offsetWidth;
+  let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  for (const m of getComputedStyle(bx).boxShadow.matchAll(/(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px (-?[\d.]+)px(?! inset)/g)) {
+    const [ox, oy, bl, sp] = m.slice(1).map(Number);
+    x0 = Math.min(x0, ox - bl - sp); y0 = Math.min(y0, oy - bl - sp); x1 = Math.max(x1, ox + bl + sp); y1 = Math.max(y1, oy + bl + sp);
+  }
+  return { s: li.dataset.s, row: [(r.left) / k, r.top / k, r.right / k, r.bottom / k],
+           box: [(b.left + x0 * kb) / k, (b.top + y0 * kb) / k, (b.right + x1 * kb) / k, (b.bottom + y1 * kb) / k] };
+});
 MX.play();
 await wait(1200);
 MX.pause();
@@ -2067,6 +2086,152 @@ if abs((b[0] + b[2]) - (r[0] + r[2])) > 0.5:
 '
 }
 
+# link_looks: reads each arrow shown at the end of scene 4 of the Sakuga probe page: whether the end of its
+# line, the cap past it, and both sides of the line there lie inside the fill of its head, and the width,
+# filter, colors, and flowing dots of the arrow.
+link_looks() {
+  [ -s "$WORK/looks.json" ] && return 0
+  sk_page || return 1
+  js looks <<'JS'
+MX.seek(MX.SCENE_T[5] - 1, false);
+await wait(300);
+out.links = [...video.querySelectorAll('.links .link')].filter(g => !g.hasAttribute('data-off')).map(g => {
+  const line = g.querySelector('path.line'), head = g.querySelector('path.head'), flow = g.querySelector('path.flow');
+  const n = line.getTotalLength(), e = line.getPointAtLength(n), q = line.getPointAtLength(Math.max(0, n - 1));
+  let tx = e.x - q.x, ty = e.y - q.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+  const w = parseFloat(getComputedStyle(line).strokeWidth) / 2, inside = (x, y) => head.isPointInFill(new DOMPoint(x, y));
+  const anim = flow ? flow.getAnimations().find(a => /flow/.test(a.animationName || '')) : null, kf = anim ? anim.effect.getKeyframes() : [];
+  return { dash: g.classList.contains('dash'), width: w * 2, filter: getComputedStyle(g).filter,
+    ends: [inside(e.x, e.y), inside(e.x + tx * w, e.y + ty * w), inside(e.x - ty * w, e.y + tx * w), inside(e.x + ty * w, e.y - tx * w)],
+    line: getComputedStyle(line).stroke, lineDash: getComputedStyle(line).strokeDasharray, head: getComputedStyle(head).fill,
+    flow: flow ? { same: flow.getAttribute('d') === line.getAttribute('d'), stroke: getComputedStyle(flow).stroke,
+                   dash: getComputedStyle(flow).strokeDasharray, to: kf.length ? String(kf[kf.length - 1].strokeDashoffset) : null } : null };
+});
+JS
+  probe_js "$WORK/sk/page.html" looks 1000
+}
+
+an_arrow_ends_its_line_inside_its_head() {
+  link_looks || return 1
+  judge looks '
+if not got["links"]:
+    print("scene 4 shows no arrow"); sys.exit(1)
+for k, l in enumerate(got["links"]):
+    names = ("the end of the line", "the cap past the end", "one side of the line", "the other side of the line")
+    out = [n for n, ok in zip(names, l["ends"]) if not ok]
+    if out:
+        print("arrow %d leaves %s outside its head" % (k, ", ".join(out))); sys.exit(1)
+'
+}
+
+an_arrow_draws_an_outline_and_dots_that_flow_toward_its_head() {
+  link_looks || return 1
+  judge looks '
+import re
+def lum(c):
+    v = [float(x) for x in re.findall(r"[\d.]+", c)[:3]]
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] if len(v) == 3 else -1
+if not any(l["dash"] for l in got["links"]):
+    print("scene 4 shows no arrow with dash"); sys.exit(1)
+for k, l in enumerate(got["links"]):
+    if l["width"] < 7:
+        print("arrow %d draws its line %.1f pixels wide, want 7 or more" % (k, l["width"])); sys.exit(1)
+    if l["filter"].count("drop-shadow(") < 5:
+        print("arrow %d has the filter %r, want an outline of four drop shadows and a shadow below" % (k, l["filter"])); sys.exit(1)
+    f = l["flow"]
+    if not f or not f["same"]:
+        print("arrow %d has no dots on its path" % k); sys.exit(1)
+    if lum(f["stroke"]) < 250 or not re.match(r"0(px)?,", f["dash"].replace(" ", "")):
+        print("arrow %d draws its dots as %s with the dashes %s, want white dots" % (k, f["stroke"], f["dash"])); sys.exit(1)
+    if not f["to"] or not f["to"].strip().startswith("-"):
+        print("arrow %d moves its dots to %r, want them to flow toward the head" % (k, f["to"])); sys.exit(1)
+    if l["dash"] and (l["lineDash"] != "none" or lum(l["line"]) <= lum(l["head"])):
+        print("the dashed arrow draws %s dashes %s against its head %s, want a solid lighter line" % (l["line"], l["lineDash"], l["head"])); sys.exit(1)
+'
+}
+
+an_arrow_label_stays_clear_of_the_outline_of_its_line() {
+  sk_page || return 1
+  { printf '%s\n' "$ARROWS_JS"; echo 'out.scenes = [4, 5, 6].map(arrows);'; } | js clear
+  probe_js "$WORK/sk/page.html" clear 1000 || return 1
+  judge clear '
+def gap(b, p):
+    dx = max(b[0] - p[0], 0, p[0] - b[0] - b[2])
+    dy = max(b[1] - p[1], 0, p[1] - b[1] - b[3])
+    return (dx * dx + dy * dy) ** 0.5
+for i, s in zip((4, 5, 6), got["scenes"]):
+    for text, b in s["labels"]:
+        d = min(gap(b, p) for line in s["lines"] for p in line[:41])
+        if d < 8:
+            print("in scene %d the label %r stands %.1f pixels from the middle of its line, want 8 or more" % (i, text, d)); sys.exit(1)
+'
+}
+
+a_script_with_chapters_bar_shows_nothing_at_the_top_of_the_frame() {
+  script_variant bar 's["chapters"] = "bar"' || return 1
+  build "$OUT_THEME" "$WORK/bar/script.json" "$WORK/bar/page.html" || return 1
+  js bar <<'JS'
+MX.seek(MX.SCENE_T[2] + 500, false);
+await wait(300);
+const t = video.querySelector('.ttl'), r = t ? t.getBoundingClientRect() : null, cs = t ? getComputedStyle(t) : null;
+out.top = t ? { shown: cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0 && r.width > 0 && r.height > 0, text: t.innerText.trim() } : null;
+out.tabs = !!video.querySelector('sakuga-tabs');
+out.segs = video.querySelectorAll('.progress .seg').length;
+out.steps = MX.steps.length;
+JS
+  probe_js "$WORK/bar/page.html" bar 1000 || return 1
+  judge bar '
+if got["top"] and got["top"]["shown"]:
+    print("the top of the frame shows %r" % got["top"]["text"][:60]); sys.exit(1)
+if got["tabs"]:
+    print("the frame holds a tab bar"); sys.exit(1)
+if got["segs"] != got["steps"] or not got["segs"]:
+    print("the bar has %d segments for %d chapters" % (got["segs"], got["steps"])); sys.exit(1)
+'
+}
+
+the_chosen_chapter_tab_keeps_its_words_in_line_with_the_others() {
+  sk_page || return 1
+  js tabwords <<'JS'
+MX.seek(MX.SCENE_T[2] + 500, false);
+await wait(600);
+const t = video.querySelector('sakuga-tabs');
+out.tabs = t && t.shadowRoot ? [...t.shadowRoot.querySelectorAll('button[role=tab]')].map(b => ({ chosen: b.getAttribute('aria-selected') === 'true', top: b.getBoundingClientRect().top })) : [];
+JS
+  probe_js "$WORK/sk/page.html" tabwords 1000 || return 1
+  judge tabwords '
+tabs = got["tabs"]
+chosen = [t for t in tabs if t["chosen"]]
+others = [t for t in tabs if not t["chosen"]]
+if not chosen or not others:
+    print("the probe found %d tabs, %d chosen" % (len(tabs), len(chosen))); sys.exit(1)
+d = chosen[0]["top"] - others[0]["top"]
+if abs(d) > 0.5:
+    print("the words of the chosen tab stand %.1f pixels off the others" % d); sys.exit(1)
+'
+}
+
+build_refuses_a_chapters_value_other_than_tabs_or_bar() {
+  script_variant badchapters 's["chapters"] = "top"' || return 1
+  build_refuses badchapters chapters
+}
+
+a_marked_row_of_sakuga_checks_holds_its_box_and_the_shadow_of_the_box() {
+  sk_controls_probe || return 1
+  judge skctl '
+rows = got.get("marked") or []
+if sorted(r["s"] for r in rows) != ["ng", "ok"]:
+    print("the card marks the rows %s, want one ok and one ng" % [r["s"] for r in rows]); sys.exit(1)
+for r in rows:
+    if not r["box"]:
+        print("the %s row shows no checkbox" % r["s"]); sys.exit(1)
+    a, b = r["row"], r["box"]
+    out = max(a[0] + 2 - b[0], a[1] + 2 - b[1], b[2] - (a[2] - 2), b[3] - (a[3] - 2))
+    if out > 0:
+        print("the box of the %s row and its shadow reach %.1f pixels past the inside of the row" % (r["s"], out)); sys.exit(1)
+'
+}
+
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
@@ -2119,6 +2284,13 @@ check "the picture and the buttons of a card sit in its middle" the_picture_and_
 check "the title, the text, and the checks of a card stay at the left" the_title_the_text_and_the_checks_of_a_card_stay_at_the_left
 check "a card picture keeps the size the script gives it" a_card_picture_keeps_the_size_the_script_gives_it
 check "a button in a row keeps the place its row gives it" a_button_in_a_row_keeps_the_place_its_row_gives_it
+check "an arrow ends its line inside its head" an_arrow_ends_its_line_inside_its_head
+check "an arrow draws an outline and dots that flow toward its head" an_arrow_draws_an_outline_and_dots_that_flow_toward_its_head
+check "an arrow label stays clear of the outline of its line" an_arrow_label_stays_clear_of_the_outline_of_its_line
+check "a script with chapters bar shows nothing at the top of the frame" a_script_with_chapters_bar_shows_nothing_at_the_top_of_the_frame
+check "the chosen chapter tab keeps its words in line with the others" the_chosen_chapter_tab_keeps_its_words_in_line_with_the_others
+check "build refuses a chapters value other than tabs or bar" build_refuses_a_chapters_value_other_than_tabs_or_bar
+check "a marked row of Sakuga checks holds its box and the shadow of the box" a_marked_row_of_sakuga_checks_holds_its_box_and_the_shadow_of_the_box
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
 check "both examples build as scripts with the default theme" both_examples_build_as_scripts_with_the_default_theme
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video
