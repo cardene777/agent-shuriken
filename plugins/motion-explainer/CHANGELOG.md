@@ -5,6 +5,11 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- `themes/pixel` now casts seven characters drawn with an image model, `guide`, `glasses`, `engineer`, `fox`, `owl`, `robot`, and `adventurer`, each with the eight faces wait, explain, surprised, cheer, think, trouble, agree, and present. The `android` and `drone` of the earlier theme are gone, so a script that casts them names another character. Every character shows 216 pixels tall, so the busts and the full-body `adventurer` stand with their tops at one line
+- A character standing on the right is mirrored to face the middle, while its name tag and bubble read as they are
+- The engine draws a 3-pixel rim around each character: white on a light background, and a gray a little lighter than a dark one
+- `SKILL.md` casts `guide` as the narrator when the user and the calling skill name none, and says when to give each of the eight faces
+
 ## [1.0.0] - 2026-11-28
 
 - A video is now built from a theme folder and a script by `build.py <theme-folder> <script.json> <page.html>`, which replaces `motion_explainer.py check` and `render` and the spec format. The theme holds the colors, the font, the characters with their faces, and its pictures with their anchors; the script holds the cast, the things on screen, the scenes of beats, and the figures. `references/theme.md` and `references/script.md` describe every field

@@ -2,7 +2,7 @@
 
 A theme is a folder that holds `theme.json` and the pictures it names, as paths from the folder.
 It sets the look of every video built with it: the colors, the font, the characters with their faces, and the pictures of things the video shows.
-The skill ships one theme, `themes/pixel`, with four pixel-art bodies; another plugin passes its own folder to `build.py`.
+The skill ships one theme, `themes/pixel`, with seven pixel-art characters; another plugin passes its own folder to `build.py`.
 `scripts/schema.py` lists every field below and refuses a field it does not list.
 
 ## `theme.json`
@@ -60,6 +60,10 @@ Every color is a CSS color. The engine names each one as a CSS variable of the s
 
 A character is one figure with several faces; the script casts it under an id of its own.
 Every face of one character is cut by the box that holds all of them, so the faces swap without a jump.
+A page holds only the characters its script casts, each with the faces the script names and its default face, so a theme can hold many characters without making every page heavy.
+Draw every face turned to the right: the engine mirrors a character standing on the right so that it faces the middle, and keeps its name tag and bubble as they read.
+Leave the rim out of the pictures: the engine draws a 3-pixel rim around each character, white on a light `bg` and a gray a little lighter than a dark `bg`.
+Draw the faces of every character to one height, so the cast stands with their tops at one line; `themes/pixel` draws each face 648 pixels tall with `characterScale` 0.3333, so every character shows 216 pixels tall.
 
 | Field | Needed | What it holds |
 |---|---|---|
@@ -68,7 +72,7 @@ Every face of one character is cut by the box that holds all of them, so the fac
 | `head` | no | Where the bubble sits, as a part of the character's height above its feet, 1 when left out |
 | `scale` | no | A scale of this character alone, on top of `characterScale` |
 
-The faces are the poses of the character too: the four bodies of `themes/pixel` have `wait`, `explain`, `surprised`, and `cheer`.
+The faces are the poses of the character too: the seven characters of `themes/pixel` have `wait`, `explain`, `surprised`, `cheer`, `think` (a hand on the chin), `trouble` (a sweat drop), `agree` (a thumbs-up and a nod), and `present` (an open palm held out).
 
 ## `images`
 

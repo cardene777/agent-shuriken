@@ -4,7 +4,7 @@
   "lead": "留守で持ち帰った荷物が、受け取る時間の予約を経て、もう一度運ばれて届くまでを追います。",
   "cast": {
     "driver": { "character": "guide", "label": "配達員" },
-    "home": { "character": "android", "label": "受け取る人" }
+    "home": { "character": "glasses", "label": "受け取る人" }
   },
   "images": {
     "truck-stopped": { "file": "art/truck-stopped.svg" },

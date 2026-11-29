@@ -7,7 +7,8 @@ description: Explains how a mechanism works by playing one running example from 
 
 This skill explains a mechanism by playing one running example from start to end as a short video, and answers the details with figures under the video.
 A video is made of two files: a theme, which sets the look, and a script, which says what happens.
-The theme is a folder with `theme.json`, the faces of its characters, and its pictures. The skill ships `themes/pixel`, four pixel-art bodies (robot, android, guide, and drone) with the faces `wait`, `explain`, `surprised`, and `cheer`, and another plugin passes a theme folder of its own.
+The theme is a folder with `theme.json`, the faces of its characters, and its pictures. The skill ships `themes/pixel`, seven pixel-art characters with eight faces each, and another plugin passes a theme folder of its own.
+The seven are `guide`, a guide with a headset; `glasses`, a young man with round glasses; `engineer`, an engineer with a tablet; `fox`; `owl`, a professor; `robot`; and `adventurer`, a game guide drawn in full body.
 The script is one JSON file with the cast, the things on screen, the scenes with their beats, and the figures.
 The engine lays out each scene so that the cast and the things never overlap, plays the beats on a clock that pauses and jumps to a step, and fires its effects from the core of Sakuga VFX by finktheartist (MIT), bundled unmodified in `vendor/sakuga-vfx/` with its license and the commit it was copied from.
 The page loads nothing from the network, reads in light and dark, works on a phone, and plays without any other tool.
@@ -54,6 +55,7 @@ Choose the things on screen and the states each goes through, and the kind of ea
 
 Choose the cast from the characters of the theme: one narrator for most subjects, and one more cast member for each role that speaks for itself, such as the person who receives a parcel.
 Use `themes/pixel` unless the user or the skill that called this one names another theme folder.
+In `themes/pixel`, cast `guide` as the narrator unless the user or the skill that called this one names another character.
 Choose the questions the video leaves open, one figure each: `still` for one frame with labels, `flow` for the order of states, `compare` for two cases side by side, and `table` for values.
 
 Show the user the plan before drawing, and ask with these choices: agree, change the example, change the scenes, change the things on screen.
@@ -73,7 +75,7 @@ Then write the script as JSON, as [the script format](references/script.md) desc
 [`examples/`](../../examples/) holds a script in English with one cast member and one in Japanese with two, each with its own pictures.
 
 - Keep every line to one short sentence in a speech bubble, and every label to the name of a thing, such as `Cache` or `Parcel`, never a sentence.
-- Give each `say` the face that fits the change: in `themes/pixel`, `explain` for a plain step, `surprised` for a problem or a miss, `cheer` for a result, and `wait` while listening.
+- Give each `say` the face that fits the change: in `themes/pixel`, `explain` for a plain step, `surprised` for a problem or a miss, `cheer` for a result, `wait` while listening, `think` for a question, `trouble` for a failure, `agree` for a check that passes, and `present` for showing a thing on screen.
 - Give a beat an `fx` only for the change the reader must not miss.
 - Give each scene a `layout` of columns, from the left, of the things it shows; the cast stands at the edges.
 

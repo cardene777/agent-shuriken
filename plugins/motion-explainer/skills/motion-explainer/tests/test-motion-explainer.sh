@@ -6,8 +6,9 @@
 #   1. build.py reads a theme folder from outside the plugin, refuses a broken script or unsafe art and
 #      names the field, and stops with how to install uv when uv is missing. The page loads nothing from
 #      the network and puts the video before the figures.
-#   2. The default theme casts the four pixel-art bodies, and the art comes only from the theme and the
-#      script.
+#   2. The default theme casts seven characters with eight faces each, and the art comes only from the
+#      theme and the script. A character on the right is mirrored, the engine draws the rim of a character
+#      to suit the background, and the cast stands with their tops at one height.
 #   3. In a headless browser: actors and objects never overlap, chart lines come from layout offsets, a
 #      holder hangs and stands its items on its anchor line, a screen zooms to a rect of a taller page, a
 #      beat fires its effect while a jump fires none, the video plays once, pauses, resumes, and jumps to a
@@ -272,7 +273,8 @@ from mxpage import held
 page = open(sys.argv[1]).read()
 theme = held(page, "MX_THEME") or {}
 ok = theme.get("colors", {}).get("primary") == "#123456"
-ok = ok and set(theme.get("characters", {})) == {"robot", "android", "guide", "drone"}
+# The page holds only the characters the probe script casts.
+ok = ok and set(theme.get("characters", {})) == {"robot", "android"}
 sys.exit(0 if ok else 1)
 PY
   [ $? -eq 0 ] || return 1
@@ -331,55 +333,172 @@ build_without_uv_says_how_to_install_it() {
 
 # --- 2. theme and art --------------------------------------------------------------------------------
 
-the_default_theme_casts_the_four_bodies_with_their_poses_as_faces() {
+# The seven characters of the default theme and the eight faces each of them holds.
+PIXEL_CAST="guide glasses engineer fox owl robot adventurer"
+PIXEL_FACES="wait explain surprised cheer think trouble agree present"
+
+the_default_theme_casts_seven_characters_with_eight_faces_each() {
   need "$PIXEL/theme.json" "$BUILD" || return 1
-  why="$(python3 - "$PIXEL" <<'PY'
+  why="$(python3 - "$PIXEL" "$PIXEL_CAST" "$PIXEL_FACES" <<'PY'
 import json, os, struct, sys
-folder = sys.argv[1]
+folder, cast, faces = sys.argv[1], set(sys.argv[2].split()), set(sys.argv[3].split())
 theme = json.load(open(os.path.join(folder, "theme.json")))
 chars = theme.get("characters", {})
-if set(chars) != {"robot", "android", "guide", "drone"}:
+if set(chars) != cast:
     print("the characters are %s" % sorted(chars)); sys.exit(1)
-for body, ch in chars.items():
-    if set(ch.get("faces", {})) != {"wait", "explain", "surprised", "cheer"}:
-        print("%s has the faces %s" % (body, sorted(ch.get("faces", {})))); sys.exit(1)
+for cid, ch in chars.items():
+    if set(ch.get("faces", {})) != faces:
+        print("%s has the faces %s" % (cid, sorted(ch.get("faces", {})))); sys.exit(1)
     for face, name in ch["faces"].items():
         raw = open(os.path.join(folder, name), "rb").read()
         color = struct.unpack(">IIBB", raw[16:26])[3] if raw[:8] == b"\x89PNG\r\n\x1a\n" else None
         if color != 6 and not (color == 3 and b"tRNS" in raw):
-            print("%s of %s is not a PNG with transparency" % (face, body)); sys.exit(1)
+            print("%s of %s is not a PNG with transparency" % (face, cid)); sys.exit(1)
 PY
 )" || return 1
-  mkdir -p "$WORK/bodies"
-  python3 - "$WORK/bodies/script.json" <<'PY'
+  mkdir -p "$WORK/seven"
+  # One scene per face and half of the cast: every member says one line with that face.
+  python3 - "$WORK/seven/script.json" "$PIXEL_CAST" "$PIXEL_FACES" <<'PY'
 import json, sys
-say = lambda who, face: {"do": "say", "who": who, "text": "I take a pose.", "face": face}
-json.dump({"lang": "en", "title": "Bodies",
-           "cast": {"r": {"character": "robot", "label": "Robot"}, "n": {"character": "android", "label": "Android"},
-                    "g": {"character": "guide", "label": "Guide"}, "d": {"character": "drone", "label": "Drone"}},
-           "objects": {},
-           "scenes": [{"cast": ["r", "n", {"id": "g", "side": "right"}, {"id": "d", "side": "right"}],
-                       "beats": [say("r", "wait"), say("n", "explain"), say("g", "surprised"), say("d", "cheer")]}]},
-          open(sys.argv[1], "w"))
+cast, faces = sys.argv[2].split(), sys.argv[3].split()
+scenes = []
+for face in faces:
+    for group in (cast[:4], cast[4:]):
+        scenes.append({"face": face, "cast": [c if i % 2 == 0 else {"id": c, "side": "right"} for i, c in enumerate(group)],
+                       "beats": [{"do": "say", "who": c, "text": "I take a pose.", "face": face} for c in group]})
+want = [{"face": s.pop("face"), "cast": [c if isinstance(c, str) else c["id"] for c in s["cast"]]} for s in scenes]
+json.dump({"lang": "en", "title": "Seven", "cast": {c: {"character": c, "label": c} for c in cast}, "objects": {},
+           "scenes": scenes}, open(sys.argv[1], "w"))
+json.dump(want, open(sys.argv[1] + ".want", "w"))
 PY
-  build "$PIXEL" "$WORK/bodies/script.json" "$WORK/bodies.html" || return 1
-  js bodies <<'JS'
-MX.seek(MX.END - 1, false);
-const th = window.MX_THEME, sc = window.MX_SCRIPT, want = { r: 'wait', n: 'explain', g: 'surprised', d: 'cheer' };
-out.faces = {};
-for (const id in want) {
-  const img = video.querySelector(`.actor[data-actor="${id}"] img`);
-  out.faces[id] = { same: !!img && img.getAttribute('src') === th.images[th.characters[sc.cast[id].character].faces[want[id]]],
-                    pixelated: !!img && getComputedStyle(img).imageRendering === 'pixelated' };
+  build "$PIXEL" "$WORK/seven/script.json" "$WORK/seven.html" || return 1
+  { printf 'const want = %s;\n' "$(cat "$WORK/seven/script.json.want")"; cat <<'JS'; } | js seven
+const th = window.MX_THEME;
+out.wrong = [];
+for (let i = 0; i < MX.SCENE_T.length; i++) {
+  MX.seek((MX.SCENE_T[i + 1] ?? MX.END) - 1, false);
+  for (const id of want[i].cast) {
+    const img = video.querySelector(`.actor[data-actor="${id}"] img`);
+    if (!img || img.getAttribute('src') !== th.images[th.characters[id].faces[want[i].face]]) out.wrong.push(`${id} in scene ${i} does not show ${want[i].face}`);
+  }
 }
 JS
-  probe_js "$WORK/bodies.html" bodies 1000 || return 1
-  judge bodies '
-for cid, f in got["faces"].items():
-    if not f["same"]:
-        print("%s does not show the face its last line names" % cid); sys.exit(1)
-    if not f["pixelated"]:
-        print("%s is not drawn with sharp pixels" % cid); sys.exit(1)
+  probe_js "$WORK/seven.html" seven 1000 || return 1
+  judge seven '
+if got["wrong"]:
+    print("; ".join(got["wrong"][:3])); sys.exit(1)
+'
+}
+
+# mirrored <element>: whether the transforms from the element up to the video flip it left to right.
+MIRRORED_JS='const mirrored = e => { let flip = false;
+  for (let n = e; n && n !== video; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (cs.transform && cs.transform !== "none") { const m = new DOMMatrix(cs.transform); if (m.a * m.d - m.b * m.c < 0) flip = !flip; }
+    if (cs.scale && cs.scale !== "none") { const p = cs.scale.split(" ").map(parseFloat); if (p[0] * (p.length > 1 ? p[1] : p[0]) < 0) flip = !flip; }
+  }
+  return flip; };'
+
+a_character_on_the_right_faces_left_as_a_mirror_image() {
+  build_probe || return 1
+  # The first scene of the probe stands a on the left and b on the right, and ends on a line of b.
+  { printf '%s\n' "$MIRRORED_JS"; cat <<'JS'; } | js mirror
+MX.seek(MX.SCENE_T[1] - 1, false);
+await wait(700);
+const part = (id, sel) => video.querySelector(`.actor[data-actor="${id}"] ${sel}`), bubble = video.querySelector('.bubble');
+out.left = mirrored(part('a', 'img'));
+out.right = mirrored(part('b', 'img'));
+out.labels = [mirrored(part('a', '.label')), mirrored(part('b', '.label'))];
+out.bubble = { shown: !bubble.hasAttribute('data-off'), mirrored: mirrored(bubble.querySelector('p')) };
+JS
+  probe_js "$WORK/probe.html" mirror 1000 || return 1
+  judge mirror '
+if got["left"]:
+    print("the character on the left is mirrored"); sys.exit(1)
+if not got["right"]:
+    print("the character on the right shows its picture as drawn, not mirrored"); sys.exit(1)
+if any(got["labels"]):
+    print("a name tag is mirrored: %s" % got["labels"]); sys.exit(1)
+if not got["bubble"]["shown"] or got["bubble"]["mirrored"]:
+    print("the bubble of the right character is %s" % got["bubble"]); sys.exit(1)
+'
+}
+
+# rims <element>: the colors of the drop shadows the element and the parents up to the video draw.
+RIMS_JS='const rims = e => { const found = [];
+  for (let n = e; n && n !== video; n = n.parentElement)
+    for (const m of getComputedStyle(n).filter.matchAll(/drop-shadow\((rgba?\([^)]*\))/g)) found.push(m[1]);
+  return found; };'
+
+the_engine_draws_the_rim_of_a_character_in_light_and_dark() {
+  build_probe || return 1
+  # The same theme on a dark background, the way a dark theme or a dark display stands the cast.
+  rm -rf "$WORK/dark-theme"; cp -R "$OUT_THEME" "$WORK/dark-theme"
+  python3 - "$WORK/dark-theme/theme.json" <<'PY'
+import json, sys
+t = json.load(open(sys.argv[1]))
+t["colors"]["bg"] = "#1d2328"
+json.dump(t, open(sys.argv[1], "w"))
+PY
+  build "$WORK/dark-theme" "$OUT_SCRIPT/script.json" "$WORK/probe-dark.html" || return 1
+  { printf '%s\n' "$RIMS_JS"; cat <<'JS'; } | js rim
+MX.seek(MX.SCENE_T[1] - 1, false);
+await wait(700);
+out.rims = ['a', 'b'].map(id => rims(video.querySelector(`.actor[data-actor="${id}"] img`)));
+out.bg = getComputedStyle(video.querySelector('.bg')).backgroundColor;
+JS
+  cp "$WORK/rim.js" "$WORK/rim-dark.js"
+  probe_js "$WORK/probe.html" rim 1000 || return 1
+  probe_js "$WORK/probe-dark.html" rim-dark 1000 || return 1
+  local rule='
+import re
+def lum(c):
+    r, g, b = [float(x) / 255 for x in re.findall(r"[\d.]+", c)[:3]]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+if not all(got["rims"]):
+    print("a character has no rim the engine draws: %s" % got["rims"]); sys.exit(1)
+colors = {c for r in got["rims"] for c in r}
+'
+  judge rim "$rule"'
+if colors != {"rgb(255, 255, 255)"}:
+    print("the rim on the light background %s is %s, not white" % (got["bg"], sorted(colors))); sys.exit(1)
+' || { why="light: $why"; return 1; }
+  judge rim-dark "$rule"'
+bad = sorted(c for c in colors if not lum(got["bg"]) < lum(c) < 1)
+if bad:
+    print("the rim on the dark background %s is %s, not a gray between it and white" % (got["bg"], bad)); sys.exit(1)
+' || { why="dark: $why"; return 1; }
+}
+
+the_cast_stands_with_their_tops_at_one_height() {
+  need "$PIXEL/theme.json" "$BUILD" || return 1
+  mkdir -p "$WORK/tops"
+  # Four scenes stand two characters each, one on each side, so every member of the cast stands once.
+  python3 - "$WORK/tops/script.json" "$PIXEL_CAST" <<'PY'
+import json, sys
+cast = sys.argv[2].split()
+pairs = [cast[0:2], cast[2:4], cast[4:6], [cast[6], cast[0]]]
+json.dump({"lang": "en", "title": "Tops", "cast": {c: {"character": c, "label": c} for c in cast}, "objects": {},
+           "scenes": [{"cast": [a, {"id": b, "side": "right"}], "beats": [{"do": "say", "who": a, "text": "We stand here."}]} for a, b in pairs]},
+          open(sys.argv[1], "w"))
+PY
+  build "$PIXEL" "$WORK/tops/script.json" "$WORK/tops.html" || return 1
+  js tops <<'JS'
+out.tops = [];
+for (let i = 0; i < MX.SCENE_T.length; i++) {
+  MX.seek((MX.SCENE_T[i + 1] ?? MX.END) - 1, false);
+  await wait(700);
+  for (const e of video.querySelectorAll('.actor[data-actor]')) if (!e.hasAttribute('data-off')) out.tops.push([e.dataset.actor, i, box(e)[1]]);
+}
+JS
+  probe_js "$WORK/tops.html" tops 1000 || return 1
+  judge tops '
+stood = {a for a, i, t in got["tops"]}
+if stood != set("'"$PIXEL_CAST"'".split()):
+    print("the scenes stood only %s" % sorted(stood)); sys.exit(1)
+low, high = min(got["tops"], key=lambda r: r[2]), max(got["tops"], key=lambda r: r[2])
+if high[2] - low[2] > 6:
+    print("%s stands its top at %.1f and %s at %.1f" % (low[0], low[2], high[0], high[2])); sys.exit(1)
 '
 }
 
@@ -926,6 +1045,26 @@ sys.exit(0 if all(a >= 0 for a in at) and at == sorted(at) else 1)
 PY
 }
 
+skill_md_casts_the_guide_as_the_narrator_and_names_the_eight_faces() {
+  why="$(python3 - "$SKILL_DIR/SKILL.md" "$PIXEL_FACES" <<'PY'
+import sys
+lines = open(sys.argv[1]).read().splitlines()
+faces = sys.argv[2].split()
+if not any("`guide`" in l and "narrator" in l.lower() for l in lines):
+    print("no line of SKILL.md casts `guide` as the narrator"); sys.exit(1)
+line = next((l for l in lines if all("`%s`" % f in l for f in faces)), None)
+if line is None:
+    print("no line of SKILL.md names the faces %s" % [f for f in faces if "`%s`" % f not in " ".join(lines)]); sys.exit(1)
+# Each face is followed by when to give it, before the next face.
+at = sorted((line.find("`%s`" % f), f) for f in faces)
+for (i, f), (j, _) in zip(at, at[1:] + [(len(line), None)]):
+    if len(line[i + len(f) + 2:j].strip(" ,.;and")) < 8:
+        print("SKILL.md does not say when to give `%s`" % f); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
 skill_md_keeps_lines_to_one_sentence_and_labels_to_names() {
   python3 - "$SKILL_DIR/SKILL.md" <<'PY' || { why="SKILL.md does not keep a line to one short sentence in a speech bubble and a label to the name of a thing"; return 1; }
 import sys
@@ -1164,8 +1303,11 @@ check "render writes one offline page with the player first" render_writes_one_o
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
 check "check refuses art that loads from outside or runs a script" check_refuses_art_that_loads_from_outside_or_runs_a_script
 check "build without uv says how to install it" build_without_uv_says_how_to_install_it
-check "the default theme casts the four bodies with their poses as faces" the_default_theme_casts_the_four_bodies_with_their_poses_as_faces
+check "the default theme casts seven characters with eight faces each" the_default_theme_casts_seven_characters_with_eight_faces_each
 check "the art comes only from the theme and the script" the_art_comes_only_from_the_theme_and_the_script
+check "a character on the right faces left as a mirror image" a_character_on_the_right_faces_left_as_a_mirror_image
+check "the engine draws the rim of a character in light and dark" the_engine_draws_the_rim_of_a_character_in_light_and_dark
+check "the cast stands with their tops at one height" the_cast_stands_with_their_tops_at_one_height
 check "actors and objects never overlap in any scene" actors_and_objects_never_overlap_in_any_scene
 check "chart lines are the same while nodes pop in and at rest" chart_lines_are_the_same_while_nodes_pop_in_and_at_rest
 check "a holder hangs and stands its items on the anchor line" a_holder_hangs_and_stands_its_items_on_the_anchor_line
@@ -1187,6 +1329,7 @@ check "build keeps faces at 3 times their width and script pictures up to 4800 p
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show
+check "SKILL.md casts the guide as the narrator and names the eight faces" skill_md_casts_the_guide_as_the_narrator_and_names_the_eight_faces
 check "SKILL.md keeps lines to one sentence and labels to names" skill_md_keeps_lines_to_one_sentence_and_labels_to_names
 check "no absolute path to another repository or a home folder" no_absolute_path_to_another_repository_or_a_home_folder
 

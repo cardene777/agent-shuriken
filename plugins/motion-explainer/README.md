@@ -7,7 +7,8 @@ English · [日本語](README.ja.md)
 A text explanation of a mechanism makes the reader put the order of events together, and a diagram shows the parts but not what happens to one case as it passes them.
 This plugin plays one running example, such as one request or one parcel, from start to end as a short video: each scene changes one thing, a character says one sentence about it in a speech bubble, and an effect lands on the change.
 A video is built from two files: a theme, which sets the look, and a script, which says what happens.
-The plugin ships a pixel-art theme with four bodies (robot, android, guide, and drone), each with the faces wait, explain, surprised, and cheer, and another plugin can pass a theme folder of its own.
+The plugin ships a pixel-art theme with seven characters (a guide with a headset, a young man with round glasses, an engineer, a fox, an owl professor, a robot, and a game guide in full body), each with the faces wait, explain, surprised, cheer, think, trouble, agree, and present, and another plugin can pass a theme folder of its own.
+A character on the right is mirrored to face the middle, and the engine draws a rim around each character that suits the background.
 For each subject the agent draws the things on screen as SVG in an art direction of its own, so two subjects never share a look.
 Figures under the video answer one question each, drawn from the same things.
 
@@ -79,7 +80,7 @@ Its colors and fonts carry the names of the shared theme keys, so with `page-des
 `skills/motion-explainer/musubi.json` declares that the skill follows `page-design/verify`, the script of `page-design` that applies the look, as an optional musubi follow, so `musubi check` refuses the skill when that script changed after its last check.
 
 The effects come from the core of Sakuga VFX by finktheartist, bundled unmodified under the MIT license in `skills/motion-explainer/vendor/sakuga-vfx/`, with the license and the commit it was copied from.
-The four bodies in `skills/motion-explainer/themes/pixel/faces/` were drawn for this plugin with an image model and ship under the plugin's license.
+The seven characters in `skills/motion-explainer/themes/pixel/faces/` were drawn for this plugin with an image model and ship under the plugin's license.
 
 ## Requirements
 
