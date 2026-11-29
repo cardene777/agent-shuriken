@@ -132,31 +132,48 @@ class Pictures:
                 out[spec["group"]] = b if not g else (min(g[0], b[0]), min(g[1], b[1]), max(g[2], b[2]), max(g[3], b[3]))
         return out
 
-    def characters(self, theme, folder):
+    def characters(self, theme, folder, used):
         """Every face of one character is cut by the same box, so faces swap without a jump, and every
-        character keeps the scale it was drawn at, so the cast stands at one size."""
+        character keeps the scale it was drawn at, so the cast stands at one size. The page holds only
+        the characters the script casts, each with the faces it names and its default face."""
         chars = {}
         scale = theme.get("characterScale", 1)
         for cid, ch in theme["characters"].items():
+            if cid not in used:
+                continue
+            default = ch.get("default", next(iter(ch["faces"])))
             ims = {f: self.Image.open(os.path.join(folder, path)).convert("RGBA") for f, path in ch["faces"].items()}
             boxes = [self.visible_box(im) for im in ims.values()]
             box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
             width = (box[2] - box[0]) * scale * ch.get("scale", 1)
             faces = {}
             for f, im in ims.items():
+                if f != default and f not in used[cid]:
+                    continue
                 cut = im.crop(box)
                 if not self.pixelated:
                     cut.thumbnail((int(width * 3), int(width * 3 * cut.height / cut.width) + 1), self.Image.Resampling.LANCZOS)
                 key = "%s:%s" % (cid, f)
                 self.images[key] = self.uri(cut, lossless=self.pixelated)
                 faces[f] = key
-            chars[cid] = {"default": ch.get("default", next(iter(ch["faces"]))), "faces": faces, "width": round(width),
+            chars[cid] = {"default": default, "faces": faces, "width": round(width),
                           "aspect": round((box[3] - box[1]) / (box[2] - box[0]), 4), "head": ch.get("head", 1)}
         return chars
 
 
 def html_text(s):
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def used_faces(script):
+    """The faces each cast character shows, by character: the faces its lines and face beats name."""
+    cast = {cid: c["character"] for cid, c in script.get("cast", {}).items()}
+    used = {ch: set() for ch in cast.values()}
+    for scene in script.get("scenes", []):
+        for b in scene.get("beats", []):
+            if b.get("face") and b.get("who") in cast:
+                used[cast[b["who"]]].add(b["face"])
+    return used
 
 
 def script_json(value):
@@ -183,7 +200,7 @@ def main(argv):
     groups = pics.groups(images, theme_dir)
     for name, spec in images.items():
         pics.add(name, spec, theme_dir, "theme.images.%s.file" % name, 200, 90, groups, pics.pixelated)
-    characters = pics.characters(theme, theme_dir)
+    characters = pics.characters(theme, theme_dir, used_faces(script))
     own = script.get("images", {})
     own_groups = pics.groups(own, script_dir)
     for name, spec in own.items():

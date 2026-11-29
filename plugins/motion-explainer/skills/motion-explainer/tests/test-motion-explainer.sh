@@ -273,7 +273,8 @@ from mxpage import held
 page = open(sys.argv[1]).read()
 theme = held(page, "MX_THEME") or {}
 ok = theme.get("colors", {}).get("primary") == "#123456"
-ok = ok and set(theme.get("characters", {})) == {"robot", "android", "guide", "drone"}
+# The page holds only the characters the probe script casts.
+ok = ok and set(theme.get("characters", {})) == {"robot", "android"}
 sys.exit(0 if ok else 1)
 PY
   [ $? -eq 0 ] || return 1

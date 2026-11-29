@@ -21,6 +21,15 @@ for (const [k, v] of Object.entries(TH.colors)) mx.style.setProperty('--' + k, v
 mx.style.setProperty('--font', TH.font);
 mx.style.setProperty('--floor', TH.floorY + 'px');
 for (const n of ['ok', 'ng']) if (img(n)) mx.style.setProperty('--img-' + n, `url(${img(n)})`);
+/* The engine draws the rim of each character, so a picture holds none: white on a light background, and on
+   a dark one a gray a little lighter than the background, which a white rim would float on. */
+{
+  const probe = el('i'); probe.style.color = TH.colors.bg; mx.append(probe);
+  const rgb = (getComputedStyle(probe).color.match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3).map(Number);
+  probe.remove();
+  const light = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255 > 0.5;
+  mx.style.setProperty('--rim', light ? '#ffffff' : `rgb(${rgb.map(v => Math.round(v + (255 - v) * 0.15)).join(', ')})`);
+}
 if (TH.pixelated) mx.classList.add('pixel');
 if (REDUCE) mx.classList.add('still-motion');
 
@@ -321,7 +330,7 @@ function placeAt(e, left, top, scale) {
 }
 function layout() {
   const cast = comp.cast.filter(c => ACT[c.id]);
-  cast.forEach((c, i) => { c._side = c.side || (i % 2 ? 'right' : 'left'); });
+  cast.forEach((c, i) => { c._side = c.side || (i % 2 ? 'right' : 'left'); ACT[c.id].w.dataset.side = c._side; });
   const left = cast.filter(c => c._side === 'left'), right = cast.filter(c => c._side === 'right');
   const col = c => Math.max(ACOL, ACT[c.id].width + 8);
   let x = PAD;

@@ -27,46 +27,103 @@
     "line": "#22303c",
     "ink": "#22303c",
     "accent": "#e86a4f",
-    "sfx": ["#e86a4f", "#ffffff"]
+    "sfx": [
+      "#e86a4f",
+      "#ffffff"
+    ]
   },
   "floorY": 478,
-  "characterScale": 3,
-  "pixelated": true,
+  "characterScale": 0.3333,
   "characters": {
-    "robot": {
-      "default": "wait",
-      "faces": {
-        "wait": "faces/robot-wait.png",
-        "explain": "faces/robot-explain.png",
-        "surprised": "faces/robot-surprised.png",
-        "cheer": "faces/robot-cheer.png"
-      }
-    },
-    "android": {
-      "default": "wait",
-      "faces": {
-        "wait": "faces/android-wait.png",
-        "explain": "faces/android-explain.png",
-        "surprised": "faces/android-surprised.png",
-        "cheer": "faces/android-cheer.png"
-      }
-    },
     "guide": {
       "default": "wait",
       "faces": {
         "wait": "faces/guide-wait.png",
         "explain": "faces/guide-explain.png",
         "surprised": "faces/guide-surprised.png",
-        "cheer": "faces/guide-cheer.png"
+        "cheer": "faces/guide-cheer.png",
+        "think": "faces/guide-think.png",
+        "trouble": "faces/guide-trouble.png",
+        "agree": "faces/guide-agree.png",
+        "present": "faces/guide-present.png"
       }
     },
-    "drone": {
+    "glasses": {
       "default": "wait",
       "faces": {
-        "wait": "faces/drone-wait.png",
-        "explain": "faces/drone-explain.png",
-        "surprised": "faces/drone-surprised.png",
-        "cheer": "faces/drone-cheer.png"
+        "wait": "faces/glasses-wait.png",
+        "explain": "faces/glasses-explain.png",
+        "surprised": "faces/glasses-surprised.png",
+        "cheer": "faces/glasses-cheer.png",
+        "think": "faces/glasses-think.png",
+        "trouble": "faces/glasses-trouble.png",
+        "agree": "faces/glasses-agree.png",
+        "present": "faces/glasses-present.png"
+      }
+    },
+    "engineer": {
+      "default": "wait",
+      "faces": {
+        "wait": "faces/engineer-wait.png",
+        "explain": "faces/engineer-explain.png",
+        "surprised": "faces/engineer-surprised.png",
+        "cheer": "faces/engineer-cheer.png",
+        "think": "faces/engineer-think.png",
+        "trouble": "faces/engineer-trouble.png",
+        "agree": "faces/engineer-agree.png",
+        "present": "faces/engineer-present.png"
+      }
+    },
+    "fox": {
+      "default": "wait",
+      "faces": {
+        "wait": "faces/fox-wait.png",
+        "explain": "faces/fox-explain.png",
+        "surprised": "faces/fox-surprised.png",
+        "cheer": "faces/fox-cheer.png",
+        "think": "faces/fox-think.png",
+        "trouble": "faces/fox-trouble.png",
+        "agree": "faces/fox-agree.png",
+        "present": "faces/fox-present.png"
+      }
+    },
+    "owl": {
+      "default": "wait",
+      "faces": {
+        "wait": "faces/owl-wait.png",
+        "explain": "faces/owl-explain.png",
+        "surprised": "faces/owl-surprised.png",
+        "cheer": "faces/owl-cheer.png",
+        "think": "faces/owl-think.png",
+        "trouble": "faces/owl-trouble.png",
+        "agree": "faces/owl-agree.png",
+        "present": "faces/owl-present.png"
+      }
+    },
+    "robot": {
+      "default": "wait",
+      "faces": {
+        "wait": "faces/robot-wait.png",
+        "explain": "faces/robot-explain.png",
+        "surprised": "faces/robot-surprised.png",
+        "cheer": "faces/robot-cheer.png",
+        "think": "faces/robot-think.png",
+        "trouble": "faces/robot-trouble.png",
+        "agree": "faces/robot-agree.png",
+        "present": "faces/robot-present.png"
+      }
+    },
+    "adventurer": {
+      "default": "wait",
+      "faces": {
+        "wait": "faces/adventurer-wait.png",
+        "explain": "faces/adventurer-explain.png",
+        "surprised": "faces/adventurer-surprised.png",
+        "cheer": "faces/adventurer-cheer.png",
+        "think": "faces/adventurer-think.png",
+        "trouble": "faces/adventurer-trouble.png",
+        "agree": "faces/adventurer-agree.png",
+        "present": "faces/adventurer-present.png"
       }
     }
   },

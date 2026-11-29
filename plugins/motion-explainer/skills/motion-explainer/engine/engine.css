@@ -166,7 +166,13 @@
 .mx .actor.write .inner { animation: mxwrite .5s ease-in-out infinite; }
 .mx .actor.hop .inner { animation: mxhop .5s var(--pop), mxbob 1.6s .5s ease-in-out infinite; }
 .mx .actor.shake .inner { animation: mxshake .55s, mxbob 1.6s .55s ease-in-out infinite; }
-.mx .actor img { display: block; width: 100%; height: auto; }
+/* The rim follows the silhouette; --rim comes from the background the cast stands on. */
+.mx .actor img { display: block; width: 100%; height: auto;
+  filter: drop-shadow(3px 0 0 var(--rim)) drop-shadow(-3px 0 0 var(--rim)) drop-shadow(0 3px 0 var(--rim)) drop-shadow(0 -3px 0 var(--rim)); }
+/* Faces are drawn turned to the right, so a character on the right is mirrored to face the middle. Its name
+   tag and bubble read as they are, and its emote moves to the side it faces. */
+.mx .actor[data-side="right"] img { transform: scaleX(-1); }
+.mx .actor[data-side="right"] .emote { right: auto; left: -4px; }
 .mx .actor .label { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
 .mx .emote { position: absolute; right: -4px; top: -10px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; font-weight: 900; color: #fff; background: var(--accent); opacity: 0; transform: scale(.3); transition: opacity .2s, transform .35s var(--pop); }
 .mx .emote[data-on] { opacity: 1; transform: none; }
