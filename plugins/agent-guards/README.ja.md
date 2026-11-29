@@ -50,6 +50,9 @@ Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用し
 | CI (秘密の書き込みとgit) | `conventions`のファイルに`no-ci`が在る時に、`.github/workflows/`、`.gitlab-ci.yml`、`.circleci/`、`Jenkinsfile`、`azure-pipelines.yml`、`bitbucket-pipelines.yml`、`.travis.yml`、`.drone.yml`、`.buildkite/`、`.husky/`、lefthookのファイル、`.pre-commit-config.yaml`への書き込み。新しいファイルも今在るファイルも、file tool、Codexのパッチ、シェルの書き込みで書く物を断ります。`npx`や`pnpm exec`の後ろも含めて、`husky init`、`husky install`、`lefthook install`、`pre-commit install`も断ります | それらのファイルの削除、ほかのファイルへの書き込み、その行が無い時の全て | `AGENT_GUARDS_CI=off` |
 | プロセス (削除) | PID 1、PID 0、`-1`のような負のPIDへの`kill` (`-1`は全てのプロセスに信号を送ります)。`ps`がlaunchd、WindowServer、Finder、systemd、sshdのようなシステムのプロセスと答えるPIDへの`kill`。システムのプロセスの名前か、`pgrep`がそれに当てるパターンへの`pkill`と`killall`。ユーザーだけでプロセスを選ぶ`pkill`と`killall`。`Terminal`、`iTerm2`、ghostty、konsoleのような、エージェント自身の窓を閉じるターミナルのアプリを止める命令。`kill $PID`や`kill $(pgrep -f node)`のように変数か命令の置き換えから来る対象。`sudo`と`bash -c`の後ろも見ます | `2>&1`のようなリダイレクトを付けた物も含む、ほかのPIDへの`kill`、`kill $!`、`kill %1`、どの対象への`kill -0`の確かめ、システムのプロセスに当たらないパターンへの`pkill -f`、`killall node` | `AGENT_GUARDS_PROCESSES=off` |
 
+削除の見張りは、同じ命令が先に決めた変数と削除の前に置いた変数を、その値として読むので、`x=~; rm -rf $x`は`rm -rf ~`と同じく断り、`x=build; rm -rf $x`は通します。
+どの見張りも、`echo`か`printf`が`-c`もスクリプトのファイルも持たないシェルへパイプで渡す文と、そのシェルの`<<<`の後の文を命令として読むので、`echo 'rm -rf ~' | bash`と`bash <<< 'rm -rf ~'`は断り、`echo 'ls' | bash`は通します。
+
 断ったgit、既定のブランチ、パッケージマネージャー、コミットの題、gitのフックの道具、削除、システム、プロセス、チェーン、他人のリポジトリの命令は、先頭に`!`を付けた同じ命令と一緒に返るので、本当に打つ時は自分で打てます。
 Claude Codeでは、先頭に`!`を付けて打った行は本人の命令としてシェルで動きます。
 Codexでは、その命令を端末で打ちます。
