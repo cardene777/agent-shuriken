@@ -80,7 +80,7 @@ Then write the script as JSON, as [the script format](references/script.md) desc
 - Give a beat an `fx` only for the change the reader must not miss.
 - Give each scene a `layout` of columns, from the left, of the things it shows; the cast stands at the edges.
 - Give a scene `links` only where the viewer must see what goes where, two arrows or fewer, each with a label of one or two words.
-- Give a `button`, `checks`, or `counter` part `look` `sakuga` when a character presses it, a rule passes, or a count fills up. Set `chapters` to `tabs` to show the chapters as tabs at the top of the frame.
+- Give a `button`, `checks`, or `counter` part `look` `sakuga` when a character presses it, a rule passes, or a count fills up. Set `chapters` to `tabs` to show the chapters as tabs at the top of the frame, or to `bar` to show nothing at the top and leave the chapters to the bar of steps.
 
 ## 3. Build the page
 

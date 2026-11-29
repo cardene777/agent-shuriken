@@ -13,7 +13,7 @@ Every word on screen comes from the script, and every picture from the theme or 
 | `title` | yes | The title of the video, shown at the top of the frame and the page |
 | `subtitle` | no | A shorter line under the title in the frame |
 | `lead` | no | One sentence above the video that says what it follows |
-| `chapters` | no | `tabs` shows the named chapters as a Sakuga VFX tab bar at the top of the frame, whose tab slides to the chapter that plays; the name of the chapter shows under the title when left out |
+| `chapters` | no | `tabs` shows the named chapters as a Sakuga VFX tab bar at the top of the frame, whose tab slides to the chapter that plays; `bar` shows nothing at the top of the frame and leaves the chapters to the bar of steps, and the things may use the top of the frame; the name of the chapter shows under the title when left out |
 | `cast` | no | The cast members by id, below |
 | `images` | no | The pictures of this script alone by name, below |
 | `objects` | no | The things on screen by id, below. An id holds no dot |
@@ -206,7 +206,8 @@ The cast stands in columns at the left and right edges.
 The objects sit at the middle of the frame, scaled to fit, and move off it only as far as the cast needs, so nothing overlaps.
 A thing that arrives while a thing that stays slides to a new place fades in after the slide ends, so it never shows over the sliding one.
 
-A link in `links` draws an arrow from the edge of one box to the edge of another, so a viewer sees what goes where:
+A link in `links` draws an arrow from the edge of one box to the edge of another, so a viewer sees what goes where.
+The arrow is a thick line and a notched head with an ink outline, and white dots flow along it toward the head while the video plays:
 
 | Field | Needed | What it holds |
 |---|---|---|
@@ -215,7 +216,7 @@ A link in `links` draws an arrow from the edge of one box to the edge of another
 | `to` | yes | The object or the cast member it points at |
 | `label` | no | A short name that stands beside the middle of the line, so the line stays whole |
 | `tone` | no | The color of the arrow and its label, a color name of the theme, `sub` when left out |
-| `dash` | no | `true` draws the line dashed |
+| `dash` | no | `true` draws the arrow in a lighter color, for a side path such as a rule that is read |
 | `hidden` | no | `true` keeps the arrow off until `show` names it |
 
 An arrow grows in as its scene starts and goes off with its scene.
