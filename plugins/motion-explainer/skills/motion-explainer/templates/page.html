@@ -28,6 +28,10 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* Japanese breaks between phrases, so a word stays on one line. A phrase longer than its box still wraps:
+   `anywhere` also lowers the smallest width of a flex item such as the text of the bubble, which
+   `break-word` leaves at the width of the longest phrase. */
+html:lang(ja) { word-break: auto-phrase; overflow-wrap: anywhere; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.7 var(--sans); }
 button { font: inherit; color: inherit; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
