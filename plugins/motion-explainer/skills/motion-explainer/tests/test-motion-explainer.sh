@@ -2129,7 +2129,10 @@ an_arrow_draws_an_outline_and_dots_that_flow_toward_its_head() {
   judge looks '
 import re
 def lum(c):
-    v = [float(x) for x in re.findall(r"[\d.]+", c)[:3]]
+    # A mixed color reads as color(srgb r g b) with values from 0 to 1, any other as rgb() from 0 to 255.
+    v = [float(x) for x in re.findall(r"[\d.]+", c.replace("srgb", ""))[:3]]
+    if c.startswith("color("):
+        v = [x * 255 for x in v]
     return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] if len(v) == 3 else -1
 if not any(l["dash"] for l in got["links"]):
     print("scene 4 shows no arrow with dash"); sys.exit(1)
