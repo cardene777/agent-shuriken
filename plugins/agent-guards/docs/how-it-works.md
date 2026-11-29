@@ -9,6 +9,7 @@ All six hooks share one Python file, `hooks/lib/agent_guards.py`, and each `hook
 Four hooks run more than one check in the same process, so a check starts no process of its own.
 Each check turns off with its own variable, and a hook whose checks are all off exits at once.
 The default branch checks are the exception: they wait until `AGENT_GUARDS_DEFAULT_BRANCH=on` is set.
+The convention checks refuse nothing until you write your choices in the conventions file.
 
 | Hook | Check | Runs before | Turned off with |
 |---|---|---|---|
@@ -17,12 +18,16 @@ The default branch checks are the exception: they wait until `AGENT_GUARDS_DEFAU
 | `secret-write.sh` | Hard links | The same calls as secret write | `AGENT_GUARDS_HARD_LINKS=off` |
 | `secret-write.sh` | Startup keys | The same calls as secret write | `AGENT_GUARDS_STARTUP_KEYS=off` |
 | `secret-write.sh` | Default branch edits | The Write, Edit, MultiEdit, and NotebookEdit tools, and Codex's `apply_patch` | Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` |
+| `secret-write.sh` | CI files | The same calls as secret write, with `no-ci` in the conventions file | `AGENT_GUARDS_CI=off` |
 | `onepassword.sh` | 1Password | A shell command | `AGENT_GUARDS_ONEPASSWORD=off` |
 | `outbound.sh` | Outbound | A shell command | `AGENT_GUARDS_OUTBOUND=off` |
 | `outbound.sh` | Chain | A shell command | `AGENT_GUARDS_CHAIN=off` |
 | `outbound.sh` | Other repositories | A shell command | `AGENT_GUARDS_OTHER_REPOS=off` |
 | `git.sh` | Git | A shell command | `AGENT_GUARDS_GIT=off` |
 | `git.sh` | Default branch commands | A shell command | Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` |
+| `git.sh` | Package manager | A shell command, with `package-manager` in the conventions file | `AGENT_GUARDS_PACKAGE_MANAGER=off` |
+| `git.sh` | Commit subject | A shell command, with `commit-prefixes` in the conventions file | `AGENT_GUARDS_COMMIT_SUBJECT=off` |
+| `git.sh` | Git hook managers | A shell command, with `no-ci` in the conventions file | `AGENT_GUARDS_CI=off` |
 | `delete.sh` | Delete | A shell command | `AGENT_GUARDS_DELETE=off` |
 | `delete.sh` | System | A shell command | `AGENT_GUARDS_SYSTEM=off` |
 | `delete.sh` | Processes | A shell command | `AGENT_GUARDS_PROCESSES=off` |
@@ -234,6 +239,23 @@ A repository you work in on its default branch on purpose, such as a notes repos
 A push that deletes its remote default branch is still refused by the git check.
 A refusal says to make a branch first, such as `git switch -c feat/<topic>`, and a refused command comes back after a leading `!`, so you can run it yourself.
 
+## Conventions
+
+The file `conventions` in the agent-guards config folder holds the conventions you chose, one per line, and each line turns on one check.
+A line that starts with `#`, an unknown line, a missing line, and a missing file choose nothing, so the checks refuse nothing until you write them.
+
+| Line | Check | Refused | Passes |
+|---|---|---|---|
+| `package-manager <name>`, where `<name>` is `npm`, `pnpm`, `yarn`, or `bun` | Package manager | The commands of the other three that change the dependencies: install, ci, add, update, and remove, with their short forms such as `npm i` and `npm un`, and a bare `yarn`, also behind `sudo`, `env`, and `bash -c`. An install that names packages is read as an add. The reason names the command of the chosen one, such as `pnpm add left-pad` for `npm install left-pad` | Running scripts (`npm run`, `npm test`, `yarn run`, `bun run`), package runners (`npx`, `npm exec`, `pnpm dlx`, `bunx`), `--version` and `--help`, and every command of the chosen package manager |
+| `commit-prefixes <prefix> ...` | Commit subject | A `git commit` whose message, given with `-m`, `--message`, `-F`, or `--file`, has a first line that starts with none of the prefixes. Only the first `-m` is read as the subject | A subject with a prefix, `--amend`, `--fixup`, and `--squash` that write no new message, a commit that opens an editor, a message read from standard input with `-F -`, and a message from a variable, which the outbound check already refuses as unreadable |
+| `no-ci` | CI files | Writes by the file tools, a Codex patch, or a shell write to `.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`, `.travis.yml`, `.drone.yml`, `.buildkite/`, `.husky/`, `lefthook.yml` and its other names, and `.pre-commit-config.yaml`, new or existing, since a new job in an existing workflow adds CI too | Deleting those files, with a patch or `rm`, and writing other files |
+| `no-ci` | Git hook managers | `husky init`, `husky install`, `husky add`, `lefthook install`, `lefthook add`, and `pre-commit install`, also through `npx`, `pnpm exec`, `pnpm dlx`, and the other package runners | The other commands of these tools |
+
+The conventions hold in your own repositories.
+A repository is yours when its GitHub remotes, read with `git config`, name only owners in your `own-owners` list, or when it has no GitHub remote; a folder outside any repository counts as yours too.
+In a clone of another owner's project, including a fork whose upstream belongs to another owner, the project's own package manager, commit style, and CI pass.
+Without an `own-owners` list, the conventions hold everywhere.
+
 ## Delete
 
 | Refused | Examples |
@@ -286,7 +308,7 @@ The refusal ends with the command after a leading `!`.
 A hook that cannot read the event, or fails while judging, refuses the call and says so, rather than letting it through unseen.
 Without Python 3, each hook refuses every call and says to install Python 3 or turn its checks off.
 Each check turns off with its own variable set to `off`, as the table at the top lists, and a hook whose checks are all off exits at once.
-The default branch checks run only while `AGENT_GUARDS_DEFAULT_BRANCH=on` is set.
+The default branch checks run only while `AGENT_GUARDS_DEFAULT_BRANCH=on` is set, and the convention checks only for the lines of the conventions file.
 
 ## Limits
 
@@ -300,3 +322,4 @@ The default branch checks run only while `AGENT_GUARDS_DEFAULT_BRANCH=on` is set
 - A send to GitHub by a program's own code, such as `curl` to the GitHub API, is not read
 - `kill` of PIDs read from standard input, as in `pgrep -f node | xargs kill`, is not checked against the processes it ends, and a machine without `ps` and `pgrep` lets `kill`, `pkill`, and `killall` through
 - The default branch checks read the file tools, Codex patches, and the five git commands; a file written on the default branch by a shell command, such as `echo x > notes.md`, is refused only when it is committed
+- The package manager check reads the command name, so a package manager run through a script, or a lock file written by hand, is not read

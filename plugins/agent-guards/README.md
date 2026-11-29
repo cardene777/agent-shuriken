@@ -7,7 +7,7 @@ English · [日本語](README.ja.md)
 An agent that runs shell commands for you can read `~/.ssh/id_ed25519` or `.env` while it looks for a setting, paste what it read into an issue, run `git push --force` to get past a rejected push, or run `rm -rf ~ /tmp/build` with a stray space.
 Each of these takes one command, and none of them can be undone after the command runs.
 This plugin adds six hooks that run before every shell command, file read, and file edit the agent makes, and refuse those commands with a reason the agent can act on.
-Four of the hooks run more than one check in the same process, so the thirteen checks start no more processes than the six hooks.
+Four of the hooks run more than one check in the same process, so the sixteen checks start no more processes than the six hooks.
 The hooks never approve a command; anything they do not refuse goes on to your agent's own permission rules as before.
 
 ## Install
@@ -42,9 +42,12 @@ Each check turns off with its own variable; a check named after another one in p
 | Other repositories (outbound) | With an `own-owners` list, issues, pull requests, comments, reviews, and title or body edits sent with `gh` or `gh api` to a repository of an owner not in the list, a `git push` to such a repository, GraphQL mutations, and repositories held in variables | Sends to your own owners, reads, label changes, and every send when there is no list | `AGENT_GUARDS_OTHER_REPOS=off` |
 | System (delete) | `mount`, `umount`, `chroot`, `pfctl`, `mkfs`, and `osascript` running a shell script with administrator privileges, also behind `sudo` and `bash -c` | The same names as arguments, such as `grep mount notes.txt`, and other `osascript` scripts | `AGENT_GUARDS_SYSTEM=off` |
 | Default branch (git and secret write) | Only with `AGENT_GUARDS_DEFAULT_BRANCH=on`: a Write, Edit, MultiEdit, or NotebookEdit tool call or a Codex patch to a file git does not ignore, and `git add`, `git commit`, `git push`, `git merge`, and `git rebase`, in a repository whose checked-out branch is its default branch, also with `git -C <folder>`, after `cd <folder>`, in a linked worktree, and on a detached HEAD. A `cd` or `-C` path from a variable is refused too | The same on another branch, files git ignores, files outside a repository, a repository with no commit yet, pushes that send only tags, and the repositories in your `default-branch-repos` list | Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` |
+| Package manager (git) | With `package-manager <name>` in your `conventions` file, the installing commands of the other package managers among npm, pnpm, yarn, and bun, such as `npm install`, `npm ci`, `yarn add`, a bare `yarn`, and `bun add`, also behind `sudo`, `env`, and `bash -c`. The reason names the command of the chosen one | Running scripts, `npx`, `pnpm dlx`, and the other package runners, every command of the chosen package manager, and everything without the line | `AGENT_GUARDS_PACKAGE_MANAGER=off` |
+| Commit subject (git) | With `commit-prefixes <prefix> ...` in your `conventions` file, `git commit -m`, `--message`, and `-F` whose first line starts with none of the prefixes | Subjects with a prefix, `--amend` and `--fixup` that write no new message, a commit that opens an editor, and everything without the line | `AGENT_GUARDS_COMMIT_SUBJECT=off` |
+| CI (secret write and git) | With `no-ci` in your `conventions` file, writes, new or existing, to `.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`, `.travis.yml`, `.drone.yml`, `.buildkite/`, `.husky/`, lefthook files, and `.pre-commit-config.yaml`, by the file tools, a Codex patch, or a shell write, and `husky init`, `husky install`, `lefthook install`, and `pre-commit install`, also through `npx` and `pnpm exec` | Deleting those files, writing other files, and everything without the line | `AGENT_GUARDS_CI=off` |
 | Processes (delete) | `kill` of PID 1, PID 0, or a negative PID such as `-1`, which signals every process; `kill` of a PID that `ps` reports as a system process, such as launchd, WindowServer, Finder, systemd, or sshd; `pkill` or `killall` of a system process name or of a pattern that `pgrep` matches to one; `pkill` and `killall` that pick processes only by user; ending a terminal app such as `Terminal`, `iTerm2`, ghostty, or konsole, which closes the agent's own window; and targets taken from a variable or a command substitution, such as `kill $PID` or `kill $(pgrep -f node)`, also behind `sudo` and `bash -c` | `kill` of other PIDs, also with a redirect such as `2>&1`, `kill $!`, `kill %1`, a `kill -0` probe of any target, `pkill -f` of a pattern that matches no system process, and `killall node` | `AGENT_GUARDS_PROCESSES=off` |
 
-A refused git, default branch, delete, system, process, chain, or other-repository command comes back with the same command after a leading `!`, so you can run it yourself when you mean it.
+A refused git, default branch, package manager, commit subject, git hook manager, delete, system, process, chain, or other-repository command comes back with the same command after a leading `!`, so you can run it yourself when you mean it.
 In Claude Code, a line typed with a leading `!` runs in your shell as your own command; in Codex, run the command in a terminal.
 
 Set a variable in the `env` field of `~/.claude/settings.json` for Claude Code, or in your shell's startup file for Codex.
@@ -75,6 +78,28 @@ your-github-name
 your-organization
 ```
 
+## Your conventions
+
+A fifth file, `~/.config/agent-guards/conventions`, holds the conventions you chose for your projects, one per line.
+Each line turns on one check, and a missing file or line refuses nothing.
+
+| Line | What it does |
+|---|---|
+| `package-manager <name>` | `<name>` is `npm`, `pnpm`, `yarn`, or `bun`, and the installing commands of the other three are refused |
+| `commit-prefixes <prefix> ...` | A commit subject must start with one of the prefixes |
+| `no-ci` | CI files and local git hook managers are not written |
+
+```
+# ~/.config/agent-guards/conventions
+package-manager pnpm
+commit-prefixes ✨ 🐛 🔧 📝 ✅ 🎨 ⚡ 🔐 🔥 🚚 ⏪
+no-ci
+```
+
+The conventions hold in your own repositories: those whose GitHub remotes name only owners in your `own-owners` list, those with no GitHub remote, and folders outside any repository.
+In a clone of another owner's project, its own package manager, commit style, and CI pass.
+Without an `own-owners` list, the conventions hold everywhere.
+
 When `XDG_CONFIG_HOME` is set, the files live in `$XDG_CONFIG_HOME/agent-guards/` instead.
 
 ## Records
@@ -94,8 +119,8 @@ The line never holds the command or a value.
 
 ## What it reads, runs, and sends
 
-- It reads the event Claude Code or Codex sends before each shell command, file read, and file edit, the body files a `gh` command names, the staged change and the files `git add` names before a commit, the link count of each file a write names, the branch a rebase is on from the repository's `.git` folder, and the four list files
-- It runs `git rev-parse`, `git diff`, and `git ls-files` in the repository of a commit, and `git config`, `git symbolic-ref`, and `git remote get-url` in the clone of a `gh` send or a push to read its remotes, `git symbolic-ref`, `git rev-parse`, and `git for-each-ref` to read the default branch of a push that deletes a branch and the branches that hold a force-deleted branch, and `ps` and `pgrep` to find which processes a `kill`, `pkill`, or `killall` names. With `AGENT_GUARDS_DEFAULT_BRANCH=on`, it also runs `git rev-parse`, `git symbolic-ref`, `git config`, and `git check-ignore` in the repository of each file edit and of each add, commit, push, merge, and rebase. It runs nothing else
+- It reads the event Claude Code or Codex sends before each shell command, file read, and file edit, the body files a `gh` command names, the staged change and the files `git add` names before a commit, the link count of each file a write names, the branch a rebase is on from the repository's `.git` folder, the four list files, the conventions file, and the first line of the file `git commit -F` names
+- It runs `git rev-parse`, `git diff`, and `git ls-files` in the repository of a commit, and `git config`, `git symbolic-ref`, and `git remote get-url` in the clone of a `gh` send or a push to read its remotes, `git symbolic-ref`, `git rev-parse`, and `git for-each-ref` to read the default branch of a push that deletes a branch and the branches that hold a force-deleted branch, and `ps` and `pgrep` to find which processes a `kill`, `pkill`, or `killall` names. With `AGENT_GUARDS_DEFAULT_BRANCH=on`, it also runs `git rev-parse`, `git symbolic-ref`, `git config`, and `git check-ignore` in the repository of each file edit and of each add, commit, push, merge, and rebase. With a conventions file and an `own-owners` list, it runs `git config` to read the remotes of the repository a convention would refuse in. It runs nothing else
 - It sends nothing anywhere and keeps nothing unless `AGENT_GUARDS_RECORD=on` is set
 - It is not uploaded to OpenAI's plugin directory, because a plugin with hooks is not accepted there; install it from this marketplace
 

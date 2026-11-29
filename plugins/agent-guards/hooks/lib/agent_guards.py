@@ -9,6 +9,7 @@ it never approves a call that the agent's own permission rules would ask about.
 
 A hook runs one or more checks, and each check turns off with its own environment variable set to
 `off`, except the default branch checks, which wait until AGENT_GUARDS_DEFAULT_BRANCH is `on`. The
+convention checks do nothing until the user writes their choices in the conventions file. The
 checks of a hook share one process, so a check added to a hook starts no new process on a
 call. With AGENT_GUARDS_RECORD=on, each refusal adds one line (time, hook, kind) to refusals.log in
 the data folder; the line never holds the command or a value.
@@ -1652,10 +1653,10 @@ def moved(here, word):
     return None if here is None else absolute(path, here)
 
 
-def git_commands(event, text):
-    """Each git command of a shell text as its subcommand, its arguments, and the folder it runs in,
-    following `cd` and `-C` from the event's working folder. The folder is None when a `cd` or `-C`
-    path cannot be read."""
+def located_commands(event, text):
+    """Each simple command of a shell text as its name, its arguments, and the folder it runs in,
+    following `cd` from the event's working folder. The folder is None after a `cd` whose path
+    cannot be read."""
     segs = segments(text)
     if segs is None:
         return
@@ -1665,6 +1666,14 @@ def git_commands(event, text):
         if cmd == "cd":
             here = moved(here, next((a for a in args if not a.startswith("-") or a == "-"), "~"))
             continue
+        yield cmd, args, here
+
+
+def git_commands(event, text):
+    """Each git command of a shell text as its subcommand, its arguments, and the folder it runs in,
+    following `cd` and `-C` from the event's working folder. The folder is None when a `cd` or `-C`
+    path cannot be read."""
+    for cmd, args, here in located_commands(event, text):
         if cmd != "git":
             continue
         sub, rest, folder = git_parts(args)
@@ -1878,6 +1887,230 @@ def default_branch_commands(event):
                           f"{NEW_BRANCH}." + run_it_yourself(text))
         raise Refusal("default branch command", f"`git {sub}` changes `{branch}`, the default branch of this "
                       f"repository. {NEW_BRANCH}, and run it there." + run_it_yourself(text))
+
+
+# ---------------------------------------------------------------------------------------------
+# conventions: the package manager, the commit subject prefixes, and no CI, as the user wrote them in
+# the conventions file
+
+PACKAGE_MANAGERS = ("npm", "pnpm", "yarn", "bun")
+# The subcommands of each package manager that change the dependencies, by what they do.
+INSTALL_ACTIONS = {
+    "npm": {"ci": {"ci", "clean-install", "ic", "install-clean", "install-test", "it", "install-ci-test", "cit"},
+            "add": {"add"}, "install": {"install", "i", "in"}, "remove": {"uninstall", "un", "remove", "rm", "r"},
+            "update": {"update", "up", "upgrade"}},
+    "pnpm": {"add": {"add"}, "install": {"install", "i"}, "remove": {"remove", "rm", "uninstall", "un"},
+             "update": {"update", "up", "upgrade"}},
+    "yarn": {"add": {"add"}, "install": {"install"}, "remove": {"remove"}, "update": {"upgrade", "up"}},
+    "bun": {"add": {"add", "a"}, "install": {"install", "i"}, "remove": {"remove", "rm"}, "update": {"update"}},
+}
+# The command each package manager uses for each action.
+INSTALL_VERBS = {
+    "npm": {"install": "install", "ci": "ci", "add": "add", "remove": "uninstall", "update": "update"},
+    "pnpm": {"install": "install", "ci": "install --frozen-lockfile", "add": "add", "remove": "remove", "update": "update"},
+    "yarn": {"install": "install", "ci": "install --frozen-lockfile", "add": "add", "remove": "remove", "update": "upgrade"},
+    "bun": {"install": "install", "ci": "install --frozen-lockfile", "add": "add", "remove": "remove", "update": "update"},
+}
+CI_FILES = {".gitlab-ci.yml", "Jenkinsfile", "azure-pipelines.yml", "bitbucket-pipelines.yml", ".travis.yml", ".drone.yml",
+            ".pre-commit-config.yaml"}
+CI_FOLDERS = {".circleci", ".buildkite", ".husky"}
+LEFTHOOK_FILE = re.compile(r"^\.?lefthook(-local)?\.(yml|yaml|json|toml)$")
+GIT_HOOK_TOOLS = {"husky": {"install", "init", "add", "set"}, "lefthook": {"install", "add"}, "pre-commit": {"install"}}
+
+
+def conventions():
+    """The choices in the conventions file: `package-manager <name>`, `commit-prefixes <prefix> ...`, and
+    `no-ci`, one per line. A missing file, a `#` line, and an unknown line choose nothing."""
+    try:
+        with open(config_file("conventions"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return {}
+    chosen = {}
+    for line in lines:
+        words = line.split()
+        if not words or words[0].startswith("#"):
+            continue
+        if words[0] == "package-manager" and len(words) > 1 and words[1] in PACKAGE_MANAGERS:
+            chosen["package-manager"] = words[1]
+        elif words[0] == "commit-prefixes" and len(words) > 1:
+            chosen["commit-prefixes"] = words[1:]
+        elif words[0] == "no-ci":
+            chosen["no-ci"] = True
+    return chosen
+
+
+def own_place(folder):
+    """Whether the user's conventions hold at a folder: outside a repository, in a repository with no
+    GitHub remote, and in one whose remotes name only owners in own-owners. With no own-owners list,
+    they hold everywhere."""
+    owners = {o.lower() for o in list_entries("own-owners")}
+    if not owners or folder is None:
+        return True
+    remotes, _ = remote_owners(folder)
+    return all(owner.lower() in owners for owner in remotes.values() if owner)
+
+
+def existing_folder(path):
+    """The nearest folder of a path that exists."""
+    folder = os.path.dirname(path)
+    while folder and not os.path.isdir(folder):
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            break
+        folder = parent
+    return folder
+
+
+def install_action(manager, args):
+    """What a package manager command does to the dependencies, with its arguments after the subcommand,
+    or None for a command that changes none, such as `run`, `test`, and `exec`."""
+    words = [a for a in args if not a.startswith("-")]
+    if not words:
+        # A bare `yarn` installs; a bare npm, pnpm, or bun prints its help, as do `--version` and `--help`.
+        return ("install", []) if manager == "yarn" and not args else None
+    sub = words[0]
+    rest = args[args.index(sub) + 1:]
+    for action, subs in INSTALL_ACTIONS[manager].items():
+        if sub in subs:
+            if action == "install" and any(not a.startswith("-") for a in rest):
+                action = "add"
+            return action, rest
+    return None
+
+
+def package_manager_check(event):
+    chosen = conventions().get("package-manager")
+    if not chosen:
+        return
+    text = command_text(event)
+    for cmd, args, here in located_commands(event, text):
+        if cmd not in PACKAGE_MANAGERS or cmd == chosen or not own_place(here):
+            continue
+        found = install_action(cmd, args)
+        if found is None:
+            continue
+        action, rest = found
+        use = f"{chosen} {INSTALL_VERBS[chosen][action]}"
+        if action in ("add", "remove", "update") and rest:
+            use += " " + " ".join(rest)
+        raise Refusal("other package manager", f"your conventions file chooses {chosen}, and `{cmd}` would change the "
+                      f"dependencies. Use `{use}` instead." + run_it_yourself(text))
+
+
+def short_option_values(word, takes):
+    """The value of each option in a cluster such as `-am <value>` or `-mfix`, for the letters in `takes`,
+    as (letter, value or None when the value is the next word)."""
+    out = []
+    for k, letter in enumerate(word[1:], start=1):
+        if letter in takes:
+            out.append((letter, word[k + 1:] or None))
+            break
+    return out
+
+
+def commit_message(rest, cwd):
+    """The first line of the message a commit writes, "" when the command writes none (it opens an editor
+    or keeps an earlier message), or None when the message cannot be read."""
+    i = 0
+    while i < len(rest):
+        a = rest[i]
+        name, eq, inline = a.partition("=")
+        value, kind = None, None
+        if name in ("--message", "--file") and a.startswith("--"):
+            kind = "m" if name == "--message" else "F"
+            value = inline if eq else (rest[i + 1] if i + 1 < len(rest) else None)
+        elif re.match(r"^-[A-Za-z]+", a) and not a.startswith("--"):
+            found = short_option_values(a, "mF")
+            if found:
+                kind, value = found[0]
+                if value is None:
+                    value = rest[i + 1] if i + 1 < len(rest) else None
+        if kind is None:
+            i += 1
+            continue
+        if value is None or unreadable_value(value):
+            return None
+        if kind == "m":
+            return value.splitlines()[0] if value else ""
+        if value == "-":
+            return None
+        try:
+            with open(absolute(expand(value) or value, cwd), encoding="utf-8", errors="replace") as f:
+                return f.readline().rstrip("\n")
+        except OSError:
+            return None
+    return ""
+
+
+def commit_subject_check(event):
+    prefixes = conventions().get("commit-prefixes")
+    if not prefixes:
+        return
+    text = command_text(event)
+    for sub, rest, where in git_commands(event, text):
+        if sub != "commit" or not own_place(where):
+            continue
+        subject = commit_message(rest, where or event.get("cwd") or os.getcwd())
+        if not subject:
+            continue
+        if not any(subject.lstrip().startswith(p) for p in prefixes):
+            raise Refusal("commit subject", f"the subject `{subject}` starts with none of the commit prefixes in your "
+                          f"conventions file ({' '.join(prefixes)}). Start it with one of them." + run_it_yourself(text))
+
+
+def ci_file(path):
+    """Whether a path is a CI service file or a file of a local git hook manager."""
+    parts = [p for p in os.path.normpath(path).split(os.sep) if p]
+    if not parts:
+        return False
+    if parts[-1] in CI_FILES or LEFTHOOK_FILE.match(parts[-1]) or parts[-2:] == [".github", "workflows"]:
+        return True
+    return any(p in CI_FOLDERS for p in parts[:-1]) or any(
+        parts[k] == ".github" and parts[k + 1] == "workflows" for k in range(len(parts) - 2))
+
+
+def check_ci_write(word, cwd, how):
+    path = expand(word)
+    if path is None:
+        return
+    path = absolute(os.path.expanduser(path), cwd)
+    if ci_file(path) and own_place(existing_folder(path)):
+        raise Refusal("CI file", f"{how} `{word}`, a CI file, and your conventions file says `no-ci`. Leave CI out of "
+                      "this project, or remove `no-ci` from the conventions file.")
+
+
+def ci_check(event):
+    if not conventions().get("no-ci"):
+        return
+    cwd = event.get("cwd") or os.getcwd()
+    tool = event.get("tool_name")
+    tool_input = event.get("tool_input")
+    if tool in FILE_TOOLS:
+        path = tool_input.get(FILE_TOOLS[tool]) if isinstance(tool_input, dict) else ""
+        if isinstance(path, str) and path:
+            check_ci_write(path, cwd, f"{tool} would write")
+        return
+    if tool == "apply_patch":
+        for path, _ in patch_files(patch_text(tool_input)):
+            check_ci_write(path, cwd, "the patch would write")
+        return
+    segs = segments(command_text(event))
+    for seg in segs or []:
+        for target in write_targets(seg):
+            check_ci_write(target, cwd, "the command would write")
+
+
+def ci_install_check(event):
+    if not conventions().get("no-ci"):
+        return
+    text = command_text(event)
+    for cmd, args, here in located_commands(event, text):
+        name, rest = run_through_package_runner(cmd, args)
+        words = [a for a in rest if not a.startswith("-")]
+        if name in GIT_HOOK_TOOLS and words and words[0] in GIT_HOOK_TOOLS[name] and own_place(here):
+            raise Refusal("git hook manager", f"`{name} {words[0]}` sets up a local git hook manager, and your "
+                          "conventions file says `no-ci`." + run_it_yourself(text))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2239,9 +2472,11 @@ HOOKS = {"secret-read": secret_read, "secret-write": secret_write, "onepassword"
 # first run in the same process, so they start no process of their own.
 CHECKS = {hook: [(OFF_VARS[hook], run)] for hook, run in HOOKS.items()}
 CHECKS["secret-write"] += [("AGENT_GUARDS_HARD_LINKS", hard_links), ("AGENT_GUARDS_STARTUP_KEYS", startup_keys),
-                           ("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_edits)]
+                           ("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_edits), ("AGENT_GUARDS_CI", ci_check)]
 CHECKS["outbound"] += [("AGENT_GUARDS_CHAIN", chain_sends), ("AGENT_GUARDS_OTHER_REPOS", other_repos)]
-CHECKS["git"] += [("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_commands)]
+CHECKS["git"] += [("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_commands),
+                  ("AGENT_GUARDS_PACKAGE_MANAGER", package_manager_check),
+                  ("AGENT_GUARDS_COMMIT_SUBJECT", commit_subject_check), ("AGENT_GUARDS_CI", ci_install_check)]
 CHECKS["delete"] += [("AGENT_GUARDS_SYSTEM", system_commands), ("AGENT_GUARDS_PROCESSES", process_kills)]
 
 # Checks that wait until their variable is `on`, instead of running until it is `off`.
