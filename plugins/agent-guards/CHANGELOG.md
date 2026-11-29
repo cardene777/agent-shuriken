@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
 - The delete check refuses `rm`, `mv`, and `find -delete` of the credential places and shell startup files in your home folder, such as `rm -rf ~/.aws`, `rm -rf ~/Library/Keychains`, and `rm -f ~/.zshrc`, of a place inside a system folder outside the temporary folders, such as `rm -rf /usr/local` and `rm -f /etc/hosts`, and of another account's home folder, such as `rm -rf /Users/<name>`. It refuses `rm -rf .git` and `mv .git`, while `rm -f .git/index.lock` passes.
 - The delete check reads deletes written to hide their target: brace expansion such as `{rm,-rf,~}`, `$IFS` such as `rm${IFS}-rf${IFS}~`, a path that climbs to the current folder or above it such as `rm -rf docs/../..`, and `$(pwd)`, `` `pwd` ``, and `$PWD` as the current folder. Every check reads `$'...'` strings, so `eval $'rm -rf ~'` is refused, and the words `echo` or `printf` pipes into `xargs`, so `echo ~ | xargs rm -rf` is refused.
 
@@ -62,7 +64,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The git hook refuses force pushes, `git reset --hard`, `--no-verify`, `git clean -f`, and commands that throw away uncommitted changes, and the delete hook refuses deletes of the root, the home folder, the current folder, and system folders; both show the refused command with a leading `!`
 - `~/.config/agent-guards/secret-paths` and `protected-paths` add your own places, each hook turns off with its own `AGENT_GUARDS_*` variable, and `AGENT_GUARDS_RECORD=on` writes one line per refusal
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.7.1...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.8.0...HEAD
+[0.8.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.8.0
 [0.7.1]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.7.1
 [0.7.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.7.0
 [0.6.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.6.0
