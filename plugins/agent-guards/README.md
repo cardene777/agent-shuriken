@@ -49,6 +49,9 @@ Each check turns off with its own variable; a check named after another one in p
 
 The delete check reads a variable that the same command sets earlier, or in front of the delete, as its value, so `x=~; rm -rf $x` is refused like `rm -rf ~`, and `x=build; rm -rf $x` passes.
 Every check reads the text that `echo` or `printf` pipes into a shell with no `-c` and no script file, and the text after `<<<` of such a shell, as commands, so `echo 'rm -rf ~' | bash` and `bash <<< 'rm -rf ~'` are refused, and `echo 'ls' | bash` passes.
+Every check also reads the words `echo` or `printf` pipes into `xargs` as part of the command `xargs` runs, so `echo ~ | xargs rm -rf` is refused, and reads a `$'...'` string as the text bash makes of it, so `eval $'rm -rf ~'` is refused.
+The delete check splits a word at `$IFS` and expands its braces, so `{rm,-rf,~}` and `rm${IFS}-rf${IFS}~` are refused, and judges a path that reaches the current folder or a folder above it, such as `rm -rf docs/../..` and `rm -rf $(pwd)`, like `rm -rf .`.
+It refuses `rm`, `mv`, and `find -delete` of the credential places and shell startup files in your home folder, such as `rm -rf ~/.aws` and `rm -f ~/.zshrc`, of a place inside a system folder outside the temporary folders, such as `rm -rf /usr/local`, and of another account's home folder, such as `rm -rf /Users/someoneelse`. It refuses `rm -rf .git`, while `rm -f .git/index.lock` passes.
 
 A refused git, default branch, package manager, commit subject, git hook manager, delete, system, process, chain, or other-repository command comes back with the same command after a leading `!`, so you can run it yourself when you mean it.
 In Claude Code, a line typed with a leading `!` runs in your shell as your own command; in Codex, run the command in a terminal.

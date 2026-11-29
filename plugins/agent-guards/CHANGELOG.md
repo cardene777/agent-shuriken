@@ -5,6 +5,9 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- The delete check refuses `rm`, `mv`, and `find -delete` of the credential places and shell startup files in your home folder, such as `rm -rf ~/.aws`, `rm -rf ~/Library/Keychains`, and `rm -f ~/.zshrc`, of a place inside a system folder outside the temporary folders, such as `rm -rf /usr/local` and `rm -f /etc/hosts`, and of another account's home folder, such as `rm -rf /Users/someoneelse`. It refuses `rm -rf .git` and `mv .git`, while `rm -f .git/index.lock` passes.
+- The delete check reads deletes written to hide their target: brace expansion such as `{rm,-rf,~}`, `$IFS` such as `rm${IFS}-rf${IFS}~`, a path that climbs to the current folder or above it such as `rm -rf docs/../..`, and `$(pwd)`, `` `pwd` ``, and `$PWD` as the current folder. Every check reads `$'...'` strings, so `eval $'rm -rf ~'` is refused, and the words `echo` or `printf` pipes into `xargs`, so `echo ~ | xargs rm -rf` is refused.
+
 ## [0.7.1] - 2026-11-29
 
 - The delete check reads a variable that the same command sets earlier, or in front of the delete, as its value, so `x=~; rm -rf $x` and `d=/; rm -rf "$d"` are refused like `rm -rf ~` and `rm -rf /`, and `x=build; rm -rf $x` still passes. It judges the words as written too, so `HOME=/tmp/x rm -rf $HOME` is still refused.
