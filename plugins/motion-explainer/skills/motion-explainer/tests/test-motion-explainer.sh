@@ -31,6 +31,9 @@
 #      and finds none while both examples play.
 #   8. The picture of every box of a flow or compare figure fits inside the box at the largest size that
 #      keeps its shape, and a screen picture still covers its box from the top.
+#   9. A page in Japanese breaks all its text between phrases, so a playing bubble keeps a word on one
+#      line, and a phrase longer than the bubble still wraps inside it; a page in English keeps its
+#      breaks between words.
 #
 # The browser cases open a copy of a built page with a probe script added. The probe drives window.MX and
 # writes what it saw into <pre id="mx-probe">, which `browser.py dump` prints. Animation frames do not run
@@ -1776,6 +1779,116 @@ for b in shots:
 '
 }
 
+# bubble_lines <name> <page>: plays the page on the clock of record.py and saves, for each line the bubble
+# shows, its text and the places where a new line of the bubble starts, to $WORK/<name>.json.
+bubble_lines() {
+  [ -s "$WORK/$1.json" ] && return 0
+  clock_probe "$2" "$1" <<'PY'
+CUTS = r"""(() => {
+  const p = document.querySelector('#me-player .mx .bubble p');
+  if (!p || !p.textContent) return null;
+  const chars = [], w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) for (let i = 0; i < n.data.length; i++) chars.push([n, i]);
+  const cuts = []; let last = null;
+  chars.forEach(([n, i], k) => {
+    const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1);
+    const b = r.getClientRects()[0]; if (!b) return;
+    const t = Math.round(b.top); if (last !== null && t > last + 2) cuts.push(k); last = t;
+  });
+  return { text: chars.map(([n, i]) => n.data[i]).join(''), cuts };
+})()"""
+out["lines"] = {}
+end = ev("MX.END")
+while ev("MX.now()") < end:
+    got = ev(CUTS)
+    if got and got["text"] not in out["lines"]:
+        out["lines"][got["text"]] = got["cuts"]
+    advance(300)
+PY
+}
+
+a_japanese_bubble_breaks_its_lines_between_phrases() {
+  need "$REDELIVERY_SCRIPT" || return 1
+  build "$PIXEL" "$REDELIVERY_SCRIPT" "$WORK/redelivery-pixel.html" || return 1
+  bubble_lines jabubble "$WORK/redelivery-pixel.html" || return 1
+  judge jabubble '
+# ichido (once), uketoreta (could take it), tsunda (loaded), rusu datta (was out), written as escapes so
+# the file stays in English.
+words, found = ["\u4e00\u5ea6", "\u53d7\u3051\u53d6\u308c\u305f", "\u7a4d\u3093\u3060", "\u7559\u5b88\u3060\u3063\u305f"], set()
+for text, cuts in got["lines"].items():
+    for w in words:
+        i = text.find(w)
+        while i >= 0:
+            found.add(w)
+            if any(i < c < i + len(w) for c in cuts):
+                lines = [text[a:b] for a, b in zip([0] + cuts, cuts + [len(text)])]
+                print("the bubble breaks %s as %s" % (w, " | ".join(lines))); sys.exit(1)
+            i = text.find(w, i + 1)
+if set(words) - found:
+    print("the redelivery example no longer says %s" % sorted(set(words) - found)); sys.exit(1)
+'
+}
+
+a_japanese_page_breaks_all_its_text_between_phrases() {
+  need "$CACHE_SCRIPT" "$REDELIVERY_SCRIPT" || return 1
+  build "$PIXEL" "$CACHE_SCRIPT" "$WORK/cache-pixel.html" || return 1
+  build "$PIXEL" "$REDELIVERY_SCRIPT" "$WORK/redelivery-pixel.html" || return 1
+  js breaks <<'JS'
+const parts = { title: '.me-title', lead: '.me-lead', thing: '#me-player .mx .obj', bubble: '#me-player .mx .bubble p', line: '#me-line', figure: '#me-figures figure p' };
+out.lang = document.documentElement.lang;
+out.breaks = Object.fromEntries(Object.entries(parts).map(([k, s]) => { const e = document.querySelector(s); return [k, e ? getComputedStyle(e).wordBreak : null]; }));
+JS
+  local example
+  for example in redelivery cache; do
+    cp "$WORK/breaks.js" "$WORK/breaks-$example.js"
+    probe_js "$WORK/$example-pixel.html" "breaks-$example" 1000 || return 1
+    judge "breaks-$example" '
+want = "auto-phrase" if got["lang"] == "ja" else "normal"
+wrong = {k: v for k, v in got["breaks"].items() if v != want}
+if wrong:
+    print("the page in %s breaks %s, want %s" % (got["lang"], wrong, want)); sys.exit(1)
+' || { why="$example: $why"; return 1; }
+  done
+}
+
+a_phrase_longer_than_the_bubble_still_wraps_inside_it() {
+  need "$BUILD" || return 1
+  # A line of one katakana word of 25 characters and a particle, longer than a line of the bubble.
+  script_variant longja 's["lang"] = "ja"; s["scenes"][0]["beats"][4]["text"] = "\u30b9\u30fc\u30d1\u30fc\u30ab\u30ea\u30d5\u30e9\u30b8\u30ea\u30b9\u30c6\u30a3\u30c3\u30af\u30a8\u30af\u30b9\u30d4\u30a2\u30ea\u30c9\u30fc\u30b7\u30e3\u30b9\u3060\u3088\u3002"' || return 1
+  build "$OUT_THEME" "$WORK/longja/script.json" "$WORK/longja/page.html" || return 1
+  js longja <<'JS'
+MX.seek(MX.SCENE_T[1] - 1, false);
+await wait(300);
+const bub = video.querySelector('.bubble'), p = bub.querySelector('p'), b = bub.getBoundingClientRect();
+const r = document.createRange(); r.selectNodeContents(p);
+const rects = [...r.getClientRects()];
+out.text = p.textContent;
+out.lines = new Set(rects.map(x => Math.round(x.top))).size;
+out.outside = rects.filter(x => x.left < b.left - 1 || x.right > b.right + 1).length;
+JS
+  probe_js "$WORK/longja/page.html" longja 1000 || return 1
+  judge longja '
+if "\u30b9\u30fc\u30d1\u30fc" not in got["text"]:
+    print("the bubble shows %r, not the long line" % got["text"]); sys.exit(1)
+if got["lines"] < 2 or got["outside"]:
+    print("the long line takes %d lines with %d pieces outside the bubble" % (got["lines"], got["outside"])); sys.exit(1)
+'
+}
+
+an_english_bubble_keeps_its_words_whole() {
+  need "$CACHE_SCRIPT" || return 1
+  build "$PIXEL" "$CACHE_SCRIPT" "$WORK/cache-pixel.html" || return 1
+  bubble_lines enbubble "$WORK/cache-pixel.html" || return 1
+  judge enbubble '
+if not got["lines"]:
+    print("the cache example showed no bubble"); sys.exit(1)
+for text, cuts in got["lines"].items():
+    for c in cuts:
+        if text[c - 1].isalnum() and text[c].isalnum():
+            print("the bubble splits a word of %r at %d" % (text, c)); sys.exit(1)
+'
+}
+
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
@@ -1818,6 +1931,10 @@ check "both examples play without an overlap" both_examples_play_without_an_over
 check "figure pictures fit inside their boxes" figure_pictures_fit_inside_their_boxes
 check "figure pictures keep their shape and fill their boxes" figure_pictures_keep_their_shape_and_fill_their_boxes
 check "a screen picture fills its figure box from the top" a_screen_picture_fills_its_figure_box_from_the_top
+check "a Japanese bubble breaks its lines between phrases" a_japanese_bubble_breaks_its_lines_between_phrases
+check "a Japanese page breaks all its text between phrases" a_japanese_page_breaks_all_its_text_between_phrases
+check "a phrase longer than the bubble still wraps inside it" a_phrase_longer_than_the_bubble_still_wraps_inside_it
+check "an English bubble keeps its words whole" an_english_bubble_keeps_its_words_whole
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
 check "both examples build as scripts with the default theme" both_examples_build_as_scripts_with_the_default_theme
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video
