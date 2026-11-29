@@ -21,8 +21,13 @@
 #      with how to install ffmpeg when ffmpeg is missing; the build keeps faces at 3 times the width they
 #      show at and pictures of a script up to 4800 pixels, so the MP4 stays sharp.
 #   6. references/ describes every field and beat action, SKILL.md walks the steps and keeps lines short,
-#      the effects core is bundled unmodified with its license, and no absolute path to another repository
-#      or a home folder is in the plugin.
+#      and no absolute path to another repository or a home folder is in the plugin.
+#   7. The Sakuga VFX files are bundled unmodified with their license and pin, and a page holds only the
+#      controls its script uses. A scene draws labeled arrows whose labels stand beside the line and leave
+#      with their scene, the things center on the frame, and the pixel cast stands about 175 pixels tall.
+#      The controls react to the beats and reset on a jump back, a leaving bar stops drawing, a stamp sits
+#      on the corner of its card, a new speaker's bubble does not slide, a thing that leaves fades out
+#      first, a number keeps its unit on its line, and the play check reports overlaps while a page plays.
 #
 # The browser cases open a copy of a built page with a probe script added. The probe drives window.MX and
 # writes what it saw into <pre id="mx-probe">, which `browser.py dump` prints. Animation frames do not run
@@ -43,8 +48,6 @@ PIXEL="$SKILL_DIR/themes/pixel"
 CACHE_SCRIPT="$PLUGIN/examples/cache/script.json"
 REDELIVERY_SCRIPT="$PLUGIN/examples/redelivery/script.json"
 CORE_DIR="$SKILL_DIR/vendor/sakuga-vfx"
-# core.js of Sakuga VFX at the pinned commit, as published; the bundled copy must be this file.
-UPSTREAM_SHA256="f0518dd7d4dd1986eab2c9c76796421f4c827e91eac627f4c91a63c362c79419"
 export PYTHONDONTWRITEBYTECODE=1
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/motion-explainer-test.XXXXXX")"
@@ -1247,31 +1250,6 @@ if not (lum(d["background"]) < 0.35 and lum(d["color"]) > 0.6 and lum(l["backgro
 
 # The bundled core is the upstream file at the pinned commit, its license sits next to it, and the
 # page holds the core once.
-the_effects_core_is_bundled_unmodified_with_its_license() {
-  build_cache || return 1
-  why="$(python3 - "$CORE_DIR" "$WORK/cache-pixel.html" "$UPSTREAM_SHA256" <<'PY'
-import hashlib, json, os, re, sys
-folder, page, want = sys.argv[1], open(sys.argv[2]).read(), sys.argv[3]
-try:
-    core = open(os.path.join(folder, "core.js"), "rb").read()
-    pin = json.load(open(os.path.join(folder, "pin.json")))
-    lic = open(os.path.join(folder, "LICENSE")).read()
-except (OSError, ValueError) as e:
-    print("the bundle is incomplete: %s" % e); sys.exit(1)
-digest = hashlib.sha256(core).hexdigest()
-if digest != want or pin.get("sha256") != want:
-    print("core.js is not the upstream file (sha256 %s)" % digest); sys.exit(1)
-if not re.fullmatch(r"[0-9a-f]{40}", str(pin.get("commit", ""))) or pin.get("repo") != "finktheartist/sakuga-vfx":
-    print("pin.json does not name the repository and the commit"); sys.exit(1)
-if "MIT License" not in lic or "Permission is hereby granted" not in lic:
-    print("LICENSE is not the MIT license"); sys.exit(1)
-if page.count("const api = window.SakugaFX = {") != 1:
-    print("the page holds the core %d times" % page.count("const api = window.SakugaFX = {")); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
 # unsafe_art <name> <text to put before </svg>>: a copy of the cache example whose first drawing holds
 # the text; build must refuse it, name the image, and write nothing.
 unsafe_art() {
@@ -1298,6 +1276,380 @@ check_refuses_art_that_loads_from_outside_or_runs_a_script() {
   unsafe_art foreign '<foreignObject width="2" height="2"><div>x</div></foreignObject>' || return 1
 }
 
+# --- 7. arrows, the Sakuga VFX controls, and the play check ---------------------------------------------
+
+PLAY="$SKILL_DIR/scripts/play.py"
+# The Sakuga VFX files at the pinned commit, as published; the bundled copies must be these files.
+SAKUGA_COMMIT="58e1fae697fde98957d4bdad21e9ae8184bed7bf"
+SAKUGA_SHA256="core.js=416ba34928fde41aa47011fca8cb1c262da285c7df23a8da305e2bdac0f5eb95 button.js=a44b5b453915ab99dc8f325f51cc11c1d1847fef1f207b6c11f14dbbab3d0fc8 checkbox.js=f179ad64c072024e2056b2eb13a6d96b5ab8ff5b852b880699133cf3338a27c3 progress.js=195ee9641c1267fc159f48dae178dba67b46d779719bd40fbfaf6958274d55b3 tabs.js=58bfdfa6c72ee78fc3704d6a63015b1d4f9f5f895ebb7261651f8509e5cc8682"
+
+# sk_page: the probe script with arrows, the Sakuga controls, and its chapters as tabs. Scene 4 links its
+# things and a member of its cast, scene 5 drives a card of controls, and scene 6 holds one small thing
+# beside one member of the cast, at its own size.
+sk_page() {
+  [ -s "$WORK/sk/page.html" ] && return 0
+  script_variant sk '
+s["chapters"] = "tabs"
+s["objects"]["deal"] = {"type": "card", "title": "Deal", "width": 260, "parts": [
+    {"type": "text", "id": "amt", "text": "Send 20 USDC now."},
+    {"type": "checks", "id": "rules", "look": "sakuga", "items": [{"id": "r1", "text": "Rule one"}, {"id": "r2", "text": "Rule two"}]},
+    {"type": "counter", "id": "used", "look": "sakuga", "label": "Used", "start": 0, "total": 10, "unit": " USDC"},
+    {"type": "button", "id": "send", "look": "sakuga", "text": "Send"}]}
+s["scenes"][4]["links"] = [{"id": "l-go", "from": "box", "to": "note", "label": "goes"},
+                           {"id": "l-make", "from": "a", "to": "box", "label": "makes", "dash": True, "tone": "accent"},
+                           {"id": "l-late", "from": "note", "to": "pic", "label": "later", "hidden": True}]
+s["scenes"].append({"chapter": "Five", "cast": ["a", {"id": "b", "side": "right"}], "objects": ["deal"],
+    "links": [{"id": "l-send", "from": "a", "to": "deal", "label": "sends"}],
+    "beats": [{"do": "say", "who": "a", "text": "Send 20 USDC now."},
+              {"do": "press", "target": "deal.send"},
+              {"do": "set", "target": "deal.r1", "state": "ok"},
+              {"do": "set", "target": "deal.r2", "state": "ng"},
+              {"do": "count", "target": "deal.used", "from": 0, "to": 5, "step": 40},
+              {"do": "stamp", "target": "deal", "text": "NO"},
+              {"do": "press", "target": "deal.send", "done": True},
+              {"do": "say", "who": "b", "text": "It stopped."}]})
+s["scenes"].append({"chapter": "Six", "cast": ["a"], "objects": ["box"], "zoom": 1,
+    "links": [{"id": "l-open", "from": "a", "to": "box", "label": "opens"}],
+    "beats": [{"do": "say", "who": "a", "text": "Next."}]})
+' || return 1
+  build "$OUT_THEME" "$WORK/sk/script.json" "$WORK/sk/page.html"
+}
+
+# The probe body that reads the arrows at the end of a scene: each shown arrow as its two ends and 40 points
+# along it, each shown label as its text and box, and the boxes of the things and the cast.
+ARROWS_JS='
+const arrows = i => {
+  MX.seek((MX.SCENE_T[i + 1] ?? MX.END) - 1, false);
+  const lines = [...video.querySelectorAll(".links .link")].filter(g => !g.hasAttribute("data-off")).map(g => {
+    const p = g.querySelector("path.line"), n = p.getTotalLength();
+    return Array.from({ length: 41 }, (_, k) => { const q = p.getPointAtLength(n * k / 40); return [q.x, q.y]; });
+  });
+  const labels = [...video.querySelectorAll(".linklabels .llabel")].filter(e => !e.hasAttribute("data-off") && +getComputedStyle(e).opacity > 0.1).map(e => [e.textContent, box(e)]);
+  const things = {};
+  for (const o of video.querySelectorAll(".obj[data-object]")) if (!o.hasAttribute("data-off")) things[o.dataset.object] = box(o.firstElementChild);
+  for (const a of video.querySelectorAll(".actor[data-actor]")) if (!a.hasAttribute("data-off")) things[a.dataset.actor] = box(a.querySelector("img"));
+  return { lines, labels, things };
+};'
+
+a_scene_draws_labeled_arrows_between_its_things_and_its_cast() {
+  sk_page || return 1
+  { printf '%s\n' "$ARROWS_JS"; echo 'out.s4 = arrows(4);'; } | js arrows
+  probe_js "$WORK/sk/page.html" arrows 1000 || return 1
+  judge arrows '
+s = got["s4"]
+def near(p, b, pad=16):
+    return b[0] - pad <= p[0] <= b[0] + b[2] + pad and b[1] - pad <= p[1] <= b[1] + b[3] + pad
+if len(s["lines"]) != 2:
+    print("scene 4 shows %d arrows, want 2 (the hidden one stays off)" % len(s["lines"])); sys.exit(1)
+if sorted(t for t, _ in s["labels"]) != ["goes", "makes"]:
+    print("scene 4 shows the labels %s, want goes and makes" % [t for t, _ in s["labels"]]); sys.exit(1)
+for line, (a, b) in zip(s["lines"], (("box", "note"), ("a", "box"))):
+    if not near(line[0], s["things"][a]) or not near(line[-1], s["things"][b]):
+        print("the arrow from %s to %s runs from %s to %s" % (a, b, line[0], line[-1])); sys.exit(1)
+'
+}
+
+build_refuses_a_link_to_something_the_script_does_not_hold() {
+  need "$BUILD" || return 1
+  script_variant badlink 's["scenes"][0]["links"] = [{"id": "l-x", "from": "chart", "to": "nothing"}]' || return 1
+  build_refuses badlink "scenes[0].links[0].to"
+}
+
+# play_run <name> <page> [<frames folder>]: runs the play check on the page and keeps what it printed in
+# $WORK/<name>.play and its exit status in $WORK/<name>.status.
+play_run() {
+  need "$PLAY" || return 1
+  python3 "$PLAY" "$2" ${3:+"$3"} > "$WORK/$1.play" 2>&1; echo $? > "$WORK/$1.status"
+}
+
+no_arrow_label_stays_on_screen_after_its_scene_while_the_page_plays() {
+  sk_page || return 1
+  play_run skplay "$WORK/sk/page.html" || return 1
+  grep -q "^page errors: none" "$WORK/skplay.play" || { why="the play check did not run the page: $(head -2 "$WORK/skplay.play" | tr '\n' ' ')"; return 1; }
+  ! grep -q "still shows" "$WORK/skplay.play" || { why="$(grep -m1 "still shows" "$WORK/skplay.play")"; return 1; }
+}
+
+an_arrow_label_stands_beside_its_line() {
+  sk_page || return 1
+  { printf '%s\n' "$ARROWS_JS"; echo 'out.scenes = [4, 5, 6].map(arrows);'; } | js beside
+  probe_js "$WORK/sk/page.html" beside 1000 || return 1
+  judge beside '
+for i, s in zip((4, 5, 6), got["scenes"]):
+    if not s["labels"]:
+        print("scene %d shows no label" % i); sys.exit(1)
+    for text, b in s["labels"]:
+        for line in s["lines"]:
+            if any(b[0] + 1 < x < b[0] + b[2] - 1 and b[1] + 1 < y < b[1] + b[3] - 1 for x, y in line):
+                print("in scene %d the label %r covers its line" % (i, text)); sys.exit(1)
+'
+}
+
+the_things_center_on_the_frame_when_they_fit_beside_the_cast() {
+  sk_page || return 1
+  { printf '%s\n' "$ARROWS_JS"; echo 'out.s6 = arrows(6);'; } | js center
+  probe_js "$WORK/sk/page.html" center 1000 || return 1
+  judge center '
+b = got["s6"]["things"]["box"]
+mid = b[0] + b[2] / 2
+if abs(mid - 448) > 4:
+    print("the box of scene 6 centers at x %.1f, want 448 within 4" % mid); sys.exit(1)
+'
+}
+
+the_pixel_cast_stands_about_175_pixels_tall() {
+  build_cache || return 1
+  python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("characterScale") == 0.27 else 1)' "$PIXEL/theme.json" \
+    || { why="themes/pixel does not set characterScale to 0.27"; return 1; }
+  js tall <<'JS'
+MX.seek(MX.SCENE_T[1] - 1, false);
+out.heights = [...video.querySelectorAll('.actor[data-actor]')].filter(e => !e.hasAttribute('data-off')).map(e => box(e.querySelector('img'))[3]);
+JS
+  probe_js "$WORK/cache-pixel.html" tall 1000 || return 1
+  judge tall '
+if not got["heights"] or any(not 160 <= h <= 190 for h in got["heights"]):
+    print("the cast stands %s frame pixels tall, want 160 to 190" % ["%.0f" % h for h in got["heights"]]); sys.exit(1)
+'
+}
+
+the_sakuga_vfx_files_are_bundled_unmodified_with_their_license_and_pin() {
+  why="$(python3 - "$CORE_DIR" "$SAKUGA_COMMIT" "$SAKUGA_SHA256" <<'PY'
+import hashlib, json, os, sys
+folder, commit, want = sys.argv[1], sys.argv[2], dict(p.split("=") for p in sys.argv[3].split())
+try:
+    pin = json.load(open(os.path.join(folder, "pin.json")))
+    lic = open(os.path.join(folder, "LICENSE")).read()
+except (OSError, ValueError) as e:
+    print("the bundle is incomplete: %s" % e); sys.exit(1)
+if pin.get("repo") != "finktheartist/sakuga-vfx" or pin.get("commit") != commit:
+    print("pin.json does not name the repository and the commit %s" % commit[:7]); sys.exit(1)
+for name, digest in want.items():
+    try:
+        got = hashlib.sha256(open(os.path.join(folder, name), "rb").read()).hexdigest()
+    except OSError:
+        print("there is no vendor/sakuga-vfx/%s" % name); sys.exit(1)
+    if got != digest or (pin.get("files") or {}).get(name) != digest:
+        print("%s is not the upstream file, or pin.json does not record it" % name); sys.exit(1)
+if "MIT License" not in lic or "Permission is hereby granted" not in lic:
+    print("LICENSE is not the MIT license"); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+a_page_bundles_only_the_sakuga_controls_its_script_uses() {
+  build_cache || return 1
+  sk_page || return 1
+  script_variant skone 's["objects"]["note"]["parts"].append({"type": "button", "id": "go", "look": "sakuga", "text": "Go"})' || return 1
+  build "$OUT_THEME" "$WORK/skone/script.json" "$WORK/skone/page.html" || return 1
+  why="$(python3 - "$WORK/cache-pixel.html" "$WORK/sk/page.html" "$WORK/skone/page.html" <<'PY'
+import sys
+pages = [open(p).read() for p in sys.argv[1:]]
+controls = ("button", "checkbox", "progress", "tabs")
+def held(page):
+    return [c for c in controls if "fx.define('sakuga-%s'" % c in page]
+want = ([], list(controls), ["button"])
+for name, page, w in zip(("the cache example", "the page with all four", "the page with a button"), pages, want):
+    if held(page) != w:
+        print("%s holds the controls %s, want %s" % (name, held(page), w)); sys.exit(1)
+    if "const api = window.SakugaFX = {" not in page:
+        print("%s holds no effects core" % name); sys.exit(1)
+if pages[0].count("const api = window.SakugaFX = {") != 1:
+    print("the cache example holds the core %d times" % pages[0].count("const api = window.SakugaFX = {")); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+# The probe that plays scene 5 of sk_page into scene 6, then jumps back to the start of scene 5.
+sk_controls_probe() {
+  [ -s "$WORK/skctl.json" ] && return 0
+  sk_page || return 1
+  js skctl <<'JS'
+const deal = () => video.querySelector('.obj[data-object="deal"]');
+let impacts = 0, ticks = 0;
+deal().addEventListener('change', e => { if (e.target.tagName === 'SAKUGA-CHECKBOX') ticks++; });
+MX.seek(MX.SCENE_T[5], true);
+const b = deal().querySelector('sakuga-button');
+if (b && b.impact) { const f = b.impact.bind(b); b.impact = () => { impacts++; f(); }; }
+await wait(MX.SCENE_T[6] - MX.SCENE_T[5] - 150);
+MX.pause();
+const pg = deal().querySelector('sakuga-progress');
+out.played = { impacts, ticks, checked: [...deal().querySelectorAll('sakuga-checkbox')].map(c => c.checked),
+  rows: [...deal().querySelectorAll('.checks li')].map(li => li.dataset.s || ''), goal: pg ? pg.goal : null,
+  done: deal().querySelector('sakuga-button') && deal().querySelector('sakuga-button').ok ? deal().querySelector('sakuga-button').ok.to : null };
+const card = box(deal().firstElementChild), st = deal().querySelector('.stamp');
+out.stamp = { card, stamp: st ? box(st) : null, cross: (() => { const li = deal().querySelector('.checks li[data-s="ng"]'); return li ? getComputedStyle(li, '::after').content : ''; })() };
+MX.play();
+await wait(1200);
+MX.pause();
+out.left = { connected: pg ? pg.isConnected : null, drawing: pg ? !!pg.layer : null };
+MX.seek(MX.SCENE_T[5] + 1, false);
+await wait(300);
+const pg2 = deal().querySelector('sakuga-progress'), b2 = deal().querySelector('sakuga-button');
+out.back = { checked: [...deal().querySelectorAll('sakuga-checkbox')].map(c => c.checked), goal: pg2 ? pg2.goal : null, p: pg2 ? pg2.p : null,
+  done: b2 && b2.ok ? b2.ok.to : null };
+JS
+  probe_js "$WORK/sk/page.html" skctl 1000
+}
+
+the_sakuga_controls_react_to_the_beats_of_a_script() {
+  sk_controls_probe || return 1
+  judge skctl '
+p = got["played"]
+if p["impacts"] != 1:
+    print("the button played its impact %d times, want once (the press that is done lands only its check)" % p["impacts"]); sys.exit(1)
+if p["done"] != 1:
+    print("the button did not land its check on done (%r)" % p["done"]); sys.exit(1)
+if p["checked"] != [True, False] or p["rows"] != ["ok", "ng"] or p["ticks"] != 1:
+    print("the rows are %s and %s with %d ticks, want the first ticked once and the second not" % (p["checked"], p["rows"], p["ticks"])); sys.exit(1)
+if p["goal"] is None or abs(p["goal"] - 0.5) > 0.001:
+    print("the bar heads for %r, want 0.5 after counting 5 of 10" % p["goal"]); sys.exit(1)
+'
+}
+
+the_chapters_show_as_sakuga_tabs_at_the_top() {
+  sk_page || return 1
+  js tabs <<'JS'
+const tabs = video.querySelector('.ttl sakuga-tabs');
+out.has = !!tabs;
+if (tabs) {
+  out.names = [...tabs.shadowRoot.querySelectorAll('button[role=tab]')].map(t => t.textContent);
+  MX.seek(MX.SCENE_T[4] - 1, false);
+  out.still = tabs.selected;
+  out.top = box(tabs)[1];
+  let changed = null;
+  tabs.addEventListener('change', e => { changed = e.detail.index; });
+  MX.seek(MX.SCENE_T[4] - 300, true);
+  await wait(1200);
+  MX.pause();
+  out.played = changed;
+}
+JS
+  probe_js "$WORK/sk/page.html" tabs 1000 || return 1
+  judge tabs '
+if not got["has"]:
+    print("the title holds no Sakuga tabs"); sys.exit(1)
+if got["names"] != ["One", "Two", "Three", "Four", "Five", "Six"]:
+    print("the tabs are %s, want the six named chapters" % got["names"]); sys.exit(1)
+if got["still"] != 2 or got["top"] > 60:
+    print("at the end of scene 3 tab %r is raised at y %.0f, want tab 2 at the top" % (got["still"], got["top"])); sys.exit(1)
+if got["played"] != 3:
+    print("playing into chapter Four raised tab %r with its landing, want 3" % got["played"]); sys.exit(1)
+'
+}
+
+a_jump_back_resets_the_sakuga_controls() {
+  sk_controls_probe || return 1
+  judge skctl '
+b = got["back"]
+if b["checked"] != [False, False] or b["done"] != 0 or b["goal"] != 0 or b["p"] != 0:
+    print("after a jump back the controls are %s, want no tick, no check, and an empty bar" % b); sys.exit(1)
+'
+}
+
+a_progress_bar_stops_drawing_when_its_card_leaves() {
+  sk_controls_probe || return 1
+  judge skctl '
+if got["left"]["connected"] is not False or got["left"]["drawing"]:
+    print("the bar of a card that left still draws: %s" % got["left"]); sys.exit(1)
+'
+}
+
+a_verdict_stamp_sits_on_the_corner_of_a_card_and_a_failed_row_shows_a_cross() {
+  sk_controls_probe || return 1
+  judge skctl '
+s = got["stamp"]
+if not s["stamp"]:
+    print("the card shows no stamp"); sys.exit(1)
+c, t = s["card"], s["stamp"]
+cx, cy = t[0] + t[2] / 2, t[1] + t[3] / 2
+if cx < c[0] + c[2] * 0.8 or cy > c[1] + c[3] * 0.2:
+    print("the stamp centers at (%.0f, %.0f) on a card at %s, want its top right corner" % (cx, cy, [round(v) for v in c])); sys.exit(1)
+if "✕" not in s["cross"]:
+    print("the failed row shows %r, want a cross" % s["cross"]); sys.exit(1)
+'
+}
+
+a_new_speakers_bubble_appears_without_sliding_across_the_frame() {
+  build_probe || return 1
+  js bubble <<'JS'
+const bubble = video.querySelector('.bubble'), b = video.querySelector('.actor[data-actor="b"]');
+let seen = null;
+const watch = new MutationObserver(() => { if (seen === null && bubble.textContent.includes('Three of them.')) seen = MX.now(); });
+watch.observe(bubble, { childList: true, subtree: true, characterData: true });
+MX.seek(0, true);
+while (seen === null && MX.now() < MX.SCENE_T[1]) await wait(5);
+await wait(40);
+MX.pause();
+const bb = box(bubble), ab = box(b);
+out.dx = (bb[0] + bb[2] / 2) - (ab[0] + ab[2] / 2);
+out.seen = seen;
+JS
+  probe_js "$WORK/probe.html" bubble 1000 || return 1
+  judge bubble '
+if got["seen"] is None:
+    print("the second line never showed"); sys.exit(1)
+if abs(got["dx"]) > 120:
+    print("40 ms after the second speaker starts, the bubble is %.0f frame pixels from them" % got["dx"]); sys.exit(1)
+'
+}
+
+a_thing_that_leaves_fades_out_before_the_next_one_fades_in() {
+  build_probe || return 1
+  js fades <<'JS'
+const rail = video.querySelector('.obj[data-object="rail"]'), folder = video.querySelector('.obj[data-object="folder"]');
+let at = null;
+const watch = new MutationObserver(() => { if (at === null && !folder.hasAttribute('data-off')) at = MX.now(); });
+watch.observe(folder, { attributes: true });
+MX.seek(MX.SCENE_T[2] - 300, true);
+while (at === null && MX.now() < MX.SCENE_T[2] + 500) await wait(5);
+await wait(90);
+MX.pause();
+out.at = at;
+out.rail = +getComputedStyle(rail).opacity;
+out.folder = +getComputedStyle(folder).opacity;
+JS
+  probe_js "$WORK/probe.html" fades 1000 || return 1
+  judge fades '
+if got["at"] is None:
+    print("the folder never arrived"); sys.exit(1)
+if not (got["folder"] < 0.05 < got["rail"]):
+    print("90 ms into the change the leaving rail is at %.2f and the arriving folder at %.2f" % (got["rail"], got["folder"])); sys.exit(1)
+'
+}
+
+a_number_and_its_unit_stay_on_one_line() {
+  sk_page || return 1
+  js units <<'JS'
+MX.seek(MX.SCENE_T[5] + 900, false);
+out.bubble = video.querySelector('.bubble').textContent;
+out.card = video.querySelector('.obj[data-object="deal"] .part').textContent;
+JS
+  probe_js "$WORK/sk/page.html" units 1000 || return 1
+  judge units '
+for where in ("bubble", "card"):
+    if "20 USDC" not in got[where]:
+        print("the %s writes %r, want a no-break space between 20 and USDC" % (where, got[where])); sys.exit(1)
+'
+}
+
+the_play_check_reports_overlaps_while_the_page_plays() {
+  build_probe || return 1
+  python3 - "$WORK/probe.html" "$WORK/probe-pushed.html" <<'PY'
+import sys
+page = open(sys.argv[1]).read()
+# The bubble pushed onto the middle of the frame, over the things of every scene.
+open(sys.argv[2], "w").write(page.replace("</head>", "<style>#me-player .mx .bubble { left: 330px !important; bottom: 220px !important; }</style></head>", 1))
+PY
+  play_run plain "$WORK/probe.html" || return 1
+  play_run pushed "$WORK/probe-pushed.html" "$WORK/pushed-frames" || return 1
+  grep -q "^page errors: none" "$WORK/pushed.play" || { why="the play check did not run the page: $(head -2 "$WORK/pushed.play" | tr '\n' ' ')"; return 1; }
+  grep -qE "^scene [0-9]+ .*bubble x obj " "$WORK/pushed.play" || { why="the play check did not report the bubble over the things"; return 1; }
+  ! grep -qE "bubble x obj " "$WORK/plain.play" || { why="the play check reports the bubble over a thing in the page as built"; return 1; }
+  [ "$(cat "$WORK/pushed.status")" = 1 ] || { why="the play check exited $(cat "$WORK/pushed.status") with an overlap, want 1"; return 1; }
+  ls "$WORK/pushed-frames"/*.png > /dev/null 2>&1 || { why="the play check saved no frame"; return 1; }
+}
+
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
@@ -1319,7 +1671,23 @@ check "reduced motion fires no effect and still changes poses" reduced_motion_fi
 check "a phone width has no sideways scroll and readable scene text" a_phone_width_has_no_sideways_scroll_and_readable_scene_text
 check "the page reads in light and dark" the_page_reads_in_light_and_dark
 check "figures under the video draw from the script's objects" figures_under_the_video_draw_from_the_scripts_objects
-check "the effects core is bundled unmodified with its license" the_effects_core_is_bundled_unmodified_with_its_license
+check "the Sakuga VFX files are bundled unmodified with their license and pin" the_sakuga_vfx_files_are_bundled_unmodified_with_their_license_and_pin
+check "a page bundles only the Sakuga controls its script uses" a_page_bundles_only_the_sakuga_controls_its_script_uses
+check "a scene draws labeled arrows between its things and its cast" a_scene_draws_labeled_arrows_between_its_things_and_its_cast
+check "build refuses a link to something the script does not hold" build_refuses_a_link_to_something_the_script_does_not_hold
+check "no arrow label stays on screen after its scene while the page plays" no_arrow_label_stays_on_screen_after_its_scene_while_the_page_plays
+check "an arrow label stands beside its line" an_arrow_label_stands_beside_its_line
+check "the things center on the frame when they fit beside the cast" the_things_center_on_the_frame_when_they_fit_beside_the_cast
+check "the pixel cast stands about 175 pixels tall" the_pixel_cast_stands_about_175_pixels_tall
+check "the Sakuga controls react to the beats of a script" the_sakuga_controls_react_to_the_beats_of_a_script
+check "the chapters show as Sakuga tabs at the top" the_chapters_show_as_sakuga_tabs_at_the_top
+check "a jump back resets the Sakuga controls" a_jump_back_resets_the_sakuga_controls
+check "a progress bar stops drawing when its card leaves" a_progress_bar_stops_drawing_when_its_card_leaves
+check "a verdict stamp sits on the corner of a card and a failed row shows a cross" a_verdict_stamp_sits_on_the_corner_of_a_card_and_a_failed_row_shows_a_cross
+check "a new speaker's bubble appears without sliding across the frame" a_new_speakers_bubble_appears_without_sliding_across_the_frame
+check "a thing that leaves fades out before the next one fades in" a_thing_that_leaves_fades_out_before_the_next_one_fades_in
+check "a number and its unit stay on one line" a_number_and_its_unit_stay_on_one_line
+check "the play check reports overlaps while the page plays" the_play_check_reports_overlaps_while_the_page_plays
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
 check "both examples build as scripts with the default theme" both_examples_build_as_scripts_with_the_default_theme
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video
