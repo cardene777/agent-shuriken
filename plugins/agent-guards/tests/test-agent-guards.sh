@@ -1669,7 +1669,8 @@ delete_xargs_input_read() {
 
 delete_credential_places_refused() {
   local failed=0
-  refuses_each delete 'rm -rf ~/.aws' 'rm -rf ~/Library/Keychains' 'rm -f ~/.zshrc' 'mv ~/.aws /tmp/aws' || return 1
+  refuses_each delete 'rm -rf ~/.aws' 'rm -rf ~/Library/Keychains' 'rm -f ~/.zshrc' 'mv ~/.aws /tmp/aws' \
+    'rm -rf ~/Library' 'find ~/.aws -delete' || return 1
   passes_each delete 'rm -rf ~/Library/Caches/pip' || return 1
   # A place in secret-paths is kept from reads only, so clearing a file in it still passes.
   mkdir -p "$HOME/.config/agent-guards"
@@ -1681,7 +1682,7 @@ delete_credential_places_refused() {
 
 delete_system_places_refused() {
   refuses_each delete 'rm -rf /usr/local' 'rm -f /etc/hosts' 'rm -rf /Library/Fonts' 'rm -f /opt/homebrew/bin/tool' \
-    'rm -rf /private/etc/ssh' || return 1
+    'rm -rf /private/etc/ssh' 'rm -rf ~root' || return 1
   passes_each delete 'rm -rf /tmp/build' 'rm -rf /private/tmp/build' 'rm -rf /var/tmp/build' \
     'rm -rf /private/var/folders/ab/cd/T/build'
 }
@@ -1689,7 +1690,7 @@ delete_system_places_refused() {
 delete_other_homes_and_git_refused() {
   refuses_each delete 'rm -rf /Users/someoneelse' 'rm -rf /home/someoneelse/x' 'rm -rf .git' 'rm -rf sub/.git' \
     'mv .git /tmp/g' || return 1
-  passes_each delete 'rm -f .git/index.lock' 'rm -rf ~/build'
+  passes_each delete 'rm -f .git/index.lock' 'rm -rf ~/build' 'rm -f .git' 'rm -rf /Users/Shared/tmpfiles'
 }
 
 docs_name_hidden_deletes_and_places() {
