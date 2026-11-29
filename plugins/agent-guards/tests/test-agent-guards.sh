@@ -1613,6 +1613,36 @@ docs_name_default_branch_line() {
   case "$entries" in *'`default-branch`'*) ;; *) why="no section of the changelog names the default-branch line"; return 1 ;; esac
 }
 
+# A variable set earlier in the command, or before it, holds the target of the delete.
+delete_variables_judged() {
+  local c
+  refuses_each delete 'x=~; rm -rf $x' 'X=$HOME rm -rf "$X"' 'd=/; rm -rf "$d"' || return 1
+  c='x=build; rm -rf $x'
+  passes delete "$(event_bash "$c")" "$c"
+}
+
+# A shell with no -c and no script file reads its commands from the pipe or the here-string.
+delete_shell_input_judged() {
+  local c
+  refuses_each delete "echo 'rm -rf ~' | bash" "printf 'rm -rf /\\n' | sh" "bash <<< 'rm -rf ~'" || return 1
+  for c in "echo hello | bash -c 'cat'" "echo 'ls' | bash"; do
+    passes delete "$(event_bash "$c")" "$c" || return 1
+  done
+}
+
+docs_name_variables_and_shell_input() {
+  local f entries w
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in 'x=~; rm -rf $x' "echo 'rm -rf ~' | bash"; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  for w in 'x=~; rm -rf $x' "echo 'rm -rf ~' | bash"; do
+    case "$entries" in *"$w"*) ;; *) why="no section of the changelog names $w"; return 1 ;; esac
+  done
+}
+
 check "secret read refuses .env and key files in a shell command" secret_shell_refused
 check "secret read refuses .env and key files in the Read tool" secret_read_tool_refused
 check "secret read allows .env.example and ordinary files" secret_ordinary_allowed
@@ -1727,6 +1757,9 @@ check "the changelog names the convention checks" changelog_names_conventions
 check "the default-branch line turns the default branch checks on" default_branch_line_turns_on
 check "the off variable wins over the default-branch line" default_branch_off_wins
 check "the docs and the changelog name the default-branch line" docs_name_default_branch_line
+check "delete reads variables set in the same command" delete_variables_judged
+check "delete reads the text fed to a shell" delete_shell_input_judged
+check "the docs and the changelog name variables and text fed to a shell" docs_name_variables_and_shell_input
 
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
 printf 'checks: %d\n' "$((PASS + FAIL))"
