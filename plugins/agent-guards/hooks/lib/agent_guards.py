@@ -8,7 +8,8 @@ it never approves a call that the agent's own permission rules would ask about.
     agent_guards.py secret-read | secret-write | onepassword | outbound | git | delete
 
 A hook runs one or more checks, and each check turns off with its own environment variable set to
-`off`. The checks of a hook share one process, so a check added to a hook starts no new process on a
+`off`, except the default branch checks, which wait until AGENT_GUARDS_DEFAULT_BRANCH is `on`. The
+checks of a hook share one process, so a check added to a hook starts no new process on a
 call. With AGENT_GUARDS_RECORD=on, each refusal adds one line (time, hook, kind) to refusals.log in
 the data folder; the line never holds the command or a value.
 """
@@ -1640,19 +1641,243 @@ def git_danger(sub, rest):
     return None
 
 
-def git_hook(event):
-    text = command_text(event)
+def moved(here, word):
+    """The folder `cd <word>` or `git -C <word>` moves to from `here`, or None when the path comes from a
+    variable or a command substitution, or `here` itself is unknown and the path is relative."""
+    path = expand(word)
+    if path is None or path == "-":
+        return None
+    if os.path.isabs(path):
+        return os.path.normpath(path)
+    return None if here is None else absolute(path, here)
+
+
+def git_commands(event, text):
+    """Each git command of a shell text as its subcommand, its arguments, and the folder it runs in,
+    following `cd` and `-C` from the event's working folder. The folder is None when a `cd` or `-C`
+    path cannot be read."""
     segs = segments(text)
     if segs is None:
         return
+    here = event.get("cwd") or os.getcwd()
     for seg in segs:
         cmd, args = command_of(seg)
+        if cmd == "cd":
+            here = moved(here, next((a for a in args if not a.startswith("-") or a == "-"), "~"))
+            continue
         if cmd != "git":
             continue
-        sub, rest, _ = git_parts(args)
+        sub, rest, folder = git_parts(args)
+        yield sub, rest, (here if folder is None else moved(here, folder))
+
+
+def default_branch_names(folder, remote="origin"):
+    """The names that count as the default branch of the repository at a folder: the branch the remote's
+    HEAD names, or, when the remote has none, main, master, and the value of init.defaultBranch."""
+    prefix = f"refs/remotes/{remote}/"
+    head = git_out(folder, "symbolic-ref", "--quiet", prefix + "HEAD") if folder else None
+    if head and head.startswith(prefix):
+        return {head[len(prefix):]}
+    names = {"main", "master"}
+    configured = git_out(folder, "config", "init.defaultBranch") if folder else None
+    if configured:
+        names.add(configured)
+    return names
+
+
+# Options of `git push` that take the next word as their value.
+PUSH_VALUES = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+
+
+def push_words(rest):
+    """The remote and the refspecs of a push, past its options and their values."""
+    words, i = [], 0
+    while i < len(rest):
+        a = rest[i]
+        if a == "--":
+            words.extend(rest[i + 1:])
+            break
+        if a in PUSH_VALUES:
+            i += 2
+            continue
+        if not a.startswith("-"):
+            words.append(a)
+        i += 1
+    return words
+
+
+def push_deletes(rest):
+    """The remote of a push and the branch names it deletes, with `--delete`, `-d`, or `:<name>`."""
+    words = push_words(rest)
+    remote = words[0] if words else "origin"
+    deleting = "--delete" in rest or "d" in short_flags(rest)
+    names = []
+    for spec in words[1:]:
+        spec = spec.lstrip("+")
+        if deleting:
+            names.append(spec)
+        elif spec.startswith(":") and len(spec) > 1:
+            names.append(spec[1:])
+    return remote, [n[len("refs/heads/"):] if n.startswith("refs/heads/") else n for n in names]
+
+
+def ref_exists(folder, ref):
+    return git_out(folder, "rev-parse", "--verify", "--quiet", ref) is not None
+
+
+def tag_only_push(rest, folder):
+    """Whether a push sends only tags: `--tags` alone, `tag <name>`, `refs/tags/<name>`, or names that are
+    tags and not branches. `--follow-tags`, `--all`, and `--mirror` send branches too."""
+    if any(a in ("--all", "--mirror", "--follow-tags", "--branches") for a in rest):
+        return False
+    specs = push_words(rest)[1:]
+    if not specs:
+        return "--tags" in rest
+    i = 0
+    while i < len(specs):
+        if specs[i] == "tag" and i + 1 < len(specs):
+            i += 2
+            continue
+        source = specs[i].lstrip("+").split(":", 1)[0]
+        if not source.startswith("refs/tags/") and not (
+                ref_exists(folder, f"refs/tags/{source}") and not ref_exists(folder, f"refs/heads/{source}")):
+            return False
+        i += 1
+    return True
+
+
+def force_deleted_branches(rest):
+    """The branches `git branch` force deletes: `-D`, or `-d` and `--delete` with `-f` and `--force`."""
+    flags = short_flags(rest)
+    deleting = "D" in flags or (("d" in flags or "--delete" in rest) and ("f" in flags or "--force" in rest))
+    return [a for a in rest if not a.startswith("-")] if deleting else []
+
+
+def branch_held_elsewhere(folder, name):
+    """Whether the tip of a local branch is on another local branch or a remote-tracking branch, or the
+    branch does not exist, which git refuses on its own."""
+    tip = git_out(folder, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}^{{commit}}")
+    if tip is None:
+        return True
+    holders = git_out(folder, "for-each-ref", "--contains", tip, "--format=%(refname)", "refs/heads", "refs/remotes")
+    return holders is None or any(ref != f"refs/heads/{name}" for ref in holders.splitlines())
+
+
+def git_hook(event):
+    text = command_text(event)
+    for sub, rest, where in git_commands(event, text):
         why = git_danger(sub, rest)
         if why:
             raise Refusal(f"git {sub}", f"the command {why}." + run_it_yourself(text))
+        if sub == "push":
+            remote, names = push_deletes(rest)
+            defaults = default_branch_names(where, remote)
+            hit = next((n for n in names if n in defaults), None)
+            if hit:
+                raise Refusal("remote default branch delete", f"the push deletes `{hit}`, the default branch of "
+                              f"`{remote}`, for everyone who works on it." + run_it_yourself(text))
+        if sub == "branch":
+            for name in force_deleted_branches(rest):
+                if where is None or expand(name) is None:
+                    raise Refusal("unreadable branch delete", "it cannot tell which branch `git branch` deletes, "
+                                  "because the folder or the name comes from a variable or a command substitution. "
+                                  "Write them in the command." + run_it_yourself(text))
+                if not branch_held_elsewhere(where, name):
+                    raise Refusal("unpushed branch delete", f"`git branch` force deletes `{name}`, whose commits are "
+                                  "on no other branch and no remote, so they would be lost. Push or merge it first, "
+                                  "or use `git branch -d`, which refuses unmerged branches." + run_it_yourself(text))
+
+
+# ---------------------------------------------------------------------------------------------
+# default branch: edits and commits on the default branch, once AGENT_GUARDS_DEFAULT_BRANCH=on
+
+DEFAULT_BRANCH_COMMANDS = {"add", "commit", "push", "merge", "rebase"}
+NEW_BRANCH = "Make a branch for the work first, such as `git switch -c feat/<topic>`"
+
+
+def checked_out_branch(folder):
+    """The branch checked out at a folder: its name, "" for a detached HEAD, or None when the folder is
+    in no repository or the repository has no commit yet. During a rebase, the branch being rebased."""
+    if not ref_exists(folder, "HEAD"):
+        return None
+    ref = git_out(folder, "symbolic-ref", "--quiet", "HEAD")
+    if not ref:
+        for name in ("rebase-merge/head-name", "rebase-apply/head-name"):
+            place = git_out(folder, "rev-parse", "--git-path", name)
+            try:
+                with open(absolute(place, folder), encoding="utf-8") as f:
+                    ref = f.read().strip()
+                break
+            except (OSError, TypeError):
+                continue
+    return ref[len("refs/heads/"):] if ref and ref.startswith("refs/heads/") else ""
+
+
+def protected_branch(folder, detached_counts):
+    """The default branch checked out at a folder when the checks protect it, or "" for a detached HEAD
+    when `detached_counts`, or None: outside a repository, before the first commit, on another branch,
+    and in a repository listed in default-branch-repos."""
+    branch = checked_out_branch(folder)
+    if branch is None or (branch == "" and not detached_counts):
+        return None
+    top = git_out(folder, "rev-parse", "--show-toplevel")
+    if top is None or listed(os.path.normpath(top), "default-branch-repos"):
+        return None
+    if branch == "":
+        return ""
+    return branch if branch in default_branch_names(folder) else None
+
+
+def default_branch_edit(word, cwd, how):
+    path = absolute(os.path.expanduser(word), cwd)
+    if ".git" in path.split(os.sep):
+        return
+    folder = os.path.dirname(path)
+    while not os.path.isdir(folder):
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            return
+        folder = parent
+    branch = protected_branch(folder, detached_counts=False)
+    if not branch or git_out(folder, "check-ignore", "--quiet", "--", path) is not None:
+        return
+    raise Refusal("default branch edit", f"{how} `{word}` on `{branch}`, the default branch of its repository. "
+                  f"{NEW_BRANCH}, and edit there. When you work on `{branch}` of this repository on purpose, "
+                  "add the repository to default-branch-repos.")
+
+
+def default_branch_edits(event):
+    cwd = event.get("cwd") or os.getcwd()
+    tool = event.get("tool_name")
+    tool_input = event.get("tool_input")
+    if tool in FILE_TOOLS:
+        path = tool_input.get(FILE_TOOLS[tool]) if isinstance(tool_input, dict) else ""
+        if isinstance(path, str) and path:
+            default_branch_edit(path, cwd, f"{tool} would change")
+    elif tool == "apply_patch":
+        for line in patch_text(tool_input).splitlines():
+            m = PATCH_FILE.match(line)
+            if m:
+                default_branch_edit(m.group(1), cwd, "the patch would change")
+
+
+def default_branch_commands(event):
+    text = command_text(event)
+    for sub, rest, where in git_commands(event, text):
+        if sub not in DEFAULT_BRANCH_COMMANDS:
+            continue
+        if where is None:
+            raise Refusal("unreadable repository", f"the folder of `git {sub}` comes from a variable or a command "
+                          "substitution, so it cannot tell which branch the command changes. Write the path itself "
+                          "in the command." + run_it_yourself(text))
+        branch = protected_branch(where, detached_counts=True)
+        if branch is None or (sub == "push" and tag_only_push(rest, where)):
+            continue
+        if branch == "":
+            raise Refusal("detached HEAD", f"`git {sub}` runs on a detached HEAD, which is on no branch. "
+                          f"{NEW_BRANCH}." + run_it_yourself(text))
+        raise Refusal("default branch command", f"`git {sub}` changes `{branch}`, the default branch of this "
+                      f"repository. {NEW_BRANCH}, and run it there." + run_it_yourself(text))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2013,9 +2238,19 @@ HOOKS = {"secret-read": secret_read, "secret-write": secret_write, "onepassword"
 # Every check each hook runs, in order, with the variable that turns it off. The checks after the
 # first run in the same process, so they start no process of their own.
 CHECKS = {hook: [(OFF_VARS[hook], run)] for hook, run in HOOKS.items()}
-CHECKS["secret-write"] += [("AGENT_GUARDS_HARD_LINKS", hard_links), ("AGENT_GUARDS_STARTUP_KEYS", startup_keys)]
+CHECKS["secret-write"] += [("AGENT_GUARDS_HARD_LINKS", hard_links), ("AGENT_GUARDS_STARTUP_KEYS", startup_keys),
+                           ("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_edits)]
 CHECKS["outbound"] += [("AGENT_GUARDS_CHAIN", chain_sends), ("AGENT_GUARDS_OTHER_REPOS", other_repos)]
+CHECKS["git"] += [("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_commands)]
 CHECKS["delete"] += [("AGENT_GUARDS_SYSTEM", system_commands), ("AGENT_GUARDS_PROCESSES", process_kills)]
+
+# Checks that wait until their variable is `on`, instead of running until it is `off`.
+OPT_IN = {"AGENT_GUARDS_DEFAULT_BRANCH"}
+
+
+def enabled(var):
+    value = os.environ.get(var, "").lower()
+    return value == "on" if var in OPT_IN else value != "off"
 
 
 def judged(hook, event):
@@ -2037,7 +2272,7 @@ def main():
     if hook not in HOOKS:
         print(f"usage: agent_guards.py {' | '.join(HOOKS)}", file=sys.stderr)
         return 2
-    checks = [(var, run) for var, run in CHECKS[hook] if os.environ.get(var, "").lower() != "off"]
+    checks = [(var, run) for var, run in CHECKS[hook] if enabled(var)]
     if not checks:
         return 0
     try:
@@ -2056,8 +2291,9 @@ def main():
             record(hook, r.kind)
             return 0
         except Exception as e:  # A bug must not let the call through unseen.
-            deny(hook, f"it failed while judging the call ({type(e).__name__}). Turn this check off with "
-                 f"{var}=off if it keeps failing, and report it.")
+            turn_off = f"unset {var}" if var in OPT_IN else f"set {var}=off"
+            deny(hook, f"it failed while judging the call ({type(e).__name__}). Turn this check off "
+                 f"({turn_off}) if it keeps failing, and report it.")
             record(hook, "internal error")
             return 0
     return 0

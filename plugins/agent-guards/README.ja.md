@@ -7,7 +7,7 @@ Claude CodeとCodexで、エージェントが鍵のファイルを読むか上�
 シェルの命令を代わりに打つエージェントは、設定を探す途中で`~/.ssh/id_ed25519`や`.env`を読み、読んだ物をIssueに貼り、断られたpushを通すために`git push --force`を打ち、空白を1つ間違えて`rm -rf ~ /tmp/build`を打つことがあります。
 どれも命令1つで起き、打った後には戻せません。
 このプラグインは、エージェントが打つ全てのシェルの命令と、全てのファイルの読み取りと書き換えの前に動くフックを6つ足し、こうした命令を、エージェントが次の手を決められる理由を付けて断ります。
-3つのフックは同じプロセスの中で2つ以上の検査を回すので、12の検査が起動するプロセスは6つのフックの分だけです。
+4つのフックは同じプロセスの中で2つ以上の検査を回すので、13の検査が起動するプロセスは6つのフックの分だけです。
 フックは命令を許可しません。
 断らなかった命令は、今までどおりエージェントの許可の決まりへ進みます。
 
@@ -37,16 +37,17 @@ Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用し
 | 秘密の書き込み | 同じ秘密のファイルと`secret-paths`の一覧の置き場に、`>`、`>>`、`tee`、`cp`、`mv`、`sed -i`、`truncate`、`dd`で書くこと、Claude CodeのWrite、Edit、MultiEdit、NotebookEditのtoolで書くこと、それらを足す、直す、移す、消すCodexのパッチ。これらのファイルはgitに無いので、上書きすると戻せません | `.env.example`とそのほかの全てのファイルへの書き込み、書く先が変数から来る書き込み | `AGENT_GUARDS_SECRET_WRITE=off` |
 | 1Password | 1PasswordのCLIの`op`の命令のうち、控えた値を出せる物。例えば`op read`、`op item get`、`op document get`、`op run`、`op inject`、`op signin`と、項目を作るか消す命令。`bash -c`と`$(...)`の中も見ます | `op whoami`、`op account list`、`op vault list`、`op item list`、`op document list`、`op document create`、`op document edit`、`op --version`、`op help`。`.env`を読まずに1Passwordへ控えられます | `AGENT_GUARDS_ONEPASSWORD=off` |
 | 外へ送る文 | `gh issue`、`gh pr`、`gh release`、`gh gist`、`gh api`の命令と`git commit`で、命令の行か本文のファイルかステージした変更に、GitHub、AWS、Anthropic、OpenAI、Google、Slack、Stripeの鍵や秘密鍵の塊やURLの中のパスワードのような鍵の形の値が在るもの。鍵の種類と行を出し、値は出しません。`--body "$(cat file)"`や`--body -`のように読めない本文も断り、`--body-file <path>`の形を示します | 鍵の形の値が無い文 | `AGENT_GUARDS_OUTBOUND=off` |
-| git | `git push --force`とその別の形、`git reset --hard`、`--no-verify`、`git clean -f`、`git checkout -- .`、`git restore`など、コミットしていない変更を捨てる形 | 普通のpush、ブランチの切り替え、`git clean -n`、`git restore --staged`、そのほかの全てのgitの命令 | `AGENT_GUARDS_GIT=off` |
+| git | `git push --force`とその別の形、`git reset --hard`、`--no-verify`、`git clean -f`、`git checkout -- .`、`git restore`など、コミットしていない変更を捨てる形。`git push origin --delete main`や`git push origin :main`のように遠くの既定のブランチを消すpushをどのブランチから打っても断り、ほかのブランチにも遠くにもコミットが無いブランチの`git branch -D`も断ります | 普通のpush、ブランチの切り替え、`git clean -n`、`git restore --staged`、ほかのブランチを消すpush、取り込んだかpushしたブランチの`git branch -D`、そのほかの全てのgitの命令 | `AGENT_GUARDS_GIT=off` |
 | 削除 | ルート、ホームのフォルダ、今のフォルダ、最上位のシステムのフォルダ、`*`に対する`rm -r`と`mv`、それらに対する`-delete`付きの`find`、それらに対する`chmod -R`と`chown -R`と`chgrp -R`。権限を変えると、消した時と同じくフォルダに入れなくなることがあります | 名指したファイルやフォルダの削除と権限の変更、例えば`rm -rf ./build`と`chmod -R 755 ./build` | `AGENT_GUARDS_DELETE=off` |
 | ハードリンク (秘密の書き込み) | 別名 (ハードリンク) を持つファイルへの、file tool、Codexのパッチ、`>`、`tee`、`cp`、`truncate`、`dd`での書き込み。害の無い名前から、別の名前の鍵のファイルを上書きできるため | 名前が1つのファイル、新しいファイル、名前を置き換える`mv`と`ln`と`sed -i` | `AGENT_GUARDS_HARD_LINKS=off` |
 | 起動ファイルの鍵 (秘密の書き込み) | 鍵のような名前 (`_KEY`、`_TOKEN`、`_SECRET`、`_PASSWORD`で終わる) の変数にそのまま書いた値か、鍵の形の値を、`.zshrc`、`.bashrc`、`.profile`、fishの設定などのシェルの起動ファイルへ書くこと。dotfilesのフォルダとchezmoiの元の名前も含み、file tool、Codexのパッチ、`echo ... >> ~/.zshrc`のような命令で書く物を見ます。ファイルと変数を出し、値は出しません | `"$(security find-generic-password -s NAME -w)"`のように起動の時に読む値、`REPLACE_ME`のような置き換え用の値、そのほかの全ての行 | `AGENT_GUARDS_STARTUP_KEYS=off` |
 | チェーン (外へ送る文) | 送り先が`127.0.0.1`、`localhost`、`::1`でないか読めない、`cast send`、`cast publish`、`cast rpc`と`cast erc20-token`の送る形、`forge script --broadcast`、`forge create`、`hardhat ignition deploy` | このPCのチェーンへの同じ命令と、`cast call`のような読むだけの命令 | `AGENT_GUARDS_CHAIN=off` |
 | 他人のリポジトリ (外へ送る文) | `own-owners`の一覧が在る時に、一覧に無い持ち主のリポジトリへ`gh`か`gh api`で送るissue、pull request、コメント、レビュー、題と本文の書き換えと、そうしたリポジトリへの`git push`と、GraphQLのmutationと、変数で渡したリポジトリ | 自分の持ち主への送信、読むだけの命令、ラベルの変更、一覧が無い時の全ての送信 | `AGENT_GUARDS_OTHER_REPOS=off` |
 | システム (削除) | `mount`、`umount`、`chroot`、`pfctl`、`mkfs`と、管理者の権限でシェルのスクリプトを走らせる`osascript`。`sudo`と`bash -c`の後ろも見ます | `grep mount notes.txt`のように引数に在るだけの同じ名前と、ほかの`osascript`のスクリプト | `AGENT_GUARDS_SYSTEM=off` |
+| 既定のブランチ (gitと秘密の書き込み) | `AGENT_GUARDS_DEFAULT_BRANCH=on`の時だけ、取り出したブランチが既定のブランチであるリポジトリで、gitが無視しないファイルを変えるWrite、Edit、MultiEdit、NotebookEditのtoolとCodexのパッチ、`git add`、`git commit`、`git push`、`git merge`、`git rebase`を断ります。`git -C <folder>`、`cd <folder>`の後、リンクしたworktree、切り離したHEADの上も見ます。`cd`か`-C`のパスが変数から来る時も断ります | ほかのブランチの上での同じ操作、gitが無視するファイル、リポジトリの外のファイル、まだコミットが無いリポジトリ、タグだけを送るpush、`default-branch-repos`の一覧のリポジトリ | `AGENT_GUARDS_DEFAULT_BRANCH=on`にするまで動かない |
 | プロセス (削除) | PID 1、PID 0、`-1`のような負のPIDへの`kill` (`-1`は全てのプロセスに信号を送ります)。`ps`がlaunchd、WindowServer、Finder、systemd、sshdのようなシステムのプロセスと答えるPIDへの`kill`。システムのプロセスの名前か、`pgrep`がそれに当てるパターンへの`pkill`と`killall`。ユーザーだけでプロセスを選ぶ`pkill`と`killall`。`Terminal`、`iTerm2`、ghostty、konsoleのような、エージェント自身の窓を閉じるターミナルのアプリを止める命令。`kill $PID`や`kill $(pgrep -f node)`のように変数か命令の置き換えから来る対象。`sudo`と`bash -c`の後ろも見ます | `2>&1`のようなリダイレクトを付けた物も含む、ほかのPIDへの`kill`、`kill $!`、`kill %1`、どの対象への`kill -0`の確かめ、システムのプロセスに当たらないパターンへの`pkill -f`、`killall node` | `AGENT_GUARDS_PROCESSES=off` |
 
-断ったgit、削除、システム、プロセス、チェーン、他人のリポジトリの命令は、先頭に`!`を付けた同じ命令と一緒に返るので、本当に打つ時は自分で打てます。
+断ったgit、既定のブランチ、削除、システム、プロセス、チェーン、他人のリポジトリの命令は、先頭に`!`を付けた同じ命令と一緒に返るので、本当に打つ時は自分で打てます。
 Claude Codeでは、先頭に`!`を付けて打った行は本人の命令としてシェルで動きます。
 Codexでは、その命令を端末で打ちます。
 
@@ -54,8 +55,8 @@ Codexでは、その命令を端末で打ちます。
 
 ## 自分の置き場
 
-2つの一覧のファイルで、このPCの置き場を足せます。
-3つ目の一覧のファイルには、自分の物であるGitHubの持ち主を書きます。
+3つの一覧のファイルで、このPCの置き場を足せます。
+4つ目の一覧のファイルには、自分の物であるGitHubの持ち主を書きます。
 置き場の一覧には、1行に1つの置き場を書きます。
 `~/`で始まる行はホームのフォルダから数え、`/`を含まない行はどこに在ってもファイルの名前で当て、`#`で始まる行は説明として読み飛ばします。
 ファイルが無ければ何も足しません。
@@ -64,6 +65,7 @@ Codexでは、その命令を端末で打ちます。
 |---|---|
 | `~/.config/agent-guards/secret-paths` | 置き場の中身ごと、読み取りと書き込みを断ります |
 | `~/.config/agent-guards/protected-paths` | 置き場の中身ごと、削除と移動と`chmod -R`と、コピーやリンクや`tee`や`dd`やリダイレクトでの上書きと、`git rm`を断ります。そこから読むことと、エージェント自身のfileの道具での書き込みは通します |
+| `~/.config/agent-guards/default-branch-repos` | メモのリポジトリのように、わざと既定のブランチで作業するリポジトリを書きます。そこでは既定のブランチの検査が全て通ります。遠くの既定のブランチを消すpushは、そこでも断ります |
 | `~/.config/agent-guards/own-owners` | 各行に自分の物であるGitHubのユーザーか組織を書き、ほかの持ち主のリポジトリへの送信を断ります。無ければ、送り先で断る送信はありません |
 
 ```
@@ -98,8 +100,8 @@ your-organization
 
 ## 読む物と動かす物と送る物
 
-- Claude CodeやCodexがシェルの命令とファイルの読み取りと書き換えの前に送る出来事、`gh`の命令が名指す本文のファイル、コミットの前のステージした変更と`git add`が名指すファイル、書き込みが名指す各ファイルの名前の数、3つの一覧のファイルを読みます
-- コミットのリポジトリで`git rev-parse`、`git diff`、`git ls-files`を動かし、`gh`の送信かpushを打つクローンでリモートを読むために`git config`、`git symbolic-ref`、`git remote get-url`を動かし、`kill`、`pkill`、`killall`が名指すプロセスを調べるために`ps`と`pgrep`を動かし、ほかは何も動かしません
+- Claude CodeやCodexがシェルの命令とファイルの読み取りと書き換えの前に送る出来事、`gh`の命令が名指す本文のファイル、コミットの前のステージした変更と`git add`が名指すファイル、書き込みが名指す各ファイルの名前の数、rebaseしているブランチを示すリポジトリの`.git`のファイル、4つの一覧のファイルを読みます
+- コミットのリポジトリで`git rev-parse`、`git diff`、`git ls-files`を動かし、`gh`の送信かpushを打つクローンでリモートを読むために`git config`、`git symbolic-ref`、`git remote get-url`を動かします。ブランチを消すpushの既定のブランチと、強制で消すブランチを持つほかのブランチを読むために`git symbolic-ref`、`git rev-parse`、`git for-each-ref`を動かし、`kill`、`pkill`、`killall`が名指すプロセスを調べるために`ps`と`pgrep`を動かします。`AGENT_GUARDS_DEFAULT_BRANCH=on`の時は、ファイルの編集ごとと、add、commit、push、merge、rebaseごとに、そのリポジトリで`git rev-parse`、`git symbolic-ref`、`git config`、`git check-ignore`も動かします。ほかは何も動かしません
 - どこにも何も送りません。`AGENT_GUARDS_RECORD=on`にしない限り何も残しません
 - フックを持つプラグインはOpenAIのプラグインの公式ディレクトリに載せられないので、載せていません。このマーケットプレイスから入れます
 

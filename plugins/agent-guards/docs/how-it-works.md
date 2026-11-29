@@ -6,8 +6,9 @@ Claude Code and Codex start each hook before a shell command, a file read, or a 
 A hook prints a deny decision with its reason when it refuses the call, and prints nothing otherwise.
 It never prints an approval, so a call it does not refuse still goes through the agent's own permission rules.
 All six hooks share one Python file, `hooks/lib/agent_guards.py`, and each `hooks/<name>.sh` starts it with the hook's name.
-Three hooks run more than one check in the same process, so a check starts no process of its own.
+Four hooks run more than one check in the same process, so a check starts no process of its own.
 Each check turns off with its own variable, and a hook whose checks are all off exits at once.
+The default branch checks are the exception: they wait until `AGENT_GUARDS_DEFAULT_BRANCH=on` is set.
 
 | Hook | Check | Runs before | Turned off with |
 |---|---|---|---|
@@ -15,11 +16,13 @@ Each check turns off with its own variable, and a hook whose checks are all off 
 | `secret-write.sh` | Secret write | A shell command, the Write, Edit, MultiEdit, and NotebookEdit tools, and Codex's `apply_patch` | `AGENT_GUARDS_SECRET_WRITE=off` |
 | `secret-write.sh` | Hard links | The same calls as secret write | `AGENT_GUARDS_HARD_LINKS=off` |
 | `secret-write.sh` | Startup keys | The same calls as secret write | `AGENT_GUARDS_STARTUP_KEYS=off` |
+| `secret-write.sh` | Default branch edits | The Write, Edit, MultiEdit, and NotebookEdit tools, and Codex's `apply_patch` | Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` |
 | `onepassword.sh` | 1Password | A shell command | `AGENT_GUARDS_ONEPASSWORD=off` |
 | `outbound.sh` | Outbound | A shell command | `AGENT_GUARDS_OUTBOUND=off` |
 | `outbound.sh` | Chain | A shell command | `AGENT_GUARDS_CHAIN=off` |
 | `outbound.sh` | Other repositories | A shell command | `AGENT_GUARDS_OTHER_REPOS=off` |
 | `git.sh` | Git | A shell command | `AGENT_GUARDS_GIT=off` |
+| `git.sh` | Default branch commands | A shell command | Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` |
 | `delete.sh` | Delete | A shell command | `AGENT_GUARDS_DELETE=off` |
 | `delete.sh` | System | A shell command | `AGENT_GUARDS_SYSTEM=off` |
 | `delete.sh` | Processes | A shell command | `AGENT_GUARDS_PROCESSES=off` |
@@ -206,6 +209,30 @@ The refusal ends with the command after a leading `!`.
 | `git clean` with `-f` and without `-n` | It deletes untracked files |
 | `git checkout` and `git switch` with `--`, `.`, `-f`, `--force`, or `--discard-changes` | It throws away uncommitted changes |
 | `git restore` without `--staged`, or with `--worktree` | It throws away uncommitted changes |
+| A push that deletes the remote's default branch, such as `git push origin --delete main`, `git push origin -d main`, `git push origin :main`, or `git push origin :refs/heads/main`, from any branch | The default branch is gone for everyone who works on it |
+| `git branch -D`, `git branch --delete --force`, and `git branch -df` of a branch whose tip is on no other local branch and no remote-tracking branch | Its commits would be lost; `git branch -d` refuses an unmerged branch on its own |
+
+The default branch of a remote is the branch its `refs/remotes/<remote>/HEAD` names.
+Without one, `main`, `master`, and the value of `init.defaultBranch` count as the default branch.
+A push that deletes another branch, and a force delete of a branch whose tip another local branch or a remote-tracking branch holds, pass.
+The git check reads `cd <folder>` and `git -C <folder>` to find the repository a command runs in, starting from the folder the agent runs the command in.
+
+## Default branch
+
+With `AGENT_GUARDS_DEFAULT_BRANCH=on`, the git hook and the secret write hook refuse changes made on the checked-out default branch of a repository, so work starts on its own branch and reaches the default branch through a pull request.
+Without the variable, these checks do nothing, so an update of agent-guards does not start refusing work you do on the default branch today.
+
+| Refused | Passes |
+|---|---|
+| A Write, Edit, MultiEdit, or NotebookEdit tool call, or a Codex patch, to a file git does not ignore, new or tracked, in a repository or a linked worktree whose checked-out branch is its default branch | The same edit on another branch or in a detached HEAD, to a file git ignores (read with `git check-ignore`), to a file inside `.git`, to a file outside any repository, to a file of a submodule checked out on another branch, and in a repository with no commit yet |
+| `git add`, `git commit`, `git push`, `git merge`, and `git rebase` on the default branch, in the folder the command runs in, with `git -C <folder>`, or after `cd <folder>` | The same commands on another branch, a push that sends only tags (`--tags`, `tag <name>`, `refs/tags/<name>`, or a name that is a tag and not a branch), and every other git command |
+| The same five commands on a detached HEAD, which is on no branch. During a rebase, the branch being rebased is judged instead | |
+| The same five commands when a `cd` or `-C` path comes from a variable or a command substitution, since the branch cannot be read | |
+
+The default branch of a repository is found as for a remote above, from `refs/remotes/origin/HEAD`, or `main`, `master`, and `init.defaultBranch`.
+A repository you work in on its default branch on purpose, such as a notes repository, goes into `default-branch-repos` in the agent-guards config folder, and every default branch check passes in it.
+A push that deletes its remote default branch is still refused by the git check.
+A refusal says to make a branch first, such as `git switch -c feat/<topic>`, and a refused command comes back after a leading `!`, so you can run it yourself.
 
 ## Delete
 
@@ -259,6 +286,7 @@ The refusal ends with the command after a leading `!`.
 A hook that cannot read the event, or fails while judging, refuses the call and says so, rather than letting it through unseen.
 Without Python 3, each hook refuses every call and says to install Python 3 or turn its checks off.
 Each check turns off with its own variable set to `off`, as the table at the top lists, and a hook whose checks are all off exits at once.
+The default branch checks run only while `AGENT_GUARDS_DEFAULT_BRANCH=on` is set.
 
 ## Limits
 
@@ -271,3 +299,4 @@ Each check turns off with its own variable set to `off`, as the table at the top
 - A deploy run by `hardhat run` or a script, and a Hardhat network chosen by `defaultNetwork` in the config, are not read
 - A send to GitHub by a program's own code, such as `curl` to the GitHub API, is not read
 - `kill` of PIDs read from standard input, as in `pgrep -f node | xargs kill`, is not checked against the processes it ends, and a machine without `ps` and `pgrep` lets `kill`, `pkill`, and `killall` through
+- The default branch checks read the file tools, Codex patches, and the five git commands; a file written on the default branch by a shell command, such as `echo x > notes.md`, is refused only when it is committed

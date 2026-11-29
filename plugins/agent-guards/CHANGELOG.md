@@ -5,6 +5,9 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- With `AGENT_GUARDS_DEFAULT_BRANCH=on`, the secret write hook refuses file edits and Codex patches to files git does not ignore, and the git hook refuses `git add`, `git commit`, `git push`, `git merge`, and `git rebase`, in a repository whose checked-out branch is its default branch, also with `git -C`, after `cd`, in a linked worktree, and on a detached HEAD. Pushes that send only tags pass, and so do the repositories in `~/.config/agent-guards/default-branch-repos`. Without the variable, nothing changes
+- The git check refuses a push that deletes the remote's default branch, such as `git push origin --delete main` or `git push origin :main`, from any branch, and `git branch -D` of a branch whose commits are on no other branch and no remote
+
 ## [0.6.0] - 2026-11-28
 
 - Every Bash check reads a command in the body of `if`, `while`, `until`, and `for`, in an `else` or `elif` branch, after `!` and `coproc`, and inside a backtick, a `$(...)` in double quotes, and a `<(...)` or `>(...)` process substitution, so `if true; then rm -rf ~; fi`, `` echo `git reset --hard` ``, and `echo "$(cat ~/.ssh/id_ed25519)"` are refused like the plain commands. Text in single quotes stays text
