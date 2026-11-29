@@ -195,9 +195,11 @@
 .mx .fly.slip { padding: 5px 12px; background: #fff; border: 2.5px solid var(--accent); border-radius: 10px; color: var(--accent); font-size: 13px; font-weight: 900; white-space: nowrap; }
 .mx .stamper { position: absolute; z-index: 21; pointer-events: none; animation: mxstamp 1s var(--ease) both; }
 
-.mx .pausebadge { position: absolute; right: 16px; bottom: 18px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 0 rgba(28, 26, 24, .1); opacity: 0; transform: scale(.7); transition: opacity .2s, transform .25s var(--pop); pointer-events: none; z-index: 30; }
+/* The pause badge sits small in the room at the right end of the row of the bar, below the name tags, so it
+   covers no one standing at the right edge. */
+.mx .pausebadge { position: absolute; right: 14px; bottom: 2px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 0 rgba(28, 26, 24, .1); opacity: 0; transform: scale(.7); transition: opacity .2s, transform .25s var(--pop); pointer-events: none; z-index: 30; }
 .mx[data-paused] .pausebadge { opacity: 1; transform: none; }
-.mx .pausebadge svg { width: 16px; height: 16px; }
+.mx .pausebadge svg { width: 10px; height: 10px; }
 .mx .progress { position: absolute; left: 16px; right: 60px; bottom: 9px; height: 5px; display: flex; gap: 4px; z-index: 31; }
 .mx .progress .seg { min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 999px; background: rgba(28, 26, 24, .1); overflow: hidden; cursor: pointer; }
 .mx .progress .seg i { display: block; height: 100%; width: 0; background: var(--primary); }

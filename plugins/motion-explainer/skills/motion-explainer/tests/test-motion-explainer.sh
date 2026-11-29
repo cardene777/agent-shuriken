@@ -34,6 +34,9 @@
 #   9. A page in Japanese breaks all its text between phrases, so a playing bubble keeps a word on one
 #      line, and a phrase longer than the bubble still wraps inside it; a page in English keeps its
 #      breaks between words.
+#  10. The badge of a paused video sits small at the right end of the row of the bar of steps, so at no
+#      pause of the probe video or the redelivery example does it cover a picture or a name tag of the
+#      cast, a thing, or the bubble.
 #
 # The browser cases open a copy of a built page with a probe script added. The probe drives window.MX and
 # writes what it saw into <pre id="mx-probe">, which `browser.py dump` prints. Animation frames do not run
@@ -907,10 +910,10 @@ the_mp4_shows_no_bar_of_steps_and_no_pause_badge() {
   local late last
   read -r late last < <(python3 -c 'import json, sys; e = json.load(open(sys.argv[1]))["end"]; print("%.3f %.3f" % (e * 0.9 / 1000, e / 1000 + 0.3))' "$WORK/rec-end.json")
   # The bar runs along the bottom of the frame; its middle holds nothing else in this scene. The pause
-  # badge sits at the bottom right, where no one stands, once the video has ended.
+  # badge sits at the right end of the row of the bar, down to the bottom edge, once the video has ended.
   frame_rgb "$late" 600 1035 720 40 "$WORK/rec-bar-late.rgb" || return 1
   frame_rgb "$last" 600 1035 720 40 "$WORK/rec-bar-last.rgb" || return 1
-  frame_rgb "$last" 1790 950 110 110 "$WORK/rec-badge.rgb" || return 1
+  frame_rgb "$last" 1820 1010 100 70 "$WORK/rec-badge.rgb" || return 1
   why="$(python3 - "$WORK" <<'PY'
 import os, sys
 work = sys.argv[1]
@@ -1576,15 +1579,16 @@ if "✕" not in s["cross"]:
 '
 }
 
-# clock_probe <page> <name>: opens the page on the virtual clock of record.py, which also moves its CSS
-# transitions, and runs the Python body read from standard input. The body can call ev(js), advance(ms),
+# clock_probe <page> <name> [<css>]: opens the page on the virtual clock of record.py, which also moves its
+# CSS transitions, and runs the Python body read from standard input. The body can call ev(js), advance(ms),
 # and until(js, limit_ms), which advances one frame at a time until js is true, and fills `out`, which is
 # saved with the errors of the page to $WORK/<name>.json. The probe of probe_js cannot read a transition
-# halfway, since its browser skips the time between its waits.
+# halfway, since its browser skips the time between its waits. The page shows the frame of record.py, and
+# <css> goes after it, such as a rule that brings back the controls the frame hides.
 clock_probe() {
-  local page="$1" name="$2"
+  local page="$1" name="$2" css="${3:-}"
   cat > "$WORK/$name.clock.py"
-  python3 - "$SKILL_DIR/scripts" "$page" "$WORK/$name.clock.py" "$WORK/$name.json" "$WORK/$name.clock" > "$WORK/$name.clock.err" 2>&1 <<'PY' \
+  python3 - "$SKILL_DIR/scripts" "$page" "$WORK/$name.clock.py" "$WORK/$name.json" "$WORK/$name.clock" "$css" > "$WORK/$name.clock.err" 2>&1 <<'PY' \
     || { why="the clock probe failed: $(tail -1 "$WORK/$name.clock.err")"; return 1; }
 import json, os, sys
 sys.path.insert(0, sys.argv[1])
@@ -1593,7 +1597,8 @@ page, work = open(sys.argv[2], encoding="utf-8").read(), sys.argv[5]
 os.makedirs(os.path.join(work, "profile"), exist_ok=True)
 copy = os.path.join(work, "page.html")
 i = page.find("<head>")
-open(copy, "w", encoding="utf-8").write(page[:i + 6] + record.CLOCK + record.FRAME_CSS + page[i + 6:])
+extra = "<style>%s</style>" % sys.argv[6] if sys.argv[6] else ""
+open(copy, "w", encoding="utf-8").write(page[:i + 6] + record.CLOCK + record.FRAME_CSS + extra + page[i + 6:])
 exe = browser.find()
 if not exe:
     print("no browser"); sys.exit(1)
@@ -1889,6 +1894,94 @@ for text, cuts in got["lines"].items():
 '
 }
 
+# badge_pauses <name> <page>: plays the video of the page on the clock with the bar and the badge shown,
+# pauses once a second, and saves to $WORK/<name>.json, for each pause, the boxes of the badge, the bar,
+# and every picture, name tag, thing, and bubble on screen, in frame pixels.
+badge_pauses() {
+  [ -s "$WORK/$1.json" ] && return 0
+  clock_probe "$2" "$1" '#me-player > .mx .pausebadge { display: grid !important; } #me-player > .mx .progress { display: flex !important; }' <<'PY'
+MEASURE = r"""(() => {
+  const mx = document.querySelector('#me-player > .mx'), m = mx.getBoundingClientRect();
+  const shown = e => {
+    for (let n = e; n && n !== mx; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (n.hasAttribute('data-off') || cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return false;
+    }
+    const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0;
+  };
+  const box = e => { const r = e.getBoundingClientRect(); return [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top]; };
+  const items = [];
+  for (const a of mx.querySelectorAll('.actor')) {
+    const img = a.querySelector('.inner img'), tag = a.querySelector('.label');
+    if (img && shown(img)) items.push(['the picture of ' + a.dataset.actor, box(img)]);
+    if (tag && shown(tag)) items.push(['the name tag of ' + a.dataset.actor, box(tag)]);
+  }
+  for (const o of mx.querySelectorAll('.obj')) if (shown(o)) items.push(['the thing ' + o.dataset.object, box(o)]);
+  for (const b of mx.querySelectorAll('.bubble')) if (shown(b)) items.push(['the bubble', box(b)]);
+  const badge = mx.querySelector('.pausebadge');
+  return { t: MX.now(), paused: mx.hasAttribute('data-paused'), opacity: +getComputedStyle(badge).opacity,
+           badge: box(badge), bar: box(mx.querySelector('.progress')), size: [m.width, m.height], items };
+})()"""
+end, t = ev("MX.END"), 500
+out["pauses"] = []
+while t < end:
+    while ev("MX.now()") < t and ev("MX.playing()"):
+        advance(FRAME)
+    ev("MX.pause()")
+    advance(400)
+    out["pauses"].append(ev(MEASURE))
+    ev("MX.play()")
+    t += 1000
+PY
+}
+
+the_paused_badge_covers_no_one() {
+  need "$REDELIVERY_SCRIPT" "$PIXEL/theme.json" || return 1
+  build_probe || return 1
+  build "$PIXEL" "$REDELIVERY_SCRIPT" "$WORK/redelivery-pixel.html" || return 1
+  local video
+  for video in probe redelivery-pixel; do
+    badge_pauses "badge-$video" "$WORK/$video.html" || return 1
+    judge "badge-$video" '
+video = sys.argv[1].rsplit("badge-", 1)[1][:-5]
+pauses = got["pauses"]
+if len(pauses) < 5:
+    print("the video gave only %d pauses" % len(pauses)); sys.exit(1)
+if not any(n.startswith("the picture of") and (b[0] + b[2]) / 2 > p["size"][0] / 2 for p in pauses for n, b in p["items"]):
+    print("no pause of the %s video found a member of the cast standing on the right" % video); sys.exit(1)
+hits = []
+for p in pauses:
+    if not p["paused"] or p["opacity"] < 0.9:
+        print("the badge does not show at the pause at %d ms of the %s video" % (p["t"], video)); sys.exit(1)
+    a = p["badge"]
+    for n, b in p["items"]:
+        if a[0] < b[2] - 0.5 and b[0] < a[2] - 0.5 and a[1] < b[3] - 0.5 and b[1] < a[3] - 0.5:
+            hits.append("%s at %d ms" % (n, p["t"]))
+if hits:
+    print("in the %s video the paused badge covers %s" % (video, ", ".join(hits[:4]))); sys.exit(1)
+' || return 1
+  done
+}
+
+the_paused_badge_sits_at_the_right_end_of_the_bar() {
+  build_probe || return 1
+  badge_pauses badge-probe "$WORK/probe.html" || return 1
+  judge badge-probe '
+for p in got["pauses"]:
+    a, bar = p["badge"], p["bar"]
+    w, h = a[2] - a[0], a[3] - a[1]
+    if abs(w - 20) > 0.5 or abs(h - 20) > 0.5:
+        print("the paused badge is %.1f x %.1f frame pixels, want 20 x 20" % (w, h)); sys.exit(1)
+    if a[0] < bar[2]:
+        print("the paused badge starts at x %.1f, left of the end of the bar at %.1f" % (a[0], bar[2])); sys.exit(1)
+    mid = (bar[1] + bar[3]) / 2
+    if not a[1] <= mid <= a[3]:
+        print("the paused badge spans y %.1f to %.1f, off the row of the bar at %.1f" % (a[1], a[3], mid)); sys.exit(1)
+    if a[2] > p["size"][0] or a[3] > p["size"][1]:
+        print("the paused badge runs out of the frame to %.1f, %.1f" % (a[2], a[3])); sys.exit(1)
+'
+}
+
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
@@ -1935,6 +2028,8 @@ check "a Japanese bubble breaks its lines between phrases" a_japanese_bubble_bre
 check "a Japanese page breaks all its text between phrases" a_japanese_page_breaks_all_its_text_between_phrases
 check "a phrase longer than the bubble still wraps inside it" a_phrase_longer_than_the_bubble_still_wraps_inside_it
 check "an English bubble keeps its words whole" an_english_bubble_keeps_its_words_whole
+check "the paused badge covers no one" the_paused_badge_covers_no_one
+check "the paused badge sits at the right end of the bar" the_paused_badge_sits_at_the_right_end_of_the_bar
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
 check "both examples build as scripts with the default theme" both_examples_build_as_scripts_with_the_default_theme
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video
