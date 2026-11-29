@@ -1570,22 +1570,62 @@ if "✕" not in s["cross"]:
 '
 }
 
+# clock_probe <page> <name>: opens the page on the virtual clock of record.py, which also moves its CSS
+# transitions, and runs the Python body read from standard input. The body can call ev(js), advance(ms),
+# and until(js, limit_ms), which advances one frame at a time until js is true, and fills `out`, which is
+# saved with the errors of the page to $WORK/<name>.json. The probe of probe_js cannot read a transition
+# halfway, since its browser skips the time between its waits.
+clock_probe() {
+  local page="$1" name="$2"
+  cat > "$WORK/$name.clock.py"
+  python3 - "$SKILL_DIR/scripts" "$page" "$WORK/$name.clock.py" "$WORK/$name.json" "$WORK/$name.clock" > "$WORK/$name.clock.err" 2>&1 <<'PY' \
+    || { why="the clock probe failed: $(tail -1 "$WORK/$name.clock.err")"; return 1; }
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import browser, record
+page, work = open(sys.argv[2], encoding="utf-8").read(), sys.argv[5]
+os.makedirs(os.path.join(work, "profile"), exist_ok=True)
+copy = os.path.join(work, "page.html")
+i = page.find("<head>")
+open(copy, "w", encoding="utf-8").write(page[:i + 6] + record.CLOCK + record.FRAME_CSS + page[i + 6:])
+exe = browser.find()
+if not exe:
+    print("no browser"); sys.exit(1)
+b, out = record.Browser(exe, os.path.join(work, "profile")), {}
+FRAME = 1000 / record.FPS
+try:
+    b.open("file://" + copy)
+    ev = b.evaluate
+    for _ in range(5):
+        ev("__advance(0)")
+    def advance(ms):
+        while ms > 0:
+            ev("__advance(%r)" % min(ms, FRAME)); ms -= FRAME
+    def until(js, limit):
+        while not ev(js):
+            if ev("performance.now()") > limit:
+                return False
+            ev("__advance(%r)" % FRAME)
+        return True
+    exec(open(sys.argv[3]).read())
+    out["errors"] = ev("window.__errors") or []
+finally:
+    b.close()
+json.dump(out, open(sys.argv[4], "w"))
+PY
+}
+
 a_new_speakers_bubble_appears_without_sliding_across_the_frame() {
   build_probe || return 1
-  js bubble <<'JS'
-const bubble = video.querySelector('.bubble'), b = video.querySelector('.actor[data-actor="b"]');
-let seen = null;
-const watch = new MutationObserver(() => { if (seen === null && bubble.textContent.includes('Three of them.')) seen = MX.now(); });
-watch.observe(bubble, { childList: true, subtree: true, characterData: true });
-MX.seek(0, true);
-while (seen === null && MX.now() < MX.SCENE_T[1]) await wait(5);
-await wait(40);
-MX.pause();
-const bb = box(bubble), ab = box(b);
-out.dx = (bb[0] + bb[2] / 2) - (ab[0] + ab[2] / 2);
-out.seen = seen;
-JS
-  probe_js "$WORK/probe.html" bubble 1000 || return 1
+  clock_probe "$WORK/probe.html" bubble <<'PY' || return 1
+seen = until("document.querySelector('.mx .bubble').textContent.includes('Three of them.')", 20000)
+out["seen"] = ev("performance.now()") if seen else None
+advance(40)
+out["dx"] = ev("""(() => {
+  const mid = e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; };
+  return mid(document.querySelector('.mx .bubble')) - mid(document.querySelector('.mx .actor[data-actor="b"] img'));
+})()""")
+PY
   judge bubble '
 if got["seen"] is None:
     print("the second line never showed"); sys.exit(1)
@@ -1596,20 +1636,13 @@ if abs(got["dx"]) > 120:
 
 a_thing_that_leaves_fades_out_before_the_next_one_fades_in() {
   build_probe || return 1
-  js fades <<'JS'
-const rail = video.querySelector('.obj[data-object="rail"]'), folder = video.querySelector('.obj[data-object="folder"]');
-let at = null;
-const watch = new MutationObserver(() => { if (at === null && !folder.hasAttribute('data-off')) at = MX.now(); });
-watch.observe(folder, { attributes: true });
-MX.seek(MX.SCENE_T[2] - 300, true);
-while (at === null && MX.now() < MX.SCENE_T[2] + 500) await wait(5);
-await wait(90);
-MX.pause();
-out.at = at;
-out.rail = +getComputedStyle(rail).opacity;
-out.folder = +getComputedStyle(folder).opacity;
-JS
-  probe_js "$WORK/probe.html" fades 1000 || return 1
+  clock_probe "$WORK/probe.html" fades <<'PY' || return 1
+arrived = until("!document.querySelector('.mx .obj[data-object=\"folder\"]').hasAttribute('data-off')", 30000)
+out["at"] = ev("performance.now()") if arrived else None
+advance(90)
+out["rail"] = ev("+getComputedStyle(document.querySelector('.mx .obj[data-object=\"rail\"]')).opacity")
+out["folder"] = ev("+getComputedStyle(document.querySelector('.mx .obj[data-object=\"folder\"]')).opacity")
+PY
   judge fades '
 if got["at"] is None:
     print("the folder never arrived"); sys.exit(1)
