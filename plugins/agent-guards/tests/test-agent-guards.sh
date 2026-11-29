@@ -1680,6 +1680,51 @@ delete_credential_places_refused() {
   return "$failed"
 }
 
+# The places added to the built-in list, refused with no protected-paths file in the throwaway HOME.
+delete_password_stores_and_login_items_refused() {
+  refuses_each delete 'rm -rf ~/.password-store' 'rm -f ~/.password-store/mail.gpg' 'mv ~/.password-store /tmp/ps' \
+    'rm -rf ~/.local/share/keyrings' 'rm -f ~/.local/share/keyrings/login.keyring' 'rm -rf ~/.local/share' \
+    'rm -rf ~/Library/Application\ Support/Bitwarden' 'rm -f ~/Library/Application\ Support/Bitwarden/data.json' \
+    'rm -rf ~/Library/Application\ Support/Bitwarden\ CLI' \
+    'rm -f ~/Library/Application\ Support/Bitwarden\ CLI/data.json' \
+    'rm -rf ~/.config/Bitwarden\ CLI' 'rm -f ~/.config/Bitwarden\ CLI/data.json' \
+    'rm -rf ~/Library/Application\ Support/com.apple.TCC' \
+    'rm -f ~/Library/Application\ Support/com.apple.TCC/TCC.db' \
+    'rm -rf ~/Library/LaunchAgents' 'rm -f ~/Library/LaunchAgents/com.example.agent.plist'
+}
+
+delete_systemd_folder_refused() {
+  refuses_each delete 'rm -rf ~/.config/systemd' 'rm -f ~/.config/systemd/user.conf' \
+    'rm -f ~/.config/systemd/user/x.service'
+}
+
+delete_logout_files_refused() {
+  refuses_each delete 'rm -f ~/.zlogout' 'rm -f ~/.bash_logout'
+}
+
+# The four places the decisions left out of the defaults stay deletable unless a user lists them.
+delete_left_out_places_pass() {
+  passes_each delete 'rm -f ~/.inputrc' 'rm -rf ~/Library/LaunchDaemons' 'rm -f ~/.crontab' 'rm -rf ~/.bitwarden'
+}
+
+# A place beside a built-in one, including a name that only starts with it, stays deletable.
+delete_neighbours_of_built_in_places_pass() {
+  passes_each delete 'rm -rf ~/Library/Application\ Support/SomeApp' 'rm -rf ~/.config/other' \
+    'rm -rf ~/.local/share/other' 'rm -rf ~/.config/systemd.bak' 'rm -rf ~/Library/LaunchAgents.old' \
+    'rm -f ~/.zlogout.bak'
+}
+
+docs_name_added_delete_places() {
+  local f w
+  local -a names=('.password-store' '.local/share/keyrings' 'Application Support/Bitwarden' 'Bitwarden CLI'
+    'com.apple.TCC' 'Library/LaunchAgents' '.config/systemd' '.zlogout' '.bash_logout')
+  for f in docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in "${names[@]}"; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+}
+
 delete_system_places_refused() {
   refuses_each delete 'rm -rf /usr/local' 'rm -f /etc/hosts' 'rm -rf /Library/Fonts' 'rm -f /opt/homebrew/bin/tool' \
     'rm -rf /private/etc/ssh' 'rm -rf ~root' || return 1
@@ -1831,6 +1876,12 @@ check "delete reads brace expansion, dollar-quoted strings, and IFS" delete_hidd
 check "delete resolves parent steps and the current folder written as a substitution" delete_parent_and_current_folder_read
 check "delete reads the targets echo and printf pipe into xargs" delete_xargs_input_read
 check "delete refuses credential places and startup files" delete_credential_places_refused
+check "delete refuses password stores, login items, and the privacy record" delete_password_stores_and_login_items_refused
+check "delete refuses the systemd folder" delete_systemd_folder_refused
+check "delete refuses the logout files" delete_logout_files_refused
+check "delete lets the places left out of the defaults through" delete_left_out_places_pass
+check "delete lets neighbours of the built-in places through" delete_neighbours_of_built_in_places_pass
+check "docs name the added delete places" docs_name_added_delete_places
 check "delete refuses places inside system folders" delete_system_places_refused
 check "delete refuses other users' homes and git folders" delete_other_homes_and_git_refused
 check "the docs and the changelog name the hidden deletes and the protected places" docs_name_hidden_deletes_and_places
