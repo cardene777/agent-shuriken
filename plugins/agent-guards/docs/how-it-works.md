@@ -8,7 +8,8 @@ It never prints an approval, so a call it does not refuse still goes through the
 All six hooks share one Python file, `hooks/lib/agent_guards.py`, and each `hooks/<name>.sh` starts it with the hook's name.
 Four hooks run more than one check in the same process, so a check starts no process of its own.
 Each check turns off with its own variable, and a hook whose checks are all off exits at once.
-The default branch checks are the exception: they wait until `AGENT_GUARDS_DEFAULT_BRANCH=on` is set.
+The default branch checks are the exception: they wait until `AGENT_GUARDS_DEFAULT_BRANCH=on` is set or the conventions file has a `default-branch` line.
+`AGENT_GUARDS_DEFAULT_BRANCH=off` turns them off even with the line.
 The convention checks refuse nothing until you write your choices in the conventions file.
 
 | Hook | Check | Runs before | Turned off with |
@@ -17,14 +18,14 @@ The convention checks refuse nothing until you write your choices in the convent
 | `secret-write.sh` | Secret write | A shell command, the Write, Edit, MultiEdit, and NotebookEdit tools, and Codex's `apply_patch` | `AGENT_GUARDS_SECRET_WRITE=off` |
 | `secret-write.sh` | Hard links | The same calls as secret write | `AGENT_GUARDS_HARD_LINKS=off` |
 | `secret-write.sh` | Startup keys | The same calls as secret write | `AGENT_GUARDS_STARTUP_KEYS=off` |
-| `secret-write.sh` | Default branch edits | The Write, Edit, MultiEdit, and NotebookEdit tools, and Codex's `apply_patch` | Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` |
+| `secret-write.sh` | Default branch edits | The Write, Edit, MultiEdit, and NotebookEdit tools, and Codex's `apply_patch` | `AGENT_GUARDS_DEFAULT_BRANCH=off`, even with the line. Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` or the `default-branch` line |
 | `secret-write.sh` | CI files | The same calls as secret write, with `no-ci` in the conventions file | `AGENT_GUARDS_CI=off` |
 | `onepassword.sh` | 1Password | A shell command | `AGENT_GUARDS_ONEPASSWORD=off` |
 | `outbound.sh` | Outbound | A shell command | `AGENT_GUARDS_OUTBOUND=off` |
 | `outbound.sh` | Chain | A shell command | `AGENT_GUARDS_CHAIN=off` |
 | `outbound.sh` | Other repositories | A shell command | `AGENT_GUARDS_OTHER_REPOS=off` |
 | `git.sh` | Git | A shell command | `AGENT_GUARDS_GIT=off` |
-| `git.sh` | Default branch commands | A shell command | Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` |
+| `git.sh` | Default branch commands | A shell command | `AGENT_GUARDS_DEFAULT_BRANCH=off`, even with the line. Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` or the `default-branch` line |
 | `git.sh` | Package manager | A shell command, with `package-manager` in the conventions file | `AGENT_GUARDS_PACKAGE_MANAGER=off` |
 | `git.sh` | Commit subject | A shell command, with `commit-prefixes` in the conventions file | `AGENT_GUARDS_COMMIT_SUBJECT=off` |
 | `git.sh` | Git hook managers | A shell command, with `no-ci` in the conventions file | `AGENT_GUARDS_CI=off` |
@@ -224,8 +225,9 @@ The git check reads `cd <folder>` and `git -C <folder>` to find the repository a
 
 ## Default branch
 
-With `AGENT_GUARDS_DEFAULT_BRANCH=on`, the git hook and the secret write hook refuse changes made on the checked-out default branch of a repository, so work starts on its own branch and reaches the default branch through a pull request.
-Without the variable, these checks do nothing, so an update of agent-guards does not start refusing work you do on the default branch today.
+With `AGENT_GUARDS_DEFAULT_BRANCH=on`, or a `default-branch` line in the conventions file, the git hook and the secret write hook refuse changes made on the checked-out default branch of a repository, so work starts on its own branch and reaches the default branch through a pull request.
+Without the variable and the line, these checks do nothing, so an update of agent-guards does not start refusing work you do on the default branch today.
+`AGENT_GUARDS_DEFAULT_BRANCH=off` turns them off even with the line, and the line holds in every repository, as the variable does, not only in your own.
 
 | Refused | Passes |
 |---|---|
@@ -241,7 +243,7 @@ A refusal says to make a branch first, such as `git switch -c feat/<topic>`, and
 
 ## Conventions
 
-The file `conventions` in the agent-guards config folder holds the conventions you chose, one per line, and each line turns on one check.
+The file `conventions` in the agent-guards config folder holds the conventions you chose, one per line, and each line turns on its checks.
 A line that starts with `#`, an unknown line, a missing line, and a missing file choose nothing, so the checks refuse nothing until you write them.
 
 | Line | Check | Refused | Passes |
@@ -249,12 +251,14 @@ A line that starts with `#`, an unknown line, a missing line, and a missing file
 | `package-manager <name>`, where `<name>` is `npm`, `pnpm`, `yarn`, or `bun` | Package manager | The commands of the other three that change the dependencies: install, ci, add, update, and remove, with their short forms such as `npm i` and `npm un`, and a bare `yarn`, also behind `sudo`, `env`, and `bash -c`. An install that names packages is read as an add. The reason names the command of the chosen one, such as `pnpm add left-pad` for `npm install left-pad` | Running scripts (`npm run`, `npm test`, `yarn run`, `bun run`), package runners (`npx`, `npm exec`, `pnpm dlx`, `bunx`), `--version` and `--help`, and every command of the chosen package manager |
 | `commit-prefixes <prefix> ...` | Commit subject | A `git commit` whose message, given with `-m`, `--message`, `-F`, or `--file`, has a first line that starts with none of the prefixes. Only the first `-m` is read as the subject | A subject with a prefix, `--amend`, `--fixup`, and `--squash` that write no new message, a commit that opens an editor, a message read from standard input with `-F -`, and a message from a variable, which the outbound check already refuses as unreadable |
 | `no-ci` | CI files | Writes by the file tools, a Codex patch, or a shell write to `.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`, `.travis.yml`, `.drone.yml`, `.buildkite/`, `.husky/`, `lefthook.yml` and its other names, and `.pre-commit-config.yaml`, new or existing, since a new job in an existing workflow adds CI too | Deleting those files, with a patch or `rm`, and writing other files |
+| `default-branch` | Default branch | The edits and the commands the default branch section above refuses, as with `AGENT_GUARDS_DEFAULT_BRANCH=on` | What that section lets through. `AGENT_GUARDS_DEFAULT_BRANCH=off` turns the checks off even with the line |
 | `no-ci` | Git hook managers | `husky init`, `husky install`, `husky add`, `lefthook install`, `lefthook add`, and `pre-commit install`, also through `npx`, `pnpm exec`, `pnpm dlx`, and the other package runners | The other commands of these tools |
 
 The conventions hold in your own repositories.
 A repository is yours when its GitHub remotes, read with `git config`, name only owners in your `own-owners` list, or when it has no GitHub remote; a folder outside any repository counts as yours too.
 In a clone of another owner's project, including a fork whose upstream belongs to another owner, the project's own package manager, commit style, and CI pass.
 Without an `own-owners` list, the conventions hold everywhere.
+The `default-branch` line is the exception: like the variable, it holds in every repository except those in `default-branch-repos`.
 
 ## Delete
 
@@ -308,7 +312,7 @@ The refusal ends with the command after a leading `!`.
 A hook that cannot read the event, or fails while judging, refuses the call and says so, rather than letting it through unseen.
 Without Python 3, each hook refuses every call and says to install Python 3 or turn its checks off.
 Each check turns off with its own variable set to `off`, as the table at the top lists, and a hook whose checks are all off exits at once.
-The default branch checks run only while `AGENT_GUARDS_DEFAULT_BRANCH=on` is set, and the convention checks only for the lines of the conventions file.
+The default branch checks run only while `AGENT_GUARDS_DEFAULT_BRANCH=on` is set or the conventions file has the `default-branch` line, and the convention checks only for the lines of the conventions file.
 
 ## Limits
 

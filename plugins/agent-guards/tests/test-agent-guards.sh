@@ -1548,6 +1548,71 @@ changelog_names_conventions() {
   done
 }
 
+# ---------------------------------------------------------------------------------------------
+# The default-branch line: a line of the conventions file that turns on the default branch checks, as
+# AGENT_GUARDS_DEFAULT_BRANCH=on does.
+
+DEFAULT_BRANCH_COMMANDS=('git add a.txt' 'git commit -m x' 'git push origin main' 'git merge feat/x' 'git rebase feat/x')
+
+default_branch_line_turns_on() {
+  conventions '# work on a branch' 'default-branch'
+  local c result=0
+  refuses secret-write "$(event_file Write "$DBW/repo/a.txt")" 'Write on main with the default-branch line' || result=1
+  for c in "${DEFAULT_BRANCH_COMMANDS[@]}"; do
+    [ "$result" -eq 0 ] && { refuses git "$(event_bash "$c" "$DBW/repo")" "$c on main with the default-branch line" || result=1; }
+  done
+  [ "$result" -eq 0 ] && { passes git "$(event_bash 'git commit -m x' "$DBW/feat")" 'git commit on feat/x with the default-branch line' || result=1; }
+  no_conventions
+  return "$result"
+}
+
+# A python3 that only notes which hook started it, to tell a hook that exits at once from one that
+# starts Python and then finds every check off.
+SPY="$WORK/spy"
+mkdir -p "$SPY"
+cat > "$SPY/python3" <<SPYPY
+#!/usr/bin/env bash
+printf '%s\n' "\${3:-}" >> "$WORK/python-started"
+SPYPY
+chmod +x "$SPY/python3"
+
+DEFAULT_BRANCH_OFF_VARS=(AGENT_GUARDS_GIT AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_CI \
+  AGENT_GUARDS_SECRET_WRITE AGENT_GUARDS_HARD_LINKS AGENT_GUARDS_STARTUP_KEYS)
+
+default_branch_off_wins() {
+  conventions 'default-branch' 'package-manager pnpm' 'no-ci'
+  local c v started result=0
+  export AGENT_GUARDS_DEFAULT_BRANCH=off
+  passes secret-write "$(event_file Write "$DBW/repo/a.txt")" 'Write on main with the line and AGENT_GUARDS_DEFAULT_BRANCH=off' || result=1
+  for c in "${DEFAULT_BRANCH_COMMANDS[@]}"; do
+    [ "$result" -eq 0 ] && { passes git "$(event_bash "$c" "$DBW/repo")" "$c on main with the line and AGENT_GUARDS_DEFAULT_BRANCH=off" || result=1; }
+  done
+  # The other checks still run with the default branch checks off.
+  [ "$result" -eq 0 ] && { refuses git "$(event_bash 'npm install' "$DBW/feat")" 'npm install with pnpm chosen and the default branch checks off' || result=1; }
+  # Every check of the git and secret write hooks off: both exit before starting Python, conventions file or not.
+  for v in "${DEFAULT_BRANCH_OFF_VARS[@]}"; do export "$v=off"; done
+  rm -f "$WORK/python-started"
+  PATH="$SPY:$PATH" run_hook git "$(event_bash 'git commit -m x' "$DBW/repo")" >/dev/null
+  PATH="$SPY:$PATH" run_hook secret-write "$(event_file Write "$DBW/repo/a.txt")" >/dev/null
+  started=""
+  [ -f "$WORK/python-started" ] && started="$(tr '\n' ' ' < "$WORK/python-started")"
+  [ "$result" -eq 0 ] && [ -n "$started" ] && { why="with every check off, these hooks still started Python: $started"; result=1; }
+  for v in "${DEFAULT_BRANCH_OFF_VARS[@]}"; do unset "$v"; done
+  unset AGENT_GUARDS_DEFAULT_BRANCH
+  rm -f "$WORK/python-started"
+  no_conventions
+  return "$result"
+}
+
+docs_name_default_branch_line() {
+  local f entries
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    grep -qF -- '`default-branch`' "$PLUGIN/$f" || { why="$f does not name the default-branch line"; return 1; }
+  done
+  entries="$(awk '/^## \[Unreleased\]/{f=1; next} /^## \[/{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  case "$entries" in *'`default-branch`'*) ;; *) why="the Unreleased section of the changelog does not name the default-branch line"; return 1 ;; esac
+}
+
 check "secret read refuses .env and key files in a shell command" secret_shell_refused
 check "secret read refuses .env and key files in the Read tool" secret_read_tool_refused
 check "secret read allows .env.example and ordinary files" secret_ordinary_allowed
@@ -1659,6 +1724,9 @@ check "without conventions nothing is refused for a convention" conventions_with
 check "each convention check turns off with its own variable" convention_variables
 check "the docs name the convention checks" docs_name_conventions
 check "the changelog names the convention checks" changelog_names_conventions
+check "the default-branch line turns the default branch checks on" default_branch_line_turns_on
+check "the off variable wins over the default-branch line" default_branch_off_wins
+check "the docs and the changelog name the default-branch line" docs_name_default_branch_line
 
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
 printf 'checks: %d\n' "$((PASS + FAIL))"

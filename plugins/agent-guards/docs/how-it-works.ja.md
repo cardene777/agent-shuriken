@@ -8,7 +8,8 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 6つのフックは1つのPythonのファイル`hooks/lib/agent_guards.py`を使い、各`hooks/<name>.sh`がフックの名前を渡して起動します。
 4つのフックは同じプロセスの中で2つ以上の検査を回すので、検査ごとにプロセスを起動しません。
 各検査は自分の変数で外れ、検査が全て外れたフックはすぐに終わります。
-既定のブランチの検査だけは逆で、`AGENT_GUARDS_DEFAULT_BRANCH=on`を設定するまで動きません。
+既定のブランチの検査だけは逆で、`AGENT_GUARDS_DEFAULT_BRANCH=on`を設定するか、`conventions`のファイルに`default-branch`の行を書くまで動きません。
+`AGENT_GUARDS_DEFAULT_BRANCH=off`は、行が在っても既定のブランチの検査を外します。
 自分の決まりの検査は、`conventions`のファイルに選んだ物を書くまで何も断りません。
 
 | フック | 検査 | 動く時 | 外す変数 |
@@ -17,14 +18,14 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 | `secret-write.sh` | 秘密の書き込み | シェルの命令、Write、Edit、MultiEdit、NotebookEditのtool、Codexの`apply_patch`の前 | `AGENT_GUARDS_SECRET_WRITE=off` |
 | `secret-write.sh` | ハードリンク | 秘密の書き込みと同じ呼び出しの前 | `AGENT_GUARDS_HARD_LINKS=off` |
 | `secret-write.sh` | 起動ファイルの鍵 | 秘密の書き込みと同じ呼び出しの前 | `AGENT_GUARDS_STARTUP_KEYS=off` |
-| `secret-write.sh` | 既定のブランチでの編集 | Write、Edit、MultiEdit、NotebookEditのtool、Codexの`apply_patch`の前 | `AGENT_GUARDS_DEFAULT_BRANCH=on`にするまで動かない |
+| `secret-write.sh` | 既定のブランチでの編集 | Write、Edit、MultiEdit、NotebookEditのtool、Codexの`apply_patch`の前 | `AGENT_GUARDS_DEFAULT_BRANCH=off`で、行が在っても外れる。`AGENT_GUARDS_DEFAULT_BRANCH=on`か`default-branch`の行が在るまで動かない |
 | `secret-write.sh` | CIのファイル | `conventions`のファイルに`no-ci`が在る時の、秘密の書き込みと同じ呼び出しの前 | `AGENT_GUARDS_CI=off` |
 | `onepassword.sh` | 1Password | シェルの命令の前 | `AGENT_GUARDS_ONEPASSWORD=off` |
 | `outbound.sh` | 外へ送る文 | シェルの命令の前 | `AGENT_GUARDS_OUTBOUND=off` |
 | `outbound.sh` | チェーン | シェルの命令の前 | `AGENT_GUARDS_CHAIN=off` |
 | `outbound.sh` | 他人のリポジトリ | シェルの命令の前 | `AGENT_GUARDS_OTHER_REPOS=off` |
 | `git.sh` | git | シェルの命令の前 | `AGENT_GUARDS_GIT=off` |
-| `git.sh` | 既定のブランチでのgitの命令 | シェルの命令の前 | `AGENT_GUARDS_DEFAULT_BRANCH=on`にするまで動かない |
+| `git.sh` | 既定のブランチでのgitの命令 | シェルの命令の前 | `AGENT_GUARDS_DEFAULT_BRANCH=off`で、行が在っても外れる。`AGENT_GUARDS_DEFAULT_BRANCH=on`か`default-branch`の行が在るまで動かない |
 | `git.sh` | パッケージマネージャー | `conventions`のファイルに`package-manager`が在る時の、シェルの命令の前 | `AGENT_GUARDS_PACKAGE_MANAGER=off` |
 | `git.sh` | コミットの題 | `conventions`のファイルに`commit-prefixes`が在る時の、シェルの命令の前 | `AGENT_GUARDS_COMMIT_SUBJECT=off` |
 | `git.sh` | gitのフックの道具 | `conventions`のファイルに`no-ci`が在る時の、シェルの命令の前 | `AGENT_GUARDS_CI=off` |
@@ -237,9 +238,10 @@ gitの検査は、エージェントが命令を打つフォルダから`cd <fol
 
 ## 既定のブランチ
 
-`AGENT_GUARDS_DEFAULT_BRANCH=on`を設定すると、gitのフックと秘密の書き込みのフックが、リポジトリの既定のブランチを取り出した状態での変更を断ります。
+`AGENT_GUARDS_DEFAULT_BRANCH=on`を設定するか、`conventions`のファイルに`default-branch`の行を書くと、gitのフックと秘密の書き込みのフックが、リポジトリの既定のブランチを取り出した状態での変更を断ります。
 作業は専用のブランチで始まり、プルリクエストを通って既定のブランチに入ります。
-変数が無い時、この検査は何もしないので、agent-guardsを更新しても、今既定のブランチでしている作業が急に断られることはありません。
+変数も行も無い時、この検査は何もしないので、agent-guardsを更新しても、今既定のブランチでしている作業が急に断られることはありません。
+`AGENT_GUARDS_DEFAULT_BRANCH=off`は、行が在ってもこの検査を外します。行は変数と同じく、自分のリポジトリに限らず全てのリポジトリで効きます。
 
 | 断る物 | 通す物 |
 |---|---|
@@ -255,7 +257,7 @@ gitの検査は、エージェントが命令を打つフォルダから`cd <fol
 
 ## 自分の決まり
 
-agent-guardsの設定のフォルダの`conventions`のファイルには、自分で決めた決まりを1行に1つずつ書き、各行が1つの検査を動かします。
+agent-guardsの設定のフォルダの`conventions`のファイルには、自分で決めた決まりを1行に1つずつ書き、各行がその検査を動かします。
 `#`で始まる行、知らない行、書いていない行、ファイルが無い時は何も選ばないので、書くまで検査は何も断りません。
 
 | 行 | 検査 | 断る物 | 通す物 |
@@ -263,12 +265,14 @@ agent-guardsの設定のフォルダの`conventions`のファイルには、自�
 | `package-manager <name>`。`<name>`は`npm`、`pnpm`、`yarn`、`bun`のどれか | パッケージマネージャー | ほかの3つで依存を変える命令。install、ci、add、update、removeと、`npm i`や`npm un`のような短い形と、引数の無い`yarn`で、`sudo`、`env`、`bash -c`の後ろも見ます。パッケージを名指すinstallはaddとして読みます。理由に、`npm install left-pad`に対する`pnpm add left-pad`のように、選んだ物で打つ命令を書きます | スクリプトの実行 (`npm run`、`npm test`、`yarn run`、`bun run`)、パッケージを走らせる命令 (`npx`、`npm exec`、`pnpm dlx`、`bunx`)、`--version`と`--help`、選んだパッケージマネージャーの全ての命令 |
 | `commit-prefixes <prefix> ...` | コミットの題 | `-m`、`--message`、`-F`、`--file`で渡したメッセージの1行目が、どの接頭辞でも始まらない`git commit`。題として読むのは最初の`-m`だけです | 接頭辞で始まる題、新しいメッセージを書かない`--amend`と`--fixup`と`--squash`、エディタを開くコミット、`-F -`で標準入力から読むメッセージ、変数から来るメッセージ。変数から来るメッセージは、外へ送る文の検査が読めない物として断ります |
 | `no-ci` | CIのファイル | file tool、Codexのパッチ、シェルの書き込みで、`.github/workflows/`、`.gitlab-ci.yml`、`.circleci/`、`Jenkinsfile`、`azure-pipelines.yml`、`bitbucket-pipelines.yml`、`.travis.yml`、`.drone.yml`、`.buildkite/`、`.husky/`、`lefthook.yml`とその別の名前、`.pre-commit-config.yaml`に書くこと。今在るワークフローに仕事を足すのもCIを足すことなので、新しいファイルも今在るファイルも断ります | パッチか`rm`でのそれらのファイルの削除と、ほかのファイルへの書き込み |
+| `default-branch` | 既定のブランチ | 上の既定のブランチの節が断る編集と命令。`AGENT_GUARDS_DEFAULT_BRANCH=on`と同じです | その節が通す物。`AGENT_GUARDS_DEFAULT_BRANCH=off`は、行が在っても検査を外します |
 | `no-ci` | gitのフックの道具 | `husky init`、`husky install`、`husky add`、`lefthook install`、`lefthook add`、`pre-commit install`。`npx`、`pnpm exec`、`pnpm dlx`などのパッケージを走らせる命令の後ろも見ます | これらの道具のほかの命令 |
 
 決まりが効くのは自分のリポジトリです。
 `git config`で読んだGitHubのリモートが`own-owners`の一覧の持ち主だけを指すリポジトリと、GitHubのリモートが無いリポジトリを自分の物とし、どのリポジトリにも無いフォルダも自分の物として扱います。
 upstreamがほかの持ち主のforkを含め、ほかの持ち主のプロジェクトのクローンでは、そのプロジェクトのパッケージマネージャー、コミットの書き方、CIを通します。
 `own-owners`の一覧が無い時は、どこでも決まりが効きます。
+`default-branch`の行だけは例外で、変数と同じく、`default-branch-repos`の一覧のリポジトリを除く全てのリポジトリで効きます。
 
 ## 削除
 
@@ -322,7 +326,7 @@ bashは`kill`の`-s`と`-n`を全て読むので、最後の物が信号を決�
 出来事を読めないか判断の途中で失敗したフックは、黙って通さずに、呼び出しを断ってそう伝えます。
 Python 3が無いと、各フックは毎回断り、Python 3を入れるか検査を外すように言います。
 各検査は、冒頭の表のとおり、自分の変数を`off`にすると外れ、検査が全て外れたフックはすぐに終わります。
-既定のブランチの検査は、`AGENT_GUARDS_DEFAULT_BRANCH=on`を設定している間だけ動き、自分の決まりの検査は、`conventions`のファイルに書いた行の分だけ動きます。
+既定のブランチの検査は、`AGENT_GUARDS_DEFAULT_BRANCH=on`を設定しているか`default-branch`の行が在る間だけ動き、自分の決まりの検査は、`conventions`のファイルに書いた行の分だけ動きます。
 
 ## 限界
 

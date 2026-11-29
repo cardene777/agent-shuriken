@@ -1919,8 +1919,9 @@ GIT_HOOK_TOOLS = {"husky": {"install", "init", "add", "set"}, "lefthook": {"inst
 
 
 def conventions():
-    """The choices in the conventions file: `package-manager <name>`, `commit-prefixes <prefix> ...`, and
-    `no-ci`, one per line. A missing file, a `#` line, and an unknown line choose nothing."""
+    """The choices in the conventions file: `package-manager <name>`, `commit-prefixes <prefix> ...`,
+    `no-ci`, and `default-branch`, one per line. A missing file, a `#` line, and an unknown line choose
+    nothing."""
     try:
         with open(config_file("conventions"), encoding="utf-8") as f:
             lines = f.read().splitlines()
@@ -1937,6 +1938,8 @@ def conventions():
             chosen["commit-prefixes"] = words[1:]
         elif words[0] == "no-ci":
             chosen["no-ci"] = True
+        elif words[0] == "default-branch":
+            chosen["default-branch"] = True
     return chosen
 
 
@@ -2479,13 +2482,16 @@ CHECKS["git"] += [("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_commands),
                   ("AGENT_GUARDS_COMMIT_SUBJECT", commit_subject_check), ("AGENT_GUARDS_CI", ci_install_check)]
 CHECKS["delete"] += [("AGENT_GUARDS_SYSTEM", system_commands), ("AGENT_GUARDS_PROCESSES", process_kills)]
 
-# Checks that wait until their variable is `on`, instead of running until it is `off`.
-OPT_IN = {"AGENT_GUARDS_DEFAULT_BRANCH"}
+# Checks that wait until their variable is `on` or the line named here is in the conventions file,
+# instead of running until their variable is `off`. `off` wins over the line.
+OPT_IN = {"AGENT_GUARDS_DEFAULT_BRANCH": "default-branch"}
 
 
 def enabled(var):
     value = os.environ.get(var, "").lower()
-    return value == "on" if var in OPT_IN else value != "off"
+    if var not in OPT_IN:
+        return value != "off"
+    return value == "on" or (value != "off" and bool(conventions().get(OPT_IN[var])))
 
 
 def judged(hook, event):
@@ -2526,9 +2532,8 @@ def main():
             record(hook, r.kind)
             return 0
         except Exception as e:  # A bug must not let the call through unseen.
-            turn_off = f"unset {var}" if var in OPT_IN else f"set {var}=off"
             deny(hook, f"it failed while judging the call ({type(e).__name__}). Turn this check off "
-                 f"({turn_off}) if it keeps failing, and report it.")
+                 f"(set {var}=off) if it keeps failing, and report it.")
             record(hook, "internal error")
             return 0
     return 0
