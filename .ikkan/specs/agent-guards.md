@@ -137,3 +137,8 @@
 | `AGENT_GUARDS_DEFAULT_BRANCH=off` turns the default branch checks off even with the line, and the git and secret write hooks exit at once when every check of theirs is off | check `"the off variable wins over the default-branch line"` | #635 |
 | Without the line, `AGENT_GUARDS_DEFAULT_BRANCH=on` alone still turns the checks on, and without both nothing on the default branch is refused | check `"default branch checks wait until turned on"` | #635 |
 | README.md, README.ja.md, docs/how-it-works.md, docs/how-it-works.ja.md, and the Unreleased section of the changelog name the `default-branch` line | check `"the docs and the changelog name the default-branch line"` | #635 |
+| The delete hook refuses `x=~; rm -rf $x`, `X=$HOME rm -rf "$X"`, and `d=/; rm -rf "$d"`, and lets `x=build; rm -rf $x` through | check `"delete reads variables set in the same command"` | #646 |
+| The delete hook refuses `echo 'rm -rf ~' \| bash`, `printf 'rm -rf /\n' \| sh`, and `bash <<< 'rm -rf ~'`, and lets `echo hello \| bash -c 'cat'` and `echo 'ls' \| bash` through | check `"delete reads the text fed to a shell"` | #646 |
+| README.md, README.ja.md, docs/how-it-works.md, docs/how-it-works.ja.md, and the Unreleased section of the changelog say that the delete hook reads variables set in the same command and the text fed to a shell | check `"the docs and the changelog name variables and text fed to a shell"` | #646 |
+| The delete hook still refuses a broad delete hidden in a compound body or a substitution | check `"delete refuses a broad delete hidden in a compound body or a substitution"` | #646 |
+| The delete hook still lets a delete of a named folder through | check `"delete allows a named folder"` | #646 |
