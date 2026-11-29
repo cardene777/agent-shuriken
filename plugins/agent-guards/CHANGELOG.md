@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-29
+
 - The delete check reads a variable that the same command sets earlier, or in front of the delete, as its value, so `x=~; rm -rf $x` and `d=/; rm -rf "$d"` are refused like `rm -rf ~` and `rm -rf /`, and `x=build; rm -rf $x` still passes. It judges the words as written too, so `HOME=/tmp/x rm -rf $HOME` is still refused.
 - Every check reads the text that `echo` or `printf` pipes into a shell with no `-c` and no script file, and the text after `<<<` of such a shell, as commands, so `echo 'rm -rf ~' | bash`, `printf 'rm -rf /\n' | sh`, and `bash <<< 'rm -rf ~'` are refused, and `echo 'ls' | bash` passes.
 
@@ -57,7 +59,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The git hook refuses force pushes, `git reset --hard`, `--no-verify`, `git clean -f`, and commands that throw away uncommitted changes, and the delete hook refuses deletes of the root, the home folder, the current folder, and system folders; both show the refused command with a leading `!`
 - `~/.config/agent-guards/secret-paths` and `protected-paths` add your own places, each hook turns off with its own `AGENT_GUARDS_*` variable, and `AGENT_GUARDS_RECORD=on` writes one line per refusal
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.7.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.7.1...HEAD
+[0.7.1]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.7.1
 [0.7.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.7.0
 [0.6.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.6.0
 [0.5.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.5.0
