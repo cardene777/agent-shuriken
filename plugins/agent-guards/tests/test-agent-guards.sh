@@ -1643,6 +1643,73 @@ docs_name_variables_and_shell_input() {
   done
 }
 
+# passes_each <hook> <command>...: the hook prints nothing for each command, one per argument.
+passes_each() {
+  local hook="$1" c
+  shift
+  for c in "$@"; do
+    passes "$hook" "$(event_bash "$c")" "$c" || return 1
+  done
+}
+
+delete_hidden_forms_read() {
+  refuses_each delete '{rm,-rf,~}' '{r,}m -rf ~' "eval \$'rm -rf ~'" 'rm${IFS}-rf${IFS}~' "bash -c 'rm\$IFS-rf\$IFS~'" || return 1
+  passes_each delete 'rm -rf {build,dist}'
+}
+
+delete_parent_and_current_folder_read() {
+  refuses_each delete 'rm -rf docs/../..' 'rm -rf ./..' 'rm -rf $(pwd)' 'rm -rf `pwd`' 'rm -rf "$PWD"' || return 1
+  passes_each delete 'rm -rf docs/../build' 'rm -rf "$PWD/build"'
+}
+
+delete_xargs_input_read() {
+  refuses_each delete 'echo ~ | xargs rm -rf' "printf '/\\n' | xargs rm -r" || return 1
+  passes_each delete 'echo build | xargs rm -rf'
+}
+
+delete_credential_places_refused() {
+  local failed=0
+  refuses_each delete 'rm -rf ~/.aws' 'rm -rf ~/Library/Keychains' 'rm -f ~/.zshrc' 'mv ~/.aws /tmp/aws' \
+    'rm -rf ~/Library' 'find ~/.aws -delete' || return 1
+  passes_each delete 'rm -rf ~/Library/Caches/pip' || return 1
+  # A place in secret-paths is kept from reads only, so clearing a file in it still passes.
+  mkdir -p "$HOME/.config/agent-guards"
+  printf '%s\n' '~/Downloads' > "$HOME/.config/agent-guards/secret-paths"
+  passes_each delete 'rm -f ~/Downloads/old.zip' || failed=1
+  rm -f "$HOME/.config/agent-guards/secret-paths"
+  return "$failed"
+}
+
+delete_system_places_refused() {
+  refuses_each delete 'rm -rf /usr/local' 'rm -f /etc/hosts' 'rm -rf /Library/Fonts' 'rm -f /opt/homebrew/bin/tool' \
+    'rm -rf /private/etc/ssh' 'rm -rf ~root' || return 1
+  passes_each delete 'rm -rf /tmp/build' 'rm -rf /private/tmp/build' 'rm -rf /var/tmp/build' \
+    'rm -rf /private/var/folders/ab/cd/T/build'
+}
+
+delete_other_homes_and_git_refused() {
+  # The folders are joined here, so this file names no home folder of a real account.
+  local users=/Users homes=/home
+  refuses_each delete "rm -rf $users/someoneelse" "rm -rf $homes/someoneelse/x" 'rm -rf .git' 'rm -rf sub/.git' \
+    'mv .git /tmp/g' || return 1
+  passes_each delete 'rm -f .git/index.lock' 'rm -rf ~/build' 'rm -f .git' "rm -rf $users/Shared/tmpfiles"
+}
+
+docs_name_hidden_deletes_and_places() {
+  local f entries w
+  local -a names=('{rm,-rf,~}' 'rm -rf ~/.aws' 'rm -rf /usr/local' 'rm -rf /Users/<name>' 'rm -rf .git')
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in "${names[@]}"; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+  # Every section is read, so the release that moves the entries out of Unreleased keeps this check passing.
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  for w in "${names[@]}"; do
+    case "$entries" in *"$w"*) ;; *) why="no section of the changelog names $w"; return 1 ;; esac
+  done
+}
+
 check "secret read refuses .env and key files in a shell command" secret_shell_refused
 check "secret read refuses .env and key files in the Read tool" secret_read_tool_refused
 check "secret read allows .env.example and ordinary files" secret_ordinary_allowed
@@ -1760,6 +1827,13 @@ check "the docs and the changelog name the default-branch line" docs_name_defaul
 check "delete reads variables set in the same command" delete_variables_judged
 check "delete reads the text fed to a shell" delete_shell_input_judged
 check "the docs and the changelog name variables and text fed to a shell" docs_name_variables_and_shell_input
+check "delete reads brace expansion, dollar-quoted strings, and IFS" delete_hidden_forms_read
+check "delete resolves parent steps and the current folder written as a substitution" delete_parent_and_current_folder_read
+check "delete reads the targets echo and printf pipe into xargs" delete_xargs_input_read
+check "delete refuses credential places and startup files" delete_credential_places_refused
+check "delete refuses places inside system folders" delete_system_places_refused
+check "delete refuses other users' homes and git folders" delete_other_homes_and_git_refused
+check "the docs and the changelog name the hidden deletes and the protected places" docs_name_hidden_deletes_and_places
 
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
 printf 'checks: %d\n' "$((PASS + FAIL))"
