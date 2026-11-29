@@ -1624,7 +1624,7 @@ delete_variables_judged() {
 # A shell with no -c and no script file reads its commands from the pipe or the here-string.
 delete_shell_input_judged() {
   local c
-  refuses_each delete "echo 'rm -rf ~' | bash" "printf 'rm -rf /\\n' | sh" "bash <<< 'rm -rf ~'" || return 1
+  refuses_each delete "echo 'rm -rf ~' | bash" "printf 'rm -rf /\\n' | sh" "bash <<< 'rm -rf ~'" "echo -n 'rm -rf ~' | bash" || return 1
   for c in "echo hello | bash -c 'cat'" "echo 'ls' | bash"; do
     passes delete "$(event_bash "$c")" "$c" || return 1
   done
