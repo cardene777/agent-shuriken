@@ -1594,7 +1594,8 @@ default_branch_off_wins() {
   rm -f "$WORK/python-started"
   PATH="$SPY:$PATH" run_hook git "$(event_bash 'git commit -m x' "$DBW/repo")" >/dev/null
   PATH="$SPY:$PATH" run_hook secret-write "$(event_file Write "$DBW/repo/a.txt")" >/dev/null
-  started="$(tr '\n' ' ' < "$WORK/python-started" 2>/dev/null)"
+  started=""
+  [ -f "$WORK/python-started" ] && started="$(tr '\n' ' ' < "$WORK/python-started")"
   [ "$result" -eq 0 ] && [ -n "$started" ] && { why="with every check off, these hooks still started Python: $started"; result=1; }
   for v in "${DEFAULT_BRANCH_OFF_VARS[@]}"; do unset "$v"; done
   unset AGENT_GUARDS_DEFAULT_BRANCH
