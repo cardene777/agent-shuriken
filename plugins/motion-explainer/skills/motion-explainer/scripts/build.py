@@ -176,6 +176,22 @@ def used_faces(script):
     return used
 
 
+def fx_core(script):
+    """The Sakuga VFX files the page runs: the controls the script uses, then the core. Each control file carries
+    its own copy of the core and the first one loaded sets window.SakugaFX, so the controls come first and the
+    core after them only steps in when no control is used."""
+    def parts(items):
+        for p in items or []:
+            yield p
+            yield from parts(p.get("parts"))
+    looks = {p.get("type") for o in script.get("objects", {}).values() for p in parts(o.get("parts")) if p.get("look") == "sakuga"}
+    used = [name for name, kind in (("button", "button"), ("checkbox", "checks"), ("progress", "counter")) if kind in looks]
+    if script.get("chapters") == "tabs":
+        used.append("tabs")
+    folder = os.path.join(SKILL, "vendor", "sakuga-vfx")
+    return "\n".join(open(os.path.join(folder, n + ".js"), encoding="utf-8").read() for n in used + ["core"])
+
+
 def script_json(value):
     """JSON that can stand inside a <script> element."""
     return json.dumps(value, ensure_ascii=False).replace("</", "<\\/")
@@ -218,7 +234,7 @@ def main(argv):
         "title": html_text(script["title"]),
         "lead": html_text(script.get("lead", "")),
         "engine_css": open(os.path.join(SKILL, "engine", "engine.css"), encoding="utf-8").read(),
-        "fx_core": open(os.path.join(SKILL, "vendor", "sakuga-vfx", "core.js"), encoding="utf-8").read(),
+        "fx_core": fx_core(script),
         "theme": script_json(built),
         "script": script_json(play),
         "ui": script_json(words),

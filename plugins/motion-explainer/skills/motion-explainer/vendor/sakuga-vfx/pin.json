@@ -1,8 +1,13 @@
 {
   "repo": "finktheartist/sakuga-vfx",
-  "commit": "c3dabb173928a3ad2372183103caf2e6f50953d0",
-  "file": "core.js",
-  "sha256": "f0518dd7d4dd1986eab2c9c76796421f4c827e91eac627f4c91a63c362c79419",
+  "commit": "58e1fae697fde98957d4bdad21e9ae8184bed7bf",
+  "files": {
+    "core.js": "416ba34928fde41aa47011fca8cb1c262da285c7df23a8da305e2bdac0f5eb95",
+    "button.js": "a44b5b453915ab99dc8f325f51cc11c1d1847fef1f207b6c11f14dbbab3d0fc8",
+    "checkbox.js": "f179ad64c072024e2056b2eb13a6d96b5ab8ff5b852b880699133cf3338a27c3",
+    "progress.js": "195ee9641c1267fc159f48dae178dba67b46d779719bd40fbfaf6958274d55b3",
+    "tabs.js": "58bfdfa6c72ee78fc3704d6a63015b1d4f9f5f895ebb7261651f8509e5cc8682"
+  },
   "license": "MIT",
-  "note": "core.js is copied unmodified from the file of the same name at this commit. Replace it only with the file of another commit, and update commit and sha256 with it."
+  "note": "Each file is copied unmodified from the file of the same name at this commit (core.js from the root, each control from its folder). Replace a file only with the file of another commit, and update commit and its sha256 with it."
 }

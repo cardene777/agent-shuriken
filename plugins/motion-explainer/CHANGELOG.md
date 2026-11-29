@@ -5,10 +5,16 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
-- `themes/pixel` now casts seven characters drawn with an image model, `guide`, `glasses`, `engineer`, `fox`, `owl`, `robot`, and `adventurer`, each with the eight faces wait, explain, surprised, cheer, think, trouble, agree, and present. The `android` and `drone` of the earlier theme are gone, so a script that casts them names another character. Every character shows 216 pixels tall, so the busts and the full-body `adventurer` stand with their tops at one line
+- `themes/pixel` now casts seven characters drawn with an image model, `guide`, `glasses`, `engineer`, `fox`, `owl`, `robot`, and `adventurer`, each with the eight faces wait, explain, surprised, cheer, think, trouble, agree, and present. The `android` and `drone` of the earlier theme are gone, so a script that casts them names another character. Every character shows about 175 pixels tall, with `characterScale` 0.27, so the busts and the full-body `adventurer` stand with their tops at one line and leave room for the things
 - A character standing on the right is mirrored to face the middle, while its name tag and bubble read as they are
 - The engine draws a 3-pixel rim around each character: white on a light background, and a gray a little lighter than a dark one
 - `SKILL.md` casts `guide` as the narrator when the user and the calling skill name none, and says when to give each of the eight faces
+- A scene can declare `links`, arrows between its things and its cast, each with a short label that stands beside the middle of its line. An arrow goes off with its scene, and `build.py` refuses a link to something the script does not hold
+- The things of a scene sit at the middle of the frame and move off it only as far as the cast needs
+- The parts `button`, `checks`, and `counter` take `look: "sakuga"`, and a script takes `chapters: "tabs"`. They use the button, checkbox, progress, and tabs controls of Sakuga VFX, bundled unmodified from commit 58e1fae with the sha256 of each file in `pin.json`. A page holds only the controls its script uses, and a jump in the player puts them back as they started
+- `press` takes `done`, which lands the check of a Sakuga button, and `stamp` takes `tone`. A stamp on a card sits on its top right corner, and a failed row of Sakuga checks shows a cross
+- A new speaker's bubble appears over them at once instead of sliding across the frame, and a thing that leaves fades out before the next one fades in. A thing that arrives while a thing that stays slides to a new place fades in after the slide ends. A progress bar stops drawing when its card leaves, and a number and the unit after it stay on one line
+- `play.py <page.html> [<frames-folder>]` plays a page on the clock of `record.py`, as the MP4 does. It prints, with the scene and the seconds, each overlap among the arrow labels, the things, the cast, the bubble, and the tabs. It also prints each box outside the frame and each label left on screen after its arrow
 
 ## [1.0.0] - 2026-11-28
 
