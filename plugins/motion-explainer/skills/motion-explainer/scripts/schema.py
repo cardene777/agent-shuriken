@@ -529,6 +529,8 @@ def check(theme, script, theme_dir, script_dir):
         return p
     if script.get("lang") not in ("en", "ja"):
         p.add("lang", "must be en or ja")
+    if "chapters" in script and script["chapters"] not in ("tabs", "bar"):
+        p.add("chapters", "must be tabs or bar")
     if not is_text(script.get("title")):
         p.add("title", "must hold the title of the video")
     pictures = set(theme.get("images", {}) if isinstance(theme.get("images"), dict) else {})

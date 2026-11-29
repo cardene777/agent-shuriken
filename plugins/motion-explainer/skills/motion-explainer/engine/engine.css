@@ -228,11 +228,16 @@
 @keyframes mxdraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes mxstamp { 0% { opacity: 0; transform: translateY(-170px) rotate(-10deg); } 12% { opacity: 1; } 28% { transform: translateY(0) scale(1.06, .92); } 42% { transform: translateY(0); } 78% { opacity: 1; transform: translateY(-110px) rotate(8deg); } 100% { opacity: 0; transform: translateY(-150px) rotate(8deg); } }
 
-/* Links: an arrow and a short label from one thing to another. */
+/* Links: an arrow and a short label from one thing to another. The arrow is a thick line and a notched head
+   with an ink outline and a shadow, as the Sakuga controls have, and white dots flow along it toward the
+   head; an arrow with `dash` keeps the same shape in a lighter color. */
 .mx .links { position: absolute; left: 0; top: 0; width: 896px; height: 504px; overflow: visible; pointer-events: none; z-index: 2; }
-.mx .link .line { fill: none; stroke: var(--lc); stroke-width: 3.5; stroke-linecap: round; }
-.mx .link .head { fill: var(--lc); }
-.mx .link.dash .line { stroke-dasharray: 2 9; }
+.mx .link { filter: drop-shadow(1.6px 0 0 var(--ink)) drop-shadow(-1.6px 0 0 var(--ink)) drop-shadow(0 1.6px 0 var(--ink)) drop-shadow(0 -1.6px 0 var(--ink)) drop-shadow(0 3px 0 rgba(28, 26, 24, .16)); }
+.mx .link .line { fill: none; stroke: var(--lc); stroke-width: 9; stroke-linecap: round; }
+.mx .link .head { fill: var(--lc); stroke: var(--lc); stroke-width: 3; stroke-linejoin: round; }
+.mx .link .flow { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 0 15; animation: mxflow .9s linear infinite; }
+.mx .link.dash .line { stroke: color-mix(in srgb, var(--lc) 45%, #fff); }
+@keyframes mxflow { to { stroke-dashoffset: -15; } }
 .mx .link, .mx .llabel { --lc: var(--sub); transition: opacity .3s; }
 .mx .link[data-off], .mx .llabel[data-off] { opacity: 0; }
 .mx [data-tone="accent"].link, .mx [data-tone="accent"].llabel { --lc: var(--accent); }
@@ -241,10 +246,11 @@
 .mx .linklabels { position: absolute; left: 0; top: 0; width: 896px; height: 504px; pointer-events: none; z-index: 2; }
 .mx .llabel { position: absolute; transform: translate(-50%, -50%); padding: 2px 9px; border-radius: 999px; background: var(--paper); border: 2px solid var(--lc); color: var(--lc); font-size: 12.5px; font-weight: 900; white-space: nowrap; }
 .mx .link.grow .line { stroke-dasharray: 600; stroke-dashoffset: 600; animation: mxlink .55s var(--ease) forwards; }
-.mx .link.dash.grow .line { stroke-dasharray: 2 9; stroke-dashoffset: 0; animation: none; }
 .mx .link.grow .head, .mx .llabel.grow { animation: mxlinkin .3s .4s both; }
+.mx .link.grow .flow { animation: mxflow .9s linear infinite, mxlinkin .3s .4s both; }
 .mx .link.late.grow .line { animation-delay: .55s; }
 .mx .link.late.grow .head, .mx .llabel.late.grow { animation-delay: .95s; }
+.mx .link.late.grow .flow { animation-delay: 0s, .95s; }
 @keyframes mxlink { to { stroke-dashoffset: 0; } }
 @keyframes mxlinkin { from { opacity: 0; } to { opacity: 1; } }
 
@@ -259,7 +265,8 @@
 .mx .skbtn { display: flex; justify-content: center; padding: 8px 0 0; }
 .mx sakuga-button::part(button) { font-family: var(--font); font-style: normal; font-size: 16px; padding: 9px 28px; }
 .mx .checks.sk { gap: 5px; }
-.mx .checks.sk li { padding: 4px 8px 4px 6px; background: none; }
+/* A marked row holds the box of its checkbox and the shadow below and right of the box inside its color. */
+.mx .checks.sk li { padding: 5px 10px 8px 8px; background: none; }
 .mx .checks.sk sakuga-checkbox { font-size: 14px; font-weight: 800; white-space: nowrap; }
 .mx .checks.sk sakuga-checkbox::part(label) { gap: 10px; }
 .mx .checks.sk sakuga-checkbox::part(box) { width: 32px; height: 32px; border-radius: 8px; }
@@ -275,6 +282,7 @@
 .mx .ttl.tabs { left: 0; right: 0; top: 4px; display: flex; justify-content: center; }
 .mx .ttl.tabs .vt { display: none; }
 .mx .ttl.tabs .step { height: auto; margin: 0; }
-.mx sakuga-tabs::part(tab) { font-family: var(--font); font-size: 13.5px; padding: 8px 13px; }
+/* The chosen tab is raised by its outline, while its words stay in line with the words of the other tabs. */
+.mx sakuga-tabs::part(tab) { font-family: var(--font); font-size: 13.5px; padding: 8px 13px; translate: none; }
 
 .mx .bubble.snap { transition: opacity .2s; }

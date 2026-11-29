@@ -342,13 +342,14 @@ function act(id, a, f) {
    what goes where. The arrow runs between the edges of the two boxes at their final places in the layout. */
 const LK = {};
 for (const s of SC.scenes) for (const l of s.links || []) {
-  const g = svgEl('g', 'link'), path = svgEl('path', 'line'), head = svgEl('path', 'head');
-  g.append(path, head); linkSvg.append(g);
+  // The dots ride on a copy of the line and flow toward the head; the head is drawn last, over both.
+  const g = svgEl('g', 'link'), path = svgEl('path', 'line'), flow = svgEl('path', 'flow'), head = svgEl('path', 'head');
+  g.append(path, flow, head); linkSvg.append(g);
   const label = l.label ? el('span', 'llabel', rich(l.label)) : null;
   if (label) linkLabels.append(label);
   for (const e of [g, label]) if (e) { e.dataset.tone = l.tone || 'sub'; off(e, true); }
   if (l.dash) g.classList.add('dash');
-  LK[l.id] = { ...l, g, path, head, label, on: false };
+  LK[l.id] = { ...l, g, path, flow, head, label, on: false };
 }
 function linkBox(id) {
   if (OBJ[id]) {
@@ -377,18 +378,21 @@ function drawLinks() {
     const twin = shown.some(o => o !== l && o.from === l.to && o.to === l.from), bow = twin ? 30 : 0;
     const p0 = edgePoint(a, dx, dy, 6), p1 = edgePoint(b, -dx, -dy, 10);
     const c = [(p0[0] + p1[0]) / 2 - dy * bow, (p0[1] + p1[1]) / 2 + dx * bow];
-    l.path.setAttribute('d', `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`);
     let tx = p1[0] - c[0], ty = p1[1] - c[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
-    const L = 13, Wd = 7.5, hx = p1[0] + tx * 2, hy = p1[1] + ty * 2;
-    l.head.setAttribute('d', `M${hx.toFixed(1)} ${hy.toFixed(1)} L${(hx - tx * L - ty * Wd).toFixed(1)} ${(hy - ty * L + tx * Wd).toFixed(1)} L${(hx - tx * L + ty * Wd).toFixed(1)} ${(hy - ty * L - tx * Wd).toFixed(1)} Z`);
+    // The head is a notched point. The line stops inside it, 12 pixels back from the tip, where the head is
+    // wider than the line, so the round end of the line never pokes out of the tip.
+    const L = 21, Wd = 13, NOTCH = 0.72, hx = p1[0] + tx * 2, hy = p1[1] + ty * 2, ex = hx - tx * 12, ey = hy - ty * 12;
+    const d = `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    l.path.setAttribute('d', d); l.flow.setAttribute('d', d);
+    l.head.setAttribute('d', `M${hx.toFixed(1)} ${hy.toFixed(1)} L${(hx - tx * L - ty * Wd).toFixed(1)} ${(hy - ty * L + tx * Wd).toFixed(1)} L${(hx - tx * L * NOTCH).toFixed(1)} ${(hy - ty * L * NOTCH).toFixed(1)} L${(hx - tx * L + ty * Wd).toFixed(1)} ${(hy - ty * L - tx * Wd).toFixed(1)} Z`);
     // The label stands beside the middle of the arrow, not on it, so the line stays whole: above a level
     // arrow, right of an upright one, and on the outside of a bowed one.
     if (l.label) {
       const mx0 = (p0[0] + 2 * c[0] + p1[0]) / 4, my0 = (p0[1] + 2 * c[1] + p1[1]) / 4;
       let nx = -(p1[1] - p0[1]), ny = p1[0] - p0[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
       if (bow ? (nx * -dy + ny * dx) < 0 : (Math.abs(ny) > 0.35 ? ny > 0 : nx < 0)) { nx = -nx; ny = -ny; }
-      const d = 7 + Math.abs(nx) * l.label.offsetWidth / 2 + Math.abs(ny) * l.label.offsetHeight / 2;
-      l.label.style.left = (mx0 + nx * d) + 'px'; l.label.style.top = (my0 + ny * d) + 'px';
+      const apart = 11 + Math.abs(nx) * l.label.offsetWidth / 2 + Math.abs(ny) * l.label.offsetHeight / 2;
+      l.label.style.left = (mx0 + nx * apart) + 'px'; l.label.style.top = (my0 + ny * apart) + 'px';
     }
   }
 }
@@ -399,7 +403,8 @@ function linkOn(l, on, f) {
 
 /* Layout: actors take columns at the left and right edges, objects share the space between them. */
 let comp = { cast: [], columns: [] }, speaker = null;
-const PAD = 12, ACOL = 176, GAP = 18, TOP = 84, BOTTOM = H - 26;
+// With chapters on the bar alone, the top row of the frame is empty and the things may rise into it.
+const PAD = 12, ACOL = 176, GAP = 18, TOP = SC.chapters === 'bar' ? 36 : 84, BOTTOM = H - 26;
 function placeAt(e, left, top, scale, after) {
   const was = e.hasAttribute('data-off');
   if (was) e.classList.add('snap');
@@ -673,6 +678,7 @@ let stepNow = -1;
    quietly on a jump. */
 const NAMED = CH.filter(c => c.name);
 let tabsEl = null;
+if (SC.chapters === 'bar') ttl.hidden = true;
 if (SC.chapters === 'tabs' && NAMED.length) {
   ttl.classList.add('tabs');
   tabsEl = el('sakuga-tabs', '', NAMED.map(c => `<option>${esc(c.name)}</option>`).join(''));

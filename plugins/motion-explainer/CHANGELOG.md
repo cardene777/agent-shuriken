@@ -19,6 +19,9 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - A page in Japanese breaks all its text between phrases with `word-break: auto-phrase`, so the bubble, the lead, the cards, and the figures keep each word on one line. A phrase longer than its box still wraps, and a page in English keeps its breaks between words
 - The badge of a paused video sits small at the right end of the row of the bar of steps. Before, it sat larger at the bottom right of the frame and covered the picture of a cast member standing at the right edge
 - The picture and the plain button of a card sit in its middle, as the Sakuga button already did, while the title, the text, and the checks keep their left edge. Before, a picture narrower than its card sat at the left and left an empty strip on its right
+- An arrow is a thick line and a notched head with an ink outline and a shadow, as the Sakuga controls have, and white dots flow along it toward the head. Its line ends inside the head, where before the round end of a thin line poked out past the tip, and an arrow with `dash` draws the same shape in a lighter color
+- A script takes `chapters: "bar"`, which shows nothing at the top of the frame and leaves the chapters to the bar of steps. `build.py` refuses another value of `chapters`, and with `tabs` the chosen tab keeps its words in line with the other tabs
+- A row of Sakuga checks that a beat marks holds the box of its checkbox and the shadow of the box inside its color
 
 ## [1.0.0] - 2026-11-28
 
