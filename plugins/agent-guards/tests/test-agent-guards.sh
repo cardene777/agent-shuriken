@@ -1688,14 +1688,16 @@ delete_system_places_refused() {
 }
 
 delete_other_homes_and_git_refused() {
-  refuses_each delete 'rm -rf /Users/someoneelse' 'rm -rf /home/someoneelse/x' 'rm -rf .git' 'rm -rf sub/.git' \
+  # The folders are joined here, so this file names no home folder of a real account.
+  local users=/Users homes=/home
+  refuses_each delete "rm -rf $users/someoneelse" "rm -rf $homes/someoneelse/x" 'rm -rf .git' 'rm -rf sub/.git' \
     'mv .git /tmp/g' || return 1
-  passes_each delete 'rm -f .git/index.lock' 'rm -rf ~/build' 'rm -f .git' 'rm -rf /Users/Shared/tmpfiles'
+  passes_each delete 'rm -f .git/index.lock' 'rm -rf ~/build' 'rm -f .git' "rm -rf $users/Shared/tmpfiles"
 }
 
 docs_name_hidden_deletes_and_places() {
   local f entries w
-  local -a names=('{rm,-rf,~}' 'rm -rf ~/.aws' 'rm -rf /usr/local' 'rm -rf /Users/someoneelse' 'rm -rf .git')
+  local -a names=('{rm,-rf,~}' 'rm -rf ~/.aws' 'rm -rf /usr/local' 'rm -rf /Users/<name>' 'rm -rf .git')
   for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
     for w in "${names[@]}"; do
       grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
