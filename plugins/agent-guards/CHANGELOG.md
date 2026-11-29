@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- A file `~/.config/agent-guards/conventions` turns on three checks with one line each, and nothing changes without it. `package-manager <name>` refuses the installing commands of the other package managers among npm, pnpm, yarn, and bun and names the command of the chosen one (`AGENT_GUARDS_PACKAGE_MANAGER=off`). `commit-prefixes <prefix> ...` refuses commit subjects that start with none of the prefixes (`AGENT_GUARDS_COMMIT_SUBJECT=off`). `no-ci` refuses writes to CI files and local git hook manager files, and `husky`, `lefthook`, and `pre-commit` setups (`AGENT_GUARDS_CI=off`). They hold in repositories whose GitHub remotes name only owners in `own-owners`, in repositories with no GitHub remote, and outside repositories
+
 - With `AGENT_GUARDS_DEFAULT_BRANCH=on`, the secret write hook refuses file edits and Codex patches to files git does not ignore, and the git hook refuses `git add`, `git commit`, `git push`, `git merge`, and `git rebase`, in a repository whose checked-out branch is its default branch, also with `git -C`, after `cd`, in a linked worktree, and on a detached HEAD. Pushes that send only tags pass, and so do the repositories in `~/.config/agent-guards/default-branch-repos`. Without the variable, nothing changes
 - The git check refuses a push that deletes the remote's default branch, such as `git push origin --delete main` or `git push origin :main`, from any branch, and `git branch -D` of a branch whose commits are on no other branch and no remote
 

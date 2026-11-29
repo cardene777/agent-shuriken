@@ -7,7 +7,7 @@ Claude CodeとCodexで、エージェントが鍵のファイルを読むか上�
 シェルの命令を代わりに打つエージェントは、設定を探す途中で`~/.ssh/id_ed25519`や`.env`を読み、読んだ物をIssueに貼り、断られたpushを通すために`git push --force`を打ち、空白を1つ間違えて`rm -rf ~ /tmp/build`を打つことがあります。
 どれも命令1つで起き、打った後には戻せません。
 このプラグインは、エージェントが打つ全てのシェルの命令と、全てのファイルの読み取りと書き換えの前に動くフックを6つ足し、こうした命令を、エージェントが次の手を決められる理由を付けて断ります。
-4つのフックは同じプロセスの中で2つ以上の検査を回すので、13の検査が起動するプロセスは6つのフックの分だけです。
+4つのフックは同じプロセスの中で2つ以上の検査を回すので、16の検査が起動するプロセスは6つのフックの分だけです。
 フックは命令を許可しません。
 断らなかった命令は、今までどおりエージェントの許可の決まりへ進みます。
 
@@ -45,9 +45,12 @@ Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用し
 | 他人のリポジトリ (外へ送る文) | `own-owners`の一覧が在る時に、一覧に無い持ち主のリポジトリへ`gh`か`gh api`で送るissue、pull request、コメント、レビュー、題と本文の書き換えと、そうしたリポジトリへの`git push`と、GraphQLのmutationと、変数で渡したリポジトリ | 自分の持ち主への送信、読むだけの命令、ラベルの変更、一覧が無い時の全ての送信 | `AGENT_GUARDS_OTHER_REPOS=off` |
 | システム (削除) | `mount`、`umount`、`chroot`、`pfctl`、`mkfs`と、管理者の権限でシェルのスクリプトを走らせる`osascript`。`sudo`と`bash -c`の後ろも見ます | `grep mount notes.txt`のように引数に在るだけの同じ名前と、ほかの`osascript`のスクリプト | `AGENT_GUARDS_SYSTEM=off` |
 | 既定のブランチ (gitと秘密の書き込み) | `AGENT_GUARDS_DEFAULT_BRANCH=on`の時だけ、取り出したブランチが既定のブランチであるリポジトリで、gitが無視しないファイルを変えるWrite、Edit、MultiEdit、NotebookEditのtoolとCodexのパッチ、`git add`、`git commit`、`git push`、`git merge`、`git rebase`を断ります。`git -C <folder>`、`cd <folder>`の後、リンクしたworktree、切り離したHEADの上も見ます。`cd`か`-C`のパスが変数から来る時も断ります | ほかのブランチの上での同じ操作、gitが無視するファイル、リポジトリの外のファイル、まだコミットが無いリポジトリ、タグだけを送るpush、`default-branch-repos`の一覧のリポジトリ | `AGENT_GUARDS_DEFAULT_BRANCH=on`にするまで動かない |
+| パッケージマネージャー (git) | `conventions`のファイルに`package-manager <name>`が在る時に、npm、pnpm、yarn、bunのうち選んでいない物で依存を変える命令。例えば`npm install`、`npm ci`、`yarn add`、引数の無い`yarn`、`bun add`で、`sudo`、`env`、`bash -c`の後ろも見ます。理由に、選んだ物で打つ命令を書きます | スクリプトの実行、`npx`や`pnpm dlx`のようなパッケージを走らせる命令、選んだパッケージマネージャーの全ての命令、その行が無い時の全て | `AGENT_GUARDS_PACKAGE_MANAGER=off` |
+| コミットの題 (git) | `conventions`のファイルに`commit-prefixes <prefix> ...`が在る時に、1行目がどの接頭辞でも始まらない`git commit -m`、`--message`、`-F` | 接頭辞で始まる題、新しいメッセージを書かない`--amend`と`--fixup`、エディタを開くコミット、その行が無い時の全て | `AGENT_GUARDS_COMMIT_SUBJECT=off` |
+| CI (秘密の書き込みとgit) | `conventions`のファイルに`no-ci`が在る時に、`.github/workflows/`、`.gitlab-ci.yml`、`.circleci/`、`Jenkinsfile`、`azure-pipelines.yml`、`bitbucket-pipelines.yml`、`.travis.yml`、`.drone.yml`、`.buildkite/`、`.husky/`、lefthookのファイル、`.pre-commit-config.yaml`への書き込み。新しいファイルも今在るファイルも、file tool、Codexのパッチ、シェルの書き込みで書く物を断ります。`npx`や`pnpm exec`の後ろも含めて、`husky init`、`husky install`、`lefthook install`、`pre-commit install`も断ります | それらのファイルの削除、ほかのファイルへの書き込み、その行が無い時の全て | `AGENT_GUARDS_CI=off` |
 | プロセス (削除) | PID 1、PID 0、`-1`のような負のPIDへの`kill` (`-1`は全てのプロセスに信号を送ります)。`ps`がlaunchd、WindowServer、Finder、systemd、sshdのようなシステムのプロセスと答えるPIDへの`kill`。システムのプロセスの名前か、`pgrep`がそれに当てるパターンへの`pkill`と`killall`。ユーザーだけでプロセスを選ぶ`pkill`と`killall`。`Terminal`、`iTerm2`、ghostty、konsoleのような、エージェント自身の窓を閉じるターミナルのアプリを止める命令。`kill $PID`や`kill $(pgrep -f node)`のように変数か命令の置き換えから来る対象。`sudo`と`bash -c`の後ろも見ます | `2>&1`のようなリダイレクトを付けた物も含む、ほかのPIDへの`kill`、`kill $!`、`kill %1`、どの対象への`kill -0`の確かめ、システムのプロセスに当たらないパターンへの`pkill -f`、`killall node` | `AGENT_GUARDS_PROCESSES=off` |
 
-断ったgit、既定のブランチ、削除、システム、プロセス、チェーン、他人のリポジトリの命令は、先頭に`!`を付けた同じ命令と一緒に返るので、本当に打つ時は自分で打てます。
+断ったgit、既定のブランチ、パッケージマネージャー、コミットの題、gitのフックの道具、削除、システム、プロセス、チェーン、他人のリポジトリの命令は、先頭に`!`を付けた同じ命令と一緒に返るので、本当に打つ時は自分で打てます。
 Claude Codeでは、先頭に`!`を付けて打った行は本人の命令としてシェルで動きます。
 Codexでは、その命令を端末で打ちます。
 
@@ -81,6 +84,29 @@ your-github-name
 your-organization
 ```
 
+## 自分の決まり
+
+5つ目のファイル`~/.config/agent-guards/conventions`には、自分のプロジェクトに決めた決まりを1行に1つずつ書きます。
+各行が1つの検査を動かし、ファイルか行が無ければ何も断りません。
+
+| 行 | 働き |
+|---|---|
+| `package-manager <name>` | `<name>`は`npm`、`pnpm`、`yarn`、`bun`のどれかで、ほかの3つで依存を変える命令を断ります |
+| `commit-prefixes <prefix> ...` | コミットの題を、どれかの接頭辞で始めさせます |
+| `no-ci` | CIのファイルと、手元のgitのフックの道具を書かせません |
+
+```
+# ~/.config/agent-guards/conventions
+package-manager pnpm
+commit-prefixes ✨ 🐛 🔧 📝 ✅ 🎨 ⚡ 🔐 🔥 🚚 ⏪
+no-ci
+```
+
+決まりが効くのは自分のリポジトリです。
+GitHubのリモートが`own-owners`の一覧の持ち主だけを指すリポジトリ、GitHubのリモートが無いリポジトリ、どのリポジトリにも無いフォルダがこれに当たります。
+ほかの持ち主のプロジェクトのクローンでは、そのプロジェクトのパッケージマネージャー、コミットの書き方、CIを通します。
+`own-owners`の一覧が無い時は、どこでも決まりが効きます。
+
 `XDG_CONFIG_HOME`を設定していると、ファイルは`$XDG_CONFIG_HOME/agent-guards/`に置きます。
 
 ## 記録
@@ -100,8 +126,8 @@ your-organization
 
 ## 読む物と動かす物と送る物
 
-- Claude CodeやCodexがシェルの命令とファイルの読み取りと書き換えの前に送る出来事、`gh`の命令が名指す本文のファイル、コミットの前のステージした変更と`git add`が名指すファイル、書き込みが名指す各ファイルの名前の数、rebaseしているブランチを示すリポジトリの`.git`のファイル、4つの一覧のファイルを読みます
-- コミットのリポジトリで`git rev-parse`、`git diff`、`git ls-files`を動かし、`gh`の送信かpushを打つクローンでリモートを読むために`git config`、`git symbolic-ref`、`git remote get-url`を動かします。ブランチを消すpushの既定のブランチと、強制で消すブランチを持つほかのブランチを読むために`git symbolic-ref`、`git rev-parse`、`git for-each-ref`を動かし、`kill`、`pkill`、`killall`が名指すプロセスを調べるために`ps`と`pgrep`を動かします。`AGENT_GUARDS_DEFAULT_BRANCH=on`の時は、ファイルの編集ごとと、add、commit、push、merge、rebaseごとに、そのリポジトリで`git rev-parse`、`git symbolic-ref`、`git config`、`git check-ignore`も動かします。ほかは何も動かしません
+- Claude CodeやCodexがシェルの命令とファイルの読み取りと書き換えの前に送る出来事、`gh`の命令が名指す本文のファイル、コミットの前のステージした変更と`git add`が名指すファイル、書き込みが名指す各ファイルの名前の数、rebaseしているブランチを示すリポジトリの`.git`のファイル、4つの一覧のファイル、`conventions`のファイル、`git commit -F`が名指すファイルの1行目を読みます
+- コミットのリポジトリで`git rev-parse`、`git diff`、`git ls-files`を動かし、`gh`の送信かpushを打つクローンでリモートを読むために`git config`、`git symbolic-ref`、`git remote get-url`を動かします。ブランチを消すpushの既定のブランチと、強制で消すブランチを持つほかのブランチを読むために`git symbolic-ref`、`git rev-parse`、`git for-each-ref`を動かし、`kill`、`pkill`、`killall`が名指すプロセスを調べるために`ps`と`pgrep`を動かします。`AGENT_GUARDS_DEFAULT_BRANCH=on`の時は、ファイルの編集ごとと、add、commit、push、merge、rebaseごとに、そのリポジトリで`git rev-parse`、`git symbolic-ref`、`git config`、`git check-ignore`も動かします。`conventions`のファイルと`own-owners`の一覧が在る時は、決まりで断るかもしれないリポジトリのリモートを読むために`git config`を動かします。ほかは何も動かしません
 - どこにも何も送りません。`AGENT_GUARDS_RECORD=on`にしない限り何も残しません
 - フックを持つプラグインはOpenAIのプラグインの公式ディレクトリに載せられないので、載せていません。このマーケットプレイスから入れます
 
