@@ -17,6 +17,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - `play.py <page.html> [<frames-folder>]` plays a page on the clock of `record.py`, as the MP4 does. It prints, with the scene and the seconds, each overlap among the arrow labels, the things, the cast, the bubble, and the tabs. It also prints each box outside the frame and each label left on screen after its arrow
 - The pictures of the `flow` and `compare` figures fit whole inside their boxes and keep their shape. Before, a picture kept its own height and the box cut it, so a reader saw only the top of a truck or a house
 - A page in Japanese breaks all its text between phrases with `word-break: auto-phrase`, so the bubble, the lead, the cards, and the figures keep each word on one line. A phrase longer than its box still wraps, and a page in English keeps its breaks between words
+- The badge of a paused video sits small at the right end of the row of the bar of steps. Before, it sat larger at the bottom right of the frame and covered the picture of a cast member standing at the right edge
 
 ## [1.0.0] - 2026-11-28
 
