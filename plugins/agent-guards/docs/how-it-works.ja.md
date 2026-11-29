@@ -6,8 +6,9 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 フックは、断る時は理由を付けた拒否の判断を出し、断らない時は何も出しません。
 許可の判断は出さないので、断らなかった呼び出しも、エージェント自身の許可の決まりを通ります。
 6つのフックは1つのPythonのファイル`hooks/lib/agent_guards.py`を使い、各`hooks/<name>.sh`がフックの名前を渡して起動します。
-3つのフックは同じプロセスの中で2つ以上の検査を回すので、検査ごとにプロセスを起動しません。
+4つのフックは同じプロセスの中で2つ以上の検査を回すので、検査ごとにプロセスを起動しません。
 各検査は自分の変数で外れ、検査が全て外れたフックはすぐに終わります。
+既定のブランチの検査だけは逆で、`AGENT_GUARDS_DEFAULT_BRANCH=on`を設定するまで動きません。
 
 | フック | 検査 | 動く時 | 外す変数 |
 |---|---|---|---|
@@ -15,11 +16,13 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 | `secret-write.sh` | 秘密の書き込み | シェルの命令、Write、Edit、MultiEdit、NotebookEditのtool、Codexの`apply_patch`の前 | `AGENT_GUARDS_SECRET_WRITE=off` |
 | `secret-write.sh` | ハードリンク | 秘密の書き込みと同じ呼び出しの前 | `AGENT_GUARDS_HARD_LINKS=off` |
 | `secret-write.sh` | 起動ファイルの鍵 | 秘密の書き込みと同じ呼び出しの前 | `AGENT_GUARDS_STARTUP_KEYS=off` |
+| `secret-write.sh` | 既定のブランチでの編集 | Write、Edit、MultiEdit、NotebookEditのtool、Codexの`apply_patch`の前 | `AGENT_GUARDS_DEFAULT_BRANCH=on`にするまで動かない |
 | `onepassword.sh` | 1Password | シェルの命令の前 | `AGENT_GUARDS_ONEPASSWORD=off` |
 | `outbound.sh` | 外へ送る文 | シェルの命令の前 | `AGENT_GUARDS_OUTBOUND=off` |
 | `outbound.sh` | チェーン | シェルの命令の前 | `AGENT_GUARDS_CHAIN=off` |
 | `outbound.sh` | 他人のリポジトリ | シェルの命令の前 | `AGENT_GUARDS_OTHER_REPOS=off` |
 | `git.sh` | git | シェルの命令の前 | `AGENT_GUARDS_GIT=off` |
+| `git.sh` | 既定のブランチでのgitの命令 | シェルの命令の前 | `AGENT_GUARDS_DEFAULT_BRANCH=on`にするまで動かない |
 | `delete.sh` | 削除 | シェルの命令の前 | `AGENT_GUARDS_DELETE=off` |
 | `delete.sh` | システム | シェルの命令の前 | `AGENT_GUARDS_SYSTEM=off` |
 | `delete.sh` | プロセス | シェルの命令の前 | `AGENT_GUARDS_PROCESSES=off` |
@@ -219,6 +222,31 @@ RPCのURLのpathはAPIの鍵を持つことがあるので、断る時はホス�
 | `-f`を持ち`-n`を持たない`git clean` | 追跡していないファイルを消す |
 | `--`、`.`、`-f`、`--force`、`--discard-changes`を持つ`git checkout`と`git switch` | コミットしていない変更を捨てる |
 | `--staged`を持たないか、`--worktree`を持つ`git restore` | コミットしていない変更を捨てる |
+| 遠くのリポジトリの既定のブランチを消すpush。例は`git push origin --delete main`、`git push origin -d main`、`git push origin :main`、`git push origin :refs/heads/main`で、どのブランチから打っても断る | 既定のブランチが、そこで作業する全員の手元から消える |
+| ほかの手元のブランチにも遠くを写したブランチにも先端が無いブランチの`git branch -D`、`git branch --delete --force`、`git branch -df` | そのコミットが失われる。`git branch -d`なら、取り込んでいないブランチをgit自身が断る |
+
+遠くのリポジトリの既定のブランチは、その`refs/remotes/<remote>/HEAD`が指すブランチです。
+それが無い時は、`main`と`master`と`init.defaultBranch`の値を既定のブランチとみなします。
+ほかのブランチを消すpushと、ほかの手元のブランチか遠くを写したブランチが先端を持つブランチの強制の削除は通ります。
+gitの検査は、エージェントが命令を打つフォルダから`cd <folder>`と`git -C <folder>`をたどり、命令が動くリポジトリを決めます。
+
+## 既定のブランチ
+
+`AGENT_GUARDS_DEFAULT_BRANCH=on`を設定すると、gitのフックと秘密の書き込みのフックが、リポジトリの既定のブランチを取り出した状態での変更を断ります。
+作業は専用のブランチで始まり、プルリクエストを通って既定のブランチに入ります。
+変数が無い時、この検査は何もしないので、agent-guardsを更新しても、今既定のブランチでしている作業が急に断られることはありません。
+
+| 断る物 | 通す物 |
+|---|---|
+| 取り出したブランチが既定のブランチであるリポジトリかリンクしたworktreeの中で、gitが無視しないファイルを変えるWrite、Edit、MultiEdit、NotebookEditのtoolとCodexのパッチ。新しいファイルも追跡済みのファイルも断る | ほかのブランチや切り離したHEADの上での同じ編集、gitが無視するファイル (`git check-ignore`で読む)、`.git`の中のファイル、どのリポジトリにも無いファイル、ほかのブランチを取り出したサブモジュールのファイル、まだコミットが無いリポジトリでの編集 |
+| 既定のブランチの上での`git add`、`git commit`、`git push`、`git merge`、`git rebase`。命令を打つフォルダでも、`git -C <folder>`でも、`cd <folder>`の後でも断る | ほかのブランチの上での同じ命令、タグだけを送るpush (`--tags`、`tag <name>`、`refs/tags/<name>`、ブランチでなくタグである名前)、ほかの全てのgitの命令 |
+| どのブランチにも乗っていない切り離したHEADの上での同じ5つの命令。rebaseの途中は、rebaseしているブランチで判断する | |
+| `cd`か`-C`のパスが変数か命令の置き換えから来る時の同じ5つの命令。ブランチを読めないため | |
+
+リポジトリの既定のブランチは、上の遠くのリポジトリと同じく、`refs/remotes/origin/HEAD`か、`main`と`master`と`init.defaultBranch`から決めます。
+メモのリポジトリのように、わざと既定のブランチで作業するリポジトリは、agent-guardsの設定のフォルダの`default-branch-repos`に書きます。そこでは既定のブランチの検査が全て通ります。
+遠くの既定のブランチを消すpushは、そこでもgitの検査が断ります。
+断る時は、`git switch -c feat/<topic>`のように先にブランチを作るよう伝え、断った命令を先頭に`!`を付けて返すので、本人が自分で打てます。
 
 ## 削除
 
@@ -272,6 +300,7 @@ bashは`kill`の`-s`と`-n`を全て読むので、最後の物が信号を決�
 出来事を読めないか判断の途中で失敗したフックは、黙って通さずに、呼び出しを断ってそう伝えます。
 Python 3が無いと、各フックは毎回断り、Python 3を入れるか検査を外すように言います。
 各検査は、冒頭の表のとおり、自分の変数を`off`にすると外れ、検査が全て外れたフックはすぐに終わります。
+既定のブランチの検査は、`AGENT_GUARDS_DEFAULT_BRANCH=on`を設定している間だけ動きます。
 
 ## 限界
 
@@ -284,3 +313,4 @@ Python 3が無いと、各フックは毎回断り、Python 3を入れるか検�
 - `hardhat run`やスクリプトが走らせる配備と、設定の`defaultNetwork`で選んだHardhatのネットワークは読みません
 - `curl`でGitHubのAPIへ送るように、プログラム自身のコードがGitHubへ送る物は読みません
 - `pgrep -f node | xargs kill`のように標準入力から読むPIDへの`kill`は、止めるプロセスを調べません。`ps`と`pgrep`の無いPCでは、`kill`、`pkill`、`killall`を通します
+- 既定のブランチの検査が読むのは、ファイルのtoolとCodexのパッチと5つのgitの命令です。`echo x > notes.md`のようにシェルの命令が既定のブランチで書いたファイルは、コミットする時に初めて断ります
