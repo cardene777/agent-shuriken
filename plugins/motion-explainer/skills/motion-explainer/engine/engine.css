@@ -42,6 +42,10 @@
 .mx .part[data-off] { opacity: 0; transform: translateX(-12px); }
 .mx .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mx .row > .part { margin: 0; }
+/* A picture and a plain button of a card sit in its middle at their own size, as a Sakuga button does; the
+   title, the text, and the checks start at its left edge, and a row places its own parts. */
+.mx .card > .part.pic, .mx .card > .part.btn { margin-left: auto; margin-right: auto; }
+.mx .card > .part.btn { display: block; }
 .mx .t-sub { font-size: 13px; font-weight: 700; color: var(--sub); }
 .mx .t-title { flex: 1; font-size: 20px; font-weight: 900; }
 .mx .t-lead { font-size: 16px; font-weight: 800; line-height: 1.5; }

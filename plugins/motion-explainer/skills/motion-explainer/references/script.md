@@ -155,6 +155,7 @@ A mark is a rect `[x, y, w, h]` in parts of the page, or an object:
 | `parts` | no | The parts from the top, below |
 
 Every part has `type`, an optional `id` that a beat names it by, and `hidden` to keep it out of sight until `show`.
+An `image` part and a `button` part sit in the middle of the card at their own size, and the other parts start at its left edge; inside a `row`, the row places its parts.
 
 | Part `type` | Fields | What it shows |
 |---|---|---|

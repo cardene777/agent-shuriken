@@ -37,6 +37,8 @@
 #  10. The badge of a paused video sits small at the right end of the row of the bar of steps, so at no
 #      pause of the probe video or the redelivery example does it cover a picture or a name tag of the
 #      cast, a thing, or the bubble.
+#  11. The picture and the buttons of a card sit in its middle at the size the script gives them, while its
+#      title, text, and checks start at its left edge, and a button in a row keeps the place of its row.
 #
 # The browser cases open a copy of a built page with a probe script added. The probe drives window.MX and
 # writes what it saw into <pre id="mx-probe">, which `browser.py dump` prints. Animation frames do not run
@@ -1982,6 +1984,89 @@ for p in got["pauses"]:
 '
 }
 
+# card_parts: builds a probe page whose last scene holds one card wider than its parts, with a text, a
+# picture, plain checks, a plain button, a Sakuga button, and a row that puts a button at its end, and
+# saves to $WORK/cards.json the box of the card and of each part at the end of that scene, in the
+# pixels of the card at its own size.
+card_parts() {
+  [ -s "$WORK/cards.json" ] && return 0
+  script_variant cards '
+s["objects"]["shelf"] = {"type": "card", "title": "Shelf", "width": 300, "parts": [
+    {"type": "text", "id": "t", "text": "A short line."},
+    {"type": "image", "id": "p", "image": "tag", "width": 50, "height": 40},
+    {"type": "checks", "id": "c", "items": [{"id": "c1", "text": "One"}]},
+    {"type": "button", "id": "b", "text": "Go"},
+    {"type": "button", "id": "k", "look": "sakuga", "text": "Send"},
+    {"type": "row", "id": "r", "justify": "end", "parts": [{"type": "button", "id": "rb", "text": "Back"}]}]}
+s["scenes"].append({"chapter": "Cards", "cast": ["a"], "objects": ["shelf"], "zoom": 1,
+    "beats": [{"do": "say", "who": "a", "text": "A card."}]})
+' || return 1
+  build "$OUT_THEME" "$WORK/cards/script.json" "$WORK/cards/page.html" || return 1
+  js cards <<'JS'
+MX.seek(MX.END - 1, false);
+await wait(600);
+const card = video.querySelector('.obj[data-object="shelf"] .card'), c = box(card), k = c[2] / 300;
+const at = e => { if (!e) return null; const b = box(e); return [(b[0] - c[0]) / k, (b[1] - c[1]) / k, b[2] / k, b[3] / k]; };
+const q = sel => card.querySelector(sel);
+out.card = [c[2] / k, c[3] / k];
+out.dot = at(q('.head i'));
+out.text = at(q(':scope > p.part'));
+out.textAlign = getComputedStyle(q(':scope > p.part')).textAlign;
+out.checks = at(q(':scope > .part.checks'));
+out.pic = at(q(':scope > .part.pic'));
+out.button = at(q(':scope > .part.btn'));
+out.sakuga = at(q(':scope > .part.skbtn sakuga-button'));
+out.row = at(q(':scope > .part.row'));
+out.rowButton = at(q(':scope > .part.row .btn'));
+JS
+  probe_js "$WORK/cards/page.html" cards 1000
+}
+
+the_picture_and_the_buttons_of_a_card_sit_in_its_middle() {
+  card_parts || return 1
+  judge cards '
+mid = got["card"][0] / 2
+for name in ("pic", "button", "sakuga"):
+    b = got[name]
+    if b is None:
+        print("the card shows no %s" % name); sys.exit(1)
+    if abs(b[0] + b[2] / 2 - mid) > 1:
+        print("the %s of the card centers at x %.1f, want the middle of the card at %.1f" % (name, b[0] + b[2] / 2, mid)); sys.exit(1)
+'
+}
+
+the_title_the_text_and_the_checks_of_a_card_stay_at_the_left() {
+  card_parts || return 1
+  judge cards '
+for name, left in (("dot", 16), ("text", 18), ("checks", 18)):
+    b = got[name]
+    if b is None or abs(b[0] - left) > 0.5:
+        print("the %s of the card starts at x %s, want %d" % (name, b and round(b[0], 1), left)); sys.exit(1)
+if got["textAlign"] not in ("start", "left"):
+    print("the text of the card is aligned %r, want the left" % got["textAlign"]); sys.exit(1)
+'
+}
+
+a_card_picture_keeps_the_size_the_script_gives_it() {
+  card_parts || return 1
+  judge cards '
+b = got["pic"]
+if b is None or abs(b[2] - 50) > 0.5 or abs(b[3] - 40) > 0.5:
+    print("the picture of the card is %s, want 50 x 40" % (b and "%.1f x %.1f" % (b[2], b[3]))); sys.exit(1)
+'
+}
+
+a_button_in_a_row_keeps_the_place_its_row_gives_it() {
+  card_parts || return 1
+  judge cards '
+r, b = got["row"], got["rowButton"]
+if r is None or b is None:
+    print("the card shows no row with a button"); sys.exit(1)
+if abs((b[0] + b[2]) - (r[0] + r[2])) > 0.5:
+    print("the button of a row that ends at x %.1f ends at %.1f, want the end of the row" % (r[0] + r[2], b[0] + b[2])); sys.exit(1)
+'
+}
+
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
@@ -2030,6 +2115,10 @@ check "a phrase longer than the bubble still wraps inside it" a_phrase_longer_th
 check "an English bubble keeps its words whole" an_english_bubble_keeps_its_words_whole
 check "the paused badge covers no one" the_paused_badge_covers_no_one
 check "the paused badge sits at the right end of the bar" the_paused_badge_sits_at_the_right_end_of_the_bar
+check "the picture and the buttons of a card sit in its middle" the_picture_and_the_buttons_of_a_card_sit_in_its_middle
+check "the title, the text, and the checks of a card stay at the left" the_title_the_text_and_the_checks_of_a_card_stay_at_the_left
+check "a card picture keeps the size the script gives it" a_card_picture_keeps_the_size_the_script_gives_it
+check "a button in a row keeps the place its row gives it" a_button_in_a_row_keeps_the_place_its_row_gives_it
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
 check "both examples build as scripts with the default theme" both_examples_build_as_scripts_with_the_default_theme
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video
