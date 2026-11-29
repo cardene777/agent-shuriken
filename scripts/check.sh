@@ -126,7 +126,8 @@ JA_ALLOWED=(
   plugins/product-deck/skills/product-deck/references/banned-words.txt
 )
 # Third-party files copied unmodified; they are checked only for valid syntax. Besides these, every
-# file that a skill's upstream-manifest.txt fingerprints counts as a copied file (vendored_files).
+# file that a skill's upstream-manifest.txt fingerprints, and every file that a pin.json under a skill's
+# vendor/ folder pins, counts as a copied file (vendored_files).
 VENDORED=(plugins/account-cleanup/skills/account-cleanup/data/sites.json)
 # Files allowed over the directories' 256 KiB limit. Each one makes Anthropic's directory hold
 # the plugin for a reviewer, as docs/publishing.md says.
@@ -140,14 +141,20 @@ all_files() {
     [ -f "$f" ] && printf '%s\n' "$f"
   done
 }
-# Third-party files copied unmodified: VENDORED and the files each upstream-manifest.txt fingerprints.
+# Third-party files copied unmodified: VENDORED, the files each upstream-manifest.txt fingerprints, and
+# the files each vendor/*/pin.json pins by sha256 in its "files" map.
 vendored_files() {
-  local manifest dir
+  local manifest pin dir
   printf '%s\n' "${VENDORED[@]}"
   for manifest in plugins/*/skills/*/upstream-manifest.txt; do
     [ -f "$manifest" ] || continue
     dir="$(dirname "$manifest")"
     grep -E '^[0-9a-f]{64}  ' "$manifest" | cut -c67- | sed "s|^|$dir/|"
+  done
+  for pin in plugins/*/skills/*/vendor/*/pin.json; do
+    [ -f "$pin" ] || continue
+    dir="$(dirname "$pin")"
+    jq -r '.files // {} | keys[]' "$pin" | sed "s|^|$dir/|"
   done
 }
 # Text files written in this repository (no vendored data, no images, no fonts).

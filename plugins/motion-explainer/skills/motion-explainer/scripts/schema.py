@@ -25,7 +25,7 @@ FIELDS = {
     "theme.characters": ("default", "faces", "head", "scale"),
     "theme.images": ("file", "px", "crop", "group", "jpeg"),
     "theme.anchors": ("anchors",),
-    "script": ("lang", "title", "subtitle", "lead", "cast", "images", "objects", "scenes", "figures"),
+    "script": ("lang", "title", "subtitle", "lead", "chapters", "cast", "images", "objects", "scenes", "figures"),
     "script.cast": ("character", "label", "tone", "scale"),
     "script.images": ("file", "px", "quality"),
     "object.nodes": ("type", "title", "levels", "edges", "gap", "rowGap", "size"),
@@ -37,17 +37,18 @@ FIELDS = {
     "object.card": ("type", "title", "note", "band", "dot", "frame", "address", "width", "parts"),
     "object.prop": ("type", "image", "states", "width", "label"),
     "part.text": ("type", "id", "hidden", "text", "style"),
-    "part.button": ("type", "id", "hidden", "text", "tone"),
+    "part.button": ("type", "id", "hidden", "text", "tone", "look"),
     "part.row": ("type", "id", "hidden", "parts", "justify"),
     "part.tags": ("type", "id", "hidden", "items"),
     "part.tags.item": ("id", "text", "tone", "hidden"),
-    "part.checks": ("type", "id", "hidden", "items", "style"),
+    "part.checks": ("type", "id", "hidden", "items", "style", "look"),
     "part.checks.item": ("id", "text"),
     "part.slots": ("type", "id", "hidden", "count", "cols", "height", "image", "numbered"),
-    "part.counter": ("type", "id", "hidden", "start", "total", "unit"),
+    "part.counter": ("type", "id", "hidden", "start", "total", "unit", "label", "look"),
     "part.image": ("type", "id", "hidden", "image", "states", "width", "height"),
     "part.field": ("type", "id", "hidden", "label", "placeholder"),
-    "scene": ("chapter", "cast", "objects", "layout", "zoom", "gap", "beats"),
+    "scene": ("chapter", "cast", "objects", "layout", "zoom", "gap", "links", "beats"),
+    "scene.link": ("id", "from", "to", "label", "tone", "dash", "hidden"),
     "scene.cast": ("id", "side"),
     "beat": ("do", "wait", "hold", "fx", "fxAt"),
     "fx": ("word", "size", "dx", "dy", "rot", "burst", "kira", "kdx", "puff", "slash", "ring"),
@@ -69,7 +70,7 @@ ACTIONS = {
     "exit": ("who",),
     "show": ("target", "column"),
     "hide": ("target",),
-    "press": ("target", "text", "tone"),
+    "press": ("target", "text", "tone", "done"),
     "set": ("target", "state", "items"),
     "mark": ("target", "on"),
     "text": ("target", "text", "sub", "tone"),
@@ -77,7 +78,7 @@ ACTIONS = {
     "clear": ("target",),
     "shake": ("target",),
     "fly": ("text", "image", "width", "from", "to", "land"),
-    "stamp": ("target", "text", "image"),
+    "stamp": ("target", "text", "image", "tone"),
     "focus": ("target", "mark", "rect", "pad"),
     "tap": ("target",),
     "fx": ("target",),
@@ -394,6 +395,17 @@ class Script:
             for k, oid in enumerate(col if isinstance(col, list) else [col]):
                 if oid not in object_ids:
                     self.p.add("%s.layout[%d][%d]" % (where, j, k), "names %r, which is not an object" % (oid,))
+        for j, l in enumerate(s.get("links", [])):
+            lw = "%s.links[%d]" % (where, j)
+            if not self.p.fields(lw, l, "scene.link"):
+                continue
+            for end in ("from", "to"):
+                if l.get(end) not in object_ids and l.get(end) not in cast_ids:
+                    self.p.add("%s.%s" % (lw, end), "names %r, which is neither in the cast nor an object" % (l.get(end),))
+            if not is_text(l.get("id")) or l["id"] in self.targets:
+                self.p.add(lw + ".id", "must name the link once in the script")
+            else:
+                self.target(l["id"])
         beats = s.get("beats")
         if not isinstance(beats, list) or not beats:
             self.p.add(where + ".beats", "must hold at least one beat")
