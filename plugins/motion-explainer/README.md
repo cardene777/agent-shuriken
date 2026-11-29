@@ -42,7 +42,7 @@ In GitHub Copilot CLI, write `/motion-explainer` in your request, and in Gemini 
 
 1. The agent reads what you point at, picks one running example that passes the whole mechanism, splits it into steps of scenes that change one thing each, and shows you the plan until you agree
 2. The agent draws the things on screen as SVG, one file per state, and writes the script with the cast, the scenes, and the figures
-3. The agent builds the page, captures the middle and the end of every scene, and plays it frame by frame with `play.py`, which lists every overlap. Then it fixes what covers another thing or reads too small
+3. The agent builds the page, captures the middle and the end of every scene, and fixes what covers another thing or reads too small
 4. The agent checks every line and label, and looks at the page at a desktop width and a phone width before you open it
 5. When you want a video file, the agent writes the page as a 1920x1080 MP4 with `record.py`, showing the stage without the bar and the play button
 
@@ -58,11 +58,8 @@ A scene in the script looks like this.
 ```
 
 A scene names the cast and the columns of things it shows, and its beats say what happens in order: a line in a speech bubble, a thing that turns to another state, a picture that flies from one thing to another, and the effect that lands on a change.
-The engine places the cast at the edges and the things at the middle of the frame, scaled to fit, so nothing overlaps, and a scene can draw arrows with short labels between its things and its cast.
+The engine places the cast at the edges and the things between them, scaled to fit, so nothing overlaps.
 The things on screen can be a picture with states, things in rows joined by lines, things hung on a rail or standing in a tray, a real page zoomed to one part, or a small screen made of buttons, checks, slots, and counters.
-A button, a list of checks, and a counter can take the look of the Sakuga VFX controls.
-Each reacts with its own effects when a character presses it, a rule passes, or a count fills its bar.
-The chapters can also show as Sakuga tabs at the top of the frame.
 `build.py` refuses an unknown field, an unknown character, face, thing, or state, and a picture that would load from outside or run a script, naming the field each time.
 [The script format](skills/motion-explainer/references/script.md) and [the theme format](skills/motion-explainer/references/theme.md) list every field, and [`examples/`](examples/) holds a script in English with one cast member and one in Japanese with two, each with its own pictures.
 
@@ -82,9 +79,7 @@ The page works at a phone width without sideways scroll and reads in light and d
 Its colors and fonts carry the names of the shared theme keys, so with `page-design` installed the agent can apply your look to the page around the video, while the video keeps the colors of its theme.
 `skills/motion-explainer/musubi.json` declares that the skill follows `page-design/verify`, the script of `page-design` that applies the look, as an optional musubi follow, so `musubi check` refuses the skill when that script changed after its last check.
 
-The effects and the controls come from Sakuga VFX by finktheartist.
-The plugin bundles its core and its button, checkbox, progress, and tabs controls unmodified under the MIT license in `skills/motion-explainer/vendor/sakuga-vfx/`, with the license and the commit they come from.
-A page holds only the controls its script uses.
+The effects come from the core of Sakuga VFX by finktheartist, bundled unmodified under the MIT license in `skills/motion-explainer/vendor/sakuga-vfx/`, with the license and the commit it was copied from.
 The seven characters in `skills/motion-explainer/themes/pixel/faces/` were drawn for this plugin with an image model and ship under the plugin's license.
 
 ## Requirements
@@ -93,7 +88,7 @@ The seven characters in `skills/motion-explainer/themes/pixel/faces/` were drawn
 |---|---|
 | Python 3 | Always |
 | `uv` | To build and capture. `build.py` and `capture.py` start again through `uv run --with Pillow==13.0.0`, which fetches Pillow into uv's cache for one run; without `uv`, they write nothing and say how to install it |
-| A Chromium-based browser | To capture and play frames and write an MP4. `capture.py`, `play.py`, and `record.py` use Google Chrome, Chromium, Microsoft Edge, Brave, or Playwright's headless shell already on the machine |
+| A Chromium-based browser | To capture frames and write an MP4. `capture.py` and `record.py` use Google Chrome, Chromium, Microsoft Edge, Brave, or Playwright's headless shell already on the machine |
 | ffmpeg | To write an MP4. `record.py` uses the ffmpeg on `PATH`, or the one `MOTION_EXPLAINER_FFMPEG` names, on macOS and Linux; without it, it writes nothing and says how to install it |
 
 Nothing is installed into the machine's Python.

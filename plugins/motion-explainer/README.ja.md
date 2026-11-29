@@ -46,7 +46,7 @@ GitHub Copilot CLIでは依頼文に`/motion-explainer`と書き、Gemini CLIで
 
 1. エージェントが示された資料を読み、仕組み全体を通る具体例を1つ選び、1つずつ変化する場面を工程にまとめ、あなたが同意するまで構成を直します
 2. エージェントが画面に出す物を状態ごとに1つのSVGに描き、登場人物と場面と補足の図を台本に書きます
-3. エージェントがページを組み立て、各場面の途中と終わりを撮り、`play.py`で1コマずつ再生して流れる間の重なりを全て挙げ、ほかの物を覆う所と小さすぎて読めない所を直します
+3. エージェントがページを組み立て、各場面の途中と終わりを撮り、ほかの物を覆う所と小さすぎて読めない所を直します
 4. エージェントが全ての台詞と名前を確かめ、デスクトップの幅と電話の幅でページを見てからあなたに渡します
 5. 動画のファイルが欲しい時は、エージェントが`record.py`でページを1920×1080のMP4に書き出します。MP4には工程のバーと再生のボタンを入れず、舞台だけを映します
 
@@ -63,11 +63,8 @@ GitHub Copilot CLIでは依頼文に`/motion-explainer`と書き、Gemini CLIで
 
 場面には、出る登場人物と、画面に出す物の列を書きます。
 `beats`には起きることを順に書き、吹き出しの台詞、別の状態に変わる物、ある物から別の物へ飛ぶ絵、変化の所に出る効果を並べます。
-エンジンは登場人物を両端に、画面に出す物を画面の中央に収まる大きさで置くので、何も重なりません。
-場面には、画面に出す物と登場人物の間に、短い名前を添えた矢印を引けます。
+エンジンは登場人物を両端に、画面に出す物をその間に収まる大きさで置くので、何も重なりません。
 画面に出す物には、状態を持つ1枚の絵、線でつながる行の並び、レールに掛かる物やトレーに立つ物、1か所へ寄せる実際のページ、ボタンとチェックと枠と数で作る小さな画面があります。
-ボタンとチェックの並びと数は、Sakuga VFXの部品の見た目にでき、登場人物が押す時、決まりにチェックが付く時、数が棒を満たす時に、部品が自分の効果で応えます。
-章は、画面の上のSakuga VFXのタブにもできます。
 `build.py`は、無い欄、無い登場人物や表情や物や状態、外から読み込むかスクリプトを動かす絵を断り、そのたびに欄の名前を示します。
 [台本の形](skills/motion-explainer/references/script.md)と[テーマの形](skills/motion-explainer/references/theme.md)が全ての欄を挙げ、[`examples/`](examples/)に登場人物1人の英語の台本と、2人の日本語の台本が、それぞれの絵と一緒にあります。
 
@@ -87,8 +84,7 @@ GitHub Copilot CLIでは依頼文に`/motion-explainer`と書き、Gemini CLIで
 色とフォントは共通のテーマのキーの名前を持つので、`page-design`を入れているとエージェントがあなたの見た目を動画の周りのページに当てられます。動画はそのテーマの色を保ちます。
 `skills/motion-explainer/musubi.json`は、見た目を当てる`page-design`のスクリプト`page-design/verify`に従うことを任意のmusubiの従い先として宣言します。そのスクリプトが最後の確認の後に変わると、`musubi check`がスキルを断ります。
 
-効果と部品は、finktheartistのSakuga VFXの中核とボタン、チェックボックス、進み具合の棒、タブのファイルを、MITライセンスのまま改変せず`skills/motion-explainer/vendor/sakuga-vfx/`に同梱して使います。ライセンスと写した元のコミットも同じ場所に置きます。
-ページには、台本が使う部品のファイルだけを入れます。
+効果は、finktheartistのSakuga VFXの中核のファイルを、MITライセンスのまま改変せず`skills/motion-explainer/vendor/sakuga-vfx/`に同梱して使います。ライセンスと写した元のコミットも同じ場所に置きます。
 `skills/motion-explainer/themes/pixel/faces/`の7人は、このプラグインのために画像のモデルで描いた物で、プラグインのライセンスで配ります。
 
 ## 必要な物
@@ -97,7 +93,7 @@ GitHub Copilot CLIでは依頼文に`/motion-explainer`と書き、Gemini CLIで
 |---|---|
 | Python 3 | 常に |
 | `uv` | 組み立てる時と撮る時。`build.py`と`capture.py`は`uv run --with Pillow==13.0.0`で起動し直し、1回の実行の間だけPillowをuvのキャッシュに取ってきます。`uv`が無いと何も書かず、入れ方を示します |
-| Chromium系のブラウザー | 撮る時と再生して確かめる時とMP4に書き出す時。`capture.py`と`play.py`と`record.py`は、このPCに既にあるGoogle Chrome、Chromium、Microsoft Edge、Brave、Playwrightのヘッドレスのシェルのどれかを使います |
+| Chromium系のブラウザー | 撮る時とMP4に書き出す時。`capture.py`と`record.py`は、このPCに既にあるGoogle Chrome、Chromium、Microsoft Edge、Brave、Playwrightのヘッドレスのシェルのどれかを使います |
 | ffmpeg | MP4に書き出す時。`record.py`はmacOSとLinuxで、`PATH`にあるffmpegか`MOTION_EXPLAINER_FFMPEG`が指すffmpegを使います。無いと何も書かず、入れ方を示します |
 
 このPCのPythonには何もインストールしません。

@@ -45,9 +45,6 @@ Every color is a CSS color. The engine names each one as a CSS variable of the s
 | `okSoft` | A pale `ok` behind a passed check |
 | `edge` | The lines of a chart |
 
-The Sakuga VFX controls of a script take their colors from these fields through their `--sk-*` variables.
-Their text takes `ink`, their face `paper`, the button and the bar `primary`, the effects `accent`, their shadow `primarySoft`, a tick `ok`, quieter text `sub`, and the empty track `line`.
-
 ## `fx`
 
 | Field | What it colors |
@@ -66,7 +63,7 @@ Every face of one character is cut by the box that holds all of them, so the fac
 A page holds only the characters its script casts, each with the faces the script names and its default face, so a theme can hold many characters without making every page heavy.
 Draw every face turned to the right: the engine mirrors a character standing on the right so that it faces the middle, and keeps its name tag and bubble as they read.
 Leave the rim out of the pictures: the engine draws a 3-pixel rim around each character, white on a light `bg` and a gray a little lighter than a dark `bg`.
-Draw the faces of every character to one height, so the cast stands with their tops at one line; `themes/pixel` draws each face 648 pixels tall with `characterScale` 0.27, so every character shows about 175 pixels tall and leaves room for the things.
+Draw the faces of every character to one height, so the cast stands with their tops at one line; `themes/pixel` draws each face 648 pixels tall with `characterScale` 0.3333, so every character shows 216 pixels tall.
 
 | Field | Needed | What it holds |
 |---|---|---|

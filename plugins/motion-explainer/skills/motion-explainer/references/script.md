@@ -13,7 +13,6 @@ Every word on screen comes from the script, and every picture from the theme or 
 | `title` | yes | The title of the video, shown at the top of the frame and the page |
 | `subtitle` | no | A shorter line under the title in the frame |
 | `lead` | no | One sentence above the video that says what it follows |
-| `chapters` | no | `tabs` shows the named chapters as a Sakuga VFX tab bar at the top of the frame, whose tab slides to the chapter that plays; the name of the chapter shows under the title when left out |
 | `cast` | no | The cast members by id, below |
 | `images` | no | The pictures of this script alone by name, below |
 | `objects` | no | The things on screen by id, below. An id holds no dot |
@@ -159,24 +158,14 @@ Every part has `type`, an optional `id` that a beat names it by, and `hidden` to
 | Part `type` | Fields | What it shows |
 |---|---|---|
 | `text` | `text`, `style` | Words; `style` is `title`, `lead`, `sub`, or `body`, `body` when left out. `**words**` makes them bold |
-| `button` | `text`, `tone`, `look` | A button, `accent` when `tone` is left out |
+| `button` | `text`, `tone` | A button, `accent` when `tone` is left out |
 | `row` | `parts`, `justify` | Parts side by side; `justify` is `start`, `center`, or `end` |
 | `tags` | `items` | Pills, each with `id`, `text`, `tone`, and `hidden` |
-| `checks` | `items`, `style`, `look` | A list of checks, each with `id` and `text`; `set` gives one the state `ok` or `ng`. `style` `plain` drops the boxes |
+| `checks` | `items`, `style` | A list of checks, each with `id` and `text`; `set` gives one the state `ok` or `ng`. `style` `plain` drops the boxes |
 | `slots` | `count`, `cols`, `height`, `image`, `numbered` | Empty slots that `fill` fills with `image` one by one; `numbered` shows a number in each |
-| `counter` | `start`, `total`, `unit`, `label`, `look` | A count such as 3/20; `count` and `fill` move it. `label` names the bar of the Sakuga look |
+| `counter` | `start`, `total`, `unit` | A count such as 3/20; `count` and `fill` move it |
 | `image` | `image`, `states`, `width`, `height` | A picture with states |
 | `field` | `label`, `placeholder` | An input box that `type` writes into |
-
-`look` `sakuga` draws a `button`, `checks`, or `counter` part as a control of Sakuga VFX, which reacts with its own effects as the beats play.
-
-| Part `type` | With `look` `sakuga` |
-|---|---|
-| `button` | `press` presses it with its impact, and `press` with `done` lands its check |
-| `checks` | Each row is a checkbox that ticks when `set` gives it `ok`, and a row set `ng` shows a cross |
-| `counter` | `count` and `fill` also fill a progress bar toward `total`, with `label` over it |
-
-The page holds only the files of the controls its script uses, bundled unchanged in `vendor/sakuga-vfx`, and a jump in the player puts every control back as it started.
 
 ## `scenes`
 
@@ -191,7 +180,6 @@ Scenes in a row with the same `chapter` make one step of the bar at the bottom, 
 | `layout` | no | The objects as columns, each a list from the top, such as `[["browser"], ["cache", "origin"]]`; it wins over `objects` |
 | `zoom` | no | The largest scale of the objects, 1.3 when left out |
 | `gap` | no | The pause before the scene in milliseconds, 300 when left out |
-| `links` | no | Arrows between the objects and the cast of the scene, below |
 | `beats` | yes | What happens, in order, below |
 
 A cast member in `cast`:
@@ -201,24 +189,7 @@ A cast member in `cast`:
 | `id` | The id of the cast member |
 | `side` | `left` or `right`; the cast alternates from the left when left out |
 
-The cast stands in columns at the left and right edges.
-The objects sit at the middle of the frame, scaled to fit, and move off it only as far as the cast needs, so nothing overlaps.
-A thing that arrives while a thing that stays slides to a new place fades in after the slide ends, so it never shows over the sliding one.
-
-A link in `links` draws an arrow from the edge of one box to the edge of another, so a viewer sees what goes where:
-
-| Field | Needed | What it holds |
-|---|---|---|
-| `id` | yes | The id of the arrow, once in the script; `show` and `hide` name it |
-| `from` | yes | The object or the cast member the arrow starts at |
-| `to` | yes | The object or the cast member it points at |
-| `label` | no | A short name that stands beside the middle of the line, so the line stays whole |
-| `tone` | no | The color of the arrow and its label, a color name of the theme, `sub` when left out |
-| `dash` | no | `true` draws the line dashed |
-| `hidden` | no | `true` keeps the arrow off until `show` names it |
-
-An arrow grows in as its scene starts and goes off with its scene.
-Keep two arrows or fewer in a scene, so the labels do not crowd the things.
+The cast stands in columns at the left and right edges, and the objects share the room between them, scaled to fit, so nothing overlaps.
 
 ## Beats
 
@@ -243,9 +214,9 @@ A jump to a step, and a reader who asks for reduced motion, set the end state of
 | `emote` | `who`, `emote` | Shows `!`, `?`, or `♪` over the head, or takes it off with `null`; a new scene takes it off |
 | `enter` | `who`, `side` | Brings one cast member or a list of them on screen |
 | `exit` | `who` | Takes one cast member or a list of them off screen |
-| `show` | `target`, `column` | Shows a hidden part or arrow, or adds an object to the scene, in the column `column` or a new one |
-| `hide` | `target` | Hides a part or an arrow, or takes an object out of the scene |
-| `press` | `target`, `text`, `tone`, `done` | Presses a button, and may change its words and color; `done` `true` lands the check of a Sakuga button instead of pressing it |
+| `show` | `target`, `column` | Shows a hidden part, or adds an object to the scene, in the column `column` or a new one |
+| `hide` | `target` | Hides a part, or takes an object out of the scene |
+| `press` | `target`, `text`, `tone` | Presses a button, and may change its words and color |
 | `set` | `target`, `state`, `items` | Gives a part a state such as `ok`, `ng`, `done`, or `need`; for slots, `items` names the slot numbers |
 | `mark` | `target`, `on` | Highlights a part, or takes the highlight off with `on` `false` |
 | `text` | `target`, `text`, `sub`, `tone` | Rewrites the words of a part, a node's name, or a mark |
@@ -253,7 +224,7 @@ A jump to a step, and a reader who asks for reduced motion, set the end state of
 | `clear` | `target` | Puts one part or a list of them back as they started |
 | `shake` | `target` | Shakes an object or a part |
 | `fly` | `text`, `image`, `width`, `from`, `to`, `land` | Flies a picture, or a slip with words, from one object or cast member to another, and fires `land` where it lands |
-| `stamp` | `target`, `text`, `image`, `tone` | Stamps words on an object, pressed by the picture `image`, `stamp` when the theme has one; on a card it sits on the top right corner. `tone` `ok` stamps in the color of a passed check |
+| `stamp` | `target`, `text`, `image` | Stamps words on an object, pressed by the picture `image`, `stamp` when the theme has one |
 | `focus` | `target`, `mark`, `rect`, `pad` | Moves and zooms a screen so a mark or a rect fills the window; without either it shows the top again |
 | `tap` | `target` | Moves the pointer to a mark of a screen and clicks it |
 | `fx` | `target` | Fires only its effect at the target |

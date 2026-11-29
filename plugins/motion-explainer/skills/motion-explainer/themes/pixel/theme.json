@@ -33,7 +33,7 @@
     ]
   },
   "floorY": 478,
-  "characterScale": 0.27,
+  "characterScale": 0.3333,
   "characters": {
     "guide": {
       "default": "wait",

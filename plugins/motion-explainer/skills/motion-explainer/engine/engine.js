@@ -11,8 +11,7 @@ const mx = document.querySelector('#me-player .mx');
 const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// A number and the unit after it (20 USDC) stay on one line.
-const rich = s => esc(s).replace(/(\d) (?=[A-Za-z])/g, '$1\u00a0').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const img = n => (TH.images || {})[n];
 const color = k => TH.colors[k] || k;
 const off = (e, v) => e.toggleAttribute('data-off', !!v);
@@ -20,10 +19,6 @@ const off = (e, v) => e.toggleAttribute('data-off', !!v);
 /* Theme */
 for (const [k, v] of Object.entries(TH.colors)) mx.style.setProperty('--' + k, v);
 mx.style.setProperty('--font', TH.font);
-/* The Sakuga VFX controls take the theme's colors through their own variables. */
-for (const [k, v] of Object.entries({ ink: 'ink', card: 'paper', pri: 'primary', acc: 'accent', soft: 'primarySoft', tick: 'ok', fill: 'primary', dim: 'sub', track: 'line' }))
-  if (TH.colors[v]) mx.style.setProperty('--sk-' + k, TH.colors[v]);
-mx.style.setProperty('--sk-sh', '4px 5px 0 var(--sk-soft)');
 mx.style.setProperty('--floor', TH.floorY + 'px');
 for (const n of ['ok', 'ng']) if (img(n)) mx.style.setProperty('--img-' + n, `url(${img(n)})`);
 /* The engine draws the rim of each character, so a picture holds none: white on a light background, and on
@@ -44,11 +39,8 @@ const bg = el('div', 'bg'); if (img('background')) bg.style.backgroundImage = `u
 const ttl = el('div', 'ttl', `<div class="vt">${TH.mark ? `<img alt="" src="${img(TH.mark)}">` : ''}<span>${esc(SC.title)}</span>${SC.subtitle ? `<small>${esc(SC.subtitle)}</small>` : ''}</div><div class="step"></div>`);
 const stepEl = ttl.querySelector('.step');
 const objLayer = el('div', 'objs'), actLayer = el('div', 'actors'), flyLayer = el('div', 'flies');
-const NS = 'http://www.w3.org/2000/svg', svgEl = (tag, cls) => { const e = document.createElementNS(NS, tag); if (cls) e.setAttribute('class', cls); return e; };
-const linkSvg = svgEl('svg', 'links'), linkLabels = el('div', 'linklabels');
-linkSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 const bubble = el('div', 'bubble', '<p></p>'), bl = bubble.firstChild;
-cv.append(bg, ttl, objLayer, linkSvg, linkLabels, actLayer, bubble, flyLayer);
+cv.append(bg, ttl, objLayer, actLayer, bubble, flyLayer);
 const badge = el('div', 'pausebadge', '<svg class="ui" viewBox="0 0 34 34"><path class="ico" d="M11 6 L28 17 L11 28 Z"/></svg>');
 const progress = el('div', 'progress');
 mx.append(badge, progress);
@@ -68,29 +60,17 @@ function buildPart(oid, p) {
   let e;
   switch (p.type) {
     case 'text': e = el('p', 'part t-' + (p.style || 'body'), rich(p.text)); break;
-    case 'button':
-      // A Sakuga button sits in a holder, so that clearing it builds a fresh one without the landed check.
-      if (p.look === 'sakuga') { e = el('div', 'part skbtn', `<sakuga-button>${esc(p.text)}</sakuga-button>`); break; }
-      e = el('button', 'part btn', esc(p.text)); e.type = 'button'; e.tabIndex = -1; e.dataset.tone = p.tone || 'accent'; e._tone = e.dataset.tone; break;
+    case 'button': e = el('button', 'part btn', esc(p.text)); e.type = 'button'; e.tabIndex = -1; e.dataset.tone = p.tone || 'accent'; e._tone = e.dataset.tone; break;
     case 'row': e = el('div', 'part row'); if (p.justify) e.style.justifyContent = { start: 'flex-start', end: 'flex-end', center: 'center' }[p.justify]; for (const q of p.parts) e.append(buildPart(oid, q)); break;
     case 'tags': e = el('div', 'part tags'); for (const t of p.items) { const s = el('span', 'tg', esc(t.text)); s.dataset.tone = t.tone || 'primary'; s._tone = s.dataset.tone; s._off = !!t.hidden; off(s, t.hidden); e.append(s); if (t.id) reg(`${oid}.${t.id}`, s, true); } break;
-    case 'checks': {
-      // With the Sakuga look each row is a Sakuga checkbox, ticked when the row passes.
-      const sk = p.look === 'sakuga';
-      e = el('ul', 'part checks' + (p.style === 'plain' ? ' plain' : '') + (sk ? ' sk' : ''));
-      for (const it of p.items) { const li = el('li', '', sk ? `<sakuga-checkbox>${rich(it.text)}</sakuga-checkbox><b class="tok"></b>` : `<span>${rich(it.text)}</span><b class="tok"></b>`); e.append(li); reg(`${oid}.${it.id}`, li, true); }
-      break;
-    }
+    case 'checks': e = el('ul', 'part checks' + (p.style === 'plain' ? ' plain' : '')); for (const it of p.items) { const li = el('li', '', `<span>${rich(it.text)}</span><b class="tok"></b>`); e.append(li); reg(`${oid}.${it.id}`, li, true); } break;
     case 'slots': {
       e = el('div', 'part slots'); e.style.setProperty('--cols', p.cols || p.count);
       if (p.height) e.style.setProperty('--sh', p.height + 'px');
       e._items = Array.from({ length: p.count }, (_, i) => { const s = el('div', 'slot', p.numbered ? `<i>${i + 1}</i>` : ''); if (img(p.image)) s.style.setProperty('--img', `url(${img(p.image)})`); e.append(s); return s; });
       break;
     }
-    case 'counter':
-      // With the Sakuga look the count also fills a Sakuga progress bar toward the total.
-      if (p.look === 'sakuga') { e = el('div', 'part counter skprog', `<sakuga-progress label="${esc(p.label || '')}"></sakuga-progress><p><b>${esc(p.start ?? 0)}</b> / ${esc(p.total)}${esc(p.unit || '')}</p>`); e._total = p.total; break; }
-      e = el('div', 'part counter', `<b>${esc(p.start ?? 0)}</b>/${esc(p.total)}${esc(p.unit || '')}`); break;
+    case 'counter': e = el('div', 'part counter', `<b>${esc(p.start ?? 0)}</b>/${esc(p.total)}${esc(p.unit || '')}`); break;
     case 'image': e = el('div', 'part pic'); e.style.width = (p.width || 110) + 'px'; e.style.height = (p.height || 80) + 'px'; images(e, p.image, p.states); break;
     case 'field': e = el('div', 'part field', `<label>${esc(p.label)}</label><div class="box"><span class="val"></span><span class="ph">${esc(p.placeholder || '')}</span></div>`); break;
     default: throw new Error('unknown part type: ' + p.type);
@@ -300,8 +280,6 @@ for (const [id, s] of Object.entries(SC.objects)) {
     if (s.title && s.band) { const b = el('div', 'band', esc(s.title) + (s.note ? `<small>${esc(s.note)}</small>` : '')); b.style.background = color(s.band); body.append(b); }
     else if (s.title) body.append(el('div', 'head', `<i style="background:${color(s.dot || 'primary')}"></i>${esc(s.title)}${s.note ? `<small>${esc(s.note)}</small>` : ''}`));
     for (const p of s.parts || []) body.append(buildPart(id, p));
-    // A Sakuga control throws its effects past its edges, so its card does not clip them.
-    if (JSON.stringify(s.parts || []).includes('"look":"sakuga"')) body.classList.add('has-sk');
   }
   const wrap = el('div', 'obj'); wrap.dataset.object = id; wrap.append(body); off(wrap, true); objLayer.append(wrap);
   OBJ[id] = { wrap, body, spec: s }; R[id] = body;
@@ -338,134 +316,49 @@ function act(id, a, f) {
   if (a === 'write' || f) { void w.offsetWidth; w.classList.add(a); }
 }
 
-/* Links: an arrow from one thing to another with a short label, declared by a scene, so the reader sees
-   what goes where. The arrow runs between the edges of the two boxes at their final places in the layout. */
-const LK = {};
-for (const s of SC.scenes) for (const l of s.links || []) {
-  const g = svgEl('g', 'link'), path = svgEl('path', 'line'), head = svgEl('path', 'head');
-  g.append(path, head); linkSvg.append(g);
-  const label = l.label ? el('span', 'llabel', rich(l.label)) : null;
-  if (label) linkLabels.append(label);
-  for (const e of [g, label]) if (e) { e.dataset.tone = l.tone || 'sub'; off(e, true); }
-  if (l.dash) g.classList.add('dash');
-  LK[l.id] = { ...l, g, path, head, label, on: false };
-}
-function linkBox(id) {
-  if (OBJ[id]) {
-    const w = OBJ[id].wrap; if (w.hasAttribute('data-off')) return null;
-    const s = parseFloat((w.style.transform.match(/scale\(([\d.]+)\)/) || [0, 1])[1]), b = OBJ[id].body;
-    return { x: parseFloat(w.style.left), y: parseFloat(w.style.top), w: b.offsetWidth * s, h: b.offsetHeight * s };
-  }
-  if (ACT[id]) { const A = ACT[id]; if (A.w.hasAttribute('data-off')) return null; return { x: parseFloat(A.w.style.left), y: TH.floorY - A.height, w: A.width, h: A.height }; }
-  return null;
-}
-function edgePoint(b, dx, dy, pad) {
-  const hw = b.w / 2 + pad, hh = b.h / 2 + pad, t = Math.min(dx ? hw / Math.abs(dx) : 1e9, dy ? hh / Math.abs(dy) : 1e9);
-  return [b.x + b.w / 2 + dx * t, b.y + b.h / 2 + dy * t];
-}
-function drawLinks() {
-  const shown = Object.values(LK).filter(l => l.on);
-  for (const l of Object.values(LK)) {
-    const a = l.on && linkBox(l.from), b = l.on && linkBox(l.to);
-    off(l.g, !(a && b)); if (l.label) off(l.label, !(a && b));
-    // An arrow that goes off drops its grow animation too: the animation holds the label at full opacity,
-    // which would keep the label of an earlier scene on screen over the next one.
-    if (!a || !b) { for (const e of [l.g, l.label]) if (e) e.classList.remove('grow', 'late'); continue; }
-    let dx = (b.x + b.w / 2) - (a.x + a.w / 2), dy = (b.y + b.h / 2) - (a.y + a.h / 2);
-    const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
-    // Two arrows between the same two things, one each way, bow apart, one above and one below the straight line.
-    const twin = shown.some(o => o !== l && o.from === l.to && o.to === l.from), bow = twin ? 30 : 0;
-    const p0 = edgePoint(a, dx, dy, 6), p1 = edgePoint(b, -dx, -dy, 10);
-    const c = [(p0[0] + p1[0]) / 2 - dy * bow, (p0[1] + p1[1]) / 2 + dx * bow];
-    l.path.setAttribute('d', `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`);
-    let tx = p1[0] - c[0], ty = p1[1] - c[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
-    const L = 13, Wd = 7.5, hx = p1[0] + tx * 2, hy = p1[1] + ty * 2;
-    l.head.setAttribute('d', `M${hx.toFixed(1)} ${hy.toFixed(1)} L${(hx - tx * L - ty * Wd).toFixed(1)} ${(hy - ty * L + tx * Wd).toFixed(1)} L${(hx - tx * L + ty * Wd).toFixed(1)} ${(hy - ty * L - tx * Wd).toFixed(1)} Z`);
-    // The label stands beside the middle of the arrow, not on it, so the line stays whole: above a level
-    // arrow, right of an upright one, and on the outside of a bowed one.
-    if (l.label) {
-      const mx0 = (p0[0] + 2 * c[0] + p1[0]) / 4, my0 = (p0[1] + 2 * c[1] + p1[1]) / 4;
-      let nx = -(p1[1] - p0[1]), ny = p1[0] - p0[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
-      if (bow ? (nx * -dy + ny * dx) < 0 : (Math.abs(ny) > 0.35 ? ny > 0 : nx < 0)) { nx = -nx; ny = -ny; }
-      const d = 7 + Math.abs(nx) * l.label.offsetWidth / 2 + Math.abs(ny) * l.label.offsetHeight / 2;
-      l.label.style.left = (mx0 + nx * d) + 'px'; l.label.style.top = (my0 + ny * d) + 'px';
-    }
-  }
-}
-function linkOn(l, on, f) {
-  l.on = on; drawLinks();
-  if (on && f) { for (const e of [l.g, l.label]) if (e) { e.classList.remove('grow'); void e.getBoundingClientRect(); e.classList.add('grow'); } }
-}
-
 /* Layout: actors take columns at the left and right edges, objects share the space between them. */
 let comp = { cast: [], columns: [] }, speaker = null;
 const PAD = 12, ACOL = 176, GAP = 18, TOP = 84, BOTTOM = H - 26;
-function placeAt(e, left, top, scale, after) {
+function placeAt(e, left, top, scale) {
   const was = e.hasAttribute('data-off');
   if (was) e.classList.add('snap');
-  if (was && after) e.classList.add('after');
   e.style.left = left + 'px';
   if (top != null) e.style.top = top + 'px';
   if (scale != null) e.style.transform = `scale(${scale})`;
   off(e, false);
-  if (was) { void e.offsetWidth; e.classList.remove('snap', 'after'); }
-}
-/* Whether a thing on screen would slide to another place, or to another size. */
-function slides(e, left, top, scale) {
-  if (e.hasAttribute('data-off') || !e.style.left) return false;
-  const far = (a, b, d) => b != null && Math.abs(parseFloat(a) - b) > d;
-  return far(e.style.left, left, 1) || far(e.style.top, top, 1) || far(e.style.transform.replace(/[^\d.]/g, ''), scale, 0.005);
-}
-/* A Sakuga progress bar keeps drawing its cloud on the page-wide canvas for as long as it is in the page, even
-   when its thing has faded out. So a thing that leaves the scene takes its bars out of the page, which stops
-   their drawing, and puts them back when it returns. */
-function park(body, away) {
-  if (away) for (const e of body.querySelectorAll('sakuga-progress')) { const mark = document.createComment('parked'); mark._el = e; e.replaceWith(mark); (body._parked = body._parked || []).push(mark); }
-  else if (body._parked) { for (const m of body._parked) if (m.parentNode) m.replaceWith(m._el); body._parked = null; }
+  if (was) { void e.offsetWidth; e.classList.remove('snap'); }
 }
 function layout() {
-  const plan = [], put = (e, left, top = null, scale = null) => plan.push([e, left, top, scale]);
   const cast = comp.cast.filter(c => ACT[c.id]);
   cast.forEach((c, i) => { c._side = c.side || (i % 2 ? 'right' : 'left'); ACT[c.id].w.dataset.side = c._side; });
   const left = cast.filter(c => c._side === 'left'), right = cast.filter(c => c._side === 'right');
   const col = c => Math.max(ACOL, ACT[c.id].width + 8);
   let x = PAD;
-  for (const c of left) { put(ACT[c.id].w, x + (col(c) - ACT[c.id].width) / 2); x += col(c); }
+  for (const c of left) { placeAt(ACT[c.id].w, x + (col(c) - ACT[c.id].width) / 2); x += col(c); }
   let xr = W - PAD;
-  for (const c of right) { xr -= col(c); put(ACT[c.id].w, xr + (col(c) - ACT[c.id].width) / 2); }
+  for (const c of right) { xr -= col(c); placeAt(ACT[c.id].w, xr + (col(c) - ACT[c.id].width) / 2); }
   for (const id in ACT) if (!cast.some(c => c.id === id)) off(ACT[id].w, true);
 
-  // A scene with arrows leaves room for them: wider gaps between columns and from the cast.
-  // An arrow from a member of the cast needs more room on that side, for the arrow and the label above it.
-  const gx = comp.links ? 80 : GAP, gy = comp.links ? 58 : GAP, room = comp.links ? 30 : 0;
-  const onLinks = (comp.linkIds || []).map(id => LK[id]), touches = side => onLinks.some(l => side.some(c => c.id === l.from || c.id === l.to)) ? 60 : 0;
-  const x0 = left.length ? x + 4 + room + touches(left) : 30, x1 = right.length ? xr - 4 - room - touches(right) : W - 30;
+  const x0 = left.length ? x + 4 : 30, x1 = right.length ? xr - 4 : W - 30;
   const cols = comp.columns.map(c => c.filter(id => OBJ[id])).filter(c => c.length);
   const shown = new Set(cols.flat());
   for (const id in OBJ) if (!shown.has(id)) off(OBJ[id].wrap, true);
-  for (const id in OBJ) park(OBJ[id].body, !shown.has(id));
   if (cols.length) {
     const dims = cols.map(c => {
       const ws = c.map(id => OBJ[id].body.offsetWidth), hs = c.map(id => OBJ[id].body.offsetHeight);
-      return { w: Math.max(...ws), h: hs.reduce((a, b) => a + b, 0) + gy * (c.length - 1), ws, hs };
+      return { w: Math.max(...ws), h: hs.reduce((a, b) => a + b, 0) + GAP * (c.length - 1), ws, hs };
     });
-    const totW = dims.reduce((a, d) => a + d.w, 0) + gx * (cols.length - 1), maxH = Math.max(...dims.map(d => d.h));
+    const totW = dims.reduce((a, d) => a + d.w, 0) + GAP * (cols.length - 1), maxH = Math.max(...dims.map(d => d.h));
     const s = Math.min(comp.zoom || 1.3, (x1 - x0) / totW, (BOTTOM - TOP) / maxH);
-    // The objects center on the frame, and move off the middle only as far as the cast needs.
-    let cx = Math.max(x0, Math.min(x1 - totW * s, W / 2 - totW * s / 2));
+    let cx = x0 + ((x1 - x0) - totW * s) / 2;
     cols.forEach((c, i) => {
       const d = dims[i];
       let cy = TOP + ((BOTTOM - TOP) - d.h * s) / 2;
-      c.forEach((id, j) => { put(OBJ[id].wrap, cx + (d.w - d.ws[j]) * s / 2, cy, s); cy += (d.hs[j] + gy) * s; });
-      cx += (d.w + gx) * s;
+      c.forEach((id, j) => { placeAt(OBJ[id].wrap, cx + (d.w - d.ws[j]) * s / 2, cy, s); cy += (d.hs[j] + GAP) * s; });
+      cx += (d.w + GAP) * s;
     });
   }
-  // A thing that arrives while a thing that stays slides waits until the slide ends, so it never fades in over
-  // the sliding one.
-  const after = plan.some(a => slides(...a));
-  for (const a of plan) placeAt(...a, after);
   placeBubble();
-  drawLinks();
 }
 function placeBubble() {
   const A = speaker && ACT[speaker];
@@ -515,8 +408,7 @@ function fly(b) {
 function stamp(b, f) {
   const host = OBJ[b.target] ? OBJ[b.target].body : R[b.target];
   let s = host.querySelector(':scope > .stamp');
-  if (!s) { s = el('div', 'stamp'); host.append(s); }
-  s.textContent = b.text || ''; if (b.tone) s.dataset.tone = b.tone; else delete s.dataset.tone;
+  if (!s) { s = el('div', 'stamp', esc(b.text || '')); host.append(s); }
   if (!f || !img(b.image || 'stamp')) { s.setAttribute('data-on', ''); if (f) effect(b.fx, s); return; }
   const im = el('img', 'stamper'); im.alt = ''; im.src = img(b.image || 'stamp');
   const [cx, cy] = centerOf(s), w = 64, h = w * ((TH.aspect || {})[b.image || 'stamp'] || 1.6);
@@ -532,13 +424,9 @@ const DO = {
     if (b.face) face(b.who, b.face);
     if (b.act !== undefined) act(b.who, b.act, f);
     if (b.emote !== undefined) emote(b.who, b.emote);
-    // A new speaker's bubble appears over that speaker at once: sliding there would sweep it across the frame.
-    const moved = speaker !== b.who;
     speaker = b.who; bl.innerHTML = rich(b.text); caption(b.who, b.text);
     if (f) { bl.classList.remove('pop'); void bl.offsetWidth; bl.classList.add('pop'); }
-    if (moved) bubble.classList.add('snap');
     placeBubble();
-    if (moved) { void bubble.offsetWidth; bubble.classList.remove('snap'); }
   },
   face(b) { face(b.who, b.face); },
   act(b, f) { act(b.who, b.act, f); },
@@ -546,31 +434,18 @@ const DO = {
   enter(b) { for (const w of [].concat(b.who)) if (!comp.cast.some(c => c.id === w)) comp.cast.push({ id: w, side: b.side }); layout(); },
   exit(b) { const ws = [].concat(b.who); comp.cast = comp.cast.filter(c => !ws.includes(c.id)); if (ws.includes(speaker)) speaker = null; layout(); },
   show(b, f) {
-    if (LK[b.target]) linkOn(LK[b.target], true, f);
-    else if (OBJ[b.target]) { if (!comp.columns.flat().includes(b.target)) { if (comp.columns[b.column]) comp.columns[b.column].push(b.target); else comp.columns.push([b.target]); } layout(); }
+    if (OBJ[b.target]) { if (!comp.columns.flat().includes(b.target)) { if (comp.columns[b.column]) comp.columns[b.column].push(b.target); else comp.columns.push([b.target]); } layout(); }
     else { const e = R[b.target]; off(e, false); edgeOff(e, false); refreshNodes(e); if (f) edgeGrow(e); }
   },
-  hide(b, f) {
-    if (LK[b.target]) linkOn(LK[b.target], false, f);
-    else if (OBJ[b.target]) { comp.columns = comp.columns.map(c => c.filter(x => x !== b.target)); layout(); }
+  hide(b) {
+    if (OBJ[b.target]) { comp.columns = comp.columns.map(c => c.filter(x => x !== b.target)); layout(); }
     else { off(R[b.target], true); edgeOff(R[b.target], true); refreshNodes(R[b.target]); }
   },
-  press(b, f) {
-    const e = R[b.target], sk = e.querySelector(':scope > sakuga-button');
-    // A Sakuga button plays its impact when pressed, and lands its check when the press worked (done).
-    if (sk) { if (b.done) { if (sk.done) sk.done(0); } else if (f && !REDUCE && sk.impact) sk.impact(); return; }
-    if (b.text) e.textContent = b.text; if (b.tone) e.dataset.tone = b.tone; if (f) { e.classList.add('press'); later(140, () => e.classList.remove('press')); }
-  },
-  set(b, f) {
+  press(b, f) { const e = R[b.target]; if (b.text) e.textContent = b.text; if (b.tone) e.dataset.tone = b.tone; if (f) { e.classList.add('press'); later(140, () => e.classList.remove('press')); } },
+  set(b) {
     const e = R[b.target];
     if (e._items) for (const n of b.items || e._items.map((_, i) => i + 1)) { if (b.state) e._items[n - 1].dataset.s = b.state; else delete e._items[n - 1].dataset.s; }
     else if (b.state) e.dataset.s = b.state; else delete e.dataset.s;
-    // A row that passes ticks its Sakuga checkbox: with its effects when played, quietly on a jump.
-    const cb = e.querySelector(':scope > sakuga-checkbox');
-    if (cb && b.state === 'ok' && !cb.checked) {
-      const inp = f && !REDUCE && cb.shadowRoot && cb.shadowRoot.querySelector('input');
-      if (inp) inp.click(); else cb.checked = true;
-    }
   },
   mark(b) { const e = R[b.target]; if (b.on === false) e.removeAttribute('data-on'); else e.setAttribute('data-on', ''); },
   text(b) { const e = R[b.target], t = e._label0 !== undefined ? e.querySelector('.nlabel') : (e.querySelector(':scope > .mtext') || e); t.innerHTML = rich(b.text) + (b.sub ? `<small>${esc(b.sub)}</small>` : ''); off(t, false); if (b.tone) e.dataset.tone = b.tone; if (t !== e) { layout(); drawEdges(e.closest('.nodes')); } },
@@ -626,8 +501,6 @@ SC.scenes.forEach((s, si) => {
       const from = b.from ?? 0, step = b.step ?? 60;
       for (let n = from + 1; n <= b.to; n++) BEATS.push([t + (n - from - 1) * step, f => {
         const e = R[b.target]; e.querySelector('b').textContent = n;
-        const pg = e.querySelector(':scope > sakuga-progress');
-        if (pg && pg.set) pg.set(n / e._total, !f);
         if (n === b.to && b.state) e.dataset.s = b.state;
         if (f && b.fx && (n - from) % (b.fxEvery || 1e9) === 1) effect(b.fx, e);
       }]);
@@ -668,28 +541,10 @@ const SEG = CH.map(c => {
 });
 function setBar(t) { for (const s of SEG) s.fill.style.width = Math.max(0, Math.min(1, (t - s.t) / (s.end - s.t))) * 100 + '%'; }
 let stepNow = -1;
-/* With chapters as tabs, the named chapters are the tabs of a Sakuga tab bar at the top, and the tab of the
-   chapter being played is raised: it slides there with its landing effects when played, and moves there
-   quietly on a jump. */
-const NAMED = CH.filter(c => c.name);
-let tabsEl = null;
-if (SC.chapters === 'tabs' && NAMED.length) {
-  ttl.classList.add('tabs');
-  tabsEl = el('sakuga-tabs', '', NAMED.map(c => `<option>${esc(c.name)}</option>`).join(''));
-  tabsEl.setAttribute('label', SC.title);
-  stepEl.append(tabsEl);
-}
 function chapter(i, f) {
   if (i === stepNow) return;
   stepNow = i;
   SEG.forEach((s, j) => { s.b.dataset.s = j < i ? 'done' : (j === i ? 'now' : ''); });
-  if (tabsEl) {
-    const n = NAMED.indexOf(CH[i]);
-    if (n < 0) return;
-    const tab = tabsEl.shadowRoot && tabsEl.shadowRoot.querySelectorAll('button[role=tab]')[n];
-    if (f && !REDUCE && tab) tab.click(); else tabsEl.selected = n;
-    return;
-  }
   const old = stepEl.querySelector('.cur:not(.out)');
   if (!CH[i].name) { if (old) old.remove(); return; }
   const named = CH.filter(c => c.name).length, n = CH.slice(0, i + 1).filter(c => c.name).length;
@@ -701,17 +556,12 @@ function chapter(i, f) {
 
 function scene(i, f) {
   const s = SC.scenes[i];
-  comp = { cast: (s.cast || []).map(c => typeof c === 'string' ? { id: c } : { ...c }), columns: (s.layout || (s.objects || []).map(o => [o])).map(c => [].concat(c)), zoom: s.zoom, links: !!(s.links || []).length, linkIds: (s.links || []).map(l => l.id) };
+  comp = { cast: (s.cast || []).map(c => typeof c === 'string' ? { id: c } : { ...c }), columns: (s.layout || (s.objects || []).map(o => [o])).map(c => [].concat(c)), zoom: s.zoom };
   if (!comp.cast.some(c => c.id === speaker)) speaker = null;
   // A mark over a head is a reaction to one moment, so it does not carry into the next scene.
   for (const id in ACT) emote(id, null);
-  // So is a stamp: the verdict of one scene does not stay on the thing in the next.
-  for (const id in OBJ) OBJ[id].body.querySelectorAll('.stamp').forEach(e => e.remove());
   chapter(RUN[i], f);
-  for (const l of Object.values(LK)) l.on = false;
-  for (const l of s.links || []) LK[l.id].on = !l.hidden;
   layout();
-  if (f) for (const l of s.links || []) if (!l.hidden) for (const e of [LK[l.id].g, LK[l.id].label]) if (e) { e.classList.remove('grow', 'late'); void e.getBoundingClientRect(); e.classList.add('grow', 'late'); }
 }
 function reset() {
   flyLayer.innerHTML = '';
@@ -722,10 +572,7 @@ function reset() {
   for (const id in ACT) { face(id, ACT[id].ch.default); emote(id, null); act(id, null); }
   speaker = null; bl.textContent = ''; caption(null, '');
   comp = { cast: [], columns: [] };
-  for (const l of Object.values(LK)) l.on = false;
-  drawLinks();
-  if (!tabsEl) stepEl.innerHTML = '';
-  stepNow = -1;
+  stepEl.innerHTML = ''; stepNow = -1;
   SEG.forEach(s => { s.b.dataset.s = ''; });
 }
 /* Sets the end state of every beat before t, without motion or effects. */
