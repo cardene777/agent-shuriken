@@ -29,6 +29,8 @@
 #      on the corner of its card, a new speaker's bubble does not slide, a thing that leaves fades out
 #      first, a number keeps its unit on its line, and the play check reports overlaps while a page plays
 #      and finds none while both examples play.
+#   8. The picture of every box of a flow or compare figure fits inside the box at the largest size that
+#      keeps its shape, and a screen picture still covers its box from the top.
 #
 # The browser cases open a copy of a built page with a probe script added. The probe drives window.MX and
 # writes what it saw into <pre id="mx-probe">, which `browser.py dump` prints. Animation frames do not run
@@ -1698,6 +1700,82 @@ both_examples_play_without_an_overlap() {
   done
 }
 
+# The probe body that reads each box of the flow and compare figures: the inside of the box (its box less
+# its padding), the box of its picture, the size of the image file, and whether it is a screen picture.
+FIGURE_BOXES_JS='
+out.boxes = [...document.querySelectorAll("#me-figures figure[data-kind=flow] .me-chip, #me-figures figure[data-kind=compare] .me-chip")].map(c => {
+  const r = c.getBoundingClientRect(), s = getComputedStyle(c), i = c.querySelector("img"), p = i.getBoundingClientRect();
+  const inner = [r.left + parseFloat(s.paddingLeft), r.top + parseFloat(s.paddingTop), r.right - parseFloat(s.paddingRight), r.bottom - parseFloat(s.paddingBottom)];
+  return { kind: c.closest("figure").dataset.kind, target: i.dataset.target, screen: i.classList.contains("top"), inner,
+           pic: [p.left, p.top, p.right, p.bottom], nat: [i.naturalWidth, i.naturalHeight], pos: getComputedStyle(i).objectPosition };
+});'
+
+# figure_boxes: reads the boxes of the figures in both examples into $WORK/boxes-<example>.json.
+figure_boxes() {
+  [ -s "$WORK/boxes-redelivery.json" ] && return 0
+  need "$CACHE_SCRIPT" "$REDELIVERY_SCRIPT" || return 1
+  build "$PIXEL" "$CACHE_SCRIPT" "$WORK/cache-pixel.html" || return 1
+  build "$PIXEL" "$REDELIVERY_SCRIPT" "$WORK/redelivery-pixel.html" || return 1
+  printf '%s\n' "$FIGURE_BOXES_JS" | js boxes
+  local example
+  for example in cache redelivery; do
+    cp "$WORK/boxes.js" "$WORK/boxes-$example.js"
+    probe_js "$WORK/$example-pixel.html" "boxes-$example" 1000 || return 1
+  done
+}
+
+figure_pictures_fit_inside_their_boxes() {
+  figure_boxes || return 1
+  local example
+  for example in cache redelivery; do
+    judge "boxes-$example" '
+if not got["boxes"]:
+    print("the example shows no box of a flow or compare figure"); sys.exit(1)
+for b in got["boxes"]:
+    (l, t, r, d), (pl, pt, pr, pd) = b["inner"], b["pic"]
+    if not b["screen"] and (pl < l - 0.5 or pt < t - 0.5 or pr > r + 0.5 or pd > d + 0.5):
+        print("the %s picture of %s is %.0fx%.0f in a box %.0fx%.0f inside" % (b["kind"], b["target"], pr - pl, pd - pt, r - l, d - t)); sys.exit(1)
+' || { why="$example: $why"; return 1; }
+  done
+}
+
+figure_pictures_keep_their_shape_and_fill_their_boxes() {
+  figure_boxes || return 1
+  local example
+  for example in cache redelivery; do
+    judge "boxes-$example" '
+for b in got["boxes"]:
+    if b["screen"]:
+        continue
+    (l, t, r, d), (pl, pt, pr, pd), (nw, nh) = b["inner"], b["pic"], b["nat"]
+    w, h = pr - pl, pd - pt
+    if nw and nh and abs(w / h - nw / nh) > 0.02 * nw / nh:
+        print("the %s picture of %s is %.0fx%.0f, not the shape of its %dx%d image" % (b["kind"], b["target"], w, h, nw, nh)); sys.exit(1)
+    fits = w <= r - l + 0.5 and h <= d - t + 0.5
+    reaches = abs(w - (r - l)) <= 1 or abs(h - (d - t)) <= 1
+    if not (fits and reaches):
+        print("the %s picture of %s is %.0fx%.0f in a box %.0fx%.0f inside, not the largest size that fits" % (b["kind"], b["target"], w, h, r - l, d - t)); sys.exit(1)
+' || { why="$example: $why"; return 1; }
+  done
+}
+
+a_screen_picture_fills_its_figure_box_from_the_top() {
+  need "$BUILD" || return 1
+  script_variant screenflow 's["figures"][1]["steps"].append({"target": "page", "text": "Page"})' || return 1
+  build "$OUT_THEME" "$WORK/screenflow/script.json" "$WORK/screenflow/page.html" || return 1
+  printf '%s\n' "$FIGURE_BOXES_JS" | js screenbox
+  probe_js "$WORK/screenflow/page.html" screenbox 1000 || return 1
+  judge screenbox '
+shots = [b for b in got["boxes"] if b["screen"]]
+if not shots:
+    print("the flow figure shows no screen picture"); sys.exit(1)
+for b in shots:
+    (l, t, r, d), (pl, pt, pr, pd) = b["inner"], b["pic"]
+    if abs(pt - t) > 0.5 or abs(pl - l) > 0.5 or abs(pr - r) > 0.5 or pd < d - 0.5 or not b["pos"].split()[-1] in ("0%", "0px", "top"):
+        print("the screen picture spans %s with object-position %s in a box %s inside" % ([round(v) for v in b["pic"]], b["pos"], [round(v) for v in b["inner"]])); sys.exit(1)
+'
+}
+
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
@@ -1737,6 +1815,9 @@ check "a thing that leaves fades out before the next one fades in" a_thing_that_
 check "a number and its unit stay on one line" a_number_and_its_unit_stay_on_one_line
 check "the play check reports overlaps while the page plays" the_play_check_reports_overlaps_while_the_page_plays
 check "both examples play without an overlap" both_examples_play_without_an_overlap
+check "figure pictures fit inside their boxes" figure_pictures_fit_inside_their_boxes
+check "figure pictures keep their shape and fill their boxes" figure_pictures_keep_their_shape_and_fill_their_boxes
+check "a screen picture fills its figure box from the top" a_screen_picture_fills_its_figure_box_from_the_top
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
 check "both examples build as scripts with the default theme" both_examples_build_as_scripts_with_the_default_theme
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video

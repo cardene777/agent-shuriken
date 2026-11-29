@@ -15,6 +15,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - `press` takes `done`, which lands the check of a Sakuga button, and `stamp` takes `tone`. A stamp on a card sits on its top right corner, and a failed row of Sakuga checks shows a cross
 - A new speaker's bubble appears over them at once instead of sliding across the frame, and a thing that leaves fades out before the next one fades in. A thing that arrives while a thing that stays slides to a new place fades in after the slide ends. A progress bar stops drawing when its card leaves, and a number and the unit after it stay on one line
 - `play.py <page.html> [<frames-folder>]` plays a page on the clock of `record.py`, as the MP4 does. It prints, with the scene and the seconds, each overlap among the arrow labels, the things, the cast, the bubble, and the tabs. It also prints each box outside the frame and each label left on screen after its arrow
+- The pictures of the `flow` and `compare` figures fit whole inside their boxes and keep their shape. Before, a picture kept its own height and the box cut it, so a reader saw only the top of a truck or a house
 
 ## [1.0.0] - 2026-11-28
 
