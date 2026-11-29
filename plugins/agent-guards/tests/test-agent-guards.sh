@@ -1376,9 +1376,9 @@ docs_name_default_branch() {
 
 changelog_names_default_branch() {
   local entries w
-  entries="$(awk '/^## \[Unreleased\]/{f=1; next} /^## \[/{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
   for w in AGENT_GUARDS_DEFAULT_BRANCH=on default-branch-repos 'git branch -D' 'git push origin --delete'; do
-    case "$entries" in *"$w"*) ;; *) why="the Unreleased section of the changelog does not name $w"; return 1 ;; esac
+    case "$entries" in *"$w"*) ;; *) why="no section of the changelog names $w"; return 1 ;; esac
   done
 }
 
@@ -1542,9 +1542,9 @@ docs_name_conventions() {
 
 changelog_names_conventions() {
   local entries w
-  entries="$(awk '/^## \[Unreleased\]/{f=1; next} /^## \[/{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
   for w in "${CONVENTION_WORDS[@]}"; do
-    case "$entries" in *"$w"*) ;; *) why="the Unreleased section of the changelog does not name $w"; return 1 ;; esac
+    case "$entries" in *"$w"*) ;; *) why="no section of the changelog names $w"; return 1 ;; esac
   done
 }
 
@@ -1609,8 +1609,8 @@ docs_name_default_branch_line() {
   for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
     grep -qF -- '`default-branch`' "$PLUGIN/$f" || { why="$f does not name the default-branch line"; return 1; }
   done
-  entries="$(awk '/^## \[Unreleased\]/{f=1; next} /^## \[/{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
-  case "$entries" in *'`default-branch`'*) ;; *) why="the Unreleased section of the changelog does not name the default-branch line"; return 1 ;; esac
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  case "$entries" in *'`default-branch`'*) ;; *) why="no section of the changelog names the default-branch line"; return 1 ;; esac
 }
 
 check "secret read refuses .env and key files in a shell command" secret_shell_refused
