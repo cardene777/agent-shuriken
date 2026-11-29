@@ -1,7 +1,7 @@
 {
   "name": "mechanism-explainer",
   "displayName": "Mechanism Explainer",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Show an explainer's outline as a page to approve, then write it with dragon figures and print it to a PDF",
   "author": {
     "name": "cardene777",

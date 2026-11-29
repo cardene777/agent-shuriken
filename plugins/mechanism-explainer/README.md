@@ -47,7 +47,10 @@ In GitHub Copilot CLI, write `/mechanism-explainer` in your request, and in Gemi
 
 The page opens with an overview figure of the whole mechanism.
 With two or more topics, the page splits into an overview page and one page per topic, and each question is its own page inside its topic.
-A header holds the title and a tab for the overview and each topic, and the menu on the left lists the questions of the open topic by short names and the headings of the open page, with no numbers and no arrows.
+A header holds the title and a tab for the overview and each topic, and the menu on the left lists the questions of the open topic by short names and the headings of the open page, with no numbers, and a page row that lists headings or figure titles has an arrow that folds its list.
+The page opens light even when the computer shows dark, and the switch at the right end of the header turns the page and its figures dark.
+The explainer is written in the language you write in, in that one language.
+Ask for English as well, and the agent adds an English page that the header switches to; ask for the explainer in English, and it writes only English.
 Each page ends with links to the previous and next pages.
 The topics are ordered so the mechanism comes first and the records and the reference material come last.
 Pressing a box of the overview figure opens the topic that explains it, and each topic page opens with a map: the overview with that topic's boxes in color, and the one-sentence answers of its questions.
@@ -63,7 +66,7 @@ By default the files are kept in `explainer/<name>/` of the folder you work in.
 
 | Tool | When it's needed |
 |---|---|
-| Node.js 20 or later with `npx` | Always. The agent runs `npx -y @cardenelabs/dragon@0.91.0`, which fetches dragon into npm's cache on first use |
+| Node.js 20 or later with `npx` | Always. The agent runs `npx -y @cardenelabs/dragon@0.93.0`, which fetches dragon into npm's cache on first use |
 | `python3` | To draw the outline page and print the PDF. The one that ships with macOS works |
 | Chrome, Chromium, Edge, Brave, or Playwright's headless shell | To print the PDF. Without one, you still get the HTML, and any browser can print it |
 | The dragon plugin | Optional. When its `dragon` skill is installed, the agent plans and writes the figures on its `plan`, `page`, `notation`, and `cheatsheet` formats |
