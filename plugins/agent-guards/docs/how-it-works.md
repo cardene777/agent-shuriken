@@ -42,9 +42,12 @@ An option that takes a value is skipped with its value, so `sudo -u root rm -rf 
 They also pass over the shell words `if`, `then`, `else`, `elif`, `do`, `while`, `until`, `!`, and `coproc`, so a command in the body of `if`, `while`, `until`, or `for`, in an `else` or `elif` branch, or after `!` or `coproc` is read as itself.
 The string after `env -S` is read as the words that follow, as env splits it.
 They read the text after `bash -c`, `sh -c`, `zsh -c`, and `eval`, the command `xargs` runs, each command after `find -exec`, `-execdir`, `-ok`, and `-okdir`, and the text `watch` runs, as other commands, up to three levels deep.
+The text that `echo` or `printf` pipes into `bash`, `sh`, or `zsh` with no `-c` and no script file, and the text after `<<<` of such a shell, are read as other commands within the same three levels, so `echo 'rm -rf ~' | bash` is read as `rm -rf ~`.
 The text of each `$(...)` substitution, backtick substitution, and `<(...)` or `>(...)` process substitution is read as other commands too, also inside double quotes, within the same three levels; `$((...))` is arithmetic, and text in single quotes or after a `#` comment is not read.
 The body of a here-document opened outside quotes is not read as commands.
 `~`, `$HOME`, and `${HOME}` become your home folder; any other variable or command substitution is left unknown.
+The delete check also reads a variable that the same command sets earlier, or in front of the delete, as its value, so `x=~; rm -rf $x` is read as `rm -rf ~`, while `x=build; rm -rf $x` passes.
+It judges the words as written as well, because bash expands the words of a command before the assignments in front of it take effect, so `HOME=/tmp/x rm -rf $HOME` is still refused.
 
 ## Secret read
 
@@ -318,8 +321,9 @@ The default branch checks run only while `AGENT_GUARDS_DEFAULT_BRANCH=on` is set
 
 - The hooks see only the command text the agent sends. A script file the command runs is not read, so `bash cleanup.sh` is not checked inside
 - Key shapes without a fixed prefix, such as a random password, are not found
-- A command built at run time, for example by `printf` piped into `sh`, is not read
-- The body of a here-document is not read, although the shell runs the substitutions in a body opened with an unquoted word
+- A command built at run time, for example by `cat cmds.txt` or `curl` piped into `sh`, is not read; of the text piped into a shell, only what `echo` and `printf` print is read
+- A variable set in a loop, as `t` in `for t in ...; do rm -rf $t; done`, is left unknown
+- The body of a here-document is not read, even when it is fed to a shell as in `bash <<EOF`, although the shell runs the substitutions in a body opened with an unquoted word
 - A write whose file comes from a variable is not refused, and a write by a program's own code, such as `python3 -c "open('.env', 'w')"`, is not read
 - A startup file written by copying another file over it, as with `cp`, is not read for keys, since only the command text is read
 - A deploy run by `hardhat run` or a script, and a Hardhat network chosen by `defaultNetwork` in the config, are not read

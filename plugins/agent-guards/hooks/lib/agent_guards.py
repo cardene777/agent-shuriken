@@ -338,38 +338,72 @@ def tokens(text):
 
 
 def segments(text, depth=0):
-    """Simple commands of a shell text, each a list of words, with the commands they run inside them and
-    the commands of their substitutions, up to three levels deep."""
+    """Simple commands of a shell text, each a list of words, with the commands they run inside them,
+    the commands of their substitutions, and the text a pipe feeds to a shell, up to three levels deep."""
     words = tokens(text)
     if words is None:
         return None
-    out, current = [], []
+    out, before, current, op, start = [], [], [], None, None
     for w in words + [";"]:
         if w in OPERATORS:
             if current:
                 out.append(current)
+                before.append(start)
             current = []
+            op = w
         else:
+            if not current:
+                start = op
             current.append(w)
     nested = []
-    for seg in out:
+    for i, seg in enumerate(out):
         nested.extend(nested_segments(seg, depth))
+        if depth < 3 and i and before[i] in ("|", "|&") and reads_script_from_input(seg):
+            fed = printed_text(out[i - 1])
+            if fed:
+                nested.extend(segments(fed, depth + 1) or [])
     if depth < 3:
         for inner in substitution_texts(strip_heredocs(text)):
             nested.extend(segments(inner, depth + 1) or [])
     return out + nested
 
 
+def reads_script_from_input(seg):
+    """Whether a simple command is a shell that reads its commands from its standard input: no `-c` and
+    no script file, or `-s`."""
+    cmd, args = command_of(seg)
+    if cmd not in SHELLS or any(a in ("-c", "-lc", "-ic") for a in args):
+        return False
+    files = [a for a in args if not a.startswith("-")]
+    return "-s" in args or not files or files[0] == "-"
+
+
+def printed_text(seg):
+    """The text `echo` or `printf` prints, with its \\n and \\t read as a new line and a tab, or ""."""
+    cmd, args = command_of(seg)
+    if cmd == "echo":
+        while args and re.match(r"^-[neE]+$", args[0]):
+            args = args[1:]
+    elif cmd == "printf":
+        args = args[1:] if args[:1] == ["--"] else args
+    else:
+        return ""
+    return " ".join(args).replace("\\n", "\n").replace("\\t", "\t")
+
+
 def nested_segments(seg, depth):
     """The commands one simple command runs inside itself, up to three levels deep: the text after
-    `bash -c` and `eval`, the command of `xargs`, each command after a `-exec` of `find`, and the text
-    `watch` hands to the shell."""
+    `bash -c` and `eval`, the here-string of a shell, the command of `xargs`, each command after a
+    `-exec` of `find`, and the text `watch` hands to the shell."""
     if depth >= 3:
         return []
     cmd, args = command_of(seg)
     if cmd in SHELLS:
         for i, a in enumerate(args):
             if a in ("-c", "-lc", "-ic") and i + 1 < len(args):
+                return segments(args[i + 1], depth + 1) or []
+        for i, a in enumerate(args):
+            if a == "<<<" and i + 1 < len(args):
                 return segments(args[i + 1], depth + 1) or []
         return []
     if cmd == "eval":
@@ -2191,54 +2225,80 @@ def git_rm_targets(args, cwd):
     return base, paths
 
 
+def with_assigned(word, assigned):
+    """The word with each variable the command set before it replaced by its value."""
+    def value(m):
+        name = m.group(1).strip("{}")
+        return assigned.get(name, m.group(0))
+    return VAR.sub(value, word)
+
+
 def delete_hook(event):
     cwd = event.get("cwd") or os.getcwd()
     text = command_text(event)
     segs = segments(text)
     if segs is None:
         return
+    # A variable set earlier in the command, or before a command, holds what the delete removes, as in
+    # `x=~; rm -rf $x`. A variable the command does not set is left for expand, which knows only HOME.
+    assigned = {}
     for seg in segs:
-        cmd, args = command_of(seg)
-        recursive = cmd == "rm" and ("--recursive" in args or re.search(r"[rR]", short_flags(args) or ""))
-        for target in delete_targets(cmd, args):
-            if protected(target, cwd):
-                raise Refusal("protected path", f"`{target}` is in your protected-paths list." + run_it_yourself(text))
-            if (recursive or cmd == "mv") and broad(target, cwd):
-                raise Refusal("broad delete", f"`{target}` would remove a whole folder tree such as the root, "
-                              "the home folder, or the current folder." + run_it_yourself(text))
-        # Copying, linking, or writing over a file replaces what a protected place holds as surely as
-        # deleting it, so the places a command writes are held to the same list.
-        for target in overwrite_targets(seg):
-            if protected(target, cwd):
-                raise Refusal("protected path", f"`{target}` is in your protected-paths list, and the command "
-                              "would write over it." + run_it_yourself(text))
-        if cmd == "git":
-            base, paths = git_rm_targets(args, cwd)
-            for target in paths:
-                if protected(target, base):
-                    raise Refusal("protected path", f"`git rm` would remove `{target}`, which is in your "
-                                  "protected-paths list." + run_it_yourself(text))
-        if cmd in ("chmod", "chown", "chgrp") and ("--recursive" in args or "R" in short_flags(args)):
-            # The first word is the mode or the owner; the rest are the places it changes. A mode can
-            # start with `-`, as in `-w`, so only the options of these commands are skipped.
-            for target in [a for a in plain_args(args) if not CHMOD_OPTION.match(a)][1:]:
-                if protected(target, cwd) or broad(target, cwd):
-                    raise Refusal("broad chmod", f"`{cmd} -R` on `{target}` would change the permissions of a whole "
-                                  "folder tree such as the root or the home folder, which can lock you out of it like "
-                                  "a delete." + run_it_yourself(text))
-        if cmd == "find" and ("-delete" in args or ("-exec" in args and "rm" in args)):
-            starts = []
-            for a in args:
-                if a.startswith("-") or a in ("(", "!"):
-                    break
-                starts.append(a)
-            starts = starts or ["."]
-            filtered = any(a in ("-name", "-iname", "-path", "-ipath", "-regex", "-iregex") for a in args)
-            for s in starts:
-                if protected(s, cwd):
-                    raise Refusal("protected path", f"`{s}` is in your protected-paths list." + run_it_yourself(text))
-                if broad(s, cwd) and not (filtered and s in (".", "./")):
-                    raise Refusal("broad delete", f"`find {s}` with -delete would remove a whole folder tree." + run_it_yourself(text))
+        for w in seg:
+            if not ASSIGNMENT.match(w):
+                break
+            name, val = w.split("=", 1)
+            assigned[name] = with_assigned(val, assigned)
+        filled = [with_assigned(w, assigned) for w in seg]
+        # Bash expands the words of a command before the assignments in front of it take effect, so
+        # `HOME=/tmp/x rm -rf $HOME` still removes the home folder: the words are judged as written too.
+        for words in [seg, filled] if filled != seg else [seg]:
+            delete_checks(words, cwd, text)
+
+
+def delete_checks(seg, cwd, text):
+    """Refuse when one simple command deletes, moves, writes over, or changes the permissions of a
+    protected place or a whole folder tree. `text` is the whole command, shown in the refusal."""
+    cmd, args = command_of(seg)
+    recursive = cmd == "rm" and ("--recursive" in args or re.search(r"[rR]", short_flags(args) or ""))
+    for target in delete_targets(cmd, args):
+        if protected(target, cwd):
+            raise Refusal("protected path", f"`{target}` is in your protected-paths list." + run_it_yourself(text))
+        if (recursive or cmd == "mv") and broad(target, cwd):
+            raise Refusal("broad delete", f"`{target}` would remove a whole folder tree such as the root, "
+                          "the home folder, or the current folder." + run_it_yourself(text))
+    # Copying, linking, or writing over a file replaces what a protected place holds as surely as
+    # deleting it, so the places a command writes are held to the same list.
+    for target in overwrite_targets(seg):
+        if protected(target, cwd):
+            raise Refusal("protected path", f"`{target}` is in your protected-paths list, and the command "
+                          "would write over it." + run_it_yourself(text))
+    if cmd == "git":
+        base, paths = git_rm_targets(args, cwd)
+        for target in paths:
+            if protected(target, base):
+                raise Refusal("protected path", f"`git rm` would remove `{target}`, which is in your "
+                              "protected-paths list." + run_it_yourself(text))
+    if cmd in ("chmod", "chown", "chgrp") and ("--recursive" in args or "R" in short_flags(args)):
+        # The first word is the mode or the owner; the rest are the places it changes. A mode can
+        # start with `-`, as in `-w`, so only the options of these commands are skipped.
+        for target in [a for a in plain_args(args) if not CHMOD_OPTION.match(a)][1:]:
+            if protected(target, cwd) or broad(target, cwd):
+                raise Refusal("broad chmod", f"`{cmd} -R` on `{target}` would change the permissions of a whole "
+                              "folder tree such as the root or the home folder, which can lock you out of it like "
+                              "a delete." + run_it_yourself(text))
+    if cmd == "find" and ("-delete" in args or ("-exec" in args and "rm" in args)):
+        starts = []
+        for a in args:
+            if a.startswith("-") or a in ("(", "!"):
+                break
+            starts.append(a)
+        starts = starts or ["."]
+        filtered = any(a in ("-name", "-iname", "-path", "-ipath", "-regex", "-iregex") for a in args)
+        for s in starts:
+            if protected(s, cwd):
+                raise Refusal("protected path", f"`{s}` is in your protected-paths list." + run_it_yourself(text))
+            if broad(s, cwd) and not (filtered and s in (".", "./")):
+                raise Refusal("broad delete", f"`find {s}` with -delete would remove a whole folder tree." + run_it_yourself(text))
 
 
 # ---------------------------------------------------------------------------------------------

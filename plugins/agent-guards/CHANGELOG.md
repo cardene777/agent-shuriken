@@ -5,6 +5,9 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- The delete check reads a variable that the same command sets earlier, or in front of the delete, as its value, so `x=~; rm -rf $x` and `d=/; rm -rf "$d"` are refused like `rm -rf ~` and `rm -rf /`, and `x=build; rm -rf $x` still passes. It judges the words as written too, so `HOME=/tmp/x rm -rf $HOME` is still refused.
+- Every check reads the text that `echo` or `printf` pipes into a shell with no `-c` and no script file, and the text after `<<<` of such a shell, as commands, so `echo 'rm -rf ~' | bash`, `printf 'rm -rf /\n' | sh`, and `bash <<< 'rm -rf ~'` are refused, and `echo 'ls' | bash` passes.
+
 ## [0.7.0] - 2026-11-29
 
 - A `default-branch` line in `~/.config/agent-guards/conventions` turns on the default branch checks, as `AGENT_GUARDS_DEFAULT_BRANCH=on` does, so one file holds the conventions for both Claude Code and Codex. `AGENT_GUARDS_DEFAULT_BRANCH=off` turns them off even with the line, and the git and secret write hooks exit at once when every check of theirs is off, with a conventions file or without

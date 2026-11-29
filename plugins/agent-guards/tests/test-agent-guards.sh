@@ -1616,7 +1616,7 @@ docs_name_default_branch_line() {
 # A variable set earlier in the command, or before it, holds the target of the delete.
 delete_variables_judged() {
   local c
-  refuses_each delete 'x=~; rm -rf $x' 'X=$HOME rm -rf "$X"' 'd=/; rm -rf "$d"' || return 1
+  refuses_each delete 'x=~; rm -rf $x' 'X=$HOME rm -rf "$X"' 'd=/; rm -rf "$d"' 'HOME=/tmp/x rm -rf $HOME' || return 1
   c='x=build; rm -rf $x'
   passes delete "$(event_bash "$c")" "$c"
 }
