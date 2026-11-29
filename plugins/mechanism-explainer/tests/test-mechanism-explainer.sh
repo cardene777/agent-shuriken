@@ -317,8 +317,8 @@ import re, sys
 pattern = re.compile(
     r"open(s|ing)? and clos(e|es|ing) (with an arrow|its arrows)|tabs at the top|menu lists (every topic|the topics)"
     r"|lists every topic|numbered per topic"
-    "|矢印で開け閉め|頁の上(に|の)タブ"
-    "|目次に全ての話題|話題ごとに番号",
+    "|\u77e2\u5370\u3067\u958b\u3051\u9589\u3081|\u9801\u306e\u4e0a(\u306b|\u306e)\u30bf\u30d6"
+    "|\u76ee\u6b21\u306b\u5168\u3066\u306e\u8a71\u984c|\u8a71\u984c\u3054\u3068\u306b\u756a\u53f7",
     re.IGNORECASE,
 )
 for number, line in enumerate(open(sys.argv[1], encoding="utf-8"), 1):
