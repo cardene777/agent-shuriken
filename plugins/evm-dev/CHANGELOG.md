@@ -12,6 +12,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - `contract-deploy` uses `contract-deploy.py record --write` to name each contract's type and compiled artifact in `deployments/<chain id>.json`: a new `types` object maps each type to its artifact under `out/` or the Ignition deployment's `artifacts/` and the artifact's SHA-256, so an app loads the ABI and the address from the record alone
 - The `ethereum-knowledge` item on proving blocks in a zkVM says that the Zeth repository `boundless-xyz/zeth` is archived and read-only as of 2026-11-30, and no longer says that Zeth is still updated
 - The `ethereum-knowledge` item on ZK Stack says that a ZKsync chain can use an ERC-20 token as its gas token, a base token that cannot be changed later, that only base tokens the L1 Bridgehub lists can start a chain, and calls the chains ZKsync chains as today's documentation does
+- The `evm-standards` item on EIP-7702 names the default delegate of Alchemy's Wallet APIs, `SemiModularAccount7702` v1.1.0 since 2026-09-21, says that accounts already delegated keep their delegate and how an app gets a smart account instead, and that `@alchemy/smart-accounts` keeps v1.0.0
 
 ### Added
 
