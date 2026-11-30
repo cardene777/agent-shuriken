@@ -125,6 +125,7 @@ JA_ALLOWED=(
   plugins/product-deck/skills/product-deck/scripts/audit-text.mjs
   plugins/product-deck/skills/product-deck/references/banned-words.txt
   plugins/japanese-writing/skills/japanese-writing/references/word-pairs-sources.tsv
+  plugins/japanese-writing/skills/japanese-writing/scripts/word_pairs.py
 )
 # Folders whose files intentionally contain Japanese text.
 JA_ALLOWED_DIRS=(
