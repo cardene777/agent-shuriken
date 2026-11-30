@@ -5,6 +5,10 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- The agent draws the charts with dragon whether or not page-design is installed, with `npx -y @cardenelabs/dragon@0.93.1`: the summary gets a line chart of each candidate's score on each axis, at most 8 candidates in a chart, and each axis with numbers to compare gets a dragon bar chart when at most 8 candidates have a value. Without Node.js, the report keeps the CSS bar charts
+- `check-report.py` fails on a `dragon-error` block that `dragon embed` writes for a figure it cannot draw, and quotes dragon's error
+- `musubi.json` follows `dragon/chart` and `dragon/embed` as optional follows
+
 ## [0.6.0] - 2026-11-23
 
 - When design-formats is installed, the report takes the user's colors and fonts from a theme file, `.design-theme.json` at the root of the repository or else `~/.design-theme.json`: after creating `report.html`, the agent runs page-design's `theme --keys light,dark,font.sans,font.mono` on it. `templates/base.html` names its base colors after the keys of the theme file: `--muted` becomes `--sub`, the soft `--border` becomes `--line`, and the row lines take `--rule`. The other shades (`--faint`, `--rule`, `--stripe`, `--selected`) are mixed from the base colors with `color-mix()`, and the text reads the fonts from `--sans` and `--mono`, so a report without a theme looks as before. `musubi.json` follows `page-design/theme` at `^1.0.0` as an optional follow

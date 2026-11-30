@@ -77,7 +77,7 @@ If the `page-design` skill is not installed, go on with the templates of this sk
 Fill the template's cover facts, contents, summary, candidates, one section per axis, risks, ranking, and sources as `references/report-structure.md` describes, with each candidate's key on its card and its table rows.
 Every table with a score or a risk label has a rationale column, and the ranking gives a first choice, an alternative, and a fallback with the conditions for each.
 Use only the components in `references/report-structure.md`, and do not add a stylesheet, script, web font, or image from the network.
-When the `page-design` skill is installed, draw the bar charts with dragon and `dragon embed`, as the same guide says.
+Draw every chart with `npx -y @cardenelabs/dragon@0.93.1` and `dragon embed`, with or without `page-design`, as the same guide says.
 
 ### 5. Check and print
 

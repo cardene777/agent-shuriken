@@ -19,7 +19,8 @@ A report passes when:
   hyphens, and every row with a data-candidate key names a card's key
 - every caution has an <h3> title that names the risk, not a word such as "Risk" or "Warning", and no
   role="alert", because it is in the page from the start
-- no dragon figure is left undrawn: dragon embed has replaced every <pre class="dragon"> block
+- no dragon figure is left undrawn: dragon embed has replaced every <pre class="dragon"> block, and
+  no <pre class="dragon-error"> block that dragon wrote for a figure it could not draw is left
 """
 import re
 import sys
@@ -138,6 +139,8 @@ class Report(HTMLParser):
             self.open("caution", title=None, role=a.get("role"))
         elif tag == "h3" and caution is not None and caution["title"] is None:
             self.open("caution-title", caution=caution)
+        if tag == "pre" and "dragon-error" in cls:
+            self.open("dragon-error")
 
     def in_table(self):
         return any(entry[0] == "table" for entry in self.stack)
@@ -170,6 +173,12 @@ class Report(HTMLParser):
             self.cautions.append(frame)
         elif kind == "caution-title":
             frame["caution"]["title"] = " ".join(text.split())
+        elif kind == "dragon-error":
+            error = " ".join(text.split())[:200]
+            self.problems.append(
+                f"line {frame['line']}: dragon could not draw a figure: {error}; "
+                "fix its notation, or use the bars component as references/report-structure.md says"
+            )
 
     def handle_data(self, data):
         if self.score is not None:
