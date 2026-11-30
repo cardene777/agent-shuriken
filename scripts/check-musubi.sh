@@ -176,8 +176,11 @@ check_dragon_release_docs() {
   for file in AGENTS.md docs/releasing.md CHANGELOG.md; do
     grep -qF "dragon's default branch" "$file" && { echo "$file contains dragon's default branch"; failed=1; }
   done
-  # The Japanese words for "the default branch of dragon", written as escapes to keep this file in English.
-  python3 -c 'import sys; sys.exit(1 if "dragonの既定のブランチ" in open(sys.argv[1], encoding="utf-8").read() else 0)' docs/releasing.ja.md \
+  # The Japanese words for "the default branch of dragon", built from code points to keep this file in English.
+  python3 -c '
+import sys
+words = "dragon" + "".join(map(chr, (0x306E, 0x65E2, 0x5B9A, 0x306E, 0x30D6, 0x30E9, 0x30F3, 0x30C1)))
+sys.exit(1 if words in open(sys.argv[1], encoding="utf-8").read() else 0)' docs/releasing.ja.md \
     || { echo 'docs/releasing.ja.md names the default branch of dragon'; failed=1; }
   return "$failed"
 }
