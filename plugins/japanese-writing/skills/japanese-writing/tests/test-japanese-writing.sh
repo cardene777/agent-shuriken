@@ -300,6 +300,25 @@ word_pair_rules() {
 # The rules name the tables and the source inventory.
 check "the rules list the word pair tables and their sources" "word_pair_rules"
 
+four_parts_follow_koyobun() {
+  local reference
+  [ -f "$SKILL_DIR/references/short-text.md" ] || return 1
+  for reference in terminology.md sentence-forms.md natural-explanation.md short-text.md; do
+    grep -qF '公用文作成の考え方' "$SKILL_DIR/references/$reference" || return 1
+  done
+}
+# Each writing part names the public-writing document that its rules follow.
+check "the four parts name the document their rules follow" "four_parts_follow_koyobun"
+
+verb_lookup_rules() {
+  local rules="$SKILL_DIR/references/rules.md"
+  [ -f "$rules" ] && grep -qF 'references/short-text.md' "$rules" \
+    && grep -qF 'references/short-text.en.md' "$rules" \
+    && grep -qF 'scripts/word_pairs.py verbs' "$rules"
+}
+# The rules point writers to the verb lookup and the short-text references.
+check "the rules say when to look up the usual verbs of a noun" "verb_lookup_rules"
+
 # The name of the private workflow these files came from, split so that this file does not hold it.
 W1=ik
 W2=kan
@@ -401,6 +420,9 @@ if ! command -v uv >/dev/null 2>&1; then
   sk "word_pairs reads a noun, its particle, and the next verb" "uv is not installed"
   sk "word_pairs builds the same tables twice from the same sources" "uv is not installed"
   sk "word_pairs splits a table into numbered files of at most the given size" "uv is not installed"
+  sk "word_pairs looks up the usual verbs of a noun" "uv is not installed"
+  sk "word_pairs weighs the documents written in Japanese ten times" "uv is not installed"
+  sk "the four parts pass the skill's own check of metaphor words" "uv is not installed"
 else
   lint_out="$(run_script "$RUN" lint "$RUN/scripts/fixtures/ai-smelly.md" 2>"$T/lint.err")"
   lint_status=$?
@@ -634,6 +656,52 @@ PY
   check "word_pairs splits a table into numbered files of at most the given size" \
     '[ "$split_status" = 0 ] && [ "$whole_status" = 0 ] && [ "$split_again_first_status" = 0 ] && [ "$split_again_second_status" = 0 ] && split_tables_are_valid'
 
+  verbs_out="$(run_script "$RUN" word_pairs "verbs 条件" 2>"$T/verbs.err")"
+  verbs_status=$?
+  verbs_have_expected_shape() {
+    printf '%s\n' "$verbs_out" | awk -F "$TAB" '
+      NF != 3 || $3 !~ /^[0-9]+$/ { invalid = 1 }
+      NR > 1 && $3 > previous { invalid = 1 }
+      { previous = $3 }
+      END { exit NR == 0 || invalid }
+    '
+  }
+  # The lookup returns common condition verbs in descending weighted order.
+  check "word_pairs looks up the usual verbs of a noun" \
+    '[ "$verbs_status" = 0 ] && verbs_have_expected_shape && printf "%s\n" "$verbs_out" | head -3 | grep -q "^を${TAB}満たす${TAB}"'
+
+  mkdir -p "$T/verbs-tables/word-pairs" "$T/verbs-tables/word-pairs-mdn"
+  cat > "$T/verbs-tables/word-pairs/01.tsv" <<'TSV'
+# test
+noun	particle	verb	written	translated
+値	を	返す	1	0
+値	を	戻す	0	5
+TSV
+  cat > "$T/verbs-tables/word-pairs-mdn/01.tsv" <<'TSV'
+# test
+noun	particle	verb	count
+値	を	得る	3
+TSV
+  weighted_verbs_out="$(run_script "$RUN" word_pairs "verbs --tables $T/verbs-tables 値" 2>"$T/weighted-verbs.err")"
+  weighted_verbs_status=$?
+  # Japanese-written documents count ten times as much as translated documents.
+  check "word_pairs weighs the documents written in Japanese ten times" \
+    '[ "$weighted_verbs_status" = 0 ] && [ "$weighted_verbs_out" = "を${TAB}返す${TAB}10
+を${TAB}戻す${TAB}5
+を${TAB}得る${TAB}3" ]'
+
+  metaphor_parts_are_clean() {
+    local reference out status
+    for reference in short-text.md terminology.md sentence-forms.md natural-explanation.md; do
+      out="$(run_script "$RUN" suspects "$RUN/references/$reference" 2>"$T/suspects-$reference.err")"
+      status=$?
+      [ "$status" = 0 ] || return 1
+      ! printf '%s\n' "$out" | grep -qE '^L[0-9]+ \[比喩の(動詞|名詞|副詞)\]' || return 1
+    done
+  }
+  # All four writing parts have no metaphor-word finding from the skill's checker.
+  check "the four parts pass the skill's own check of metaphor words" "metaphor_parts_are_clean"
+
   check "running the scripts leaves no bytecode in the skill folder" \
     '[ "$lint_status" = 0 ] && [ "$suspects_status" = 0 ] && [ -z "$(find "$RUN" -name __pycache__)" ]'
 fi
@@ -734,7 +802,7 @@ import json, sys
 declaration = json.load(open(sys.argv[1], encoding="utf-8"))
 want = {
     "connecting": {"version": "1.0.0", "file": "references/connecting.md"},
-    "rules": {"version": "1.0.3", "file": "references/rules.md"},
+    "rules": {"version": "1.0.4", "file": "references/rules.md"},
 }
 sys.exit(0 if declaration.get("musubi") == "2026-11-19" and declaration.get("provides") == want and "follows" not in declaration else 1)
 PY

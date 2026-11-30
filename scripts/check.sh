@@ -92,6 +92,7 @@ JA_ALLOWED=(
   plugins/japanese-writing/skills/japanese-writing/references/explaining.md
   plugins/japanese-writing/skills/japanese-writing/references/natural-explanation.md
   plugins/japanese-writing/skills/japanese-writing/references/sentence-forms.md
+  plugins/japanese-writing/skills/japanese-writing/references/short-text.md
   plugins/japanese-writing/skills/japanese-writing/references/subject-and-verb.md
   plugins/japanese-writing/skills/japanese-writing/references/terminology.md
   plugins/japanese-writing/skills/japanese-writing/references/connecting.md
@@ -104,6 +105,7 @@ JA_ALLOWED=(
   plugins/japanese-writing/skills/japanese-writing/references/asking.en.md
   plugins/japanese-writing/skills/japanese-writing/references/natural-explanation.en.md
   plugins/japanese-writing/skills/japanese-writing/references/sentence-forms.en.md
+  plugins/japanese-writing/skills/japanese-writing/references/short-text.en.md
   plugins/japanese-writing/skills/japanese-writing/references/connecting.en.md
   plugins/japanese-writing/skills/japanese-writing/references/diagnose.en.md
   plugins/japanese-writing/skills/japanese-writing/references/manual-checklist.en.md

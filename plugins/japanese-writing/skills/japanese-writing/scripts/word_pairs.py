@@ -9,6 +9,7 @@
 
 `pairs`は渡されたfileの組を標準出力へ返す。
 `build`は版とライセンスを記録したsource一覧を読み、通常の文書とMDNの数を別々の番号付きTSVへ決定的に書く。
+`verbs`は名詞と組み合わせる助詞と動詞を、文書の種類に応じた重みの降順で表示する。
 各TSVはcommentとheaderを含むUTF-8のbyte数で分ける。
 文化庁の「公用文作成の考え方（建議）」はPDFで配られるため、`pdftotext -enc UTF-8`で文字にしたfileを`--file koyobun=PATH`で渡す。
 """
@@ -52,6 +53,10 @@ SOURCE_FIELDS = ["name", "kind", "fetch", "version", "license", "paths"]
 
 class SourceError(Exception):
     """sourceを読めない時に、その名前と理由を一行で返すための例外。"""
+
+
+class VerbTableError(Exception):
+    """動詞を引く表を読めない時に、理由を一行で返すための例外。"""
 
 
 @dataclass(frozen=True)
@@ -422,6 +427,56 @@ def pairs_command(paths: Iterable[Path]) -> int:
     return 0
 
 
+def add_verb_weights(
+    path: Path,
+    noun: str,
+    weights: Counter[tuple[str, str]],
+    mdn: bool,
+) -> None:
+    """一つの表を読み、指定した名詞の助詞と動詞の重みを足す。"""
+    try:
+        with path.open(encoding="utf-8") as table:
+            for number, line in enumerate(table, 1):
+                line = line.rstrip("\n")
+                if not line or line.startswith("#") or line.startswith("noun\t"):
+                    continue
+                fields = line.split("\t")
+                width = 4 if mdn else 5
+                if len(fields) != width:
+                    raise VerbTableError(f"{path}:{number}: 列の数が違う")
+                if fields[0] != noun:
+                    continue
+                try:
+                    weight = int(fields[3]) if mdn else 10 * int(fields[3]) + int(fields[4])
+                except ValueError as exc:
+                    raise VerbTableError(f"{path}:{number}: 数が整数ではない") from exc
+                weights[(fields[1], fields[2])] += weight
+    except (OSError, UnicodeError) as exc:
+        raise VerbTableError(f"{path}: {exc}") from exc
+
+
+def verbs_command(tables: Path, noun: str) -> int:
+    """名詞に合う助詞と動詞を、重みの降順で表示する。"""
+    general = sorted((tables / "word-pairs").glob("*.tsv"))
+    if not general:
+        print(f"word_pairs: {tables / 'word-pairs'}にTSVが無い", file=sys.stderr)
+        return 1
+    weights: Counter[tuple[str, str]] = Counter()
+    try:
+        for path in general:
+            add_verb_weights(path, noun, weights, mdn=False)
+        for path in sorted((tables / "word-pairs-mdn").glob("*.tsv")):
+            add_verb_weights(path, noun, weights, mdn=True)
+    except VerbTableError as exc:
+        print(f"word_pairs: {exc}", file=sys.stderr)
+        return 1
+    for (particle, verb), weight in sorted(
+        weights.items(), key=lambda item: (-item[1], item[0][0], item[0][1])
+    ):
+        print(particle, verb, weight, sep="\t")
+    return 0
+
+
 def build_command(args: argparse.Namespace) -> int:
     """source一覧から一般文書とMDNの表を作る。"""
     try:
@@ -445,7 +500,7 @@ def build_command(args: argparse.Namespace) -> int:
 
 
 def parser() -> argparse.ArgumentParser:
-    """二つのsubcommandの引数を定義する。"""
+    """三つのsubcommandの引数を定義する。"""
     argument_parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     subcommands = argument_parser.add_subparsers(dest="command", required=True)
     pairs = subcommands.add_parser("pairs")
@@ -457,6 +512,13 @@ def parser() -> argparse.ArgumentParser:
     build.add_argument("--file", action="append", default=[], type=file_argument)
     build.add_argument("--min-count", type=positive_integer, default=2)
     build.add_argument("--max-bytes", type=positive_integer, default=262144)
+    verbs = subcommands.add_parser("verbs")
+    verbs.add_argument(
+        "--tables",
+        type=Path,
+        default=Path(__file__).resolve().parent.parent / "references",
+    )
+    verbs.add_argument("noun")
     return argument_parser
 
 
@@ -465,7 +527,9 @@ def main() -> int:
     args = parser().parse_args()
     if args.command == "pairs":
         return pairs_command(args.files)
-    return build_command(args)
+    if args.command == "build":
+        return build_command(args)
+    return verbs_command(args.tables, args.noun)
 
 
 if __name__ == "__main__":

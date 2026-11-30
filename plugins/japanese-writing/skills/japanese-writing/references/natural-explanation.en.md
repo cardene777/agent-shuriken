@@ -61,6 +61,24 @@ Give each sentence a different role.
 Do not start with a generalization that still holds when the subject is swapped, such as 「AIに実装を頼むと、コードは早く書けます」 ("If you ask an AI to implement something, the code gets written fast").
 Go straight into a scene that only that text has.
 
+## The order after the introduction
+
+After the introduction, follow 「文書の構成」 ("Document structure") and 「標題・見出しの付け方」 ("How to write titles and headings") in the Agency for Cultural Affairs guide 「公用文作成の考え方」, and write in the order conclusion, reason, and details.
+
+1. Write the conclusion in the first paragraph, showing what will happen and what the reader should do.
+2. Next, explain why the conclusion follows, starting from something the reader knows.
+3. Last, write the steps, numbers, and exceptions.
+
+In a heading, write the subject and conclusion of the section so that following only the headings still shows the content of the whole document.
+Use the same form of the words from the document title in the headings.
+In a long section, write its point in one sentence immediately after the heading before starting the body.
+
+| Order | What to write | Example |
+|---|---|---|
+| Conclusion | What happens and what the reader does | 設定を変えた後は、アプリを再起動する。 |
+| Reason | Why the conclusion follows | アプリは、起動した時にだけ設定を読むからである。 |
+| Details | Steps, numbers, and exceptions | 再起動は設定画面の`再起動`から行い、30秒ほどで終わる。 |
+
 ## Checks after writing
 
 - With the product name and the category word hidden, can you still tell who is deciding what?

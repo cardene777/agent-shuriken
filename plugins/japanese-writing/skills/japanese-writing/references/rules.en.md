@@ -77,14 +77,15 @@ Files copied from upstream have their fingerprints in `upstream-manifest.txt` an
 | `references/asking.md` | When writing questions that ask people to choose (questions on a confirmation sheet, questions with choices posted in chat) |
 | `references/natural-explanation.md` | When writing or rewriting the introduction of an explanation, an article, or a post for readers |
 | `references/sentence-forms.md` | When deciding the form of a sentence (§2) |
+| `references/short-text.md` | When writing figure labels, table headings and cells, buttons, tabs, and notification text |
 | `references/connecting.md` | When writing or fixing text that conveys something to people (chat posts, handovers, reports, requests). Made by editing two documents from the Agency for Cultural Affairs (§2) |
 | `musubi.json` | Do not read it. It is a declaration that lets other skills such as `convey` conform, through musubi, to `references/connecting.md` as the content `connecting`; the `musubi` command reads it |
 | `references/metaphor-words.tsv` | The list of metaphor words that `scripts/suspects.py` reads. People read it only when adding words |
 | `scripts/suspects.py` | When pointing out, line by line, the forms that the upstream `lint.py` does not count (§5) |
-| `references/word-pairs/` | Counts of noun, particle, and verb pairs in human-written Japanese technical documents. They are split into numbered files of at most 256 KiB. `scripts/word_pairs.py` builds them, and comparison checks read them. People do not read them |
+| `references/word-pairs/` | Counts of noun, particle, and verb pairs in human-written Japanese technical documents. They are split into numbered files of at most 256 KiB. `scripts/word_pairs.py` builds them, and reads them when looking up a verb that goes with a noun. People do not read them |
 | `references/word-pairs-mdn/` | Counts of the pairs in the Japanese edition of MDN Web Docs. They stay in a separate folder under CC BY-SA 2.5. People do not read them |
 | `references/word-pairs-sources.tsv` | The documents used for the counts, with their licenses and versions. Read it when adding a document |
-| `scripts/word_pairs.py` | When rebuilding the counts from human-written documents |
+| `scripts/word_pairs.py` | When looking up a verb that goes with a noun, and when rebuilding the counts from human-written documents |
 
 The following table lists the English versions of the references.
 The skill does not read them; people who read English use them.
@@ -100,6 +101,7 @@ The plugin's test checks that each has the same headings and tables as the Japan
 | `references/asking.en.md` | Do not read it. The English version of `references/asking.md` |
 | `references/natural-explanation.en.md` | Do not read it. The English version of `references/natural-explanation.md` |
 | `references/sentence-forms.en.md` | Do not read it. The English version of `references/sentence-forms.md` |
+| `references/short-text.en.md` | Do not read it. The English version of `references/short-text.md` |
 | `references/connecting.en.md` | Do not read it. The English version of `references/connecting.md` |
 | `references/diagnose.en.md` | Do not read it. The English version of `references/diagnose.md` |
 | `references/manual-checklist.en.md` | Do not read it. The English version of `references/manual-checklist.md` |
@@ -122,6 +124,9 @@ Build questions and choices from the following four.
 For the introduction of an explanation, do not start from a category word (`機能` "feature", `ツール` "tool", `仕組み` "mechanism", `進め方` "way of working"); put who is trying to do what, where the answer splits, and what the subject does, in this order.
 Glossaries, API references, and definition sentences in specifications are not covered, because showing the category first suits the reader's purpose.
 
+The rules for choosing words, building a sentence, ordering what follows the introduction, and writing short text are kept in four references that follow the Agency for Cultural Affairs guide 「公用文作成の考え方」 ("Guidelines for Writing Official Documents").
+`references/terminology.md` holds verbs that go with nouns, `references/sentence-forms.md` holds how to build a sentence, `references/natural-explanation.md` holds the order after an introduction, and `references/short-text.md` holds short text for figures, tables, and buttons.
+
 ## 5. How to run the tools
 
 Run the tools in the form that `SKILL.md` writes.
@@ -132,6 +137,9 @@ It points out ten kinds: metaphorical verbs, metaphorical adverbs, metaphorical 
 The last three kinds are the part of the forms in `references/sentence-forms.md` that a machine can count, and people trace the remaining forms.
 It gives no pass or fail and no score; its exit code is 0 whatever the count, and it returns 1 only for an input error.
 Metaphorical verbs, nouns, and adverbs are also checked in headings, list items, table cells, and code blocks such as figure notation; the other kinds read running prose only, and backticks are never read.
+
+When you are unsure which verb goes with a noun, run `scripts/word_pairs.py verbs <名詞>` and choose from the heaviest pairs in human-written technical documents.
+The section 「名詞に合う動詞を選ぶ」 ("Choose a verb that goes with a noun") in `references/terminology.md` holds how to choose.
 
 `semantic.py`, which the upstream text uses as an option, is not included in this plugin.
 It fetches a model of about 1GB and runs code from where the model is hosted, so skip the steps in the upstream text that run it.
