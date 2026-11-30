@@ -483,10 +483,10 @@ MD
   cat > "$T/forget-plain.md" <<'MD'
 # 比喩でない複合語
 
-添え字`i`を1つずつ進める。
-拒否の扱いを書き忘れない。
-引数を入れ忘れた。
-値を設定し忘れる。
+`memory_of`は、添え字`i`を1つずつ進める。
+`match`は全ての形を書かないと通らないので、拒否の扱いを書き忘れない。
+`parse`は、引数を入れ忘れた呼び出しを拒む。
+`config`の値を設定し忘れると、`load`は既定の値を使う。
 MD
   forget_plain_out="$(run_script "$RUN" suspects "$T/forget-plain.md" 2>/dev/null)"
   check "suspects leaves the index term and a verb joined to forget alone" \
@@ -496,8 +496,8 @@ MD
   cat > "$T/forget-metaphor.md" <<'MD'
 # 物を人に見立てる文
 
-記録が忘れる。
-画面が彩りを添える。
+`Receipt`が古い記録を忘れる。
+`Dashboard`が画面に彩りを添える。
 MD
   forget_metaphor_out="$(run_script "$RUN" suspects "$T/forget-metaphor.md" 2>/dev/null)"
   check "suspects still points at a thing that forgets or adds" \
