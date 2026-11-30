@@ -25,6 +25,16 @@
       "version": "^1.0.0",
       "integrity": "sha256-8nPej6uEJCt1SyiKJ+v7BMSjEfM8+jlixZydzrnZfjI=",
       "optional": true
+    },
+    "dragon/chart": {
+      "version": "^1.1.0",
+      "integrity": "sha256-Pys1PoK0oIx6qEjRm1TH+u+7yYGv6kZ5Jo9MRv4IAis=",
+      "optional": true
+    },
+    "dragon/embed": {
+      "version": "^1.4.0",
+      "integrity": "sha256-wCs78SRtifi/NpvYYhJIogkYYA61Oa5GjUG5xv/CVh8=",
+      "optional": true
     }
   }
 }

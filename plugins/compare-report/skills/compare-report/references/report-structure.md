@@ -39,6 +39,7 @@ The template numbers the sections, so do not number the headings yourself.
 
 - Why the comparison was needed, as a plain paragraph right under the heading
 - The top three picks as `picks`, each with one or two sentences on why
+- Line charts of each candidate's score on each axis, drawn as [Scores on each axis](#scores-on-each-axis) describes
 - Five to seven findings as a `findings` list
 
 ### Candidates (`#candidates`)
@@ -276,8 +277,38 @@ Write the headings and the first column in the report's language, and keep each 
 
 ## Charts with dragon
 
-When page-design is installed, draw each bar chart with dragon in place of the `bars` component, as the `page-design` skill draws its figures.
-Put each chart in a `figure` as a still dragon block, in the report's language.
+Draw the charts with dragon, whether or not the `page-design` skill is installed.
+Put each chart in a `figure` as a still dragon block, in the report's language, with the unit in its title.
+
+### Scores on each axis
+
+In the summary, after the picks, draw the score of each candidate on each axis as a line chart, with each score as a number that runs from S as 5 down to D as 1, one lower for each grade.
+Write one `item` per candidate in overall rank order, and one step per axis with the axis name as a short step title, so that each candidate is one line across the axes.
+A chart holds at most 8 candidates, so when there are more, split them into charts of at most 8 candidates, as even as possible, in rank order, and name the ranks each chart holds in its title.
+A step without `set` keeps the previous value, so set 0 for a candidate that is "Not scored" on an axis, and say in the `note` under the chart that 0 means not scored.
+
+```html
+<figure class="figure"><pre class="dragon" data-still>
+chart Score on each axis, S as 5 to D as 1 [shape: line]
+
+item quarry as Quarry
+item brisk as Brisk
+
+step Speed
+  say Scores on build speed.
+  set quarry: 5
+  set brisk: 4
+step Cost
+  say Scores on cost.
+  set quarry: 3
+  set brisk: 5
+</pre></figure>
+<p class="note">Scores from the scorecard in the ranking section.</p>
+```
+
+### Bar charts with dragon
+
+When an axis has numbers to compare and at most 8 candidates have a value, draw them as a bar chart.
 
 ```html
 <figure class="figure"><pre class="dragon" data-still>
@@ -293,12 +324,18 @@ step Benchmark
 </pre></figure>
 ```
 
-Write each block's notation to a temporary `.dragon` file, run `npx -y @cardenelabs/dragon@<version> check <file>` and the same command with `--layout`, fix what they name, and remove the file.
-`<version>` is the version that the `page-design` skill names for dragon.
-When every section is written, put the dragon entry line that the `page-design` skill gives in the report's `<head>`, and run `npx -y @cardenelabs/dragon@<version> embed <path of report.html> --out <path of report.html>`.
-`dragon embed` draws every still block as an SVG and removes the entry line, so the report reads no other file.
-When the `page-design` skill is not installed, when Node.js is missing, or when `dragon embed` fails, use the `bars` component instead, and remove the entry line.
-`scripts/check-report.py` fails while a dragon block is left undrawn.
+When more than 8 candidates have a value, use the `bars` component instead, so that every candidate stays on one scale; a dragon bar chart sizes its bars to its own largest value, so bars split across charts could not be compared.
+
+### Drawing them into the report
+
+Write each block's notation to a temporary `.dragon` file, run `npx -y @cardenelabs/dragon@0.93.1 check <file>` and the same command with `--layout`, fix what they name, and remove the file.
+When every section is written, put the dragon entry line `<script type="module" src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.93/dist/cdn/dragon.js"></script>` in the report's `<head>`, in place of any other dragon entry line, and run `npx -y @cardenelabs/dragon@0.93.1 embed <path of report.html> --out <path of report.html>`.
+`dragon embed` refuses a page without the entry line, draws every still block as an SVG, and removes the entry line, so the report reads no other file.
+
+### When dragon cannot draw
+
+When `npx` is missing, when `check` names a fault in a block that cannot be fixed, or when `dragon embed` leaves a `dragon-error` block in place of a figure (it still exits 0), use the `bars` component for each bar chart, leave out the line charts, since the scorecard of the ranking section keeps every score, and remove the entry line.
+`scripts/check-report.py` fails while a dragon block is left undrawn, and quotes the error of each `dragon-error` block.
 Pressing a chart or a figure opens it larger in a dialog.
 
 ## Colors and switches
