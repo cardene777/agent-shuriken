@@ -399,8 +399,12 @@ function drawLinks() {
       const mx0 = (p0[0] + 2 * c[0] + p1[0]) / 4, my0 = (p0[1] + 2 * c[1] + p1[1]) / 4;
       let nx = -(p1[1] - p0[1]), ny = p1[0] - p0[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
       if (bow ? (nx * -dy + ny * dx) < 0 : (Math.abs(ny) > 0.35 ? ny > 0 : nx < 0)) { nx = -nx; ny = -ny; }
-      // 18 pixels from the middle of the line leaves about 10 pixels between the label and the outline.
-      const apart = 18 + Math.abs(nx) * l.label.offsetWidth / 2 + Math.abs(ny) * l.label.offsetHeight / 2;
+      // 18 pixels from the middle of the line leaves about 10 pixels between the label and the outline of the
+      // line. The wings of the head reach 10 pixels farther out, so a label that reaches along the arrow to
+      // within 10 pixels of the back corners of the head, as on a short arrow, stands 28 pixels out.
+      const lw = l.label.offsetWidth, lh = l.label.offsetHeight;
+      const along = Math.abs(ny) * lw / 2 + Math.abs(nx) * lh / 2, toHead = Math.hypot(p1[0] - mx0, p1[1] - my0) - (L - 2);
+      const apart = (along + 10 > toHead ? 28 : 18) + Math.abs(nx) * lw / 2 + Math.abs(ny) * lh / 2;
       l.label.style.left = (mx0 + nx * apart) + 'px'; l.label.style.top = (my0 + ny * apart) + 'px';
     }
   }
@@ -452,10 +456,12 @@ function layout() {
   // A scene with arrows leaves room for them: wider gaps between columns and from the cast.
   // An arrow from a member of the cast needs more room on that side, for the arrow and the label above it.
   // A label keeps its size while the things scale, so a gap holds the widest label of the scene and 16 pixels.
+  // A shake moves a thing 8 pixels and tilts it 3 degrees, which reaches about 16 pixels at the largest scale,
+  // so in a scene that shakes a thing, a gap also holds that reach on each side of the label.
   let gx = comp.links ? 80 : GAP;
   const gy = comp.links ? 58 : GAP, room = comp.links ? 30 : 0;
-  const onLinks = (comp.linkIds || []).map(id => LK[id]);
-  const wide = ls => Math.max(0, ...ls.map(l => l.label ? l.label.offsetWidth + 16 : 0));
+  const onLinks = (comp.linkIds || []).map(id => LK[id]), margin = comp.shakes ? 16 + 32 : 16;
+  const wide = ls => Math.max(0, ...ls.map(l => l.label ? l.label.offsetWidth + margin : 0));
   const need = wide(onLinks);
   const touches = side => {
     const ls = onLinks.filter(l => side.some(c => c.id === l.from || c.id === l.to));
@@ -731,7 +737,7 @@ function chapter(i, f) {
 
 function scene(i, f) {
   const s = SC.scenes[i];
-  comp = { cast: (s.cast || []).map(c => typeof c === 'string' ? { id: c } : { ...c }), columns: (s.layout || (s.objects || []).map(o => [o])).map(c => [].concat(c)), zoom: s.zoom, links: !!(s.links || []).length, linkIds: (s.links || []).map(l => l.id) };
+  comp = { cast: (s.cast || []).map(c => typeof c === 'string' ? { id: c } : { ...c }), columns: (s.layout || (s.objects || []).map(o => [o])).map(c => [].concat(c)), zoom: s.zoom, links: !!(s.links || []).length, linkIds: (s.links || []).map(l => l.id), shakes: (s.beats || []).some(b => b.do === 'shake' && OBJ[b.target]) };
   if (!comp.cast.some(c => c.id === speaker)) speaker = null;
   // A mark over a head is a reaction to one moment, so it does not carry into the next scene.
   for (const id in ACT) emote(id, null);

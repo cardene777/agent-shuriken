@@ -60,7 +60,7 @@ In GitHub Copilot CLI, write the skill's name with a slash, such as `/remotion`,
 
 1. You and the agent settle the subject, the audience, the length, and whether there is a voice, and the agent writes the art direction into `production.json`: what the video is a picture of, its objects, their motions, and what each chapter shows for the first time
 2. The agent plans the motion of each scene by `remotion-motion-plan`, with every motion resting on a video in your motion evidence library, and searches the catalog for the form, the composition, the typography, and the motion of each scene
-3. The agent writes `beat-dossier.json`, one state machine of the whole video, and checks it
+3. The agent writes `beat-dossier.json`, one state machine of the whole video, and checks it. [`beat-dossier-sections.json`](skills/remotion/examples/beat-dossier-sections.json) is a sample of a longer explainer for viewers new to its subject, whose first section goes from its question through one running example, how it works, and the name after its meaning to the source with the part borrowed from it and how a product uses it
 4. The agent builds a 12 to 15 second reference scene of the hardest cause, and you approve its style and density
 5. The agent builds a silent rough of every beat with stand-in shapes, and you approve the order, the continuity, and how each scene is shown
 6. `png-asset-production` makes one transparent PNG per object and state, felt applique by default, and `png-outline-tracing` traces the ones that draw in; without an image tool in the agent, it gives you the list of pictures with their prompts and checks the PNGs you provide
