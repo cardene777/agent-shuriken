@@ -5,6 +5,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- `examples/rank-fusion` is a third example script in English, on how a search mixes two rankings into one list. Its chapters are questions, its first chapter goes from one running example through how it works and the name after its meaning to the source and how a product uses it, and every number made up for the example sits in a card that says so
 - `themes/pixel` now casts seven characters drawn with an image model, `guide`, `glasses`, `engineer`, `fox`, `owl`, `robot`, and `adventurer`, each with the eight faces wait, explain, surprised, cheer, think, trouble, agree, and present. The `android` and `drone` of the earlier theme are gone, so a script that casts them names another character. Every character shows about 140 pixels tall, with `characterScale` 0.216, in a cast column and a bubble 150 pixels wide, so the busts and the full-body `adventurer` stand with their tops at one line and leave room for the things
 - A character standing on the right is mirrored to face the middle, while its name tag and bubble read as they are
 - The engine draws a 3-pixel rim around each character: white on a light background, and a gray a little lighter than a dark one

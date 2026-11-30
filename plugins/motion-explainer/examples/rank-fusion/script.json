@@ -1,0 +1,189 @@
+{
+  "lang": "en",
+  "title": "How a search mixes two rankings",
+  "lead": "One question searched two ways gives two orders, and a small sum turns them into one list.",
+  "cast": {
+    "guide": { "character": "guide", "label": "Guide" }
+  },
+  "images": {
+    "lens": { "file": "art/lens.svg" },
+    "paper": { "file": "art/paper.svg" },
+    "phone": { "file": "art/phone.svg" }
+  },
+  "objects": {
+    "query": {
+      "type": "card", "title": "Notes search", "width": 340,
+      "parts": [
+        { "type": "image", "id": "lens", "image": "lens", "width": 84 },
+        { "type": "field", "id": "q", "label": "Question", "placeholder": "Ask the notes" }
+      ]
+    },
+    "words": {
+      "type": "card", "title": "Word search", "note": "Example ranks", "width": 300,
+      "parts": [
+        { "type": "row", "id": "wa", "parts": [{ "type": "text", "text": "1st", "style": "sub" }, { "type": "text", "text": "Note A" }] },
+        { "type": "row", "id": "wd", "parts": [{ "type": "text", "text": "2nd", "style": "sub" }, { "type": "text", "text": "Note D" }] },
+        { "type": "row", "id": "wb", "parts": [{ "type": "text", "text": "3rd", "style": "sub" }, { "type": "text", "text": "Note B" }] }
+      ]
+    },
+    "meaning": {
+      "type": "card", "title": "Meaning search", "note": "Example ranks", "width": 300,
+      "parts": [
+        { "type": "row", "id": "mb", "parts": [{ "type": "text", "text": "1st", "style": "sub" }, { "type": "text", "text": "Note B" }] },
+        { "type": "row", "id": "mc", "parts": [{ "type": "text", "text": "2nd", "style": "sub" }, { "type": "text", "text": "Note C" }] },
+        { "type": "row", "id": "me", "parts": [{ "type": "text", "text": "3rd", "style": "sub" }, { "type": "text", "text": "Note E" }] },
+        { "type": "row", "id": "ma", "parts": [{ "type": "text", "text": "4th", "style": "sub" }, { "type": "text", "text": "Note A" }] }
+      ]
+    },
+    "tally": {
+      "type": "card", "title": "Points", "note": "Example ranks", "width": 340,
+      "parts": [
+        { "type": "text", "id": "rule", "text": "Each list gives one over 60 plus the rank", "style": "sub" },
+        { "type": "row", "id": "ta", "hidden": true, "parts": [{ "type": "text", "text": "Note A" }, { "type": "text", "text": "1/61 + 1/64 = 0.0320", "style": "sub" }] },
+        { "type": "row", "id": "tb", "hidden": true, "parts": [{ "type": "text", "text": "Note B" }, { "type": "text", "text": "1/63 + 1/61 = 0.0323", "style": "sub" }] },
+        { "type": "row", "id": "tc", "hidden": true, "parts": [{ "type": "text", "text": "Note C" }, { "type": "text", "text": "1/62 = 0.0161", "style": "sub" }] }
+      ]
+    },
+    "merged": {
+      "type": "card", "title": "One list", "note": "Example", "width": 300,
+      "parts": [
+        { "type": "row", "id": "m1", "parts": [{ "type": "text", "text": "1st", "style": "sub" }, { "type": "text", "text": "Note B" }] },
+        { "type": "row", "id": "m2", "parts": [{ "type": "text", "text": "2nd", "style": "sub" }, { "type": "text", "text": "Note A" }] },
+        { "type": "row", "id": "m3", "hidden": true, "parts": [{ "type": "text", "text": "3rd", "style": "sub" }, { "type": "text", "text": "Note C" }] },
+        { "type": "tags", "id": "nm", "hidden": true, "items": [{ "id": "rrf", "text": "Reciprocal rank fusion", "tone": "primary" }] }
+      ]
+    },
+    "paper": {
+      "type": "card", "title": "Cormack, Clarke, Büttcher", "note": "SIGIR 2009", "width": 340,
+      "parts": [
+        { "type": "image", "id": "sheet", "image": "paper", "width": 84 },
+        { "type": "text", "id": "sum", "text": "Points add one over k plus the rank" },
+        { "type": "text", "id": "k", "text": "k = 60", "style": "title" }
+      ]
+    },
+    "app": {
+      "type": "card", "title": "Notes app", "note": "Example", "width": 320,
+      "parts": [
+        { "type": "image", "id": "screen", "image": "phone", "width": 84 },
+        { "type": "text", "id": "pool", "text": "30 notes searched both ways" },
+        { "type": "text", "id": "keep", "text": "Top 8 of one list kept" },
+        { "type": "row", "id": "top", "parts": [{ "type": "text", "text": "1st", "style": "sub" }, { "type": "text", "text": "Note B" }] }
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "chapter": "Which note should come first?",
+      "cast": ["guide"],
+      "layout": [["query"]],
+      "beats": [
+        { "do": "type", "target": "query.q", "text": "invoice cutoff day", "step": 70 },
+        { "do": "say", "who": "guide", "text": "A person asks the notes for the invoice cutoff day.", "face": "explain" }
+      ]
+    },
+    {
+      "chapter": "Which note should come first?",
+      "cast": ["guide"],
+      "layout": [["words"]],
+      "beats": [
+        { "do": "mark", "target": "words.wa" },
+        { "do": "say", "who": "guide", "text": "The word search puts note A on top and note B lower.", "face": "present" }
+      ]
+    },
+    {
+      "chapter": "Which note should come first?",
+      "cast": ["guide"],
+      "layout": [["words", "meaning"]],
+      "beats": [
+        { "do": "mark", "target": "meaning.mb", "fx": { "word": "pon", "dy": -90 } },
+        { "do": "say", "who": "guide", "text": "But the meaning search puts note B on top and note A lower.", "face": "surprised", "emote": "?" }
+      ]
+    },
+    {
+      "chapter": "Which note should come first?",
+      "cast": ["guide"],
+      "layout": [["words", "meaning"], ["tally"]],
+      "beats": [
+        { "do": "emote", "who": "guide", "emote": null },
+        { "do": "mark", "target": "tally.rule" },
+        { "do": "say", "who": "guide", "text": "So each list gives a note one over 60 plus its rank.", "face": "explain" }
+      ]
+    },
+    {
+      "chapter": "Which note should come first?",
+      "cast": ["guide"],
+      "layout": [["words", "meaning"], ["tally"]],
+      "beats": [
+        { "do": "show", "target": "tally.ta" },
+        { "do": "show", "target": "tally.tb", "fx": { "word": "kachi", "dy": -90 } },
+        { "do": "say", "who": "guide", "text": "Then the two shares are added, and note B ends just ahead.", "face": "think" }
+      ]
+    },
+    {
+      "chapter": "Which note should come first?",
+      "cast": ["guide"],
+      "layout": [["tally"], ["merged"]],
+      "beats": [
+        { "do": "show", "target": "merged.nm", "fx": { "word": "don", "burst": 50, "dy": -100 } },
+        { "do": "say", "who": "guide", "text": "This way of mixing ranks is called reciprocal rank fusion.", "face": "present" }
+      ]
+    },
+    {
+      "chapter": "Which note should come first?",
+      "cast": ["guide"],
+      "layout": [["merged"], ["paper"]],
+      "beats": [
+        { "do": "mark", "target": "paper.k" },
+        { "do": "say", "who": "guide", "text": "The method comes from a 2009 paper, and k = 60 is borrowed from it.", "face": "explain" }
+      ]
+    },
+    {
+      "chapter": "Which note should come first?",
+      "cast": ["guide"],
+      "layout": [["app"]],
+      "beats": [
+        { "do": "mark", "target": "app.top", "fx": { "word": "zuza", "dy": -90 } },
+        { "do": "say", "who": "guide", "text": "A notes app runs both searches and keeps the top of the one list.", "face": "cheer", "act": "hop" }
+      ]
+    },
+    {
+      "chapter": "What if only one search finds a note?",
+      "cast": ["guide"],
+      "layout": [["words"], ["meaning"]],
+      "beats": [
+        { "do": "mark", "target": "meaning.mc" },
+        { "do": "say", "who": "guide", "text": "Note C is near the top by meaning, but the word search never finds it.", "face": "think" }
+      ]
+    },
+    {
+      "chapter": "What if only one search finds a note?",
+      "cast": ["guide"],
+      "layout": [["tally"], ["merged"]],
+      "beats": [
+        { "do": "show", "target": "tally.tc" },
+        { "do": "show", "target": "merged.m3", "fx": { "word": "pon", "dy": -90 } },
+        { "do": "say", "who": "guide", "text": "So note C gets one share and lands under notes A and B.", "face": "agree" }
+      ]
+    }
+  ],
+  "figures": [
+    {
+      "kind": "still",
+      "question": "What turns two orders into one list?",
+      "answer": "Each list gives every note a share of points by its rank, and the notes are sorted by the sum.",
+      "scene": 5,
+      "labels": { "tally": "Adds the shares", "merged": "Sorts by points" }
+    },
+    {
+      "kind": "table",
+      "question": "How do the points of each note add up in this example?",
+      "answer": "Note B is high in both lists, note A is high in only one, and note C is found by one search alone.",
+      "columns": ["Note", "Word rank", "Meaning rank", "Points"],
+      "rows": [
+        ["B", "3rd", "1st", "0.0323"],
+        ["A", "1st", "4th", "0.0320"],
+        ["C", "none", "2nd", "0.0161"]
+      ]
+    }
+  ]
+}
