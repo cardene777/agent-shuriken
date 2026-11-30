@@ -80,6 +80,7 @@ op-stack-superchain live 2026-11-11
 polygon-agglayer-cdk live 2026-11-16
 rollup-as-a-service live 2026-11-11
 ronin live 2026-11-11
+rip-7728-l1sload specified 2026-11-28
 scroll live 2026-11-11
 shared-sequencer live 2026-11-11
 sn-stack-madara live 2026-11-11
@@ -156,7 +157,7 @@ PY
 }
 check "every item is in English" items_english
 
-# Each item keeps the status and the date listed above, which come to 3 announced, 10 specified,
+# Each item keeps the status and the date listed above, which come to 3 announced, 11 specified,
 # 37 live, and 3 stopped.
 statuses_kept() {
   local name status checked file got totals
@@ -170,7 +171,7 @@ statuses_kept() {
 $EXPECTED
 EOF
   totals="$(sed -n 's/^status: //p' "$ITEMS"/*.md | LC_ALL=C sort | LC_ALL=C uniq -c | awk '{printf "%s=%s ", $2, $1}')"
-  [ "$totals" = "announced=3 live=37 specified=10 stopped=3 " ] || { why="the statuses add up to $totals"; return 1; }
+  [ "$totals" = "announced=3 live=37 specified=11 stopped=3 " ] || { why="the statuses add up to $totals"; return 1; }
 }
 check "the items keep the statuses of the private copy" statuses_kept
 

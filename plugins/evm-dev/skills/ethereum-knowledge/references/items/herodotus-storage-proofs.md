@@ -34,6 +34,7 @@ The path it travels is each chain's native message path, not a bridge Herodotus 
 
 ## Not yet shipped
 
+RIP-7728 would let an L2 contract read L1 storage directly through a precompile, without a storage proof, and the `rip-7728-l1sload` item holds its state.
 A connection to the API's health endpoint on 2026-11-11 got no response.
 Whether the request endpoint responds now has not been checked.
 
