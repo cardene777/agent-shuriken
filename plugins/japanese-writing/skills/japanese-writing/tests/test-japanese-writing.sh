@@ -184,6 +184,90 @@ PY
 }
 check "the metaphor word list gives every row an English gloss" "metaphor_glosses"
 
+word_pair_sources() {
+  python3 - "$SKILL_DIR/references/word-pairs-sources.tsv" <<'PY'
+import csv, sys
+path = sys.argv[1]
+try:
+    with open(path, encoding="utf-8", newline="") as source:
+        rows = list(csv.DictReader(source, delimiter="\t"))
+except OSError:
+    sys.exit(1)
+if not rows or set(rows[0]) != {"name", "kind", "fetch", "version", "license", "paths"}:
+    sys.exit(1)
+needed = {
+    "rurema/doctree", "kubernetes/website", "pgsql-jp/jpug-doc", "php/doc-ja",
+    "vuejs-translations/docs-ja", "reactjs/ja.react.dev", "rust-lang-ja/book-ja",
+    "python/python-docs-ja", "mdn/translated-content",
+}
+fetches = [row.get("fetch", "") for row in rows]
+if not needed.issubset(set(fetches)):
+    sys.exit(1)
+if not any("公用文作成の考え方" in row.get("name", "") for row in rows):
+    sys.exit(1)
+if any(not row.get("version") or not row.get("license") for row in rows):
+    sys.exit(1)
+sys.exit(1 if "http" in open(path, encoding="utf-8").read() else 0)
+PY
+}
+# Every source records its version and license without embedding a network URL.
+check "the word pair sources name each document with its license and version" "word_pair_sources"
+
+word_pair_tables() {
+  python3 - "$SKILL_DIR/references/word-pairs.tsv" "$SKILL_DIR/references/word-pairs-mdn.tsv" <<'PY'
+import os, sys
+tables = ((sys.argv[1], 5), (sys.argv[2], 4))
+if any(not os.path.isfile(path) for path, _ in tables):
+    sys.exit(1)
+if sum(os.path.getsize(path) for path, _ in tables) >= 10 * 1024 * 1024:
+    sys.exit(1)
+for path, width in tables:
+    with open(path, encoding="utf-8") as table:
+        for line in table:
+            line = line.rstrip("\n")
+            if not line or line.startswith("#") or line.startswith("noun\tparticle\tverb\t"):
+                continue
+            fields = line.split("\t")
+            if len(fields) != width or any(not value or " " in value or len(value) > 20 for value in fields[:3]):
+                sys.exit(1)
+            try:
+                counts = [int(value) for value in fields[3:]]
+            except ValueError:
+                sys.exit(1)
+            if any(value < 0 for value in counts) or sum(counts) < 2:
+                sys.exit(1)
+sys.exit(0)
+PY
+}
+# The shipped tables contain compact lemma pairs with whole-number counts.
+check "the word pair tables hold only lemma pairs and counts" "word_pair_tables"
+
+common_word_pair() {
+  awk -F '\t' '$1 == "値" && $2 == "を" && $3 == "返す" && $4 ~ /^[1-9][0-9]*$/ { found = 1 } END { exit !found }' \
+    "$SKILL_DIR/references/word-pairs.tsv" 2>/dev/null
+}
+# The general table retains a common technical-Japanese pair.
+check "the word pair table counts common pairs of technical Japanese" "common_word_pair"
+
+mdn_notice() {
+  local mdn="$SKILL_DIR/references/word-pairs-mdn.tsv" general="$SKILL_DIR/references/word-pairs.tsv"
+  [ -f "$mdn" ] && [ -f "$general" ] || return 1
+  head -n 20 "$mdn" | grep '^#' | grep -q 'MDN' || return 1
+  head -n 20 "$mdn" | grep '^#' | grep -q 'CC BY-SA 2.5' || return 1
+  ! grep '^#' "$general" | grep -q 'MDN'
+}
+# MDN-derived counts carry a separate share-alike notice.
+check "the MDN counts carry their own share-alike notice" "mdn_notice"
+
+word_pair_rules() {
+  local rules="$SKILL_DIR/references/rules.md"
+  [ -f "$rules" ] && grep -qF 'references/word-pairs.tsv' "$rules" \
+    && grep -qF 'references/word-pairs-mdn.tsv' "$rules" \
+    && grep -qF 'references/word-pairs-sources.tsv' "$rules"
+}
+# The rules name the tables and the source inventory.
+check "the rules list the word pair tables and their sources" "word_pair_rules"
+
 # The name of the private workflow these files came from, split so that this file does not hold it.
 W1=ik
 W2=kan
@@ -282,6 +366,8 @@ if ! command -v uv >/dev/null 2>&1; then
   sk "suspects points at every form of 照らす" "uv is not installed"
   sk "suspects points at metaphor words outside running prose" "uv is not installed"
   sk "suspects checks only metaphor words outside running prose" "uv is not installed"
+  sk "word_pairs reads a noun, its particle, and the next verb" "uv is not installed"
+  sk "word_pairs builds the same tables twice from the same sources" "uv is not installed"
 else
   lint_out="$(run_script "$RUN" lint "$RUN/scripts/fixtures/ai-smelly.md" 2>"$T/lint.err")"
   lint_status=$?
@@ -399,6 +485,48 @@ MD
   short_out="$(run_script "$RUN" suspects "$T/short.md" 2>/dev/null)"
   check "suspects checks only metaphor words outside running prose" \
     'printf "%s\n" "$short_out" | grep -q "^L5 \[比喩の動詞\] 照ら" && ! printf "%s\n" "$short_out" | grep -qE "^L(6|9) \[" && ! printf "%s\n" "$short_out" | grep -qE "^L(5|6|9|10) \[(短い断定|サ変名詞で止めた文|受け身の働きかけ|目的の断片)\]" && ! printf "%s\n" "$short_out" | grep -q "^L13 \[比喩の"'
+
+  # grep reads no \t as a tab, so the patterns of the pair rows use a real tab.
+  TAB=$'\t'
+  # A pair joins the noun, its following particle, and the next dictionary-form verb.
+  cat > "$T/word-pairs.txt" <<'MD'
+条件と照合する。
+値を返す。
+値を返す。
+MD
+  pairs_out="$(run_script "$RUN" word_pairs "pairs $T/word-pairs.txt" 2>"$T/word-pairs.err")"
+  pairs_status=$?
+  check "word_pairs reads a noun, its particle, and the next verb" \
+    '[ "$pairs_status" = 0 ] && printf "%s\n" "$pairs_out" | grep -qx "条件${TAB}と${TAB}照合する${TAB}1" && printf "%s\n" "$pairs_out" | grep -qx "値${TAB}を${TAB}返す${TAB}2"'
+
+  # Rebuilding local sources produces stable general and MDN tables.
+  mkdir -p "$T/written" "$T/translated" "$T/mdn"
+  cat > "$T/written/written.md" <<'MD'
+値を返す。
+値を返す。
+MD
+  cat > "$T/translated/translated.md" <<'MD'
+設定を変更する。
+設定を変更する。
+MD
+  cat > "$T/mdn/mdn.md" <<'MD'
+要素を追加する。
+要素を追加する。
+MD
+  cat > "$T/word-pairs-sources.tsv" <<EOF
+name	kind	fetch	version	license	paths
+written	written	dir:$T/written	one	CC0	.
+translated	translated	dir:$T/translated	one	CC0	.
+mdn	mdn	dir:$T/mdn	one	CC BY-SA 2.5	.
+EOF
+  run_script "$RUN" word_pairs "build --sources $T/word-pairs-sources.tsv --cache $T/word-pairs-cache --out $T/word-pairs-one" \
+    >"$T/word-pairs-build-one.out" 2>"$T/word-pairs-build-one.err"
+  build_one_status=$?
+  run_script "$RUN" word_pairs "build --sources $T/word-pairs-sources.tsv --cache $T/word-pairs-cache --out $T/word-pairs-two" \
+    >"$T/word-pairs-build-two.out" 2>"$T/word-pairs-build-two.err"
+  build_two_status=$?
+  check "word_pairs builds the same tables twice from the same sources" \
+    '[ "$build_one_status" = 0 ] && [ "$build_two_status" = 0 ] && cmp -s "$T/word-pairs-one/word-pairs.tsv" "$T/word-pairs-two/word-pairs.tsv" && cmp -s "$T/word-pairs-one/word-pairs-mdn.tsv" "$T/word-pairs-two/word-pairs-mdn.tsv" && grep -qx "noun${TAB}particle${TAB}verb${TAB}written${TAB}translated" "$T/word-pairs-one/word-pairs.tsv" && grep -q "^値${TAB}を${TAB}返す${TAB}2${TAB}0" "$T/word-pairs-one/word-pairs.tsv" && grep -q "^設定${TAB}を${TAB}変更する${TAB}0${TAB}2" "$T/word-pairs-one/word-pairs.tsv" && ! grep -q "^要素${TAB}" "$T/word-pairs-one/word-pairs.tsv" && grep -q "^要素${TAB}を${TAB}追加する${TAB}2" "$T/word-pairs-one/word-pairs-mdn.tsv"'
 
   check "running the scripts leaves no bytecode in the skill folder" \
     '[ "$lint_status" = 0 ] && [ "$suspects_status" = 0 ] && [ -z "$(find "$RUN" -name __pycache__)" ]'
