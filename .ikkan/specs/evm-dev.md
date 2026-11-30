@@ -270,5 +270,7 @@
 | Every multichain-design item, the new one included, passes the item check | `bash plugins/evm-dev/skills/multichain-design/tests/test-multichain-design.sh` check `"check passes on the bundled multichain-design items and covers every topic"` passes | #610 |
 | No multichain-design item holds a URL | `bash plugins/evm-dev/skills/multichain-design/tests/test-multichain-design.sh` check `"no multichain-design item holds a URL"` passes | #610 |
 | No multichain-design item caps a forged message at one window's limit | `bash plugins/evm-dev/skills/multichain-design/tests/test-multichain-design.sh` check `"the multichain-design items count the refill in what a forged message can move"` passes | #610 |
+| Every dapp-architecture item, the new one included, passes the item check | `bash plugins/evm-dev/skills/dapp-architecture/tests/test-dapp-architecture.sh` check `"check passes on the bundled items and covers every topic"` passes | #611 |
+| No dapp-architecture item holds a URL | `bash plugins/evm-dev/skills/dapp-architecture/tests/test-dapp-architecture.sh` check `"no dApp item holds a URL"` passes | #611 |
 | The item keeps `checked: 2026-11-11`, as the test of the item statuses expects | `bash plugins/evm-dev/skills/ethereum-knowledge/tests/test-ethereum-knowledge.sh` check `"the items keep the statuses of the private copy"` passes | #612 |
 | Every ethereum-knowledge item passes the item check | `bash plugins/evm-dev/skills/ethereum-knowledge/tests/test-ethereum-knowledge.sh` check `"check passes on the bundled items"` passes | #612 |
