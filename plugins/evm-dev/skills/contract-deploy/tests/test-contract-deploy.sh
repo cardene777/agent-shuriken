@@ -445,6 +445,173 @@ record_dry_cache() {
 }
 check "record skips dry runs and never reads cache/" record_dry_cache
 
+# A Foundry record names each deployed type and its compiled artifact.
+record_foundry_types() {
+  local p="$T/rec-foundry-types"
+  mkdir -p "$p"
+  records_project "$p" ok || return 1
+  python3 - "$p" <<'PYEOF'
+import os, sys
+root = sys.argv[1]
+for rel, text in {
+    "out/Vault.sol/Vault.json": '{"contractName": "Vault", "abi": []}',
+    "out/Vault.sol/Child.json": '{"contractName": "Child", "abi": []}',
+    "out/Registry.sol/Registry.json": '{"contractName": "Registry", "abi": []}',
+}.items():
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w", encoding="utf-8").write(text)
+PYEOF
+  run record "$p" --write > "$T/record-foundry-types.out" 2>&1 || return 1
+  python3 - "$p" <<'PYEOF'
+import hashlib, json, os, sys
+root = sys.argv[1]
+record = json.load(open(os.path.join(root, "deployments/11155111.json")))
+for name, rel in {
+    "Vault": "out/Vault.sol/Vault.json", "Child": "out/Vault.sol/Child.json", "Registry": "out/Registry.sol/Registry.json",
+}.items():
+    assert [c for c in record["contracts"] if c["name"] == name][0]["type"] == name
+    artifact = record["types"][name]
+    assert artifact["artifact"] == rel
+    assert artifact["sha256"] == hashlib.sha256(open(os.path.join(root, rel), "rb").read()).hexdigest()
+PYEOF
+}
+check "record names the type and the out/ artifact of each Foundry contract" record_foundry_types
+
+# A Foundry record uses the artifact folder named by foundry.toml.
+record_foundry_configured_out() {
+  local p="$T/rec-foundry-configured-out"
+  mkdir -p "$p"
+  records_project "$p" ok || return 1
+  python3 - "$p" <<'PYEOF'
+import os, sys
+root = sys.argv[1]
+open(os.path.join(root, "foundry.toml"), "w", encoding="utf-8").write('[profile.default]\nout = "build"\n')
+for rel, text in {
+    "build/Vault.sol/Vault.json": '{"contractName": "Vault", "abi": []}',
+    "build/Vault.sol/Child.json": '{"contractName": "Child", "abi": []}',
+    "build/Registry.sol/Registry.json": '{"contractName": "Registry", "abi": []}',
+}.items():
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w", encoding="utf-8").write(text)
+PYEOF
+  run record "$p" --write > "$T/record-foundry-configured-out.out" 2>&1 || return 1
+  python3 - "$p" <<'PYEOF'
+import hashlib, json, os, sys
+root = sys.argv[1]
+record = json.load(open(os.path.join(root, "deployments/11155111.json")))
+artifact = record["types"]["Vault"]
+assert artifact["artifact"] == "build/Vault.sol/Vault.json"
+assert artifact["sha256"] == hashlib.sha256(open(os.path.join(root, artifact["artifact"]), "rb").read()).hexdigest()
+PYEOF
+}
+check "record reads the artifact folder that foundry.toml names" record_foundry_configured_out
+
+# An Ignition record names each deployed type and its compiled artifact.
+record_ignition_types() {
+  local p="$T/rec-ignition-types"
+  mkdir -p "$p"
+  records_project "$p" ok || return 1
+  python3 - "$p" <<'PYEOF'
+import os, sys
+root = sys.argv[1]
+rel = "ignition/deployments/chain-84532/artifacts/VaultModule#Vault.json"
+path = os.path.join(root, rel)
+os.makedirs(os.path.dirname(path), exist_ok=True)
+open(path, "w", encoding="utf-8").write('{"contractName": "Vault", "abi": []}')
+PYEOF
+  run record "$p" --write > "$T/record-ignition-types.out" 2>&1 || return 1
+  python3 - "$p" <<'PYEOF'
+import hashlib, json, os, sys
+root = sys.argv[1]
+record = json.load(open(os.path.join(root, "deployments/84532.json")))
+assert record["contracts"][0]["type"] == "Vault"
+artifact = record["types"]["Vault"]
+assert artifact["artifact"] == "ignition/deployments/chain-84532/artifacts/VaultModule#Vault.json"
+assert artifact["sha256"] == hashlib.sha256(open(os.path.join(root, artifact["artifact"]), "rb").read()).hexdigest()
+PYEOF
+}
+check "record names the type and the Ignition artifact of each Ignition contract" record_ignition_types
+
+# Two deployments of one contract type share one type entry.
+record_shared_type() {
+  local p="$T/rec-shared-type"
+  mkdir -p "$p"
+  records_project "$p" ok || return 1
+  python3 - "$p" <<'PYEOF'
+import json, os, sys
+root = sys.argv[1]
+def h(n): return "0x" + ("%064x" % n)
+def a(n): return "0x" + ("%040x" % n)
+deployer = a(0xD0)
+transactions, receipts = [], []
+for n, address in ((9, a(0x19)), (10, a(0x1A))):
+    transactions.append({"hash": h(n), "transactionType": "CREATE", "contractName": "Vault", "contractAddress": address,
+                         "transaction": {"from": deployer}, "additionalContracts": []})
+    receipts.append({"status": "0x1", "transactionHash": h(n), "blockNumber": hex(n), "contractAddress": address})
+path = os.path.join(root, "broadcast/Deploy.s.sol/11155111/run-latest.json")
+data = json.load(open(path))
+data["transactions"], data["receipts"] = transactions, receipts
+json.dump(data, open(path, "w"), indent=2)
+artifact = os.path.join(root, "out/Vault.sol/Vault.json")
+os.makedirs(os.path.dirname(artifact), exist_ok=True)
+open(artifact, "w", encoding="utf-8").write('{"contractName": "Vault", "abi": []}')
+PYEOF
+  run record "$p" --write > "$T/record-shared-type.out" 2>&1 || return 1
+  python3 - "$p" <<'PYEOF'
+import json, os, sys
+record = json.load(open(os.path.join(sys.argv[1], "deployments/11155111.json")))
+assert list(record["types"]) == ["Vault"]
+assert len(record["contracts"]) == 2 and all(c["type"] == "Vault" for c in record["contracts"])
+PYEOF
+}
+check "two contracts of the same type share one type entry" record_shared_type
+
+# Missing or ambiguous artifacts remain null and are named on standard error.
+record_missing_artifact() {
+  local p="$T/rec-missing-artifact"
+  mkdir -p "$p"
+  records_project "$p" ok || return 1
+  python3 - "$p" <<'PYEOF'
+import os, sys
+root = sys.argv[1]
+for rel, text in {
+    "out/A.sol/Vault.json": '{"contractName": "Vault", "abi": []}',
+    "out/B.sol/Vault.json": '{"contractName": "Vault", "abi": []}',
+}.items():
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w", encoding="utf-8").write(text)
+PYEOF
+  run record "$p" --write > "$T/record-missing-artifact.out" 2> "$T/record-missing-artifact.err" || return 1
+  python3 - "$p" <<'PYEOF'
+import json, os, sys
+record = json.load(open(os.path.join(sys.argv[1], "deployments/11155111.json")))
+assert record["types"]["Vault"] == {"artifact": None, "sha256": None}
+assert record["types"]["Registry"] == {"artifact": None, "sha256": None}
+PYEOF
+  grep -qE '^record: .*Vault' "$T/record-missing-artifact.err" \
+    && grep -qE '^record: .*Registry' "$T/record-missing-artifact.err"
+}
+check "record leaves the artifact null and says why when no single file matches" record_missing_artifact
+
+# A written record contains no credentials, RPC URL, or cache path.
+record_written_secrets_clean() {
+  local p="$T/rec-written-secrets-clean"
+  mkdir -p "$p"
+  records_project "$p" dry || return 1
+  python3 - "$p" <<'PYEOF'
+import os, sys
+path = os.path.join(sys.argv[1], "out/Vault.sol/Vault.json")
+os.makedirs(os.path.dirname(path), exist_ok=True)
+open(path, "w", encoding="utf-8").write('{"contractName": "Vault", "abi": []}')
+PYEOF
+  run record "$p" --write > "$T/record-written-secrets-clean.out" 2>&1 || return 1
+  ! grep -rEi 'SECRET_RPC_MARKER|rpc|cache/|private|mnemonic' "$p/deployments"
+}
+check "the written record holds no key, no RPC URL, and nothing from cache/" record_written_secrets_clean
+
 # commit_project <folder>: a git repository with one commit (a contract, a script, a test, and
 # foundry.toml) and a Foundry run file that names that commit and was written 500 seconds ago, as
 # forge writes it: the short hash in `commit`, milliseconds in `timestamp`. Prints the short hash.
