@@ -240,7 +240,7 @@ uncovered: 2 of 13 points have no test
 2. エージェントが、署名する人を命令の引数に任せるFoundryのスクリプトか、鍵を`configVariable`の後ろに置くHardhat Ignitionのmoduleを書きます
 3. エージェントが、プロジェクトが鍵を危なく扱う所を全て名指します。環境変数から読む鍵、`--private-key`か`--mnemonic`か`--password`を渡す命令、ファイルに書いた鍵(配るスクリプトが読むJSONの設定のファイルを含みます)、gitが追跡しているか無視していない`.env`のファイルです
 4. エージェントが配る前に模擬実行し、チェーンごとの命令を渡します。本番のチェーンはハードウェアの財布と`--slow`、テストのチェーンは暗号化した鍵の保管です。命令はあなたが打ち、署名を承認します。エージェントは鍵を見ません
-5. エージェントがチェーンごとのコントラクトを`deployments/<chain id>.json`に記録し、失敗した取引、受け取りの無い取引、作ったはずのコントラクトを受け取りが示さない取引を名指し、送る前に変えたファイルが記録のcommitと違う時はそう伝え、各アドレスにcodeが在るかを確かめ、あなたが同意すればソースを検証します
+5. エージェントがチェーンごとのコントラクトを、型とコンパイル結果のファイルと一緒に`deployments/<chain id>.json`に記録し、失敗した取引、受け取りの無い取引、作ったはずのコントラクトを受け取りが示さない取引を名指し、送る前に変えたファイルが記録のcommitと違う時はそう伝え、各アドレスにcodeが在るかを確かめ、あなたが同意すればソースを検証します
 
 鍵の扱いの確かめは、種類とファイルと行だけを出し、行の中身は出しません。
 
@@ -462,7 +462,7 @@ financial-standards: 2 problems; fill in or add each section named above
 - `solidity-code`は`solidity-code.py`を動かし、プロジェクトの設定のファイルとライブラリの`package.json`から版を読み、探す時はプロジェクトのソースのファイルを読みます。`.env`のファイルと依存とビルドの出力は読まず、行の中身を出しません
 - `solidity-code`は頼まれたコントラクトだけを書き、プロジェクトのビルドとテストを動かします
 - `contract-tests`は`contract-tests.py`を動かし、プロジェクトの設定のファイルとコントラクトとテストを読みます。出すのは種類と名前と`file:line`だけで、コントラクトとテストの中身は出しません。書くのはテストのファイルだけで、コントラクトは変えず、`.env`のファイルと依存とビルドの出力は読みません
-- `contract-deploy`は`contract-deploy.py`を動かし、鍵の危ない扱いを探すためにプロジェクトの配る命令と設定を読み、各`.env`のファイルを開かずに追跡されているか無視されているかを`git`に尋ね、記録を作るために`broadcast/`と`ignition/deployments/`を読みます。出すのは種類と`file:line`だけで、鍵も行の中身も出さず、書くのは`deployments/<chain id>.json`だけです。`.env`のファイルとFoundryの`cache/`は読まず、署名せず、鍵を渡す命令を断ります
+- `contract-deploy`は`contract-deploy.py`を動かし、鍵の危ない扱いを探すためにプロジェクトの配る命令と設定を読み、各`.env`のファイルを開かずに追跡されているか無視されているかを`git`に尋ね、記録を作るために`broadcast/`と`ignition/deployments/`を読み、`out/`の下のコンパイル結果(`foundry.toml`が別のフォルダを名指す時はそのフォルダ)と、各Ignitionの配備の`artifacts/`のファイルのハッシュを取ります。出すのは種類と`file:line`だけで、鍵も行の中身も出さず、書くのは`deployments/<chain id>.json`だけです。`.env`のファイルとFoundryの`cache/`は読まず、署名せず、鍵を渡す命令を断ります
 - `contract-deploy`は配る命令を書いて模擬実行し、プロジェクトのRPCの接続先を通して取引とcodeを調べます。取引を送る命令はあなたが打ちます。検証はコントラクトのソースをSourcifyかEtherscanかBlockscoutに送って公開するため、エージェントは動かす前に尋ねます
 - `release-check`は`release-check.py`を動かし、ビルドの出力と渡されたJSONのファイルの中の保存の配置とABIとbytecodeだけを読み、見つけた物を1件1行で出します。何も書かず、`.env`のファイルと鍵は読みません
 - `release-check`は配ってある版を一時的なgitのworktreeに取り出し、プロジェクトの道具で2つの版をビルドしてテストを回し、終わったらworktreeを消します。プロジェクトにOpenZeppelinの検査が在る時、その検査は名前空間の保存を確かめるために、合うsolcをSolidityの配布元から取ってくることがあります

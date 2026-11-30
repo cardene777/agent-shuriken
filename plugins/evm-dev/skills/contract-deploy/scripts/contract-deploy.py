@@ -40,9 +40,12 @@ Lines from record
 The source is `foundry:<script>` for broadcast/<script>/<chain>/run-latest.json, or
 `ignition:<deployment id>` for ignition/deployments/<deployment id>/journal.jsonl. Dry runs
 (broadcast/.../dry-run/) are left out. A record file holds `format` (1), `chainId`, `contracts` (name,
-address, tx, block, deployer, source, commit), and `problems` (kind, name, tx, source, and for
-commit-differs, commit and files); it is rebuilt from the files each time. The commit comes from
-Foundry's run file and is null when it has none.
+type, address, tx, block, deployer, source, commit), `types` (each type's compiled artifact path and
+SHA-256), and `problems` (kind, name, tx, source, and for commit-differs, commit and files); it is
+rebuilt from the files each time. Foundry artifacts come from `<out>/*/<type>.json`, with `out` read
+from foundry.toml or defaulting to out. Ignition artifacts come from
+`ignition/deployments/<id>/artifacts/<artifactId>.json`. The commit comes from Foundry's run file and
+is null when it has none.
 
 record compares that commit with the project's files through git (`git diff --name-only` and
 `git ls-files --others`) and the files' modification times. It counts `.sol` files outside test/ and
@@ -55,11 +58,13 @@ An item is a Markdown file whose front matter holds `topic` (keys, records, or v
 
 Exit codes: 0 fine, 1 problems or findings, 2 wrong use or nothing to read.
 keys and record never print a key or a line of the project's files. They never open files whose names
-start with .env, Foundry's cache/ folder (it holds RPC URLs), dependencies (lib/, node_modules/), build
-output, or hidden folders.
+start with .env, Foundry's cache/ folder (it holds RPC URLs), dependencies (lib/, node_modules/), or
+hidden folders. record reads only the deployment files and compiled artifacts named above from build
+output.
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -415,6 +420,124 @@ def changed_before(root, commit, timestamp):
     return files, None
 
 
+def is_within(path, folder):
+    """Whether path is folder or one of its descendants."""
+    try:
+        path.relative_to(folder)
+        return True
+    except ValueError:
+        return False
+
+
+def artifact_details(root, path):
+    """The project-relative path and hash of a safe artifact file, or None."""
+    project = root.resolve()
+    cache = (project / "cache").resolve()
+    try:
+        resolved = path.resolve()
+    except OSError:
+        return None
+    if not is_within(resolved, project) or is_within(resolved, cache) or not resolved.is_file():
+        return None
+    try:
+        digest = hashlib.sha256(resolved.read_bytes()).hexdigest()
+    except OSError:
+        return None
+    return {"artifact": resolved.relative_to(project).as_posix(), "sha256": digest}
+
+
+def foundry_artifacts(root, type_names):
+    """The artifact details and failure message for each Foundry type, resolving out once."""
+    out_name = "out"
+    project = root.resolve()
+    cache = (project / "cache").resolve()
+    config = root / "foundry.toml"
+    text = ""
+    try:
+        resolved_config = config.resolve()
+        if is_within(resolved_config, project) and not is_within(resolved_config, cache):
+            text = resolved_config.read_text(encoding="utf-8")
+    except (OSError, RuntimeError):
+        pass
+    match = re.search(r'^\s*out\s*=\s*["\']([^"\']+)["\']\s*(?:#.*)?$', text, re.M)
+    if match:
+        out_name = match.group(1)
+
+    folder_problem = None
+    try:
+        out_folder = (root / out_name).resolve()
+    except (OSError, RuntimeError):
+        out_folder = None
+        folder_problem = "the artifact folder %s could not be resolved and is not used" % out_name
+    if folder_problem is None and not is_within(out_folder, project):
+        folder_problem = "the artifact folder %s is outside the project root and is not used" % out_name
+    elif folder_problem is None and is_within(out_folder, cache):
+        folder_problem = "the artifact folder %s is under cache/ and is not used" % out_name
+
+    result = {}
+    children = []
+    if folder_problem is None:
+        try:
+            if out_folder.is_dir():
+                children = sorted(out_folder.iterdir())
+        except OSError:
+            children = []
+    for type_name in type_names:
+        if folder_problem is not None:
+            result[type_name] = (None, folder_problem)
+            continue
+        matches = []
+        for child in children:
+            candidate = child / (type_name + ".json")
+            details = artifact_details(root, candidate)
+            if details is not None:
+                matches.append(details)
+        pattern = "%s/*/%s.json" % (Path(out_name).as_posix(), type_name)
+        if len(matches) == 1:
+            result[type_name] = (matches[0], None)
+        else:
+            result[type_name] = (
+                None,
+                "%d artifacts match %s, so the record holds no artifact for it" % (len(matches), pattern),
+            )
+    return result
+
+
+def record_types(root, contracts, foundry, warned):
+    """The type table for one chain, in the order its contract types first appear."""
+    types, reasons = {}, {}
+    for contract in contracts:
+        type_name = contract["type"]
+        if type_name not in types:
+            types[type_name] = {"artifact": None, "sha256": None}
+        if types[type_name]["artifact"] is not None:
+            continue
+        if "artifact" in contract:
+            details = artifact_details(root, contract["artifact"])
+            if details is not None:
+                types[type_name] = details
+                continue
+            try:
+                shown = contract["artifact"].relative_to(root).as_posix()
+            except ValueError:
+                shown = contract["artifact"].as_posix()
+            reasons.setdefault(
+                type_name,
+                "0 artifacts match %s, so the record holds no artifact for it" % shown,
+            )
+        else:
+            details, reason = foundry[type_name]
+            if details is not None:
+                types[type_name] = details
+            elif reason is not None:
+                reasons.setdefault(type_name, reason)
+    for type_name, details in types.items():
+        if details["artifact"] is None and type_name not in warned:
+            print("record: %s: %s" % (type_name, reasons[type_name]), file=sys.stderr)
+            warned.add(type_name)
+    return types
+
+
 def foundry_record(root, script, chain_name, path, contracts, problems, notes):
     data = json.loads(path.read_text(encoding="utf-8"))
     chain = number(data.get("chain")) or int(chain_name)
@@ -438,11 +561,12 @@ def foundry_record(root, script, chain_name, path, contracts, problems, notes):
             continue
         if tx.get("transactionType") not in ("CREATE", "CREATE2"):
             continue
-        entry = {"name": name, "tx": tx_hash, "block": number(receipt.get("blockNumber")),
+        entry = {"name": name, "type": name, "tx": tx_hash, "block": number(receipt.get("blockNumber")),
                  "deployer": (tx.get("transaction") or {}).get("from"), "source": source, "commit": commit}
         contracts.append(dict(entry, chain=chain, address=tx.get("contractAddress")))
         for extra in tx.get("additionalContracts") or []:
-            contracts.append(dict(entry, chain=chain, name=extra.get("contractName") or "unknown",
+            extra_name = extra.get("contractName") or "unknown"
+            contracts.append(dict(entry, chain=chain, name=extra_name, type=extra_name,
                                   address=extra.get("address")))
     if len(contracts) == deployed:
         return
@@ -461,7 +585,7 @@ def ignition_record(deployment, path, contracts, problems):
     def future(future_id):
         if future_id not in futures:
             futures[future_id] = {"name": future_id.split("#")[-1], "deployment": False, "from": None,
-                                  "sent": [], "confirmed": {}, "result": None}
+                                  "artifact": None, "sent": [], "confirmed": {}, "result": None}
             order.append(future_id)
         return futures[future_id]
 
@@ -473,10 +597,14 @@ def ignition_record(deployment, path, contracts, problems):
         if kind == "DEPLOYMENT_INITIALIZE":
             chain = number(message.get("chainId"))
         elif kind.endswith("_EXECUTION_STATE_INITIALIZE"):
-            f = future(message.get("futureId", ""))
+            future_id = message.get("futureId", "")
+            f = future(future_id)
             f["deployment"] = kind == "DEPLOYMENT_EXECUTION_STATE_INITIALIZE"
             f["name"] = message.get("contractName") or f["name"]
             f["from"] = message.get("from")
+            if f["deployment"]:
+                artifact_id = message.get("artifactId") or future_id
+                f["artifact"] = path.parent / "artifacts" / (artifact_id + ".json")
         elif kind == "TRANSACTION_SEND":
             future(message.get("futureId", ""))["sent"].append((message.get("transaction") or {}).get("hash"))
         elif kind == "TRANSACTION_CONFIRM":
@@ -504,7 +632,8 @@ def ignition_record(deployment, path, contracts, problems):
         if problem:
             problems.append({"chain": chain, "kind": problem, "name": f["name"], "tx": tx_hash, "source": source})
         elif f["deployment"] and result.get("type") == "SUCCESS":
-            contracts.append({"chain": chain, "name": f["name"], "address": result.get("address"), "tx": tx_hash,
+            contracts.append({"chain": chain, "name": f["name"], "type": f["name"],
+                              "artifact": f["artifact"], "address": result.get("address"), "tx": tx_hash,
                               "block": number(receipt.get("blockNumber")), "deployer": f["from"],
                               "source": source, "commit": None})
 
@@ -552,12 +681,17 @@ def cmd_record(args):
         print("record: %s" % note, file=sys.stderr)
     chains = sorted({c["chain"] for c in contracts} | {p["chain"] for p in problems})
     if args.write:
+        foundry_types = list(dict.fromkeys(c["type"] for c in contracts if "artifact" not in c))
+        artifacts = foundry_artifacts(root, foundry_types) if foundry_types else {}
+        warned = set()
         out = root / "deployments"
         out.mkdir(exist_ok=True)
         for chain in chains:
+            chain_contracts = [c for c in contracts if c["chain"] == chain]
             record = {"format": 1, "chainId": chain,
-                      "contracts": [{k: c[k] for k in ("name", "address", "tx", "block", "deployer", "source", "commit")}
-                                    for c in contracts if c["chain"] == chain],
+                      "contracts": [{k: c[k] for k in ("name", "type", "address", "tx", "block", "deployer", "source", "commit")}
+                                    for c in chain_contracts],
+                      "types": record_types(root, chain_contracts, artifacts, warned),
                       "problems": [{k: p[k] for k in ("kind", "name", "tx", "source", "commit", "files") if k in p}
                                    for p in problems if p["chain"] == chain]}
             target = out / ("%s.json" % chain)
