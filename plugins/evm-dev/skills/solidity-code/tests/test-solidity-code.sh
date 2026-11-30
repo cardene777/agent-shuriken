@@ -330,7 +330,8 @@ check "the SKILL.md takes safe casts from the project's library" safe_casts_from
 
 # The body is counted in words and the description in characters, as the size the agent reads.
 # 54 words above 600 hold the section that declares the content commands for musubi (agent-shuriken#553).
-SKILL_WORDS_MAX=654
+# 162 words above 654 hold the rules for proving a gas-saving change (agent-shuriken#602).
+SKILL_WORDS_MAX=816
 SKILL_DESCRIPTION_MAX=300
 skill_size() {
   [ -f "$SKILL" ] || return 1
