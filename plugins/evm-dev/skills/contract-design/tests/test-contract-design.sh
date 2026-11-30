@@ -106,6 +106,12 @@ checklist_grant_delay() {
 }
 check "the contract-design checklist checks that no grant skips the delay" checklist_grant_delay
 
+# A Merkle claim must use double-hashed leaves and record completed claims.
+checklist_merkle_claims() {
+  grep -F 'Merkle' "$CHECKLIST" | grep -F 'hashes each leaf once' | grep -qF 'claimed'
+}
+check "the contract-design checklist fails a Merkle claim that hashes a leaf once or keeps no record of claims" checklist_merkle_claims
+
 no_urls() {
   [ "$(find "$ITEMS" -name '*.md' 2>/dev/null | wc -l | tr -d ' ')" -ge 6 ] || return 1
   ! grep -rIlE 'https?://|www\.' "$ITEMS" > /dev/null || return 1

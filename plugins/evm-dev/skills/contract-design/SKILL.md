@@ -17,7 +17,7 @@ Run it as a shell command, `python3 <folder of this SKILL.md>/scripts/contract-d
 
 ## 1. Read the items
 
-Run `list` and read the items the design may rely on: proxies, access control, price feeds, randomness, private relays, and token handling.
+Run `list` and read the items the design may rely on: proxies, access control, price feeds, randomness, private relays, token handling, and Merkle allowlists.
 Some services agents still suggest have shut down, so never choose a deprecated or retired service, and never name one from memory without checking it against an item or its official document.
 For scheduled calls, relayers, and monitoring, read the items of the dapp-architecture skill in this plugin (its `references/items/`), or the official documents when that skill is not installed.
 When an item is marked `stale`, re-check it against the official document before relying on it, and tell the user what changed.

@@ -10,6 +10,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ### Added
 
+- `contract-design` holds an item on Merkle allowlists and claims: hash each leaf twice as `StandardMerkleTree` does, record each claimed leaf or account, check proofs with OpenZeppelin's `MerkleProof` or solady's `MerkleProofLib`, and keep murky in tests; its checklist fails a design that hashes a leaf once or keeps no record of claims
 - `ethereum-knowledge` holds an item for RIP-7728, the L1SLOAD precompile that lets L2 contracts read L1 storage, which is a `Draft` that no known rollup runs on mainnet
 - `evm-standards` holds an item for EIP-7503, the zero-knowledge wormholes for private ETH transfers, which is `Stagnant` and in no fork
 
