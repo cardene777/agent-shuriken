@@ -18,6 +18,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ### Added
 
+- `evm-standards` holds an item for ERC-8238, the Coercion-Resistant Vault draft, which is `specified`: its pull request was open and not merged on 2026-11-30, and the item says what the limited hot balance, the timelocked cold vault, the guardian path, and the pause do, that a shorter period waits the timelock like a higher limit, and which review points are still open
 - `ethereum-knowledge` holds an item for Stackr's micro-rollups, which is `specified`: Vulcan re-executes each block in WASM, posts it to Avail, Celestia, or EigenDA, and sends batches to the `AppInbox` contract on L1, only settling on L1 is available, and the documentation and the `go-daash` and `blob-daddy` repositories have had no push since 2024
 - `solidity-code` names every removal of OpenZeppelin Contracts 5.0.0 in its item on the 5.0.0 moves and removals, such as `ERC777`, `ERC20Snapshot`, `TokenTimelock`, the presets, and `Address.isContract`, with the replacement the changelog gives, and `scan` names an import of each removed 4.9.6 path and a call of `isContract`
 - `ethereum-knowledge` holds an item for Essential, the declarative blockchain that checks state updates against constraints written in Pint instead of executing transactions, which is `specified`: its specification is a work in progress, and no mainnet, testnet, or devnet of it is stated
