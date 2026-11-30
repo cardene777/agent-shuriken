@@ -5,6 +5,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- `word_pairs.py` gains `verbs`, which prints the particles and verbs used with a noun weighted toward documents written in Japanese, and the references gain sections on choosing the verb for a noun, building a sentence, and the order after the introduction, plus a new reference for the short text of figures, tables, and buttons, following the Agency for Cultural Affairs guide on writing public documents, so the `rules` content is version 1.0.4
 - A new script rebuilds two word-pair count tables as numbered files of at most 256 KiB in two folders, with the MDN files kept in their own folder under CC BY-SA 2.5
 - The check-metaphor row now covers every form of the verb except collating and the idioms of an abstract standard, and metaphor words are now looked for in headings, list items, table cells, and code blocks
 - `suspects.py` points at a bare verb that likens a check to shining a light as a metaphor verb, with match, compare, or verify as the words to use, and at the noun for a fingerprint used for a hash as a metaphor noun, a new kind of finding, with hash value as the word to use. It leaves alone the set phrase for judging in light of something, the verb for comparing two things side by side, and fingerprint authentication

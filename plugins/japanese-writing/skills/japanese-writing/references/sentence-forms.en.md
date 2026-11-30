@@ -107,3 +107,26 @@ The "Before" column of the table lists sentences where rewriting the negative in
 | Condition of use | 設定は管理者が変える。 ("Administrators change the settings.") | 管理者でなければ設定を変えられない。 ("If you are not an administrator, you cannot change the settings.") |
 | Something that cannot be done | 消した記録は手で書き直す。 ("Rewrite deleted records by hand.") | 消した記録は元に戻せない。 ("Deleted records cannot be restored.") |
 | Contrast | 正しさを取る。 ("Choose correctness.") | 速さではなく正しさを取る。 ("Choose correctness, not speed.") |
+
+## Build one sentence
+
+Following 「文の書き方」 ("How to write sentences") in the Agency for Cultural Affairs guide 「公用文作成の考え方」, build one sentence in this order.
+
+1. Decide on one thing to write in the sentence, and put a second thing in the next sentence.
+2. Put the words in the order 「いつ」「どこで」「誰が」「何を」「どうした」 ("when," "where," "who," "what," and "did what").
+3. Write the subject, and keep the subject close to the predicate.
+4. When two or more modifying clauses apply to the predicate, put the longer clause first or split the sentence.
+5. When listing three or more things, use a list.
+6. Do not repeat the same particle, and when `の` occurs three times in a row, reword the phrase with a verb.
+
+When a sentence reaches about 50 to 60 Japanese characters, check whether it can be split into two sentences.
+Use the passive voice when the actor cannot be written or does not need to be written.
+Do not use a double negative; follow the section 「肯定形で書く」 ("Write in the affirmative").
+
+| Way to write | Example |
+|---|---|
+| Keep one thing in the sentence | アプリは、起動した時に設定を読む。 |
+| Keep the word order | 昨日、サーバーで管理者が古いログを削除した。 |
+| Keep the subject close to the predicate | 管理者は、古いログを毎週削除する。 |
+| Put the long modifying clause first | 利用者が前の画面で選んだ、新しい期限を保存する。 |
+| Do not repeat the same particle | 今期、チームが中心に取り組むのは検査の高速化である。 |

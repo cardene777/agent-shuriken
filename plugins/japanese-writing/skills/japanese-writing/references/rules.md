@@ -77,14 +77,15 @@ note、ブログ、エッセイのような記事には当てず、上流の`ref
 | `references/asking.md` | 人に選んでもらう問い (確認のシートの問い、チャットで出す選択肢の問い) を書く時 |
 | `references/natural-explanation.md` | 読者向けの解説、記事、投稿の導入を書く時と書き直す時 |
 | `references/sentence-forms.md` | 文の形を決める時 (§2) |
+| `references/short-text.md` | 図のラベル、表の見出しとセル、ボタン、タブ、通知の文を書く時 |
 | `references/connecting.md` | 人に伝える文 (チャットの投稿、引き継ぎ、報告、依頼) を書く時と直す時。文化庁の2つの資料を加工して作成した (§2) |
 | `musubi.json` | 読まない。`convey`のようなほかのスキルが、musubiで`references/connecting.md`にコンテンツ`connecting`として準拠するための宣言で、`musubi`の命令が読む |
 | `references/metaphor-words.tsv` | `scripts/suspects.py`が読む比喩の語の一覧。人が読むのは語を足す時だけ |
 | `scripts/suspects.py` | 上流の`lint.py`が数えない形を行ごとに指す時 (§5) |
-| `references/word-pairs/` | 人が書いた日本語の技術文書から数えた、名詞と助詞と動詞の組の数。256KiBずつの番号のfileに分けて置く。`scripts/word_pairs.py`が作り、比べる検査が読む。人は読まない |
+| `references/word-pairs/` | 人が書いた日本語の技術文書から数えた、名詞と助詞と動詞の組の数。256KiBずつの番号のfileに分けて置く。`scripts/word_pairs.py`が作り、名詞に合う動詞を引く時に読む。人は読まない |
 | `references/word-pairs-mdn/` | `MDN Web Docs`の日本語版から数えた組の数で、`CC BY-SA 2.5`のため別のフォルダに置く。人は読まない |
 | `references/word-pairs-sources.tsv` | 組の数の元にした文書と、そのライセンスと版。文書を足す時に読む |
-| `scripts/word_pairs.py` | 人が書いた文書から組の数を作り直す時 |
+| `scripts/word_pairs.py` | 名詞に合う動詞を引く時と、人が書いた文書から組の数を作り直す時 |
 
 参照の英語版を次の表に挙げる。
 スキルは読まず、英語で読む人が使う。
@@ -100,6 +101,7 @@ note、ブログ、エッセイのような記事には当てず、上流の`ref
 | `references/asking.en.md` | 読まない。`references/asking.md`の英語版 |
 | `references/natural-explanation.en.md` | 読まない。`references/natural-explanation.md`の英語版 |
 | `references/sentence-forms.en.md` | 読まない。`references/sentence-forms.md`の英語版 |
+| `references/short-text.en.md` | 読まない。`references/short-text.md`の英語版 |
 | `references/connecting.en.md` | 読まない。`references/connecting.md`の英語版 |
 | `references/diagnose.en.md` | 読まない。`references/diagnose.md`の英語版 |
 | `references/manual-checklist.en.md` | 読まない。`references/manual-checklist.md`の英語版 |
@@ -122,6 +124,9 @@ note、ブログ、エッセイのような記事には当てず、上流の`ref
 解説の導入は、分類語 (`機能`、`ツール`、`仕組み`、`進め方`) から始めず、誰が何をしようとしているか、どこで答えが分かれるか、対象が何をするかの順に置く。
 用語集、APIリファレンス、仕様の定義文は、分類を先に示す方が読み手の目的に合うため対象にしない。
 
+語の選び方、一文の組み立て、導入の後の順、短い文の決まりは、文化庁「公用文作成の考え方」に沿って4つの参照に分けて置く。
+名詞に合う動詞は`references/terminology.md`、一文の組み立ては`references/sentence-forms.md`、導入の後の順は`references/natural-explanation.md`、図と表とボタンの短い文は`references/short-text.md`が持つ。
+
 ## 5. 道具の打ち方
 
 道具は`SKILL.md`が書く形で打つ。
@@ -134,6 +139,9 @@ note、ブログ、エッセイのような記事には当てず、上流の`ref
 比喩の動詞と名詞と副詞は、地の文に加えて、見出し、箇条書き、表のセル、図の記法を書いたcode blockでも探す。
 ほかの種類は地の文だけを読む。
 backtickの中は読まない。
+
+名詞に合う動詞に迷った時は、`scripts/word_pairs.py verbs <名詞>`を打ち、人が書いた技術文書で重い組から選ぶ。
+選び方は`references/terminology.md`の節「名詞に合う動詞を選ぶ」が持つ。
 
 上流の本文が任意で使う`semantic.py`は、このプラグインに入れていない。
 約1GBのモデルを取りに行き、モデルの置き場のcodeを実行するためで、上流の本文でそれを回す手順は飛ばす。
