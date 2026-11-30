@@ -14,7 +14,7 @@ Versions follow semantic versioning, as [Releasing](docs/releasing.md) describes
 
 ### Changed
 
-- `scripts/check.sh` runs the new `scripts/check-musubi.sh`, which checks the musubi declarations of every skill with `musubi-cli` 0.3.0, and the follows of dragon against the dragon skill on dragon's default branch, so a fingerprint that no longer matches fails the checks instead of waiting for a release
+- `scripts/check.sh` runs the new `scripts/check-musubi.sh`, which checks the musubi declarations of every skill with `musubi-cli` 0.3.0, and the follows of dragon against the dragon skill of the dragon release that `DRAGON_REF` names, the newest dragon version a skill runs, so the follows of dragon move to a newer dragon only through a pull request here
 
 ## [0.26.0] - 2026-11-26
 
