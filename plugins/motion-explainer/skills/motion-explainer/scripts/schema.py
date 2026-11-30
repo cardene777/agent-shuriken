@@ -48,7 +48,7 @@ FIELDS = {
     "part.image": ("type", "id", "hidden", "image", "states", "width", "height"),
     "part.field": ("type", "id", "hidden", "label", "placeholder"),
     "scene": ("chapter", "cast", "objects", "layout", "zoom", "gap", "links", "beats"),
-    "scene.link": ("id", "from", "to", "label", "tone", "dash", "hidden"),
+    "scene.link": ("id", "from", "to", "label", "tone", "dash", "hidden", "overlap"),
     "scene.cast": ("id", "side"),
     "beat": ("do", "wait", "hold", "fx", "fxAt"),
     "fx": ("word", "size", "dx", "dy", "rot", "burst", "kira", "kdx", "puff", "slash", "ring"),

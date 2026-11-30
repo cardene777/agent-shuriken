@@ -5,7 +5,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
-- `themes/pixel` now casts seven characters drawn with an image model, `guide`, `glasses`, `engineer`, `fox`, `owl`, `robot`, and `adventurer`, each with the eight faces wait, explain, surprised, cheer, think, trouble, agree, and present. The `android` and `drone` of the earlier theme are gone, so a script that casts them names another character. Every character shows about 175 pixels tall, with `characterScale` 0.27, so the busts and the full-body `adventurer` stand with their tops at one line and leave room for the things
+- `themes/pixel` now casts seven characters drawn with an image model, `guide`, `glasses`, `engineer`, `fox`, `owl`, `robot`, and `adventurer`, each with the eight faces wait, explain, surprised, cheer, think, trouble, agree, and present. The `android` and `drone` of the earlier theme are gone, so a script that casts them names another character. Every character shows about 140 pixels tall, with `characterScale` 0.216, in a cast column and a bubble 150 pixels wide, so the busts and the full-body `adventurer` stand with their tops at one line and leave room for the things
 - A character standing on the right is mirrored to face the middle, while its name tag and bubble read as they are
 - The engine draws a 3-pixel rim around each character: white on a light background, and a gray a little lighter than a dark one
 - `SKILL.md` casts `guide` as the narrator when the user and the calling skill name none, and says when to give each of the eight faces
@@ -24,6 +24,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - A row of Sakuga checks that a beat marks holds the box of its checkbox and the shadow of the box inside its color
 - A card picture without `height` is as tall as the shape of its picture at its width, and every card picture shows whole inside its box. Before, the box was 80 pixels tall, and a picture taller than wide spilled out of it over the part below
 - The gaps between the columns of a scene, and between the cast and the things, widen to hold the widest arrow label of the scene. Before, a gap was 80 pixels at the scale of the scene, and a wider label covered the things beside it
+- The white dots of an arrow flow on into its head up to 5 pixels short of its tip, drawn over the head, and a label stands 18 pixels from the middle of its line, about 10 pixels clear of the outline. Before, the dots stopped 12 pixels back from the tip and the border of a label touched the outline
+- `play.py` also prints each label within 7 pixels of an arrow and each arrow that runs across a thing, a cast member, the bubble, or the tabs it does not join. A link with `overlap: true` is left out of these counts, with its label, for an overlap the script means
 
 ## [1.0.0] - 2026-11-28
 

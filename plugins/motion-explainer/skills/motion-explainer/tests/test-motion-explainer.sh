@@ -24,7 +24,7 @@
 #      and no absolute path to another repository or a home folder is in the plugin.
 #   7. The Sakuga VFX files are bundled unmodified with their license and pin, and a page holds only the
 #      controls its script uses. A scene draws labeled arrows whose labels stand beside the line and leave
-#      with their scene, the things center on the frame, and the pixel cast stands about 175 pixels tall.
+#      with their scene, the things center on the frame, and the pixel cast stands about 140 pixels tall.
 #      The controls react to the beats and reset on a jump back, a leaving bar stops drawing, a stamp sits
 #      on the corner of its card, a new speaker's bubble does not slide, a thing that leaves fades out
 #      first, a number keeps its unit on its line, and the play check reports overlaps while a page plays
@@ -1414,18 +1414,22 @@ if abs(mid - 448) > 4:
 '
 }
 
-the_pixel_cast_stands_about_175_pixels_tall() {
+the_pixel_cast_stands_about_140_pixels_tall_with_a_narrower_bubble() {
   build_cache || return 1
-  python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("characterScale") == 0.27 else 1)' "$PIXEL/theme.json" \
-    || { why="themes/pixel does not set characterScale to 0.27"; return 1; }
+  python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("characterScale") == 0.216 else 1)' "$PIXEL/theme.json" \
+    || { why="themes/pixel does not set characterScale to 0.216"; return 1; }
   js tall <<'JS'
 MX.seek(MX.SCENE_T[1] - 1, false);
 out.heights = [...video.querySelectorAll('.actor[data-actor]')].filter(e => !e.hasAttribute('data-off')).map(e => box(e.querySelector('img'))[3]);
+const b = video.querySelector('.bubble');
+out.bubble = b ? box(b)[2] : null;
 JS
   probe_js "$WORK/cache-pixel.html" tall 1000 || return 1
   judge tall '
-if not got["heights"] or any(not 160 <= h <= 190 for h in got["heights"]):
-    print("the cast stands %s frame pixels tall, want 160 to 190" % ["%.0f" % h for h in got["heights"]]); sys.exit(1)
+if not got["heights"] or any(not 125 <= h <= 155 for h in got["heights"]):
+    print("the cast stands %s frame pixels tall, want 125 to 155" % ["%.0f" % h for h in got["heights"]]); sys.exit(1)
+if got["bubble"] is None or abs(got["bubble"] - 150) > 1:
+    print("the bubble is %s frame pixels wide, want 150" % got["bubble"]); sys.exit(1)
 '
 }
 
@@ -2104,7 +2108,10 @@ out.links = [...video.querySelectorAll('.links .link')].filter(g => !g.hasAttrib
   return { dash: g.classList.contains('dash'), width: w * 2, filter: getComputedStyle(g).filter,
     ends: [inside(e.x, e.y), inside(e.x + tx * w, e.y + ty * w), inside(e.x - ty * w, e.y + tx * w), inside(e.x + ty * w, e.y - tx * w)],
     line: getComputedStyle(line).stroke, lineDash: getComputedStyle(line).strokeDasharray, head: getComputedStyle(head).fill,
-    flow: flow ? { same: flow.getAttribute('d') === line.getAttribute('d'), stroke: getComputedStyle(flow).stroke,
+    flowEnd: flow ? (q => [q.x, q.y])(flow.getPointAtLength(flow.getTotalLength())) : null, flowLast: g.lastElementChild === flow,
+    tip: (head.getAttribute('d').match(/M(-?[\d.]+) (-?[\d.]+)/) || []).slice(1).map(Number),
+    flowInHead: flow ? (q => head.isPointInFill(new DOMPoint(q.x, q.y)))(flow.getPointAtLength(flow.getTotalLength())) : false,
+    flow: flow ? { same: flow.getAttribute('d').startsWith(line.getAttribute('d')), stroke: getComputedStyle(flow).stroke,
                    dash: getComputedStyle(flow).strokeDasharray, to: kf.length ? String(kf[kf.length - 1].strokeDashoffset) : null } : null };
 });
 JS
@@ -2324,6 +2331,77 @@ for text, b in s["labels"]:
 '
 }
 
+an_arrow_s_dots_flow_on_into_its_head_and_end_near_its_tip() {
+  link_looks || return 1
+  judge looks '
+for k, l in enumerate(got["links"]):
+    if not l["flowLast"]:
+        print("arrow %d draws its dots under its head" % k); sys.exit(1)
+    e, t = l["flowEnd"], l["tip"]
+    if not e or len(t) != 2:
+        print("arrow %d has no dots or no tip" % k); sys.exit(1)
+    d = ((e[0] - t[0]) ** 2 + (e[1] - t[1]) ** 2) ** 0.5
+    if d > 6 or not l["flowInHead"]:
+        print("the dots of arrow %d end %.1f pixels from its tip, %s its head, want 6 or less inside it" % (k, d, "inside" if l["flowInHead"] else "outside")); sys.exit(1)
+'
+}
+
+every_arrow_label_stands_clear_of_the_outline_of_every_arrow() {
+  sk_page || return 1
+  { printf '%s\n' "$ARROWS_JS"; echo 'out.scenes = [4, 5, 6].map(arrows);'; } | js clearall
+  probe_js "$WORK/sk/page.html" clearall 1000 || return 1
+  judge clearall '
+def gap(b, p):
+    dx = max(b[0] - p[0], 0, p[0] - b[0] - b[2])
+    dy = max(b[1] - p[1], 0, p[1] - b[1] - b[3])
+    return (dx * dx + dy * dy) ** 0.5
+for i, s in zip((4, 5, 6), got["scenes"]):
+    for text, b in s["labels"]:
+        d = min(gap(b, p) for line in s["lines"] for p in line)
+        if d < 14:
+            print("in scene %d the label %r stands %.1f pixels from the middle of an arrow, want 14 or more" % (i, text, d)); sys.exit(1)
+'
+}
+
+# The crossing page: in one scene an arrow runs from the first to the third column across the second, and
+# in the next an arrow marked with overlap does the same. A copy of the page moves every label down onto its
+# line, so play.py must count the label of the first arrow on its arrow and the first arrow across the
+# second thing, and count nothing of the marked arrow or its label.
+play_counts_labels_on_arrows_and_arrows_across_things_but_not_a_marked_arrow() {
+  need "$PLAY" || return 1
+  script_variant crossing '
+for lid, label, meant in (("l-x", "across", False), ("l-m", "meant", True)):
+    link = {"id": lid, "from": "box", "to": "pic", "label": label}
+    if meant:
+        link["overlap"] = True
+    s["scenes"].append({"chapter": "Cross", "cast": ["a"], "objects": ["box", "note", "pic"], "links": [link],
+        "beats": [{"do": "say", "who": "a", "text": "Across."}]})
+' || return 1
+  build "$OUT_THEME" "$WORK/crossing/script.json" "$WORK/crossing/page.html" || return 1
+  python3 - "$WORK/crossing/page.html" "$WORK/crossing/onlines.html" <<'PY'
+import sys
+page = open(sys.argv[1]).read()
+i = page.find("</head>")
+open(sys.argv[2], "w").write(page[:i] + "<style>.mx .llabel { margin-top: 30px; }</style>" + page[i:])
+PY
+  python3 "$PLAY" "$WORK/crossing/onlines.html" > "$WORK/crossing/play.out" 2>&1
+  local out; out=$(cat "$WORK/crossing/play.out")
+  printf '%s\n' "$out" | grep -q "label across x arrow l-x" || { why="play.py does not count the label across on its arrow: $(printf '%s' "$out" | tail -3 | tr '\n' ' ')"; return 1; }
+  printf '%s\n' "$out" | grep -q "obj note x arrow l-x" || { why="play.py does not count the arrow l-x across the note"; return 1; }
+  if printf '%s\n' "$out" | grep -q -e "arrow l-m" -e "label meant"; then
+    why="play.py counts the marked arrow: $(printf '%s\n' "$out" | grep -e "arrow l-m" -e "label meant" | head -1)"; return 1
+  fi
+}
+
+build_accepts_overlap_on_a_link_and_refuses_another_field() {
+  need "$BUILD" || return 1
+  script_variant overlapok 's["scenes"][4]["links"] = [{"id": "l-o", "from": "box", "to": "note", "overlap": True}]' || return 1
+  python3 "$BUILD" "$OUT_THEME" "$WORK/overlapok/script.json" "$WORK/overlapok/page.html" > "$WORK/overlapok/out" 2>&1 \
+    || { why="build refuses overlap on a link: $(head -2 "$WORK/overlapok/out" | tr '\n' ' ')"; return 1; }
+  script_variant overlapbad 's["scenes"][4]["links"] = [{"id": "l-o", "from": "box", "to": "note", "overlaps": True}]' || return 1
+  build_refuses overlapbad "scenes[4].links[0]"
+}
+
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
@@ -2352,7 +2430,7 @@ check "build refuses a link to something the script does not hold" build_refuses
 check "no arrow label stays on screen after its scene while the page plays" no_arrow_label_stays_on_screen_after_its_scene_while_the_page_plays
 check "an arrow label stands beside its line" an_arrow_label_stands_beside_its_line
 check "the things center on the frame when they fit beside the cast" the_things_center_on_the_frame_when_they_fit_beside_the_cast
-check "the pixel cast stands about 175 pixels tall" the_pixel_cast_stands_about_175_pixels_tall
+check "the pixel cast stands about 140 pixels tall with a narrower bubble" the_pixel_cast_stands_about_140_pixels_tall_with_a_narrower_bubble
 check "the Sakuga controls react to the beats of a script" the_sakuga_controls_react_to_the_beats_of_a_script
 check "the chapters show as Sakuga tabs at the top" the_chapters_show_as_sakuga_tabs_at_the_top
 check "a jump back resets the Sakuga controls" a_jump_back_resets_the_sakuga_controls
@@ -2386,6 +2464,10 @@ check "a marked row of Sakuga checks holds its box and the shadow of the box" a_
 check "a card picture without a height takes the shape of its picture" a_card_picture_without_a_height_takes_the_shape_of_its_picture
 check "a card picture stays inside the box the script gives" a_card_picture_stays_inside_the_box_the_script_gives
 check "an arrow label stands clear of the things beside it in a scene of three columns" an_arrow_label_stands_clear_of_the_things_beside_it_in_a_scene_of_three_columns
+check "an arrow's dots flow on into its head and end near its tip" an_arrow_s_dots_flow_on_into_its_head_and_end_near_its_tip
+check "every arrow label stands clear of the outline of every arrow" every_arrow_label_stands_clear_of_the_outline_of_every_arrow
+check "play counts labels on arrows and arrows across things but not a marked arrow" play_counts_labels_on_arrows_and_arrows_across_things_but_not_a_marked_arrow
+check "build accepts overlap on a link and refuses another field" build_accepts_overlap_on_a_link_and_refuses_another_field
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
 check "both examples build as scripts with the default theme" both_examples_build_as_scripts_with_the_default_theme
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video

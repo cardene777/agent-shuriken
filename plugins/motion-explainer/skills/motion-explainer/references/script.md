@@ -207,17 +207,18 @@ The objects sit at the middle of the frame, scaled to fit, and move off it only 
 A thing that arrives while a thing that stays slides to a new place fades in after the slide ends, so it never shows over the sliding one.
 
 A link in `links` draws an arrow from the edge of one box to the edge of another, so a viewer sees what goes where.
-The arrow is a thick line and a notched head with an ink outline, and white dots flow along it toward the head while the video plays:
+The arrow is a thick line and a notched head with an ink outline, and white dots flow along it and on into the head up to its tip while the video plays:
 
 | Field | Needed | What it holds |
 |---|---|---|
 | `id` | yes | The id of the arrow, once in the script; `show` and `hide` name it |
 | `from` | yes | The object or the cast member the arrow starts at |
 | `to` | yes | The object or the cast member it points at |
-| `label` | no | A short name that stands beside the middle of the line, so the line stays whole |
+| `label` | no | A short name that stands beside the middle of the line, about 10 pixels clear of its outline, so the line stays whole |
 | `tone` | no | The color of the arrow and its label, a color name of the theme, `sub` when left out |
 | `dash` | no | `true` draws the arrow in a lighter color, for a side path such as a rule that is read |
 | `hidden` | no | `true` keeps the arrow off until `show` names it |
+| `overlap` | no | `true` tells `play.py` that this arrow may run across things and its label may touch an arrow, so neither is counted; leave it out, since such an overlap is wrong in almost every case |
 
 An arrow grows in as its scene starts and goes off with its scene.
 A label keeps its size while the things scale, so the gaps between the columns, and between the cast and the things, widen to hold the widest label of the scene, and the things shrink to make that room.

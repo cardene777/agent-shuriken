@@ -6,7 +6,9 @@ Usage:
   play.py <page.html> [<frames-dir>]
 
 Every sixth of a second it lists the boxes that overlap among the arrow labels, the things, the cast, the
-bubble, and the chapter tabs, and the boxes that reach outside the frame. A label whose arrow went off but
+bubble, and the chapter tabs, the labels that come within 7 pixels of an arrow, the arrows that run across a
+thing, a cast member, the bubble, or the tabs they do not join, and the boxes that reach outside the frame. An
+arrow the script marks with `overlap` is not counted, nor is its label. A label whose arrow went off but
 that is still visible is reported as one that still shows. With <frames-dir>, it also saves the frame every
 half second as frame-<ms>.png, 896 x 504 at the scale of the MP4, so the frames can be read by eye.
 
@@ -50,18 +52,36 @@ PROBE = r"""(() => {
   const bub = cv.querySelector('.bubble'); if (vis(bub)) items.push(['bubble', box(bub)]);
   const tabs = cv.querySelector('.ttl sakuga-tabs'); if (vis(tabs)) items.push(['tabs', box(tabs)]);
   cv.querySelectorAll('.llabel').forEach(e => {
-    if (vis(e)) items.push(['label ' + e.textContent, box(e)]);
+    if (vis(e)) items.push(['label ' + e.textContent, box(e), { label: true, meant: e.hasAttribute('data-overlap') }]);
     else if (e.hasAttribute('data-off') && seen(e)) hits.push('label ' + e.textContent + ' still shows after its arrow went off');
   });
-  cv.querySelectorAll('.objs > .obj').forEach(e => vis(e) && items.push(['obj ' + e.dataset.object, box(e.firstElementChild)]));
-  cv.querySelectorAll('.actors > .actor').forEach(e => vis(e) && items.push(['actor ' + e.dataset.actor, box(e.querySelector('img'))]));
+  cv.querySelectorAll('.objs > .obj').forEach(e => vis(e) && items.push(['obj ' + e.dataset.object, box(e.firstElementChild), { id: e.dataset.object }]));
+  cv.querySelectorAll('.actors > .actor').forEach(e => vis(e) && items.push(['actor ' + e.dataset.actor, box(e.querySelector('img')), { id: e.dataset.actor }]));
   const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
-    const [na, a] = items[i], [nb, b] = items[j];
+    const [na, a, ma = {}] = items[i], [nb, b, mb = {}] = items[j];
     if (na === 'bubble' && nb.startsWith('actor ')) continue;
+    if (ma.meant || mb.meant) continue;
     if (ov(a, b) > 6) hits.push(na + ' x ' + nb);
   }
   for (const [n, a] of items) if (a.x < -1 || a.y < -1 || a.x + a.w > 897 || a.y + a.h > 505) hits.push(n + ' outside the frame');
+  // Each arrow is read as points along its line and around its head. A label stays 7 pixels clear of every
+  // arrow, which is the outline of the line and a little room, and an arrow stays clear of the things, the
+  // cast, the bubble, and the tabs it does not join. An arrow the script marks with overlap is not counted.
+  const near = (p, b, r) => { const dx = Math.max(b.x - p[0], 0, p[0] - b.x - b.w), dy = Math.max(b.y - p[1], 0, p[1] - b.y - b.h); return dx * dx + dy * dy < r * r; };
+  cv.querySelectorAll('.links .link').forEach(g => {
+    if (!vis(g) || g.hasAttribute('data-overlap')) return;
+    const pts = [];
+    for (const [sel, n] of [['path.line', 40], ['path.head', 12]]) {
+      const p = g.querySelector(sel), len = p.getTotalLength();
+      for (let k = 0; k <= n; k++) { const q = p.getPointAtLength(len * k / n); pts.push([q.x, q.y]); }
+    }
+    const name = 'arrow ' + g.dataset.link;
+    for (const [n, b, m = {}] of items) {
+      if (m.meant || m.id === g.dataset.from || m.id === g.dataset.to) continue;
+      if (pts.some(p => near(p, b, m.label ? 7 : 4))) hits.push(n + ' x ' + name);
+    }
+  });
   return { t: MX.now(), scene: Math.max(0, MX.SCENE_T.filter(s => s <= MX.now()).length - 1), hits };
 })()"""
 
