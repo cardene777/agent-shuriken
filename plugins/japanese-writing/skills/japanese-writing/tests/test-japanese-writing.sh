@@ -413,6 +413,8 @@ if ! command -v uv >/dev/null 2>&1; then
   sk "running the scripts leaves no bytecode in the skill folder" "uv is not installed"
   sk "suspects points at a bare 照らす and at 指紋 for a hash" "uv is not installed"
   sk "suspects leaves plain uses of 照らす and 指紋 alone" "uv is not installed"
+  sk "suspects leaves the index term and a verb joined to forget alone" "uv is not installed"
+  sk "suspects still points at a thing that forgets or adds" "uv is not installed"
   sk "suspects finds no 照らす or 指紋 in the human-written texts" "uv is not installed"
   sk "suspects points at every form of 照らす" "uv is not installed"
   sk "suspects points at metaphor words outside running prose" "uv is not installed"
@@ -476,6 +478,30 @@ MD
   plain_out="$(run_script "$RUN" suspects "$T/plain.md" 2>/dev/null)"
   check "suspects leaves plain uses of 照らす and 指紋 alone" \
     '! printf "%s\n" "$plain_out" | grep -q "^L[0-9]* \[比喩の"'
+
+  # An index term and verbs joined to 忘れる are not things that forget.
+  cat > "$T/forget-plain.md" <<'MD'
+# 比喩でない複合語
+
+`memory_of`は、添え字`i`を1つずつ進める。
+`match`は全ての形を書かないと通らないので、拒否の扱いを書き忘れない。
+`parse`は、引数を入れ忘れた呼び出しを拒む。
+`config`の値を設定し忘れると、`load`は既定の値を使う。
+MD
+  forget_plain_out="$(run_script "$RUN" suspects "$T/forget-plain.md" 2>/dev/null)"
+  check "suspects leaves the index term and a verb joined to forget alone" \
+    '! printf "%s\n" "$forget_plain_out" | grep -q "^L[0-9]* \[比喩の動詞\]"'
+
+  # A thing that forgets or adds still names a metaphor.
+  cat > "$T/forget-metaphor.md" <<'MD'
+# 物を人に見立てる文
+
+`Receipt`が古い記録を忘れる。
+`Dashboard`が画面に彩りを添える。
+MD
+  forget_metaphor_out="$(run_script "$RUN" suspects "$T/forget-metaphor.md" 2>/dev/null)"
+  check "suspects still points at a thing that forgets or adds" \
+    'printf "%s\n" "$forget_metaphor_out" | grep -q "^L3 \[比喩の動詞\] " && printf "%s\n" "$forget_metaphor_out" | grep -q "^L4 \[比喩の動詞\] "'
 
   # The human-written texts the list is measured against give no finding on the two words.
   human_clean() {
