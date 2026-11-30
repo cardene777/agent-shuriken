@@ -13,7 +13,7 @@
     },
     "dragon/cheatsheet": {
       "version": "^1.0.0",
-      "integrity": "sha256-W77t8ZWOBlsLeYTVDCSDeia6rlBqD8+OIv4IC6zCzNU=",
+      "integrity": "sha256-GVNTahaH8z88OlYigig9aYWh/73SimKk5nLOyBn1QFw=",
       "optional": true
     },
     "dragon/notation": {
