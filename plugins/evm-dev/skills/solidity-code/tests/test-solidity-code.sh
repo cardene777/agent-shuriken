@@ -240,6 +240,46 @@ solc_0839_item() {
 }
 check "the solc 0.8.39 item gives the affected versions per pipeline and the pipeline of the tuple bug" solc_0839_item
 
+# The concat item keeps the required Solidity release metadata.
+concat_item_fields() {
+  local f="$ITEMS/solc-0.8.12-concat-in-loop.md"
+  [ -f "$f" ] || return 1
+  grep -qx 'tool: solc' "$f" && grep -qx 'since: 0.8.12' "$f" \
+    && grep -q '^checked: ' "$f" && grep -Eq '^source: .*Solidity changelog' "$f" \
+    && grep -q '^detect: ' "$f"
+}
+check "the concat item holds its fields and since 0.8.12" concat_item_fields
+
+# The scanner names self-appends but not a one-call join.
+concat_scan() {
+  foundry_project "$T/concat" 5.7.0
+  write "$T/concat/src/M.sol" 'pragma solidity ^0.8.24;
+contract M {
+  function f(string memory part, string memory a, string memory b, string memory c) external pure returns (string memory out) {
+    out = string.concat(out, part);
+    out = abi.encodePacked(out, part);
+    out = string(abi.encodePacked(out, part));
+    out = string.concat(a, b, c);
+  }
+}'
+  run scan "$T/concat" > "$T/concat.out" 2>&1
+  grep -qx 'src/M.sol:4 solc-0.8.12-concat-in-loop' "$T/concat.out" \
+    && grep -qx 'src/M.sol:5 solc-0.8.12-concat-in-loop' "$T/concat.out" \
+    && grep -qx 'src/M.sol:6 solc-0.8.12-concat-in-loop' "$T/concat.out" \
+    && ! grep -qx 'src/M.sol:7 solc-0.8.12-concat-in-loop' "$T/concat.out"
+}
+check "scan names an append to itself and not a one-call join" concat_scan
+
+# The concat item recommends a non-quadratic alternative.
+concat_item_advice() {
+  local f="$ITEMS/solc-0.8.12-concat-in-loop.md" phrase
+  [ -f "$f" ] || return 1
+  for phrase in 'O(N^2)' 'one call' 'DynamicBufferLib' 'copies the whole result'; do
+    grep -qF -- "$phrase" "$f" || return 1
+  done
+}
+check "the concat item recommends one call or DynamicBufferLib" concat_item_advice
+
 skill_rules() {
   local phrase
   [ -f "$SKILL" ] || return 1
