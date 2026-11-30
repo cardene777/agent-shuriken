@@ -69,10 +69,17 @@ own_listed() {  # <skill folder>: the paths in the first column of the tables in
 }
 
 unlisted_files() {  # <skill folder>: files that are neither upstream copies, listed own files, nor the frame
-  local dir="$1" f
+  local dir="$1" f listed matched
   (cd "$dir" && find . -type f ! -name .DS_Store | sed 's|^\./||' | LC_ALL=C sort) | while IFS= read -r f; do
     upstream_files "$dir" | grep -qxF "$f" && continue
-    own_listed "$dir" | grep -qxF "$f" && continue
+    matched=
+    while IFS= read -r listed; do
+      if [[ "$listed" == */ && "$f" == "$listed"* ]] || [ "$f" = "$listed" ]; then
+        matched=1
+        break
+      fi
+    done < <(own_listed "$dir")
+    [ -n "$matched" ] && continue
     printf '%s\n' $FRAME | grep -qxF "$f" && continue
     printf '%s\n' "$f"
   done
@@ -184,13 +191,122 @@ PY
 }
 check "the metaphor word list gives every row an English gloss" "metaphor_glosses"
 
+word_pair_sources() {
+  python3 - "$SKILL_DIR/references/word-pairs-sources.tsv" <<'PY'
+import csv, sys
+path = sys.argv[1]
+try:
+    with open(path, encoding="utf-8", newline="") as source:
+        rows = list(csv.DictReader(source, delimiter="\t"))
+except OSError:
+    sys.exit(1)
+if not rows or set(rows[0]) != {"name", "kind", "fetch", "version", "license", "paths"}:
+    sys.exit(1)
+needed = {
+    "rurema/doctree", "kubernetes/website", "pgsql-jp/jpug-doc", "php/doc-ja",
+    "vuejs-translations/docs-ja", "reactjs/ja.react.dev", "rust-lang-ja/book-ja",
+    "python/python-docs-ja", "mdn/translated-content",
+}
+fetches = [row.get("fetch", "") for row in rows]
+if not needed.issubset(set(fetches)):
+    sys.exit(1)
+if not any("公用文作成の考え方" in row.get("name", "") for row in rows):
+    sys.exit(1)
+if any(not row.get("version") or not row.get("license") for row in rows):
+    sys.exit(1)
+sys.exit(1 if "http" in open(path, encoding="utf-8").read() else 0)
+PY
+}
+# Every source records its version and license without embedding a network URL.
+check "the word pair sources name each document with its license and version" "word_pair_sources"
+
+word_pair_tables() {
+  python3 - "$SKILL_DIR/references/word-pairs" "$SKILL_DIR/references/word-pairs-mdn" \
+    "$SKILL_DIR/references/word-pairs.tsv" "$SKILL_DIR/references/word-pairs-mdn.tsv" <<'PY'
+import pathlib, sys
+tables = ((pathlib.Path(sys.argv[1]), 5), (pathlib.Path(sys.argv[2]), 4))
+if any(not path.is_dir() for path, _ in tables) or any(path.exists() for path in map(pathlib.Path, sys.argv[3:])):
+    sys.exit(1)
+files = [(path, width) for directory, width in tables for path in sorted(directory.rglob("*.tsv"))]
+if not files or any(not any(path.is_relative_to(directory) for path, _ in files) for directory, _ in tables):
+    sys.exit(1)
+if sum(path.stat().st_size for path, _ in files) >= 10 * 1024 * 1024 or any(path.stat().st_size > 262144 for path, _ in files):
+    sys.exit(1)
+for path, width in files:
+    with path.open(encoding="utf-8") as table:
+        for line in table:
+            line = line.rstrip("\n")
+            if not line or line.startswith("#") or line.startswith("noun\tparticle\tverb\t"):
+                continue
+            fields = line.split("\t")
+            if len(fields) != width or any(not value or " " in value or len(value) > 20 for value in fields[:3]):
+                sys.exit(1)
+            try:
+                counts = [int(value) for value in fields[3:]]
+            except ValueError:
+                sys.exit(1)
+            if any(value < 0 for value in counts) or sum(counts) < 2:
+                sys.exit(1)
+sys.exit(0)
+PY
+}
+# The shipped tables contain compact lemma pairs with whole-number counts.
+check "the word pair tables hold only lemma pairs and counts" "word_pair_tables"
+
+common_word_pair() {
+  python3 - "$SKILL_DIR/references/word-pairs" <<'PY'
+import pathlib, sys
+for path in pathlib.Path(sys.argv[1]).rglob("*.tsv"):
+    for line in path.read_text(encoding="utf-8").splitlines():
+        fields = line.split("\t")
+        if len(fields) == 5 and fields[:3] == ["値", "を", "返す"] and fields[3].isdigit() and int(fields[3]) >= 1:
+            sys.exit(0)
+sys.exit(1)
+PY
+}
+# The general table retains a common technical-Japanese pair.
+check "the word pair table counts common pairs of technical Japanese" "common_word_pair"
+
+mdn_notice() {
+  python3 - "$SKILL_DIR/references/word-pairs" "$SKILL_DIR/references/word-pairs-mdn" <<'PY'
+import pathlib, sys
+general, mdn = map(pathlib.Path, sys.argv[1:])
+general_files = sorted(general.rglob("*.tsv"))
+mdn_files = sorted(mdn.rglob("*.tsv"))
+if not general_files or not mdn_files:
+    sys.exit(1)
+for path in general_files:
+    if any("MDN" in line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("#")):
+        sys.exit(1)
+for path in mdn_files:
+    comments = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("#"):
+            break
+        comments.append(line)
+    if not any("MDN" in line for line in comments) or not any("CC BY-SA 2.5" in line for line in comments):
+        sys.exit(1)
+PY
+}
+# MDN-derived counts carry a separate share-alike notice.
+check "the MDN counts carry their own share-alike notice" "mdn_notice"
+
+word_pair_rules() {
+  local rules="$SKILL_DIR/references/rules.md"
+  [ -f "$rules" ] && grep -qF 'references/word-pairs/' "$rules" \
+    && grep -qF 'references/word-pairs-mdn/' "$rules" \
+    && grep -qF 'references/word-pairs-sources.tsv' "$rules"
+}
+# The rules name the tables and the source inventory.
+check "the rules list the word pair tables and their sources" "word_pair_rules"
+
 # The name of the private workflow these files came from, split so that this file does not hold it.
 W1=ik
 W2=kan
 no_workflow_name() {
   local f
   [ -n "$(own_listed "$SKILL_DIR")" ] || return 1
-  for f in $(own_listed "$SKILL_DIR"); do [ -f "$SKILL_DIR/$f" ] || return 1; done
+  for f in $(own_listed "$SKILL_DIR"); do [ -e "$SKILL_DIR/$f" ] || return 1; done
   ! grep -rqi "$W1$W2" "$PLUGIN_DIR"
 }
 check "no file names the private workflow" "no_workflow_name"
@@ -282,6 +398,9 @@ if ! command -v uv >/dev/null 2>&1; then
   sk "suspects points at every form of 照らす" "uv is not installed"
   sk "suspects points at metaphor words outside running prose" "uv is not installed"
   sk "suspects checks only metaphor words outside running prose" "uv is not installed"
+  sk "word_pairs reads a noun, its particle, and the next verb" "uv is not installed"
+  sk "word_pairs builds the same tables twice from the same sources" "uv is not installed"
+  sk "word_pairs splits a table into numbered files of at most the given size" "uv is not installed"
 else
   lint_out="$(run_script "$RUN" lint "$RUN/scripts/fixtures/ai-smelly.md" 2>"$T/lint.err")"
   lint_status=$?
@@ -400,6 +519,121 @@ MD
   check "suspects checks only metaphor words outside running prose" \
     'printf "%s\n" "$short_out" | grep -q "^L5 \[比喩の動詞\] 照ら" && ! printf "%s\n" "$short_out" | grep -qE "^L(6|9) \[" && ! printf "%s\n" "$short_out" | grep -qE "^L(5|6|9|10) \[(短い断定|サ変名詞で止めた文|受け身の働きかけ|目的の断片)\]" && ! printf "%s\n" "$short_out" | grep -q "^L13 \[比喩の"'
 
+  # grep reads no \t as a tab, so the patterns of the pair rows use a real tab.
+  TAB=$'\t'
+  # A pair joins the noun, its following particle, and the next dictionary-form verb.
+  cat > "$T/word-pairs.txt" <<'MD'
+条件と照合する。
+値を返す。
+値を返す。
+MD
+  pairs_out="$(run_script "$RUN" word_pairs "pairs $T/word-pairs.txt" 2>"$T/word-pairs.err")"
+  pairs_status=$?
+  check "word_pairs reads a noun, its particle, and the next verb" \
+    '[ "$pairs_status" = 0 ] && printf "%s\n" "$pairs_out" | grep -qx "条件${TAB}と${TAB}照合する${TAB}1" && printf "%s\n" "$pairs_out" | grep -qx "値${TAB}を${TAB}返す${TAB}2"'
+
+  # Rebuilding local sources produces stable general and MDN tables.
+  mkdir -p "$T/written" "$T/translated" "$T/mdn"
+  cat > "$T/written/written.md" <<'MD'
+値を返す。
+値を返す。
+MD
+  cat > "$T/translated/translated.md" <<'MD'
+設定を変更する。
+設定を変更する。
+MD
+  cat > "$T/mdn/mdn.md" <<'MD'
+要素を追加する。
+要素を追加する。
+MD
+  cat > "$T/word-pairs-sources.tsv" <<EOF
+name	kind	fetch	version	license	paths
+written	written	dir:$T/written	one	CC0	.
+translated	translated	dir:$T/translated	one	CC0	.
+mdn	mdn	dir:$T/mdn	one	CC BY-SA 2.5	.
+EOF
+  run_script "$RUN" word_pairs "build --sources $T/word-pairs-sources.tsv --cache $T/word-pairs-cache --out $T/word-pairs-one" \
+    >"$T/word-pairs-build-one.out" 2>"$T/word-pairs-build-one.err"
+  build_one_status=$?
+  run_script "$RUN" word_pairs "build --sources $T/word-pairs-sources.tsv --cache $T/word-pairs-cache --out $T/word-pairs-two" \
+    >"$T/word-pairs-build-two.out" 2>"$T/word-pairs-build-two.err"
+  build_two_status=$?
+  check "word_pairs builds the same tables twice from the same sources" \
+    '[ "$build_one_status" = 0 ] && [ "$build_two_status" = 0 ] && diff -r "$T/word-pairs-one/word-pairs" "$T/word-pairs-two/word-pairs" >/dev/null && diff -r "$T/word-pairs-one/word-pairs-mdn" "$T/word-pairs-two/word-pairs-mdn" >/dev/null && grep -qx "noun${TAB}particle${TAB}verb${TAB}written${TAB}translated" "$T/word-pairs-one/word-pairs/01.tsv" && grep -q "^値${TAB}を${TAB}返す${TAB}2${TAB}0" "$T/word-pairs-one/word-pairs/01.tsv" && grep -q "^設定${TAB}を${TAB}変更する${TAB}0${TAB}2" "$T/word-pairs-one/word-pairs/01.tsv" && ! grep -r -q "^要素${TAB}" "$T/word-pairs-one/word-pairs" && grep -q "^要素${TAB}を${TAB}追加する${TAB}2" "$T/word-pairs-one/word-pairs-mdn/01.tsv" && [ ! -e "$T/word-pairs-one/word-pairs.tsv" ] && [ ! -e "$T/word-pairs-one/word-pairs-mdn.tsv" ]'
+
+  # Small output limits split rows without changing their order or leaving stale files.
+  mkdir -p "$T/split-written"
+  cat > "$T/split-written/written.md" <<'MD'
+値を返す。
+値を返す。
+設定を変更する。
+設定を変更する。
+要素を追加する。
+要素を追加する。
+関数を呼ぶ。
+関数を呼ぶ。
+名前を付ける。
+名前を付ける。
+型を指定する。
+型を指定する。
+配列を作る。
+配列を作る。
+文字列を連結する。
+文字列を連結する。
+引数を渡す。
+引数を渡す。
+結果を表示する。
+結果を表示する。
+接続を閉じる。
+接続を閉じる。
+例外を投げる。
+例外を投げる。
+MD
+  cat > "$T/split-sources.tsv" <<EOF
+name	kind	fetch	version	license	paths
+written	written	dir:$T/split-written	one	CC0	.
+EOF
+  run_script "$RUN" word_pairs "build --sources $T/split-sources.tsv --cache $T/split-cache --out $T/split --max-bytes 400" \
+    >"$T/split.out" 2>"$T/split.err"
+  split_status=$?
+  run_script "$RUN" word_pairs "build --sources $T/split-sources.tsv --cache $T/split-cache --out $T/whole --max-bytes 1000000" \
+    >"$T/whole.out" 2>"$T/whole.err"
+  whole_status=$?
+  run_script "$RUN" word_pairs "build --sources $T/split-sources.tsv --cache $T/split-cache --out $T/split-again --max-bytes 400" \
+    >"$T/split-again-first.out" 2>"$T/split-again-first.err"
+  split_again_first_status=$?
+  run_script "$RUN" word_pairs "build --sources $T/split-sources.tsv --cache $T/split-cache --out $T/split-again --max-bytes 1000000" \
+    >"$T/split-again-second.out" 2>"$T/split-again-second.err"
+  split_again_second_status=$?
+  split_tables_are_valid() {
+    python3 - "$T/split/word-pairs" "$T/whole/word-pairs" "$T/split-again/word-pairs" <<'PY'
+import pathlib, re, sys
+split, whole, again = map(pathlib.Path, sys.argv[1:])
+numbered = lambda directory: sorted(directory.glob("*.tsv"))
+split_files, whole_files, again_files = map(numbered, (split, whole, again))
+if len(split_files) < 2 or [path.name for path in split_files] != [f"{i:02}.tsv" for i in range(1, len(split_files) + 1)]:
+    sys.exit(1)
+if [path.name for path in whole_files] != ["01.tsv"] or [path.name for path in again_files] != ["01.tsv"]:
+    sys.exit(1)
+if any(path.stat().st_size > 400 for path in split_files):
+    sys.exit(1)
+def prefix_and_rows(path):
+    data = path.read_bytes()
+    lines = data.splitlines(keepends=True)
+    index = next((i for i, line in enumerate(lines) if not line.startswith(b"#") and line), None)
+    if index is None:
+        sys.exit(1)
+    return b"".join(lines[:index + 1]), b"".join(lines[index + 1:])
+prefix, whole_rows = prefix_and_rows(whole_files[0])
+if any(prefix_and_rows(path)[0] != prefix for path in split_files):
+    sys.exit(1)
+if b"".join(prefix_and_rows(path)[1] for path in split_files) != whole_rows:
+    sys.exit(1)
+PY
+  }
+  check "word_pairs splits a table into numbered files of at most the given size" \
+    '[ "$split_status" = 0 ] && [ "$whole_status" = 0 ] && [ "$split_again_first_status" = 0 ] && [ "$split_again_second_status" = 0 ] && split_tables_are_valid'
+
   check "running the scripts leaves no bytecode in the skill folder" \
     '[ "$lint_status" = 0 ] && [ "$suspects_status" = 0 ] && [ -z "$(find "$RUN" -name __pycache__)" ]'
 fi
@@ -500,7 +734,7 @@ import json, sys
 declaration = json.load(open(sys.argv[1], encoding="utf-8"))
 want = {
     "connecting": {"version": "1.0.0", "file": "references/connecting.md"},
-    "rules": {"version": "1.0.2", "file": "references/rules.md"},
+    "rules": {"version": "1.0.3", "file": "references/rules.md"},
 }
 sys.exit(0 if declaration.get("musubi") == "2026-11-19" and declaration.get("provides") == want and "follows" not in declaration else 1)
 PY
