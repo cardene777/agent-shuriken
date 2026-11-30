@@ -276,6 +276,9 @@ if ! command -v uv >/dev/null 2>&1; then
   sk "suspects points at the line with a metaphor verb" "uv is not installed"
   sk "suspects refuses a word list whose columns differ" "uv is not installed"
   sk "running the scripts leaves no bytecode in the skill folder" "uv is not installed"
+  sk "suspects points at a bare 照らす and at 指紋 for a hash" "uv is not installed"
+  sk "suspects leaves plain uses of 照らす and 指紋 alone" "uv is not installed"
+  sk "suspects finds no 照らす or 指紋 in the human-written texts" "uv is not installed"
 else
   lint_out="$(run_script "$RUN" lint "$RUN/scripts/fixtures/ai-smelly.md" 2>"$T/lint.err")"
   lint_status=$?
@@ -307,11 +310,50 @@ else
   }
   check "suspects refuses a word list whose columns differ" "refuses_columns"
 
+  # A bare 照らす names no operation, and 指紋 for a hash likens data to a fingerprint.
+  cat > "$T/hash.md" <<'MD'
+# 送金の照合
+
+KernelはPolicyと照らす。
+SignerはReceiptの指紋を比べる。
+MD
+  hash_out="$(run_script "$RUN" suspects "$T/hash.md" 2>/dev/null)"
+  check "suspects points at a bare 照らす and at 指紋 for a hash" \
+    'printf "%s\n" "$hash_out" | grep -q "^L3 \[比喩の動詞\] 照らす" && printf "%s\n" "$hash_out" | grep -q "^L4 \[比喩の名詞\] 指紋"'
+
+  # 〜に照らして, 照らし合わせる, and 指紋認証 are plain Japanese.
+  cat > "$T/plain.md" <<'MD'
+# 普通の言い方
+
+文脈に照らして、直すか残すかを決める。
+二つの表を照らし合わせる。
+指紋認証でログインする。
+MD
+  plain_out="$(run_script "$RUN" suspects "$T/plain.md" 2>/dev/null)"
+  check "suspects leaves plain uses of 照らす and 指紋 alone" \
+    '! printf "%s\n" "$plain_out" | grep -q "^L[0-9]* \[比喩の"'
+
+  # The human-written texts the list is measured against give no finding on the two words.
+  human_clean() {
+    local f out
+    for f in "$RUN/scripts/fixtures/natural.md" "$RUN/UPSTREAM-SKILL.md" "$PLUGIN_DIR/docs/how-it-works.ja.md" "$RUN"/references/*.md; do
+      case "$f" in *.en.md) continue ;; esac
+      out="$(run_script "$RUN" suspects "$f" 2>/dev/null)"
+      if printf '%s\n' "$out" | grep -qE '^L[0-9]+ \[比喩の(動詞|名詞)\] (照ら|指紋)'; then return 1; fi
+    done
+    return 0
+  }
+  check "suspects finds no 照らす or 指紋 in the human-written texts" "human_clean"
+
   check "running the scripts leaves no bytecode in the skill folder" \
     '[ "$lint_status" = 0 ] && [ "$suspects_status" = 0 ] && [ -z "$(find "$RUN" -name __pycache__)" ]'
 fi
 
 # --- what SKILL.md, the rules, and the pages say
+
+# The plugin calls the hashes of upstream-manifest.txt hash values, the word its own check asks for.
+check "the plugin docs call the manifest hashes hash values" \
+  '! grep -q "指紋" "$SKILL_DIR/references/rules.md" "$PLUGIN_DIR/docs/how-it-works.ja.md" && grep -q "ハッシュ値" "$SKILL_DIR/references/rules.md"'
 
 skill_points() {
   [ -f "$SKILL_DIR/SKILL.md" ] || return 1
@@ -403,7 +445,7 @@ import json, sys
 declaration = json.load(open(sys.argv[1], encoding="utf-8"))
 want = {
     "connecting": {"version": "1.0.0", "file": "references/connecting.md"},
-    "rules": {"version": "1.0.0", "file": "references/rules.md"},
+    "rules": {"version": "1.0.1", "file": "references/rules.md"},
 }
 sys.exit(0 if declaration.get("musubi") == "2026-11-19" and declaration.get("provides") == want and "follows" not in declaration else 1)
 PY

@@ -63,7 +63,7 @@
 
 1. 新しいcommitの`coji/natural-japanese`を空のフォルダに取り寄せます
 2. `upstream-manifest.txt`が載せるファイルを、上流の`skills/natural-japanese/`から写します。上流の`SKILL.md`は`UPSTREAM-SKILL.md`として、`LICENSE`は上流の根から写します。`scripts/semantic.py`、`scripts/calibrate.py`、`corpus/`、ほかのスキルは写しません。上流の本文が名指す新しいファイルは`upstream-manifest.txt`に行を足し、上流が消したファイルは行を消します
-3. スキルのフォルダで指紋を作り直し、出た行で指紋の行を置き換えます。`#`の行は残し、`# Source:`の行のcommitを書き換えます
+3. スキルのフォルダでハッシュ値を作り直し、出た行でハッシュ値の行を置き換えます。`#`の行は残し、`# Source:`の行のcommitを書き換えます
 
    ```bash
    grep -E '^[0-9a-f]{64}  ' upstream-manifest.txt | cut -c67- | LC_ALL=C sort | while IFS= read -r f; do shasum -a 256 "$f"; done

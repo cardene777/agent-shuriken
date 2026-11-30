@@ -34,6 +34,7 @@ from textcore import (
 KINDS = (
     "比喩の動詞",
     "比喩の副詞",
+    "比喩の名詞",
     "サ変名詞で止めた文",
     "受け身の働きかけ",
     "短い断定",
@@ -42,7 +43,7 @@ KINDS = (
     "目的の断片",
     "括弧の長い補足",
 )
-METAPHOR_KINDS = ("擬人", "操作", "副詞")
+METAPHOR_KINDS = ("擬人", "操作", "副詞", "名詞")
 # 上流の `mask_markdown_structure` は、リンクの記法の URL に加えて地の文に書いた URL も空白にする (#79)。
 # そのため URL の後の句点は空白にする前の元の行で探し、リンクの記法 (`](` の直後) と山括弧の中の URL は数えない。
 PERIOD_AFTER_URL = re.compile(r"(?<!\]\()(?<!<)https?://[^\s。)\]>`]+。\s*$")
@@ -188,7 +189,7 @@ def compact_length(sentence: str) -> int:
 def find_suspects(
     raw_text: str, patterns: dict[str, list[re.Pattern[str]]]
 ) -> list[Suspect]:
-    """地の文を走査し、9 種類の疑いを行番号つきで返す。"""
+    """地の文を走査し、10 種類の疑いを行番号つきで返す。"""
     masked = mask_markdown_structure(raw_text)
     marked = mark_identifier_subjects(raw_text, masked)
     lines = iter_lines_with_no(marked)
@@ -209,6 +210,10 @@ def find_suspects(
         for pattern in patterns["副詞"]:
             for match in pattern.finditer(sentence):
                 findings.append(Suspect(line_no, "比喩の副詞", match.group(0), raw_sentence))
+        # データを物にたとえた名詞 (ハッシュ値を指紋と呼ぶなど) も、読み手の分野の呼び名から外れる。
+        for pattern in patterns["名詞"]:
+            for match in pattern.finditer(sentence):
+                findings.append(Suspect(line_no, "比喩の名詞", match.group(0), raw_sentence))
 
         for match in PASSIVE.finditer(sentence):
             findings.append(Suspect(line_no, "受け身の働きかけ", match.group(0), raw_sentence))
