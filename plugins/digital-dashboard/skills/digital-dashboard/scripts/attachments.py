@@ -29,6 +29,8 @@ import os
 import sys
 from typing import NoReturn
 
+from fetch_official import UTF8_COPIES
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.abspath(os.path.join(HERE, ".."))
 DEFAULT_MANIFEST = os.path.join(SKILL, "references", "official-files.json")
@@ -157,7 +159,8 @@ def bundled(official, manifest, domain, theme):
         lines += [("domain", path) for path in expand(SKILL, RULES_CONVENTION.replace("{domain}", domain))]
     lines += [("on-demand", os.path.join(SKILL, path), when) for path, when in RULES_ON_DEMAND
               if not (theme and path in RULES_PALETTE)]
-    lines += [("on-demand", os.path.join(official, row["path"]), row.get("when") or row.get("title", ""))
+    lines += [("on-demand", os.path.join(official, UTF8_COPIES.get(row["path"], (row["path"],))[0]),
+               row.get("when") or row.get("title", ""))
               for row in rows if row.get("attach") == "on-demand"]
     return lines
 

@@ -38,6 +38,7 @@ The agent then keeps a candidate as `dashboard` when its main purpose is to read
 | The download differs | The temporary file is deleted, a copy already in place is removed, and the file is reported as rejected |
 
 The destination is `~/.local/share/digital-dashboard/`, or `$DIGITAL_DASHBOARD_HOME`, or `--dest`. A folder the script creates is readable only by you.
+After the published `guidebook-alt.txt` passes its SHA-256 check, the script also writes `guidebook-alt.utf8.txt` there. It is a UTF-8 copy of the guidebook text with LF line endings for drawing tools that read UTF-8; the published file is Shift_JIS (CP932). A later run restores a missing copy from the matching published file without downloading it. The copy is removed when the published file is rejected.
 It prints one line per file (`kept`, `fetched`, `rejected`, or `failed`) and a summary, and exits 0 when every file matches, 1 when any download failed or was rejected, and 2 when the list cannot be read.
 Only `https://` addresses are downloaded, and `file://` for a local copy passed with `--manifest`.
 
@@ -99,5 +100,5 @@ It checks the drawn result itself by listing the screens and reading the exporte
 
 ## What it writes and keeps
 
-The plugin writes only the downloaded files, in `~/.local/share/digital-dashboard/`, and keeps them until you delete the folder.
+The plugin writes the downloaded files and `guidebook-alt.utf8.txt`, the UTF-8 and LF copy of the guidebook text for drawing tools that read UTF-8, in `~/.local/share/digital-dashboard/`, and keeps them until you delete the folder.
 It writes no file in your project and sends nothing anywhere besides the requests for the listed files.

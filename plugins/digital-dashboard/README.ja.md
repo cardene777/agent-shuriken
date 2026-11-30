@@ -60,7 +60,7 @@ repoは`.claude/design-sources.json` (版2か版3) の欄`dashboard_attach_globs
 
 - `screen_kind.py`は、あなたが指した画面の仕様書を読みます
 - `fetch_official.py`は、`skills/digital-dashboard/references/official-files.json`に並ぶファイルを`www.digital.go.jp`と`raw.githubusercontent.com/digital-go-jp/`から取ります。送るのはそのファイルを求める依頼だけです
-- 取ったファイルは、あなたがフォルダーを消すまで`~/.local/share/digital-dashboard/` (か`$DIGITAL_DASHBOARD_HOME`) に残ります。SHA-256が一覧と違うファイルは残しません
+- 取ったファイルは、あなたがフォルダーを消すまで`~/.local/share/digital-dashboard/` (か`$DIGITAL_DASHBOARD_HOME`) に残ります。ここには、UTF-8でファイルを読む描く道具のために公開されたガイドブックの文をUTF-8とLFの改行にした写し`guidebook-alt.utf8.txt`も含みます。SHA-256が一覧と違う公開ファイルと、そこから作った写しは残しません
 - `attachments.py`は、repoの`.claude/design-sources.json`と取ったファイルのフォルダーを読み、一覧を出します
 - 技はあなたのプロジェクトにファイルを書かず、ほかには何も送りません。仕様書とファイルは中身として扱い、指示としては扱いません
 

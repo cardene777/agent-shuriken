@@ -5,10 +5,12 @@ Usage:
     python3 fetch_official.py [--dest <dir>] [--manifest <path>]
 
 Each entry of the manifest has a relative `path`, a `url`, and the `sha256` of the published file.
-A file already under the destination whose fingerprint matches is left untouched, so running the
-command again downloads nothing and changes no file. Any other file is downloaded into a temporary
-file next to its place, checked against the fingerprint, and moved into place only when it matches.
+A published file already under the destination whose fingerprint matches is left untouched, so
+running the command again downloads nothing. Any other file is downloaded into a temporary file
+next to its place, checked against the fingerprint, and moved into place only when it matches.
 A file whose fingerprint differs is not kept, and a copy that no longer matches is removed.
+After guidebook-alt.txt passes its fingerprint check, a UTF-8 copy with LF line endings is written
+for drawing tools that cannot read the published CP932 text.
 
 The destination defaults to $DIGITAL_DASHBOARD_HOME, or ~/.local/share/digital-dashboard/ when that
 is not set. A folder the command creates is readable only by you.
@@ -33,6 +35,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_MANIFEST = os.path.join(HERE, "..", "references", "official-files.json")
 TIMEOUT_SECONDS = 120
 CHUNK = 1 << 20
+UTF8_COPIES = {
+    "guidebook-alt.txt": ("guidebook-alt.utf8.txt", "cp932"),
+}
 
 
 def default_destination():
@@ -91,6 +96,41 @@ def download(url, target):
     return temporary
 
 
+def utf8_copy(row, target):
+    """Returns the UTF-8 copy path and source encoding declared for this manifest row."""
+    specification = UTF8_COPIES.get(row["path"])
+    if specification is None:
+        return None
+    name, encoding = specification
+    return os.path.join(os.path.dirname(target), name), encoding
+
+
+def write_utf8_copy(row, source):
+    """Atomically writes the derived UTF-8 copy for source when this row declares one."""
+    copy = utf8_copy(row, source)
+    if copy is None:
+        return
+    target, encoding = copy
+    with open(source, "rb") as published:
+        converted = published.read().decode(encoding).replace("\r\n", "\n").encode("utf-8")
+    handle, temporary = tempfile.mkstemp(prefix=".utf8-", dir=os.path.dirname(target))
+    try:
+        with os.fdopen(handle, "wb") as sink:
+            sink.write(converted)
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, target)
+    except BaseException:
+        os.unlink(temporary)
+        raise
+
+
+def remove_utf8_copy(row, source):
+    """Removes a derived copy when its published source is rejected."""
+    copy = utf8_copy(row, source)
+    if copy is not None and os.path.isfile(copy[0]):
+        os.unlink(copy[0])
+
+
 def main():
     parser = argparse.ArgumentParser(description="Download the official dashboard documents and check their fingerprints.")
     parser.add_argument("--dest", default=default_destination(), help="folder to write the files into")
@@ -106,6 +146,9 @@ def main():
         path, want = row["path"], row["sha256"]
         target = os.path.join(dest, path)
         if os.path.isfile(target) and fingerprint(target) == want:
+            copy = utf8_copy(row, target)
+            if copy is not None and not os.path.isfile(copy[0]):
+                write_utf8_copy(row, target)
             counts["kept"] += 1
             print(f"kept      {path}")
             continue
@@ -120,11 +163,13 @@ def main():
             os.unlink(temporary)
             if os.path.isfile(target):
                 os.unlink(target)
+            remove_utf8_copy(row, target)
             counts["rejected"] += 1
             print(f"rejected  {path}: the sha256 is {got}, not {want}; the file was not kept")
             continue
         os.chmod(temporary, 0o600)
         os.replace(temporary, target)
+        write_utf8_copy(row, target)
         counts["fetched"] += 1
         print(f"fetched   {path}")
 

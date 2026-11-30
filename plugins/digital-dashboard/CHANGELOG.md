@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- `fetch_official.py` now also writes `guidebook-alt.utf8.txt`, a UTF-8 copy of the guidebook text with LF line endings, and `attachments.py` names that copy because the published text is Shift_JIS
+
 ## [0.1.2] - 2026-11-23
 
 - The test that scans the plugin for private names looks only for general shapes, in the same form as product-deck and diagram-composer: a home folder path under `/Users/` or `/home/`, a local agent configuration folder, and an issue reference, and a check fails if the scan lists anything else
