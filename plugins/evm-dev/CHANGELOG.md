@@ -11,6 +11,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The `evm-standards` item on ERC-7546 gives the dictionary slot, how a proxy finds the code of each call through `getImplementation(bytes4)`, and each dictionary function with the level the document gives it, and names `metacontract/mc`, a Foundry framework that implements the standard
 - `contract-deploy` uses `contract-deploy.py record --write` to name each contract's type and compiled artifact in `deployments/<chain id>.json`: a new `types` object maps each type to its artifact under `out/` or the Ignition deployment's `artifacts/` and the artifact's SHA-256, so an app loads the ABI and the address from the record alone
 - The `ethereum-knowledge` item on proving blocks in a zkVM says that the Zeth repository `boundless-xyz/zeth` is archived and read-only as of 2026-11-30, and no longer says that Zeth is still updated
+- The `ethereum-knowledge` item on ZK Stack says that a ZKsync chain can use an ERC-20 token as its gas token, a base token that cannot be changed later, that only base tokens the L1 Bridgehub lists can start a chain, and calls the chains ZKsync chains as today's documentation does
 
 ### Added
 

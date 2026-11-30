@@ -1,18 +1,18 @@
 ---
 status: live
 checked: 2026-11-16
-source: ZKsync's official documentation (ZK chains, ZKsync Connect, Airbender, and Validium in ZKsync Stack), Matter Labs' reports for the first and second quarters of 2026, ZIP-16 (v31) on ZK Nation's governance forum, the zksync-era repository of matter-labs, the ZKsync Era page of L2BEAT (now named ETHBEAT), ZKsync's blog (Introducing ZKsync Prividium), Matter Labs' Prividium page, the Prividium announcements (the press release for Commander, Introducing Prividium Connect, and the press release for Connect), two posts on ZK Nation's governance forum (ZK Token Fee Flow System v1.0 Overview, and Connecting the Dots), and the code of the Fee Flow contracts read through the ZKsync Era RPC
+source: ZKsync's official documentation (ZKsync Chains, ZKsync Connect, Airbender, and Validium in ZKsync Stack, and the Custom base tokens and ownership model pages of ZK Stack, read 2026-11-30), Matter Labs' reports for the first and second quarters of 2026, ZIP-16 (v31) on ZK Nation's governance forum, the zksync-era repository of matter-labs, the era-contracts repository of matter-labs on main, read 2026-11-30 (`L1Bridgehub.sol` and `BridgehubBase.sol`), the ZKsync Era page of L2BEAT (now named ETHBEAT), ZKsync's blog (Introducing ZKsync Prividium), Matter Labs' Prividium page, the Prividium announcements (the press release for Commander, Introducing Prividium Connect, and the press release for Connect), two posts on ZK Nation's governance forum (ZK Token Fee Flow System v1.0 Overview, and Connecting the Dots), and the code of the Fee Flow contracts read through the ZKsync Era RPC
 ---
 
 # ZK Stack and the Elastic Network
 
 ZK Stack is the set of parts that lets anyone build ZK rollups and validiums with the same parts as ZKsync Era.
-Chains built with ZK Stack (ZK chains) are connected by a shared bridge on Ethereum, and ZKsync calls that group the Elastic Network.
+Chains built with ZK Stack (ZKsync chains) are connected by a shared bridge on Ethereum, and ZKsync calls that group the Elastic Network.
 Communication between chains is built so that both the sending and receiving chains settle their proofs on L1.
 
 | Point | What the official documents say |
 |---|---|
-| How they connect | ZK chains settle through the shared bridge contracts on Ethereum, and keep upgrades and responses to weaknesses in step through a governance framework placed on L1. Using ZK Stack is the condition for trusted mutual communication inside the Elastic Network |
+| How they connect | ZKsync chains settle through the shared bridge contracts on Ethereum, and keep upgrades and responses to weaknesses in step through a governance framework placed on L1. Using ZK Stack is the condition for trusted mutual communication inside the Elastic Network |
 | The message flow | When the sending chain settles its proof on L1, the shared message root (the interop root) is updated. The receiving chain takes that root through its consensus mechanism, a relayer submits the message and an inclusion proof, and the receiving chain verifies and executes it. Finally the receiving chain's proof also settles on L1 |
 | How it is verified | Cross-chain transactions are verified by a contract that checks Merkle proofs |
 | Rollout stages | The ZKsync Connect documentation says it ships in three stages. The first stage, messages, is out. The second stage, asset transfers and call bundles, and the third stage, automatic cross-chain transactions, communication with L1, and shadow accounts, are at the planning stage |
@@ -21,6 +21,8 @@ Communication between chains is built so that both the sending and receiving cha
 | The proving parts | The list of ZK Stack parts names ZKsync OS for the execution layer and ZKsync Airbender for producing proofs. ZKsync OS runs virtual machines such as the EVM, and Airbender proves that execution as RISC-V instructions |
 | Airbender's form | It produces proofs with STARKs and FRI, and at the end wraps them in an FFLONK proof verified on chain. It runs on consumer GPUs |
 | Rollup data | State changes go to L1, in whichever of calldata or blobs is cheaper |
+| Gas token | A ZKsync chain can change the base token it uses for gas from ETH to an ERC-20 token. The Custom base tokens page of the documentation, read 2026-11-30, says the choice cannot be undone and the token cannot change later |
+| Which base tokens are allowed | In the `matter-labs/era-contracts` source on `main`, read 2026-11-30, `createNewChain` of the L1 Bridgehub reverts with `AssetIdNotSupported` unless the base token's asset ID is in the Bridgehub's `assetIdIsRegistered` list. The Bridgehub's owner or admin adds a token with `addTokenAssetId`, and ETH is in the list from the start. The documentation's ownership model page says the Bridgehub is owned by the ProtocolUpgradeHandler, which ZKsync's decentralized governance owns |
 | Validium data | The organization running the chain controls where the data is kept. Funds cannot be stolen, but they freeze if the data stops coming out |
 | The three forms of validium | Stage 0 keeps the data only in the database of the node running the chain. Stage 1 sends it to an outside DA layer but does not check inclusion on L1. Stage 2 sends it to an outside DA layer and checks inclusion on L1 |
 | Outside DA layers | The documentation names Avail, Celestia, and EigenDA as the first DA layers to connect with ZK Stack. It says "planned to connect", not that they are connected |
@@ -33,7 +35,7 @@ Matter Labs' Prividium page describes Prividium as an institutional platform mad
 
 | Product | Role | Release date |
 |---|---|---|
-| Prividium Ledger | A private ZK chain an institution runs on its own infrastructure or in the cloud. Balances and transactions stay inside the institution, and only ZK proofs showing it ran correctly go to Ethereum | ZKsync's blog announced the first Prividium on 2025-05-27. Matter Labs now calls this chain Prividium Ledger |
+| Prividium Ledger | A private ZKsync chain an institution runs on its own infrastructure or in the cloud. Balances and transactions stay inside the institution, and only ZK proofs showing it ran correctly go to Ethereum | ZKsync's blog announced the first Prividium on 2025-05-27. Matter Labs now calls this chain Prividium Ledger |
 | Prividium Commander | A system for managing token issuance, user registration, permissions, and approvals on chains that already exist. It checks each transaction request against the institution's rules and records each decision and its reason, including refused requests. It can be used on supported public chains and on private networks such as Hyperledger Besu | Matter Labs announced it at Money20/20 USA on 2026-10-21 |
 | Prividium Connect | A system for institutions to exchange assets with each other across separate chains. Both transfers either succeed together or neither does, and a ZK proof shows that the agreed conditions were met. It shows no ledger to the other side and uses no intermediary or bridge | Matter Labs released it on 2026-11-10 and announced that it reached mainnet |
 
@@ -75,7 +77,7 @@ Prividium Commander was announced on 2026-10-21.
 In the transcript of a video Matter Labs posted on 2026-11-11, Gluchowski says DTCC uses Commander on its collateral app chain.
 The Fee Flow System contracts are on ZKsync Era, but the canonical deployment of Connect is still a plan, the fee switch is under audit, and running it needs governance approval.
 
-The 2023 post's "the Boojum upgrade moved from SNARKs to STARKs" and "Hyperchain" were true of that time; today's documentation says ZK chain and Elastic Network.
+The 2023 post's "the Boojum upgrade moved from SNARKs to STARKs" and "Hyperchain" were true of that time; the chains were later called ZK chains, and on 2026-11-30 the documentation calls them ZKsync chains in the Elastic Network.
 The 2024 post's "validiums support modular DA layers, starting with Celestia within a few months" is still written as a plan in today's documentation.
 
 ## Not yet shipped
