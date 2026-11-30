@@ -70,6 +70,7 @@ GitHub Copilot CLIでは依頼文に`/motion-explainer`と書き、Gemini CLIで
 章は、画面の上のSakuga VFXのタブにもできます。
 `build.py`は、無い欄、無い登場人物や表情や物や状態、外から読み込むかスクリプトを動かす絵を断り、そのたびに欄の名前を示します。
 [台本の形](skills/motion-explainer/references/script.md)と[テーマの形](skills/motion-explainer/references/theme.md)が全ての欄を挙げ、[`examples/`](examples/)に登場人物1人の英語の台本と、2人の日本語の台本が、それぞれの絵と一緒にあります。
+[`examples/rank-fusion/`](examples/rank-fusion/)は、検索が2つの順位を1つの並びに混ぜる仕組みを説明する3つ目の英語の台本で、章の名前が問いになっており、1つ目の章は1つの例、仕組み、中身を見せた後の名前、元にした論文、製品での使い方の順に進みます。
 
 ## ページ
 

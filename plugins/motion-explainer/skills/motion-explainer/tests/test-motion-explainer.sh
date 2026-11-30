@@ -62,6 +62,7 @@ ENGINE="$SKILL_DIR/engine"
 PIXEL="$SKILL_DIR/themes/pixel"
 CACHE_SCRIPT="$PLUGIN/examples/cache/script.json"
 REDELIVERY_SCRIPT="$PLUGIN/examples/redelivery/script.json"
+RANK_SCRIPT="$PLUGIN/examples/rank-fusion/script.json"
 CORE_DIR="$SKILL_DIR/vendor/sakuga-vfx"
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -75,9 +76,12 @@ FAIL=0
 FAILED=()
 why=""
 
+# MX_ONLY, when set, is an extended regular expression; only the checks whose names match it run, so a
+# change to one example can be checked without the whole suite.
 check() {
   local name="$1" fn="$2"
   why=""
+  if [ -n "${MX_ONLY:-}" ] && ! printf '%s\n' "$name" | grep -Eq "$MX_ONLY"; then return 0; fi
   if "$fn"; then
     echo "  PASS: $name"; PASS=$((PASS + 1))
   else
@@ -2528,6 +2532,142 @@ build_accepts_overlap_on_a_link_and_refuses_another_field() {
   build_refuses overlapbad "scenes[4].links[0]"
 }
 
+# The rank-fusion example teaches one search in one order: each chapter is named by its question, and the
+# first chapter goes through a running example, how it works, the name after its meaning, the source and
+# the part borrowed from it, and how a product uses it. The judge reads what each scene brings on screen:
+# its lines, the texts of the objects it shows for the first time, and the parts and tags it shows.
+rank_fusion_judge() {
+  need "$RANK_SCRIPT" || return 1
+  why="$(python3 - "$RANK_SCRIPT" "$1" <<'PY'
+import json, re, sys
+path, part = sys.argv[1], sys.argv[2]
+s = json.load(open(path, encoding="utf-8"))
+objects = s.get("objects", {})
+def fail(message):
+    sys.exit(print(message) or 1)
+def part_texts(p):
+    out = []
+    if p.get("hidden"):
+        return out
+    for k in ("text", "label", "placeholder"):
+        if isinstance(p.get(k), str):
+            out.append(p[k])
+    for item in p.get("items", []):
+        if not item.get("hidden"):
+            out.append(item.get("text", ""))
+    for q in p.get("parts", []):
+        out += part_texts(q)
+    return out
+def find(oid, pid):
+    def walk(parts):
+        for p in parts:
+            if p.get("id") == pid:
+                return [p.get("text", "")] + [i.get("text", "") for i in p.get("items", [])] + [t for q in p.get("parts", []) for t in part_texts(dict(q, hidden=False))]
+            for item in p.get("items", []):
+                if item.get("id") == pid:
+                    return [item.get("text", "")]
+            got = walk(p.get("parts", []))
+            if got:
+                return got
+        return []
+    return walk(objects.get(oid, {}).get("parts", []))
+def card(oid):
+    o = objects.get(oid, {})
+    return [o.get("title", ""), o.get("note", "")]
+seen, scenes = set(), []
+for sc in s["scenes"]:
+    texts = []
+    for col in sc.get("layout", [[o] for o in sc.get("objects", [])]):
+        for oid in col:
+            if oid not in seen:
+                seen.add(oid)
+                texts += [(t, oid) for t in card(oid) if t]
+                for p in objects.get(oid, {}).get("parts", []):
+                    texts += [(t, oid) for t in part_texts(p)]
+    for b in sc.get("beats", []):
+        if b.get("do") == "say":
+            texts.append((b.get("text", ""), None))
+        elif b.get("do") == "show" and "." in str(b.get("target", "")):
+            oid, pid = b["target"].split(".", 1)
+            texts += [(t, oid) for t in find(oid, pid)]
+        elif b.get("do") == "text" and b.get("text"):
+            texts.append((b["text"], str(b.get("target", "")).split(".")[0]))
+    scenes.append((sc.get("chapter"), texts))
+chapters = []
+for ch, _ in scenes:
+    if ch not in chapters:
+        chapters.append(ch)
+name = re.compile(r"reciprocal rank fusion|\bRRF\b|fusion", re.I)
+def first(pattern):
+    for i, (_, texts) in enumerate(scenes):
+        if any(re.search(pattern, t, re.I) for t, _ in texts):
+            return i
+    return None
+if part == "order":
+    if len(chapters) < 2 or not all(isinstance(c, str) and c.endswith("?") for c in chapters):
+        fail(f"the chapters are {chapters}, not two or more questions")
+    steps = [("running example", r"\bnote a\b"), ("how it works", r"\b60\b.*rank|rank.*\b60\b"),
+             ("name", r"reciprocal rank fusion"), ("source", r"Cormack"), ("use in a product", r"\bapp\b")]
+    at = []
+    for label, pattern in steps:
+        i = first(pattern)
+        if i is None or scenes[i][0] != chapters[0]:
+            fail(f"the first chapter has no scene for {label}")
+        at.append(i)
+    if at != sorted(at) or len(set(at)) != len(at):
+        fail(f"the first chapter takes its steps at scenes {at}, not in order")
+elif part == "name":
+    at = first(r"reciprocal rank fusion")
+    if at is None:
+        fail("no scene names the method")
+    early = [s.get(k, "") for k in ("title", "subtitle", "lead")] + [c for c in chapters if isinstance(c, str)]
+    early += [t for _, texts in scenes[:at] for t, _ in texts]
+    hits = [t for t in early if name.search(t)]
+    if hits:
+        fail(f"the method is named before its scene: {hits[:2]}")
+elif part == "numbers":
+    real = re.compile(r"\b(60|2009)\b")
+    for _, texts in scenes:
+        for t, oid in texts:
+            if re.search(r"\d", real.sub("", t)) and "example" not in t.lower() \
+                    and not (oid and any("example" in c.lower() for c in card(oid))):
+                fail(f"{t!r} holds a made-up number but nothing on screen says it is an example")
+    for f in s.get("figures", []):
+        if f.get("kind") == "table" and "example" not in f.get("question", "").lower():
+            if any(re.search(r"\d", real.sub("", str(c))) for row in f.get("rows", []) for c in row):
+                fail(f"the table {f.get('question')!r} holds made-up numbers but its question does not say example")
+elif part == "sentences":
+    for sc in s["scenes"]:
+        for b in sc.get("beats", []):
+            if b.get("do") == "say" and not re.fullmatch(r"[^.!?]+[.!?]", b.get("text", "").strip()):
+                fail(f"the line {b.get('text')!r} is not one sentence")
+PY
+)" || return 1
+  why=""
+}
+the_rank_fusion_example_builds_with_the_default_theme() {
+  need "$RANK_SCRIPT" "$PIXEL/theme.json" || return 1
+  build "$PIXEL" "$RANK_SCRIPT" "$WORK/rank-fusion-pixel.html" || return 1
+  grep -q "^motion-explainer: built" "$WORK/rank-fusion-pixel.html.out" || { why="build printed: $(head -2 "$WORK/rank-fusion-pixel.html.out" | tr '\n' ' ')"; return 1; }
+}
+the_rank_fusion_example_plays_without_an_overlap() {
+  need "$RANK_SCRIPT" "$PIXEL/theme.json" || return 1
+  build "$PIXEL" "$RANK_SCRIPT" "$WORK/rank-fusion-pixel.html" || return 1
+  play_run play-rank-fusion "$WORK/rank-fusion-pixel.html" || return 1
+  grep -q "^page errors: none" "$WORK/play-rank-fusion.play" || { why="the play check did not run the page: $(head -2 "$WORK/play-rank-fusion.play" | tr '\n' ' ')"; return 1; }
+  [ "$(cat "$WORK/play-rank-fusion.status")" = 0 ] || { why="$(grep -m2 '^scene ' "$WORK/play-rank-fusion.play" | tr '\n' ' ')"; return 1; }
+}
+the_rank_fusion_example_teaches_its_first_chapter_in_order() { rank_fusion_judge order; }
+the_rank_fusion_example_names_the_method_after_its_meaning() { rank_fusion_judge name; }
+the_rank_fusion_example_marks_every_made_up_number_as_an_example() { rank_fusion_judge numbers; }
+the_rank_fusion_example_keeps_every_line_to_one_sentence() { rank_fusion_judge sentences; }
+the_pages_name_the_rank_fusion_example() {
+  local f
+  for f in "$PLUGIN/README.md" "$PLUGIN/README.ja.md" "$SKILL_DIR/SKILL.md"; do
+    grep -q 'rank-fusion' "$f" || { why="${f#"$PLUGIN"/} does not name the rank-fusion example"; return 1; }
+  done
+}
+
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
 check "build refuses a broken script and names the field" build_refuses_a_broken_script_and_names_the_field
@@ -2611,6 +2751,13 @@ check "SKILL.md walks composition, script, build, capture, words check, and show
 check "SKILL.md casts the guide as the narrator and names the eight faces" skill_md_casts_the_guide_as_the_narrator_and_names_the_eight_faces
 check "SKILL.md keeps lines to one sentence and labels to names" skill_md_keeps_lines_to_one_sentence_and_labels_to_names
 check "no absolute path to another repository or a home folder" no_absolute_path_to_another_repository_or_a_home_folder
+check "the rank-fusion example builds with the default theme" the_rank_fusion_example_builds_with_the_default_theme
+check "the rank-fusion example plays without an overlap" the_rank_fusion_example_plays_without_an_overlap
+check "the rank-fusion example teaches its first chapter in order" the_rank_fusion_example_teaches_its_first_chapter_in_order
+check "the rank-fusion example names the method after its meaning" the_rank_fusion_example_names_the_method_after_its_meaning
+check "the rank-fusion example marks every made-up number as an example" the_rank_fusion_example_marks_every_made_up_number_as_an_example
+check "the rank-fusion example keeps every line to one sentence" the_rank_fusion_example_keeps_every_line_to_one_sentence
+check "the pages name the rank-fusion example" the_pages_name_the_rank_fusion_example
 
 echo "[test-motion-explainer] ran: $((PASS + FAIL))"
 echo "[test-motion-explainer] PASS: $PASS, FAIL: $FAIL"

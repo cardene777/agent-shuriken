@@ -65,6 +65,7 @@ Each reacts with its own effects when a character presses it, a rule passes, or 
 The chapters can also show as Sakuga tabs at the top of the frame.
 `build.py` refuses an unknown field, an unknown character, face, thing, or state, and a picture that would load from outside or run a script, naming the field each time.
 [The script format](skills/motion-explainer/references/script.md) and [the theme format](skills/motion-explainer/references/theme.md) list every field, and [`examples/`](examples/) holds a script in English with one cast member and one in Japanese with two, each with its own pictures.
+[`examples/rank-fusion/`](examples/rank-fusion/) is a third script in English, on how a search mixes two rankings into one list, whose chapters are questions and whose first chapter goes from one running example through how it works and the name after its meaning to the source and how a product uses it.
 
 ## The page
 

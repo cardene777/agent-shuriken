@@ -73,7 +73,7 @@ Choose a world that belongs to the subject, such as a sorting office for a queue
 Draw each thing the theme does not hold as SVG files in that direction, one file per state on one canvas size, such as `cache-empty.svg` and `cache-kept.svg`.
 
 Then write the script as JSON, as [the script format](references/script.md) describes; [the theme format](references/theme.md) describes a theme folder.
-[`examples/`](../../examples/) holds a script in English with one cast member and one in Japanese with two, each with its own pictures.
+[`examples/`](../../examples/) holds a script in English with one cast member and one in Japanese with two, each with its own pictures, and `rank-fusion`, a script in English whose chapters are questions and whose first chapter goes from one running example through how it works and the name after its meaning to the source and how a product uses it.
 
 - Keep every line to one short sentence in a speech bubble, and every label to the name of a thing, such as `Cache` or `Parcel`, never a sentence.
 - Give each `say` the face that fits the change: in `themes/pixel`, `explain` for a plain step, `surprised` for a problem or a miss, `cheer` for a result, `wait` while listening, `think` for a question, `trouble` for a failure, `agree` for a check that passes, and `present` for showing a thing on screen.
