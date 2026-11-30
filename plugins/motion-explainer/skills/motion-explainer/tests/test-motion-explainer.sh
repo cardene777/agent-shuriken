@@ -2468,6 +2468,23 @@ if not beside:
 '
 }
 
+# A scene of two things joined by an arrow with a long label, where the first thing shakes: the shake moves
+# it 8 pixels and tilts it, so the gap must hold the reach of the shake on each side of the label.
+play_counts_no_label_on_a_thing_that_shakes_beside_it() {
+  need "$PLAY" || return 1
+  script_variant shaking '
+s["scenes"].append({"chapter": "Shake", "cast": ["a", {"id": "b", "side": "right"}], "objects": ["box", "note"],
+    "links": [{"id": "l-s", "from": "box", "to": "note", "label": "a rather long label"}],
+    "beats": [{"do": "say", "who": "a", "text": "Look."}, {"do": "shake", "target": "box"}, {"do": "shake", "target": "note"},
+              {"do": "say", "who": "b", "text": "It shook."}]})
+' || return 1
+  build "$OUT_THEME" "$WORK/shaking/script.json" "$WORK/shaking/page.html" || return 1
+  python3 "$PLAY" "$WORK/shaking/page.html" > "$WORK/shaking/play.out" 2>&1
+  grep -q '^findings: ' "$WORK/shaking/play.out" || { why="play.py did not finish: $(tail -2 "$WORK/shaking/play.out" | tr '\n' ' ')"; return 1; }
+  local hit; hit=$(grep -E '^scene [0-9]+  label a rather long label x obj ' "$WORK/shaking/play.out" | head -1)
+  [ -z "$hit" ] || { why="play.py counts $hit"; return 1; }
+}
+
 the_script_reference_says_a_label_stands_clear_of_the_head() {
   grep -qE '^\| `label` \|.*head' "$SKILL_DIR/references/script.md" || { why="the label row of references/script.md does not name the head"; return 1; }
 }
@@ -2578,6 +2595,7 @@ check "every arrow label stands clear of the outline of every arrow" every_arrow
 check "an arrow label stands clear of the head of every arrow" an_arrow_label_stands_clear_of_the_head_of_every_arrow
 check "play counts no label on an arrow in a scene of long labels" play_counts_no_label_on_an_arrow_in_a_scene_of_long_labels
 check "a label beside a long arrow stays close to its line" a_label_beside_a_long_arrow_stays_close_to_its_line
+check "play counts no label on a thing that shakes beside it" play_counts_no_label_on_a_thing_that_shakes_beside_it
 check "the script reference says a label stands clear of the head" the_script_reference_says_a_label_stands_clear_of_the_head
 check "play counts labels on arrows and arrows across things but not a marked arrow" play_counts_labels_on_arrows_and_arrows_across_things_but_not_a_marked_arrow
 check "build accepts overlap on a link and refuses another field" build_accepts_overlap_on_a_link_and_refuses_another_field
