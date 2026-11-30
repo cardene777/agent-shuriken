@@ -346,11 +346,14 @@ function act(id, a, f) {
    what goes where. The arrow runs between the edges of the two boxes at their final places in the layout. */
 const LK = {};
 for (const s of SC.scenes) for (const l of s.links || []) {
-  // The dots ride on a copy of the line and flow toward the head; the head is drawn last, over both.
+  // The dots ride on the line and on into the head up to its tip, so they are drawn last, over the head.
   const g = svgEl('g', 'link'), path = svgEl('path', 'line'), flow = svgEl('path', 'flow'), head = svgEl('path', 'head');
-  g.append(path, flow, head); linkSvg.append(g);
+  g.append(path, head, flow); linkSvg.append(g);
+  // The ends and the mark of a meant overlap let play.py tell which things an arrow joins.
+  Object.assign(g.dataset, { link: l.id, from: l.from, to: l.to });
+  if (l.overlap) g.dataset.overlap = '';
   const label = l.label ? el('span', 'llabel', rich(l.label)) : null;
-  if (label) linkLabels.append(label);
+  if (label) { label.dataset.link = l.id; if (l.overlap) label.dataset.overlap = ''; linkLabels.append(label); }
   for (const e of [g, label]) if (e) { e.dataset.tone = l.tone || 'sub'; off(e, true); }
   if (l.dash) g.classList.add('dash');
   LK[l.id] = { ...l, g, path, flow, head, label, on: false };
@@ -387,7 +390,8 @@ function drawLinks() {
     // wider than the line, so the round end of the line never pokes out of the tip.
     const L = 21, Wd = 13, NOTCH = 0.72, hx = p1[0] + tx * 2, hy = p1[1] + ty * 2, ex = hx - tx * 12, ey = hy - ty * 12;
     const d = `M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
-    l.path.setAttribute('d', d); l.flow.setAttribute('d', d);
+    // The dots go on along the axis of the head to 5 pixels short of the tip, so a dot never pokes past it.
+    l.path.setAttribute('d', d); l.flow.setAttribute('d', `${d} L${(hx - tx * 5).toFixed(1)} ${(hy - ty * 5).toFixed(1)}`);
     l.head.setAttribute('d', `M${hx.toFixed(1)} ${hy.toFixed(1)} L${(hx - tx * L - ty * Wd).toFixed(1)} ${(hy - ty * L + tx * Wd).toFixed(1)} L${(hx - tx * L * NOTCH).toFixed(1)} ${(hy - ty * L * NOTCH).toFixed(1)} L${(hx - tx * L + ty * Wd).toFixed(1)} ${(hy - ty * L - tx * Wd).toFixed(1)} Z`);
     // The label stands beside the middle of the arrow, not on it, so the line stays whole: above a level
     // arrow, right of an upright one, and on the outside of a bowed one.
@@ -395,7 +399,8 @@ function drawLinks() {
       const mx0 = (p0[0] + 2 * c[0] + p1[0]) / 4, my0 = (p0[1] + 2 * c[1] + p1[1]) / 4;
       let nx = -(p1[1] - p0[1]), ny = p1[0] - p0[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
       if (bow ? (nx * -dy + ny * dx) < 0 : (Math.abs(ny) > 0.35 ? ny > 0 : nx < 0)) { nx = -nx; ny = -ny; }
-      const apart = 11 + Math.abs(nx) * l.label.offsetWidth / 2 + Math.abs(ny) * l.label.offsetHeight / 2;
+      // 18 pixels from the middle of the line leaves about 10 pixels between the label and the outline.
+      const apart = 18 + Math.abs(nx) * l.label.offsetWidth / 2 + Math.abs(ny) * l.label.offsetHeight / 2;
       l.label.style.left = (mx0 + nx * apart) + 'px'; l.label.style.top = (my0 + ny * apart) + 'px';
     }
   }
@@ -408,7 +413,7 @@ function linkOn(l, on, f) {
 /* Layout: actors take columns at the left and right edges, objects share the space between them. */
 let comp = { cast: [], columns: [] }, speaker = null;
 // With chapters on the bar alone, the top row of the frame is empty and the things may rise into it.
-const PAD = 12, ACOL = 176, GAP = 18, TOP = SC.chapters === 'bar' ? 36 : 84, BOTTOM = H - 26;
+const PAD = 12, ACOL = 150, GAP = 18, TOP = SC.chapters === 'bar' ? 36 : 84, BOTTOM = H - 26;
 function placeAt(e, left, top, scale, after) {
   const was = e.hasAttribute('data-off');
   if (was) e.classList.add('snap');
@@ -495,10 +500,10 @@ function placeBubble() {
   const A = speaker && ACT[speaker];
   if (!A || A.w.hasAttribute('data-off')) { off(bubble, true); return; }
   const left = parseFloat(A.w.style.left), cx = left + A.width / 2;
-  const bx = Math.max(8, Math.min(W - 180, cx - 86));
+  const bx = Math.max(8, Math.min(W - 158, cx - 75));
   bubble.style.left = bx + 'px';
   bubble.style.bottom = (H - TH.floorY + A.height * (A.ch.head ?? 1) + 12) + 'px';
-  bubble.style.setProperty('--tail', Math.max(22, Math.min(150, cx - bx)) + 'px');
+  bubble.style.setProperty('--tail', Math.max(22, Math.min(128, cx - bx)) + 'px');
   off(bubble, false);
 }
 /* The line under the video, for a screen too narrow to read the bubble. */

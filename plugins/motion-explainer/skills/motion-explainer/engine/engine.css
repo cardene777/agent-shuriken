@@ -190,8 +190,8 @@
 .mx .emote[data-tone="yellow"] { background: var(--yellow); color: var(--ink); }
 .mx .emote[data-tone="primary"] { background: var(--primary); }
 
-.mx .bubble { position: absolute; width: 172px; min-height: 50px; padding: 9px 12px; display: flex; align-items: center; background: #fff; border-radius: 18px; box-shadow: 0 4px 0 rgba(28, 26, 24, .1); z-index: 5; transition: left .45s var(--ease), bottom .45s var(--ease), opacity .2s; }
-.mx .bubble::after { content: ""; position: absolute; left: calc(var(--tail, 86px) - 10px); bottom: -10px; border: 10px solid transparent; border-bottom: 0; border-top-color: #fff; }
+.mx .bubble { position: absolute; width: 150px; min-height: 50px; padding: 9px 12px; display: flex; align-items: center; background: #fff; border-radius: 18px; box-shadow: 0 4px 0 rgba(28, 26, 24, .1); z-index: 5; transition: left .45s var(--ease), bottom .45s var(--ease), opacity .2s; }
+.mx .bubble::after { content: ""; position: absolute; left: calc(var(--tail, 75px) - 10px); bottom: -10px; border: 10px solid transparent; border-bottom: 0; border-top-color: #fff; }
 .mx .bubble[data-off] { opacity: 0; }
 .mx .bubble p { margin: 0; font-size: 14.5px; font-weight: 800; line-height: 1.5; }
 .mx .bubble p.pop { animation: mxbpop .35s var(--pop); }

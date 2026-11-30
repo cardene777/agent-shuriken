@@ -66,7 +66,7 @@ Every face of one character is cut by the box that holds all of them, so the fac
 A page holds only the characters its script casts, each with the faces the script names and its default face, so a theme can hold many characters without making every page heavy.
 Draw every face turned to the right: the engine mirrors a character standing on the right so that it faces the middle, and keeps its name tag and bubble as they read.
 Leave the rim out of the pictures: the engine draws a 3-pixel rim around each character, white on a light `bg` and a gray a little lighter than a dark `bg`.
-Draw the faces of every character to one height, so the cast stands with their tops at one line; `themes/pixel` draws each face 648 pixels tall with `characterScale` 0.27, so every character shows about 175 pixels tall and leaves room for the things.
+Draw the faces of every character to one height, so the cast stands with their tops at one line; `themes/pixel` draws each face 648 pixels tall with `characterScale` 0.216, so every character shows about 140 pixels tall and leaves room for the things.
 
 | Field | Needed | What it holds |
 |---|---|---|

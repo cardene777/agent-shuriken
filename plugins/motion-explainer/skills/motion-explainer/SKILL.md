@@ -112,7 +112,7 @@ S=<folder>/scripts; python3 "$S/play.py" <page.html> <frames-folder>
 Both print each error the page threw as `page error: <message>` and exit 1 when there is one.
 Both jump to each moment, and a jump resets what plays out over time.
 So also run `play.py`, which plays every frame in order on the clock of `record.py`, as the MP4 does.
-It prints, with the scene and the seconds, each overlap among the arrow labels, the things, the cast, the bubble, and the tabs.
+It prints, with the scene and the seconds, each overlap among the arrow labels, the things, the cast, the bubble, and the tabs, each label within 7 pixels of an arrow, and each arrow that runs across a thing, a cast member, the bubble, or the tabs it does not join.
 It also prints each box outside the frame and each label still showing after its arrow went off.
 It saves a frame every half second into `<frames-folder>`, and exits 1 when it finds anything.
 Look at every frame for a thing, a label, or a bubble that covers another, a thing too small to read, an effect that hides what changed, a line that says something the frame does not show, and a frame where nothing changes.
