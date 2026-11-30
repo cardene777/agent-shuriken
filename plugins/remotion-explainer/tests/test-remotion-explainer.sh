@@ -1253,9 +1253,16 @@ sectioned_passes() {
 sectioned_order() { sectioned_judge order; }
 sectioned_numbers() { sectioned_judge numbers; }
 sectioned_source() { sectioned_judge source; }
+# The READMEs point at the sample from the step that writes the beat dossier. The pointer stays out of
+# skills/remotion/SKILL.md, which musubi hashes with every item remotion provides.
 sectioned_pointer() {
-  grep -q 'examples/beat-dossier-sections.json' "$SKILLS/remotion/SKILL.md" \
-    || { why="skills/remotion/SKILL.md does not point at examples/beat-dossier-sections.json"; return 1; }
+  local f
+  for f in README.md README.ja.md; do
+    grep -q 'skills/remotion/examples/beat-dossier-sections.json' "$PLUGIN/$f" \
+      || { why="$f does not point at skills/remotion/examples/beat-dossier-sections.json"; return 1; }
+  done
+  ! grep -q 'beat-dossier-sections' "$SKILLS/remotion/SKILL.md" \
+    || { why="skills/remotion/SKILL.md names the sample, which changes the fingerprints of its followers"; return 1; }
 }
 
 check "the READMEs state the Remotion license terms" readme_license
@@ -1285,7 +1292,7 @@ check "the sectioned beat dossier sample passes its check" sectioned_passes
 check "the sectioned sample teaches its first section in order" sectioned_order
 check "the sectioned sample marks every made-up number as an example" sectioned_numbers
 check "the sectioned sample names its source and the part it borrows" sectioned_source
-check "the remotion skill points at the sectioned sample" sectioned_pointer
+check "the READMEs point at the sectioned sample" sectioned_pointer
 
 printf 'checks: %d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
