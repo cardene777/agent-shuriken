@@ -259,9 +259,79 @@ skill_rules() {
 }
 check "the SKILL.md keeps its rules" skill_rules
 
+# Checks that gas-saving changes are measured before and after.
+gas_measured() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'measure gas before and after the change' \
+    '`forge snapshot --diff`' \
+    '`forge test --gas-report`' \
+    '`npx hardhat test --gas-stats`' \
+    'report both numbers' \
+    'undo the change when it saves no gas'; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md has a gas-saving change measured before and after" gas_measured
+
+# Checks that rewritten forms are fuzzed against their plain forms.
+gas_fuzzed() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'fuzz test that compares the new form with the plain form it replaces' \
+    "the Hardhat project's Solidity tests"; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md has a rewritten form fuzzed against the plain form" gas_fuzzed
+
+# Checks that compiled output is read with forge inspect.
+compiled_output_read() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    '`forge inspect <contract> <field>`' \
+    '`irOptimized`' \
+    '`assemblyOptimized`' \
+    '`deployedBytecode`' \
+    'say what you saw'; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md has the compiled output read with forge inspect" compiled_output_read
+
+# Checks that inline assembly stays measured, commented, and fuzzed.
+assembly_kept_narrow() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'Keep inline assembly only' \
+    'a comment for each assumption' \
+    'a gas threshold the project states'; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md keeps inline assembly to measured, commented, and fuzzed code" assembly_kept_narrow
+
+# Checks that safe casts come from the project's library.
+safe_casts_from_library() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'safe casts' \
+    '`SafeCast`' \
+    '`SafeCastLib`'; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md takes safe casts from the project's library" safe_casts_from_library
+
 # The body is counted in words and the description in characters, as the size the agent reads.
 # 54 words above 600 hold the section that declares the content commands for musubi (agent-shuriken#553).
-SKILL_WORDS_MAX=654
+# 162 words above 654 hold the rules for proving a gas-saving change (agent-shuriken#602).
+SKILL_WORDS_MAX=816
 SKILL_DESCRIPTION_MAX=300
 skill_size() {
   [ -f "$SKILL" ] || return 1

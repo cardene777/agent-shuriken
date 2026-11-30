@@ -6,6 +6,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 ## [Unreleased]
 
 - `solidity-code` declares its script as the content `commands` in a new `musubi.json`, and `contract-tests`, `contract-deploy`, and `release-check` follow `solidity-code/commands`, so `musubi check` refuses them when the script changed after their last check, and they stop and say how to install solidity-code when it is missing
+- `solidity-code` measures gas before and after a gas-saving change and keeps it only when it saves gas, fuzzes a rewritten check against the plain form, reads the compiled output with `forge inspect` when unsure, keeps inline assembly to measured, commented, and fuzzed code, and takes safe casts from the project's library
 
 ### Added
 
