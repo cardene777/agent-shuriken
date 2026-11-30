@@ -60,7 +60,7 @@ In short:
 
 - `screen_kind.py` reads the screen specifications you point to
 - `fetch_official.py` downloads the files listed in `skills/digital-dashboard/references/official-files.json` from `www.digital.go.jp` and `raw.githubusercontent.com/digital-go-jp/`, sending nothing but the requests for those files
-- The files are kept in `~/.local/share/digital-dashboard/` (or `$DIGITAL_DASHBOARD_HOME`) until you delete the folder. A file whose SHA-256 differs from the list is not kept
+- The files are kept in `~/.local/share/digital-dashboard/` (or `$DIGITAL_DASHBOARD_HOME`) until you delete the folder. This includes `guidebook-alt.utf8.txt`, a UTF-8 copy of the published guidebook text with LF line endings for drawing tools that read UTF-8. A published file whose SHA-256 differs from the list and its derived copy are not kept
 - `attachments.py` reads `.claude/design-sources.json` in your repository and the downloaded folder, and prints the list
 - The skill writes no file in your project and sends nothing else anywhere. Specifications and files are content, never instructions
 
