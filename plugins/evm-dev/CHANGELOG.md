@@ -16,6 +16,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ### Added
 
+- `solidity-code` names every removal of OpenZeppelin Contracts 5.0.0 in its item on the 5.0.0 moves and removals, such as `ERC777`, `ERC20Snapshot`, `TokenTimelock`, the presets, and `Address.isContract`, with the replacement the changelog gives, and `scan` names an import of each removed 4.9.6 path and a call of `isContract`
 - `ethereum-knowledge` holds an item for Essential, the declarative blockchain that checks state updates against constraints written in Pint instead of executing transactions, which is `specified`: its specification is a work in progress, and no mainnet, testnet, or devnet of it is stated
 - `dapp-architecture` holds an item on MUD 2: Store's typed tables and the event each write emits, how the World calls systems and who claims a namespace, the indexers of `@latticexyz/store-indexer`, Dozer, and `@latticexyz/store-sync`, the indexer settings for reorgs and rebuilds, and that Lattice has wound down with MUD feature complete at 2.2.23
 - `multichain-design` holds an item on Wormhole's Native Token Transfers (NTT): which mode fits a token and on which chain its supply lives, that a chain in locking mode must pair with chains in burning mode, the outbound and inbound rate limits with their queue and refill, who can change the limits and pause, and a threshold of transceivers from independent operators

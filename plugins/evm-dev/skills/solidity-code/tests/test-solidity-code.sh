@@ -162,6 +162,67 @@ scan_before_since() {
 }
 check "scan skips an item for versions before its since" scan_before_since
 
+oz5_scan_project() {
+  local p="$T/oz5-scan"
+  foundry_project "$p" "5.7.0"
+  write "$p/src/A.sol" 'import {ERC777} from "@openzeppelin/contracts/token/ERC777/ERC777.sol";'
+  write "$p/src/B.sol" 'import {Address} from "@openzeppelin/contracts/utils/Address.sol";
+contract B {
+    function f(address account) external view returns (bool) { return Address.isContract(account); }
+}'
+  write "$p/src/C.sol" 'import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import {IERC777} from "@openzeppelin/contracts/interfaces/IERC777.sol";'
+}
+oz5_scan_project
+
+oz5_erc777_import() {
+  local p="$T/oz5-scan"
+  run scan "$p" > "$T/oz5-erc777.out" 2>&1
+  grep -qx 'src/A.sol:1 openzeppelin-5.0-moved-and-removed' "$T/oz5-erc777.out"
+}
+check "scan names an ERC777 import in a project on OpenZeppelin 5" oz5_erc777_import
+
+oz5_is_contract() {
+  local p="$T/oz5-scan"
+  run scan "$p" > "$T/oz5-is-contract.out" 2>&1
+  grep -qx 'src/B.sol:3 openzeppelin-5.0-moved-and-removed' "$T/oz5-is-contract.out" \
+    && ! grep -q '^src/B\.sol:1 ' "$T/oz5-is-contract.out"
+}
+check "scan names Address.isContract in a project on OpenZeppelin 5" oz5_is_contract
+
+oz5_kept_imports() {
+  local p="$T/oz5-scan"
+  run scan "$p" > "$T/oz5-kept.out" 2>&1
+  ! grep -q '^src/C\.sol:' "$T/oz5-kept.out"
+}
+check "scan leaves ERC20 and the kept ERC777 interface alone on OpenZeppelin 5" oz5_kept_imports
+
+oz5_removed_paths() {
+  local p="$T/oz5-paths" n
+  foundry_project "$p" "5.7.0"
+  write "$p/src/D.sol" 'import "@openzeppelin/contracts/utils/Timers.sol";
+import "@openzeppelin/contracts/utils/Checkpoints.sol";
+import "@openzeppelin/contracts/security/PullPayment.sol";
+import "@openzeppelin/contracts/utils/introspection/ERC165Storage.sol";
+import "@openzeppelin/contracts/utils/introspection/ERC1820Implementer.sol";
+import "@openzeppelin/contracts/utils/escrow/Escrow.sol";
+import "@openzeppelin/contracts/token/ERC20/presets/ERC20PresetMinterPauser.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Snapshot.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/ERC20VotesComp.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/TokenTimelock.sol";
+import "@openzeppelin/contracts/finance/PaymentSplitter.sol";
+import "@openzeppelin/contracts/governance/extensions/GovernorProposalThreshold.sol";
+import "@openzeppelin/contracts/governance/extensions/GovernorVotesComp.sol";
+import "@openzeppelin/contracts/crosschain/CrossChainEnabled.sol";
+import "@openzeppelin/contracts/access/AccessControlCrossChain.sol";
+import "@openzeppelin/contracts/vendor/arbitrum/IArbSys.sol";'
+  run scan "$p" > "$T/oz5-paths.out" 2>&1
+  for n in {1..16}; do
+    grep -qx "src/D.sol:$n openzeppelin-5.0-moved-and-removed" "$T/oz5-paths.out" || return 1
+  done
+}
+check "the OpenZeppelin 5.0 item matches every removed path" oz5_removed_paths
+
 scan_unknown() {
   local p="$T/scan-unknown" code
   foundry_project "$p" ""
