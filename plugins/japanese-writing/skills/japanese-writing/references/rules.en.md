@@ -124,10 +124,10 @@ Run the tools in the form that `SKILL.md` writes.
 Read the upstream text's `uv run scripts/<名前>.py` (`<名前>` is "name") as that form too.
 
 The local `scripts/suspects.py` points out, line by line, the forms that the upstream `lint.py` does not count.
-It points out nine kinds: metaphorical verbs, metaphorical adverbs, sentences that stop at a サ変 noun (a noun that becomes a verb with する), requests in the passive voice, short assertions, colons at the end of a sentence, full stops after a URL, purpose fragments, and long supplements in parentheses.
+It points out ten kinds: metaphorical verbs, metaphorical adverbs, metaphorical nouns, sentences that stop at a サ変 noun (a noun that becomes a verb with する), requests in the passive voice, short assertions, colons at the end of a sentence, full stops after a URL, purpose fragments, and long supplements in parentheses.
 The last three kinds are the part of the forms in `references/sentence-forms.md` that a machine can count, and people trace the remaining forms.
 It gives no pass or fail and no score; its exit code is 0 whatever the count, and it returns 1 only for an input error.
-It does not look inside code blocks or backticks.
+Metaphorical verbs, nouns, and adverbs are also checked in headings, list items, table cells, and code blocks such as figure notation; the other kinds read running prose only, and backticks are never read.
 
 `semantic.py`, which the upstream text uses as an option, is not included in this plugin.
 It fetches a model of about 1GB and runs code from where the model is hosted, so skip the steps in the upstream text that run it.
@@ -198,7 +198,7 @@ The called side **looks only at the words of the text and does not touch the sha
 A tool of another skill may read the shape of the record to decide whether to move on, and changing the shape makes that tool fail.
 
 The default when called is quick mode.
-The targets are the words of the body text and the headings; text inside mermaid diagrams is not looked at.
+The targets are the words of the body text and the headings; text inside figures is also checked for metaphor words.
 
 ## 9. Pitfalls and checks before output
 

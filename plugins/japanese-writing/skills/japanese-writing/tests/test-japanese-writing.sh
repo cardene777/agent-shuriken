@@ -500,7 +500,7 @@ import json, sys
 declaration = json.load(open(sys.argv[1], encoding="utf-8"))
 want = {
     "connecting": {"version": "1.0.0", "file": "references/connecting.md"},
-    "rules": {"version": "1.0.1", "file": "references/rules.md"},
+    "rules": {"version": "1.0.2", "file": "references/rules.md"},
 }
 sys.exit(0 if declaration.get("musubi") == "2026-11-19" and declaration.get("provides") == want and "follows" not in declaration else 1)
 PY

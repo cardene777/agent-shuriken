@@ -3,7 +3,7 @@
   "follows": {
     "japanese-writing/connecting": {
       "version": "^1.0.0",
-      "integrity": "sha256-Qqf7HfUTUrXLYRrOqTBg/xGAbCiMG9tZv+CrrPd37JA=",
+      "integrity": "sha256-6XSfBEJS62CYxUBsgmq5b4NhUpRXvSpt9k4kTixMYlA=",
       "optional": true
     }
   }
