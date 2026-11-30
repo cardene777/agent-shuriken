@@ -5,6 +5,9 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-01
+
+- The row under the video holds the play button, a time bar with a mark at the start of each step, the elapsed and total time, and a speed menu from 0.5 to 2 times, in place of the bar of steps inside the video. A click or a drag on the time bar moves the video to that point, the chosen speed moves the clock, the timers, and every running animation alike, and after a click on the player, Space plays and pauses and the left and right arrows move 5 seconds. The recorded MP4 still shows only the video
 - `examples/rank-fusion` is a third example script in English, on how a search mixes two rankings into one list. Its chapters are questions, its first chapter goes from one running example through how it works and the name after its meaning to the source and how a product uses it, and every number made up for the example sits in a card that says so
 - `themes/pixel` now casts seven characters drawn with an image model, `guide`, `glasses`, `engineer`, `fox`, `owl`, `robot`, and `adventurer`, each with the eight faces wait, explain, surprised, cheer, think, trouble, agree, and present. The `android` and `drone` of the earlier theme are gone, so a script that casts them names another character. Every character shows about 140 pixels tall, with `characterScale` 0.216, in a cast column and a bubble 150 pixels wide, so the busts and the full-body `adventurer` stand with their tops at one line and leave room for the things
 - A character standing on the right is mirrored to face the middle, while its name tag and bubble read as they are
@@ -18,10 +21,10 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - `play.py <page.html> [<frames-folder>]` plays a page on the clock of `record.py`, as the MP4 does. It prints, with the scene and the seconds, each overlap among the arrow labels, the things, the cast, the bubble, and the tabs. It also prints each box outside the frame and each label left on screen after its arrow
 - The pictures of the `flow` and `compare` figures fit whole inside their boxes and keep their shape. Before, a picture kept its own height and the box cut it, so a reader saw only the top of a truck or a house
 - A page in Japanese breaks all its text between phrases with `word-break: auto-phrase`, so the bubble, the lead, the cards, and the figures keep each word on one line. A phrase longer than its box still wraps, and a page in English keeps its breaks between words
-- The badge of a paused video sits small at the right end of the row of the bar of steps. Before, it sat larger at the bottom right of the frame and covered the picture of a cast member standing at the right edge
+- The badge of a paused video sits small at the bottom right of the frame. Before, it sat larger at the bottom right of the frame and covered the picture of a cast member standing at the right edge
 - The picture and the plain button of a card sit in its middle, as the Sakuga button already did, while the title, the text, and the checks keep their left edge. Before, a picture narrower than its card sat at the left and left an empty strip on its right
 - An arrow is a thick line and a notched head with an ink outline and a shadow, as the Sakuga controls have, and white dots flow along it toward the head. Its line ends inside the head, where before the round end of a thin line poked out past the tip, and an arrow with `dash` draws the same shape in a lighter color
-- A script takes `chapters: "bar"`, which shows nothing at the top of the frame and leaves the chapters to the bar of steps. `build.py` refuses another value of `chapters`, and with `tabs` the chosen tab keeps its words in line with the other tabs
+- A script takes `chapters: "bar"`, which shows nothing at the top of the frame and leaves the chapters to the marks of the time bar. `build.py` refuses another value of `chapters`, and with `tabs` the chosen tab keeps its words in line with the other tabs
 - A row of Sakuga checks that a beat marks holds the box of its checkbox and the shadow of the box inside its color
 - A card picture without `height` is as tall as the shape of its picture at its width, and every card picture shows whole inside its box. Before, the box was 80 pixels tall, and a picture taller than wide spilled out of it over the part below
 - The gaps between the columns of a scene, and between the cast and the things, widen to hold the widest arrow label of the scene. Before, a gap was 80 pixels at the scale of the scene, and a wider label covered the things beside it. In a scene that shakes a thing, a gap also holds 16 pixels on each side of the label, the reach of the shake, so the shaking thing does not touch the label
@@ -49,6 +52,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - Figures under the player answer one question each, drawn from the same art: the stage at the end of a scene with numbered labels, the order of states joined by arrows, two cases side by side, and a table
 - The page works at a phone width without sideways scroll, reads in light and dark, and names its colors and fonts after the keys of the shared theme file
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v1.0.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.0.0...HEAD
+[2.0.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.0
 [1.0.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v1.0.0
 [0.1.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v0.1.0
