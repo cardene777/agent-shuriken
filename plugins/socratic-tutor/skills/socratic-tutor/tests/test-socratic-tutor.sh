@@ -30,7 +30,8 @@ entries = [line for line in lines if line and not line.startswith("#")]
 names = [entry.split("  ", 1)[1] for entry in entries if "  " in entry]
 sys.exit(0 if names == ["UPSTREAM-SKILL.md", "LICENSE"] and len(entries) == 2 else 1)
 PY
-  out="$(grep -v '^#' "$manifest" 2>/dev/null | shasum -a 256 -c 2>&1)" || {
+  # The manifest names the files relative to the skill folder, so check them from there.
+  out="$(cd "$SKILL_DIR" && grep -v '^#' upstream-manifest.txt 2>/dev/null | shasum -a 256 -c 2>&1)" || {
     printf '      %s\n' "$out"
     return 1
   }

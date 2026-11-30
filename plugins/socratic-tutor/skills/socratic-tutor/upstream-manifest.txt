@@ -1,0 +1,5 @@
+# Fingerprints of the files copied unmodified from janestreet/agent_skills.
+# Source: janestreet/agent_skills 469868f4489cbdbe178c775a0af05bb6bef63689
+# Made by the commands in docs/how-it-works.md, "Updating the upstream copy". Do not edit by hand.
+9190b68440ad99be4d865c63b87939f23a362efac0776c5a67c93d1498bb5e37  UPSTREAM-SKILL.md
+92cd3e89e1331afd684eef3d4e98c3e53259f572cc57667b63da223f61ecbc84  LICENSE
