@@ -8,7 +8,7 @@
     },
     "solidity-code/commands": {
       "version": "^1.0.0",
-      "integrity": "sha256-ShMcaWs8lMj/FSHHa5JLWhKGpe3FVdMok8C8qRm7zM0="
+      "integrity": "sha256-nxlhGzTUzzCFltX7c/8v2rm9rT3qjAEHEjNh+5Bux1M="
     }
   }
 }

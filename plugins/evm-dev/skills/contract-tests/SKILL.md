@@ -38,6 +38,8 @@ Otherwise write unit, fuzz, and invariant tests with forge in a Foundry project,
 - For each success path, check the state and the return values after the call, not only that it did not revert
 - For each custom error and each `access` point, expect that exact error, with a call from another account for `access`
 - Check each event with its arguments
+- Check one behavior per test, so a failing test names what broke
+- When a fixed value and a fuzz input test the same condition, write the fuzz test
 - For each `fuzz` point, write a fuzz test that keeps inputs in range with `bound` instead of discarding them
 - For each `invariant` point, state what always holds (the balances add up to the total, the contract holds what it owes) and call the contract through a handler
 

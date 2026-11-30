@@ -328,10 +328,80 @@ safe_casts_from_library() {
 }
 check "the SKILL.md takes safe casts from the project's library" safe_casts_from_library
 
+# Checks that time values use a type that stays valid beyond February 2106.
+times_uint40() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    '`uint40` or wider' \
+    'February 2106'; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md stores times in uint40 or wider" times_uint40
+
+# Checks that same-typed arguments are passed by name in declaration order.
+named_arguments() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'named arguments' \
+    'two or more arguments of the same type' \
+    'swapped arguments' \
+    'declaration order' \
+    '0.8.37'; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md passes named arguments for arguments of the same type" named_arguments
+
+# Checks that values with different meanings use user-defined value types.
+value_types() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'user-defined value types' \
+    '0.8.8' \
+    '0.8.9' \
+    '`using ... for ... global`' \
+    '0.8.13'; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md wraps values of different meaning in user-defined value types" value_types
+
+# Checks that struct invariants are changed only by their preserving functions.
+struct_invariants() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'a struct has no private fields' \
+    'only through the functions that keep it'; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md changes a struct with an invariant only through its functions" struct_invariants
+
+# Checks that the skill does not make rules of taste mandatory.
+no_taste_rules() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'no interfaces' \
+    'NatSpec on every' \
+    'past tense' \
+    'composition over inheritance' \
+    'composition to inheritance'; do
+    ! grep -qiF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md makes no rule of taste the default" no_taste_rules
+
 # The body is counted in words and the description in characters, as the size the agent reads.
 # 54 words above 600 hold the section that declares the content commands for musubi (agent-shuriken#553).
 # 162 words above 654 hold the rules for proving a gas-saving change (agent-shuriken#602).
-SKILL_WORDS_MAX=816
+# 179 words above 816 hold the rules that prevent defects (agent-shuriken#605).
+SKILL_WORDS_MAX=995
 SKILL_DESCRIPTION_MAX=300
 skill_size() {
   [ -f "$SKILL" ] || return 1
