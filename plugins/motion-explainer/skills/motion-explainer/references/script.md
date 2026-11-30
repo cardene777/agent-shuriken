@@ -214,7 +214,7 @@ The arrow is a thick line and a notched head with an ink outline, and white dots
 | `id` | yes | The id of the arrow, once in the script; `show` and `hide` name it |
 | `from` | yes | The object or the cast member the arrow starts at |
 | `to` | yes | The object or the cast member it points at |
-| `label` | no | A short name that stands beside the middle of the line, about 10 pixels clear of its outline, so the line stays whole |
+| `label` | no | A short name that stands beside the middle of the line, about 10 pixels clear of the outline of the line and of its head, so the arrow stays whole even when the label is as wide as a short arrow |
 | `tone` | no | The color of the arrow and its label, a color name of the theme, `sub` when left out |
 | `dash` | no | `true` draws the arrow in a lighter color, for a side path such as a rule that is read |
 | `hidden` | no | `true` keeps the arrow off until `show` names it |
