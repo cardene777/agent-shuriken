@@ -36,7 +36,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --script <skill folder>/scripts/<script>.py <fi
 
 Replace `<file>` with the arguments the upstream body gives, such as `--json <file>` for `lint.py` or `<original> <revised>` for `newfacts.py`. Where the upstream body says `uv run scripts/<script>.py`, use this form. The variable keeps Python from writing `__pycache__` into the skill folder.
 
-- `scripts/lint.py`, `outline.py`, `paragraphs.py`, `terms.py`, `calques.py`, and `newfacts.py` come from upstream. `scripts/suspects.py` is this plugin's own and points at the forms `lint.py` does not count, such as metaphor verbs and nouns that liken data to a thing, and looks for metaphor verbs, nouns, and adverbs outside running prose too. `scripts/word_pairs.py` is also this plugin's own and rebuilds the counts of word pairs from human-written Japanese documents.
+- `scripts/lint.py`, `outline.py`, `paragraphs.py`, `terms.py`, `calques.py`, and `newfacts.py` come from upstream. `scripts/suspects.py` is this plugin's own and points at the forms `lint.py` does not count, such as metaphor verbs and nouns that liken data to a thing, and looks for metaphor verbs, nouns, and adverbs outside running prose too.
 - The scripts read only the files you pass and print to the terminal. They send no text anywhere.
 - The first run makes `uv` download `sudachipy` and its dictionary `sudachidict-core` (about 200 MB) into uv's own cache, which can take a minute. Tell the user before that first run.
 - When `uv` is not installed, do not install it. Check the same points by eye with `references/manual-checklist.md`, and tell the user that installing `uv` lets the scripts run.
