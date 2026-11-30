@@ -275,7 +275,7 @@ opcodes: 3 opcodes the shanghai EVM lacks in 1 contract
 
 ### Design contracts
 
-1. The agent lists the items on proxies, access control, price feeds, randomness, private relays, and token handling, and re-checks the ones that are out of date
+1. The agent lists the items on proxies, access control, price feeds, randomness, private relays, token handling, and Merkle allowlists, and re-checks the ones that are out of date
 2. The agent asks the decisions one at a time, each with a recommended choice: what the contracts must do and the limits that must hold, the tokens and their standards, who holds each role, whether the contracts are upgradeable, and where prices and randomness come from. When it cannot ask, it takes the recommended choice and records it as an assumption
 3. The agent writes the design in the design format of `design-doc` into your project, `docs/design/<topic>.md` by default, and fills in its nine sections: purpose and scope, contracts, token standards, state and invariants, roles and governance, upgrades, prices, ordering, and randomness, external calls and failures, and open decisions
 4. The agent checks the sections and reviews the design against the checklist, then tells you the rules it could not judge and the open decisions
