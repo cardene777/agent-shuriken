@@ -81,6 +81,10 @@ Files copied from upstream have their fingerprints in `upstream-manifest.txt` an
 | `musubi.json` | Do not read it. It is a declaration that lets other skills such as `convey` conform, through musubi, to `references/connecting.md` as the content `connecting`; the `musubi` command reads it |
 | `references/metaphor-words.tsv` | The list of metaphor words that `scripts/suspects.py` reads. People read it only when adding words |
 | `scripts/suspects.py` | When pointing out, line by line, the forms that the upstream `lint.py` does not count (§5) |
+| `references/word-pairs.tsv` | Counts of noun, particle, and verb pairs in human-written Japanese technical documents. `scripts/word_pairs.py` builds it, and comparison checks read it. People do not read it |
+| `references/word-pairs-mdn.tsv` | Counts of the pairs in the Japanese edition of MDN Web Docs. It stays in a separate file under CC BY-SA 2.5. People do not read it |
+| `references/word-pairs-sources.tsv` | The documents used for the counts, with their licenses and versions. Read it when adding a document |
+| `scripts/word_pairs.py` | When rebuilding the counts from human-written documents |
 
 The following table lists the English versions of the references.
 The skill does not read them; people who read English use them.
