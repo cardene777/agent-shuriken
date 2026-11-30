@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-30
+
 - `suspects.py` no longer points at the index term or at forget joined to the verb before it as metaphor verbs, while a thing that forgets or adds is still pointed at
 - `word_pairs.py` gains `verbs`, which prints the particles and verbs used with a noun weighted toward documents written in Japanese, and the references gain sections on choosing the verb for a noun, building a sentence, and the order after the introduction, plus a new reference for the short text of figures, tables, and buttons, following the Agency for Cultural Affairs guide on writing public documents, so the `rules` content is version 1.0.4
 - A new script rebuilds two word-pair count tables as numbered files of at most 256 KiB in two folders, with the MDN files kept in their own folder under CC BY-SA 2.5
@@ -35,6 +37,7 @@ First public release.
 - Runs the scripts through `uv`, which downloads `sudachipy` and its dictionary on first use, and checks the same points by eye when `uv` is missing. The optional `semantic.py`, which downloads a 1 GB model, is left out
 - Starts when you ask to write Japanese or make it natural, or when you call it, in Claude Code, Codex, GitHub Copilot CLI, Gemini CLI, and other agents that read `SKILL.md`
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/japanese-writing--v0.3.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/japanese-writing--v0.4.0...HEAD
+[0.4.0]: https://github.com/cardene777/agent-shuriken/releases/tag/japanese-writing--v0.4.0
 [0.3.0]: https://github.com/cardene777/agent-shuriken/releases/tag/japanese-writing--v0.3.0
 [0.2.0]: https://github.com/cardene777/agent-shuriken/releases/tag/japanese-writing--v0.2.0
