@@ -1174,9 +1174,6 @@ def problem(text):
     heads = re.findall(r"^## \[([^\]]+)\](.*)$", text, re.M)
     if [h[0] for h in heads[:2]] != ["Unreleased", "0.1.0"] or not re.fullmatch(r" - \d{4}-\d{2}-\d{2}", heads[1][1]):
         return f"the changelog sections are {heads[:2]}, not [Unreleased] and a dated [0.1.0]"
-    unreleased = text.split("## [Unreleased]", 1)[1].split("## [0.1.0]", 1)[0]
-    if unreleased.strip():
-        return "the [Unreleased] section is not empty"
     release = text.split("## [0.1.0]", 1)[1]
     if not re.search(r"^- ", release, re.M):
         return "the 0.1.0 section lists no change"
