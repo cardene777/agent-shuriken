@@ -13,6 +13,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ### Added
 
+- `multichain-design` holds an item on Wormhole's Native Token Transfers (NTT): which mode fits a token and on which chain its supply lives, that a chain in locking mode must pair with chains in burning mode, the outbound and inbound rate limits with their queue and refill, who can change the limits and pause, and a threshold of transceivers from independent operators
 - `solidity-code` holds an item that flags appending to `bytes` or a `string` in a loop, such as `out = string.concat(out, part)`, which copies the whole result each time, and says to join the parts in one call or append through solady's `DynamicBufferLib`
 - `contract-design` holds an item on ERC721A, v4.3.0, for minting many NFTs in one transaction: `_mint` takes a quantity, the first transfer of each batch-minted token pays to write its owner, and `supportsInterface` follows the migration guide when the contract uses OpenZeppelin extensions such as ERC2981
 - `contract-design` holds an item on Merkle allowlists and claims: hash each leaf twice as `StandardMerkleTree` does, record each claimed leaf or account, check proofs with OpenZeppelin's `MerkleProof` or solady's `MerkleProofLib`, and keep murky in tests; its checklist fails a design that hashes a leaf once or keeps no record of claims

@@ -325,7 +325,7 @@ wallet-design: 2 problems; fill in or add each section named above
 
 ### Design apps across chains
 
-1. The agent lists the items on CREATE2 factories, Circle's CCTP, LayerZero's verifier configuration, Chainlink's Cross-Chain Token standard, and Superchain interop, and re-checks the ones that are out of date
+1. The agent lists the items on CREATE2 factories, Circle's CCTP, LayerZero's verifier configuration, Chainlink's Cross-Chain Token standard, Wormhole's NTT, and Superchain interop, and re-checks the ones that are out of date
 2. The agent asks the decisions one at a time, each with a recommended choice: which chains and what moves between them, which contracts need the same address, which chain issues each asset, which protocol carries messages and who verifies them, and what happens when only one side completes. When it cannot ask, it takes the recommended choice and records it as an assumption
 3. The agent writes the design in the design format of `design-doc` into your project, `docs/design/<topic>.md` by default, and fills in its nine sections: purpose and chains, deployment and addresses, assets across chains, messages and verification, partial failures, roles and limits, fees and gas, monitoring and environments, and open decisions
 4. The agent checks the sections and reviews the design against the checklist, then tells you the rules it could not judge and the open decisions
