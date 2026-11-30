@@ -9,6 +9,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ### Added
 
+- `ethereum-knowledge` holds an item for RIP-7728, the L1SLOAD precompile that lets L2 contracts read L1 storage, which is a `Draft` that no known rollup runs on mainnet
 - `evm-standards` holds an item for EIP-7503, the zero-knowledge wormholes for private ETH transfers, which is `Stagnant` and in no fork
 
 ## [0.9.0] - 2026-11-23

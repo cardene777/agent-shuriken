@@ -39,6 +39,7 @@ The post's "a Stage 1 ZK rollup" held from 2025-04 to 2026-06; it is now Stage 0
 
 ## Not yet shipped
 
+Scroll ran L1SLOAD on a devnet, and the `rip-7728-l1sload` item holds its state.
 Whether the Galileo upgrade was applied on mainnet on the planned dates has not been checked in the official documentation.
 The signers of the Scroll Admin multisig and the number of signatures it needs are not in Scroll's notice; 3/4 is the value L2BEAT gives.
 The form of a new council and when it will return to Stage 1 have not been given.
