@@ -71,7 +71,8 @@ bash scripts/check.sh
 ```
 
 It parses every script, validates the marketplace and every plugin, checks that the manifests, `agents/openai.yaml`, changelogs, and Japanese counterparts agree, that links resolve, and that no local paths, email addresses, or stray Japanese text slipped in.
-It also runs `scripts/check-musubi.sh`, which checks every `musubi.json` with a pinned `musubi-cli` and the follows of dragon against the dragon skill on dragon's default branch, so a change on either side fails until the follows are checked against it and their fingerprints are rewritten with `musubi check --update`.
+It also runs `scripts/check-musubi.sh`, which checks every `musubi.json` with a pinned `musubi-cli` and the follows of dragon against the dragon release that `DRAGON_REF` names, the newest dragon version a skill runs.
+A change on dragon's `main` branch or a new dragon release changes nothing here, and moving a skill to a newer dragon fails the checks until `DRAGON_REF` moves with it and the fingerprints are rewritten with `musubi check --update`.
 It exits 1 and names the failing check when anything is wrong.
 
 Smoke-test scripts against a throwaway data directory or `HOME`, never against real accounts, vaults, or files.

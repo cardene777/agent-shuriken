@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks the musubi declarations (musubi.json) of every skill: the follows inside the repository, and
-# the follows of the dragon skill, which lives in cardene777/dragon. scripts/check.sh runs this script.
+# the follows of dragon against the dragon release DRAGON_REF names. scripts/check.sh runs this script.
 # Usage: bash scripts/check-musubi.sh
 # Prints one line per check. Exits 0 when no check fails and 1 when any check fails.
 # A check whose tool is missing, or the dragon check when dragon cannot be fetched, is reported as
@@ -11,9 +11,12 @@ cd "$root" || exit 1
 
 # The musubi command, pinned so that a new release changes the result only through a pull request.
 MUSUBI_CLI="musubi-cli@0.3.0"
-# The dragon skill comes from the default branch, so a change of dragon fails the next run here
-# until the follows are checked against it and their fingerprints are rewritten.
+# The dragon skill is fetched at the release tag DRAGON_REF, the newest dragon version a skill here
+# runs, so a change on dragon's default branch or a new dragon release changes the result only through
+# a pull request here, the same way MUSUBI_CLI is pinned. When a skill moves to a newer dragon, move
+# DRAGON_REF with it and rewrite the fingerprints of the follows of dragon with musubi check --update.
 DRAGON_URL="https://github.com/cardene777/dragon.git"
+DRAGON_REF="v0.93.1"
 DRAGON_SKILLS="plugins/dragon/skills"
 
 work="$(mktemp -d)"
@@ -57,18 +60,27 @@ musubi_check() {
   npx -y "$MUSUBI_CLI" check "$@"
 }
 
-# fetch_dragon <url> <dir>: a shallow clone of only the skills folder of dragon, about 2 seconds.
+# fetch_dragon <url> <dir> <ref>: a shallow clone at ref of only the skills folder of dragon, about 2 seconds.
 fetch_dragon() {
-  git clone --quiet --depth 1 --filter=blob:none --sparse "$1" "$2" > /dev/null 2>&1 \
+  git clone --quiet --depth 1 --filter=blob:none --sparse --branch "$3" "$1" "$2" > /dev/null 2>&1 \
     && git -C "$2" sparse-checkout set "$DRAGON_SKILLS" > /dev/null 2>&1 \
     && [ -d "$2/$DRAGON_SKILLS/dragon" ]
 }
 
-# dragon_check <url>: the repository's skills checked together with the dragon skill fetched from
-# <url>, so the follows of dragon are compared with it instead of being skipped as optional.
+# dragon_check <url> <ref>: the repository's skills checked together with the dragon skill fetched
+# from the release tag at <url>, so the follows of dragon are compared with it instead of being skipped.
 dragon_check() {
-  local dir="$work/dragon-$RANDOM" folders=() f
-  fetch_dragon "$1" "$dir" \
+  local dir="$work/dragon-$RANDOM" folders=() f status
+  git ls-remote --exit-code --tags "$1" "refs/tags/$2" > /dev/null 2>&1
+  status=$?
+  if [ "$status" -eq 2 ]; then
+    echo "dragon has no tag $2 at $1, so the follows of dragon cannot be checked against it"
+    return 1
+  elif [ "$status" -ne 0 ]; then
+    echo "could not fetch the dragon skill from $1, so the follows of dragon were not checked"
+    return 77
+  fi
+  fetch_dragon "$1" "$dir" "$2" \
     || { echo "could not fetch the dragon skill from $1, so the follows of dragon were not checked"; return 77; }
   need_npx || return $?
   while IFS= read -r f; do folders+=("$f"); done < <(skills_folders)

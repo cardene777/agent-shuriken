@@ -33,7 +33,7 @@
     },
     "dragon/embed": {
       "version": "^1.4.0",
-      "integrity": "sha256-eLPk0bu430R253Q1xdJr3ef8aWRYNBAVU8pbqdmjFHM=",
+      "integrity": "sha256-G7pyrQKpV/7/8DxDkNVldKKTkaRmtJttEAXaT4cf7aI=",
       "optional": true
     }
   }

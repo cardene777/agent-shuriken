@@ -3,7 +3,7 @@
 | Criterion | How to check | Origin |
 |---|---|---|
 | `scripts/check-musubi.sh` checks every `musubi.json` under `plugins/` with `musubi-cli` 0.3.0, and the declarations inside the repository pass | `bash scripts/check-musubi.sh` check `"musubi declarations inside the repository match"` passes | #553 |
-| When `scripts/check-musubi.sh` can fetch the `dragon` skill from the default branch of `cardene777/dragon`, the follows of `dragon` in `page-design` and `mechanism-explainer` match it | `bash scripts/check-musubi.sh` check `"musubi follows of dragon match the dragon skill"` passes | #553 |
+| When `scripts/check-musubi.sh` can fetch the `dragon` skill of `cardene777/dragon` at the release tag that `DRAGON_REF` names, the follows of `dragon` in `page-design` and `mechanism-explainer` match it | `bash scripts/check-musubi.sh` check `"musubi follows of dragon match the dragon skill"` passes | #553 #733 |
 | `scripts/check-musubi.sh` refuses a skill whose fingerprint of a content inside the repository no longer matches that content | `bash scripts/check-musubi.sh` check `"musubi check refuses a stale fingerprint"` passes | #553 |
 | When the `dragon` skill cannot be fetched, `scripts/check-musubi.sh` skips the check of the follows of `dragon` and names the reason, instead of failing or passing it | `bash scripts/check-musubi.sh` check `"the dragon check skips when dragon cannot be fetched"` passes | #553 |
 | `scripts/check.sh` runs `scripts/check-musubi.sh` as one of its checks, so a stale declaration fails the repository checks and the release | `bash scripts/check-musubi.sh` check `"scripts/check.sh runs these checks"` passes | #553 |
@@ -16,7 +16,7 @@
 | `release-check` follows `solidity-code/commands` besides `page-design/structure`, and its `SKILL.md` carries the three musubi lines for it | `bash plugins/evm-dev/skills/release-check/tests/test-release-check.sh` check `"release-check follows commands of solidity-code"` passes | #553 |
 | `convey` still follows `connecting` of `japanese-writing` as an optional follow | `bash plugins/convey/skills/convey/tests/test-convey.sh` check `"convey follows connecting of japanese-writing as an optional follow"` passes | #553 |
 | `mechanism-explainer` still pins one exact `dragon` version with topic tabs | `bash plugins/mechanism-explainer/tests/test-mechanism-explainer.sh` check `"the skill pins a dragon with topic tabs"` passes | #553 |
-| The follows of dragon in page-design and mechanism-explainer match the dragon skill on dragon's default branch | `bash scripts/check-musubi.sh` check `"musubi follows of dragon match the dragon skill"` passes | #561 |
+| The follows of dragon in page-design and mechanism-explainer match the dragon skill of the dragon release that `DRAGON_REF` names | `bash scripts/check-musubi.sh` check `"musubi follows of dragon match the dragon skill"` passes | #561 #733 |
 | The musubi declarations inside the repository still match | `bash scripts/check-musubi.sh` check `"musubi declarations inside the repository match"` passes | #561 |
 | musubi check still refuses a stale fingerprint | `bash scripts/check-musubi.sh` check `"musubi check refuses a stale fingerprint"` passes | #561 |
 | The dragon check still skips when dragon cannot be fetched | `bash scripts/check-musubi.sh` check `"the dragon check skips when dragon cannot be fetched"` passes | #561 |
