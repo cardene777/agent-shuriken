@@ -400,7 +400,8 @@ check "the SKILL.md makes no rule of taste the default" no_taste_rules
 # The body is counted in words and the description in characters, as the size the agent reads.
 # 54 words above 600 hold the section that declares the content commands for musubi (agent-shuriken#553).
 # 162 words above 654 hold the rules for proving a gas-saving change (agent-shuriken#602).
-SKILL_WORDS_MAX=816
+# 179 words above 816 hold the rules that prevent defects (agent-shuriken#605).
+SKILL_WORDS_MAX=995
 SKILL_DESCRIPTION_MAX=300
 skill_size() {
   [ -f "$SKILL" ] || return 1

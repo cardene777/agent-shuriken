@@ -46,6 +46,13 @@ For whether an ERC or EIP is final or live, use the evm-standards skill in this 
 - Choosing how a contract is upgraded belongs to the contract design skill. When the user has not chosen, ask; when they have, write it the way the method and the installed library version need
 - Never write a private key or a mnemonic into a file, a test, a script, or a config. Use the environment variable names or keystores the project already uses, and refuse a command that passes a key on the command line
 
+Where the project has no convention of its own, also follow these rules; each prevents a defect:
+
+- Store a time in `uint40` or wider; a `uint32` count of seconds since 1970 runs out in February 2106
+- Pass named arguments, such as `transfer({from: a, to: b, amount: x})`, when a call takes two or more arguments of the same type, so swapped arguments show; under `via_ir` before solc 0.8.37, a custom error given to `require` encodes named arguments in call order, so write them there in declaration order
+- Wrap values of different meaning that share a type, such as token amounts and shares, in user-defined value types (solc 0.8.8, and 0.8.9 for the fixed storage layout of types shorter than 32 bytes), and attach their functions with `using ... for ... global` (solc 0.8.13), so the compiler refuses to mix them without a conversion
+- When a struct has an invariant, such as balances that add up to the total supply, change it only through the functions that keep it, since a struct has no private fields
+
 ## 4. Check what you wrote
 
 Run `scan` after writing: `scan <project root>`.

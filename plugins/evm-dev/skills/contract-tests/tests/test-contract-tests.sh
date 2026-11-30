@@ -964,7 +964,8 @@ check "the SKILL.md makes no rule of taste the default" no_taste_rules
 
 # The body is counted in words and the description in characters, as the size the agent reads.
 # 61 words above 600 hold the three musubi lines that follow solidity-code/commands (agent-shuriken#553).
-SKILL_WORDS_MAX=661
+# 30 words above 661 hold the rules for one behavior per test and fuzz inputs (agent-shuriken#605).
+SKILL_WORDS_MAX=691
 SKILL_DESCRIPTION_MAX=300
 skill_size() {
   [ -f "$SKILL" ] || return 1
