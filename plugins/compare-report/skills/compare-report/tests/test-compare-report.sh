@@ -1067,15 +1067,82 @@ PY
 }
 check "report-structure.md orders the rows of each table and marks the sorted column with aria-sort" row_order
 
-dragon_docs() {
-  local file phrase
-  for phrase in "dragon embed" "data-still" 'class="bars"'; do
+dragon_docs_with_or_without_page_design() {
+  local phrase
+  for phrase in "dragon embed" "data-still" 'class="bars"' "npx -y @cardenelabs/dragon@0.93.1" "--layout" "dragon@0.93/dist/cdn/dragon.js"; do
     grep -qF -- "$phrase" "$STRUCTURE" || { echo "      report-structure.md does not show $phrase"; return 1; }
   done
-  grep -qF "dragon embed" "$SKILL" || { echo "      SKILL.md does not say to run dragon embed"; return 1; }
-  grep -qiF "page-design is installed" "$STRUCTURE" || { echo "      report-structure.md does not say when dragon is used"; return 1; }
+  for phrase in "dragon embed" "npx -y @cardenelabs/dragon@0.93.1"; do
+    grep -qF -- "$phrase" "$SKILL" || { echo "      SKILL.md does not say $phrase"; return 1; }
+  done
+  if grep -qF -- 'When the `page-design` skill is installed, draw the bar charts with dragon' "$SKILL"; then
+    echo "      SKILL.md still makes dragon depend on page-design"
+    return 1
+  fi
+  if grep -qF -- "When page-design is installed, draw each bar chart with dragon" "$STRUCTURE"; then
+    echo "      report-structure.md still makes dragon depend on page-design"
+    return 1
+  fi
 }
-check "the docs draw charts with dragon when page-design is installed and keep the CSS bar chart otherwise" dragon_docs
+check "the docs draw charts with dragon with or without page-design and keep the CSS bar chart as the fallback" dragon_docs_with_or_without_page_design
+
+score_line_charts() {
+  local phrase
+  for phrase in "[shape: line]" "at most 8 candidates" "S as 5" "D as 1" "rank order" "one step per axis"; do
+    grep -qF -- "$phrase" "$STRUCTURE" || { echo "      report-structure.md does not show $phrase"; return 1; }
+  done
+}
+check "report-structure.md draws the scores on each axis as line charts of at most 8 candidates" score_line_charts
+
+large_bar_charts() {
+  local phrase
+  for phrase in "[shape: bar]" "more than 8 candidates"; do
+    grep -qF -- "$phrase" "$STRUCTURE" || { echo "      report-structure.md does not show $phrase"; return 1; }
+  done
+}
+check "report-structure.md keeps a bar chart of more than 8 candidates in the bars component" large_bar_charts
+
+dragon_draw_failure() {
+  local phrase
+  for phrase in "dragon-error" "leave out the line charts" "remove the entry line"; do
+    grep -qF -- "$phrase" "$STRUCTURE" || { echo "      report-structure.md does not say $phrase"; return 1; }
+  done
+}
+check "report-structure.md says what the report does when dragon cannot draw" dragon_draw_failure
+
+dragon_follows() {
+  python3 - "$HERE/../musubi.json" <<'PYEOF'
+import json, sys
+follows = json.load(open(sys.argv[1], encoding="utf-8")).get("follows", {})
+entries = {name: follows.get(name, {}) for name in ("dragon/chart", "dragon/embed")}
+versions = {"dragon/chart": "^1.1.0", "dragon/embed": "^1.4.0"}
+ok = all(entry.get("version") == versions[name] and entry.get("optional") is True
+         and str(entry.get("integrity", "")).startswith("sha256-")
+         for name, entry in entries.items())
+if not ok:
+    print("      dragon follows are %s" % json.dumps(entries))
+sys.exit(0 if ok else 1)
+PYEOF
+}
+check "musubi.json follows dragon/chart and dragon/embed as optional" dragon_follows
+
+# A block left as notation, and the block `dragon embed` writes in place of a figure it cannot draw,
+# with the class exactly as dragon writes it, both fail; the second names dragon's own error.
+dragon_blocks_are_refused() {
+  local out rc
+  variant dragon-undrawn.html '<section id="risks">' '<figure class="figure"><pre class="dragon" data-still>chart Build time in seconds [shape: bar]</pre></figure>
+<section id="risks">' || return 1
+  variant dragon-error.html '<section id="risks">' '<figure class="figure"><pre class="dragon-error" role="alert" style="white-space:pre-wrap;overflow-wrap:anywhere">12: A chart takes at most 8 items</pre></figure>
+<section id="risks">' || return 1
+  out="$(check_report "$T/dragon-undrawn.html")"; rc=$?
+  [ "$rc" = 1 ] || { echo "      a report with an undrawn block exits $rc"; return 1; }
+  printf '%s\n' "$out" | grep -qF -- "a dragon figure is not drawn yet" || { echo "      the undrawn block is not named"; return 1; }
+  out="$(check_report "$T/dragon-error.html")"; rc=$?
+  [ "$rc" = 1 ] || { echo "      a report with a dragon-error block exits $rc"; return 1; }
+  printf '%s\n' "$out" | grep -qF -- "dragon could not draw a figure" || { echo "      the dragon-error block is not named"; return 1; }
+  printf '%s\n' "$out" | grep -qF -- "A chart takes at most 8 items" || { echo "      dragon's error is not quoted"; return 1; }
+}
+check "check-report refuses a dragon block left undrawn or drawn as an error" dragon_blocks_are_refused
 
 # The English and Japanese pages name the same four things, the Japanese words escaped so that this
 # file stays in English, and the changelog names the list and dragon under Unreleased or a release.

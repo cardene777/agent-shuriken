@@ -58,7 +58,7 @@ HTMLの目次には番号を付けません。
 - 表紙の事実の表の候補と観点と出典の数がレポートの中身と合い、調べた日がYYYY-MM-DDの形で書かれ、作者の行は空で隠れているか名前が入っており、空白だけではない
 - 候補のカードごとに、英小文字と数字とハイフンでできた別々のキーがあり、候補を名指す表の行はどれもカードのキーを使う
 - 注意の題名が「リスク」や「注意」だけでなくリスクそのものを名指し、注意は最初からページにあるので`role="alert"`を持たない
-- 描かれていないdragonの図が残っていない。図はどれも`dragon embed`でレポートに描き込まれている
+- 描かれていないdragonの図が残っていない。図はどれも`dragon embed`でレポートに描き込まれ、dragonが描けなかった図の代わりに書いた`dragon-error`のブロックも残っていない
 
 ## レポートのページと切り替え
 
@@ -67,7 +67,7 @@ HTMLの目次には番号を付けません。
 | ファイル | 持つ物 |
 |---|---|
 | `templates/base.html` | レポートのページ。スタイル、明るい色と暗い色、切り替えと候補の一覧のスクリプトを中に持ちます |
-| `musubi.json` | musubiでの`page-design/structure`、`page-design/look`、`page-design/report`、`page-design/verify`、`page-design/theme`への任意の準拠。それぞれにバージョンの範囲 (`^1.0.0`か`^2.0.0`) と、最後に確かめた時のコンテンツのフィンガープリントと、`"optional": true`を持つ |
+| `musubi.json` | musubiでの`page-design/structure`、`page-design/look`、`page-design/report`、`page-design/verify`、`page-design/theme`、`dragon/chart`、`dragon/embed`への任意の準拠。それぞれにバージョンの範囲 (`^1.0.0`、`^1.1.0`、`^1.4.0`、`^2.0.0`のどれか) と、最後に確かめた時のコンテンツのフィンガープリントと、`"optional": true`を持つ |
 
 レポートの表紙の右上には2つの切り替えがあります。
 言語の切り替え(English / 日本語)は枠の言葉を変えます。事実の表の見出し、目次の見出し、候補の一覧と詳細のボタン、点数の凡例、候補のカードの見出し、グラフの操作がこれに当たります。
@@ -84,7 +84,7 @@ PDFでは候補のカードを順に載せます。
 - `design-formats`のプラグインの`page-design`のスキルが入っていれば、エージェントはその形式`structure`と`look`、ページの型`report`を読みます。`musubi.json`はこれらに任意の準拠で従います。`scripts/check-report.py`が通った後、レポートに`page-design`の`verify`を回し、`ok`が出るまで、名指された行を書いた文の中で直します。ほかのプラグインからはこれ以外を読みません
 - `report.html`を作った後、エージェントはそれに`page-design`の`theme --keys light,dark,font.sans,font.mono`を回します。repoの根の`.design-theme.json`か、無ければ`~/.design-theme.json`の色と書体をレポートに書き込み、どちらも無ければレポートをそのまま残します。`templates/base.html`は基本の色を意匠のfileの鍵 (`bg`、`surface`、`ink`、`sub`、`line`、`label`とアクセントの色) の名前で持ち、ほかの色 (`--faint`、行の線の`--rule`、`--stripe`、`--selected`) は`color-mix()`で基本の色から混ぜるので、意匠の色に従います。表紙と状態の色と種類の札、文字の大きさと幅と角は自分の値のままです
 - `musubi`のコマンドが入っていれば、エージェントはこれらを読む前に`musubi check`を回し、失敗したら止まります。`design-formats`が入っていない時、`musubi check`は警告を出してこれらの準拠を飛ばします。従うコンテンツが変わると、フィンガープリントを確かめ直すまで`musubi check`は`compare-report`を拒否します
-- `page-design`が入っていれば、エージェントは棒グラフを`page-design`が使う図の道具のdragonで、動かない図のブロックとしてレポートに描きます。ブロックを`dragon check`で確かめてから`dragon embed`を回し、すべてのブロックをSVGとしてレポートに描き込みます。Node.jsが無い時や`dragon embed`が失敗した時は、ひな形のCSSの棒グラフのままにします
+- `page-design`の有無にかかわらず、エージェントはグラフをdragonで描きます。要約には候補ごとの観点ごとの点数を、Sを5、Dを1として折れ線グラフにし、1枚に8つまでの候補を載せます。比べる数のある観点には、値を持つ候補が8つまでなら棒グラフを描きます。ブロックを`dragon check`で確かめてから`dragon embed`を回し、すべてのブロックをSVGとしてレポートに描き込みます。Node.jsが無い時やdragonが図を描けない時は、ひな形のCSSの棒グラフのままにし、点数のグラフを載せません
 - `page-design`が無ければ、`templates/base.html`だけでレポートを書きます。プラグインのどこも`design-formats`を求めません
 
 ## ファイルを置く場所
@@ -104,7 +104,7 @@ PDFでは候補のカードを順に載せます。
 - レポートを確かめる`python3`
 - PDFにするための、既に入っているChromium系のブラウザー(Chrome、Chromium、Edge、Brave)。画面に出さずに動かし、使い捨てのプロフィールは終わったら消します。使うブラウザーは`COMPARE_REPORT_BROWSER`で選べます
 - ページ番号を求める`python3`。`scripts/toc-pages.py`が、ブラウザーが1回目のPDFに書いた行き先から各節のページを読み、番号を足したレポートの写し`.print-*.html`をレポートの隣に書きます。写しは印刷した後に消し、各節が同じページのままの時だけ新しいPDFで1回目のPDFを置き換えます。ページが分からない時は、題名だけの1回目のPDFを残し、理由を1行出します
-- 棒グラフを確かめて描くための`npx -y @cardenelabs/dragon@<version>`。`page-design`が入っている時だけ使います。`npx`はdragonをnpmのレジストリーからnpmのキャッシュに取ってきます。`<version>`は`page-design`が名指すバージョンです
+- グラフを確かめて描くための`npx -y @cardenelabs/dragon@0.93.1`。`page-design`の有無にかかわらず使います。`npx`はdragonをnpmのレジストリーからnpmのキャッシュに取ってきます
 - レポートを見せるための、macOSの`open`かLinuxの`xdg-open`
 
 このプラグインは何もインストールせず、作るレポートはネットから何も読み込みません。

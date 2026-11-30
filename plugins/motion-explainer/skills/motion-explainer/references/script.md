@@ -13,7 +13,7 @@ Every word on screen comes from the script, and every picture from the theme or 
 | `title` | yes | The title of the video, shown at the top of the frame and the page |
 | `subtitle` | no | A shorter line under the title in the frame |
 | `lead` | no | One sentence above the video that says what it follows |
-| `chapters` | no | `tabs` shows the named chapters as a Sakuga VFX tab bar at the top of the frame, whose tab slides to the chapter that plays; `bar` shows nothing at the top of the frame and leaves the chapters to the bar of steps, and the things may use the top of the frame; the name of the chapter shows under the title when left out |
+| `chapters` | no | `tabs` shows the named chapters as a Sakuga VFX tab bar at the top of the frame, whose tab slides to the chapter that plays; `bar` shows nothing at the top of the frame and marks the chapters on the time bar, and the things may use the top of the frame; the name of the chapter shows under the title when left out |
 | `cast` | no | The cast members by id, below |
 | `images` | no | The pictures of this script alone by name, below |
 | `objects` | no | The things on screen by id, below. An id holds no dot |
@@ -182,7 +182,8 @@ The page holds only the files of the controls its script uses, bundled unchanged
 ## `scenes`
 
 A scene is what the frame shows between two cuts.
-Scenes in a row with the same `chapter` make one step of the bar at the bottom, and a click on a step plays it from its start.
+Scenes in a row with the same `chapter` make one step.
+Its start is marked on the time bar under the video.
 
 | Field | Needed | What it holds |
 |---|---|---|

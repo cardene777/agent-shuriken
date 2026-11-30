@@ -48,10 +48,22 @@ html canvas.sakuga-fx { width: 100%; height: 100%; }
 .me-seg button { padding: 5px 12px; border: 0; border-radius: 7px; background: transparent; color: var(--sub); font-size: 13px; font-weight: 700; cursor: pointer; }
 .me-seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
-.me-player { display: grid; gap: 12px; }
+.me-player { position: relative; display: grid; gap: 12px; }
+.me-player:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; border-radius: 4px; }
 .me-player > .mx { width: 100%; box-shadow: 0 1px 2px rgba(20, 18, 15, .06), 0 18px 40px -26px rgba(20, 18, 15, .4); }
 .me-under { display: flex; align-items: center; gap: 14px; }
 .me-btn { flex: none; min-width: 96px; padding: 9px 18px; border: 0; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 800; cursor: pointer; }
+.me-bar { position: relative; flex: 1 1 auto; min-width: 48px; height: 20px; cursor: pointer; touch-action: none; }
+.me-track { position: absolute; left: 0; right: 0; top: 7px; height: 6px; border-radius: 999px; background: var(--line); }
+.me-fill { position: relative; width: 0; height: 100%; border-radius: inherit; background: var(--accent); }
+.me-knob { position: absolute; right: -7px; top: -4px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+.me-mark { position: absolute; top: -2px; width: 2px; height: 10px; background: var(--sub); opacity: .35; transform: translateX(-1px); }
+.me-time { flex: none; margin: 0; color: var(--sub); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.me-speed { flex: none; min-width: 54px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 800; cursor: pointer; }
+.me-speed-menu { position: absolute; z-index: 50; display: grid; min-width: 88px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 12px 30px rgba(20, 18, 15, .18); }
+.me-speed-menu[hidden] { display: none; }
+.me-speed-menu button { padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); text-align: left; font-size: 13px; cursor: pointer; }
+.me-speed-menu button[aria-checked="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 800; }
 /* The line being spoken, under the video, for a screen too narrow to read the bubble. */
 .me-line { display: none; margin: 0; min-height: 1.6em; font-size: 16px; font-weight: 700; line-height: 1.55; }
 .me-line b { margin-right: 8px; color: var(--sub); font-size: 13px; }
@@ -93,7 +105,11 @@ html canvas.sakuga-fx { width: 100%; height: 100%; }
   .me { padding: 20px 16px 56px; }
   .me-player > .mx { border-radius: 12px; }
   .me-line { display: block; }
-  .me-under { align-items: flex-start; }
+  .me-under { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; }
+  .me-bar { grid-column: 1 / -1; grid-row: 1; width: 100%; }
+  .me-btn { grid-column: 1; grid-row: 2; }
+  .me-time { grid-column: 2; grid-row: 2; }
+  .me-speed { grid-column: 3; grid-row: 2; }
   .me-fig { padding: 18px 16px; }
   .me-still { grid-template-columns: minmax(0, 1fr); }
   .me-flow { grid-template-columns: minmax(0, 1fr); gap: 30px; }
@@ -102,7 +118,7 @@ html canvas.sakuga-fx { width: 100%; height: 100%; }
 }
 @media print {
   :root { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .me-under, .me-seg { display: none; }
+  .me-under, .me-speed-menu, .me-seg { display: none; }
   .me-fig { break-inside: avoid; }
 }
 </style>
@@ -116,12 +132,16 @@ html canvas.sakuga-fx { width: 100%; height: 100%; }
     </div>
     <div class="me-seg" role="group" aria-label="{{ui_theme}}"><button type="button" data-theme-choice="light">{{ui_light}}</button><button type="button" data-theme-choice="dark">{{ui_dark}}</button></div>
   </header>
-  <section id="me-player" class="me-player" aria-label="{{ui_player}}">
+  <section id="me-player" class="me-player" aria-label="{{ui_player}}" tabindex="0">
     <div class="mx" data-paused></div>
     <div class="me-under">
       <button type="button" id="me-play" class="me-btn" aria-pressed="false">{{ui_play}}</button>
-      <p id="me-line" class="me-line" aria-live="polite"></p>
+      <div id="me-bar" class="me-bar" role="slider" aria-label="{{ui_bar}}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div class="me-track"><div class="me-fill"><span class="me-knob"></span></div></div></div>
+      <p id="me-time" class="me-time">0:00 / 0:00</p>
+      <button type="button" id="me-speed" class="me-speed" aria-label="{{ui_speed}}" aria-haspopup="menu" aria-expanded="false">1×</button>
     </div>
+    <div id="me-speed-menu" class="me-speed-menu" role="menu" hidden><button type="button" role="menuitemradio" aria-checked="false" data-rate="0.5">0.5×</button><button type="button" role="menuitemradio" aria-checked="false" data-rate="0.75">0.75×</button><button type="button" role="menuitemradio" aria-checked="true" data-rate="1">1×</button><button type="button" role="menuitemradio" aria-checked="false" data-rate="1.25">1.25×</button><button type="button" role="menuitemradio" aria-checked="false" data-rate="1.5">1.5×</button><button type="button" role="menuitemradio" aria-checked="false" data-rate="2">2×</button></div>
+    <p id="me-line" class="me-line" aria-live="polite"></p>
   </section>
   <section id="me-figures" class="me-figures" aria-label="{{ui_figures}}"></section>
 </main>
