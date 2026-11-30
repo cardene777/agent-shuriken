@@ -15,12 +15,12 @@
 擬人	嫌が(?:る|り|って|った)?	受け付けない	Personification: a thing dislikes something; say does not accept
 擬人	望(?:む|み)	必要とする / 条件にする	Personification: a thing wishes for something; say requires or takes as a condition
 擬人	覚え(?:る|て|た)?	記録する	Personification: a thing remembers; say records
-擬人	忘れ(?:る|て|た)?	記録が消える	Personification: a thing forgets; say the record is lost
+擬人	(?<!書き)(?<!言い)(?<!入れ)(?<!付け)(?<!聞き)(?<!消し)(?<!閉じ)(?<!止め)(?<!戻し)(?<!置き)(?<!渡し)(?<!押し)(?<!送り)(?<!足し)(?<!取り)(?<!買い)(?<!持ち)(?<!し)忘れ(?:る|て|た)?	記録が消える	Personification: a thing forgets; say the record is lost
 擬人	知って(?:いる|いない)?	参照できる	Personification: a thing knows; say can refer to
 擬人	話(?:す|し|して|した)	やり取りする	Personification: a thing talks; say exchanges data with
 擬人	踏み込(?:む|み|んで|んだ)?	実行する	Personification: a thing steps in; say runs
 擬人	引き返(?:す|し|して|した)?	中断する / 元へ戻す	Personification: a thing turns back; say stops or reverts
-擬人	添え(?:る|て|た)?	追加する	Personification: a thing adds a touch; say adds
+擬人	添え(?!字)(?:る|て|た)?	追加する	Personification: a thing adds a touch; say adds
 擬人	黙(?:る|り|って|った)	出力しない / 検知しない	Personification: a thing falls silent; say prints nothing or detects nothing
 擬人	沈黙(?:する|し|して|した)?	出力しない / 検知しない	Personification: a thing keeps silent; say prints nothing or detects nothing
 操作	効(?:く|かない|い|いて|いた)	判定に入る / 期待した結果が出る	Metaphor for an operation: something takes effect; say counts in the judgment or gives the expected result

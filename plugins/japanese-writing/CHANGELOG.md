@@ -5,6 +5,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- `suspects.py` no longer points at the index term or at forget joined to the verb before it as metaphor verbs, while a thing that forgets or adds is still pointed at
 - `word_pairs.py` gains `verbs`, which prints the particles and verbs used with a noun weighted toward documents written in Japanese, and the references gain sections on choosing the verb for a noun, building a sentence, and the order after the introduction, plus a new reference for the short text of figures, tables, and buttons, following the Agency for Cultural Affairs guide on writing public documents, so the `rules` content is version 1.0.4
 - A new script rebuilds two word-pair count tables as numbered files of at most 256 KiB in two folders, with the MDN files kept in their own folder under CC BY-SA 2.5
 - The check-metaphor row now covers every form of the verb except collating and the idioms of an abstract standard, and metaphor words are now looked for in headings, list items, table cells, and code blocks
