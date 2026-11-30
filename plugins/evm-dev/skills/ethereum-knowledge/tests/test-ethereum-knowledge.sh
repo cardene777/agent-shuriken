@@ -84,7 +84,7 @@ ronin live 2026-11-11
 rip-7728-l1sload specified 2026-11-28
 scroll live 2026-11-11
 shared-sequencer live 2026-11-11
-sn-stack-madara live 2026-11-11
+sn-stack-madara live 2026-11-30
 stackr-micro-rollups specified 2026-11-30
 starknet live 2026-11-11
 state-tree-binary-trie specified 2026-11-11

@@ -14,6 +14,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The `ethereum-knowledge` item on ZK Stack says that a ZKsync chain can use an ERC-20 token as its gas token, a base token that cannot be changed later, that only base tokens the L1 Bridgehub lists can start a chain, and calls the chains ZKsync chains as today's documentation does
 - The `evm-standards` item on EIP-7702 names the default delegate of Alchemy's Wallet APIs, `SemiModularAccount7702` v1.1.0 since 2026-09-21, says that accounts already delegated keep their delegate and how an app gets a smart account instead, and that `@alchemy/smart-accounts` keeps v1.0.0
 - The `ethereum-knowledge` item `validium-external-da` gives Avail DA's block time of 20 seconds, its finalization after 2 to 3 blocks, and Turbo DA's preconfirmation in under 250 ms, from Avail's documentation
+- The `ethereum-knowledge` item `sn-stack-madara` dates the first STARK proof verified on Starknet mainnet, which Herodotus posted on 2024-04-04 with a transaction accepted on L1, says what a caller checks in Integrity's `FactRegistry` before trusting a recorded proof, and who can change `FactRegistry` and its Proxy
 
 ### Added
 
