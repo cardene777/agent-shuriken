@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- `remotion` holds a second beat dossier, `examples/beat-dossier-sections.json`, of an explainer in two sections about how a search mixes two rankings. Its first section goes from its question through one running example, how it works, and the name after its meaning to the source with the part borrowed from it and how a product uses it, and every number made up for the example says so. Step 3 of the README points at it
+
 ## [0.1.0] - 2026-11-24
 
 - `remotion`, the entry skill, which takes an explainer video from an art direction and a 12 to 15 second reference scene through a silent rough of every beat and still boards to the full build, stopping at each gate until the person approves it, with checks of the beat dossier, the beat review, the paperboard of a paper scribe video, and a stage theme
