@@ -1,0 +1,8 @@
+# socratic-tutor
+
+| Criterion | How to check | Origin |
+|---|---|---|
+| `UPSTREAM-SKILL.md` and `LICENSE` in the skill folder match the SHA-256 fingerprints in `upstream-manifest.txt` | `bash plugins/socratic-tutor/skills/socratic-tutor/tests/test-socratic-tutor.sh` check `"the copied upstream files match upstream-manifest.txt"` passes | #621 |
+| `THIRD_PARTY_NOTICES.md` of the plugin names `janestreet/agent_skills`, `socratic-tutor/SKILL.md`, `LICENSE.md`, the commit, the copy date 2026-11-30, the MIT license, and Jane Street Group, LLC, and holds no email address | `bash plugins/socratic-tutor/skills/socratic-tutor/tests/test-socratic-tutor.sh` check `"THIRD_PARTY_NOTICES.md names the source, the files, the commit, the date, the license, and the holder"` passes | #621 |
+| The plugin's own `SKILL.md` tells the agent to follow `UPSTREAM-SKILL.md` from its guard to its commands and to talk to the user in the language the user writes in, has no `disable-model-invocation`, and `agents/openai.yaml` sets `allow_implicit_invocation: true` | `bash plugins/socratic-tutor/skills/socratic-tutor/tests/test-socratic-tutor.sh` check `"SKILL.md follows UPSTREAM-SKILL.md in the user's language and may start without a call"` passes | #621 |
+| `README.md` and `README.ja.md` of the plugin say that the skill reads and writes no files and connects to nothing, that an exercise may run the code the user writes when the agent can run commands, and that "save state" prints a block in the chat and writes no file | `bash plugins/socratic-tutor/skills/socratic-tutor/tests/test-socratic-tutor.sh` check `"the READMEs say what the skill reads, runs, and keeps"` passes | #621 |
