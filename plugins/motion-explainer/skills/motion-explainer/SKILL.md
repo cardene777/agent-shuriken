@@ -42,7 +42,7 @@ Talk to the user in the language they write in; the script takes the language of
 Read the material the user points at: a document, an issue, code, or the user's own words.
 Pick one concrete case that passes through the whole mechanism from its start to its end, such as one request, one parcel, or one payment, and give it real values, such as a time or an amount.
 Split its journey into steps, and each step into scenes that change one thing each: a thing that changes its state, a thing that moves, or a thing that appears.
-A step is a chapter name shared by the scenes in a row, and it becomes one segment of the bar under the video.
+A step is a chapter name shared by the scenes in a row, and its start is marked on the time bar under the video.
 
 Choose the things on screen and the states each goes through, and the kind of each:
 
@@ -80,7 +80,7 @@ Then write the script as JSON, as [the script format](references/script.md) desc
 - Give a beat an `fx` only for the change the reader must not miss.
 - Give each scene a `layout` of columns, from the left, of the things it shows; the cast stands at the edges.
 - Give a scene `links` only where the viewer must see what goes where, two arrows or fewer, each with a label of one or two words.
-- Give a `button`, `checks`, or `counter` part `look` `sakuga` when a character presses it, a rule passes, or a count fills up. Set `chapters` to `tabs` to show the chapters as tabs at the top of the frame, or to `bar` to show nothing at the top and leave the chapters to the bar of steps.
+- Give a `button`, `checks`, or `counter` part `look` `sakuga` when a character presses it, a rule passes, or a count fills up. Set `chapters` to `tabs` to show the chapters as tabs at the top of the frame, or to `bar` to show nothing at the top and mark the chapters on the time bar.
 
 ## 3. Build the page
 
@@ -128,7 +128,7 @@ Fix the script, then build and capture again.
 ## 6. Show the page
 
 Open the page in a browser view the agent has, at a desktop width and at a phone width of 390 pixels.
-Play it once, click each step of the bar, pause and play again, switch between light and dark, and read the line under the video at the phone width.
+Play it once, seek with the time bar, pause and play again, change the speed, use the keys, switch between light and dark, and read the line under the video at the phone width.
 Show the user the page, or give the path to open, and change it as the user asks; a new or removed thing goes back to step 1.
 
 ## 7. Write the MP4
@@ -139,7 +139,7 @@ When the user wants a video file to post or send, write the page as an MP4.
 S=<folder>/scripts; python3 "$S/record.py" <page.html> <video.mp4>
 ```
 
-`record.py` plays the page frame by frame on a virtual clock and writes a 1920x1080 MP4 at 30 frames per second that shows the stage only; the bar of steps and the pause badge stay in the page and are left out of the MP4.
+`record.py` plays the page frame by frame on a virtual clock and writes a 1920x1080 MP4 at 30 frames per second that shows the stage only; the player row and the pause badge stay in the page and are left out of the MP4.
 It needs ffmpeg with libx264, and without ffmpeg it says how to install it and exits 3, writing nothing.
 It prints each error the page threw as `page error: <message>` and exits 1 when there is one.
 Pictures stay sharp in the MP4 when each is drawn at about 3 times the size it shows at, as [the theme format](references/theme.md) says.

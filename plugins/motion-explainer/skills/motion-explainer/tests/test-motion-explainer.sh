@@ -840,21 +840,21 @@ the_time_under_the_video_shows_the_elapsed_and_total_time() {
 const time = document.getElementById('me-time');
 out.initial = time && time.textContent.trim(); out.end = MX.END;
 if (time) {
-  MX.seek(42000, false); await wait(40); out.seek = time.textContent.trim();
+  MX.seek(12000, false); await wait(40); out.seek = time.textContent.trim();
   MX.play(); const before = time.textContent.trim(); await wait(1500); out.play = { before, after: time.textContent.trim() };
 }
 JS
   probe_js "$WORK/probe.html" player-time 1000 || return 1
   judge player-time '
 import re
-if not got["initial"] or not re.match(r"^\\d+:\\d\\d / \\d+:\\d\\d$", got["initial"]):
+if not got["initial"] or not re.match(r"^\d+:\d\d / \d+:\d\d$", got["initial"]):
     print("the time reads %r, not elapsed / total" % got["initial"]); sys.exit(1)
 total = got["end"] // 1000
 want = "%d:%02d" % (total // 60, total % 60)
 if not got["initial"].endswith(" / " + want):
     print("the total time is %r, want %s" % (got["initial"], want)); sys.exit(1)
-if not got.get("seek", "").startswith("0:42 / "):
-    print("seeking to 42000 ms reads %r, want 0:42" % got.get("seek")); sys.exit(1)
+if not got.get("seek", "").startswith("0:12 / "):
+    print("seeking to 12000 ms reads %r, want 0:12" % got.get("seek")); sys.exit(1)
 if got["play"]["after"] <= got["play"]["before"]:
     print("the elapsed time does not grow while playing (%s to %s)" % (got["play"]["before"], got["play"]["after"])); sys.exit(1)
 '

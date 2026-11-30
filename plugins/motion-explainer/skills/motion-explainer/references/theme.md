@@ -33,7 +33,7 @@ Every color is a CSS color. The engine names each one as a CSS variable of the s
 | `bg` | The background of the frame |
 | `panel` | The bar of a browser frame and the tray of slots |
 | `slotLine` | The dashed outline of an empty slot or an empty picture |
-| `primary` | The main color: step numbers, buttons, chart lines when `edge` is left out, the bar at the bottom |
+| `primary` | The main color: step numbers, buttons, and chart lines when `edge` is left out |
 | `primary2` | The shadow of `primary` |
 | `primarySoft` | A pale `primary` for tags and pills |
 | `accent` | The color of change: marks on a screen, stamps, the default button |

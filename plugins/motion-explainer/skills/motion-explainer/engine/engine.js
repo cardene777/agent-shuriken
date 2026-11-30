@@ -50,10 +50,16 @@ linkSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 const bubble = el('div', 'bubble', '<p></p>'), bl = bubble.firstChild;
 cv.append(bg, ttl, objLayer, linkSvg, linkLabels, actLayer, bubble, flyLayer);
 const badge = el('div', 'pausebadge', '<svg class="ui" viewBox="0 0 34 34"><path class="ico" d="M11 6 L28 17 L11 28 Z"/></svg>');
-const progress = el('div', 'progress');
-mx.append(badge, progress);
+mx.append(badge);
 const ico = badge.querySelector('.ico');
+const player = document.getElementById('me-player');
 const playBtn = document.getElementById('me-play');
+const bar = document.getElementById('me-bar');
+const barTrack = bar && bar.querySelector('.me-track');
+const barFill = bar && bar.querySelector('.me-fill');
+const timeEl = document.getElementById('me-time');
+const speedBtn = document.getElementById('me-speed');
+const speedMenu = document.getElementById('me-speed-menu');
 const lineEl = document.getElementById('me-line');
 
 /* Objects and their parts. R maps "object" and "object.part" to elements. */
@@ -686,8 +692,7 @@ const sceneAt = t => { let i = 0; while (i + 1 < SCENE_T.length && SCENE_T[i + 1
 const sceneEnd = i => (SCENE_T[i + 1] ?? END) - 1;
 
 /* Steps: scenes in a row with the same chapter name make one step. The step being played is named under the
-   title, and the bar at the bottom has one segment per step that fills as it plays and plays the step from
-   its start on a click. */
+   title, and its start is marked on the time bar under the video. */
 const CH = [], RUN = [];
 SC.scenes.forEach((s, i) => {
   const name = s.chapter || '';
@@ -695,13 +700,22 @@ SC.scenes.forEach((s, i) => {
   RUN[i] = CH.length - 1;
 });
 CH.forEach((c, i) => { c.end = CH[i + 1] ? CH[i + 1].t : END; });
-const SEG = CH.map(c => {
-  const b = el('button', 'seg', '<i></i>'); b.type = 'button'; b.style.flexGrow = Math.max(1, c.end - c.t);
-  if (c.name) { b.title = c.name; b.setAttribute('aria-label', c.name); }
-  b.addEventListener('click', e => { e.stopPropagation(); seek(c.t, true); });
-  progress.append(b); return { ...c, b, fill: b.firstChild };
-});
-function setBar(t) { for (const s of SEG) s.fill.style.width = Math.max(0, Math.min(1, (t - s.t) / (s.end - s.t))) * 100 + '%'; }
+if (bar) bar.setAttribute('aria-valuemax', String(Math.round(END)));
+if (barTrack) for (const c of CH) {
+  const mark = el('span', 'me-mark');
+  mark.style.left = c.t / END * 100 + '%';
+  if (c.name) mark.title = c.name;
+  barTrack.append(mark);
+}
+const clockText = t => { const s = Math.floor(t / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+let shownSecond = -1;
+function setBar(t) {
+  const p = Math.max(0, Math.min(1, t / END));
+  if (barFill) barFill.style.width = p * 100 + '%';
+  if (bar) bar.setAttribute('aria-valuenow', String(Math.round(t)));
+  const second = Math.floor(t / 1000);
+  if (timeEl && second !== shownSecond) { shownSecond = second; timeEl.textContent = clockText(t) + ' / ' + clockText(END); }
+}
 let stepNow = -1;
 /* With chapters as tabs, the named chapters are the tabs of a Sakuga tab bar at the top, and the tab of the
    chapter being played is raised: it slides there with its landing effects when played, and moves there
@@ -718,7 +732,6 @@ if (SC.chapters === 'tabs' && NAMED.length) {
 function chapter(i, f) {
   if (i === stepNow) return;
   stepNow = i;
-  SEG.forEach((s, j) => { s.b.dataset.s = j < i ? 'done' : (j === i ? 'now' : ''); });
   if (tabsEl) {
     const n = NAMED.indexOf(CH[i]);
     if (n < 0) return;
@@ -762,7 +775,6 @@ function reset() {
   drawLinks();
   if (!tabsEl) stepEl.innerHTML = '';
   stepNow = -1;
-  SEG.forEach(s => { s.b.dataset.s = ''; });
 }
 /* Sets the end state of every beat before t, without motion or effects. */
 function settle(t, play) {
@@ -771,17 +783,21 @@ function settle(t, play) {
   void cv.offsetWidth; cv.classList.remove('jump');
 }
 
-/* The clock: plays like a video; a click on the video or the play button pauses or plays, and a segment of
-   the bar plays its step. With reduced motion, each scene shows at its end state for as long as it lasts. */
-let T = 0, playing = false, last = 0, raf = 0, timers = [], held = -1;
-function later(ms, f) { timers.push(setTimeout(f, ms)); }
+/* The clock: plays like a video; a click on the video or the play button pauses or plays. With reduced motion,
+   each scene shows at its end state for as long as it lasts. */
+let T = 0, playing = false, last = 0, raf = 0, timers = [], held = -1, rate = 1;
+function later(ms, f) { timers.push(setTimeout(f, ms / rate)); }
+function syncAnimationRates() {
+  for (const animation of document.getAnimations()) if (animation.playbackRate !== rate) animation.playbackRate = rate;
+}
 function tick(now) {
   const prev = T;
-  T = Math.min(END, T + (now - last)); last = now;
+  T = Math.min(END, T + (now - last) * rate); last = now;
   if (REDUCE) { const i = sceneAt(T); if (i !== held) { held = i; settle(sceneEnd(i) + 1, false); } }
   else for (const [t, f] of BEATS) if (t > prev && t <= T) f(true);
   setBar(T);
-  if (T >= END) { SEG.forEach(s => { s.b.dataset.s = 'done'; }); setPlaying(false); return; }
+  syncAnimationRates();
+  if (T >= END) { setPlaying(false); return; }
   raf = requestAnimationFrame(tick);
 }
 function setPlaying(v) {
@@ -801,8 +817,66 @@ function seek(t, play) {
   setPlaying(!!play);
 }
 function toggle() { if (playing) setPlaying(false); else if (T >= END) seek(0, true); else setPlaying(true); }
-mx.addEventListener('click', toggle);
+mx.addEventListener('click', () => { player.focus(); toggle(); });
 if (playBtn) playBtn.addEventListener('click', toggle);
+
+let dragging = false, dragWasPlaying = false;
+function seekPointer(e) {
+  const r = bar.getBoundingClientRect();
+  seek(Math.max(0, Math.min(END, (e.clientX - r.left) / r.width * END)), false);
+}
+if (bar) bar.addEventListener('pointerdown', e => {
+  e.preventDefault(); dragging = true; dragWasPlaying = playing;
+  if (playing) setPlaying(false);
+  seekPointer(e);
+});
+window.addEventListener('pointermove', e => { if (dragging) seekPointer(e); });
+function endDrag(e) {
+  if (!dragging) return;
+  if (e.type === 'pointerup') seekPointer(e);
+  dragging = false;
+  if (dragWasPlaying) setPlaying(true);
+}
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+
+function placeSpeedMenu() {
+  speedMenu.hidden = false;
+  const playerBox = player.getBoundingClientRect(), buttonBox = speedBtn.getBoundingClientRect();
+  speedMenu.style.left = Math.max(0, buttonBox.right - playerBox.left - speedMenu.offsetWidth) + 'px';
+  speedMenu.style.top = Math.max(0, buttonBox.top - playerBox.top - speedMenu.offsetHeight - 8) + 'px';
+}
+function closeSpeedMenu() {
+  if (!speedMenu) return;
+  speedMenu.hidden = true;
+  speedBtn.setAttribute('aria-expanded', 'false');
+}
+if (speedBtn && speedMenu) {
+  speedBtn.addEventListener('click', () => {
+    if (!speedMenu.hidden) { closeSpeedMenu(); return; }
+    placeSpeedMenu(); speedBtn.setAttribute('aria-expanded', 'true');
+  });
+  speedMenu.addEventListener('click', e => {
+    const choice = e.target.closest('button[data-rate]');
+    if (!choice) return;
+    rate = Number(choice.dataset.rate);
+    speedBtn.textContent = choice.textContent;
+    for (const button of speedMenu.querySelectorAll('button[data-rate]')) button.setAttribute('aria-checked', String(button === choice));
+    syncAnimationRates();
+    closeSpeedMenu();
+  });
+  document.addEventListener('click', e => { if (!speedMenu.hidden && e.target !== speedBtn && !speedMenu.contains(e.target)) closeSpeedMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSpeedMenu(); });
+}
+if (player) player.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeSpeedMenu(); return; }
+  if (speedMenu && speedMenu.contains(document.activeElement)) return;
+  if (e.key === ' ') { e.preventDefault(); toggle(); }
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    seek(Math.max(0, Math.min(END, T + (e.key === 'ArrowRight' ? 5000 : -5000))), playing);
+  }
+});
 
 /* Figures under the video, drawn from the objects of the script: a scene at its end with numbered marks, the
    order of states, two things side by side, and a table. */
@@ -877,7 +951,7 @@ addEventListener('resize', fit);
 fit();
 figures();
 fit();
-window.MX = { END, SCENE_T, steps: CH.map(({ name, t, end }) => ({ name, t, end })), seek, now: () => T, playing: () => playing, play: () => { if (!playing) toggle(); }, pause: () => setPlaying(false) };
+window.MX = { END, SCENE_T, steps: CH.map(({ name, t, end }) => ({ name, t, end })), seek, now: () => T, playing: () => playing, rate: () => rate, play: () => { if (!playing) toggle(); }, pause: () => setPlaying(false) };
 if (typeof window.SHOT_T === 'number') seek(window.SHOT_T + 1, false);
 else { seek(0, false); later(600, () => seek(0, true)); }
 })();
