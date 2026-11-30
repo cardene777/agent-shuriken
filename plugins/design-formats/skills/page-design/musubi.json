@@ -58,7 +58,7 @@
     },
     "dragon/embed": {
       "version": "^1.0.0",
-      "integrity": "sha256-wCs78SRtifi/NpvYYhJIogkYYA61Oa5GjUG5xv/CVh8=",
+      "integrity": "sha256-eLPk0bu430R253Q1xdJr3ef8aWRYNBAVU8pbqdmjFHM=",
       "optional": true
     },
     "dragon/chart": {
