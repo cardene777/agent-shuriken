@@ -23,7 +23,7 @@
     },
     "japanese-writing/rules": {
       "version": "^1.0.0",
-      "integrity": "sha256-nm/KIsUDmHC/qhd3uSSnIZuH2t8h/D/XKBujIVBYOpA=",
+      "integrity": "sha256-LfAkheCHC5PRDp540kiSn9B896L/I7KLwNrlfsEFX9E=",
       "optional": true,
       "when": {
         "languages": [
