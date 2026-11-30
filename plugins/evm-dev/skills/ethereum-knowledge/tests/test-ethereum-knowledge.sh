@@ -59,6 +59,7 @@ eip-7732-enshrined-pbs specified 2026-11-16
 eip-7805-focil specified 2026-11-16
 eip-8025-optional-execution-proofs specified 2026-11-11
 eip-8292-pq-attestation-aggregators specified 2026-11-23
+essential specified 2026-11-30
 ethereum-economic-zone announced 2026-11-08
 fluent live 2026-11-11
 fuel live 2026-11-11
@@ -157,7 +158,7 @@ PY
 }
 check "every item is in English" items_english
 
-# Each item keeps the status and the date listed above, which come to 3 announced, 11 specified,
+# Each item keeps the status and the date listed above, which come to 3 announced, 12 specified,
 # 37 live, and 3 stopped.
 statuses_kept() {
   local name status checked file got totals
@@ -171,7 +172,7 @@ statuses_kept() {
 $EXPECTED
 EOF
   totals="$(sed -n 's/^status: //p' "$ITEMS"/*.md | LC_ALL=C sort | LC_ALL=C uniq -c | awk '{printf "%s=%s ", $2, $1}')"
-  [ "$totals" = "announced=3 live=37 specified=11 stopped=3 " ] || { why="the statuses add up to $totals"; return 1; }
+  [ "$totals" = "announced=3 live=37 specified=12 stopped=3 " ] || { why="the statuses add up to $totals"; return 1; }
 }
 check "the items keep the statuses of the private copy" statuses_kept
 
