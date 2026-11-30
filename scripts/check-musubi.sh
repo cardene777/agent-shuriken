@@ -108,11 +108,11 @@ check_fetches_dragon_ref() {
   git init --quiet "$repo" || return 1
   printf 'at the tag\n' > "$repo/$DRAGON_SKILLS/dragon/SKILL.md"
   git -C "$repo" add "$DRAGON_SKILLS/dragon/SKILL.md" || return 1
-  git -C "$repo" -c user.name=t -c user.email=t@example.invalid commit --quiet -m "🎨 chore(test): add tagged dragon skill" || return 1
+  git -C "$repo" -c user.name=t -c user.email=test@example.com commit --quiet -m "🎨 chore(test): add tagged dragon skill" || return 1
   git -C "$repo" tag v1.0.0 || return 1
   printf 'after the tag\n' > "$repo/$DRAGON_SKILLS/dragon/SKILL.md"
   git -C "$repo" add "$DRAGON_SKILLS/dragon/SKILL.md" || return 1
-  git -C "$repo" -c user.name=t -c user.email=t@example.invalid commit --quiet -m "🎨 chore(test): change dragon skill after tag" || return 1
+  git -C "$repo" -c user.name=t -c user.email=test@example.com commit --quiet -m "🎨 chore(test): change dragon skill after tag" || return 1
   read_at_tag="$(git -C "$repo" show v1.0.0:"$DRAGON_SKILLS/dragon/SKILL.md")" || return 1
   read_after_tag="$(git -C "$repo" show HEAD:"$DRAGON_SKILLS/dragon/SKILL.md")" || return 1
   [ "$read_at_tag" = "at the tag" ] && [ "$read_after_tag" = "after the tag" ] \
@@ -160,7 +160,7 @@ check_dragon_missing_tag() {
   git init --quiet "$repo" || return 1
   printf 'untagged dragon skill\n' > "$repo/$DRAGON_SKILLS/dragon/SKILL.md"
   git -C "$repo" add "$DRAGON_SKILLS/dragon/SKILL.md" || return 1
-  git -C "$repo" -c user.name=t -c user.email=t@example.invalid commit --quiet -m "🎨 chore(test): add untagged dragon skill" || return 1
+  git -C "$repo" -c user.name=t -c user.email=test@example.com commit --quiet -m "🎨 chore(test): add untagged dragon skill" || return 1
   out="$(dragon_check "file://$repo" v9.9.9 2>&1)"
   status=$?
   [ "$status" -eq 1 ] && printf '%s\n' "$out" | grep -qF v9.9.9 \
@@ -176,8 +176,9 @@ check_dragon_release_docs() {
   for file in AGENTS.md docs/releasing.md CHANGELOG.md; do
     grep -qF "dragon's default branch" "$file" && { echo "$file contains dragon's default branch"; failed=1; }
   done
-  grep -qF 'dragonの既定のブランチ' docs/releasing.ja.md \
-    && { echo 'docs/releasing.ja.md contains dragonの既定のブランチ'; failed=1; }
+  # The Japanese words for "the default branch of dragon", written as escapes to keep this file in English.
+  python3 -c 'import sys; sys.exit(1 if "dragonの既定のブランチ" in open(sys.argv[1], encoding="utf-8").read() else 0)' docs/releasing.ja.md \
+    || { echo 'docs/releasing.ja.md names the default branch of dragon'; failed=1; }
   return "$failed"
 }
 
