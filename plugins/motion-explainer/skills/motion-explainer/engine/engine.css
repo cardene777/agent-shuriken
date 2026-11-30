@@ -206,10 +206,6 @@
 .mx .pausebadge { position: absolute; right: 14px; bottom: 2px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 0 rgba(28, 26, 24, .1); opacity: 0; transform: scale(.7); transition: opacity .2s, transform .25s var(--pop); pointer-events: none; z-index: 30; }
 .mx[data-paused] .pausebadge { opacity: 1; transform: none; }
 .mx .pausebadge svg { width: 10px; height: 10px; }
-.mx .progress { position: absolute; left: 16px; right: 60px; bottom: 9px; height: 5px; display: flex; gap: 4px; z-index: 31; }
-.mx .progress .seg { min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 999px; background: rgba(28, 26, 24, .1); overflow: hidden; cursor: pointer; }
-.mx .progress .seg i { display: block; height: 100%; width: 0; background: var(--primary); }
-.mx .progress .seg[data-s="now"] { background: color-mix(in srgb, var(--primary) 18%, transparent); }
 .mx .jump, .mx .jump * { transition: none !important; animation: none !important; }
 /* A reader who asks for reduced motion sees each scene at its end, with nothing moving. */
 .mx.still-motion, .mx.still-motion * { transition: none !important; animation: none !important; }
