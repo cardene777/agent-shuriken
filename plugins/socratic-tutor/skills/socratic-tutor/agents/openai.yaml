@@ -1,0 +1,7 @@
+interface:
+  display_name: "Socratic Tutor"
+  short_description: "Teach a topic one question at a time"
+  default_prompt: "Use $socratic-tutor to teach me this topic one question at a time."
+
+policy:
+  allow_implicit_invocation: true
