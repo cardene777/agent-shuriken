@@ -1160,8 +1160,9 @@ explainer_nopackage() { explainer_judge nopackage; }
 explainer_nocorpus() { explainer_judge nocorpus; }
 explainer_originals() { explainer_judge originals; }
 
-# release_changelog passes when the plugin's changelog has an empty [Unreleased] section, then a dated
-# 0.1.0 section with entries, and the link definitions of both, and both manifests say 0.1.0.
+# release_changelog passes when the plugin's changelog has an [Unreleased] section, then a dated 0.1.0
+# section with entries, and the link definitions of both, and both manifests say 0.1.0. The same rules
+# also pass the changelog with a line added under [Unreleased], since every later change adds one there.
 release_changelog() {
   why="$(python3 - "$PLUGIN" <<'PY'
 import json, os, re, sys
@@ -1169,20 +1170,29 @@ plugin = sys.argv[1]
 text = open(os.path.join(plugin, "CHANGELOG.md"), encoding="utf-8").read()
 def fail(message):
     sys.exit(print(message) or 1)
-heads = re.findall(r"^## \[([^\]]+)\](.*)$", text, re.M)
-if [h[0] for h in heads[:2]] != ["Unreleased", "0.1.0"] or not re.fullmatch(r" - \d{4}-\d{2}-\d{2}", heads[1][1]):
-    fail(f"the changelog sections are {heads[:2]}, not [Unreleased] and a dated [0.1.0]")
-unreleased = text.split("## [Unreleased]", 1)[1].split("## [0.1.0]", 1)[0]
-if unreleased.strip():
-    fail("the [Unreleased] section is not empty")
-release = text.split("## [0.1.0]", 1)[1]
-if not re.search(r"^- ", release, re.M):
-    fail("the 0.1.0 section lists no change")
-links = {"Unreleased": "https://github.com/cardene777/agent-shuriken/compare/remotion-explainer--v0.1.0...HEAD",
-         "0.1.0": "https://github.com/cardene777/agent-shuriken/releases/tag/remotion-explainer--v0.1.0"}
-for name, url in links.items():
-    if f"[{name}]: {url}" not in text:
-        fail(f"the changelog has no link definition [{name}]: {url}")
+def problem(text):
+    heads = re.findall(r"^## \[([^\]]+)\](.*)$", text, re.M)
+    if [h[0] for h in heads[:2]] != ["Unreleased", "0.1.0"] or not re.fullmatch(r" - \d{4}-\d{2}-\d{2}", heads[1][1]):
+        return f"the changelog sections are {heads[:2]}, not [Unreleased] and a dated [0.1.0]"
+    unreleased = text.split("## [Unreleased]", 1)[1].split("## [0.1.0]", 1)[0]
+    if unreleased.strip():
+        return "the [Unreleased] section is not empty"
+    release = text.split("## [0.1.0]", 1)[1]
+    if not re.search(r"^- ", release, re.M):
+        return "the 0.1.0 section lists no change"
+    links = {"Unreleased": "https://github.com/cardene777/agent-shuriken/compare/remotion-explainer--v0.1.0...HEAD",
+             "0.1.0": "https://github.com/cardene777/agent-shuriken/releases/tag/remotion-explainer--v0.1.0"}
+    for name, url in links.items():
+        if f"[{name}]: {url}" not in text:
+            return f"the changelog has no link definition [{name}]: {url}"
+    return None
+message = problem(text)
+if message:
+    fail(message)
+pending = re.sub(r"^## \[Unreleased\]\n", "## [Unreleased]\n\n- A change after the release\n", text, count=1, flags=re.M)
+message = problem(pending)
+if message:
+    fail(f"with a line under [Unreleased], {message}")
 for rel in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
     version = json.load(open(os.path.join(plugin, rel), encoding="utf-8")).get("version")
     if version != "0.1.0":
@@ -1190,6 +1200,62 @@ for rel in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
 PY
 )" || return 1
   why=""
+}
+
+# The sectioned sample is a second beat dossier of remotion, an explainer in two sections about one search
+# that teaches its first section in one order: its question, one running example, how it works, the name
+# after its meaning, the source and the part borrowed from it, and how a product uses it.
+SECTIONED="$SKILLS/remotion/examples/beat-dossier-sections.json"
+sectioned_judge() {
+  [ -f "$SECTIONED" ] || { why="there is no skills/remotion/examples/beat-dossier-sections.json"; return 1; }
+  why="$(python3 - "$SECTIONED" "$1" <<'PY'
+import json, re, sys
+path, part = sys.argv[1], sys.argv[2]
+beats = json.load(open(path, encoding="utf-8"))["beats"]
+def fail(message):
+    sys.exit(print(message) or 1)
+layers = [b.get("learningLayer") for b in beats]
+order = ["question", "running example", "how it works", "name", "source", "use in a product"]
+name = re.compile(r"reciprocal rank fusion|\bRRF\b|fusion", re.I)
+if part == "order":
+    if layers[:6] != order:
+        fail(f"the first section's learning layers are {layers[:6]}, not {order}")
+    if "question" not in layers[6:]:
+        fail("no second section opens with its question")
+    at = layers.index("name")
+    early = [b["id"] for b in beats[:at] if name.search(b.get("annotation", {}).get("text", ""))]
+    if early:
+        fail(f"beats before the name beat name the method: {early}")
+    if not name.search(beats[at].get("annotation", {}).get("text", "")):
+        fail("the annotation of the name beat does not name the method")
+elif part == "numbers":
+    for b in beats:
+        text = b.get("annotation", {}).get("text", "")
+        if b.get("learningLayer") != "source" and re.search(r"\d", text) and "example" not in text.lower():
+            fail(f"{b['id']}: the annotation {text!r} holds a number but does not say it is an example")
+elif part == "source":
+    source = [b for b in beats if b.get("learningLayer") == "source"]
+    if len(source) != 1:
+        fail(f"the sample has {len(source)} source beats, not 1")
+    words = " ".join(str(source[0].get(k, "")) for k in ("operation", "after", "proofObject")) + " " + source[0].get("annotation", {}).get("text", "")
+    for need in ("Cormack", "Clarke", "Büttcher", "SIGIR 2009", "60"):
+        if need not in words:
+            fail(f"the source beat does not name {need}")
+PY
+)" || return 1
+  why=""
+}
+sectioned_passes() {
+  [ -f "$SECTIONED" ] || { why="there is no skills/remotion/examples/beat-dossier-sections.json"; return 1; }
+  why="$(node "$SKILLS/remotion/scripts/check-beat-dossier.mjs" "$SECTIONED" 2>&1)" || return 1
+  why=""
+}
+sectioned_order() { sectioned_judge order; }
+sectioned_numbers() { sectioned_judge numbers; }
+sectioned_source() { sectioned_judge source; }
+sectioned_pointer() {
+  grep -q 'examples/beat-dossier-sections.json' "$SKILLS/remotion/SKILL.md" \
+    || { why="skills/remotion/SKILL.md does not point at examples/beat-dossier-sections.json"; return 1; }
 }
 
 check "the READMEs state the Remotion license terms" readme_license
@@ -1215,6 +1281,11 @@ check "png-outline-tracing needs no package" explainer_nopackage
 check "the plugin bundles no corpus or video" explainer_nocorpus
 check "the original checks accept valid and refuse broken examples" explainer_originals
 check "the changelog holds the 0.1.0 release" release_changelog
+check "the sectioned beat dossier sample passes its check" sectioned_passes
+check "the sectioned sample teaches its first section in order" sectioned_order
+check "the sectioned sample marks every made-up number as an example" sectioned_numbers
+check "the sectioned sample names its source and the part it borrows" sectioned_source
+check "the remotion skill points at the sectioned sample" sectioned_pointer
 
 printf 'checks: %d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
