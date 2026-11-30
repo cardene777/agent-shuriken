@@ -232,8 +232,7 @@ It prints these lines.
 | `mismatch` | A transaction recorded as creating a contract whose receipt does not show that contract being created |
 | `commit-differs` | A run whose recorded commit may not be the deployed code: some files differ from that commit and were last changed before Foundry wrote the run file. The line gives the chain, the commit, the source, and the files |
 
-A record file holds `format` (1), `chainId`, `contracts` (name, address, tx, block, deployer, source, commit), and `problems` (kind, name, tx, source, and for `commit-differs` the commit and the files).
-It is rebuilt from the files each time, and the commit comes from Foundry's run file or is `null`.
+A record file holds `format` (1), `chainId`, `contracts` (name, `type`, address, tx, block, deployer, source, commit), `types`, and `problems` (kind, name, tx, source, and for `commit-differs` the commit and the files). Each contract also has `type`; `types` maps each `type` to `artifact`, the path of its compiled artifact (`<out>/<file>.sol/<type>.json` for Foundry, with `<out>` from `out` in `foundry.toml` or `out`; `ignition/deployments/<id>/artifacts/<artifactId>.json` for Ignition), and `sha256`, the SHA-256 of that file, so an app loads the ABI and the address from the record alone and a later run can tell whether the artifact changed after the deployment. When no single artifact matches a type, both are `null` and `record` says so on stderr. The record is rebuilt from the files each time, and the commit comes from Foundry's run file or is `null`.
 
 For `commit-differs`, `record` runs `git diff --name-only <commit>` and `git ls-files --others` in the project, and reads the modification time of each file they name.
 It counts `.sol` files outside `test/` and `tests/` (and not ending in `.t.sol`), `foundry.toml`, and `remappings.txt`, and only those last changed before the run file's `timestamp`, so work done on the code after the broadcast is not counted.

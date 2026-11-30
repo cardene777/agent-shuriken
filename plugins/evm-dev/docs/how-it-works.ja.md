@@ -245,8 +245,7 @@ Foundry 1.0が`testFail`を外したことのような、Solidityの書き方に
 | `mismatch` | コントラクトを作ったと記録されているのに、受け取りがそのコントラクトを作ったことを示さない取引 |
 | `commit-differs` | 記録のcommitが、配ったcodeと違うかもしれない記録。そのcommitと中身が違い、Foundryが記録を書く前に最後に変えたファイルが在ります。チェーン、commit、出どころ、ファイルを出します |
 
-記録のファイルは、`format`(1)、`chainId`、`contracts`(name、address、tx、block、deployer、source、commit)、`problems`(kind、name、tx、source、`commit-differs`ではcommitとファイル)を持ちます。
-毎回ファイルから作り直し、commitはFoundryの記録から取り、無い時は`null`にします。
+記録のファイルは、`format`(1)、`chainId`、`contracts`(name、`type`、address、tx、block、deployer、source、commit)、`types`、`problems`(kind、name、tx、source、`commit-differs`ではcommitとファイル)を持ちます。各コントラクトは`type`も持ち、`types`は各`type`を、コンパイル結果のファイルへのパスである`artifact`(Foundryでは`foundry.toml`の`out`が示すフォルダ、または`out`を使った`<out>/<file>.sol/<type>.json`、Ignitionでは`ignition/deployments/<id>/artifacts/<artifactId>.json`)と、そのファイルのSHA-256である`sha256`に対応させます。そのため、アプリは記録だけからABIとアドレスを読み込め、後から動かした時には配備後にコンパイル結果が変わったかを判別できます。1つの型に合うファイルが1つでない時は両方を`null`にし、`record`が標準エラーに理由を出します。記録は毎回ファイルから作り直し、commitはFoundryの記録から取り、無い時は`null`にします。
 
 `commit-differs`のために、`record`はプロジェクトで`git diff --name-only <commit>`と`git ls-files --others`を動かし、出たファイルごとに最後に変えた時刻を読みます。
 数えるのは、`test/`と`tests/`の外の`.sol`のファイル(`.t.sol`で終わる物を除きます)と、`foundry.toml`と`remappings.txt`で、記録の`timestamp`より前に最後に変えた物だけです。配った後にcodeを進めても数えません。
