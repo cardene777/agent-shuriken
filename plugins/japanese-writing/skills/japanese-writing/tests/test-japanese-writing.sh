@@ -69,10 +69,17 @@ own_listed() {  # <skill folder>: the paths in the first column of the tables in
 }
 
 unlisted_files() {  # <skill folder>: files that are neither upstream copies, listed own files, nor the frame
-  local dir="$1" f
+  local dir="$1" f listed matched
   (cd "$dir" && find . -type f ! -name .DS_Store | sed 's|^\./||' | LC_ALL=C sort) | while IFS= read -r f; do
     upstream_files "$dir" | grep -qxF "$f" && continue
-    own_listed "$dir" | grep -qxF "$f" && continue
+    matched=
+    while IFS= read -r listed; do
+      if [[ "$listed" == */ && "$f" == "$listed"* ]] || [ "$f" = "$listed" ]; then
+        matched=1
+        break
+      fi
+    done < <(own_listed "$dir")
+    [ -n "$matched" ] && continue
     printf '%s\n' $FRAME | grep -qxF "$f" && continue
     printf '%s\n' "$f"
   done
@@ -299,7 +306,7 @@ W2=kan
 no_workflow_name() {
   local f
   [ -n "$(own_listed "$SKILL_DIR")" ] || return 1
-  for f in $(own_listed "$SKILL_DIR"); do [ -f "$SKILL_DIR/$f" ] || return 1; done
+  for f in $(own_listed "$SKILL_DIR"); do [ -e "$SKILL_DIR/$f" ] || return 1; done
   ! grep -rqi "$W1$W2" "$PLUGIN_DIR"
 }
 check "no file names the private workflow" "no_workflow_name"

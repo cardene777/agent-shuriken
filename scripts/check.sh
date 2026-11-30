@@ -124,6 +124,12 @@ JA_ALLOWED=(
   plugins/product-deck/skills/product-deck/tests/test-product-deck.sh
   plugins/product-deck/skills/product-deck/scripts/audit-text.mjs
   plugins/product-deck/skills/product-deck/references/banned-words.txt
+  plugins/japanese-writing/skills/japanese-writing/references/word-pairs-sources.tsv
+)
+# Folders whose files intentionally contain Japanese text.
+JA_ALLOWED_DIRS=(
+  plugins/japanese-writing/skills/japanese-writing/references/word-pairs/
+  plugins/japanese-writing/skills/japanese-writing/references/word-pairs-mdn/
 )
 # Third-party files copied unmodified; they are checked only for valid syntax. Besides these, every
 # file that a skill's upstream-manifest.txt fingerprints, and every file that a pin.json under a skill's
@@ -535,7 +541,16 @@ sys.exit(bad)'
 # Japanese appears only in *.ja.md pages and the allowed files, or as the language name on a switch.
 # The records under .ikkan/ are written by the ikkan workflow in Japanese and are not installed with any plugin.
 check_english() {
-  own_text_files | grep -vE '\.ja\.md$' | grep -vE '^\.ikkan/' | grep -vxF -f <(printf '%s\n' "${JA_ALLOWED[@]}") | python3 -c '
+  own_text_files | grep -vE '\.ja\.md$' | grep -vE '^\.ikkan/' | grep -vxF -f <(printf '%s\n' "${JA_ALLOWED[@]}") | while IFS= read -r path; do
+    allowed=
+    for directory in "${JA_ALLOWED_DIRS[@]}"; do
+      if [[ "$path" == "$directory"* ]]; then
+        allowed=1
+        break
+      fi
+    done
+    [ -n "$allowed" ] || printf '%s\n' "$path"
+  done | python3 -c '
 import re, sys
 japanese = re.compile("[%s-%s%s-%s%s-%s]+" % tuple(map(chr, (0x3040, 0x30FF, 0x3400, 0x9FFF, 0xFF66, 0xFF9F))))
 bad = 0

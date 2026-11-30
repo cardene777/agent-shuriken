@@ -8,7 +8,8 @@
 """人が書いた日本語の技術文書から、名詞と助詞と動詞の組を数える。
 
 `pairs`は渡されたfileの組を標準出力へ返す。
-`build`は版とライセンスを記録したsource一覧を読み、通常の文書とMDNの数を別々の決定的なTSVへ書く。
+`build`は版とライセンスを記録したsource一覧を読み、通常の文書とMDNの数を別々の番号付きTSVへ決定的に書く。
+各TSVはcommentとheaderを含むUTF-8のbyte数で分ける。
 文化庁の「公用文作成の考え方（建議）」はPDFで配られるため、`pdftotext -enc UTF-8`で文字にしたfileを`--file koyobun=PATH`で渡す。
 """
 
@@ -351,22 +352,60 @@ def write_tables(
     general: dict[tuple[str, str, str], list[int]],
     mdn: Counter[tuple[str, str, str]],
     min_count: int,
+    max_bytes: int,
 ) -> None:
-    """一般文書とMDNを混ぜず、組のcode point順で表へ書く。"""
-    out.mkdir(parents=True, exist_ok=True)
-    with (out / "word-pairs.tsv").open("w", encoding="utf-8", newline="") as handle:
-        handle.write(TABLE_COMMENTS)
-        handle.write(TABLE_HEADER)
-        for pair in sorted(general):
-            written, translated = general[pair]
-            if written + translated >= min_count:
-                handle.write("\t".join((*pair, str(written), str(translated))) + "\n")
-    with (out / "word-pairs-mdn.tsv").open("w", encoding="utf-8", newline="") as handle:
-        handle.write(MDN_TABLE_COMMENTS)
-        handle.write(MDN_TABLE_HEADER)
-        for pair in sorted(mdn):
-            if mdn[pair] >= min_count:
-                handle.write("\t".join((*pair, str(mdn[pair]))) + "\n")
+    """一般文書とMDNを混ぜず、組のcode point順で番号付きの表へ書く。"""
+    general_rows = []
+    for pair in sorted(general):
+        written, translated = general[pair]
+        if written + translated >= min_count:
+            general_rows.append("\t".join((*pair, str(written), str(translated))) + "\n")
+    mdn_rows = [
+        "\t".join((*pair, str(mdn[pair]))) + "\n"
+        for pair in sorted(mdn)
+        if mdn[pair] >= min_count
+    ]
+    tables = (
+        ("word-pairs", TABLE_COMMENTS, TABLE_HEADER, general_rows),
+        ("word-pairs-mdn", MDN_TABLE_COMMENTS, MDN_TABLE_HEADER, mdn_rows),
+    )
+    for name, _, _, _ in tables:
+        directory = out / name
+        directory.mkdir(parents=True, exist_ok=True)
+        for path in directory.glob("[0-9][0-9]*.tsv"):
+            if path.is_file():
+                path.unlink()
+    for name, comments, header, rows in tables:
+        write_numbered_table(out / name, name, comments, header, rows, max_bytes)
+
+
+def write_numbered_table(
+    directory: Path,
+    name: str,
+    comments: str,
+    header: str,
+    rows: list[str],
+    max_bytes: int,
+) -> None:
+    """一つの表をUTF-8のbyte上限で分け、同じ前置きを持つ番号付きfileへ書く。"""
+    prefix = (comments + header).encode("utf-8")
+    if len(prefix) > max_bytes:
+        raise SourceError(f"{name}: commentとheaderが--max-bytes内に収まらない")
+    chunks: list[list[bytes]] = [[]]
+    size = len(prefix)
+    for row in rows:
+        encoded = row.encode("utf-8")
+        if len(prefix) + len(encoded) > max_bytes:
+            raise SourceError(f"{name}: 一行が--max-bytes内に収まらない")
+        if chunks[-1] and size + len(encoded) > max_bytes:
+            chunks.append([])
+            size = len(prefix)
+        chunks[-1].append(encoded)
+        size += len(encoded)
+    width = max(2, len(str(len(chunks))))
+    for number, chunk in enumerate(chunks, 1):
+        path = directory / f"{number:0{width}}.tsv"
+        path.write_bytes(prefix + b"".join(chunk))
 
 
 def pairs_command(paths: Iterable[Path]) -> int:
@@ -398,7 +437,7 @@ def build_command(args: argparse.Namespace) -> int:
             column = 0 if source.kind == "written" else 1
             for pair, count in counts.items():
                 general.setdefault(pair, [0, 0])[column] += count
-        write_tables(args.out, general, mdn, args.min_count)
+        write_tables(args.out, general, mdn, args.min_count, args.max_bytes)
     except (SourceError, ValueError) as exc:
         print(f"word_pairs: {exc}", file=sys.stderr)
         return 1
@@ -417,6 +456,7 @@ def parser() -> argparse.ArgumentParser:
     build.add_argument("--out", required=True, type=Path)
     build.add_argument("--file", action="append", default=[], type=file_argument)
     build.add_argument("--min-count", type=positive_integer, default=2)
+    build.add_argument("--max-bytes", type=positive_integer, default=262144)
     return argument_parser
 
 
