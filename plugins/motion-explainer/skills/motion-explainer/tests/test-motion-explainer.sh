@@ -11,10 +11,10 @@
 #      to suit the background, and the cast stands with their tops at one height.
 #   3. In a headless browser: actors and objects never overlap, chart lines come from layout offsets, a
 #      holder hangs and stands its items on its anchor line, a screen zooms to a rect of a taller page, a
-#      beat fires its effect while a jump fires none, the video plays once, pauses, resumes, and jumps to a
-#      step from the bar, reduced motion shows each scene at its end and fires no effect, a phone width
-#      has no sideways scroll and a readable line, the page reads in light and dark, and the figures draw
-#      from the script's objects.
+#      beat fires its effect while a jump fires none, the video plays once, pauses, and replays, the row
+#      under it plays, seeks, marks steps, shows the time, changes speed, and accepts keys, reduced motion
+#      shows each scene at its end and fires no effect, a phone width has no sideways scroll and a readable
+#      line, the page reads in light and dark, and the figures draw from the script's objects.
 #   4. capture.py saves scene frames and a sheet and prints the errors of the page, and both examples build
 #      with the default theme.
 #   5. record.py writes a 1920x1080 MP4 at 30 fps without the bar of steps or the pause badge, and stops
@@ -34,15 +34,15 @@
 #   9. A page in Japanese breaks all its text between phrases, so a playing bubble keeps a word on one
 #      line, and a phrase longer than the bubble still wraps inside it; a page in English keeps its
 #      breaks between words.
-#  10. The badge of a paused video sits small at the right end of the row of the bar of steps, so at no
-#      pause of the probe video or the redelivery example does it cover a picture or a name tag of the
-#      cast, a thing, or the bubble.
+#  10. The badge of a paused video sits small at the bottom right of the frame, so at no pause of the probe
+#      video or the redelivery example does it cover a picture or a name tag of the cast, a thing, or the
+#      bubble.
 #  11. The picture and the buttons of a card sit in its middle at the size the script gives them, while its
 #      title, text, and checks start at its left edge, and a button in a row keeps the place of its row.
 #  12. An arrow is an outlined line whose white dots flow toward its head, its line ends inside the head, and
 #      its label stays clear of the outline. A script with chapters bar shows nothing at the top of the
-#      frame, the chosen tab keeps its words in line, build refuses another value, and a marked row of
-#      Sakuga checks holds its box and the box's shadow.
+#      frame, the time bar marks its chapters, the chosen tab keeps its words in line, build refuses another
+#      value, and a marked row of Sakuga checks holds its box and the box's shadow.
 #
 # The browser cases open a copy of a built page with a probe script added. The probe drives window.MX and
 # writes what it saw into <pre id="mx-probe">, which `browser.py dump` prints. Animation frames do not run
@@ -711,7 +711,7 @@ if got["jumped"]:
 '
 }
 
-the_video_plays_pauses_and_jumps_to_a_step_from_the_bar() {
+the_video_plays_pauses_and_replays() {
   build_probe || return 1
   js player <<'JS'
 const stepNow = () => { const c = video.querySelector('.step .cur:not(.out)'); return c ? c.textContent : ''; };
@@ -728,10 +728,6 @@ if (button) { button.click(); await wait(400); out.resumed = MX.playing() && MX.
 await wait(MX.END + 2000);
 out.ended = !MX.playing() && MX.now() === MX.END;
 out.replay = button ? button.textContent.trim() : null;
-const segs = [...video.querySelectorAll('.progress .seg')];
-out.segs = segs.length;
-out.steps = MX.steps.map(s => s.name);
-if (segs[2]) { segs[2].click(); await wait(100); out.jump = { t: MX.now(), from: MX.steps[2].t, playing: MX.playing(), step: stepNow() }; }
 JS
   probe_js "$WORK/probe.html" player 1000 || return 1
   judge player '
@@ -745,11 +741,177 @@ if not got["button"] or not got.get("resumed"):
     print("the play button does not resume the video"); sys.exit(1)
 if not got["ended"] or got["replay"] != "Replay":
     print("the video does not stop at its end with the button offering a replay (%r)" % got["replay"]); sys.exit(1)
-if got["segs"] != 4 or got["steps"] != ["One", "Two", "Three", "Four"]:
-    print("the bar has %d segments for the steps %s, want 4" % (got["segs"], got["steps"])); sys.exit(1)
-j = got.get("jump") or {}
-if not j or not (j["from"] <= j["t"] <= j["from"] + 300) or not j["playing"] or "Three" not in j["step"]:
-    print("the third segment does not play from the start of its step: %s" % j); sys.exit(1)
+'
+}
+
+the_row_under_the_video_holds_the_play_button_the_time_bar_the_time_and_the_speed() {
+  build_probe || return 1
+  js player-row <<'JS'
+const row = document.querySelector('#me-player .me-under'), bar = document.getElementById('me-bar');
+out.order = row ? [...row.children].map(e => e.id) : null;
+out.bar = bar && { role: bar.getAttribute('role'), min: bar.getAttribute('aria-valuemin'), max: bar.getAttribute('aria-valuemax'), now: bar.getAttribute('aria-valuenow') };
+out.legacy = { progress: video.querySelectorAll('.progress').length, seg: video.querySelectorAll('.seg').length };
+out.end = MX.END; out.clock = MX.now();
+JS
+  probe_js "$WORK/probe.html" player-row 1000 || return 1
+  judge player-row '
+if got["order"] != ["me-play", "me-bar", "me-time", "me-speed"]:
+    print("the row holds %s, want the play button, time bar, time, and speed in that order" % got["order"]); sys.exit(1)
+b = got["bar"]
+if not b or b["role"] != "slider" or b["min"] != "0" or b["max"] != str(round(got["end"])) or b["now"] is None:
+    print("the time bar is not a slider from 0 to MX.END with its current clock value: %s" % b); sys.exit(1)
+if not b["now"].isdigit() or abs(int(b["now"]) - round(got["clock"])) > 1:
+    print("the time bar has current value %r while the clock is %.1f ms" % (b["now"], got["clock"])); sys.exit(1)
+if got["legacy"]["progress"] or got["legacy"]["seg"]:
+    print("the video frame still holds %d progress bars and %d segments" % (got["legacy"]["progress"], got["legacy"]["seg"])); sys.exit(1)
+'
+}
+
+the_time_bar_moves_the_video_to_the_point_clicked_or_dragged() {
+  build_probe || return 1
+  js player-drag <<'JS'
+const bar = document.getElementById('me-bar');
+if (!bar) out.missing = 'no #me-bar';
+else {
+  const r = bar.getBoundingClientRect(), point = n => r.left + r.width * n;
+  const pointer = (type, x) => new PointerEvent(type, { bubbles: true, clientX: x });
+  MX.pause();
+  bar.dispatchEvent(pointer('pointerdown', point(.4)));
+  out.down = { now: MX.now(), playing: MX.playing() };
+  window.dispatchEvent(pointer('pointermove', point(.7))); out.move = MX.now();
+  window.dispatchEvent(pointer('pointermove', r.right + r.width)); out.clamp = MX.now();
+  window.dispatchEvent(pointer('pointerup', r.right + r.width)); out.afterPause = MX.playing();
+  MX.play(); await wait(60);
+  bar.dispatchEvent(pointer('pointerdown', point(.2))); window.dispatchEvent(pointer('pointerup', point(.2)));
+  out.playing = { now: MX.now(), playing: MX.playing() };
+}
+out.end = MX.END;
+JS
+  probe_js "$WORK/probe.html" player-drag 1000 || return 1
+  judge player-drag '
+if got.get("missing"):
+    print(got["missing"]); sys.exit(1)
+end, tol = got["end"], got["end"] * .01
+for name, value, want in [("press", got["down"]["now"], .4), ("drag", got["move"], .7), ("playing press", got["playing"]["now"], .2)]:
+    if abs(value - end * want) > tol:
+        print("the %s puts the clock at %.0f ms, want %.0f ms" % (name, value, end * want)); sys.exit(1)
+if got["down"]["playing"] or got["afterPause"]:
+    print("dragging a paused video changes whether it is playing"); sys.exit(1)
+if abs(got["clamp"] - end) > 1:
+    print("dragging past the right edge leaves the clock at %.0f ms, want %.0f ms" % (got["clamp"], end)); sys.exit(1)
+if not got["playing"]["playing"]:
+    print("dragging a playing video pauses it"); sys.exit(1)
+'
+}
+
+the_time_bar_marks_the_start_of_each_step() {
+  build_probe || return 1
+  js player-marks <<'JS'
+const marks = [...document.querySelectorAll('#me-bar .me-mark')];
+out.marks = marks.map(m => m.style.left);
+out.steps = MX.steps.map(s => s.t / MX.END * 100);
+JS
+  probe_js "$WORK/probe.html" player-marks 1000 || return 1
+  script_variant marks-bar 's["chapters"] = "bar"' || return 1
+  build "$OUT_THEME" "$WORK/marks-bar/script.json" "$WORK/marks-bar/page.html" || return 1
+  js player-chapter-marks <<'JS'
+out.marks = document.querySelectorAll('#me-bar .me-mark').length;
+out.steps = MX.steps.length;
+JS
+  probe_js "$WORK/marks-bar/page.html" player-chapter-marks 1000 || return 1
+  judge player-marks '
+if len(got["marks"]) != 4 or len(got["marks"]) != len(got["steps"]):
+    print("the time bar has %d marks for %d steps, want 4" % (len(got["marks"]), len(got["steps"]))); sys.exit(1)
+for n, (left, want) in enumerate(zip(got["marks"], got["steps"])):
+    try: seen = float(left.rstrip("%"))
+    except ValueError: print("mark %d has left %r" % (n + 1, left)); sys.exit(1)
+    if abs(seen - want) > .5:
+        print("mark %d starts at %.2f%%, want %.2f%%" % (n + 1, seen, want)); sys.exit(1)
+'
+  judge player-chapter-marks '
+if got["marks"] != got["steps"] or not got["marks"]:
+    print("the chapters bar has %d marks for %d chapters" % (got["marks"], got["steps"])); sys.exit(1)
+'
+}
+
+the_time_under_the_video_shows_the_elapsed_and_total_time() {
+  build_probe || return 1
+  js player-time <<'JS'
+const time = document.getElementById('me-time');
+out.initial = time && time.textContent.trim(); out.end = MX.END;
+if (time) {
+  MX.seek(42000, false); await wait(40); out.seek = time.textContent.trim();
+  MX.play(); const before = time.textContent.trim(); await wait(1500); out.play = { before, after: time.textContent.trim() };
+}
+JS
+  probe_js "$WORK/probe.html" player-time 1000 || return 1
+  judge player-time '
+import re
+if not got["initial"] or not re.match(r"^\\d+:\\d\\d / \\d+:\\d\\d$", got["initial"]):
+    print("the time reads %r, not elapsed / total" % got["initial"]); sys.exit(1)
+total = got["end"] // 1000
+want = "%d:%02d" % (total // 60, total % 60)
+if not got["initial"].endswith(" / " + want):
+    print("the total time is %r, want %s" % (got["initial"], want)); sys.exit(1)
+if not got.get("seek", "").startswith("0:42 / "):
+    print("seeking to 42000 ms reads %r, want 0:42" % got.get("seek")); sys.exit(1)
+if got["play"]["after"] <= got["play"]["before"]:
+    print("the elapsed time does not grow while playing (%s to %s)" % (got["play"]["before"], got["play"]["after"])); sys.exit(1)
+'
+}
+
+a_speed_from_the_menu_plays_the_beats_and_motions_at_that_speed() {
+  build_probe || return 1
+  js player-speed <<'JS'
+const speed = document.getElementById('me-speed'), menu = document.getElementById('me-speed-menu');
+out.before = speed && speed.textContent.trim();
+if (speed) speed.click();
+out.menu = menu && { shown: !menu.hidden && getComputedStyle(menu).display !== 'none', rates: [...menu.querySelectorAll('button[data-rate]')].map(b => b.dataset.rate) };
+const choice = menu && menu.querySelector('button[data-rate="1.5"]');
+if (choice) choice.click();
+out.after = speed && speed.textContent.trim(); out.rate = typeof MX.rate === 'function' ? MX.rate() : null;
+out.closed = menu && (menu.hidden || getComputedStyle(menu).display === 'none');
+MX.seek(0, false); const page = performance.now(), clock = MX.now(); MX.play(); await wait(1500);
+out.advance = { page: performance.now() - page, clock: MX.now() - clock, animations: document.getAnimations().filter(a => a.playState === 'running').map(a => a.playbackRate) };
+JS
+  probe_js "$WORK/probe.html" player-speed 1000 || return 1
+  judge player-speed '
+want = ["0.5", "0.75", "1", "1.25", "1.5", "2"]
+if not got.get("menu") or not got["menu"]["shown"] or got["menu"]["rates"] != want:
+    print("the speed menu is %s, want visible buttons at %s" % (got.get("menu"), want)); sys.exit(1)
+if got["rate"] != 1.5 or got["after"] == got["before"] or not got["closed"]:
+    print("choosing 1.5 leaves rate=%s, button=%r, menu closed=%s" % (got["rate"], got["after"], got["closed"])); sys.exit(1)
+a = got["advance"]
+if abs(a["clock"] - a["page"] * 1.5) > a["page"] * .15:
+    print("the clock advanced %.0f ms in %.0f page ms at 1.5x" % (a["clock"], a["page"])); sys.exit(1)
+if any(abs(rate - 1.5) > .001 for rate in a["animations"]):
+    print("running animations have playback rates %s, want 1.5" % a["animations"]); sys.exit(1)
+'
+}
+
+keys_play_pause_and_move_the_video_by_5_seconds() {
+  build_probe || return 1
+  js player-keys <<'JS'
+const player = document.getElementById('me-player'), key = name => { const e = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }); player.dispatchEvent(e); return e.defaultPrevented; };
+video.click(); await wait(30); out.paused = !MX.playing() && document.activeElement === player && player.getAttribute('tabindex') === '0';
+out.spacePlay = key(' '); await wait(40); out.playing = MX.playing();
+out.spacePause = key(' '); await wait(30); out.stopped = !MX.playing();
+MX.seek(20000, false); out.right = { value: MX.now(), prevented: key('ArrowRight') }; await wait(20); out.right.value = MX.now();
+out.left = { value: MX.now(), prevented: key('ArrowLeft') }; await wait(20); out.left.value = MX.now();
+MX.seek(2000, false); out.edge = { prevented: key('ArrowLeft') }; await wait(20); out.edge.value = MX.now();
+JS
+  probe_js "$WORK/probe.html" player-keys 1000 || return 1
+  judge player-keys '
+if not got["paused"]:
+    print("clicking the video does not pause it and focus #me-player with tabindex 0"); sys.exit(1)
+if not got["spacePlay"] or not got["playing"] or not got["spacePause"] or not got["stopped"]:
+    print("Space does not prevent its default and toggle play and pause"); sys.exit(1)
+if not got["right"]["prevented"] or abs(got["right"]["value"] - 25000) > 50:
+    print("ArrowRight reaches %.0f ms, want 25000 ms" % got["right"]["value"]); sys.exit(1)
+if not got["left"]["prevented"] or abs(got["left"]["value"] - 20000) > 50:
+    print("ArrowLeft reaches %.0f ms, want 20000 ms" % got["left"]["value"]); sys.exit(1)
+if not got["edge"]["prevented"] or got["edge"]["value"] != 0:
+    print("ArrowLeft at 2000 ms reaches %.0f ms, want 0 ms" % got["edge"]["value"]); sys.exit(1)
 '
 }
 
@@ -1923,12 +2085,12 @@ for text, cuts in got["lines"].items():
 '
 }
 
-# badge_pauses <name> <page>: plays the video of the page on the clock with the bar and the badge shown,
-# pauses once a second, and saves to $WORK/<name>.json, for each pause, the boxes of the badge, the bar,
-# and every picture, name tag, thing, and bubble on screen, in frame pixels.
+# badge_pauses <name> <page>: plays the video of the page on the clock with the badge shown, pauses once a
+# second, and saves to $WORK/<name>.json, for each pause, the box of the badge and every picture, name tag,
+# thing, and bubble on screen, in frame pixels.
 badge_pauses() {
   [ -s "$WORK/$1.json" ] && return 0
-  clock_probe "$2" "$1" '#me-player > .mx .pausebadge { display: grid !important; } #me-player > .mx .progress { display: flex !important; }' <<'PY'
+  clock_probe "$2" "$1" '#me-player > .mx .pausebadge { display: grid !important; }' <<'PY'
 MEASURE = r"""(() => {
   const mx = document.querySelector('#me-player > .mx'), m = mx.getBoundingClientRect();
   const shown = e => {
@@ -1949,7 +2111,7 @@ MEASURE = r"""(() => {
   for (const b of mx.querySelectorAll('.bubble')) if (shown(b)) items.push(['the bubble', box(b)]);
   const badge = mx.querySelector('.pausebadge');
   return { t: MX.now(), paused: mx.hasAttribute('data-paused'), opacity: +getComputedStyle(badge).opacity,
-           badge: box(badge), bar: box(mx.querySelector('.progress')), size: [m.width, m.height], items };
+           badge: box(badge), size: [m.width, m.height], items };
 })()"""
 end, t = ev("MX.END"), 500
 out["pauses"] = []
@@ -1992,22 +2154,20 @@ if hits:
   done
 }
 
-the_paused_badge_sits_at_the_right_end_of_the_bar() {
+the_paused_badge_sits_at_the_bottom_right_of_the_frame() {
   build_probe || return 1
   badge_pauses badge-probe "$WORK/probe.html" || return 1
   judge badge-probe '
 for p in got["pauses"]:
-    a, bar = p["badge"], p["bar"]
+    a = p["badge"]
     w, h = a[2] - a[0], a[3] - a[1]
     if abs(w - 20) > 0.5 or abs(h - 20) > 0.5:
         print("the paused badge is %.1f x %.1f frame pixels, want 20 x 20" % (w, h)); sys.exit(1)
-    if a[0] < bar[2]:
-        print("the paused badge starts at x %.1f, left of the end of the bar at %.1f" % (a[0], bar[2])); sys.exit(1)
-    mid = (bar[1] + bar[3]) / 2
-    if not a[1] <= mid <= a[3]:
-        print("the paused badge spans y %.1f to %.1f, off the row of the bar at %.1f" % (a[1], a[3], mid)); sys.exit(1)
-    if a[2] > p["size"][0] or a[3] > p["size"][1]:
-        print("the paused badge runs out of the frame to %.1f, %.1f" % (a[2], a[3])); sys.exit(1)
+    right, bottom = p["size"][0] - a[2], p["size"][1] - a[3]
+    if right < 0 or right > 24:
+        print("the paused badge ends %.1f frame pixels from the right edge, want 0 to 24" % right); sys.exit(1)
+    if bottom < 0 or bottom > 12:
+        print("the paused badge ends %.1f frame pixels from the bottom edge, want 0 to 12" % bottom); sys.exit(1)
 '
 }
 
@@ -2190,8 +2350,6 @@ await wait(300);
 const t = video.querySelector('.ttl'), r = t ? t.getBoundingClientRect() : null, cs = t ? getComputedStyle(t) : null;
 out.top = t ? { shown: cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0 && r.width > 0 && r.height > 0, text: t.innerText.trim() } : null;
 out.tabs = !!video.querySelector('sakuga-tabs');
-out.segs = video.querySelectorAll('.progress .seg').length;
-out.steps = MX.steps.length;
 JS
   probe_js "$WORK/bar/page.html" bar 1000 || return 1
   judge bar '
@@ -2199,8 +2357,6 @@ if got["top"] and got["top"]["shown"]:
     print("the top of the frame shows %r" % got["top"]["text"][:60]); sys.exit(1)
 if got["tabs"]:
     print("the frame holds a tab bar"); sys.exit(1)
-if got["segs"] != got["steps"] or not got["segs"]:
-    print("the bar has %d segments for %d chapters" % (got["segs"], got["steps"])); sys.exit(1)
 '
 }
 
@@ -2683,7 +2839,13 @@ check "chart lines are the same while nodes pop in and at rest" chart_lines_are_
 check "a holder hangs and stands its items on the anchor line" a_holder_hangs_and_stands_its_items_on_the_anchor_line
 check "a screen zooms to a rect of a taller page" a_screen_zooms_to_a_rect_of_a_taller_page
 check "a beat fires its effect, and a jump fires none" a_beat_fires_its_effect_and_a_jump_fires_none
-check "the video plays, pauses, and jumps to a step from the bar" the_video_plays_pauses_and_jumps_to_a_step_from_the_bar
+check "the video plays, pauses, and replays" the_video_plays_pauses_and_replays
+check "the row under the video holds the play button, the time bar, the time, and the speed" the_row_under_the_video_holds_the_play_button_the_time_bar_the_time_and_the_speed
+check "the time bar moves the video to the point clicked or dragged" the_time_bar_moves_the_video_to_the_point_clicked_or_dragged
+check "the time bar marks the start of each step" the_time_bar_marks_the_start_of_each_step
+check "the time under the video shows the elapsed and total time" the_time_under_the_video_shows_the_elapsed_and_total_time
+check "a speed from the menu plays the beats and motions at that speed" a_speed_from_the_menu_plays_the_beats_and_motions_at_that_speed
+check "keys play, pause, and move the video by 5 seconds" keys_play_pause_and_move_the_video_by_5_seconds
 check "reduced motion shows each scene at its end" reduced_motion_shows_each_scene_at_its_end
 check "reduced motion fires no effect and still changes poses" reduced_motion_fires_no_effect_and_still_changes_poses
 check "a phone width has no sideways scroll and readable scene text" a_phone_width_has_no_sideways_scroll_and_readable_scene_text
@@ -2715,7 +2877,7 @@ check "a Japanese page breaks all its text between phrases" a_japanese_page_brea
 check "a phrase longer than the bubble still wraps inside it" a_phrase_longer_than_the_bubble_still_wraps_inside_it
 check "an English bubble keeps its words whole" an_english_bubble_keeps_its_words_whole
 check "the paused badge covers no one" the_paused_badge_covers_no_one
-check "the paused badge sits at the right end of the bar" the_paused_badge_sits_at_the_right_end_of_the_bar
+check "the paused badge sits at the bottom right of the frame" the_paused_badge_sits_at_the_bottom_right_of_the_frame
 check "the picture and the buttons of a card sit in its middle" the_picture_and_the_buttons_of_a_card_sit_in_its_middle
 check "the title, the text, and the checks of a card stay at the left" the_title_the_text_and_the_checks_of_a_card_stay_at_the_left
 check "a card picture keeps the size the script gives it" a_card_picture_keeps_the_size_the_script_gives_it
