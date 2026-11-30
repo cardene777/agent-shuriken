@@ -52,10 +52,11 @@ run() {
   status=$?
 }
 
-# fixture <folder>: writes two source files and a manifest with file:// addresses under the folder.
-# The manifest lists a required document and an on-demand file that only sets colors.
+# fixture <folder> [guidebook-alt source] [guidebook-alt fingerprint]: writes source files and a
+# manifest with file:// addresses under the folder. The optional text file keeps old fixtures small.
 fixture() {
   local dir="$1"
+  local alt_source="${2:-}" alt_fingerprint="${3:-}"
   mkdir -p "$dir/src"
   printf 'official guidebook\n' > "$dir/src/guidebook.pdf"
   printf '{"dataColors": ["#000000"]}\n' > "$dir/src/theme.json"
@@ -67,6 +68,37 @@ fixture() {
    "title": "Theme", "attach": "on-demand", "when": "When the drawing tool reads a theme file", "palette": true}
 ]
 EOF
+  [ -n "$alt_source" ] || return 0
+  cp "$alt_source" "$dir/src/guidebook-alt.txt"
+  [ -n "$alt_fingerprint" ] || alt_fingerprint="$(sha "$dir/src/guidebook-alt.txt")"
+  python3 - "$dir/manifest.json" "$dir/src/guidebook-alt.txt" "$alt_fingerprint" <<'PY'
+import json
+import sys
+
+manifest, source, fingerprint = sys.argv[1:]
+with open(manifest, encoding="utf-8") as handle:
+    rows = json.load(handle)
+rows.append({
+    "path": "guidebook-alt.txt",
+    "url": f"file://{source}",
+    "sha256": fingerprint,
+    "title": "Guidebook text",
+    "attach": "on-demand",
+    "when": "When the guidebook text is needed",
+})
+with open(manifest, "w", encoding="utf-8") as handle:
+    json.dump(rows, handle)
+PY
+}
+
+# cp932_guidebook <file>: writes the published Shift_JIS text with its CRLF endings.
+cp932_guidebook() {
+  python3 - "$1" <<'PY'
+import sys
+
+with open(sys.argv[1], "wb") as sink:
+    sink.write("ダッシュボードの手引き\r\n第1章 目的\r\n".encode("cp932"))
+PY
 }
 
 # stamps <folder>: prints the inode, modification time, and path of every file under the folder.
@@ -333,6 +365,56 @@ fetch_rejects_wrong_fingerprint() {
   [ "$(cd "$T/wrong/dest" && find . -type f | grep -c .)" = 1 ] || { why="the destination holds leftovers: $(cd "$T/wrong/dest" && find . -type f | tr '\n' ' ')"; return 1; }
 }
 
+fetch_writes_utf8_guidebook_copy() {
+  need "$FETCH" || return 1
+  local source result
+  mkdir -p "$T/utf8-copy"
+  source="$T/utf8-copy/published-guidebook-alt.txt"
+  cp932_guidebook "$source"
+  fixture "$T/utf8-copy" "$source"
+  run python3 "$FETCH" --manifest "$T/utf8-copy/manifest.json" --dest "$T/utf8-copy/dest"
+  [ "$status" -eq 0 ] || { why="the fetch exited $status: $out"; return 1; }
+  [ -f "$T/utf8-copy/dest/guidebook-alt.utf8.txt" ] \
+    || { why="the UTF-8 copy was not written"; return 1; }
+  result="$(python3 - "$T/utf8-copy/src/guidebook-alt.txt" "$T/utf8-copy/dest/guidebook-alt.txt" "$T/utf8-copy/dest/guidebook-alt.utf8.txt" <<'PY'
+import sys
+
+published, fetched, converted = (open(path, "rb").read() for path in sys.argv[1:])
+if fetched != published:
+    sys.exit("the published bytes changed")
+if b"\r" in converted:
+    sys.exit("the UTF-8 copy keeps a carriage return")
+try:
+    text = converted.decode("utf-8")
+except UnicodeDecodeError as error:
+    sys.exit(f"the UTF-8 copy cannot be decoded: {error}")
+expected = published.decode("cp932").replace("\r\n", "\n")
+if text != expected:
+    sys.exit(f"the UTF-8 copy is {text!r}, not {expected!r}")
+PY
+)" || { why="$result"; return 1; }
+}
+
+fetch_writes_no_utf8_copy_after_guidebook_rejection() {
+  need "$FETCH" || return 1
+  local source wrong
+  mkdir -p "$T/utf8-rejection"
+  source="$T/utf8-rejection/published-guidebook-alt.txt"
+  cp932_guidebook "$source"
+  fixture "$T/utf8-rejection" "$source"
+  run python3 "$FETCH" --manifest "$T/utf8-rejection/manifest.json" --dest "$T/utf8-rejection/dest"
+  [ "$status" -eq 0 ] || { why="the initial fetch exited $status: $out"; return 1; }
+  [ -f "$T/utf8-rejection/dest/guidebook-alt.utf8.txt" ] \
+    || { why="the initial fetch did not write the UTF-8 copy"; return 1; }
+  wrong="$(printf 'another file\n' | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())')"
+  jq --arg s "$wrong" '(.[] | select(.path == "guidebook-alt.txt") | .sha256) = $s' \
+    "$T/utf8-rejection/manifest.json" > "$T/utf8-rejection/bad.json"
+  run python3 "$FETCH" --manifest "$T/utf8-rejection/bad.json" --dest "$T/utf8-rejection/dest"
+  [ "$status" -ne 0 ] || { why="a file with a different fingerprint was accepted: $out"; return 1; }
+  [ ! -e "$T/utf8-rejection/dest/guidebook-alt.utf8.txt" ] \
+    || { why="the UTF-8 copy remained after the guidebook fingerprint was rejected"; return 1; }
+}
+
 # The SKILL.md runs the fetch before it lists the attachments, and the list refuses unfetched files.
 skill_fetches_first() {
   need "$SKILL" "$ATTACH" || return 1
@@ -437,6 +519,24 @@ falls_back_to_fetched() {
   done
 }
 
+on_demand_row_names_utf8_guidebook_copy() {
+  need "$ATTACH" "$FETCH" || return 1
+  local source
+  mkdir -p "$T/utf8-attachment"
+  source="$T/utf8-attachment/published-guidebook-alt.txt"
+  cp932_guidebook "$source"
+  fixture "$T/utf8-attachment" "$source"
+  mkdir -p "$T/utf8-attachment/repo"
+  run python3 "$FETCH" --manifest "$T/utf8-attachment/manifest.json" --dest "$T/utf8-attachment/official"
+  [ "$status" -eq 0 ] || { why="the fetch exited $status: $out"; return 1; }
+  run python3 "$ATTACH" --repo "$T/utf8-attachment/repo" --manifest "$T/utf8-attachment/manifest.json" --official "$T/utf8-attachment/official"
+  [ "$status" -eq 0 ] || { why="the list exited $status: $out"; return 1; }
+  printf '%s\n' "$out" | grep -qxF "on-demand	$T/utf8-attachment/official/guidebook-alt.utf8.txt	When the guidebook text is needed" \
+    || { why="the UTF-8 guidebook text is not on demand: $out"; return 1; }
+  ! printf '%s\n' "$out" | grep -qF "$T/utf8-attachment/official/guidebook-alt.txt" \
+    || { why="the on-demand list still names guidebook-alt.txt: $out"; return 1; }
+}
+
 # judge <name> <table rows>: writes a screen specification and prints the first pass's verdict.
 judge() {
   {
@@ -497,10 +597,13 @@ check "the fetch script uses only the standard library" fetch_standard_library
 check "fetch writes every listed file with a matching fingerprint" fetch_writes_listed_files
 check "a second fetch downloads nothing" second_fetch_downloads_nothing
 check "fetch rejects a file whose fingerprint differs" fetch_rejects_wrong_fingerprint
+check "fetch writes a UTF-8 copy of the guidebook text with LF line endings" fetch_writes_utf8_guidebook_copy
+check "fetch writes no UTF-8 copy when the guidebook text fails its fingerprint" fetch_writes_no_utf8_copy_after_guidebook_rejection
 check "the SKILL.md fetches before attaching" skill_fetches_first
 check "the themed request drops the official palette" themed_request_drops_palette
 check "the attachment list follows the repository declaration" follows_declaration
 check "the attachment list falls back to the fetched files" falls_back_to_fetched
+check "the on-demand row names the UTF-8 copy of the guidebook text" on_demand_row_names_utf8_guidebook_copy
 check "the first pass marks a chart with a total as a candidate" marks_candidates
 check "the notices name the source and the license" notices_name_source_and_license
 
