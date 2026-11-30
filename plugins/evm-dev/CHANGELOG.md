@@ -10,6 +10,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - `solidity-code` and `contract-tests` follow rules that prevent defects where a project has none of its own: times in `uint40` or wider, named arguments for arguments of the same type, user-defined value types, and struct invariants kept by the struct's functions; one behavior per test, and a fuzz input in place of a fixed value for the same condition
 - The `evm-standards` item on ERC-7546 gives the dictionary slot, how a proxy finds the code of each call through `getImplementation(bytes4)`, and each dictionary function with the level the document gives it, and names `metacontract/mc`, a Foundry framework that implements the standard
 - `contract-deploy` uses `contract-deploy.py record --write` to name each contract's type and compiled artifact in `deployments/<chain id>.json`: a new `types` object maps each type to its artifact under `out/` or the Ignition deployment's `artifacts/` and the artifact's SHA-256, so an app loads the ABI and the address from the record alone
+- The `ethereum-knowledge` item on proving blocks in a zkVM says that the Zeth repository `boundless-xyz/zeth` is archived and read-only as of 2026-11-30, and no longer says that Zeth is still updated
 
 ### Added
 
