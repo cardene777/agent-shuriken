@@ -707,7 +707,7 @@ if (barTrack) for (const c of CH) {
   if (c.name) mark.title = c.name;
   barTrack.append(mark);
 }
-const clockText = t => { const s = Math.floor(t / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const clockText = t => { const s = Math.floor(Math.max(0, Math.min(END, t)) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 let shownSecond = -1;
 function setBar(t) {
   const p = Math.max(0, Math.min(1, t / END));

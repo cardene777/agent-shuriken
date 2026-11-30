@@ -5,6 +5,10 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-01
+
+- The time under the video reads `0:00` right after the video starts from its start. Before, it read `-1:-1`, since a browser can stamp the first frame of a play before the moment the play began, which put the clock a little below 0
+
 ## [2.0.0] - 2026-12-01
 
 - The row under the video holds the play button, a time bar with a mark at the start of each step, the elapsed and total time, and a speed menu from 0.5 to 2 times, in place of the bar of steps inside the video. A click or a drag on the time bar moves the video to that point, the chosen speed moves the clock, the timers, and every running animation alike, and after a click on the player, Space plays and pauses and the left and right arrows move 5 seconds. The recorded MP4 still shows only the video
@@ -52,7 +56,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - Figures under the player answer one question each, drawn from the same art: the stage at the end of a scene with numbered labels, the order of states joined by arrows, two cases side by side, and a table
 - The page works at a phone width without sideways scroll, reads in light and dark, and names its colors and fonts after the keys of the shared theme file
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.0.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.0.1...HEAD
+[2.0.1]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.1
 [2.0.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.0
 [1.0.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v1.0.0
 [0.1.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v0.1.0

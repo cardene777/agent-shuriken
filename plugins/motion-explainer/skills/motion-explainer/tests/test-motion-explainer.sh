@@ -840,6 +840,12 @@ the_time_under_the_video_shows_the_elapsed_and_total_time() {
 const time = document.getElementById('me-time');
 out.initial = time && time.textContent.trim(); out.end = MX.END;
 if (time) {
+  // A browser stamps a frame with the time it began, which can come before the performance.now() that
+  // play read, so the first frames of a play from 0 can carry the clock below 0.
+  const raf = window.requestAnimationFrame;
+  window.requestAnimationFrame = f => setTimeout(() => f(performance.now() - 50), 16);
+  MX.seek(0, true); await wait(40); out.start = time.textContent.trim(); MX.pause();
+  window.requestAnimationFrame = raf;
   MX.seek(12000, false); await wait(40); out.seek = time.textContent.trim();
   MX.play(); const before = time.textContent.trim(); await wait(1500); out.play = { before, after: time.textContent.trim() };
 }
@@ -853,6 +859,8 @@ total = got["end"] // 1000
 want = "%d:%02d" % (total // 60, total % 60)
 if not got["initial"].endswith(" / " + want):
     print("the total time is %r, want %s" % (got["initial"], want)); sys.exit(1)
+if not got.get("start", "").startswith("0:00 / "):
+    print("starting to play reads %r, want 0:00" % got.get("start")); sys.exit(1)
 if not got.get("seek", "").startswith("0:12 / "):
     print("seeking to 12000 ms reads %r, want 0:12" % got.get("seek")); sys.exit(1)
 if got["play"]["after"] <= got["play"]["before"]:
