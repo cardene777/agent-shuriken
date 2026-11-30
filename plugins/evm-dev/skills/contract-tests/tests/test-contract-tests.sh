@@ -924,6 +924,44 @@ skill_rules() {
 }
 check "the SKILL.md keeps its rules" skill_rules
 
+# Checks that each test focuses on one behavior and names a failure.
+one_behavior_per_test() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'one behavior per test' \
+    'names what broke'; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md checks one behavior per test" one_behavior_per_test
+
+# Checks that a fuzz input replaces an equivalent fixed-value test.
+fuzz_over_fixed() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'When a fixed value and a fuzz input test the same condition, write the fuzz test'; do
+    grep -qF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md prefers a fuzz input to a fixed value" fuzz_over_fixed
+
+# Checks that the skill does not make rules of taste mandatory.
+no_taste_rules() {
+  local phrase
+  [ -f "$SKILL" ] || return 1
+  for phrase in \
+    'no interfaces' \
+    'NatSpec on every' \
+    'past tense' \
+    'composition over inheritance' \
+    'composition to inheritance'; do
+    ! grep -qiF -- "$phrase" "$SKILL" || return 1
+  done
+}
+check "the SKILL.md makes no rule of taste the default" no_taste_rules
+
 # The body is counted in words and the description in characters, as the size the agent reads.
 # 61 words above 600 hold the three musubi lines that follow solidity-code/commands (agent-shuriken#553).
 SKILL_WORDS_MAX=661
