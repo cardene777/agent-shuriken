@@ -81,6 +81,10 @@ note、ブログ、エッセイのような記事には当てず、上流の`ref
 | `musubi.json` | 読まない。`convey`のようなほかのスキルが、musubiで`references/connecting.md`にコンテンツ`connecting`として準拠するための宣言で、`musubi`の命令が読む |
 | `references/metaphor-words.tsv` | `scripts/suspects.py`が読む比喩の語の一覧。人が読むのは語を足す時だけ |
 | `scripts/suspects.py` | 上流の`lint.py`が数えない形を行ごとに指す時 (§5) |
+| `references/word-pairs.tsv` | 人が書いた日本語の技術文書から数えた、名詞と助詞と動詞の組の数。`scripts/word_pairs.py`が作り、比べる検査が読む。人は読まない |
+| `references/word-pairs-mdn.tsv` | `MDN Web Docs`の日本語版から数えた組の数で、`CC BY-SA 2.5`のため別のfileに置く。人は読まない |
+| `references/word-pairs-sources.tsv` | 組の数の元にした文書と、そのライセンスと版。文書を足す時に読む |
+| `scripts/word_pairs.py` | 人が書いた文書から組の数を作り直す時 |
 
 参照の英語版を次の表に挙げる。
 スキルは読まず、英語で読む人が使う。
