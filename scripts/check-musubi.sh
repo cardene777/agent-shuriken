@@ -82,8 +82,47 @@ check_inside() {
   musubi_check "${folders[@]}"
 }
 
+# The dragon check names a release before comparing the follows with the dragon skill.
 check_dragon() {
-  dragon_check "$DRAGON_URL"
+  [ -n "${DRAGON_REF:-}" ] \
+    || { echo "DRAGON_REF is not set, so no dragon release is named"; return 1; }
+  dragon_check "$DRAGON_URL" "$DRAGON_REF"
+}
+
+# Fetching a tagged dragon release reads the skill content at that tag, not the default branch.
+check_fetches_dragon_ref() {
+  local repo="$work/dragon-at-tag" dir="$work/dragon-at-tag-clone" read_at_tag read_after_tag
+  mkdir -p "$repo/$DRAGON_SKILLS/dragon" || return 1
+  git init --quiet "$repo" || return 1
+  printf 'at the tag\n' > "$repo/$DRAGON_SKILLS/dragon/SKILL.md"
+  git -C "$repo" add "$DRAGON_SKILLS/dragon/SKILL.md" || return 1
+  git -C "$repo" -c user.name=t -c user.email=t@example.invalid commit --quiet -m "🎨 chore(test): add tagged dragon skill" || return 1
+  git -C "$repo" tag v1.0.0 || return 1
+  printf 'after the tag\n' > "$repo/$DRAGON_SKILLS/dragon/SKILL.md"
+  git -C "$repo" add "$DRAGON_SKILLS/dragon/SKILL.md" || return 1
+  git -C "$repo" -c user.name=t -c user.email=t@example.invalid commit --quiet -m "🎨 chore(test): change dragon skill after tag" || return 1
+  read_at_tag="$(git -C "$repo" show v1.0.0:"$DRAGON_SKILLS/dragon/SKILL.md")" || return 1
+  read_after_tag="$(git -C "$repo" show HEAD:"$DRAGON_SKILLS/dragon/SKILL.md")" || return 1
+  [ "$read_at_tag" = "at the tag" ] && [ "$read_after_tag" = "after the tag" ] \
+    || { echo "the fixture does not hold v1.0.0 with at the tag and its default branch with after the tag"; return 1; }
+  fetch_dragon "file://$repo" "$dir" v1.0.0 || { echo "fetch_dragon could not fetch v1.0.0"; return 1; }
+  read_at_tag="$(<"$dir/$DRAGON_SKILLS/dragon/SKILL.md")"
+  [ "$read_at_tag" = "at the tag" ] \
+    || { echo "fetch_dragon read: $read_at_tag"; return 1; }
+}
+
+# DRAGON_REF names the newest dragon version invoked by a skill.
+check_dragon_ref_is_newest() {
+  local versions="$work/dragon-versions" match newest actual
+  : > "$versions"
+  while IFS= read -r match; do
+    printf '%s\n' "${match##*@}" >> "$versions"
+  done < <(grep -rhoE '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' plugins/*/skills/)
+  newest="$(LC_ALL=C sort -t. -k1,1n -k2,2n -k3,3n "$versions" | tail -1)"
+  [ -n "$newest" ] || { echo "no skill runs @cardenelabs/dragon@X.Y.Z"; return 1; }
+  actual="${DRAGON_REF:-not set}"
+  [ "$actual" = "v$newest" ] \
+    || { echo "DRAGON_REF is $actual, but the newest dragon version a skill runs is $newest"; return 1; }
 }
 
 # A copy of a provider whose content changed after the consumer's last check is refused, and the
@@ -102,10 +141,38 @@ check_refuses_stale() {
     || { echo "convey was not refused after connecting.md of japanese-writing changed:"; printf '%s\n' "$out" | tail -3; return 1; }
 }
 
+# A tag missing from a reachable dragon repository fails the dragon check and names the tag.
+check_dragon_missing_tag() {
+  local repo="$work/dragon-without-tags" out status
+  mkdir -p "$repo/$DRAGON_SKILLS/dragon" || return 1
+  git init --quiet "$repo" || return 1
+  printf 'untagged dragon skill\n' > "$repo/$DRAGON_SKILLS/dragon/SKILL.md"
+  git -C "$repo" add "$DRAGON_SKILLS/dragon/SKILL.md" || return 1
+  git -C "$repo" -c user.name=t -c user.email=t@example.invalid commit --quiet -m "🎨 chore(test): add untagged dragon skill" || return 1
+  out="$(dragon_check "file://$repo" v9.9.9 2>&1)"
+  status=$?
+  [ "$status" -eq 1 ] && printf '%s\n' "$out" | grep -qF v9.9.9 \
+    || { echo "the dragon check exited $status for v9.9.9:"; printf '%s\n' "$out"; return 1; }
+}
+
+# The release documentation says that follows use the dragon release named by DRAGON_REF.
+check_dragon_release_docs() {
+  local failed=0 file
+  for file in AGENTS.md docs/releasing.md docs/releasing.ja.md; do
+    grep -qF DRAGON_REF "$file" || { echo "$file does not contain DRAGON_REF"; failed=1; }
+  done
+  for file in AGENTS.md docs/releasing.md CHANGELOG.md; do
+    grep -qF "dragon's default branch" "$file" && { echo "$file contains dragon's default branch"; failed=1; }
+  done
+  grep -qF 'dragonの既定のブランチ' docs/releasing.ja.md \
+    && { echo 'docs/releasing.ja.md contains dragonの既定のブランチ'; failed=1; }
+  return "$failed"
+}
+
 # When dragon cannot be fetched, the dragon check is skipped and names where it tried to fetch from.
 check_dragon_skip() {
   local url="file://$work/no-such-repository" out status
-  out="$(dragon_check "$url" 2>&1)"
+  out="$(dragon_check "$url" v9.9.9 2>&1)"
   status=$?
   [ "$status" -eq 77 ] || { echo "the dragon check exited $status for $url, not 77 (skip)"; return 1; }
   printf '%s\n' "$out" | grep -qF "could not fetch the dragon skill from $url" \
@@ -120,8 +187,12 @@ check_run_by_check_sh() {
 
 run "musubi declarations inside the repository match" check_inside
 run "musubi follows of dragon match the dragon skill" check_dragon
+run "the dragon check reads the dragon skill at the tag DRAGON_REF names" check_fetches_dragon_ref
+run "DRAGON_REF is the newest dragon version a skill runs" check_dragon_ref_is_newest
 run "musubi check refuses a stale fingerprint" check_refuses_stale
+run "the dragon check fails on a tag dragon does not have" check_dragon_missing_tag
 run "the dragon check skips when dragon cannot be fetched" check_dragon_skip
+run "the docs say the follows of dragon are checked against the release DRAGON_REF names" check_dragon_release_docs
 run "scripts/check.sh runs these checks" check_run_by_check_sh
 
 printf 'check-musubi: ran %d checks, %d passed, %d failed, %d skipped\n' "$((pass + fail + skip))" "$pass" "$fail" "$skip"
