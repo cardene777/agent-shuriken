@@ -7,8 +7,8 @@
 # ///
 """日本語の比喩と文章の形を、直すか判断するために行ごとに指す。
 
-合否や点数は出さない。Markdown の地の文だけを見て、上流の `lint.py` が
-数えない 9 種類を返す。検出件数にかかわらず終了値は 0、入力を読めない時だけ 1。
+合否や点数は出さない。Markdown の地の文と、構造の中の比喩語を見て、上流の
+`lint.py` が数えない 10 種類を返す。検出件数にかかわらず終了値は 0、入力を読めない時だけ 1。
 後ろの 3 種類は `references/sentence-forms.md` の形のうち機械で数えられる分。
 """
 
@@ -25,6 +25,7 @@ from pathlib import Path
 from textcore import (
     get_tokenizer,
     iter_lines_with_no,
+    mask_html_comments,
     mask_markdown_structure,
     read_source_file,
     split_sentences_with_lines,
@@ -57,6 +58,9 @@ INLINE_SUBJECT = re.compile(
 SUBJECT_MARK = re.compile("\x01\\s*[はが]")
 PASSIVE = re.compile(r"(?:推奨|期待|必要と)され|求められ|望まれ")
 BOLD_ONLY = re.compile(r"^\s*\*\*(?:(?!\*\*).)+\*\*\s*$")
+CODE_FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+FRONT_MATTER_DELIMITER = re.compile(r"^---\s*$")
+INLINE_CODE = re.compile(r"``(?:[^`\n]|`(?!`))+``|`[^`\n]+`")
 SHORT_ASSERTION_MAX = 10
 
 
@@ -189,7 +193,7 @@ def compact_length(sentence: str) -> int:
 def find_suspects(
     raw_text: str, patterns: dict[str, list[re.Pattern[str]]]
 ) -> list[Suspect]:
-    """地の文を走査し、10 種類の疑いを行番号つきで返す。"""
+    """地の文と構造行の比喩語を走査し、10 種類の疑いを行番号つきで返す。"""
     masked = mask_markdown_structure(raw_text)
     marked = mark_identifier_subjects(raw_text, masked)
     lines = iter_lines_with_no(marked)
@@ -248,6 +252,54 @@ def find_suspects(
             findings.append(Suspect(line_no, "URLの後の句点", match.group(0).strip(), raw_lines[line_no]))
         for bracket in long_brackets(line):
             findings.append(Suspect(line_no, "括弧の長い補足", bracket, raw_lines[line_no]))
+
+    masked_lines = dict(iter_lines_with_no(masked))
+    uncommented_lines = dict(iter_lines_with_no(mask_html_comments(raw_text)))
+    in_front_matter = False
+    open_fence: tuple[str, int] | None = None
+    # 図や表に残る比喩を見落とさないため、地の文から外れた行だけを別に見る。
+    for line_no, raw_line in raw_lines.items():
+        if line_no == 1 and FRONT_MATTER_DELIMITER.match(raw_line):
+            in_front_matter = True
+            continue
+        if in_front_matter:
+            if FRONT_MATTER_DELIMITER.match(raw_line):
+                in_front_matter = False
+            continue
+
+        fence_match = CODE_FENCE.match(raw_line)
+        is_fence_line = False
+        if fence_match:
+            fence_run = fence_match.group(1)
+            fence = (fence_run[0], len(fence_run))
+            if open_fence is None:
+                open_fence = fence
+                is_fence_line = True
+            elif (
+                fence[0] == open_fence[0]
+                and fence[1] >= open_fence[1]
+                and not raw_line[fence_match.end() :].strip()
+            ):
+                open_fence = None
+                is_fence_line = True
+
+        line = uncommented_lines[line_no]
+        if (
+            masked_lines[line_no].strip()
+            or not raw_line.strip()
+            or not line.strip()
+            or is_fence_line
+        ):
+            continue
+        line = INLINE_CODE.sub("", line)
+        for metaphor_kind, output_kind in (
+            ("操作", "比喩の動詞"),
+            ("名詞", "比喩の名詞"),
+            ("副詞", "比喩の副詞"),
+        ):
+            for pattern in patterns[metaphor_kind]:
+                for match in pattern.finditer(line):
+                    findings.append(Suspect(line_no, output_kind, match.group(0), raw_line))
 
     order = {kind: index for index, kind in enumerate(KINDS)}
     findings.sort(key=lambda item: (item.line, order[item.kind], item.match))

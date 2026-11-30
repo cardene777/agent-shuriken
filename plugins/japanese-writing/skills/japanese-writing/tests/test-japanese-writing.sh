@@ -279,6 +279,9 @@ if ! command -v uv >/dev/null 2>&1; then
   sk "suspects points at a bare 照らす and at 指紋 for a hash" "uv is not installed"
   sk "suspects leaves plain uses of 照らす and 指紋 alone" "uv is not installed"
   sk "suspects finds no 照らす or 指紋 in the human-written texts" "uv is not installed"
+  sk "suspects points at every form of 照らす" "uv is not installed"
+  sk "suspects points at metaphor words outside running prose" "uv is not installed"
+  sk "suspects checks only metaphor words outside running prose" "uv is not installed"
 else
   lint_out="$(run_script "$RUN" lint "$RUN/scripts/fixtures/ai-smelly.md" 2>"$T/lint.err")"
   lint_status=$?
@@ -344,6 +347,58 @@ MD
     return 0
   }
   check "suspects finds no 照らす or 指紋 in the human-written texts" "human_clean"
+
+  # Every inflected form of 照らす names no operation.
+  cat > "$T/forms.md" <<'MD'
+# 照らすの形
+
+宛先や額は照らさない。
+依頼はKernelでPolicyの条件と照らされる。
+5つの依頼を3つの条件に照らす。
+KernelはPolicyと予算に照らして判定を返す。
+MD
+  forms_out="$(run_script "$RUN" suspects "$T/forms.md" 2>/dev/null)"
+  check "suspects points at every form of 照らす" \
+    'printf "%s\n" "$forms_out" | grep -q "^L3 \[比喩の動詞\] 照ら" && printf "%s\n" "$forms_out" | grep -q "^L4 \[比喩の動詞\] 照ら" && printf "%s\n" "$forms_out" | grep -q "^L5 \[比喩の動詞\] 照ら" && printf "%s\n" "$forms_out" | grep -q "^L6 \[比喩の動詞\] 照ら"'
+
+  # Metaphor words are checked in headings, tables, lists, and diagrams.
+  cat > "$T/outside.md" <<'MD'
+# 条件と照らす
+
+| 依頼 | 宛先 |
+|---|---|
+| 0x9999 | 照らさない |
+
+- 宛先を照らす
+
+```dragon
+step 条件と照らす
+note: Receiptの指紋を比べる
+```
+MD
+  outside_out="$(run_script "$RUN" suspects "$T/outside.md" 2>/dev/null)"
+  check "suspects points at metaphor words outside running prose" \
+    'printf "%s\n" "$outside_out" | grep -q "^L1 \[比喩の動詞\] 照ら" && printf "%s\n" "$outside_out" | grep -q "^L5 \[比喩の動詞\] 照ら" && printf "%s\n" "$outside_out" | grep -q "^L7 \[比喩の動詞\] 照ら" && printf "%s\n" "$outside_out" | grep -q "^L10 \[比喩の動詞\] 照ら" && printf "%s\n" "$outside_out" | grep -q "^L11 \[比喩の名詞\] 指紋"'
+
+  # Only metaphor words are checked outside running prose.
+  cat > "$T/short.md" <<'MD'
+# 表と図
+
+| 段 | すること |
+|---|---|
+| Kernel | 条件と照らす |
+| Signer | 署名 |
+
+```dragon
+step 照合
+step 条件と照らす
+```
+
+検査は`照らす`という語を指す。
+MD
+  short_out="$(run_script "$RUN" suspects "$T/short.md" 2>/dev/null)"
+  check "suspects checks only metaphor words outside running prose" \
+    'printf "%s\n" "$short_out" | grep -q "^L5 \[比喩の動詞\] 照ら" && ! printf "%s\n" "$short_out" | grep -qE "^L(6|9) \[" && ! printf "%s\n" "$short_out" | grep -qE "^L(5|6|9|10) \[(短い断定|サ変名詞で止めた文|受け身の働きかけ|目的の断片)\]" && ! printf "%s\n" "$short_out" | grep -q "^L13 \[比喩の"'
 
   check "running the scripts leaves no bytecode in the skill folder" \
     '[ "$lint_status" = 0 ] && [ "$suspects_status" = 0 ] && [ -z "$(find "$RUN" -name __pycache__)" ]'
@@ -445,7 +500,7 @@ import json, sys
 declaration = json.load(open(sys.argv[1], encoding="utf-8"))
 want = {
     "connecting": {"version": "1.0.0", "file": "references/connecting.md"},
-    "rules": {"version": "1.0.1", "file": "references/rules.md"},
+    "rules": {"version": "1.0.2", "file": "references/rules.md"},
 }
 sys.exit(0 if declaration.get("musubi") == "2026-11-19" and declaration.get("provides") == want and "follows" not in declaration else 1)
 PY

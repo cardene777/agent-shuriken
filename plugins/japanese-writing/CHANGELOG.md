@@ -5,6 +5,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- The check-metaphor row now covers every form of the verb except collating and the idioms of an abstract standard, and metaphor words are now looked for in headings, list items, table cells, and code blocks
 - `suspects.py` points at a bare verb that likens a check to shining a light as a metaphor verb, with match, compare, or verify as the words to use, and at the noun for a fingerprint used for a hash as a metaphor noun, a new kind of finding, with hash value as the word to use. It leaves alone the set phrase for judging in light of something, the verb for comparing two things side by side, and fingerprint authentication
 - `references/rules.md` and `docs/how-it-works.ja.md` call the hashes of `upstream-manifest.txt` hash values instead of fingerprints, so the content `rules` of `musubi.json` is version 1.0.1
 - `musubi.json` also declares `references/rules.md` as the content `rules`, version 1.0.0, so that mechanism-explainer follows the writing rules for Japanese pages through musubi and is checked again when they change
