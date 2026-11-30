@@ -2363,6 +2363,115 @@ for i, s in zip((4, 5, 6), got["scenes"]):
 '
 }
 
+# The probe body that reads the arrows at the end of a scene with their heads: each shown arrow as 41
+# points along its line and the corners of its head, each shown label as its text and box.
+HEADS_JS='
+const heads = i => {
+  MX.seek((MX.SCENE_T[i + 1] ?? MX.END) - 1, false);
+  const arrows = [...video.querySelectorAll(".links .link")].filter(g => !g.hasAttribute("data-off")).map(g => {
+    const p = g.querySelector("path.line"), n = p.getTotalLength();
+    const line = Array.from({ length: 41 }, (_, k) => { const q = p.getPointAtLength(n * k / 40); return [q.x, q.y]; });
+    const nums = ((g.querySelector("path.head").getAttribute("d") || "").match(/-?[\d.]+/g) || []).map(Number);
+    const head = []; for (let k = 0; k + 1 < nums.length; k += 2) head.push([nums[k], nums[k + 1]]);
+    return { line, head };
+  });
+  const labels = [...video.querySelectorAll(".linklabels .llabel")].filter(e => !e.hasAttribute("data-off") && +getComputedStyle(e).opacity > 0.1).map(e => [e.textContent, box(e)]);
+  return { arrows, labels };
+};'
+
+# The scene of three columns whose labels are wider than 80 pixels: the layout widens each gap just enough
+# for its label, so each label spans the head of its arrow.
+wide_page() {
+  [ -s "$WORK/wide/page.html" ] && return 0
+  script_variant wide '
+s["scenes"].append({"chapter": "Wide", "cast": ["a", {"id": "b", "side": "right"}], "objects": ["box", "note", "pic"],
+    "links": [{"id": "l-w1", "from": "box", "to": "note", "label": "a rather long label"},
+              {"id": "l-w2", "from": "note", "to": "pic", "label": "another long label", "dash": True}],
+    "beats": [{"do": "say", "who": "a", "text": "Long labels."}]})
+' || return 1
+  build "$OUT_THEME" "$WORK/wide/script.json" "$WORK/wide/page.html"
+}
+
+# The judging code shared by the head checks: the distance from a box to a point, and whether a label
+# reaches along its arrow past the back corners of the head, with 10 pixels to spare.
+HEAD_PY='
+def gap(b, p):
+    dx = max(b[0] - p[0], 0, p[0] - b[0] - b[2])
+    dy = max(b[1] - p[1], 0, p[1] - b[1] - b[3])
+    return (dx * dx + dy * dy) ** 0.5
+def edge_points(poly, n=24):
+    pts = []
+    for k in range(len(poly)):
+        a, c = poly[k], poly[(k + 1) % len(poly)]
+        pts += [(a[0] + (c[0] - a[0]) * j / n, a[1] + (c[1] - a[1]) * j / n) for j in range(n + 1)]
+    return pts
+def spans_head(b, arrow):
+    start, tip = arrow["line"][0], arrow["head"][0]
+    ux, uy = tip[0] - start[0], tip[1] - start[1]
+    ul = (ux * ux + uy * uy) ** 0.5 or 1
+    ux, uy = ux / ul, uy / ul
+    along = lambda p: (p[0] - start[0]) * ux + (p[1] - start[1]) * uy
+    back = min(along(v) for v in arrow["head"])
+    far = max(along(c) for c in ((b[0], b[1]), (b[0] + b[2], b[1]), (b[0], b[1] + b[3]), (b[0] + b[2], b[1] + b[3])))
+    return far + 10 > back
+'
+
+an_arrow_label_stands_clear_of_the_head_of_every_arrow() {
+  wide_page || return 1
+  { printf '%s\n' "$HEADS_JS"; echo 'out.s = heads(MX.SCENE_T.length - 1);'; } | js wideheads
+  probe_js "$WORK/wide/page.html" wideheads 1000 || return 1
+  judge wideheads "$HEAD_PY"'
+s = got["s"]
+if len(s["labels"]) != 2 or len(s["arrows"]) != 2:
+    print("the scene shows %d labels and %d arrows, want 2 of each" % (len(s["labels"]), len(s["arrows"]))); sys.exit(1)
+spanning = 0
+for text, b in s["labels"]:
+    for arrow in s["arrows"]:
+        if len(arrow["head"]) < 4:
+            print("an arrow has a head of %d corners" % len(arrow["head"])); sys.exit(1)
+        if spans_head(b, arrow):
+            spanning += 1
+        d = min(gap(b, p) for p in edge_points(arrow["head"]))
+        if d < 13:
+            print("the label %r stands %.1f pixels from the head of an arrow, want 13 or more" % (text, d)); sys.exit(1)
+if not spanning:
+    print("no label of the scene reaches over a head, so the scene does not show the shape"); sys.exit(1)
+'
+}
+
+play_counts_no_label_on_an_arrow_in_a_scene_of_long_labels() {
+  need "$PLAY" || return 1
+  wide_page || return 1
+  python3 "$PLAY" "$WORK/wide/page.html" > "$WORK/wide/play.out" 2>&1
+  grep -q '^findings: ' "$WORK/wide/play.out" || { why="play.py did not finish: $(tail -2 "$WORK/wide/play.out" | tr '\n' ' ')"; return 1; }
+  local hit; hit=$(grep -E '^scene [0-9]+  label .* x arrow ' "$WORK/wide/play.out" | head -1)
+  [ -z "$hit" ] || { why="play.py counts $hit"; return 1; }
+}
+
+a_label_beside_a_long_arrow_stays_close_to_its_line() {
+  sk_page || return 1
+  { printf '%s\n' "$HEADS_JS"; echo 'out.scenes = [4, 5, 6].map(heads);'; } | js skheads
+  probe_js "$WORK/sk/page.html" skheads 1000 || return 1
+  judge skheads "$HEAD_PY"'
+beside = 0
+for i, s in zip((4, 5, 6), got["scenes"]):
+    for text, b in s["labels"]:
+        own = min(s["arrows"], key=lambda a: min(gap(b, p) for p in a["line"]))
+        if spans_head(b, own):
+            continue
+        beside += 1
+        d = min(gap(b, p) for p in own["line"])
+        if not 14 <= d <= 22:
+            print("in scene %d the label %r stands %.1f pixels from the middle of its arrow, want 14 to 22" % (i, text, d)); sys.exit(1)
+if not beside:
+    print("no label of scenes 4, 5, and 6 ends before the head of its arrow"); sys.exit(1)
+'
+}
+
+the_script_reference_says_a_label_stands_clear_of_the_head() {
+  grep -qE '^\| `label` \|.*head' "$SKILL_DIR/references/script.md" || { why="the label row of references/script.md does not name the head"; return 1; }
+}
+
 # The crossing page: in one scene an arrow runs from the first to the third column across the second, and
 # in the next an arrow marked with overlap does the same. A copy of the page moves every label down onto its
 # line, so play.py must count the label of the first arrow on its arrow and the first arrow across the
@@ -2466,6 +2575,10 @@ check "a card picture stays inside the box the script gives" a_card_picture_stay
 check "an arrow label stands clear of the things beside it in a scene of three columns" an_arrow_label_stands_clear_of_the_things_beside_it_in_a_scene_of_three_columns
 check "an arrow's dots flow on into its head and end near its tip" an_arrow_s_dots_flow_on_into_its_head_and_end_near_its_tip
 check "every arrow label stands clear of the outline of every arrow" every_arrow_label_stands_clear_of_the_outline_of_every_arrow
+check "an arrow label stands clear of the head of every arrow" an_arrow_label_stands_clear_of_the_head_of_every_arrow
+check "play counts no label on an arrow in a scene of long labels" play_counts_no_label_on_an_arrow_in_a_scene_of_long_labels
+check "a label beside a long arrow stays close to its line" a_label_beside_a_long_arrow_stays_close_to_its_line
+check "the script reference says a label stands clear of the head" the_script_reference_says_a_label_stands_clear_of_the_head
 check "play counts labels on arrows and arrows across things but not a marked arrow" play_counts_labels_on_arrows_and_arrows_across_things_but_not_a_marked_arrow
 check "build accepts overlap on a link and refuses another field" build_accepts_overlap_on_a_link_and_refuses_another_field
 check "capture saves scene frames and a sheet and prints page errors" capture_saves_scene_frames_and_a_sheet_and_prints_page_errors
