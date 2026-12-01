@@ -799,7 +799,8 @@ PY
 const pt = e => { const b = box(e); return [b[0], b[1] + b[3]]; };
 const waitForFlies = async count => { const appeared = new Map(), deadline = performance.now() + 6000; while (performance.now() < deadline) { for (const fly of video.querySelectorAll('.fly')) if (!appeared.has(fly)) appeared.set(fly, performance.now()); if (appeared.size >= count) return [...appeared.entries()]; await wait(10); } throw new Error(`timed out waiting for ${count} flies`); };
 MX.seek(0, true); const flies = await waitForFlies(3); out.got = [];
-for (const [fly, appearedAt] of flies) { await wait(Math.max(0, 775 - (performance.now() - appearedAt))); const b = box(fly); out.got.push([b[0] + b[2] / 2, b[1] + b[3] / 2]); }
+for (const [fly, appearedAt] of flies) { await wait(Math.max(0, 775 - (performance.now() - appearedAt))); // Do not use box(): browser.py dump uses virtual time, so CSS transitions leave it at the start point.
+out.got.push([parseFloat(fly.style.left) + fly.offsetWidth / 2, parseFloat(fly.style.top) + fly.offsetHeight / 2]); }
 out.want = [pt(video.querySelector('.obj[data-object="tall-a"] .ppic')), pt(video.querySelector('.obj[data-object="fly-nodes"] .node .npic')), pt(video.querySelector('.obj[data-object="fly-card"] .part.pic'))];
 JS
   probe_js "$WORK/fly-at/pictures.html" fly-at-pictures 1000 || return 1
