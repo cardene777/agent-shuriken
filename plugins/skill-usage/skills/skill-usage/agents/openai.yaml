@@ -1,0 +1,7 @@
+interface:
+  display_name: "Skill Usage"
+  short_description: "See skill and MCP call counts, duration, and failures"
+  default_prompt: "Use $skill-usage to show which skills and MCP tools I use, how long they take, and which fail."
+
+policy:
+  allow_implicit_invocation: true
