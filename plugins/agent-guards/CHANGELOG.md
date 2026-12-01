@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-01
+
 - The delete check also refuses deleting and moving the conversation records of Claude Code and Codex, `~/.codex/sessions`, `~/.codex/archived_sessions`, and `~/.claude/projects`, so `find ~/.codex/sessions -type f -delete` is refused, and the refusal tells the person to run the command themselves.
 - The `delete` hook refuses clearing a whole temporary folder at once, such as `rm -rf /tmp/*` or `rm -rf "$TMPDIR"/*`, and lets named entries inside it through.
 
@@ -71,7 +73,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The git hook refuses force pushes, `git reset --hard`, `--no-verify`, `git clean -f`, and commands that throw away uncommitted changes, and the delete hook refuses deletes of the root, the home folder, the current folder, and system folders; both show the refused command with a leading `!`
 - `~/.config/agent-guards/secret-paths` and `protected-paths` add your own places, each hook turns off with its own `AGENT_GUARDS_*` variable, and `AGENT_GUARDS_RECORD=on` writes one line per refusal
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.9.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.10.0...HEAD
+[0.10.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.10.0
 [0.9.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.9.0
 [0.8.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.8.0
 [0.7.1]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.7.1
