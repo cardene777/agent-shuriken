@@ -25,7 +25,8 @@
 #      and holds at most half the face bytes of 2.0.1 in the redelivery page. The smaller faces are released
 #      as motion-explainer 2.0.2, the fixed play button is released as motion-explainer 2.0.3, and the
 #      plain words rules are released as motion-explainer 2.0.4, the whole stamp is released as 2.0.5, and
-#      a fly can land at a point on its target picture in motion-explainer 2.1.0.
+#      a fly can land at a point on its target picture in motion-explainer 2.1.0, and a flying picture keeps
+#      its center while its data URI decodes in motion-explainer 2.1.1.
 #   6. references/ describes every field and beat action, SKILL.md walks the steps, keeps lines short,
 #      keeps code off the screen, writes for readers new to the field, and names no absolute path to
 #      another repository or a home folder in the plugin.
@@ -174,13 +175,14 @@ json.dump(theme, open(os.path.join(theme_dir, "theme.json"), "w"), indent=1)
 
 # A page twice as tall as it is wide, and a small drawing of the script's own.
 png(os.path.join(script_dir, "tall.png"), 400, 1000, [(0, 0, 400, 1000, (250, 250, 250, 255)), (40, 620, 160, 670, (15, 118, 110, 255))])
+png(os.path.join(script_dir, "fly.png"), 240, 480, [(0, 0, 240, 480, (100, 150, 210, 255))])
 open(os.path.join(script_dir, "art.svg"), "w").write(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80"><rect x="6" y="6" width="88" height="68" rx="10" fill="#fdf8ee" stroke="#22303c" stroke-width="5"/></svg>\n')
 tags = lambda *ids: [{"id": i, "image": "tag", "label": i.upper(), "hidden": True} for i in ids]
 script = {
     "lang": "en", "title": "Probe", "subtitle": "Every kind of object",
     "cast": {"a": {"character": "robot", "label": "A"}, "b": {"character": "android", "label": "B"}},
-    "images": {"tall": {"file": "tall.png", "px": 1200}, "art": {"file": "art.svg"}},
+    "images": {"tall": {"file": "tall.png", "px": 1200}, "fly": {"file": "fly.png", "px": 480}, "art": {"file": "art.svg"}},
     "objects": {
         "chart": {"type": "nodes", "levels": [[{"id": "top", "image": "tag", "label": "Top"}], tags("c1", "c2", "c3")]},
         "rail": {"type": "holder", "back": "rail", "anchor": "hang", "width": 420,
@@ -812,32 +814,67 @@ for actual, wanted in zip(got["got"], got["want"]):
 '
 }
 
-fly_without_at_lands_at_the_center_of_the_target() {
-  script_variant fly-no-at 's["scenes"] = [{"chapter": "Fly", "cast": [], "objects": ["box", "pic"], "beats": [{"do": "fly", "image": "tag", "from": "box", "to": "pic"}]}]; s["figures"] = []' || return 1
-  build "$OUT_THEME" "$WORK/fly-no-at/script.json" "$WORK/fly-no-at/page.html" || return 1
-  js fly-no-at <<'JS'
-const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return [fly, performance.now()]; await wait(10); } throw new Error('timed out waiting for a fly'); };
-MX.seek(0, true); const [fly, appearedAt] = await waitForFly(); await wait(Math.max(0, 775 - (performance.now() - appearedAt))); const b = box(video.querySelector('.obj[data-object="pic"] .prop')); // Do not use box(fly): browser.py dump uses virtual time, so CSS transitions leave it at the start point.
-out.got = [parseFloat(fly.style.left) + fly.offsetWidth / 2, parseFloat(fly.style.top) + fly.offsetHeight / 2]; out.want = [b[0] + b[2] / 2, b[1] + b[3] / 2];
-JS
-  probe_js "$WORK/fly-no-at/page.html" fly-no-at 1000 || return 1
-  judge fly-no-at 'if max(abs(a - b) for a, b in zip(got["got"], got["want"])) > 1: print("the fly without at does not land at the target center"); sys.exit(1)'
+# `fly` is not shown by any object, part, or cast member on these pages, so each fly is its first decode.
+fresh_picture_fly_page() {
+  local name="$1" beats="$2"
+  script_variant "$name" "s[\"scenes\"] = [{\"chapter\": \"Fly\", \"cast\": [], \"objects\": [\"box\", \"tall-a\", \"tall-b\"], \"layout\": [[\"box\", \"tall-a\", \"tall-b\"]], \"beats\": $beats}]; s[\"objects\"][\"tall-a\"] = {\"type\": \"prop\", \"image\": \"tall\", \"width\": 90}; s[\"objects\"][\"tall-b\"] = {\"type\": \"prop\", \"image\": \"tall\", \"width\": 90}; s[\"figures\"] = []" || return 1
+  build "$OUT_THEME" "$WORK/$name/script.json" "$WORK/$name/page.html"
 }
 
-fly_with_at_starts_from_the_center_of_from() {
-  script_variant fly-start-at 's["scenes"] = [{"chapter": "Fly", "cast": [], "objects": ["box", "pic"], "beats": [{"do": "fly", "image": "tag", "from": "box", "to": "pic"}]}]; s["figures"] = []' || return 1
-  build "$OUT_THEME" "$WORK/fly-start-at/script.json" "$WORK/fly-start-at/page.html" || return 1
-  python3 - "$WORK/fly-start-at/page.html" <<'PY'
-import json, sys
-p = sys.argv[1]; page = open(p).read(); mark = "window.MX_SCRIPT = "; start = page.index(mark) + len(mark); script, end = json.JSONDecoder().raw_decode(page[start:]); script["scenes"][0]["beats"][0]["at"] = [0.5, 0.85]; open(p, "w").write(page[:start] + json.dumps(script) + page[start + end:])
-PY
-  js fly-start-at <<'JS'
-const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return fly; await wait(10); } throw new Error('timed out waiting for a fly'); };
-MX.seek(0, true); const fly = await waitForFly(), a = box(fly), b = box(video.querySelector('.obj[data-object="box"] .prop')); // Read the box here: browser.py dump leaves it at the start point immediately after it appears.
-out.got = [a[0] + a[2] / 2, a[1] + a[3] / 2]; out.want = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+fly_of_a_picture_shown_for_the_first_time_lands_at_its_at_point() {
+  fresh_picture_fly_page fly-first-at '[{"do": "fly", "image": "fly", "from": "box", "to": "tall-a", "at": [0.5, 0.85]}, {"do": "fly", "image": "fly", "from": "box", "to": "tall-b", "at": [0.15, 0.2], "wait": 0}]' || return 1
+  js fly-first-at <<'JS'
+const point = (e, x, y) => { const b = box(e); return [b[0] + b[2] * x, b[1] + b[3] * y]; };
+const waitForFlies = async count => { const seen = new Map(), deadline = performance.now() + 6000; while (performance.now() < deadline) { for (const fly of video.querySelectorAll('.fly')) if (!seen.has(fly)) seen.set(fly, performance.now()); if (seen.size >= count) return [...seen.keys()]; await wait(10); } throw new Error(`timed out waiting for ${count} flies`); };
+const decoded = async fly => { const image = fly.querySelector('img'), deadline = performance.now() + 6000; while (performance.now() < deadline) { if (image.complete && image.naturalHeight) return; await wait(10); } throw new Error('the flying picture did not decode'); };
+MX.seek(0, true); const flies = await waitForFlies(2); for (const fly of flies) await decoded(fly); // Use inline coordinates: browser.py dump keeps the CSS transition at its start.
+out.got = flies.map(fly => [parseFloat(fly.style.left) + fly.offsetWidth / 2, parseFloat(fly.style.top) + fly.offsetHeight / 2]);
+out.want = [point(video.querySelector('.obj[data-object="tall-a"] .ppic'), .5, .85), point(video.querySelector('.obj[data-object="tall-b"] .ppic'), .15, .2)];
 JS
-  probe_js "$WORK/fly-start-at/page.html" fly-start-at 1000 || return 1
-  judge fly-start-at 'if max(abs(a - b) for a, b in zip(got["got"], got["want"])) > 1: print("the fly with at does not start at the from center"); sys.exit(1)'
+  probe_js "$WORK/fly-first-at/page.html" fly-first-at 1000 || return 1
+  judge fly-first-at '
+if len(got["got"]) != 2: print("the page does not hold two flying pictures"); sys.exit(1)
+for actual, wanted in zip(got["got"], got["want"]):
+    if max(abs(a - b) for a, b in zip(actual, wanted)) > 1: print("the first flying picture lands at %s, not its picture point %s" % (actual, wanted)); sys.exit(1)
+'
+}
+
+fly_of_a_picture_shown_for_the_first_time_lands_at_the_center_of_the_target() {
+  fresh_picture_fly_page fly-first-center '[{"do": "fly", "image": "fly", "from": "box", "to": "tall-a"}]' || return 1
+  js fly-first-center <<'JS'
+const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return fly; await wait(10); } throw new Error('timed out waiting for a fly'); };
+const decoded = async fly => { const image = fly.querySelector('img'), deadline = performance.now() + 6000; while (performance.now() < deadline) { if (image.complete && image.naturalHeight) return; await wait(10); } throw new Error('the flying picture did not decode'); };
+MX.seek(0, true); const fly = await waitForFly(); await decoded(fly); const b = box(video.querySelector('.obj[data-object="tall-a"] .prop')); // Use inline coordinates: browser.py dump keeps the CSS transition at its start.
+out.got = [parseFloat(fly.style.left) + fly.offsetWidth / 2, parseFloat(fly.style.top) + fly.offsetHeight / 2]; out.want = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+JS
+  probe_js "$WORK/fly-first-center/page.html" fly-first-center 1000 || return 1
+  judge fly-first-center 'if max(abs(a - b) for a, b in zip(got["got"], got["want"])) > 1: print("the first flying picture does not land at the target center"); sys.exit(1)'
+}
+
+fly_of_a_picture_shown_for_the_first_time_starts_from_the_center_of_from() {
+  fresh_picture_fly_page fly-first-start '[{"do": "fly", "image": "fly", "from": "box", "to": "tall-a"}]' || return 1
+  js fly-first-start <<'JS'
+let fly, start; const append = Element.prototype.append, style = Object.getPrototypeOf(document.documentElement.style), cssText = Object.getOwnPropertyDescriptor(style, 'cssText');
+Element.prototype.append = function (...nodes) { const result = append.apply(this, nodes); fly ||= nodes.find(node => node.classList && node.classList.contains('fly')); return result; };
+Object.defineProperty(style, 'cssText', {configurable: true, get: cssText.get, set(value) { cssText.set.call(this, value); if (fly && this === fly.style && value.includes('transition:none')) start = [parseFloat(this.left), parseFloat(this.top)]; }});
+const decoded = async () => { const image = fly && fly.querySelector('img'), deadline = performance.now() + 6000; while (performance.now() < deadline) { if (image && image.complete && image.naturalHeight) return; await wait(10); } throw new Error('the flying picture did not decode'); };
+MX.seek(0, true); while (!fly || !start) await wait(10); await decoded(); Element.prototype.append = append; Object.defineProperty(style, 'cssText', cssText);
+// Capture the inline left and top written before the transition; the engine replaces them with the landing point before this probe can observe the fly. Wait for decode only to use its real height.
+const b = box(video.querySelector('.obj[data-object="box"] .prop')); out.got = [start[0] + fly.offsetWidth / 2, start[1] + fly.offsetHeight / 2]; out.want = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+JS
+  probe_js "$WORK/fly-first-start/page.html" fly-first-start 1000 || return 1
+  judge fly-first-start 'if max(abs(a - b) for a, b in zip(got["got"], got["want"])) > 1: print("the first flying picture does not start at the from center"); sys.exit(1)'
+}
+
+fly_of_a_text_slip_lands_at_the_center_of_the_target() {
+  fresh_picture_fly_page fly-text-slip '[{"do": "fly", "text": "Sent", "from": "box", "to": "tall-a"}]' || return 1
+  js fly-text-slip <<'JS'
+const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return fly; await wait(10); } throw new Error('timed out waiting for a fly'); };
+MX.seek(0, true); const fly = await waitForFly(), b = box(video.querySelector('.obj[data-object="tall-a"] .prop')); // Use inline coordinates: browser.py dump keeps the CSS transition at its start.
+out.got = [parseFloat(fly.style.left) + fly.offsetWidth / 2, parseFloat(fly.style.top) + fly.offsetHeight / 2]; out.want = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+JS
+  probe_js "$WORK/fly-text-slip/page.html" fly-text-slip 1000 || return 1
+  judge fly-text-slip 'if max(abs(a - b) for a, b in zip(got["got"], got["want"])) > 1: print("the text slip does not land at the target center"); sys.exit(1)'
 }
 
 build_refuses_an_at_that_is_not_two_numbers_from_0_to_1() {
@@ -1674,8 +1711,23 @@ PY
   why=""
 }
 
-# The 2.1.0 release names a fly landing point and is the version shown by both manifests and marketplace rows.
+# The 2.1.0 release names at of a fly.
 motion_explainer_is_released_as_2_1_0_with_the_landing_point() {
+  need "$PLUGIN/CHANGELOG.md" || return 1
+  why="$(python3 - "$PLUGIN" <<'PY'
+import os, re, sys
+plugin = sys.argv[1]
+changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
+section = re.search(r"^## \[2\.1\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\bfly\b.*\bat\b|\bat\b.*\bfly\b", section.group(1), re.I | re.S):
+    print("CHANGELOG.md has no 2.1.0 release that names at of a fly"); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+# The 2.1.1 release names a flying picture and is the version shown by both manifests and marketplace rows.
+motion_explainer_is_released_as_2_1_1_with_the_fly_height() {
   need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
     "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
   why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
@@ -1683,12 +1735,12 @@ import json, os, re, sys
 plugin = sys.argv[1]
 changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
 releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
-section = re.search(r"^## \[2\.1\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bfly\b.*\bat\b|\bat\b.*\bfly\b", section.group(1), re.I | re.S):
-    print("CHANGELOG.md has no 2.1.0 release that names at of a fly"); sys.exit(1)
+section = re.search(r"^## \[2\.1\.1\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\bflying picture\b", section.group(1), re.I):
+    print("CHANGELOG.md has no 2.1.1 release that names a flying picture"); sys.exit(1)
 newest = releases[0] if releases else ""
-if newest != "2.1.0":
-    print("the newest motion-explainer release is %s, want 2.1.0" % (newest or "missing")); sys.exit(1)
+if newest != "2.1.1":
+    print("the newest motion-explainer release is %s, want 2.1.1" % (newest or "missing")); sys.exit(1)
 for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
     version = json.load(open(os.path.join(plugin, manifest))).get("version")
     if version != newest:
@@ -3508,8 +3560,10 @@ check "a beat fires its effect, and a jump fires none" a_beat_fires_its_effect_a
 check "fly lands at the point at names inside the target picture" fly_lands_at_the_point_at_names_inside_the_target_picture
 check "fly fires its land effect at the point at names" fly_fires_its_land_effect_at_the_point_at_names
 check "fly at measures on the picture of a prop, a node, and a card part" fly_at_measures_on_the_picture_of_a_prop_a_node_and_a_card_part
-check "fly without at lands at the center of the target" fly_without_at_lands_at_the_center_of_the_target
-check "fly with at starts from the center of from" fly_with_at_starts_from_the_center_of_from
+check "fly of a picture shown for the first time lands at its at point" fly_of_a_picture_shown_for_the_first_time_lands_at_its_at_point
+check "fly of a picture shown for the first time lands at the center of the target" fly_of_a_picture_shown_for_the_first_time_lands_at_the_center_of_the_target
+check "fly of a picture shown for the first time starts from the center of from" fly_of_a_picture_shown_for_the_first_time_starts_from_the_center_of_from
+check "fly of a text slip lands at the center of the target" fly_of_a_text_slip_lands_at_the_center_of_the_target
 check "build refuses an at that is not two numbers from 0 to 1" build_refuses_an_at_that_is_not_two_numbers_from_0_to_1
 check "script reference describes at of fly" script_reference_describes_at_of_fly
 check "a click the page makes leaves the video playing" a_click_the_page_makes_leaves_the_video_playing
@@ -3593,6 +3647,7 @@ check "motion-explainer is released as 2.0.3 with the fixed play button" motion_
 check "motion-explainer is released as 2.0.4 with the plain words rules" motion_explainer_is_released_as_2_0_4_with_the_plain_words_rules
 check "motion-explainer is released as 2.0.5 with the whole stamp" motion_explainer_is_released_as_2_0_5_with_the_whole_stamp
 check "motion-explainer is released as 2.1.0 with the landing point" motion_explainer_is_released_as_2_1_0_with_the_landing_point
+check "motion-explainer is released as 2.1.1 with the fly height" motion_explainer_is_released_as_2_1_1_with_the_fly_height
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show
