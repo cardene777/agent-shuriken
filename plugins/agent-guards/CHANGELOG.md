@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-01
+
 - The delete check treats `find ... | xargs rm` like `find -delete`, and refuses interpreter delete calls such as `shutil.rmtree` when they target the conversation records of Claude Code or Codex.
 
 ## [0.11.0] - 2026-12-01
@@ -78,7 +80,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The git hook refuses force pushes, `git reset --hard`, `--no-verify`, `git clean -f`, and commands that throw away uncommitted changes, and the delete hook refuses deletes of the root, the home folder, the current folder, and system folders; both show the refused command with a leading `!`
 - `~/.config/agent-guards/secret-paths` and `protected-paths` add your own places, each hook turns off with its own `AGENT_GUARDS_*` variable, and `AGENT_GUARDS_RECORD=on` writes one line per refusal
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.11.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.12.0...HEAD
+[0.12.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.12.0
 [0.11.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.11.0
 [0.10.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.10.0
 [0.9.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.9.0
