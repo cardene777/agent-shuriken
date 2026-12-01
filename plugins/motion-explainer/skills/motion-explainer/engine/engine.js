@@ -545,11 +545,18 @@ function effect(spec, at, point) {
 function centerOf(e) { const c = cv.getBoundingClientRect(), r = e.getBoundingClientRect(); return [(r.left + r.width / 2 - c.left) / k, (r.top + r.height / 2 - c.top) / k]; }
 function fly(b) {
   const e = el('div', 'fly');
-  if (b.image) e.innerHTML = `<img alt="" src="${img(b.image)}" style="width:${b.width || 72}px">`;
+  let w, h;
+  if (b.image) {
+    w = b.width || 72;
+    const aspect = (TH.aspect || {})[b.image];
+    if (Number.isFinite(aspect)) { h = w * aspect; e.innerHTML = `<img alt="" src="${img(b.image)}" style="width:${w}px;height:${h}px">`; }
+    else e.innerHTML = `<img alt="" src="${img(b.image)}" style="width:${w}px">`;
+  }
   else { e.classList.add('slip'); e.innerHTML = rich(b.text); }
   flyLayer.append(e);
   const to = target(b.to), landing = b.at ? (to._pic || to.querySelector(':scope > .npic') || to) : to;
-  const w = e.offsetWidth, h = e.offsetHeight, [x0, y0] = centerOf(target(b.from));
+  if (h === undefined) { w = e.offsetWidth; h = e.offsetHeight; }
+  const [x0, y0] = centerOf(target(b.from));
   let [x1, y1] = centerOf(to);
   if (b.at) {
     const c = cv.getBoundingClientRect(), r = landing.getBoundingClientRect();
