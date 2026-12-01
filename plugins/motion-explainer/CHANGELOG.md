@@ -5,6 +5,10 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-02
+
+- A `fly` beat can land its picture and effect at an `[x, y]` point measured across the target's picture; without `at`, it still lands at the target's center
+
 ## [2.0.5] - 2026-12-01
 
 - The verdict stamp on a card now shows whole past the card's corner instead of being cut along the card's top and right edges
@@ -74,7 +78,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - Figures under the player answer one question each, drawn from the same art: the stage at the end of a scene with numbered labels, the order of states joined by arrows, two cases side by side, and a table
 - The page works at a phone width without sideways scroll, reads in light and dark, and names its colors and fonts after the keys of the shared theme file
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.0.5...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.1.0...HEAD
+[2.1.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.1.0
 [2.0.5]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.5
 [2.0.4]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.4
 [2.0.3]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.3

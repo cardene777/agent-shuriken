@@ -77,7 +77,7 @@ ACTIONS = {
     "swap": ("target", "state"),
     "clear": ("target",),
     "shake": ("target",),
-    "fly": ("text", "image", "width", "from", "to", "land"),
+    "fly": ("text", "image", "width", "from", "to", "at", "land"),
     "stamp": ("target", "text", "image", "tone"),
     "focus": ("target", "mark", "rect", "pad"),
     "tap": ("target",),
@@ -455,6 +455,8 @@ class Script:
             for end in ("from", "to"):
                 if b.get(end) not in self.targets and b.get(end) not in self.cast:
                     self.p.add("%s.%s" % (where, end), "names %r, which is neither in the cast nor an object" % (b.get(end),))
+            if "at" in b and not (isinstance(b["at"], list) and len(b["at"]) == 2 and all(is_number(n) and 0 <= n <= 1 for n in b["at"])):
+                self.p.add(where + ".at", "must be [x, y], two numbers from 0 to 1 on the target picture")
             if "land" in b:
                 self.fx(where + ".land", b["land"])
         if action == "stamp" and "image" in b:

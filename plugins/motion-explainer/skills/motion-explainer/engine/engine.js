@@ -531,14 +531,14 @@ const FX = window.SakugaFX;
 let k = 1;
 if (FX && TH.fx) Object.assign(FX.P, TH.fx);
 function target(t) { return R[t] || (OBJ[t] && OBJ[t].body); }
-function effect(spec, at) {
+function effect(spec, at, point) {
   if (REDUCE || !FX || !spec || !at) return;
   const o = typeof spec === 'string' ? { word: spec } : spec;
-  const p = FX.at(at, .5, .5);
+  const p = point ? FX.at(at, point[0], point[1]) : FX.at(at, .5, .5);
   if (o.word) FX.sfx(o.word, p.x + (o.dx ?? 0) * k, p.y + (o.dy ?? -46) * k, { size: (o.size || 88) * k, rot: o.rot ?? -0.12 });
   if (o.burst) { FX.burst(p.x, p.y, { r: (o.burst === true ? 56 : o.burst) * k }); FX.shards(p.x, p.y, { n: 7, speed: 230 * k }); }
   if (o.kira) FX.kira(p.x + (o.kdx ?? 40) * k, p.y - 20 * k, { r: 11 * k });
-  if (o.puff) { const q = FX.at(at, .5, 1); FX.puff(q.x - q.w * .4, q.y, { n: 4, vx: -26, size: 13 * k }); FX.puff(q.x + q.w * .4, q.y, { n: 4, vx: 26, size: 13 * k }); }
+  if (o.puff) { const q = point ? p : FX.at(at, .5, 1); FX.puff(q.x - q.w * .4, q.y, { n: 4, vx: -26, size: 13 * k }); FX.puff(q.x + q.w * .4, q.y, { n: 4, vx: 26, size: 13 * k }); }
   if (o.slash) FX.slash(p.x, p.y, { len: 110 * k, ang: -0.6, thick: 12 * k });
   if (o.ring) FX.ring(p.x, p.y, { rx: 70 * k, ry: 22 * k });
 }
@@ -548,11 +548,17 @@ function fly(b) {
   if (b.image) e.innerHTML = `<img alt="" src="${img(b.image)}" style="width:${b.width || 72}px">`;
   else { e.classList.add('slip'); e.innerHTML = rich(b.text); }
   flyLayer.append(e);
-  const w = e.offsetWidth, h = e.offsetHeight, [x0, y0] = centerOf(target(b.from)), [x1, y1] = centerOf(target(b.to));
+  const to = target(b.to), landing = b.at ? (to._pic || to.querySelector(':scope > .npic') || to) : to;
+  const w = e.offsetWidth, h = e.offsetHeight, [x0, y0] = centerOf(target(b.from));
+  let [x1, y1] = centerOf(to);
+  if (b.at) {
+    const c = cv.getBoundingClientRect(), r = landing.getBoundingClientRect();
+    x1 = (r.left + r.width * b.at[0] - c.left) / k; y1 = (r.top + r.height * b.at[1] - c.top) / k;
+  }
   e.style.cssText += `;left:${x0 - w / 2}px;top:${y0 - h / 2}px;transform:rotate(-10deg) scale(.8);transition:none`;
   void e.offsetWidth; e.style.transition = '';
   e.style.left = (x1 - w / 2) + 'px'; e.style.top = (y1 - h / 2) + 'px'; e.style.transform = 'rotate(8deg) scale(1)';
-  later(800, () => { e.style.opacity = 0; later(250, () => e.remove()); if (b.land) effect(b.land, target(b.to)); });
+  later(800, () => { e.style.opacity = 0; later(250, () => e.remove()); if (b.land) effect(b.land, landing, b.at); });
 }
 function stamp(b, f) {
   const object = OBJ[b.target];
