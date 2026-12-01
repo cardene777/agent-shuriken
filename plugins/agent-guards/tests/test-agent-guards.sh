@@ -1464,6 +1464,65 @@ commit_subject_others_pass() {
   return "$result"
 }
 
+title_prefixes_refused() {
+  own_owners
+  conventions 'title-prefixes ✨ 🐛'
+  local c r result=0
+  for c in 'gh issue create --title "fix: x" --body y' 'gh pr create -t "x" -b y' \
+    'gh issue edit 3 --title "x"' 'gh pr edit 3 --title "x"'; do
+    [ "$result" -eq 0 ] && { refuses outbound "$(event_bash "$c" "$WORK/mine")" "$c in mine" || result=1; }
+  done
+  r="$(reason outbound "$(event_bash 'gh issue create --title "fix: x" --body y' "$WORK/mine")")"
+  [ "$result" -eq 0 ] && case "$r" in *"title"*"🐛"*) ;; *) why="the refusal does not name the title and prefixes: $r"; result=1 ;; esac
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+title_prefixes_api_refused() {
+  own_owners
+  conventions 'title-prefixes ✨ 🐛'
+  local c
+  for c in 'gh api repos/me/tool/issues -f title=x -f body=y' \
+    'gh api -X PATCH repos/me/tool/pulls/3 -f title=x'; do
+    refuses outbound "$(event_bash "$c" "$WORK/mine")" "$c in mine" || { no_conventions; no_own_owners; return 1; }
+  done
+  no_conventions
+  no_own_owners
+}
+
+title_prefixes_others_pass() {
+  own_owners
+  conventions 'title-prefixes ✨ 🐛'
+  local c result=0
+  for c in 'gh issue create --title "✨ feat(x): y" --body z' 'gh pr create -t " 🐛 fix: y" -b z' \
+    'gh pr create --fill' 'gh issue edit 3 --body x'; do
+    [ "$result" -eq 0 ] && { passes outbound "$(event_bash "$c" "$WORK/mine")" "$c in mine" || result=1; }
+  done
+  export AGENT_GUARDS_OTHER_REPOS=off
+  [ "$result" -eq 0 ] && { passes outbound "$(event_bash 'gh issue create --title "fix: x" --body y' "$WORK/theirs")" 'an unprefixed title in theirs' || result=1; }
+  [ "$result" -eq 0 ] && { passes outbound "$(event_bash 'gh issue create -R other/proj --title "fix: x" --body y' "$WORK/mine")" 'an unprefixed title with another owner' || result=1; }
+  unset AGENT_GUARDS_OTHER_REPOS
+  no_conventions
+  [ "$result" -eq 0 ] && { passes outbound "$(event_bash 'gh issue create --title "fix: x" --body y' "$WORK/mine")" 'an unprefixed title without conventions' || result=1; }
+  no_own_owners
+  return "$result"
+}
+
+title_prefixes_quoted() {
+  own_owners
+  conventions 'title-prefixes "✨ feat" "🐛 fix"'
+  passes outbound "$(event_bash 'gh issue create --title "✨ feat(x): y" --body z' "$WORK/mine")" 'a title with a quoted prefix' || { no_conventions; no_own_owners; return 1; }
+  refuses outbound "$(event_bash 'gh issue create --title "🐛 feat(x): y" --body z' "$WORK/mine")" 'a title without a quoted prefix' || { no_conventions; no_own_owners; return 1; }
+  conventions 'commit-prefixes "✨ feat"'
+  refuses git "$(event_bash 'git commit -m "✨ fix: y"' "$WORK/mine")" 'a subject without a quoted prefix' || { no_conventions; no_own_owners; return 1; }
+  passes git "$(event_bash 'git commit -m "✨ feat: y"' "$WORK/mine")" 'a subject with a quoted prefix'
+  local result=$?
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
 ci_refused() {
   own_owners
   conventions 'no-ci'
@@ -1513,23 +1572,26 @@ conventions_without_file_pass() {
 
 convention_variables() {
   own_owners
-  conventions 'package-manager pnpm' 'commit-prefixes ✨' 'no-ci'
-  local pm cs ci result=0
+  conventions 'package-manager pnpm' 'commit-prefixes ✨' 'title-prefixes ✨' 'no-ci'
+  local pm cs ti ci result=0
   pm="$(event_bash 'npm install' "$WORK/mine")"
   cs="$(event_bash 'git commit -m "fix things"' "$WORK/mine")"
+  ti="$(event_bash 'gh issue create --title "fix: x" --body y' "$WORK/mine")"
   ci="$(event_file Write "$WORK/mine/.github/workflows/ci.yml")"
-  off_lets_only AGENT_GUARDS_PACKAGE_MANAGER git "$pm" git "$cs" secret-write "$ci" || result=1
-  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_COMMIT_SUBJECT git "$cs" git "$pm" secret-write "$ci" || result=1; }
-  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_CI secret-write "$ci" git "$pm" git "$cs" || result=1; }
+  off_lets_only AGENT_GUARDS_PACKAGE_MANAGER git "$pm" git "$cs" outbound "$ti" secret-write "$ci" || result=1
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_COMMIT_SUBJECT git "$cs" git "$pm" outbound "$ti" secret-write "$ci" || result=1; }
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_TITLE_PREFIX outbound "$ti" git "$pm" git "$cs" secret-write "$ci" || result=1; }
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_CI secret-write "$ci" git "$pm" git "$cs" outbound "$ti" || result=1; }
   # The git check and the secret write check turned off leave the convention checks in their hooks on.
-  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_GIT git "$(event_bash 'git push --force' "$WORK/mine")" git "$pm" git "$cs" || result=1; }
-  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_SECRET_WRITE secret-write "$(event_file Write "$WORK/.env")" secret-write "$ci" || result=1; }
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_GIT git "$(event_bash 'git push --force' "$WORK/mine")" git "$pm" git "$cs" outbound "$ti" || result=1; }
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_SECRET_WRITE secret-write "$(event_file Write "$WORK/.env")" secret-write "$ci" git "$pm" git "$cs" outbound "$ti" || result=1; }
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_OUTBOUND outbound "$ti" git "$pm" git "$cs" secret-write "$ci" || result=1; }
   no_conventions
   no_own_owners
   return "$result"
 }
 
-CONVENTION_WORDS=(conventions package-manager commit-prefixes no-ci AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_CI)
+CONVENTION_WORDS=(conventions package-manager commit-prefixes title-prefixes no-ci AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_TITLE_PREFIX AGENT_GUARDS_CI)
 
 docs_name_conventions() {
   local f w
@@ -2073,6 +2135,10 @@ check "conventions pass scripts, runners, and the chosen package manager" packag
 check "conventions refuse pnpm when another package manager is chosen" package_manager_pnpm_refused
 check "conventions refuse commit subjects without a listed prefix" commit_subject_refused
 check "conventions pass commit subjects with a prefix and commits in other owners' repositories" commit_subject_others_pass
+check "conventions refuse issue and pull request titles without a listed prefix" title_prefixes_refused
+check "conventions refuse gh api titles without a listed prefix" title_prefixes_api_refused
+check "conventions pass titles with a prefix, titles not given, and other owners' repositories" title_prefixes_others_pass
+check "conventions read a quoted prefix as one prefix" title_prefixes_quoted
 check "conventions refuse writes to CI files and git hook managers" ci_refused
 check "conventions pass CI deletes, other files, and other owners' repositories" ci_others_pass
 check "without conventions nothing is refused for a convention" conventions_without_file_pass
