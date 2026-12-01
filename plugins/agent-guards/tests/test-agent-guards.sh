@@ -1765,6 +1765,76 @@ delete_cd_named_and_copy_out_pass() {
   }
 }
 
+delete_find_exec_program_name_read() {
+  local r
+  mkdir -p "$HOME/.codex/sessions/2026"
+  refuses_each delete 'find ~/.codex/sessions/2026 -type f -exec /bin/rm {} ;' \
+    'find ~/.codex/sessions/2026 -type f -execdir /bin/rm {} +' || return 1
+  r="$(reason delete "$(event_bash 'find ~/.codex/sessions/2026 -type f -exec /bin/rm {} ;')")"
+  case "$r" in *'conversation records'*) ;; *) why="the find -exec refusal does not call them conversation records"; return 1 ;; esac
+  case "$r" in *'If you mean it, run it yourself in this conversation:'*) ;; *) why="the find -exec refusal does not tell the person to run it themselves"; return 1 ;; esac
+}
+
+delete_sed_empty_suffix_record_refused() {
+  local r
+  mkdir -p "$HOME/.codex/sessions/2026"
+  refuses_each delete "sed -i '' $HOME/.codex/sessions/2026/a.jsonl" || return 1
+  r="$(reason delete "$(event_bash "sed -i '' $HOME/.codex/sessions/2026/a.jsonl")")"
+  case "$r" in *'conversation records'*) ;; *) why="the sed -i refusal does not call them conversation records"; return 1 ;; esac
+}
+
+delete_here_document_read() {
+  local r
+  mkdir -p "$HOME/.codex/sessions/2026"
+  refuses_each delete $'bash <<EOF\nrm -rf ~/.codex/sessions/2026\nEOF' \
+    $'bash <<\'EOF\'\nrm -rf ~/.codex/sessions/2026\nEOF' \
+    $'bash <<-EOF\n\trm -rf ~/.codex/sessions/2026\n\tEOF' \
+    $'bash << EOF\nrm -rf ~/.codex/sessions/2026\nEOF' \
+    $'bash <<EOF\nrm -rf ~/.codex/sessions/2026' || return 1
+  r="$(reason delete "$(event_bash $'bash <<EOF\nrm -rf ~/.codex/sessions/2026\nEOF')")"
+  case "$r" in *'conversation records'*) ;; *) why="the here-document refusal does not call them conversation records"; return 1 ;; esac
+}
+
+delete_interpreter_record_write_refused() {
+  local r
+  mkdir -p "$HOME/.codex/sessions/2026"
+  refuses_each delete "python3 -c \"open('$HOME/.codex/sessions/2026/a.jsonl','w').write('x')\"" \
+    "perl -e \"unlink '$HOME/.codex/sessions/2026/a.jsonl'\"" \
+    "ruby -e \"File.delete '$HOME/.codex/sessions/2026/a.jsonl'\"" || return 1
+  r="$(reason delete "$(event_bash "python3 -c \"open('$HOME/.codex/sessions/2026/a.jsonl','w').write('x')\"")")"
+  case "$r" in *'conversation records'*) ;; *) why="the interpreter write refusal does not call them conversation records"; return 1 ;; esac
+  case "$r" in *'If you mean it, run it yourself in this conversation:'*) ;; *) why="the interpreter write refusal does not tell the person to run it themselves"; return 1 ;; esac
+}
+
+delete_reading_code_here_document_and_elsewhere_sed_pass() {
+  mkdir -p "$HOME/.codex/sessions/2026"
+  passes_each delete "python3 -c \"print('$HOME/.codex/sessions/2026/a.jsonl')\"" \
+    "python3 -c \"open('$HOME/.codex/sessions/2026/a.jsonl').read()\"" \
+    $'bash <<EOF\necho hi\nEOF' "sed -i '' /tmp/x.txt" || {
+    why="delete refuses reading code, a printing here-document, or sed -i outside the conversation records"
+    return 1
+  }
+}
+
+docs_name_here_document_and_interpreter_write_refusals() {
+  local f entries
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    grep -qF -- 'bash <<EOF' "$PLUGIN/$f" || { why="$f does not name bash <<EOF"; return 1; }
+    grep -qF -- 'open(' "$PLUGIN/$f" || { why="$f does not name open("; return 1; }
+  done
+  grep -qF -- 'The body of a here-document is not read, even when it is fed to a shell' "$PLUGIN/docs/how-it-works.md" && {
+    why='docs/how-it-works.md still says the body of a here-document is not read'
+    return 1
+  }
+  grep -qF -- 'ヒアドキュメントの本文は、`bash <<EOF`のようにシェルへ渡す時も読みません' "$PLUGIN/docs/how-it-works.ja.md" && {
+    why='docs/how-it-works.ja.md still says the body of a here-document is not read'
+    return 1
+  }
+  # Every section is read, so the release that moves the entries out of Unreleased keeps this check passing.
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  case "$entries" in *'here-document'*) ;; *) why='no section of the changelog names here-document'; return 1 ;; esac
+}
+
 docs_name_cd_and_record_overwrite_refusals() {
   local f entries w
   local -a names=('cd ~/.codex/sessions' '> ~/.codex/sessions')
@@ -2027,6 +2097,12 @@ check "delete follows cd to the folder a delete runs in" delete_follows_cd
 check "delete refuses writing over the conversation records" delete_record_overwrite_refused
 check "delete lets a delete after cd into a named entry and a copy out of the records through" delete_cd_named_and_copy_out_pass
 check "docs name the cd and record overwrite refusals" docs_name_cd_and_record_overwrite_refusals
+check "delete reads find -exec by the base name of the program" delete_find_exec_program_name_read
+check "delete refuses sed -i with an empty suffix on a record" delete_sed_empty_suffix_record_refused
+check "delete reads a here-document fed to a shell" delete_here_document_read
+check "delete refuses interpreter code that writes over a record or deletes one without parentheses" delete_interpreter_record_write_refused
+check "delete lets reading code, a printing here-document, and sed -i elsewhere through" delete_reading_code_here_document_and_elsewhere_sed_pass
+check "docs name the here-document and interpreter write refusals" docs_name_here_document_and_interpreter_write_refusals
 check "delete lets other places of the agents' folders through" delete_other_agent_places_pass
 check "docs name the conversation record places" docs_name_conversation_record_places
 check "delete refuses password stores, login items, and the privacy record" delete_password_stores_and_login_items_refused
