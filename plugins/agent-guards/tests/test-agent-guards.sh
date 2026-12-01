@@ -1680,6 +1680,35 @@ delete_credential_places_refused() {
   return "$failed"
 }
 
+delete_conversation_records_refused() {
+  local r
+  refuses_each delete 'rm -rf ~/.codex/sessions' 'rm -f ~/.codex/sessions/2026/07/27/rollout.jsonl' \
+    'find ~/.codex/sessions/2026/07/27 -type f -delete' 'find ~/.codex/sessions -name '\''*.jsonl'\'' -exec rm {} +' \
+    'mv ~/.codex/sessions /tmp/s' 'printf '\''%s\n'\'' ~/.codex/sessions/a.jsonl | xargs rm' \
+    'rm -rf ~/.codex/archived_sessions' 'rm -rf ~/.claude/projects' 'rm -f ~/.claude/projects/p/s.jsonl' \
+    'rm -rf ~/.codex' 'rm -rf ~/.claude' || return 1
+  r="$(reason delete "$(event_bash 'rm -rf ~/.codex/sessions')")"
+  case "$r" in *'conversation records'*) ;; *) why="the refusal does not call them conversation records"; return 1 ;; esac
+  case "$r" in *'If you mean it, run it yourself in this conversation:'*) ;; *) why="the refusal does not tell the person to run it themselves"; return 1 ;; esac
+}
+
+delete_other_agent_places_pass() {
+  passes_each delete 'rm -rf ~/.codex/log' 'rm -f ~/.codex/history.jsonl.bak' 'rm -rf ~/.claude/.context/tmp' \
+    'rm -rf ~/.claude/plugins/cache/old' 'rm -rf ~/.codex/sessions-old' 'rm -rf ~/.claude/projects.bak'
+}
+
+docs_name_conversation_record_places() {
+  local f w entries
+  local -a names=('.codex/sessions' '.codex/archived_sessions' '.claude/projects')
+  for f in docs/how-it-works.md docs/how-it-works.ja.md README.md README.ja.md; do
+    for w in "${names[@]}"; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+  entries="$(awk '/^## \[Unreleased\]/{in_unreleased=1; next} in_unreleased && /^## \[/{exit} in_unreleased {print}' "$PLUGIN/CHANGELOG.md")"
+  case "$entries" in *'.codex/sessions'*) ;; *) why="CHANGELOG.md Unreleased does not name .codex/sessions"; return 1 ;; esac
+}
+
 # The places added to the built-in list, refused with no protected-paths file in the throwaway HOME.
 delete_password_stores_and_login_items_refused() {
   refuses_each delete 'rm -rf ~/.password-store' 'rm -f ~/.password-store/mail.gpg' 'mv ~/.password-store /tmp/ps' \
@@ -1876,6 +1905,9 @@ check "delete reads brace expansion, dollar-quoted strings, and IFS" delete_hidd
 check "delete resolves parent steps and the current folder written as a substitution" delete_parent_and_current_folder_read
 check "delete reads the targets echo and printf pipe into xargs" delete_xargs_input_read
 check "delete refuses credential places and startup files" delete_credential_places_refused
+check "delete refuses the conversation records of Claude Code and Codex" delete_conversation_records_refused
+check "delete lets other places of the agents' folders through" delete_other_agent_places_pass
+check "docs name the conversation record places" docs_name_conversation_record_places
 check "delete refuses password stores, login items, and the privacy record" delete_password_stores_and_login_items_refused
 check "delete refuses the systemd folder" delete_systemd_folder_refused
 check "delete refuses the logout files" delete_logout_files_refused

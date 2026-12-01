@@ -2264,6 +2264,10 @@ CREDENTIAL_PLACES = (".ssh", ".aws", ".config/gcloud", ".azure", ".gnupg", ".doc
                      "Library/Application Support/com.apple.TCC",
                      # Programs launchd and systemd start for the user, and the files a shell runs at logout.
                      "Library/LaunchAgents", ".config/systemd", ".zlogout", ".bash_logout")
+# The conversation records Claude Code and Codex keep under the home folder, refused for any delete or
+# move, since a record cannot be made again; a cleanup that picks old files runs outside the agent's
+# tools and never reaches this hook.
+RECORD_PLACES = (".codex/sessions", ".codex/archived_sessions", ".claude/projects")
 # Folders of the system, refused for any delete or move of a place inside them, except the temporary
 # folders below.
 SYSTEM_FOLDERS = ("/etc", "/usr", "/bin", "/sbin", "/var", "/System", "/Library", "/opt", "/root", "/boot",
@@ -2276,6 +2280,16 @@ def credential_place(path):
     """The credential place or startup file a delete of the absolute path removes, or None."""
     base = os.path.normpath(home())
     for name in CREDENTIAL_PLACES + tuple(sorted(STARTUP_NAMES)):
+        place = os.path.join(base, name)
+        if inside(path, place) or (inside(place, path) and path != "/"):
+            return place
+    return None
+
+
+def record_place(path):
+    """The conversation record place a delete of the absolute path removes, or None."""
+    base = os.path.normpath(home())
+    for name in RECORD_PLACES:
         place = os.path.join(base, name)
         if inside(path, place) or (inside(place, path) and path != "/"):
             return place
@@ -2423,6 +2437,11 @@ def place_refusal(cmd, recursive, target, cwd, text):
     if place:
         raise Refusal("credential place", f"`{target}` would remove `{place}`, which holds credentials or "
                       "the shell's startup." + run_it_yourself(text))
+    place = record_place(path)
+    if place:
+        raise Refusal("conversation records", f"`{target}` would remove `{place}`, which holds the conversation "
+                      "records of Claude Code or Codex. A deleted record cannot be made again." +
+                      run_it_yourself(text))
     if system_place(path, cwd):
         raise Refusal("system place", f"`{target}` is inside a folder of the system." + run_it_yourself(text))
     if other_home(path):
