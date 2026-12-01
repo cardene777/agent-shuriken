@@ -9,6 +9,7 @@ Versions follow semantic versioning, as [Releasing](docs/releasing.md) describes
 
 ### Added
 
+- The launchd-status plugin, which shows whether each launchd job on a Mac ran, how it ended, and when it runs next, read-only from its plist, launchd status, and logs
 - The motion-explainer plugin, whose skill explains how a mechanism works with a short video of one running example on one offline HTML page, built from a theme folder and a script, with characters in speech bubbles, effects on each change, the things of each subject drawn as SVG, and figures under the video drawn from the same things. It ships a pixel-art theme and takes the theme folder of another plugin
 - The socratic-tutor plugin, whose skill teaches a topic one question at a time through a short diagnostic, a skill map with levels 0 to 5, spaced review, and a final mixed assessment, following Jane Street's `socratic-tutor` skill copied without changes
 
