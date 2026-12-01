@@ -5,6 +5,10 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [2.0.5] - 2026-12-01
+
+- The verdict stamp on a card now shows whole past the card's corner instead of being cut along the card's top and right edges
+
 ## [2.0.4] - 2026-12-01
 
 - `SKILL.md` now tells the agent to show code, files, configurations, and commands as a picture with a short name instead of their lines, and to write every line for a reader who does not know the field, saying what a term means in everyday words where it first appears
@@ -70,7 +74,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - Figures under the player answer one question each, drawn from the same art: the stage at the end of a scene with numbered labels, the order of states joined by arrows, two cases side by side, and a table
 - The page works at a phone width without sideways scroll, reads in light and dark, and names its colors and fonts after the keys of the shared theme file
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.0.4...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.0.5...HEAD
+[2.0.5]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.5
 [2.0.4]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.4
 [2.0.3]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.3
 [2.0.2]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.2

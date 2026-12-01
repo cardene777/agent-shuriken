@@ -255,7 +255,7 @@
 
 /* A stamp in the tone of its verdict. On a card it sits on the top right corner, over the edge, so it covers
    none of what the card says. */
-.mx .card > .stamp { top: -22px; right: -22px; bottom: auto; width: 76px; height: 76px; font-size: 18px; border-width: 4px; z-index: 2; }
+.mx .obj > .card + .stamp { top: -22px; right: -22px; bottom: auto; width: 76px; height: 76px; font-size: 18px; border-width: 4px; z-index: 2; }
 .mx .stamp[data-tone="ok"] { border-color: var(--ok); color: var(--ok); background: rgba(223, 240, 229, .6); }
 .mx .stamp[data-tone="ok"]::before { border-color: var(--ok); }
 
