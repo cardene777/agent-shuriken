@@ -699,6 +699,7 @@ for (const name of ['sfx', 'burst', 'shards', 'puff', 'kira', 'slash', 'ring']) 
   const f = FX[name];
   if (typeof f === 'function') FX[name] = function (...a) { log.push({ kind: name, word: name === 'sfx' ? a[0] : null }); return f.apply(this, a); };
 }
+
 MX.seek(0, true);
 await wait(MX.END + 1500);
 out.played = log.splice(0);
@@ -715,6 +716,140 @@ if not any(f["kind"] == "burst" for f in got["played"]):
 if got["jumped"]:
     print("jumping fired %s" % sorted({f["kind"] for f in got["jumped"]})); sys.exit(1)
 '
+}
+
+# Fly probes time their readings from each element's appearance, because a fly can begin at a different video time on each page.
+fly_at_page() {
+  [ -s "$WORK/fly-at/page.html" ] && return 0
+  script_variant fly-at '
+s["objects"]["origin"] = {"type": "prop", "image": "tag", "width": 80}
+s["objects"]["tall-a"] = {"type": "prop", "image": "tall", "label": "Tall A", "width": 90}
+s["objects"]["tall-b"] = {"type": "prop", "image": "tall", "label": "Tall B", "width": 90}
+s["objects"]["fly-nodes"] = {"type": "nodes", "levels": [[{"id": "node", "image": "tag", "label": "Node"}]]}
+s["objects"]["fly-card"] = {"type": "card", "title": "Card", "parts": [{"type": "image", "id": "picture", "image": "tag", "width": 120, "height": 70}]}
+s["scenes"] = [{"chapter": "Fly", "cast": [], "objects": ["origin", "tall-a", "tall-b", "fly-nodes", "fly-card"], "layout": [["origin", "tall-a", "tall-b"], ["fly-nodes", "fly-card"]], "beats": [{"do": "fly", "image": "tag", "from": "origin", "to": "tall-a"}, {"do": "fly", "image": "tag", "from": "origin", "to": "tall-b", "wait": 0}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/fly-at/script.json" "$WORK/fly-at/page.html"
+}
+
+inject_fly_at() {
+  local page="$1" points="$2"
+  python3 - "$page" "$points" <<'PY'
+import json, sys
+p, points = sys.argv[1], json.loads(sys.argv[2])
+page = open(p).read(); mark = "window.MX_SCRIPT = "; start = page.index(mark) + len(mark)
+script, end = json.JSONDecoder().raw_decode(page[start:])
+for beat, point in zip(script["scenes"][0]["beats"], points): beat["at"] = point
+open(p, "w").write(page[:start] + json.dumps(script) + page[start + end:])
+PY
+}
+
+fly_lands_at_the_point_at_names_inside_the_target_picture() {
+  fly_at_page || return 1
+  inject_fly_at "$WORK/fly-at/page.html" '[[0.5, 0.85], [0.15, 0.2]]' || return 1
+  js fly-at-landing <<'JS'
+const pt = (e, x, y) => { const b = box(e); return [b[0] + b[2] * x, b[1] + b[3] * y]; };
+const waitForFlies = async count => { const appeared = new Map(), deadline = performance.now() + 6000; while (performance.now() < deadline) { for (const fly of video.querySelectorAll('.fly')) if (!appeared.has(fly)) appeared.set(fly, performance.now()); if (appeared.size >= count) return [...appeared.entries()]; await wait(10); } throw new Error(`timed out waiting for ${count} flies`); };
+MX.seek(0, true); const flies = await waitForFlies(2); out.got = [];
+for (const [fly, appearedAt] of flies) { await wait(Math.max(0, 775 - (performance.now() - appearedAt))); // Do not use box(): browser.py dump uses virtual time, so CSS transitions leave it at the start point.
+out.got.push([parseFloat(fly.style.left) + fly.offsetWidth / 2, parseFloat(fly.style.top) + fly.offsetHeight / 2]); }
+out.want = [pt(video.querySelector('.obj[data-object="tall-a"] .ppic'), .5, .85), pt(video.querySelector('.obj[data-object="tall-b"] .ppic'), .15, .2)];
+JS
+  probe_js "$WORK/fly-at/page.html" fly-at-landing 1000 || return 1
+  judge fly-at-landing '
+if len(got["got"]) != 2: print("the page does not hold two flying pictures"); sys.exit(1)
+for actual, wanted in zip(got["got"], got["want"]):
+    if max(abs(a - b) for a, b in zip(actual, wanted)) > 1: print("the fly lands at %s, not its picture point %s" % (actual, wanted)); sys.exit(1)
+'
+}
+
+fly_fires_its_land_effect_at_the_point_at_names() {
+  fly_at_page || return 1
+  python3 - "$WORK/fly-at/script.json" <<'PY'
+import json, sys
+p = sys.argv[1]; s = json.load(open(p)); s["scenes"][0]["beats"][0]["land"] = {"word": "don", "dx": 13, "dy": 17, "kira": True, "kdx": 29}; open(p, "w").write(json.dumps(s))
+PY
+  build "$OUT_THEME" "$WORK/fly-at/script.json" "$WORK/fly-at/effect.html" || return 1
+  inject_fly_at "$WORK/fly-at/effect.html" '[[0.5, 0.85], [0.15, 0.2]]' || return 1
+  js fly-at-effect <<'JS'
+const FX = window.SakugaFX, calls = [], sfx = FX.sfx, kira = FX.kira;
+FX.sfx = (...a) => { calls.push(['word', a[1], a[2]]); return sfx.apply(FX, a); }; FX.kira = (...a) => { calls.push(['kira', a[0], a[1]]); return kira.apply(FX, a); };
+const p = FX.at(video.querySelector('.obj[data-object="tall-a"] .ppic'), .5, .85), k = video.getBoundingClientRect().width / 896;
+const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return performance.now(); await wait(10); } throw new Error('timed out waiting for a fly'); };
+MX.seek(0, true); const appearedAt = await waitForFly(); await wait(Math.max(0, 900 - (performance.now() - appearedAt))); out.calls = calls; out.want = {word: [p.x + 13 * k, p.y + 17 * k], kira: [p.x + 29 * k, p.y - 20 * k]};
+JS
+  probe_js "$WORK/fly-at/effect.html" fly-at-effect 1000 || return 1
+  judge fly-at-effect '
+calls = {x[0]: x[1:] for x in got["calls"]}
+for kind in ("word", "kira"):
+    if kind not in calls or max(abs(a - b) for a, b in zip(calls[kind], got["want"][kind])) > 1: print("the %s is not at its at point plus its offset" % kind); sys.exit(1)
+'
+}
+
+fly_at_measures_on_the_picture_of_a_prop_a_node_and_a_card_part() {
+  fly_at_page || return 1
+  python3 - "$WORK/fly-at/script.json" <<'PY'
+import json, sys
+p = sys.argv[1]; s = json.load(open(p)); s["scenes"][0]["beats"] = [{"do": "fly", "image": "tag", "from": "origin", "to": t, "wait": 0} for t in ("tall-a", "fly-nodes.node", "fly-card.picture")]; open(p, "w").write(json.dumps(s))
+PY
+  build "$OUT_THEME" "$WORK/fly-at/script.json" "$WORK/fly-at/pictures.html" || return 1
+  inject_fly_at "$WORK/fly-at/pictures.html" '[[0, 1], [0, 1], [0, 1]]' || return 1
+  js fly-at-pictures <<'JS'
+const pt = e => { const b = box(e); return [b[0], b[1] + b[3]]; };
+const waitForFlies = async count => { const appeared = new Map(), deadline = performance.now() + 6000; while (performance.now() < deadline) { for (const fly of video.querySelectorAll('.fly')) if (!appeared.has(fly)) appeared.set(fly, performance.now()); if (appeared.size >= count) return [...appeared.entries()]; await wait(10); } throw new Error(`timed out waiting for ${count} flies`); };
+MX.seek(0, true); const flies = await waitForFlies(3); out.got = [];
+for (const [fly, appearedAt] of flies) { await wait(Math.max(0, 775 - (performance.now() - appearedAt))); const b = box(fly); out.got.push([b[0] + b[2] / 2, b[1] + b[3] / 2]); }
+out.want = [pt(video.querySelector('.obj[data-object="tall-a"] .ppic')), pt(video.querySelector('.obj[data-object="fly-nodes"] .node .npic')), pt(video.querySelector('.obj[data-object="fly-card"] .part.pic'))];
+JS
+  probe_js "$WORK/fly-at/pictures.html" fly-at-pictures 1000 || return 1
+  judge fly-at-pictures '
+if len(got["got"]) != 3: print("the page does not hold three flying pictures"); sys.exit(1)
+for actual, wanted in zip(got["got"], got["want"]):
+    if max(abs(a - b) for a, b in zip(actual, wanted)) > 1: print("the fly does not use its target picture"); sys.exit(1)
+'
+}
+
+fly_without_at_lands_at_the_center_of_the_target() {
+  script_variant fly-no-at 's["scenes"] = [{"chapter": "Fly", "cast": [], "objects": ["box", "pic"], "beats": [{"do": "fly", "image": "tag", "from": "box", "to": "pic"}]}]; s["figures"] = []' || return 1
+  build "$OUT_THEME" "$WORK/fly-no-at/script.json" "$WORK/fly-no-at/page.html" || return 1
+  js fly-no-at <<'JS'
+const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return [fly, performance.now()]; await wait(10); } throw new Error('timed out waiting for a fly'); };
+MX.seek(0, true); const [fly, appearedAt] = await waitForFly(); await wait(Math.max(0, 775 - (performance.now() - appearedAt))); const b = box(video.querySelector('.obj[data-object="pic"] .prop')); // Do not use box(fly): browser.py dump uses virtual time, so CSS transitions leave it at the start point.
+out.got = [parseFloat(fly.style.left) + fly.offsetWidth / 2, parseFloat(fly.style.top) + fly.offsetHeight / 2]; out.want = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+JS
+  probe_js "$WORK/fly-no-at/page.html" fly-no-at 1000 || return 1
+  judge fly-no-at 'if max(abs(a - b) for a, b in zip(got["got"], got["want"])) > 1: print("the fly without at does not land at the target center"); sys.exit(1)'
+}
+
+fly_with_at_starts_from_the_center_of_from() {
+  script_variant fly-start-at 's["scenes"] = [{"chapter": "Fly", "cast": [], "objects": ["box", "pic"], "beats": [{"do": "fly", "image": "tag", "from": "box", "to": "pic"}]}]; s["figures"] = []' || return 1
+  build "$OUT_THEME" "$WORK/fly-start-at/script.json" "$WORK/fly-start-at/page.html" || return 1
+  python3 - "$WORK/fly-start-at/page.html" <<'PY'
+import json, sys
+p = sys.argv[1]; page = open(p).read(); mark = "window.MX_SCRIPT = "; start = page.index(mark) + len(mark); script, end = json.JSONDecoder().raw_decode(page[start:]); script["scenes"][0]["beats"][0]["at"] = [0.5, 0.85]; open(p, "w").write(page[:start] + json.dumps(script) + page[start + end:])
+PY
+  js fly-start-at <<'JS'
+const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return fly; await wait(10); } throw new Error('timed out waiting for a fly'); };
+MX.seek(0, true); const fly = await waitForFly(), a = box(fly), b = box(video.querySelector('.obj[data-object="box"] .prop')); // Read the box here: browser.py dump leaves it at the start point immediately after it appears.
+out.got = [a[0] + a[2] / 2, a[1] + a[3] / 2]; out.want = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+JS
+  probe_js "$WORK/fly-start-at/page.html" fly-start-at 1000 || return 1
+  judge fly-start-at 'if max(abs(a - b) for a, b in zip(got["got"], got["want"])) > 1: print("the fly with at does not start at the from center"); sys.exit(1)'
+}
+
+build_refuses_an_at_that_is_not_two_numbers_from_0_to_1() {
+  local value name
+  for value in '[0.5]' '[0.5, 1.2]' '[-0.1, 0.5]' '"0.5,0.5"' '[0.5, "a"]'; do
+    name="fly-at-bad-${value//[^a-zA-Z0-9]/-}"; script_variant "$name" "s[\"scenes\"][4][\"beats\"].append({\"do\": \"fly\", \"image\": \"tag\", \"from\": \"box\", \"to\": \"pic\", \"at\": $value})" || return 1; build_refuses "$name" "scenes[4].beats[2].at" || return 1
+  done
+  for value in '[0, 1]' '[0.5, 0.85]'; do
+    name="fly-at-good-${value//[^a-zA-Z0-9]/-}"; script_variant "$name" "s[\"scenes\"][4][\"beats\"].append({\"do\": \"fly\", \"image\": \"tag\", \"from\": \"box\", \"to\": \"pic\", \"at\": $value})" || return 1; build "$OUT_THEME" "$WORK/$name/script.json" "$WORK/$name/page.html" || { why="build refuses at $value: $why"; return 1; }
+  done
+}
+
+script_reference_describes_at_of_fly() {
+  grep -qE '^\| `fly` \|.*`at`' "$SKILL_DIR/references/script.md" || { why="the fly row of references/script.md does not name at"; return 1; }
 }
 
 the_video_plays_pauses_and_replays() {
@@ -3353,6 +3488,13 @@ check "chart lines are the same while nodes pop in and at rest" chart_lines_are_
 check "a holder hangs and stands its items on the anchor line" a_holder_hangs_and_stands_its_items_on_the_anchor_line
 check "a screen zooms to a rect of a taller page" a_screen_zooms_to_a_rect_of_a_taller_page
 check "a beat fires its effect, and a jump fires none" a_beat_fires_its_effect_and_a_jump_fires_none
+check "fly lands at the point at names inside the target picture" fly_lands_at_the_point_at_names_inside_the_target_picture
+check "fly fires its land effect at the point at names" fly_fires_its_land_effect_at_the_point_at_names
+check "fly at measures on the picture of a prop, a node, and a card part" fly_at_measures_on_the_picture_of_a_prop_a_node_and_a_card_part
+check "fly without at lands at the center of the target" fly_without_at_lands_at_the_center_of_the_target
+check "fly with at starts from the center of from" fly_with_at_starts_from_the_center_of_from
+check "build refuses an at that is not two numbers from 0 to 1" build_refuses_an_at_that_is_not_two_numbers_from_0_to_1
+check "script reference describes at of fly" script_reference_describes_at_of_fly
 check "a click the page makes leaves the video playing" a_click_the_page_makes_leaves_the_video_playing
 check "a video in a hidden frame waits at its start until the frame shows" a_video_in_a_hidden_frame_waits_at_its_start_until_the_frame_shows
 check "the play button shows the play state as an icon" the_play_button_shows_the_play_state_as_an_icon
