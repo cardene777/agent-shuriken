@@ -1,0 +1,7 @@
+interface:
+  display_name: "Launchd Status"
+  short_description: "Check whether launchd jobs ran and when they run next"
+  default_prompt: "Use $launchd-status to show whether my scheduled jobs ran."
+
+policy:
+  allow_implicit_invocation: true
