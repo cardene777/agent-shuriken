@@ -259,7 +259,7 @@ A jump to a step, and a reader who asks for reduced motion, set the end state of
 | `swap` | `target`, `state` | Turns a thing to another state picture, or back with `base` |
 | `clear` | `target` | Puts one part or a list of them back as they started |
 | `shake` | `target` | Shakes an object or a part |
-| `fly` | `text`, `image`, `width`, `from`, `to`, `land` | Flies a picture, or a slip with words, from one object or cast member to another, and fires `land` where it lands |
+| `fly` | `text`, `image`, `width`, `from`, `to`, `at`, `land` | Flies a picture, or a slip with words, from one object or cast member to another, and fires `land` where it lands. `at` is `[x, y]`, two numbers from 0 to 1: `x` is the part of the target picture's width and `y` is the part of its height, measured from its top left, where the flying picture's center lands; without `at`, it lands at the center of the target |
 | `stamp` | `target`, `text`, `image`, `tone` | Stamps words on an object, pressed by the picture `image`, `stamp` when the theme has one; on a card it sits on the top right corner. `tone` `ok` stamps in the color of a passed check |
 | `focus` | `target`, `mark`, `rect`, `pad` | Moves and zooms a screen so a mark or a rect fills the window; without either it shows the top again |
 | `tap` | `target` | Moves the pointer to a mark of a screen and clicks it |
