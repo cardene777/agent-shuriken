@@ -212,7 +212,7 @@ symlink_quiet() {
   quiet symlink "$(event_bash 'git commit -m wip' "$SL_CLEAN")" 'a repository with no links' || return 1
   local failgit="$T/status-fail" status
   mkdir -p "$failgit"
-  printf '#!/bin/sh\ncase "$1" in status) exit 128 ;; esac\nexec "%s" "$@"\n' "$REAL_GIT" > "$failgit/git"
+  printf '#!/bin/sh\ncase " $* " in *" status "*) exit 128 ;; esac\nexec "%s" "$@"\n' "$REAL_GIT" > "$failgit/git"
   chmod +x "$failgit/git"
   PATH="$failgit:$PATH" git -C "$SL" rev-parse --show-toplevel >/dev/null || {
     why="the status-fail git stand-in did not delegate rev-parse"

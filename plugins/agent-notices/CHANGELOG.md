@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- symlink tells the agent when a commit left uncommitted changes in a place a tracked symbolic link in the same repository points to, and `AGENT_NOTICES_SYMLINK=off` turns it off
+
 ## [0.2.0] - 2026-11-27
 
 - edit-loop tells the agent when it has edited the same file five times in a session, and at every fifth edit after it, to reproduce the failure and find the root cause before the next fix. `AGENT_NOTICES_EDIT_LOOP_EVERY` changes the count, `AGENT_NOTICES_EDIT_LOOP_SKILL` names your own debugging skill in the notice, and files git ignores and files in the temporary directory get no notice

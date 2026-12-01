@@ -5,7 +5,7 @@ Claude CodeとCodexで、はっきりしたエラーを出さずに失敗する�
 [English](README.md) · 日本語
 
 シェルのスクリプトを書き、命令を代わりに打つエージェントは、どの命令も知らせない間違いをします。
-`set -o pipefail`の中の`find . | grep -q x`は文字が在っても失敗し、`nohup make &`はエージェントが知らないうちに終わり、`git switch feature`は`main`のままでも、エージェントは切り替えたつもりで進みます。
+`set -o pipefail`の中の`find . | grep -q x`は文字が在っても失敗し、`nohup make &`はエージェントが知らないうちに終わり、`git switch feature`は`main`のままでも、エージェントは切り替えたつもりで進み、追跡するシンボリックリンクの先の変更をコミットが残すこともあります。
 このプラグインは、エージェントのシェルの命令と編集の後に動くフックを足し、エージェントが次の手の前に読む短い知らせを付けます。
 フックは呼び出しを止めず、変えず、許可もしません。
 エージェントの許可の決まりは今までどおりです。
@@ -34,6 +34,7 @@ Codexの会話で`/hooks`を開き、agent-noticesのフックを信用してく
 | nohup | シェルの命令の後 | `nohup`を`&`か`disown`と使うと命令が切り離され、終わった知らせが来ないこと。エージェント自身の裏での実行を使うように言います | `AGENT_NOTICES_NOHUP=off` |
 | grep-binary | Claude CodeのGrepの後 | 探した所のバイナリのファイルに語が在るのに、何も見つからなかったこと。ファイルを示し、`grep -a`か`rg -a`で探すように言います | `AGENT_NOTICES_GREP_BINARY=off` |
 | branch | シェルの命令の後 | `git switch`か`git checkout`の後もリポジトリが別のブランチに居ること、またはその会話が最後に切り替えたのと違うブランチで`git commit`したこと | `AGENT_NOTICES_BRANCH=off` |
+| symlink | シェルの命令の後 | 同じリポジトリが追跡するシンボリックリンクの指す所に、`git commit`がコミットしていない変更を残したこと | `AGENT_NOTICES_SYMLINK=off` |
 | env-example | JavaScript、TypeScript、Python、Go、Ruby、Rustの編集の後 | 編集で足した環境変数の読み取りを、リポジトリの`.env.example`が持っていないこと | `AGENT_NOTICES_ENV_EXAMPLE=off` |
 | tmp-space | シェルの命令の後 | 一時ディレクトリの空きが`AGENT_NOTICES_TMP_MIN_GB`ギガバイト (既定は5) より少ないこと | `AGENT_NOTICES_TMP_SPACE=off` |
 | security | 編集の後 | 新しいコードに当たる、Anthropicの`security-guidance`プラグインの型ごとの注意。例えば`os.system(`、`innerHTML =`、`pickle.load`、GitHub Actionsのワークフロー | `AGENT_NOTICES_SECURITY=off` |
@@ -86,12 +87,12 @@ formatのフックは、プロジェクトの設定が名指し、道具が既�
 |---|---|
 | Python 3 | 全てのフック。無いと、フックは何もしません |
 | `bash` | フックの起動 |
-| `git` | branchのフックと、env-exampleとformatでリポジトリの一番上を探す所と、edit-loopでgitが無視するファイルかを確かめる所 |
+| `git` | branchとsymlinkのフックと、env-exampleとformatでリポジトリの一番上を探す所と、edit-loopでgitが無視するファイルかを確かめる所 |
 
 ## 読む物と動かす物と送る物
 
-- Claude CodeやCodexがシェルの命令、編集、Grep、スキルの呼び出し、MCPの呼び出しの後に送る出来事、編集で変わったファイル、リポジトリの一番上の`.env.example`のファイル、整形の道具を名指すプロジェクトの設定、何も見つからなかったGrepの後は探した所の下のファイルを読みます
-- 命令が名指すリポジトリで`git`を動かし、編集したファイルにプロジェクトの整形の道具を動かします
+- Claude CodeやCodexがシェルの命令、編集、Grep、スキルの呼び出し、MCPの呼び出しの後に送る出来事、コミットの後は追跡するシンボリックリンクとその先、編集で変わったファイル、リポジトリの一番上の`.env.example`のファイル、整形の道具を名指すプロジェクトの設定、何も見つからなかったGrepの後は探した所の下のファイルを読みます
+- 命令が名指すリポジトリで`git`を動かします。コミットの後の状態は追跡するシンボリックリンクの先だけに絞ります。編集したファイルにはプロジェクトの整形の道具を動かします
 - 会話ごとに最後に切り替えたブランチ、会話ごとにファイルを直した回数、1つずつ続いた呼び出しの数、ログがオンの間は呼び出しの始めの時刻を、あなただけが読める`~/.local/share/agent-notices/`に残し、7日より古いブランチと回数の記録は消します
 - どこにも何も送らず、モデルも呼びません
 - フックを持つプラグインはOpenAIのプラグインの公式ディレクトリに載せられないので、載せていません。このマーケットプレイスから入れます
