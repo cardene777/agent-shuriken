@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
 - symlink tells the agent when a commit left uncommitted changes in a place a tracked symbolic link in the same repository points to, and `AGENT_NOTICES_SYMLINK=off` turns it off
 
 ## [0.2.0] - 2026-11-27
@@ -24,6 +26,7 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The skill and MCP logs, off unless `AGENT_NOTICES_SKILL_LOG=on` or `AGENT_NOTICES_MCP_LOG=on`, write names, times, durations, and outcomes, never arguments or results
 - Each hook turns off with its own `AGENT_NOTICES_*` variable
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-notices--v0.2.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-notices--v0.3.0...HEAD
+[0.3.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-notices--v0.3.0
 [0.2.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-notices--v0.2.0
 [0.1.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-notices--v0.1.0
