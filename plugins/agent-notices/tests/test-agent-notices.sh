@@ -233,6 +233,118 @@ symlink_reads_named_repository() {
   quiet symlink "$(event_bash 'git commit -m wip' "$SL_CLEAN")" 'a commit in the clean event folder'
 }
 
+# css-vars
+CSS_N=0
+css_vars_repo() {
+  CSS_N=$((CSS_N + 1))
+  CSS="$WORK/css-$CSS_N"
+  mkdir -p "$CSS"
+  git -C "$CSS" init -q -b main
+  printf '.ignored.css\n' > "$CSS/.gitignore"
+  git -C "$CSS" add .gitignore
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m init
+}
+css_vars_seed_change() {
+  printf ':root {\n  --text-muted: #6B7280;\n}\n' > "$CSS/tokens.css"
+  git -C "$CSS" add tokens.css
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m old
+}
+css_vars_change() {
+  printf ':root {\n  --text-muted: #4B5563;\n}\n' > "$CSS/tokens.css"
+  git -C "$CSS" add tokens.css
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m changed
+}
+css_vars_notes_old_value() {
+  css_vars_repo
+  css_vars_seed_change
+  printf '<style>\n:root { --text-muted: #6B7280; }\n</style>\n' > "$CSS/page.html"
+  printf '.dark {\n  --text-muted: #6B7280;\n}\n' > "$CSS/dark.scss"
+  git -C "$CSS" add page.html dark.scss
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m uses
+  css_vars_change
+  notes css-vars "$(event_bash 'git commit -m changed' "$CSS")" 'a changed CSS variable with old definitions' \
+    'page.html' ':2' 'dark.scss' ':2' 'not stopped'
+}
+css_vars_notes_old_hex() {
+  css_vars_repo
+  css_vars_seed_change
+  printf 'export const muted = "#6b7280";\n' > "$CSS/card.tsx"
+  git -C "$CSS" add card.tsx
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m literal
+  css_vars_change
+  notes css-vars "$(event_bash 'git commit -m changed' "$CSS")" 'an old hex color written in lower case' 'card.tsx' ':1' '#6b7280'
+}
+css_vars_lists_every_place() {
+  css_vars_repo
+  css_vars_seed_change
+  printf '%s\n' \
+    '--text-muted: #6B7280;' '--text-muted: #6B7280;' '--text-muted: #6B7280;' \
+    '--text-muted: #6B7280;' '--text-muted: #6B7280;' '--text-muted: #6B7280;' > "$CSS/uses.css"
+  git -C "$CSS" add uses.css
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m many
+  css_vars_change
+  notes css-vars "$(event_bash 'git commit -m changed' "$CSS")" 'six old values in one file' \
+    'uses.css' ':1' ':2' ':3' ':4' ':5' ':6'
+}
+css_vars_only_searches_tracked_extensions() {
+  local got
+  css_vars_repo
+  css_vars_seed_change
+  printf ':root { --text-muted: #6B7280; }\n' > "$CSS/kept.html"
+  printf ':root { --text-muted: #6B7280; }\n' > "$CSS/ignored.css"
+  printf ':root { --text-muted: #6B7280; }\n' > "$CSS/notes.md"
+  git -C "$CSS" add kept.html notes.md
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m files
+  css_vars_change
+  [ -f "$HOOKS/css-vars.sh" ] || { why="hooks/css-vars.sh does not exist"; return 1; }
+  got="$(notice css-vars "$(event_bash 'git commit -m changed' "$CSS")")"
+  [ -n "$got" ] || { why="css-vars said nothing for tracked style and markup files"; return 1; }
+  case "$got" in *kept.html*) ;; *) why="css-vars did not name kept.html: $got"; return 1 ;; esac
+  case "$got" in *ignored.css*|*notes.md*) why="css-vars searched an ignored or unsupported file: $got"; return 1 ;; esac
+}
+css_vars_quiet() {
+  css_vars_repo
+  printf ':root { --added: #6B7280; }\n' > "$CSS/added.css"
+  git -C "$CSS" add added.css
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m added
+  quiet css-vars "$(event_bash 'git commit -m added' "$CSS")" 'a commit that only adds a property' || return 1
+  css_vars_repo
+  printf ':root { --removed: #6B7280; }\n' > "$CSS/removed.css"
+  git -C "$CSS" add removed.css
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m old
+  rm "$CSS/removed.css"
+  git -C "$CSS" add -u
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m removed
+  quiet css-vars "$(event_bash 'git commit -m removed' "$CSS")" 'a commit that only removes a property' || return 1
+  css_vars_repo
+  printf 'body { margin: 0; }\n' > "$CSS/plain.css"
+  git -C "$CSS" add plain.css
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m plain
+  quiet css-vars "$(event_bash 'git commit -m plain' "$CSS")" 'a commit that changes no custom property' || return 1
+  css_vars_repo
+  css_vars_seed_change
+  css_vars_change
+  quiet css-vars "$(event_bash 'git commit -m changed' "$CSS")" 'a changed property with no old value left' || return 1
+  quiet css-vars "$(event_bash_failed 'git commit -m failed' "$CSS")" 'a failed commit' || return 1
+  quiet css-vars "$(event_bash 'git status' "$CSS")" 'a command that is not git commit'
+}
+css_vars_reads_named_repository() {
+  css_vars_repo
+  css_vars_seed_change
+  printf ':root { --text-muted: #6B7280; }\n' > "$CSS/kept.html"
+  git -C "$CSS" add kept.html
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m use
+  css_vars_change
+  notes css-vars "$(event_bash "git -C $CSS commit -m changed" "$WORK")" 'git -C naming the repository' 'kept.html' || return 1
+  css_vars_repo
+  css_vars_seed_change
+  printf ':root { --text-muted: #6B7280; }\n' > "$CSS/kept.html"
+  git -C "$CSS" add kept.html
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m use
+  css_vars_change
+  notes css-vars "$(event_bash "cd $CSS && git commit -m changed" "$WORK")" 'cd naming the repository' 'kept.html'
+}
+
 # env-example
 ENVR="$WORK/envr"
 mkdir -p "$ENVR"
@@ -475,6 +587,13 @@ turn_off_each() {
   off_case AGENT_NOTICES_BRANCH branch "$(event_bash 'git switch feature' "$BR" s9)" || return 1
   symlink_dirty
   off_case AGENT_NOTICES_SYMLINK symlink "$(event_bash 'git commit -m wip' "$SL")" || return 1
+  css_vars_repo
+  css_vars_seed_change
+  printf ':root { --text-muted: #6B7280; }\n' > "$CSS/kept.html"
+  git -C "$CSS" add kept.html
+  git -C "$CSS" -c user.name=test -c user.email=test commit -q -m use
+  css_vars_change
+  off_case AGENT_NOTICES_CSS_VARS css-vars "$(event_bash 'git commit -m changed' "$CSS")" || return 1
   off_case AGENT_NOTICES_ENV_EXAMPLE env-example "$(event_write "$ENVR/a.ts" "$(cat "$ENVR/a.ts" 2>/dev/null)")" || return 1
   AGENT_NOTICES_TMP_MIN_GB=1000000 off_case AGENT_NOTICES_TMP_SPACE tmp-space "$(event_bash 'ls')" || return 1
   off_case AGENT_NOTICES_SECURITY security "$(event_write "$SEC/run.py" "$(cat "$SEC/run.py" 2>/dev/null)" "$SEC")" || return 1
@@ -663,12 +782,24 @@ pages_describe() {
 }
 
 pages_describe_symlink() {
-  local page unreleased
+  local page
   for page in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
     grep -qF AGENT_NOTICES_SYMLINK "$PLUGIN/$page" || { why="$page does not name AGENT_NOTICES_SYMLINK"; return 1; }
   done
+  grep -qF symlink "$PLUGIN/CHANGELOG.md" || { why="CHANGELOG.md has no symlink entry"; return 1; }
+}
+
+pages_describe_css_vars() {
+  local page unreleased word
+  for page in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for word in css-vars AGENT_NOTICES_CSS_VARS; do
+      grep -qF "$word" "$PLUGIN/$page" || { why="$page does not name $word"; return 1; }
+    done
+  done
   unreleased="$(sed -n '/^## \[Unreleased\]/,/^## \[/p' "$PLUGIN/CHANGELOG.md")"
-  printf '%s\n' "$unreleased" | grep -qF symlink || { why="CHANGELOG.md has no symlink entry under Unreleased"; return 1; }
+  for word in css-vars AGENT_NOTICES_CSS_VARS; do
+    printf '%s\n' "$unreleased" | grep -qF "$word" || { why="CHANGELOG.md has no $word entry under Unreleased"; return 1; }
+  done
 }
 
 # The plugin's files
@@ -696,11 +827,13 @@ manifests_declare_hooks() {
     script="$(printf '%s' "$cmd" | sed -n 's/.*\${CLAUDE_PLUGIN_ROOT}\/\([^"]*\)".*/\1/p')"
     [ -n "$script" ] && [ -f "$PLUGIN/$script" ] || { why="hooks.json runs a script that does not exist: $cmd"; return 1; }
   done < <(jq -r '.hooks[][].hooks[].command' "$PLUGIN/${file#./}")
+  jq -e '.. | objects | .command? // empty | select(contains("css-vars.sh"))' "$PLUGIN/${file#./}" > /dev/null \
+    || { why="hooks.json does not run css-vars.sh"; return 1; }
 }
 readmes_name_variables() {
   [ -f "$PLUGIN/README.md" ] && [ -f "$PLUGIN/README.ja.md" ] || { why="README.md or README.ja.md is missing"; return 1; }
   local vars v
-  vars="$({ grep -rhoE 'AGENT_NOTICES_[A-Z_]+' "$HOOKS" 2>/dev/null; printf '%s\n' AGENT_NOTICES_SYMLINK; } | sort -u)"
+  vars="$({ grep -rhoE 'AGENT_NOTICES_[A-Z_]+' "$HOOKS" 2>/dev/null; printf '%s\n' AGENT_NOTICES_SYMLINK AGENT_NOTICES_CSS_VARS; } | sort -u)"
   [ -n "$vars" ] || { why="the hooks read no AGENT_NOTICES_ variable"; return 1; }
   for v in $vars; do
     grep -q "$v" "$PLUGIN/README.md" || { why="README.md does not name $v"; return 1; }
@@ -733,6 +866,12 @@ check "branch stays quiet when the branch is as asked" branch_quiet
 check "symlink notes changes a commit left behind a tracked link" symlink_notes_changes
 check "symlink stays quiet when nothing is left behind" symlink_quiet
 check "symlink reads the repository the commit named" symlink_reads_named_repository
+check "css-vars notes the places a changed variable keeps its old value" css_vars_notes_old_value
+check "css-vars notes the old hex color written out" css_vars_notes_old_hex
+check "css-vars lists every place it finds" css_vars_lists_every_place
+check "css-vars searches only tracked style, markup, and script files" css_vars_only_searches_tracked_extensions
+check "css-vars stays quiet when no old value is left" css_vars_quiet
+check "css-vars reads the repository the commit named" css_vars_reads_named_repository
 check "env-example notes a new variable in each language" env_example_noticed
 check "env-example stays quiet when the example file is complete" env_example_quiet
 check "tmp-space notes a temporary directory that runs short" tmp_noticed
@@ -762,6 +901,7 @@ check "sequential stays quiet outside Claude Code" sequential_outside
 check "the counts stay private in the data folder and old ones are removed" counts_private
 check "the pages describe edit-loop and sequential" pages_describe
 check "the pages describe symlink" pages_describe_symlink
+check "the pages describe css-vars" pages_describe_css_vars
 check "agent-notices leaves the startup-file scan to secure-dotfile" no_startup_scan
 check "both manifests declare the same hooks" manifests_declare_hooks
 check "the READMEs name every variable" readmes_name_variables
