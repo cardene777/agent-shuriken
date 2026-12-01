@@ -23,9 +23,11 @@
 #      with how to install ffmpeg when ffmpeg is missing; the build keeps faces at the width the MP4 shows
 #      them and pictures of a script up to 4800 pixels, keeps every face within 30 dB of its theme picture,
 #      and holds at most half the face bytes of 2.0.1 in the redelivery page. The smaller faces are released
-#      as motion-explainer 2.0.2, and the fixed play button is released as motion-explainer 2.0.3.
-#   6. references/ describes every field and beat action, SKILL.md walks the steps and keeps lines short,
-#      and no absolute path to another repository or a home folder is in the plugin.
+#      as motion-explainer 2.0.2, the fixed play button is released as motion-explainer 2.0.3, and the
+#      plain words rules are released as motion-explainer 2.0.4.
+#   6. references/ describes every field and beat action, SKILL.md walks the steps, keeps lines short,
+#      keeps code off the screen, writes for readers new to the field, and names no absolute path to
+#      another repository or a home folder in the plugin.
 #   7. The Sakuga VFX files are bundled unmodified with their license and pin, and a page holds only the
 #      controls its script uses. A scene draws labeled arrows whose labels stand beside the line and leave
 #      with their scene, the things center on the frame, and the pixel cast stands about 140 pixels tall.
@@ -1476,8 +1478,36 @@ section = re.search(r"^## \[2\.0\.3\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## 
 if not section or not re.search(r"\bplay button\b", section.group(1), re.I):
     print("CHANGELOG.md has no 2.0.3 release that names the play button"); sys.exit(1)
 newest = releases[0] if releases else ""
-if newest != "2.0.3":
-    print("the newest motion-explainer release is %s, want 2.0.3" % (newest or "missing")); sys.exit(1)
+if not newest:
+    print("CHANGELOG.md has no motion-explainer release"); sys.exit(1)
+for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+    version = json.load(open(os.path.join(plugin, manifest))).get("version")
+    if version != newest:
+        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
+for readme in sys.argv[2:]:
+    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
+    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
+    if want not in row:
+        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+motion_explainer_is_released_as_2_0_4_with_the_plain_words_rules() {
+  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
+    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
+  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
+import json, os, re, sys
+plugin = sys.argv[1]
+changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
+releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
+section = re.search(r"^## \[2\.0\.4\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\bcode\b", section.group(1), re.I):
+    print("CHANGELOG.md has no 2.0.4 release that names code on screen"); sys.exit(1)
+newest = releases[0] if releases else ""
+if newest != "2.0.4":
+    print("the newest motion-explainer release is %s, want 2.0.4" % (newest or "missing")); sys.exit(1)
 for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
     version = json.load(open(os.path.join(plugin, manifest))).get("version")
     if version != newest:
@@ -1541,6 +1571,37 @@ order = ["plan the composition", "write the script", "build.py", "capture.py", "
 at = [text.find(w) for w in order]
 sys.exit(0 if all(a >= 0 for a in at) and at == sorted(at) else 1)
 PY
+}
+
+skill_md_keeps_code_off_the_screen_and_writes_for_readers_new_to_the_field() {
+  why="$(python3 - "$SKILL_DIR/SKILL.md" <<'PY'
+import sys
+text = open(sys.argv[1]).read()
+phrases = (
+    "Write the lines of code, a file, a configuration, or a command on screen",
+    "as a picture with a short name",
+    "Use a term of the field without saying what it is",
+    "say what it means in everyday words where it first appears",
+    "a line of code or a file name on screen",
+)
+for phrase in phrases:
+    if phrase not in text:
+        print("SKILL.md is missing %r" % phrase); sys.exit(1)
+rows = [line for line in text.splitlines() if line.lstrip().startswith("|")]
+for left, right in ((phrases[0], phrases[1]), (phrases[2], phrases[3])):
+    if not any(left in row and right in row for row in rows):
+        print("SKILL.md does not keep %r and %r on one table row" % (left, right)); sys.exit(1)
+heading = "## 5. Check the words"
+start = text.find(heading)
+if start < 0:
+    print("SKILL.md is missing %r" % heading); sys.exit(1)
+next_heading = text.find("\n## ", start + len(heading))
+end = len(text) if next_heading < 0 else next_heading
+if phrases[4] not in text[start:end]:
+    print("SKILL.md does not put %r under %s" % (phrases[4], heading)); sys.exit(1)
+PY
+)" || return 1
+  why=""
 }
 
 skill_md_casts_the_guide_as_the_narrator_and_names_the_eight_faces() {
@@ -3228,9 +3289,11 @@ check "the redelivery page holds at most half the face bytes of 2.0.1" the_redel
 check "every face stays within 30 dB of its theme picture at the MP4 size" every_face_stays_within_30_db_of_its_theme_picture_at_the_mp4_size
 check "motion-explainer is released as 2.0.2 with the smaller faces" motion_explainer_is_released_as_2_0_2_with_the_smaller_faces
 check "motion-explainer is released as 2.0.3 with the fixed play button" motion_explainer_is_released_as_2_0_3_with_the_fixed_play_button
+check "motion-explainer is released as 2.0.4 with the plain words rules" motion_explainer_is_released_as_2_0_4_with_the_plain_words_rules
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show
+check "SKILL.md keeps code off the screen and writes for readers new to the field" skill_md_keeps_code_off_the_screen_and_writes_for_readers_new_to_the_field
 check "SKILL.md casts the guide as the narrator and names the eight faces" skill_md_casts_the_guide_as_the_narrator_and_names_the_eight_faces
 check "SKILL.md keeps lines to one sentence and labels to names" skill_md_keeps_lines_to_one_sentence_and_labels_to_names
 check "no absolute path to another repository or a home folder" no_absolute_path_to_another_repository_or_a_home_folder
