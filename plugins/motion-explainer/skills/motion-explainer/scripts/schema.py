@@ -77,7 +77,7 @@ ACTIONS = {
     "swap": ("target", "state"),
     "clear": ("target",),
     "shake": ("target",),
-    "fly": ("text", "image", "width", "from", "to", "at", "tilt", "land"),
+    "fly": ("text", "image", "width", "from", "to", "at", "tilt", "lift", "land"),
     "stamp": ("target", "text", "image", "tone"),
     "focus": ("target", "mark", "rect", "pad"),
     "tap": ("target",),
@@ -459,6 +459,8 @@ class Script:
                 self.p.add(where + ".at", "must be [x, y], two numbers from 0 to 1 on the target picture")
             if "tilt" in b and (not is_number(b["tilt"]) or not -45 <= b["tilt"] <= 45):
                 self.p.add(where + ".tilt", "must be a number from -45 to 45 degrees")
+            if "lift" in b and not isinstance(b["lift"], bool):
+                self.p.add(where + ".lift", "must be true or false")
             if "land" in b:
                 self.fx(where + ".land", b["land"])
         if action == "stamp" and "image" in b:
