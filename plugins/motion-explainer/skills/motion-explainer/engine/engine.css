@@ -199,6 +199,7 @@
 .mx .fly { position: absolute; z-index: 20; pointer-events: none; transition: left .75s var(--ease), top .75s var(--ease), transform .75s var(--ease), opacity .2s; }
 .mx .fly img { display: block; height: auto; }
 .mx .fly.slip { padding: 5px 12px; background: #fff; border: 2.5px solid var(--accent); border-radius: 10px; color: var(--accent); font-size: 13px; font-weight: 900; white-space: nowrap; }
+.mx .ring { position: absolute; z-index: 20; pointer-events: none; box-sizing: border-box; border: 4px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 1.5px var(--ink); transition: transform .5s ease-out, opacity .5s ease-in; }
 .mx .stamper { position: absolute; z-index: 21; pointer-events: none; animation: mxstamp 1s var(--ease) both; }
 
 /* The pause badge sits small in the room at the right end of the row of the bar, below the name tags, so it
