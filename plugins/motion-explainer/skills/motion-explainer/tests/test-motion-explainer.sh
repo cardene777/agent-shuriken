@@ -24,17 +24,17 @@
 #      them and pictures of a script up to 4800 pixels, keeps every face within 30 dB of its theme picture,
 #      and holds at most half the face bytes of 2.0.1 in the redelivery page. The smaller faces are released
 #      as motion-explainer 2.0.2, the fixed play button is released as motion-explainer 2.0.3, and the
-#      plain words rules are released as motion-explainer 2.0.4.
+#      plain words rules are released as motion-explainer 2.0.4, and the whole stamp is released as 2.0.5.
 #   6. references/ describes every field and beat action, SKILL.md walks the steps, keeps lines short,
 #      keeps code off the screen, writes for readers new to the field, and names no absolute path to
 #      another repository or a home folder in the plugin.
 #   7. The Sakuga VFX files are bundled unmodified with their license and pin, and a page holds only the
 #      controls its script uses. A scene draws labeled arrows whose labels stand beside the line and leave
 #      with their scene, the things center on the frame, and the pixel cast stands about 140 pixels tall.
-#      The controls react to the beats and reset on a jump back, a leaving bar stops drawing, a stamp sits
-#      on the corner of its card, a new speaker's bubble does not slide, a thing that leaves fades out
-#      first, a number keeps its unit on its line, and the play check reports overlaps while a page plays
-#      and finds none while both examples play.
+#      The controls react to the beats and reset on a jump back, a leaving bar stops drawing, a whole stamp
+#      sits past a card's clipped round corner and leaves with its scene, a new speaker's bubble does not
+#      slide, a thing that leaves fades out first, a number keeps its unit on its line, and the play check
+#      reports overlaps while a page plays and finds none while both examples play.
 #   8. The picture of every box of a flow or compare figure fits inside the box at the largest size that
 #      keeps its shape, and a screen picture still covers its box from the top.
 #   9. A page in Japanese breaks all its text between phrases, so a playing bubble keeps a word on one
@@ -1506,8 +1506,37 @@ section = re.search(r"^## \[2\.0\.4\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## 
 if not section or not re.search(r"\bcode\b", section.group(1), re.I):
     print("CHANGELOG.md has no 2.0.4 release that names code on screen"); sys.exit(1)
 newest = releases[0] if releases else ""
-if newest != "2.0.4":
-    print("the newest motion-explainer release is %s, want 2.0.4" % (newest or "missing")); sys.exit(1)
+if not newest:
+    print("CHANGELOG.md has no motion-explainer release"); sys.exit(1)
+for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+    version = json.load(open(os.path.join(plugin, manifest))).get("version")
+    if version != newest:
+        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
+for readme in sys.argv[2:]:
+    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
+    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
+    if want not in row:
+        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+# The 2.0.5 release names the whole stamp and is the version shown by both manifests and marketplace rows.
+motion_explainer_is_released_as_2_0_5_with_the_whole_stamp() {
+  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
+    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
+  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
+import json, os, re, sys
+plugin = sys.argv[1]
+changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
+releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
+section = re.search(r"^## \[2\.0\.5\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\bstamp\b", section.group(1), re.I):
+    print("CHANGELOG.md has no 2.0.5 release that names the stamp"); sys.exit(1)
+newest = releases[0] if releases else ""
+if newest != "2.0.5":
+    print("the newest motion-explainer release is %s, want 2.0.5" % (newest or "missing")); sys.exit(1)
 for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
     version = json.load(open(os.path.join(plugin, manifest))).get("version")
     if version != newest:
@@ -2142,6 +2171,116 @@ if cx < c[0] + c[2] * 0.8 or cy > c[1] + c[3] * 0.2:
     print("the stamp centers at (%.0f, %.0f) on a card at %s, want its top right corner" % (cx, cy, [round(v) for v in c])); sys.exit(1)
 if "✕" not in s["cross"]:
     print("the failed row shows %r, want a cross" % s["cross"]); sys.exit(1)
+'
+}
+
+# The shared probe stamps a plain card, plays it into the next scene, then jumps back and forward again.
+stamp_card_probe() {
+  [ -s "$WORK/stamp-card.json" ] && return 0
+  script_variant stamp-card '
+s["objects"] = {"marked": {"type": "card", "title": "Marked", "band": "primary", "width": 260,
+    "parts": [{"type": "image", "image": "tag", "width": 80}]}}
+s["scenes"] = [
+    {"chapter": "Stamp", "cast": ["a"], "objects": ["marked"], "zoom": 1,
+     "beats": [{"do": "stamp", "target": "marked", "text": "OK", "tone": "ok"}]},
+    {"chapter": "After", "cast": ["a"], "objects": ["marked"], "zoom": 1,
+     "beats": [{"do": "say", "who": "a", "text": "The verdict has left."}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/stamp-card/script.json" "$WORK/stamp-card/page.html" || return 1
+  js stamp-card <<'JS'
+const object = () => video.querySelector('.obj[data-object="marked"]');
+const describe = e => {
+  if (!e) return 'nothing';
+  const classes = typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().replace(/\s+/g, '.') : '';
+  return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + classes;
+};
+const rect = e => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+MX.seek(0, true);
+await wait(MX.SCENE_T[1] - 500);
+MX.pause();
+const obj = object(), card = obj && obj.querySelector(':scope > .card'), stamp = obj && obj.querySelector('.stamp');
+out.whole = null;
+out.corners = null;
+if (card && stamp) {
+  const c = rect(card), t = rect(stamp), hit = (name, x, y) => {
+    const e = document.elementFromPoint(x, y);
+    return { name, x, y, seen: describe(e), insideStamp: e === stamp || stamp.contains(e) };
+  };
+  const cardHit = (name, x, y) => {
+    const e = document.elementFromPoint(x, y);
+    return { name, x, y, seen: describe(e), insideCard: e === card || card.contains(e) };
+  };
+  out.whole = { card: c, stamp: t, on: stamp.hasAttribute('data-on'), hits: [
+    hit('above the top edge', (t.left + t.right) / 2, c.top - 10),
+    hit('past the right edge', c.right + 10, (t.top + t.bottom) / 2)] };
+  out.corners = {
+    topLeft: cardHit('top-left corner', c.left + 2, c.top + 2),
+    bottomLeft: cardHit('bottom-left corner', c.left + 2, c.bottom - 2),
+    inside: cardHit('inside the card', c.left + 30, c.top + 30)
+  };
+}
+MX.play();
+await wait(Math.max(0, MX.SCENE_T[1] - MX.now()) + 500);
+MX.pause();
+out.left = { sceneTwo: MX.SCENE_T[1], played: { at: MX.now(), stamps: object().querySelectorAll('.stamp').length } };
+MX.seek(MX.SCENE_T[1] - 1, false);
+await wait(100);
+out.left.back = { stamps: object().querySelectorAll('.stamp').length };
+MX.seek(MX.SCENE_T[1] + 1, false);
+await wait(100);
+out.left.forward = { stamps: object().querySelectorAll('.stamp').length };
+JS
+  probe_js "$WORK/stamp-card/page.html" stamp-card 1000 || return 1
+}
+
+# A stamp remains hit-testable in both parts that sit past a plain card's top-right corner.
+a_stamp_shows_whole_on_a_card_without_a_sakuga_control() {
+  stamp_card_probe || return 1
+  judge stamp-card '
+s = got["whole"]
+if not s:
+    print("the plain card or its stamp was not found after the stamp beat landed"); sys.exit(1)
+c, t = s["card"], s["stamp"]
+if not s["on"]:
+    print("the stamp had not landed after the stamp beat"); sys.exit(1)
+if t["top"] >= c["top"] or t["right"] <= c["right"]:
+    print("the stamp spans top %.1f and right %.1f on a card ending at top %.1f and right %.1f" % (t["top"], t["right"], c["top"], c["right"])); sys.exit(1)
+for p in s["hits"]:
+    if not p["insideStamp"]:
+        print("%s point (%.1f, %.1f) hit %s, want the stamp" % (p["name"], p["x"], p["y"], p["seen"])); sys.exit(1)
+'
+}
+
+# A card still clips its contents at both left corners while its inside remains hit-testable.
+a_card_clips_its_band_and_parts_at_its_round_corners() {
+  stamp_card_probe || return 1
+  judge stamp-card '
+c = got["corners"]
+if not c:
+    print("the plain card or its stamp was not found for the round-corner hit test"); sys.exit(1)
+for p in (c["topLeft"], c["bottomLeft"]):
+    if p["insideCard"]:
+        print("%s point (%.1f, %.1f) hit %s inside the card" % (p["name"], p["x"], p["y"], p["seen"])); sys.exit(1)
+p = c["inside"]
+if not p["insideCard"]:
+    print("%s point (%.1f, %.1f) hit %s, want the card or one of its parts" % (p["name"], p["x"], p["y"], p["seen"])); sys.exit(1)
+'
+}
+
+# The whole object box holds no stamp after playback or a jump enters the following scene.
+a_stamp_leaves_with_its_scene() {
+  stamp_card_probe || return 1
+  judge stamp-card '
+s = got["left"]
+if s["played"]["at"] < s["sceneTwo"]:
+    print("playback stopped at %.0f before the second scene" % s["played"]["at"]); sys.exit(1)
+if s["played"]["stamps"]:
+    print("after playback entered the second scene, the whole object held %d stamp(s)" % s["played"]["stamps"]); sys.exit(1)
+if s["back"]["stamps"] != 1:
+    print("after the jump back, the stamp scene held %d stamp(s), want one" % s["back"]["stamps"]); sys.exit(1)
+if s["forward"]["stamps"]:
+    print("after the jump forward, the whole object held %d stamp(s) in the second scene" % s["forward"]["stamps"]); sys.exit(1)
 '
 }
 
@@ -3242,6 +3381,9 @@ check "the chapters show as Sakuga tabs at the top" the_chapters_show_as_sakuga_
 check "a jump back resets the Sakuga controls" a_jump_back_resets_the_sakuga_controls
 check "a progress bar stops drawing when its card leaves" a_progress_bar_stops_drawing_when_its_card_leaves
 check "a verdict stamp sits on the corner of a card and a failed row shows a cross" a_verdict_stamp_sits_on_the_corner_of_a_card_and_a_failed_row_shows_a_cross
+check "a stamp shows whole on a card without a Sakuga control" a_stamp_shows_whole_on_a_card_without_a_sakuga_control
+check "a card clips its band and parts at its round corners" a_card_clips_its_band_and_parts_at_its_round_corners
+check "a stamp leaves with its scene" a_stamp_leaves_with_its_scene
 check "a new speaker's bubble appears without sliding across the frame" a_new_speakers_bubble_appears_without_sliding_across_the_frame
 check "a thing that leaves fades out before the next one fades in" a_thing_that_leaves_fades_out_before_the_next_one_fades_in
 check "a number and its unit stay on one line" a_number_and_its_unit_stay_on_one_line
@@ -3290,6 +3432,7 @@ check "every face stays within 30 dB of its theme picture at the MP4 size" every
 check "motion-explainer is released as 2.0.2 with the smaller faces" motion_explainer_is_released_as_2_0_2_with_the_smaller_faces
 check "motion-explainer is released as 2.0.3 with the fixed play button" motion_explainer_is_released_as_2_0_3_with_the_fixed_play_button
 check "motion-explainer is released as 2.0.4 with the plain words rules" motion_explainer_is_released_as_2_0_4_with_the_plain_words_rules
+check "motion-explainer is released as 2.0.5 with the whole stamp" motion_explainer_is_released_as_2_0_5_with_the_whole_stamp
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show
