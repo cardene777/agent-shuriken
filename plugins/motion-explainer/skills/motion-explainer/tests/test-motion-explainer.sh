@@ -761,6 +761,19 @@ open(p, "w").write(page[:start] + json.dumps(script) + page[start + end:])
 PY
 }
 
+inject_fly_lift() {
+  local page="$1" lifts="$2"
+  python3 - "$page" "$lifts" <<'PY'
+import json, sys
+p, lifts = sys.argv[1], json.loads(sys.argv[2])
+page = open(p).read(); mark = "window.MX_SCRIPT = "; start = page.index(mark) + len(mark)
+script, end = json.JSONDecoder().raw_decode(page[start:])
+for beat, lift in zip(script["scenes"][0]["beats"], lifts):
+    if lift is not None: beat["lift"] = lift
+open(p, "w").write(page[:start] + json.dumps(script) + page[start + end:])
+PY
+}
+
 fly_tilt_page() {
   local name="$1"
   script_variant "$name" 's["objects"]["origin"] = {"type": "prop", "image": "tag", "width": 80}; s["objects"]["target-a"] = {"type": "prop", "image": "tag", "width": 80}; s["objects"]["target-b"] = {"type": "prop", "image": "tag", "width": 80}; s["scenes"] = [{"chapter": "Fly", "cast": [], "objects": ["origin", "target-a", "target-b"], "layout": [["origin", "target-a", "target-b"]], "beats": [{"do": "fly", "image": "tag", "from": "origin", "to": "target-a"}, {"do": "fly", "image": "tag", "from": "origin", "to": "target-b", "wait": 0}]}]; s["figures"] = []' || return 1
@@ -817,6 +830,74 @@ import re
 match = re.search(r"rotate\((-?[0-9.]+)deg\)", got["transform"])
 angle = float(match.group(1)) if match else 0
 if abs(angle - 8) > 0.01: print("the fly without tilt ends as %r, not rotate(8deg)" % got["transform"]); sys.exit(1)
+'
+}
+
+fly_with_lift_false_starts_at_its_landing_size_and_angle() {
+  fly_tilt_page fly-lift-false-angle || return 1
+  inject_fly_tilt "$WORK/fly-lift-false-angle/page.html" '[12.5]' || return 1
+  inject_fly_lift "$WORK/fly-lift-false-angle/page.html" '[false]' || return 1
+  js fly-lift-false-angle <<'JS'
+const flyLayer = video.querySelector('.flies');
+const seen = new Set(), starts = new Map();
+const observer = new MutationObserver(records => { for (const record of records) { if (record.type === 'childList') for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.fly')) seen.add(node); if (record.type === 'attributes' && seen.has(record.target) && record.oldValue && record.oldValue.includes('transform') && !starts.has(record.target)) starts.set(record.target, record.oldValue); } });
+observer.observe(flyLayer, {childList: true, subtree: true, attributes: true, attributeFilter: ['style'], attributeOldValue: true});
+const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = flyLayer.querySelector('.fly'); if (fly && starts.has(fly)) return fly; await wait(10); } throw new Error('timed out waiting for the fly start transform'); };
+MX.seek(0, true); const fly = await waitForFly(); await wait(775); // browser.py dump uses virtual time, so read fly()'s inline end transform instead of the transition's computed style.
+out.start = starts.get(fly); out.end = fly.style.transform;
+JS
+  probe_js "$WORK/fly-lift-false-angle/page.html" fly-lift-false-angle 1000 || return 1
+  judge fly-lift-false-angle '
+import re
+def values(transform):
+    match = re.search(r"rotate\((-?[0-9.]+)deg\)\s*scale\(([0-9.]+)\)", transform or "")
+    return (float(match.group(1)), float(match.group(2))) if match else None
+start, end = values(got["start"]), values(got["end"])
+if start != (12.5, 1.0) or end != (12.5, 1.0): print("lift false starts and ends as %r and %r, want rotate(12.5deg) scale(1) both times" % (got["start"], got["end"])); sys.exit(1)
+'
+}
+
+fly_with_lift_false_and_tilt_0_stays_upright_and_full_size() {
+  fly_tilt_page fly-lift-false-upright || return 1
+  inject_fly_tilt "$WORK/fly-lift-false-upright/page.html" '[0]' || return 1
+  inject_fly_lift "$WORK/fly-lift-false-upright/page.html" '[false]' || return 1
+  js fly-lift-false-upright <<'JS'
+const flyLayer = video.querySelector('.flies');
+const seen = new Set(), starts = new Map();
+const observer = new MutationObserver(records => { for (const record of records) { if (record.type === 'childList') for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.fly')) seen.add(node); if (record.type === 'attributes' && seen.has(record.target) && record.oldValue && record.oldValue.includes('transform') && !starts.has(record.target)) starts.set(record.target, record.oldValue); } });
+observer.observe(flyLayer, {childList: true, subtree: true, attributes: true, attributeFilter: ['style'], attributeOldValue: true});
+const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = flyLayer.querySelector('.fly'); if (fly && starts.has(fly)) return fly; await wait(10); } throw new Error('timed out waiting for the fly start transform'); };
+MX.seek(0, true); const fly = await waitForFly(); await wait(775); // browser.py dump uses virtual time, so read fly()'s inline end transform instead of the transition's computed style.
+out.start = starts.get(fly); out.end = fly.style.transform;
+JS
+  probe_js "$WORK/fly-lift-false-upright/page.html" fly-lift-false-upright 1000 || return 1
+  judge fly-lift-false-upright '
+import re
+def values(transform):
+    match = re.search(r"rotate\((-?[0-9.]+)deg\)\s*scale\(([0-9.]+)\)", transform or "")
+    return (float(match.group(1)), float(match.group(2))) if match else None
+start, end = values(got["start"]), values(got["end"])
+if not start or not end or abs(start[0]) > 0.01 or abs(end[0]) > 0.01 or abs(start[1] - 1) > 0.001 or abs(end[1] - 1) > 0.001: print("lift false with tilt 0 starts and ends as %r and %r, want rotate(0deg) scale(1) both times" % (got["start"], got["end"])); sys.exit(1)
+'
+}
+
+fly_without_lift_starts_turned_and_smaller() {
+  fly_tilt_page fly-no-lift-start || return 1
+  inject_fly_lift "$WORK/fly-no-lift-start/page.html" '[null, true]' || return 1
+  js fly-no-lift-start <<'JS'
+const flyLayer = video.querySelector('.flies');
+const seen = new Set(), starts = new Map();
+const observer = new MutationObserver(records => { for (const record of records) { if (record.type === 'childList') for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.fly')) seen.add(node); if (record.type === 'attributes' && seen.has(record.target) && record.oldValue && record.oldValue.includes('transform') && !starts.has(record.target)) starts.set(record.target, record.oldValue); } });
+observer.observe(flyLayer, {childList: true, subtree: true, attributes: true, attributeFilter: ['style'], attributeOldValue: true});
+const waitForFlies = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const flies = [...flyLayer.querySelectorAll('.fly')]; if (flies.length === 2 && flies.every(fly => starts.has(fly))) return flies; await wait(10); } throw new Error('timed out waiting for fly start transforms'); };
+MX.seek(0, true); const flies = await waitForFlies(); out.starts = flies.map(fly => starts.get(fly));
+JS
+  probe_js "$WORK/fly-no-lift-start/page.html" fly-no-lift-start 1000 || return 1
+  judge fly-no-lift-start '
+import re
+for transform in got["starts"]:
+    match = re.search(r"rotate\((-?[0-9.]+)deg\)\s*scale\(([0-9.]+)\)", transform or "")
+    if not match or abs(float(match.group(1)) + 10) > 0.01 or abs(float(match.group(2)) - .8) > .001: print("a fly without lift or with lift true starts as %r, not rotate(-10deg) scale(.8)" % transform); sys.exit(1)
 '
 }
 
@@ -970,12 +1051,34 @@ build_refuses_a_tilt_that_is_not_a_number_from_minus_45_to_45() {
   done
 }
 
+build_refuses_a_lift_that_is_not_true_or_false() {
+  local value literal name
+  for value in '"no"' 1; do
+    name="fly-lift-bad-${value//[^a-zA-Z0-9]/-}"; script_variant "$name" "s[\"scenes\"][4][\"beats\"].append({\"do\": \"fly\", \"image\": \"tag\", \"from\": \"box\", \"to\": \"pic\", \"lift\": $value})" || return 1; build_refuses "$name" "lift" || return 1
+  done
+  for value in true false; do
+    literal="$value"; [ "$value" = true ] && literal=True || literal=False
+    name="fly-lift-good-$value"; script_variant "$name" "s[\"scenes\"][4][\"beats\"].append({\"do\": \"fly\", \"image\": \"tag\", \"from\": \"box\", \"to\": \"pic\", \"lift\": $literal})" || return 1; build "$OUT_THEME" "$WORK/$name/script.json" "$WORK/$name/page.html" || { why="build refuses lift $value: $why"; return 1; }
+  done
+}
+
 script_reference_describes_at_of_fly() {
   grep -qE '^\| `fly` \|.*`at`' "$SKILL_DIR/references/script.md" || { why="the fly row of references/script.md does not name at"; return 1; }
 }
 
 script_reference_describes_tilt_of_fly() {
   grep -qE '^\| `fly` \|.*`tilt`' "$SKILL_DIR/references/script.md" || { why="the fly row of references/script.md does not name tilt"; return 1; }
+}
+
+script_reference_describes_lift_of_fly() {
+  why="$(python3 - "$SKILL_DIR/references/script.md" <<'PY'
+import re, sys
+row = next((line for line in open(sys.argv[1]) if re.match(r'^\| `fly` \|', line)), '')
+if not re.search(r'`lift`', row): print('the fly row of references/script.md does not name lift'); sys.exit(1)
+if not all(re.search(word, row, re.I) for word in (r'false', r'start', r'angle', r'size')): print('the fly row of references/script.md does not say that lift false starts at its landing angle and size'); sys.exit(1)
+PY
+)" || return 1
+  why=""
 }
 
 the_video_plays_pauses_and_replays() {
@@ -2093,20 +2196,32 @@ PY
 }
 
 motion_explainer_is_released_as_2_3_0_with_words_that_avoid_what_is_drawn() {
+  need "$PLUGIN/CHANGELOG.md" || return 1
+  why="$(python3 - "$PLUGIN" <<'PY'
+import os, re, sys
+plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
+section = re.search(r'^## \[2\.3\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
+if not section or not re.search(r'effect words?.*avoid.*drawn|avoid.*what is drawn', section.group(1), re.I | re.S): print('CHANGELOG.md has no 2.3.0 release about effect words that avoid what is drawn'); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+motion_explainer_is_released_as_2_4_0_with_the_lift() {
   need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
   why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
 import json, os, re, sys
 plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
 releases = re.findall(r'^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$', changelog, re.M)
-section = re.search(r'^## \[2\.3\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'effect words?.*avoid.*drawn|avoid.*what is drawn', section.group(1), re.I | re.S): print('CHANGELOG.md has no 2.3.0 release about effect words that avoid what is drawn'); sys.exit(1)
+section = re.search(r'^## \[2\.4\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
+if not section or not re.search(r'lift', section.group(1), re.I): print('CHANGELOG.md has no 2.4.0 release that names lift'); sys.exit(1)
 newest = releases[0] if releases else ''
-if newest != '2.3.0': print('the newest motion-explainer release is %s, want 2.3.0' % (newest or 'missing')); sys.exit(1)
+if newest != '2.4.0': print('the newest motion-explainer release is %s, want 2.4.0' % (newest or 'missing')); sys.exit(1)
 for manifest in ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
     if json.load(open(os.path.join(plugin, manifest))).get('version') != newest: print('%s does not name %s' % (manifest, newest)); sys.exit(1)
 for readme in sys.argv[2:]:
     row = next((line for line in open(readme) if re.match(r'^\| \[motion-explainer\]\(plugins/motion-explainer\) \|', line)), '')
-    if '| [2.3.0](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.3.0' % os.path.basename(readme)); sys.exit(1)
+    if '| [2.4.0](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.4.0' % os.path.basename(readme)); sys.exit(1)
 PY
 )" || return 1
   why=""
@@ -3920,6 +4035,9 @@ check "fly at measures on the picture of a prop, a node, and a card part" fly_at
 check "fly with tilt 0 lands upright" fly_with_tilt_0_lands_upright
 check "fly ends turned by the degrees tilt names" fly_ends_turned_by_the_degrees_tilt_names
 check "fly without tilt ends turned 8 degrees" fly_without_tilt_ends_turned_8_degrees
+check "fly with lift false starts at its landing size and angle" fly_with_lift_false_starts_at_its_landing_size_and_angle
+check "fly with lift false and tilt 0 stays upright and full size" fly_with_lift_false_and_tilt_0_stays_upright_and_full_size
+check "fly without lift starts turned and smaller" fly_without_lift_starts_turned_and_smaller
 check "fly of a picture shown for the first time lands at its at point" fly_of_a_picture_shown_for_the_first_time_lands_at_its_at_point
 check "fly of a picture shown for the first time lands at the center of the target" fly_of_a_picture_shown_for_the_first_time_lands_at_the_center_of_the_target
 check "fly of a picture shown for the first time starts from the center of from" fly_of_a_picture_shown_for_the_first_time_starts_from_the_center_of_from
@@ -3928,6 +4046,8 @@ check "build refuses an at that is not two numbers from 0 to 1" build_refuses_an
 check "script reference describes at of fly" script_reference_describes_at_of_fly
 check "build refuses a tilt that is not a number from -45 to 45" build_refuses_a_tilt_that_is_not_a_number_from_minus_45_to_45
 check "script reference describes tilt of fly" script_reference_describes_tilt_of_fly
+check "build refuses a lift that is not true or false" build_refuses_a_lift_that_is_not_true_or_false
+check "script reference describes lift of fly" script_reference_describes_lift_of_fly
 check "a click the page makes leaves the video playing" a_click_the_page_makes_leaves_the_video_playing
 check "a video in a hidden frame waits at its start until the frame shows" a_video_in_a_hidden_frame_waits_at_its_start_until_the_frame_shows
 check "the play button shows the play state as an icon" the_play_button_shows_the_play_state_as_an_icon
@@ -4021,6 +4141,7 @@ check "an effect word with no free spot near stays at its first spot" an_effect_
 check "a flying picture does not move an effect word" a_flying_picture_does_not_move_an_effect_word
 check "script reference says how an effect word avoids what is drawn" script_reference_says_how_an_effect_word_avoids_what_is_drawn
 check "motion-explainer is released as 2.3.0 with words that avoid what is drawn" motion_explainer_is_released_as_2_3_0_with_words_that_avoid_what_is_drawn
+check "motion-explainer is released as 2.4.0 with the lift" motion_explainer_is_released_as_2_4_0_with_the_lift
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show

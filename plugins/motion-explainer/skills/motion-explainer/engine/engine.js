@@ -692,7 +692,9 @@ function fly(b) {
     const c = cv.getBoundingClientRect(), r = landing.getBoundingClientRect();
     x1 = (r.left + r.width * b.at[0] - c.left) / k; y1 = (r.top + r.height * b.at[1] - c.top) / k;
   }
-  e.style.cssText += `;left:${x0 - w / 2}px;top:${y0 - h / 2}px;transform:rotate(-10deg) scale(.8);transition:none`;
+  // With lift disabled, keep the landing pose throughout so the fly only translates.
+  const startTransform = b.lift === false ? `rotate(${b.tilt ?? 8}deg) scale(1)` : 'rotate(-10deg) scale(.8)';
+  e.style.cssText += `;left:${x0 - w / 2}px;top:${y0 - h / 2}px;transform:${startTransform};transition:none`;
   void e.offsetWidth; e.style.transition = '';
   e.style.left = (x1 - w / 2) + 'px'; e.style.top = (y1 - h / 2) + 'px'; e.style.transform = `rotate(${b.tilt ?? 8}deg) scale(1)`;
   later(800, () => { e.style.opacity = 0; later(250, () => e.remove()); if (b.land) effect(b.land, landing, b.at); });

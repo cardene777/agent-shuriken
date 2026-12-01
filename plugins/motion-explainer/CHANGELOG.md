@@ -5,6 +5,10 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-02
+
+- A `fly` beat can set `lift: false` to start at its landing size and angle, so the picture moves without shrinking or turning
+
 ## [2.3.0] - 2026-12-02
 
 - Effect words avoid what is drawn by moving to the nearest free spot near their first spot, while other effects stay where the script puts them
@@ -90,7 +94,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - Figures under the player answer one question each, drawn from the same art: the stage at the end of a scene with numbered labels, the order of states joined by arrows, two cases side by side, and a table
 - The page works at a phone width without sideways scroll, reads in light and dark, and names its colors and fonts after the keys of the shared theme file
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.3.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.4.0...HEAD
+[2.4.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.4.0
 [2.3.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.3.0
 [2.2.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.2.0
 [2.1.1]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.1.1
