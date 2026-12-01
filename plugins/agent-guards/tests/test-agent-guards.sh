@@ -1784,13 +1784,16 @@ delete_sed_empty_suffix_record_refused() {
 }
 
 delete_here_document_read() {
-  local r
+  local c r
   mkdir -p "$HOME/.codex/sessions/2026"
-  refuses_each delete $'bash <<EOF\nrm -rf ~/.codex/sessions/2026\nEOF' \
+  for c in $'bash <<EOF\nrm -rf ~/.codex/sessions/2026\nEOF' \
     $'bash <<\'EOF\'\nrm -rf ~/.codex/sessions/2026\nEOF' \
     $'bash <<-EOF\n\trm -rf ~/.codex/sessions/2026\n\tEOF' \
     $'bash << EOF\nrm -rf ~/.codex/sessions/2026\nEOF' \
-    $'bash <<EOF\nrm -rf ~/.codex/sessions/2026' || return 1
+    $'bash <<EOF\nrm -rf ~/.codex/sessions/2026' \
+    $'git commit -m "$(cat <<\'EOF\'\nmsg\nEOF\n)" && bash <<EOF\nrm -rf ~/.codex/sessions/2026\nEOF'; do
+    refuses delete "$(event_bash "$c")" "$c" || return 1
+  done
   r="$(reason delete "$(event_bash $'bash <<EOF\nrm -rf ~/.codex/sessions/2026\nEOF')")"
   case "$r" in *'conversation records'*) ;; *) why="the here-document refusal does not call them conversation records"; return 1 ;; esac
 }
@@ -1810,7 +1813,8 @@ delete_reading_code_here_document_and_elsewhere_sed_pass() {
   mkdir -p "$HOME/.codex/sessions/2026"
   passes_each delete "python3 -c \"print('$HOME/.codex/sessions/2026/a.jsonl')\"" \
     "python3 -c \"open('$HOME/.codex/sessions/2026/a.jsonl').read()\"" \
-    $'bash <<EOF\necho hi\nEOF' "sed -i '' /tmp/x.txt" || {
+    $'bash <<EOF\necho hi\nEOF' $'cat <<EOF\nrm -rf ~/.codex/sessions/2026\nEOF' \
+    "sed -i '' /tmp/x.txt" || {
     why="delete refuses reading code, a printing here-document, or sed -i outside the conversation records"
     return 1
   }
@@ -1826,8 +1830,8 @@ docs_name_here_document_and_interpreter_write_refusals() {
     why='docs/how-it-works.md still says the body of a here-document is not read'
     return 1
   }
-  grep -qF -- 'ヒアドキュメントの本文は、`bash <<EOF`のようにシェルへ渡す時も読みません' "$PLUGIN/docs/how-it-works.ja.md" && {
-    why='docs/how-it-works.ja.md still says the body of a here-document is not read'
+  grep -qF -- 'ksh' "$PLUGIN/docs/how-it-works.ja.md" || {
+    why='docs/how-it-works.ja.md does not name the last shell whose here-document body is read'
     return 1
   }
   # Every section is read, so the release that moves the entries out of Unreleased keeps this check passing.

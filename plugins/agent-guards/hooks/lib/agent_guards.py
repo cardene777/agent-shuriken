@@ -149,11 +149,27 @@ ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 SHELL_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "coproc"}
 
 
-def strip_heredocs(text):
+def heredoc_shell(prefix):
+    """Whether the first command word before a here-document is a shell reading standard input."""
+    lexer = shlex.shlex(prefix, posix=True)
+    lexer.whitespace_split = True
+    lexer.commenters = "#"
+    try:
+        words = list(lexer)
+    except ValueError:
+        return False
+    while words and ASSIGNMENT.match(words[0]):
+        words.pop(0)
+    return (bool(words) and os.path.basename(words[0]) in SHELLS
+            and not any(word in ("-c", "-lc", "-ic") for word in words[1:]))
+
+
+def strip_heredocs(text, bodies=None):
     """Removes the bodies of here-documents opened outside quotes; quoted ones stay in the text."""
     out, i, n = [], 0, len(text)
     quote = None
     pending = []
+    command_start = 0
     while i < n:
         c = text[i]
         if quote:
@@ -178,14 +194,16 @@ def strip_heredocs(text):
         if text.startswith("<<", i) and not text.startswith("<<<", i):
             m = re.match(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2", text[i:])
             if m:
-                pending.append((m.group(3), m.group(1) == "-"))
+                collect = bodies is not None and heredoc_shell(text[command_start:i])
+                pending.append((m.group(3), m.group(1) == "-", collect))
                 out.append(text[i:i + m.end()])
                 i += m.end()
                 continue
         if c == "\n" and pending:
             out.append("\n")
             i += 1
-            for word, tabs in pending:
+            for word, tabs, collect in pending:
+                body = []
                 while i < n:
                     end = text.find("\n", i)
                     end = n if end < 0 else end
@@ -193,8 +211,14 @@ def strip_heredocs(text):
                     i = end + 1
                     if (line.lstrip("\t") if tabs else line) == word:
                         break
+                    body.append(line)
+                if collect:
+                    bodies.append("\n".join(body))
             pending = []
+            command_start = i
             continue
+        if c in ";&|(`\n":
+            command_start = i + 1
         out.append(c)
         i += 1
     return "".join(out)
@@ -398,6 +422,8 @@ def tokens(text):
 def segments(text, depth=0):
     """Simple commands of a shell text, each a list of words, with the commands they run inside them,
     the commands of their substitutions, and the text a pipe feeds to a shell, up to three levels deep."""
+    bodies = []
+    strip_heredocs(text, bodies)
     words = tokens(text)
     if words is None:
         return None
@@ -430,6 +456,8 @@ def segments(text, depth=0):
             if fed:
                 nested.extend(run + fed for run in runs)
     if depth < 3:
+        for body in bodies:
+            nested.extend(segments(body, depth + 1) or [])
         for inner in substitution_texts(strip_heredocs(text)):
             nested.extend(segments(inner, depth + 1) or [])
     return out + nested
@@ -2281,6 +2309,9 @@ RECORD_PLACES = (".codex/sessions", ".codex/archived_sessions", ".claude/project
 # Delete calls whose path words are checked when an interpreter receives code on the command line.
 CODE_DELETE_CALLS = ("shutil.rmtree", "os.remove", "os.unlink", "os.rmdir", "os.removedirs", "unlink", "rmtree",
                      "rmSync", "rmdirSync", "unlinkSync", "FileUtils.rm", "FileUtils.rm_rf", "File.delete")
+PYTHON_OPEN = re.compile(
+    r"(?<!\w)open\s*\(\s*(?P<quote>['\"])(?P<path>.*?)(?P=quote)\s*,\s*"
+    r"(?P<mode_quote>['\"])(?P<mode>.*?)(?P=mode_quote)")
 # Folders of the system, refused for any delete or move of a place inside them, except the temporary
 # folders below.
 SYSTEM_FOLDERS = ("/etc", "/usr", "/bin", "/sbin", "/var", "/System", "/Library", "/opt", "/root", "/boot",
@@ -2541,6 +2572,9 @@ def relative_to_unknown_folder(word, cwd):
 def delete_checks(seg, cwd, text):
     """Refuse when one simple command deletes, moves, writes over, or changes the permissions of a
     protected place or a whole folder tree. `text` is the whole command, shown in the refusal."""
+    raw_cmd, raw_args = command_of(seg)
+    sed_empty_suffix_targets = [raw_args[i + 2] for i in range(len(raw_args) - 2)
+                                if raw_cmd == "sed" and raw_args[i] == "-i" and raw_args[i + 1] == ""]
     seg = shell_words(seg)
     cmd, args = command_of(seg)
     recursive = cmd == "rm" and ("--recursive" in args or re.search(r"[rR]", short_flags(args) or ""))
@@ -2550,15 +2584,26 @@ def delete_checks(seg, cwd, text):
             if arg != code_option:
                 continue
             code = args[i + 1]
-            if not any(re.search(rf"(?<!\w){re.escape(call)}\s*\(", code) for call in CODE_DELETE_CALLS):
-                continue
-            for word in strings_in_code(code):
+            delete_call = any(re.search(rf"(?<!\w){re.escape(call)}\s*\(", code)
+                              for call in CODE_DELETE_CALLS)
+            if cmd in ("perl", "ruby"):
+                # Perl and Ruby allow delete calls without parentheses before a string.
+                delete_call = delete_call or any(
+                    re.search(rf"(?<!\w){re.escape(call)}\s+['\"]", code) for call in CODE_DELETE_CALLS)
+            write_paths = []
+            if cmd in ("python", "python3"):
+                # A Python open mode containing these letters can replace or extend a record.
+                write_paths = [m.group("path") for m in PYTHON_OPEN.finditer(code)
+                               if any(flag in m.group("mode") for flag in "wax+")]
+            words = strings_in_code(code) if delete_call else []
+            for word in words + write_paths:
                 path = expand(word)
                 place = (record_place(absolute(path, cwd))
                          if path is not None and not relative_to_unknown_folder(word, cwd) else None)
                 if place:
-                    raise Refusal("conversation records", f"the code would delete the conversation records of "
-                                  f"Claude Code or Codex in `{place}`. A deleted record cannot be made again." +
+                    raise Refusal("conversation records", f"the code would write over or delete the conversation "
+                                  f"records of Claude Code or Codex in `{place}`. A changed record cannot be made "
+                                  "again." +
                                   run_it_yourself(text))
     for target in delete_targets(cmd, args):
         if relative_to_unknown_folder(target, cwd):
@@ -2571,7 +2616,7 @@ def delete_checks(seg, cwd, text):
         place_refusal(cmd, recursive, target, cwd, text)
     # Copying, linking, or writing over a file replaces what a protected place holds as surely as
     # deleting it, so the places a command writes are held to the same list.
-    for target in overwrite_targets(seg):
+    for target in overwrite_targets(seg) + sed_empty_suffix_targets:
         if relative_to_unknown_folder(target, cwd):
             continue
         # Conversation records cannot be made again after a writer replaces them.
@@ -2602,7 +2647,9 @@ def delete_checks(seg, cwd, text):
                 raise Refusal("broad chmod", f"`{cmd} -R` on `{target}` would change the permissions of a whole "
                               "folder tree such as the root or the home folder, which can lock you out of it like "
                               "a delete." + run_it_yourself(text))
-    if cmd == "find" and ("-delete" in args or ("-exec" in args and "rm" in args)):
+    find_rm = any(command_of(run)[0] == "rm" for run in run_commands(cmd, args))
+    if cmd == "find" and ("-delete" in args or find_rm):
+        # The command after every find exec form is judged by its base name.
         starts = []
         for a in args:
             if a.startswith("-") or a in ("(", "!"):

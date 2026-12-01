@@ -46,7 +46,7 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 `echo`か`printf`が`xargs`へパイプで渡す語は、`xargs`が走らせる命令に加えて読むので、`echo ~ | xargs rm -rf`は`rm -rf ~`として読みます。
 `$'...'`の文字列は、bashがその中の`\`の書き方から作る文として読むので、`eval $'rm -rf ~'`は`eval 'rm -rf ~'`として読みます。
 `$(...)`の置き換え、バッククォートの置き換え、`<(...)`と`>(...)`のプロセスの置き換えの文も、二重引用符の中でも、同じ3段の中で別の命令として読みます。`$((...))`は計算として扱い、単一引用符の中と`#`のコメントの後の文は読みません。
-引用符の外で始めたヒアドキュメントの本文は、命令として読みません。
+`bash`、`sh`、`zsh`、`dash`、`ksh`へ渡すヒアドキュメントの本文は命令として読みます。ほかのプログラムへ渡す本文は読みません。
 `~`、`$HOME`、`${HOME}`はホームのフォルダにし、`~name`は利用者`name`のホームのフォルダにし、それ以外の変数と命令の置き換えは分からない物として残します。
 削除の見張りは、bashと同じように語を`$IFS`で分けて波括弧を広げるので、`rm${IFS}-rf${IFS}~`と`{rm,-rf,~}`は`rm -rf ~`として読み、`$(pwd)`、`` `pwd` ``、`$PWD`は今のフォルダとして読みます。
 削除の見張りは、同じ命令が先に決めた変数と削除の前に置いた変数も、その値として読むので、`x=~; rm -rf $x`は`rm -rf ~`として読み、`x=build; rm -rf $x`は通します。
@@ -287,7 +287,7 @@ upstreamがほかの持ち主のforkを含め、ほかの持ち主のプロジ�
 | ルート、ホームのフォルダ、今のフォルダ、どう書いたパスでもホームか今のフォルダより上のフォルダ、`*`、`/usr`や`/Users`のような最上位のシステムのフォルダに対する`rm -r`か`mv` | `rm -rf /`、`rm -rf ~`、`rm -rf .`、`rm -rf docs/../..` |
 | ホームのフォルダに在る鍵の置き場、パスワードの保管場所、ログインの時に起動する物の置き場、シェルの起動とログアウトのファイル、Claude CodeとCodexの会話の記録、またはそれを含むフォルダに対する`rm`、`mv`、`rmdir`、`unlink`、`find -delete`。対象は`.ssh`、`.aws`、`.config/gcloud`、`.azure`、`.gnupg`、`.docker`、`.kube`、`.npmrc`、`.git-credentials`、`.netrc`、`.pgpass`、`Library`の下のキーチェーン、メール、メッセージ、クッキー、ブラウザのデータ、パスワードの保管場所の`.password-store` (pass)、`.local/share/keyrings` (GNOME Keyring)、`Library/Application Support/Bitwarden`、`Library/Application Support/Bitwarden CLI`、`.config/Bitwarden CLI`、アプリごとのプライバシーの許可を持つ`Library/Application Support/com.apple.TCC`、ログインの時に起動する物を置く`Library/LaunchAgents`と`.config/systemd`、会話の記録を置く`~/.codex/sessions`、`~/.codex/archived_sessions`、`~/.claude/projects`、`.zshrc`、`.zprofile`、`.zshenv`、`.zlogin`、`.zlogout`、`.bashrc`、`.bash_profile`、`.bash_login`、`.bash_logout`、`.profile`です。`secret-paths`に足した置き場は、読むのを止めるだけです | `rm -rf ~/.aws`、`rm -rf ~/Library/Keychains`、`rm -rf ~/.password-store`、`rm -rf ~/Library/LaunchAgents`、`rm -f ~/.zshrc`、`rm -rf ~/.codex/sessions` |
 | 削除の見張りは相対パスを調べる前に1つの命令の中の`cd`をたどり、会話の記録への上書きも断ります | `cd ~/.codex/sessions && rm -rf 2026`、`echo x > ~/.codex/sessions/a.jsonl` |
-| `find -delete`なら断る場所から始めた`find`を、削除する`xargs`の命令へパイプで渡す形と、Python、Perl、Ruby、Node.jsへ渡したコードが`shutil.rmtree`のような削除の呼び出しで会話の記録を消す物 | `find /tmp -type f \| xargs rm`、`python3 -c "shutil.rmtree('~/.codex/sessions')"` |
+| `find -delete`なら断る場所から始めた`find`を、削除する`xargs`の命令へパイプで渡す形、`bash <<EOF`のようにシェルへ渡したヒアドキュメントの本文が会話の記録を消す物、Python、Perl、Ruby、Node.jsへ渡したコードが会話の記録を消すか書き込み用に開く物 | `find /tmp -type f \| xargs rm`、`python3 -c "shutil.rmtree('~/.codex/sessions')"`、`python3 -c "open('<record>', 'w')"` |
 | 一時フォルダ全体を一度に空にする命令。AIが`mktemp -d`で作ったフォルダのように名前を指定した項目は通します | `rm -rf /tmp/*` |
 | システムのフォルダの中の置き場に対する同じ命令。システムのフォルダは`/etc`、`/usr`、`/bin`、`/sbin`、`/var`、`/System`、`/Library`、`/opt`、`/root`、`/boot`、`/dev`、`/proc`、`/sys`、`/run`と、`/private`の下のシステムのフォルダです。`/tmp`、`/var/tmp`、`/var/folders`の下の一時フォルダ、`TMPDIR`のフォルダの中で名前を指定した項目は通し、ホームのフォルダと命令を走らせるリポジトリも通します | `rm -rf /usr/local`、`rm -f /etc/hosts` |
 | `/Users`か`/home`の下に在る、ほかの利用者のホームのフォルダの中の置き場に対する同じ命令。`/Users`の下の共有のフォルダ`Shared`は除きます | `rm -rf /Users/<name>` |
@@ -347,8 +347,8 @@ Python 3が無いと、各フックは毎回断り、Python 3を入れるか検�
 - ランダムなパスワードのように決まった前置きを持たない鍵の形は見つけません
 - `cat cmds.txt`か`curl`の出力を`sh`に渡すように、動かす時に作る命令は読みません。シェルへパイプで渡す文のうち、読むのは`echo`と`printf`が出す文だけです
 - `for t in ...; do rm -rf $t; done`の`t`のように、繰り返しの中で決める変数は分からない物として残します
-- ヒアドキュメントの本文は、`bash <<EOF`のようにシェルへ渡す時も読みません。引用符の無い語で始めた本文の置き換えはシェルが走らせます
-- 書く先が変数から来る書き込みは断りません。`python3 -c "open('.env', 'w')"`のように、プログラム自身のコードが書く物も読みません
+- ヒアドキュメントの本文は、`bash <<EOF`のように`bash`、`sh`、`zsh`、`dash`、`ksh`へ渡す時だけ読みます。ほかのプログラムへ渡す本文は読みません
+- 書く先が変数から来る書き込みは断りません。`python3 -c "open('.env', 'w')"`のように、インタープリターのコードが会話の記録以外へ書く物も読みません
 - `cp`でほかのファイルを上書きして書いた起動ファイルは、命令の文だけを読むので、鍵を調べません
 - `hardhat run`やスクリプトが走らせる配備と、設定の`defaultNetwork`で選んだHardhatのネットワークは読みません
 - `curl`でGitHubのAPIへ送るように、プログラム自身のコードがGitHubへ送る物は読みません

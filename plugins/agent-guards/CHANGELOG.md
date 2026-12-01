@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- The delete check reads a here-document fed to a shell, recognizes `find -exec` programs by full path and BSD `sed -i ''`, and refuses interpreter code that writes over a conversation record.
+
 ## [0.13.0] - 2026-12-02
 
 - The delete check follows `cd` within a command and refuses writing over the conversation records of Claude Code or Codex.

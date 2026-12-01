@@ -57,6 +57,7 @@ Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用し
 ホームのフォルダに在る鍵の置き場、パスワードの保管場所、ログインの時に起動する物の置き場、シェルの起動とログアウトのファイル、`~/.codex/sessions`、`~/.codex/archived_sessions`、`~/.claude/projects`に在るClaude CodeとCodexの会話の記録 (`rm -rf ~/.aws`、`rm -rf ~/.password-store`、`rm -rf ~/Library/LaunchAgents`、`rm -f ~/.zshrc`、`rm -rf ~/.codex/sessions`)、一時フォルダの外でシステムのフォルダの中に在る置き場 (`rm -rf /usr/local`)、ほかの利用者のホームのフォルダ (`rm -rf /Users/<name>`) に対する`rm`、`mv`、`find -delete`も断ります。`rm -rf .git`は断り、`rm -f .git/index.lock`は通します。
 削除の見張りは1つの命令の中の`cd`をたどるため、`cd ~/.codex/sessions && rm -rf 2026`を断ります。`echo x > ~/.codex/sessions/a.jsonl`のように会話の記録へ上書きする命令も断ります。
 `find -delete`と同じく、`find`から削除する`xargs`の命令へパイプで渡す形は開始場所で検査するため、`find /tmp -type f | xargs rm`は断り、名前を指定した項目は通します。Python、Perl、Ruby、Node.jsへ渡したコードが`shutil.rmtree`のような削除の呼び出しで会話の記録を消す時も断ります。
+削除の見張りは、`bash <<EOF`のようにシェルへ渡すヒアドキュメントの本文を読みます。`python3 -c "open('<record>', 'w')"`のように、インタープリターのコードが会話の記録を書き込み用に開く時も断ります。
 `rm -rf /tmp/*`のように一時フォルダ全体を一度に空にする命令も断りますが、AIが`mktemp -d`で作ったフォルダのように名前を指定した項目は通します。
 
 断ったgit、既定のブランチ、パッケージマネージャー、コミットの題、gitのフックの道具、削除、システム、プロセス、チェーン、他人のリポジトリの命令は、先頭に`!`を付けた同じ命令と一緒に返るので、本当に打つ時は自分で打てます。
