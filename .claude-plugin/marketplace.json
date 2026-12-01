@@ -116,6 +116,11 @@
       "description": "Write and fix Japanese text so that it reads naturally and adds nothing the original does not say, with the steps and scripts of coji/natural-japanese and rules for repository Markdown, metaphor verbs, explanations, and questions"
     },
     {
+      "name": "launchd-status",
+      "source": "./plugins/launchd-status",
+      "description": "See whether each launchd job on your Mac ran, how it ended, and when it runs next, read from its plist and launchctl, without changing anything"
+    },
+    {
       "name": "learning-to-skill",
       "source": "./plugins/learning-to-skill",
       "description": "Write the lessons from a session into the instruction files your agents read, such as AGENTS.md, CLAUDE.md, GEMINI.md, Copilot's instructions, or a skill's SKILL.md, in the right place and without duplicates, only after you approve the diff"
