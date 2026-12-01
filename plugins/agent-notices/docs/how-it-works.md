@@ -61,6 +61,16 @@ The hook is silent when the command failed or was interrupted, the command has n
 It only reports after the command and never stops the commit.
 `AGENT_NOTICES_SYMLINK=off` turns it off.
 
+## css-vars
+
+After a successful shell command that contains `git commit`, the hook reads the command event with the same repository handling as symlink.
+It reads `git diff` for the commit just made to find CSS custom properties whose values changed in the same style, markup, or script file, then runs `git grep` over the tracked files of those types in that repository for definitions that keep the old value.
+When the old value is a hexadecimal color, it also finds that color written as a literal without regard to case.
+One notice names each changed property, its old and new values, and every place that keeps the old value, sorted by path and line.
+
+It keeps nothing, sends nothing, and only reports after the command, so it never stops the commit or any other call.
+`AGENT_NOTICES_CSS_VARS=off` turns it off.
+
 ## env-example
 
 The hook reads the names an edit's added text reads from the environment, without the names its removed text read.

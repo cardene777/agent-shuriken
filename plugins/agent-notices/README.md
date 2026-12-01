@@ -33,6 +33,7 @@ After an update changes a hook, Codex marks it as modified and stops running it 
 | grep-binary | The Grep tool of Claude Code | That the search found nothing while a binary file under the searched path holds the pattern, with the file, and to search it with `grep -a` or `rg -a` | `AGENT_NOTICES_GREP_BINARY=off` |
 | branch | A shell command | That `git switch` or `git checkout` left the repository on another branch, or that `git commit` ran on a branch other than the one the session last switched to | `AGENT_NOTICES_BRANCH=off` |
 | symlink | A shell command | That `git commit` left out uncommitted changes in a place a tracked symbolic link in the same repository points to | `AGENT_NOTICES_SYMLINK=off` |
+| css-vars | A shell command | That a commit changed the value of a CSS custom property while tracked style, markup, or script files still hold the old value | `AGENT_NOTICES_CSS_VARS=off` |
 | env-example | An edit of JavaScript, TypeScript, Python, Go, Ruby, or Rust | That the edit added a read of an environment variable that the repository's `.env.example` does not list | `AGENT_NOTICES_ENV_EXAMPLE=off` |
 | tmp-space | A shell command | That the temporary directory has less free space than `AGENT_NOTICES_TMP_MIN_GB` gigabytes, 5 by default | `AGENT_NOTICES_TMP_SPACE=off` |
 | security | An edit | The reminder of each pattern of Anthropic's `security-guidance` plugin that the new code matches, such as `os.system(`, `innerHTML =`, `pickle.load`, or a GitHub Actions workflow | `AGENT_NOTICES_SECURITY=off` |
