@@ -219,6 +219,7 @@ check "suggest refuses to start in the ephemeral range" '[ "$rc" = 2 ]'
 
 pick_test_port() {
   python3 - <<'PY'
+import errno
 import socket
 def free(port):
     for host in ("127.0.0.1", "0.0.0.0"):
@@ -228,6 +229,16 @@ def free(port):
         except OSError:
             return False
         finally:
+            s.close()
+    s = None
+    try:
+        s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+        s.bind(("::1", port))
+    except OSError as error:
+        if error.errno not in (errno.EADDRNOTAVAIL, errno.EAFNOSUPPORT):
+            return False
+    finally:
+        if s is not None:
             s.close()
     return True
 for start in range(22000, 26000, 41):
