@@ -580,7 +580,8 @@ def expand(word):
 
 
 def absolute(path, cwd):
-    return os.path.normpath(path if os.path.isabs(path) else os.path.join(cwd, path))
+    # After a `cd` the hook cannot read, cwd is None and a relative path stays relative.
+    return os.path.normpath(path if os.path.isabs(path) or cwd is None else os.path.join(cwd, path))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2231,8 +2232,12 @@ SYSTEM_TOP = {"bin", "boot", "dev", "etc", "lib", "opt", "private", "sbin", "Sys
               "Applications", "Library", "Users", "home", "Volumes"}
 
 
+# Words that remove a whole folder tree wherever the command runs.
+BROAD_WORDS = (".", "..", "./", "../", "*", ".*", "./*", "/*", "~/*", "$HOME/*", "${HOME}/*")
+
+
 def broad(word, cwd):
-    if word in (".", "..", "./", "../", "*", ".*", "./*", "/*", "~/*", "$HOME/*", "${HOME}/*"):
+    if word in BROAD_WORDS:
         return True
     path = expand(word)
     if path is None:
@@ -2243,7 +2248,8 @@ def broad(word, cwd):
         return True
     # Removing a folder removes all it holds, so the home folder, the current folder, and every folder
     # above either of them count, however the path reaches them, as with `docs/../..`.
-    return any(inside(os.path.normpath(inner), absolute(path, cwd)) for inner in (home(), cwd))
+    return any(inside(os.path.normpath(inner), absolute(path, cwd))
+               for inner in (home(), cwd) if inner is not None)
 
 
 def inside(path, folder):
@@ -2343,7 +2349,7 @@ def system_place(path, cwd):
     folder, and the repository the command runs in."""
     if not any(inside(path, folder) for folder in SYSTEM_FOLDERS) or TEMP_PLACES.match(path):
         return False
-    root = project_root(cwd)
+    root = project_root(cwd) if cwd is not None else None
     for base in (home(), os.environ.get("TMPDIR"), root if root and not system_root(root) else None):
         if base and inside(path, os.path.normpath(base)):
             return False
@@ -2436,7 +2442,8 @@ def git_rm_targets(args, cwd):
     base = cwd
     if folder is not None:
         path = expand(folder)
-        base = absolute(path, cwd) if path else cwd
+        base = (absolute(path, cwd)
+                if path and (cwd is not None or os.path.isabs(path)) else None)
     if sub != "rm":
         return base, []
     paths, past_options = [], False
@@ -2501,6 +2508,7 @@ def delete_hook(event):
     # `x=~; rm -rf $x`. A variable the command does not set is left for expand, which knows only HOME;
     # PWD starts as the current folder.
     assigned = {"PWD": os.path.normpath(cwd)}
+    here = cwd
     for seg in segs:
         for w in seg:
             if not ASSIGNMENT.match(w):
@@ -2511,7 +2519,23 @@ def delete_hook(event):
         # Bash expands the words of a command before the assignments in front of it take effect, so
         # `HOME=/tmp/x rm -rf $HOME` still removes the home folder: the words are judged as written too.
         for words in [seg, filled] if filled != seg else [seg]:
-            delete_checks(words, cwd, text)
+            delete_checks(words, here, text)
+        cmd, args = command_of(shell_words(filled))
+        if cmd == "cd":
+            here = moved(here, next((a for a in args if not a.startswith("-") or a == "-"), "~"))
+            if here is None:
+                assigned.pop("PWD", None)
+            else:
+                assigned["PWD"] = here
+
+
+def relative_to_unknown_folder(word, cwd):
+    """Whether a word is relative when the command's working folder cannot be read. The words that
+    remove a whole tree wherever they run, and an unexpanded `$TMPDIR` root, are judged as before."""
+    if cwd is not None or word in BROAD_WORDS or temporary_folder(word):
+        return False
+    path = expand(word)
+    return path is None or not os.path.isabs(path)
 
 
 def delete_checks(seg, cwd, text):
@@ -2530,12 +2554,15 @@ def delete_checks(seg, cwd, text):
                 continue
             for word in strings_in_code(code):
                 path = expand(word)
-                place = record_place(absolute(path, cwd)) if path is not None else None
+                place = (record_place(absolute(path, cwd))
+                         if path is not None and not relative_to_unknown_folder(word, cwd) else None)
                 if place:
                     raise Refusal("conversation records", f"the code would delete the conversation records of "
                                   f"Claude Code or Codex in `{place}`. A deleted record cannot be made again." +
                                   run_it_yourself(text))
     for target in delete_targets(cmd, args):
+        if relative_to_unknown_folder(target, cwd):
+            continue
         if protected(target, cwd):
             raise Refusal("protected path", f"`{target}` is in your protected-paths list." + run_it_yourself(text))
         if (recursive or cmd == "mv") and broad(target, cwd):
@@ -2545,12 +2572,23 @@ def delete_checks(seg, cwd, text):
     # Copying, linking, or writing over a file replaces what a protected place holds as surely as
     # deleting it, so the places a command writes are held to the same list.
     for target in overwrite_targets(seg):
+        if relative_to_unknown_folder(target, cwd):
+            continue
+        # Conversation records cannot be made again after a writer replaces them.
+        path = expand(target)
+        place = record_place(absolute(path, cwd)) if path is not None else None
+        if place:
+            raise Refusal("conversation records", f"`{target}` would write over the conversation records of "
+                          f"Claude Code or Codex in `{place}`. An overwritten record cannot be made again." +
+                          run_it_yourself(text))
         if protected(target, cwd):
             raise Refusal("protected path", f"`{target}` is in your protected-paths list, and the command "
                           "would write over it." + run_it_yourself(text))
     if cmd == "git":
         base, paths = git_rm_targets(args, cwd)
         for target in paths:
+            if relative_to_unknown_folder(target, base):
+                continue
             if protected(target, base):
                 raise Refusal("protected path", f"`git rm` would remove `{target}`, which is in your "
                               "protected-paths list." + run_it_yourself(text))
@@ -2558,6 +2596,8 @@ def delete_checks(seg, cwd, text):
         # The first word is the mode or the owner; the rest are the places it changes. A mode can
         # start with `-`, as in `-w`, so only the options of these commands are skipped.
         for target in [a for a in plain_args(args) if not CHMOD_OPTION.match(a)][1:]:
+            if relative_to_unknown_folder(target, cwd):
+                continue
             if protected(target, cwd) or broad(target, cwd):
                 raise Refusal("broad chmod", f"`{cmd} -R` on `{target}` would change the permissions of a whole "
                               "folder tree such as the root or the home folder, which can lock you out of it like "
@@ -2571,6 +2611,8 @@ def delete_checks(seg, cwd, text):
         starts = starts or ["."]
         filtered = any(a in ("-name", "-iname", "-path", "-ipath", "-regex", "-iregex") for a in args)
         for s in starts:
+            if relative_to_unknown_folder(s, cwd):
+                continue
             if protected(s, cwd):
                 raise Refusal("protected path", f"`{s}` is in your protected-paths list." + run_it_yourself(text))
             if broad(s, cwd) and not (filtered and s in (".", "./")):
