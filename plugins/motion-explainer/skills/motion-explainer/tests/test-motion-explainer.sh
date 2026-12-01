@@ -843,21 +843,21 @@ fly_fires_its_land_effect_at_the_point_at_names() {
   fly_at_page || return 1
   python3 - "$WORK/fly-at/script.json" <<'PY'
 import json, sys
-p = sys.argv[1]; s = json.load(open(p)); s["scenes"][0]["beats"][0]["land"] = {"word": "don", "dx": 13, "dy": 17, "kira": True, "kdx": 29}; open(p, "w").write(json.dumps(s))
+p = sys.argv[1]; s = json.load(open(p)); s["scenes"][0]["beats"][0]["land"] = {"burst": 40, "kira": True, "kdx": 29}; open(p, "w").write(json.dumps(s))
 PY
   build "$OUT_THEME" "$WORK/fly-at/script.json" "$WORK/fly-at/effect.html" || return 1
   inject_fly_at "$WORK/fly-at/effect.html" '[[0.5, 0.85], [0.15, 0.2]]' || return 1
   js fly-at-effect <<'JS'
-const FX = window.SakugaFX, calls = [], sfx = FX.sfx, kira = FX.kira;
-FX.sfx = (...a) => { calls.push(['word', a[1], a[2]]); return sfx.apply(FX, a); }; FX.kira = (...a) => { calls.push(['kira', a[0], a[1]]); return kira.apply(FX, a); };
+const FX = window.SakugaFX, calls = [], burst = FX.burst, kira = FX.kira;
+FX.burst = (...a) => { calls.push(['burst', a[0], a[1]]); return burst.apply(FX, a); }; FX.kira = (...a) => { calls.push(['kira', a[0], a[1]]); return kira.apply(FX, a); };
 const p = FX.at(video.querySelector('.obj[data-object="tall-a"] .ppic'), .5, .85), k = video.getBoundingClientRect().width / 896;
 const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return performance.now(); await wait(10); } throw new Error('timed out waiting for a fly'); };
-MX.seek(0, true); const appearedAt = await waitForFly(); await wait(Math.max(0, 900 - (performance.now() - appearedAt))); out.calls = calls; out.want = {word: [p.x + 13 * k, p.y + 17 * k], kira: [p.x + 29 * k, p.y - 20 * k]};
+MX.seek(0, true); const appearedAt = await waitForFly(); await wait(Math.max(0, 900 - (performance.now() - appearedAt))); out.calls = calls; out.want = {burst: [p.x, p.y], kira: [p.x + 29 * k, p.y - 20 * k]};
 JS
   probe_js "$WORK/fly-at/effect.html" fly-at-effect 1000 || return 1
   judge fly-at-effect '
 calls = {x[0]: x[1:] for x in got["calls"]}
-for kind in ("word", "kira"):
+for kind in ("burst", "kira"):
     if kind not in calls or max(abs(a - b) for a, b in zip(calls[kind], got["want"][kind])) > 1: print("the %s is not at its at point plus its offset" % kind); sys.exit(1)
 '
 }
@@ -1828,30 +1828,285 @@ PY
   why=""
 }
 
-# The 2.2.0 release names tilt and is the version shown by both manifests and marketplace rows.
 motion_explainer_is_released_as_2_2_0_with_the_tilt() {
-  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
-    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
-  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
-import json, os, re, sys
+  need "$PLUGIN/CHANGELOG.md" || return 1
+  why="$(python3 - "$PLUGIN" <<'PY'
+import os, re, sys
 plugin = sys.argv[1]
 changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
 section = re.search(r"^## \[2\.2\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
 if not section or not re.search(r"\btilt\b", section.group(1), re.I):
     print("CHANGELOG.md has no 2.2.0 release that names tilt"); sys.exit(1)
-newest = releases[0] if releases else ""
-if newest != "2.2.0":
-    print("the newest motion-explainer release is %s, want 2.2.0" % (newest or "missing")); sys.exit(1)
-for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
-    version = json.load(open(os.path.join(plugin, manifest))).get("version")
-    if version != newest:
-        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+# An effect word is painted on Sakuga's page-wide canvas.  The probes below wrap sfx before playback, then
+# turn the opaque pixels of SakugaFX.paint() with the same size and rotation as sfx.  This deliberately
+# judges the painted word rather than a convenient rectangular stand-in.
+effect_word_probe() { # effect_word_probe <page> <probe>
+  local page="$1" probe="$2"
+  js "$probe" <<'JS'
+const FX = window.SakugaFX, calls = [], original = FX.sfx;
+FX.sfx = function (name, x, y, options) { calls.push({name, x, y, ...options}); return original.apply(this, arguments); };
+const rect = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+const textRects = e => { const a = []; const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n; n = w.nextNode();) { const q = new Range(); q.selectNodeContents(n); for (const r of q.getClientRects()) if (r.width && r.height) a.push([r.left, r.top, r.right, r.bottom]); } return a; };
+const wordPixels = c => {
+  const p = FX.paint(c.name), d = p.getContext('2d').getImageData(0, 0, p.width, p.height).data;
+  const s = c.size / FX.words[c.name][0], co = Math.cos(c.rot), si = Math.sin(c.rot), out = [];
+  for (let y = 0; y < p.height; y += 2) for (let x = 0; x < p.width; x += 2) if (d[(y * p.width + x) * 4 + 3] > 12) {
+    const dx = (x + .5 - p.width / 2) * s, dy = (y + .5 - p.height / 2) * s;
+    out.push([c.x + dx * co - dy * si, c.y + dx * si + dy * co]);
+  }
+  return out;
+};
+MX.seek(0, true);
+const deadline = performance.now() + MX.END + 1500;
+while (!calls.length && performance.now() < deadline) await wait(20);
+if (calls.length !== 1) throw new Error(`sfx calls were ${calls.length}, want one`);
+// Let a show or fly finish before reading the settled word.  Its 0.95 s life still includes this sample.
+await wait(450);
+for (const a of document.getAnimations()) { try { a.finish(); } catch (e) {} }
+out.word = calls[0]; out.pixels = wordPixels(calls[0]);
+out.stage = rect(video.querySelector('.cv'));
+out.k = video.clientWidth / 896; // engine.js sets k to mx.clientWidth / W, and W is 896.
+out.objects = Object.fromEntries([...video.querySelectorAll('.obj[data-object]:not([data-off])')].map(e => [e.dataset.object, rect(e.firstElementChild)]));
+out.nodes = Object.fromEntries([...video.querySelectorAll('.node:not([data-off])')].map(e => [e.querySelector('.nlabel').textContent.trim(), rect(e)]));
+out.actors = Object.fromEntries([...video.querySelectorAll('.actor:not([data-off])')].map(e => [e.dataset.actor, rect(e)]));
+out.objectPictures = Object.fromEntries([...video.querySelectorAll('.obj[data-object]:not([data-off])')].map(e => {
+  const p = e.querySelector('.ppic, .npic, .part.pic'); return [e.dataset.object, p ? rect(p) : null];
+}));
+out.pictures = Object.values(out.objectPictures).filter(Boolean);
+out.texts = [...video.querySelectorAll('.obj:not([data-off])')].flatMap(textRects);
+out.cast = [
+  ...video.querySelectorAll('.actor:not([data-off]) img'),
+  ...video.querySelectorAll('.bubble:not([data-off])')
+].map(rect).concat(
+  [...video.querySelectorAll('.actor:not([data-off]), .bubble:not([data-off])')].flatMap(textRects)
+);
+out.lines = [...video.querySelectorAll('.edges path.line:not([data-off]), .links path.line:not([data-off])')].map(p => {
+  const svg = p.ownerSVGElement, r = svg.getBoundingClientRect(), q = svg.viewBox.baseVal;
+  return { d: p.getAttribute('d'), x: r.left, y: r.top, sx: r.width / q.width, sy: r.height / q.height };
+});
+const hitsStroke = (p, pixels) => {
+  const inverse = p.getScreenCTM().inverse();
+  return pixels.some(([x, y]) => p.isPointInStroke(new DOMPoint(x, y).matrixTransform(inverse)));
+};
+out.edgeHit = [...video.querySelectorAll('.edges path.line:not([data-off]), .links path.line:not([data-off])')].some(p => {
+  return hitsStroke(p, out.pixels);
+});
+const mid = r => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
+const script = window.MX_SCRIPT;
+const beat = script.scenes.flatMap(scene => scene.beats).find(b => (b.fx && b.fx.word) || (b.land && b.land.word));
+const fx = beat && (beat.fx || beat.land);
+const targetRect = target => {
+  if (!target) return null;
+  if (!target.includes('.')) return out.objects[target] || out.actors[target] || null;
+  const [object, id] = target.split('.', 2);
+  const node = (script.objects[object]?.levels || []).flat().find(n => n.id === id);
+  return node && out.nodes[node.label];
+};
+const first = (() => {
+  if (!beat || !fx) return null;
+  let p;
+  if (beat.do === 'fly') {
+    const r = out.objectPictures[beat.to], at = beat.at || [.5, .5];
+    p = r && [r[0] + (r[2] - r[0]) * at[0], r[1] + (r[3] - r[1]) * at[1]];
+  } else {
+    const r = targetRect(beat.fxAt || beat.target || beat.who);
+    p = r && mid(r);
+  }
+  return p && [p[0] + (fx.dx ?? 0) * out.k, p[1] + (fx.dy ?? -46) * out.k];
+})();
+const covers = pixels => ({
+  picture: out.pictures.some(r => pixels.some(p => p[0] >= r[0] - 2 && p[0] <= r[2] + 2 && p[1] >= r[1] - 2 && p[1] <= r[3] + 2)),
+  text: out.texts.some(r => pixels.some(p => p[0] >= r[0] - 2 && p[0] <= r[2] + 2 && p[1] >= r[1] - 2 && p[1] <= r[3] + 2)),
+  cast: out.cast.some(r => pixels.some(p => p[0] >= r[0] - 2 && p[0] <= r[2] + 2 && p[1] >= r[1] - 2 && p[1] <= r[3] + 2)),
+  edge: [...video.querySelectorAll('.edges path.line:not([data-off]), .links path.line:not([data-off])')].some(p => {
+      return hitsStroke(p, pixels);
+  })
+});
+out.first = first && {x: first[0], y: first[1]};
+out.firstPixels = first ? wordPixels({...calls[0], size: (fx.size ?? 88) * out.k, x: first[0], y: first[1]}) : [];
+out.firstCoverage = covers(out.firstPixels); out.coverage = covers(out.pixels);
+out.paintedWidth = out.pixels.length ? Math.max(...out.pixels.map(p => p[0])) - Math.min(...out.pixels.map(p => p[0])) : 0;
+JS
+  probe_js "$page" "$probe" 1000
+}
+
+effect_word_precondition() { # effect_word_precondition <probe> <kind>
+  local probe="$1" kind="$2"
+  judge "$probe" "
+if not got['firstCoverage']['$kind']:
+    print('the first spot does not cover a $kind'); sys.exit(1)
+if any(v for k, v in got['firstCoverage'].items() if k != '$kind'):
+    print('the first spot covers something besides the $kind'); sys.exit(1)
+"
+}
+
+effect_word_judge_clear() { # effect_word_judge_clear <probe> <what> [inside]
+  local probe="$1" what="$2" inside="${3:-}"
+  judge "$probe" "
+def in_rect(p, r, m=2): return r[0]-m <= p[0] <= r[2]+m and r[1]-m <= p[1] <= r[3]+m
+def hits(rects): return any(in_rect(p, r) for p in got['pixels'] for r in rects)
+if not got['pixels']:
+    print('the effect word painted no pixels'); sys.exit(1)
+if '$what' != 'stage' and got['coverage']['$what']:
+    print('the effect word still covers a $what'); sys.exit(1)
+if '$what' == 'stage' and any(got['coverage'].values()):
+    print('the effect word still covers something drawn'); sys.exit(1)
+if '$what' != 'stage' and any(v for k, v in got['coverage'].items() if k != '$what'):
+    print('the effect word still covers something besides the $what'); sys.exit(1)
+if '$inside':
+    s = got['stage']
+    if any(not in_rect(p, s, -2) for p in got['pixels']):
+        print('the moved effect word leaves the stage'); sys.exit(1)
+"
+}
+
+effect_word_variant() { # effect_word_variant <name> <Python that replaces s>
+  script_variant "$1" "$2" || return 1
+  build "$OUT_THEME" "$WORK/$1/script.json" "$WORK/$1/page.html"
+}
+
+an_effect_word_that_would_cover_a_picture_moves_to_the_nearest_free_spot() {
+  effect_word_variant word-picture '
+s["objects"] = {"left": {"type":"prop", "image":"tag", "width":100}, "right": {"type":"prop", "image":"tag", "width":100}}
+s["scenes"] = [{"cast": [], "objects": ["left", "right"], "layout":[["left"], ["right"]], "beats": [{"do":"show", "target":"left", "fx":{"word":"pon", "dx":190, "dy":0}}]}]
+s["figures"] = []
+' || return 1
+  effect_word_probe "$WORK/word-picture/page.html" word-picture || return 1
+  effect_word_precondition word-picture picture || return 1
+  effect_word_judge_clear word-picture picture || return 1
+  judge word-picture '
+first = (got["first"]["x"], got["first"]["y"])
+if ((got["word"]["x"] - first[0]) ** 2 + (got["word"]["y"] - first[1]) ** 2) ** .5 > got["paintedWidth"] * 2:
+    print("the effect word moved farther than two word widths from its first spot"); sys.exit(1)
+'
+}
+
+an_effect_word_that_would_cover_a_text_moves_off_it() {
+  effect_word_variant word-text '
+s["objects"] = {"tag": {"type":"prop", "image":"tag", "label":"Named picture", "width":130}}
+s["scenes"] = [{"cast": [], "objects": ["tag"], "beats": [{"do":"show", "target":"tag", "fx":{"word":"pon", "size":50, "dy":111}}]}]
+s["figures"] = []
+' || return 1
+  effect_word_probe "$WORK/word-text/page.html" word-text || return 1
+  effect_word_precondition word-text text || return 1
+  effect_word_judge_clear word-text text
+}
+
+an_effect_word_that_would_cover_an_edge_line_moves_off_it() {
+  effect_word_variant word-edge '
+s["objects"] = {"tree": {"type":"nodes", "rowGap":300, "levels":[[{"id":"parent", "image":"tag", "label":"Parent"}], [{"id":"child", "image":"tag", "label":"Child"}]]}}
+s["scenes"] = [{"cast": [], "objects": ["tree"], "beats": [{"do":"show", "target":"tree.child", "fx":{"word":"pon", "size":50, "dx":0, "dy":-208}}]}]
+s["figures"] = []
+' || return 1
+  effect_word_probe "$WORK/word-edge/page.html" word-edge || return 1
+  effect_word_precondition word-edge edge || return 1
+  judge word-edge '
+if not got["lines"]: print("the fixture drew no edge line"); sys.exit(1)
+if got["coverage"]["edge"]: print("the effect word covers an edge stroke"); sys.exit(1)
+if any(v for k, v in got["coverage"].items() if k != "edge"):
+    print("the effect word covers something besides the edge line"); sys.exit(1)
+'
+}
+
+an_effect_word_that_would_cover_the_cast_moves_off_it() {
+  effect_word_variant word-cast '
+s["objects"] = {"tag": {"type":"prop", "image":"tag", "width":110}}
+s["scenes"] = [{"cast": ["a"], "objects": ["tag"], "beats": [{"do":"say", "who":"a", "text":"A bubble.", "fx":{"word":"pon", "dy":0}}]}]
+s["figures"] = []
+' || return 1
+  effect_word_probe "$WORK/word-cast/page.html" word-cast || return 1
+  effect_word_precondition word-cast cast || return 1
+  effect_word_judge_clear word-cast cast
+}
+
+a_moved_effect_word_stays_inside_the_stage() {
+  effect_word_variant word-stage '
+s["objects"] = {"left": {"type":"prop", "image":"tag", "width":220}, "middle-left": {"type":"prop", "image":"tag", "width":220}, "middle-right": {"type":"prop", "image":"tag", "width":220}, "right": {"type":"prop", "image":"tag", "width":220}}
+s["scenes"] = [{"cast": [], "objects": ["left", "middle-left", "middle-right", "right"], "layout":[["left"], ["middle-left"], ["middle-right"], ["right"]], "beats": [{"do":"show", "target":"right", "fx":{"word":"pon", "size":120, "dx":98, "dy":0}}]}]
+s["figures"] = []
+' || return 1
+  effect_word_probe "$WORK/word-stage/page.html" word-stage || return 1
+  effect_word_precondition word-stage picture || return 1
+  judge word-stage '
+if max(p[0] for p in got["firstPixels"]) <= got["stage"][2]:
+    print("the first spot does not reach beyond the stage right edge"); sys.exit(1)
+'
+  effect_word_judge_clear word-stage stage inside
+}
+
+an_effect_word_in_free_space_stays_where_dx_and_dy_put_it() {
+  effect_word_variant word-free '
+s["objects"] = {"tag": {"type":"prop", "image":"tag", "width":100}}
+s["scenes"] = [{"cast": [], "objects": ["tag"], "beats": [{"do":"show", "target":"tag", "fx":{"word":"pon", "dx":0, "dy":-120}}]}]
+s["figures"] = []
+' || return 1
+  effect_word_probe "$WORK/word-free/page.html" word-free || return 1
+  judge word-free '
+if any(got["firstCoverage"].values()): print("the free first spot covers what is drawn"); sys.exit(1)
+want = (got["first"]["x"], got["first"]["y"])
+if max(abs(got["word"]["x"]-want[0]), abs(got["word"]["y"]-want[1])) > 1: print("the free effect word did not stay at its first spot"); sys.exit(1)
+'
+}
+
+an_effect_word_with_no_free_spot_near_stays_at_its_first_spot() {
+  effect_word_variant word-full '
+s["objects"] = {"wide": {"type":"prop", "image":"tag", "width":760}}
+s["scenes"] = [{"cast": [], "objects": ["wide"], "beats": [{"do":"show", "target":"wide", "fx":{"word":"pon", "dy":0}}]}]
+s["figures"] = []
+' || return 1
+  effect_word_probe "$WORK/word-full/page.html" word-full || return 1
+  judge word-full '
+if not got["firstCoverage"]["picture"]: print("the crowded first spot does not cover the huge picture"); sys.exit(1)
+want = (got["first"]["x"], got["first"]["y"])
+if max(abs(got["word"]["x"]-want[0]), abs(got["word"]["y"]-want[1])) > 1: print("the crowded effect word did not stay at its first spot"); sys.exit(1)
+'
+}
+
+a_flying_picture_does_not_move_an_effect_word() {
+  effect_word_variant word-fly '
+s["objects"] = {"from": {"type":"prop", "image":"tag", "width":100}, "land": {"type":"prop", "image":"tag", "width":70}}
+s["scenes"] = [{"cast": [], "objects": ["from", "land"], "layout":[["from"], ["land"]], "beats": [{"do":"fly", "image":"tag", "width":220, "from":"from", "to":"land", "at":[0.5,0], "land":{"word":"pon", "dy":-60}}]}]
+s["figures"] = []
+' || return 1
+  effect_word_probe "$WORK/word-fly/page.html" word-fly || return 1
+  judge word-fly '
+if any(got["firstCoverage"].values()): print("the flying-picture first spot covers what is drawn without the fly"); sys.exit(1)
+want = (got["first"]["x"], got["first"]["y"])
+if max(abs(got["word"]["x"]-want[0]), abs(got["word"]["y"]-want[1])) > 1: print("the flying picture moved the effect word from its first spot"); sys.exit(1)
+'
+}
+
+script_reference_says_how_an_effect_word_avoids_what_is_drawn() {
+  why="$(python3 - "$SKILL_DIR/references/script.md" <<'PY'
+import re, sys
+text = open(sys.argv[1]).read(); section = re.search(r'^## `fx`$(.*?)(?=^## |\Z)', text, re.M | re.S)
+if not section or not re.search(r'nearest free spot', section.group(1), re.I) or not re.search(r'first spot', section.group(1), re.I):
+    print('the fx reference does not say nearest free spot and first spot'); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+motion_explainer_is_released_as_2_3_0_with_words_that_avoid_what_is_drawn() {
+  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
+  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
+import json, os, re, sys
+plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
+releases = re.findall(r'^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$', changelog, re.M)
+section = re.search(r'^## \[2\.3\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
+if not section or not re.search(r'effect words?.*avoid.*drawn|avoid.*what is drawn', section.group(1), re.I | re.S): print('CHANGELOG.md has no 2.3.0 release about effect words that avoid what is drawn'); sys.exit(1)
+newest = releases[0] if releases else ''
+if newest != '2.3.0': print('the newest motion-explainer release is %s, want 2.3.0' % (newest or 'missing')); sys.exit(1)
+for manifest in ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
+    if json.load(open(os.path.join(plugin, manifest))).get('version') != newest: print('%s does not name %s' % (manifest, newest)); sys.exit(1)
 for readme in sys.argv[2:]:
-    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
-    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
-    if want not in row:
-        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
+    row = next((line for line in open(readme) if re.match(r'^\| \[motion-explainer\]\(plugins/motion-explainer\) \|', line)), '')
+    if '| [2.3.0](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.3.0' % os.path.basename(readme)); sys.exit(1)
 PY
 )" || return 1
   why=""
@@ -3756,6 +4011,16 @@ check "motion-explainer is released as 2.0.5 with the whole stamp" motion_explai
 check "motion-explainer is released as 2.1.0 with the landing point" motion_explainer_is_released_as_2_1_0_with_the_landing_point
 check "motion-explainer is released as 2.1.1 with the fly height" motion_explainer_is_released_as_2_1_1_with_the_fly_height
 check "motion-explainer is released as 2.2.0 with the tilt" motion_explainer_is_released_as_2_2_0_with_the_tilt
+check "an effect word that would cover a picture moves to the nearest free spot" an_effect_word_that_would_cover_a_picture_moves_to_the_nearest_free_spot
+check "an effect word that would cover a text moves off it" an_effect_word_that_would_cover_a_text_moves_off_it
+check "an effect word that would cover an edge line moves off it" an_effect_word_that_would_cover_an_edge_line_moves_off_it
+check "an effect word that would cover the cast moves off it" an_effect_word_that_would_cover_the_cast_moves_off_it
+check "a moved effect word stays inside the stage" a_moved_effect_word_stays_inside_the_stage
+check "an effect word in free space stays where dx and dy put it" an_effect_word_in_free_space_stays_where_dx_and_dy_put_it
+check "an effect word with no free spot near stays at its first spot" an_effect_word_with_no_free_spot_near_stays_at_its_first_spot
+check "a flying picture does not move an effect word" a_flying_picture_does_not_move_an_effect_word
+check "script reference says how an effect word avoids what is drawn" script_reference_says_how_an_effect_word_avoids_what_is_drawn
+check "motion-explainer is released as 2.3.0 with words that avoid what is drawn" motion_explainer_is_released_as_2_3_0_with_words_that_avoid_what_is_drawn
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show

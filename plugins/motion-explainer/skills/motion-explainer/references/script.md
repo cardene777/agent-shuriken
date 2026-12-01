@@ -276,8 +276,8 @@ A jump to a step, and a reader who asks for reduced motion, set the end state of
 |---|---|
 | `word` | A sound-effect word: `don`, `pon`, `kachi`, `shu`, `zuza`, or `gogo` |
 | `size` | The size of the word, 88 when left out |
-| `dx` | How far right of the center the word sits |
-| `dy` | How far below the center the word sits, -46 when left out; give a negative number to put it over the thing |
+| `dx` | How far right of the center the word's first spot sits |
+| `dy` | How far below the center the word's first spot sits, -46 when left out; give a negative number to put it over the thing |
 | `rot` | The tilt of the word in radians, -0.12 when left out |
 | `burst` | A burst with shards, `true` or its radius |
 | `kira` | `true` adds a sparkle |
@@ -285,6 +285,8 @@ A jump to a step, and a reader who asks for reduced motion, set the end state of
 | `puff` | `true` adds puffs of dust at both feet of the thing |
 | `slash` | `true` adds a slash across the thing |
 | `ring` | `true` adds a ring around the thing |
+
+`dx` and `dy` give the word's first spot. If the word would cover a picture, text, an edge line, or the cast there, it moves to the nearest free spot within two word widths and inside the stage. When no spot that near is free, it stays at its first spot.
 
 ## `figures`
 
