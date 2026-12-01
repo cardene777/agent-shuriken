@@ -24,7 +24,8 @@
 #      them and pictures of a script up to 4800 pixels, keeps every face within 30 dB of its theme picture,
 #      and holds at most half the face bytes of 2.0.1 in the redelivery page. The smaller faces are released
 #      as motion-explainer 2.0.2, the fixed play button is released as motion-explainer 2.0.3, and the
-#      plain words rules are released as motion-explainer 2.0.4, and the whole stamp is released as 2.0.5.
+#      plain words rules are released as motion-explainer 2.0.4, the whole stamp is released as 2.0.5, and
+#      a fly can land at a point on its target picture in motion-explainer 2.1.0.
 #   6. references/ describes every field and beat action, SKILL.md walks the steps, keeps lines short,
 #      keeps code off the screen, writes for readers new to the field, and names no absolute path to
 #      another repository or a home folder in the plugin.
@@ -1658,8 +1659,23 @@ PY
   why=""
 }
 
-# The 2.0.5 release names the whole stamp and is the version shown by both manifests and marketplace rows.
+# The 2.0.5 release names the whole stamp.
 motion_explainer_is_released_as_2_0_5_with_the_whole_stamp() {
+  need "$PLUGIN/CHANGELOG.md" || return 1
+  why="$(python3 - "$PLUGIN" <<'PY'
+import os, re, sys
+plugin = sys.argv[1]
+changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
+section = re.search(r"^## \[2\.0\.5\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\bstamp\b", section.group(1), re.I):
+    print("CHANGELOG.md has no 2.0.5 release that names the stamp"); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+# The 2.1.0 release names a fly landing point and is the version shown by both manifests and marketplace rows.
+motion_explainer_is_released_as_2_1_0_with_the_landing_point() {
   need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
     "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
   why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
@@ -1667,12 +1683,12 @@ import json, os, re, sys
 plugin = sys.argv[1]
 changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
 releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
-section = re.search(r"^## \[2\.0\.5\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bstamp\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.0.5 release that names the stamp"); sys.exit(1)
+section = re.search(r"^## \[2\.1\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\bfly\b.*\bat\b|\bat\b.*\bfly\b", section.group(1), re.I | re.S):
+    print("CHANGELOG.md has no 2.1.0 release that names at of a fly"); sys.exit(1)
 newest = releases[0] if releases else ""
-if newest != "2.0.5":
-    print("the newest motion-explainer release is %s, want 2.0.5" % (newest or "missing")); sys.exit(1)
+if newest != "2.1.0":
+    print("the newest motion-explainer release is %s, want 2.1.0" % (newest or "missing")); sys.exit(1)
 for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
     version = json.load(open(os.path.join(plugin, manifest))).get("version")
     if version != newest:
@@ -3576,6 +3592,7 @@ check "motion-explainer is released as 2.0.2 with the smaller faces" motion_expl
 check "motion-explainer is released as 2.0.3 with the fixed play button" motion_explainer_is_released_as_2_0_3_with_the_fixed_play_button
 check "motion-explainer is released as 2.0.4 with the plain words rules" motion_explainer_is_released_as_2_0_4_with_the_plain_words_rules
 check "motion-explainer is released as 2.0.5 with the whole stamp" motion_explainer_is_released_as_2_0_5_with_the_whole_stamp
+check "motion-explainer is released as 2.1.0 with the landing point" motion_explainer_is_released_as_2_1_0_with_the_landing_point
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show
