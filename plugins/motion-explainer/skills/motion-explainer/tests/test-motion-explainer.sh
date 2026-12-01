@@ -18,8 +18,10 @@
 #   4. capture.py saves scene frames and a sheet and prints the errors of the page, and both examples build
 #      with the default theme.
 #   5. record.py writes a 1920x1080 MP4 at 30 fps without the bar of steps or the pause badge, and stops
-#      with how to install ffmpeg when ffmpeg is missing; the build keeps faces at 3 times the width they
-#      show at and pictures of a script up to 4800 pixels, so the MP4 stays sharp.
+#      with how to install ffmpeg when ffmpeg is missing; the build keeps faces at the width the MP4 shows
+#      them and pictures of a script up to 4800 pixels, keeps every face within 30 dB of its theme picture,
+#      and holds at most half the face bytes of 2.0.1 in the redelivery page. The smaller faces are released
+#      as motion-explainer 2.0.2.
 #   6. references/ describes every field and beat action, SKILL.md walks the steps and keeps lines short,
 #      and no absolute path to another repository or a home folder is in the plugin.
 #   7. The Sakuga VFX files are bundled unmodified with their license and pin, and a page holds only the
@@ -1125,8 +1127,9 @@ record_without_ffmpeg_says_how_to_install_it_and_writes_nothing() {
   grep -qi "install ffmpeg" "$WORK/noff.out" || { why="record did not say how to install ffmpeg: $(head -2 "$WORK/noff.out" | tr '\n' ' ')"; return 1; }
 }
 
-build_keeps_faces_at_3_times_their_width_and_script_pictures_up_to_4800_pixels() {
+build_keeps_faces_at_the_width_the_mp4_shows_them_and_script_pictures_up_to_4800_pixels() {
   need "$BUILD" || return 1
+  make_outside || return 1
   local big="$WORK/big"
   mkdir -p "$big/theme" "$big/script"
   python3 - "$OUT_THEME" "$big" <<'PY' || { why="the large pictures could not be written"; return 1; }
@@ -1157,30 +1160,149 @@ json.dump(script, open(os.path.join(big, "script", "script.json"), "w"))
 PY
   build "$big/theme" "$big/script/script.json" "$WORK/big.html" || return 1
   why="$(python3 - "$WORK/big.html" <<'PY'
-import base64, sys
+import base64, math, sys
 from mxpage import held
 page = open(sys.argv[1]).read()
 theme = held(page, "MX_THEME")
-def size(uri):
+def webp(uri):
     raw = base64.b64decode(uri.split(",", 1)[1])
     if raw[:4] != b"RIFF" or raw[8:12] != b"WEBP":
-        return None
+        return None, None
     kind = raw[12:16]
     if kind == b"VP8X":
-        return 1 + int.from_bytes(raw[24:27], "little"), 1 + int.from_bytes(raw[27:30], "little")
-    if kind == b"VP8 ":
-        return int.from_bytes(raw[26:28], "little") & 0x3fff, int.from_bytes(raw[28:30], "little") & 0x3fff
-    if kind == b"VP8L":
+        size = (1 + int.from_bytes(raw[24:27], "little"), 1 + int.from_bytes(raw[27:30], "little"))
+    elif kind == b"VP8 ":
+        size = (int.from_bytes(raw[26:28], "little") & 0x3fff, int.from_bytes(raw[28:30], "little") & 0x3fff)
+    elif kind == b"VP8L":
         bits = int.from_bytes(raw[21:25], "little")
-        return (bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1
-    return None
+        size = ((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1)
+    else:
+        return None, None
+    image_kind = kind
+    if kind == b"VP8X":
+        pos = 12
+        while pos + 8 <= len(raw):
+            chunk, n = raw[pos:pos + 4], int.from_bytes(raw[pos + 4:pos + 8], "little")
+            if chunk in (b"VP8 ", b"VP8L"):
+                image_kind = chunk
+                break
+            pos += 8 + n + (n & 1)
+    return size, image_kind
 one = theme["characters"]["one"]
-face = size(theme["images"][one["faces"]["wait"]])
-if one["width"] != 250 or not face or abs(face[0] - 750) > 1:
+face, kind = webp(theme["images"][one["faces"]["wait"]])
+wanted = math.ceil(one["width"] * 1920 / 896)
+if one["width"] != 250 or not face or abs(face[0] - wanted) > 1:
     print("the character shows at %s pixels and its face is kept at %s" % (one["width"], face)); sys.exit(1)
-wide = size(theme["images"]["wide"])
+if kind != b"VP8 ":
+    print("the character's face is %s, want a lossy VP8 image" % (kind.decode("ascii", "replace") if kind else "not WebP")); sys.exit(1)
+wide, _ = webp(theme["images"]["wide"])
 if not wide or wide[0] != 4800:
     print("the 6000-pixel picture of the script is kept at %s" % (wide,)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+the_redelivery_page_holds_at_most_half_the_face_bytes_of_2_0_1() {
+  build "$PIXEL" "$REDELIVERY_SCRIPT" "$WORK/redelivery-face-bytes.html" || return 1
+  why="$(python3 - "$WORK/redelivery-face-bytes.html" <<'PY'
+import base64, sys
+from mxpage import held
+theme = held(open(sys.argv[1]).read(), "MX_THEME") or {}
+try:
+    faces = [theme["images"][key] for ch in theme["characters"].values() for key in ch["faces"].values()]
+    total = sum(len(base64.b64decode(uri.split(",", 1)[1])) for uri in faces)
+except (KeyError, ValueError):
+    print("the redelivery page does not hold every face picture its characters name"); sys.exit(1)
+# motion-explainer 2.0.1 writes 281134 bytes of faces for this example.
+limit = 281134 // 2
+if total > limit:
+    print("the redelivery page holds %d bytes of faces, want at most %d" % (total, limit)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+every_face_stays_within_30_db_of_its_theme_picture_at_the_mp4_size() {
+  command -v uv >/dev/null 2>&1 || { why="uv is missing; install uv to compare the face pictures with Pillow"; return 1; }
+  local all="$WORK/all-faces"
+  mkdir -p "$all"
+  python3 - "$PIXEL/theme.json" "$all/script.json" <<'PY' || { why="the script of every face could not be written"; return 1; }
+import json, sys
+theme = json.load(open(sys.argv[1]))
+cast = {name: {"character": name, "label": name} for name in theme["characters"]}
+beats = [{"do": "say", "who": name, "face": face, "text": "%s %s" % (name, face)}
+         for name, ch in theme["characters"].items() for face in ch["faces"]]
+script = {"lang": "en", "title": "Every face", "cast": cast, "objects": {},
+          "scenes": [{"chapter": "Faces", "cast": list(cast), "beats": beats}], "figures": []}
+json.dump(script, open(sys.argv[2], "w"))
+PY
+  build "$PIXEL" "$all/script.json" "$WORK/all-faces.html" || return 1
+  why="$(uv run --quiet --with Pillow==13.0.0 python3 - "$WORK/all-faces.html" "$PIXEL" <<'PY'
+import base64, io, json, math, os, sys
+from PIL import Image, ImageChops, ImageColor
+from mxpage import held
+
+page = open(sys.argv[1]).read()
+folder = sys.argv[2]
+source = json.load(open(os.path.join(folder, "theme.json")))
+built = held(page, "MX_THEME") or {}
+bg = ImageColor.getrgb(source["colors"]["bg"])
+
+def visible_box(im):
+    return im.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox() or (0, 0, im.width, im.height)
+
+def on_bg(im):
+    out = Image.new("RGB", im.size, bg)
+    out.paste(im.convert("RGB"), mask=im.getchannel("A"))
+    return out
+
+for character, ch in source["characters"].items():
+    originals = {face: Image.open(os.path.join(folder, path)).convert("RGBA") for face, path in ch["faces"].items()}
+    boxes = [visible_box(im) for im in originals.values()]
+    box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    for face, original in originals.items():
+        try:
+            key = built["characters"][character]["faces"][face]
+            uri = built["images"][key]
+            decoded = Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))).convert("RGBA")
+        except (KeyError, ValueError, OSError):
+            print("%s %s is not held as a decodable face picture" % (character, face)); sys.exit(1)
+        reference = original.crop(box).resize(decoded.size, Image.Resampling.LANCZOS)
+        diff = ImageChops.difference(on_bg(reference), on_bg(decoded))
+        squared = sum((value % 256) ** 2 * count for value, count in enumerate(diff.histogram()))
+        mse = squared / (decoded.width * decoded.height * 3)
+        db = float("inf") if mse == 0 else 10 * math.log10(255 * 255 / mse)
+        if db < 30:
+            print("%s %s stays within %.2f dB of its theme picture, want at least 30 dB" % (character, face, db)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+motion_explainer_is_released_as_2_0_2_with_the_smaller_faces() {
+  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
+    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
+  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
+import json, os, re, sys
+plugin = sys.argv[1]
+changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
+releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
+section = re.search(r"^## \[2\.0\.2\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\bface\w*\b", section.group(1), re.I):
+    print("CHANGELOG.md has no 2.0.2 release that names the faces"); sys.exit(1)
+newest = releases[0] if releases else ""
+if newest != "2.0.2":
+    print("the newest motion-explainer release is %s, want 2.0.2" % (newest or "missing")); sys.exit(1)
+for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+    version = json.load(open(os.path.join(plugin, manifest))).get("version")
+    if version != newest:
+        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
+for readme in sys.argv[2:]:
+    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
+    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
+    if want not in row:
+        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
 PY
 )" || return 1
   why=""
@@ -2914,7 +3036,10 @@ check "both examples build as scripts with the default theme" both_examples_buil
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video
 check "the MP4 shows no bar of steps and no pause badge" the_mp4_shows_no_bar_of_steps_and_no_pause_badge
 check "record without ffmpeg says how to install it and writes nothing" record_without_ffmpeg_says_how_to_install_it_and_writes_nothing
-check "build keeps faces at 3 times their width and script pictures up to 4800 pixels" build_keeps_faces_at_3_times_their_width_and_script_pictures_up_to_4800_pixels
+check "build keeps faces at the width the MP4 shows them and script pictures up to 4800 pixels" build_keeps_faces_at_the_width_the_mp4_shows_them_and_script_pictures_up_to_4800_pixels
+check "the redelivery page holds at most half the face bytes of 2.0.1" the_redelivery_page_holds_at_most_half_the_face_bytes_of_2_0_1
+check "every face stays within 30 dB of its theme picture at the MP4 size" every_face_stays_within_30_db_of_its_theme_picture_at_the_mp4_size
+check "motion-explainer is released as 2.0.2 with the smaller faces" motion_explainer_is_released_as_2_0_2_with_the_smaller_faces
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show

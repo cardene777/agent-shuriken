@@ -1,0 +1,15 @@
+# Changelog
+
+Releases of the skill-usage plugin, newest first.
+Versions follow semantic versioning: a major release changes how the plugin is called, a minor release adds behavior, and a patch release fixes behavior.
+
+## [Unreleased]
+
+- The plugin was added with read-only summaries of skill and MCP tool call counts, mean duration, success rates, and latest calls over the last day, week, and month
+
+## [0.1.0] - 2026-12-01
+
+First public release.
+
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/skill-usage--v0.1.0...HEAD
+[0.1.0]: https://github.com/cardene777/agent-shuriken/releases/tag/skill-usage--v0.1.0
