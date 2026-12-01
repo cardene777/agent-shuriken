@@ -564,7 +564,7 @@ function fly(b) {
   }
   e.style.cssText += `;left:${x0 - w / 2}px;top:${y0 - h / 2}px;transform:rotate(-10deg) scale(.8);transition:none`;
   void e.offsetWidth; e.style.transition = '';
-  e.style.left = (x1 - w / 2) + 'px'; e.style.top = (y1 - h / 2) + 'px'; e.style.transform = 'rotate(8deg) scale(1)';
+  e.style.left = (x1 - w / 2) + 'px'; e.style.top = (y1 - h / 2) + 'px'; e.style.transform = `rotate(${b.tilt ?? 8}deg) scale(1)`;
   later(800, () => { e.style.opacity = 0; later(250, () => e.remove()); if (b.land) effect(b.land, landing, b.at); });
 }
 function stamp(b, f) {
