@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- The delete check also refuses deleting and moving the conversation records of Claude Code and Codex, `~/.codex/sessions`, `~/.codex/archived_sessions`, and `~/.claude/projects`, so `find ~/.codex/sessions -type f -delete` is refused, and the refusal tells the person to run the command themselves.
+
 ## [0.9.0] - 2026-11-30
 
 - The delete check also refuses deleting and moving the password stores `~/.password-store` (pass), `~/.local/share/keyrings` (GNOME Keyring), and the data of the Bitwarden app and CLI, the macOS privacy permissions in `~/Library/Application Support/com.apple.TCC`, the programs started at login in `~/Library/LaunchAgents` and `~/.config/systemd`, and `~/.zlogout` and `~/.bash_logout`, with no `protected-paths` file, so `rm -rf ~/.password-store` and `rm -rf ~/Library/LaunchAgents` are refused like `rm -rf ~/.aws`.
