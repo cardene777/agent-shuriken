@@ -12,7 +12,7 @@ The seven are `guide`, a guide with a headset; `glasses`, a young man with round
 The script is one JSON file with the cast, the things on screen, the scenes with their beats, and the figures.
 The engine lays out each scene so that the cast and the things never overlap, plays the beats on a clock that pauses and jumps to a step, and fires its effects from Sakuga VFX by finktheartist (MIT).
 The skill bundles the core of Sakuga VFX and four of its controls, the button, checkbox, progress, and tabs, unmodified in `vendor/sakuga-vfx/` with their license and the commit they come from.
-The page loads nothing from the network, reads in light and dark, works on a phone, and plays without any other tool.
+The page loads nothing from the network, waits at its start until at least half of the player comes into view, then plays once, reads in light and dark, and works on a phone without any other tool.
 
 All commands are in `scripts/` next to this `SKILL.md`; when you run one, put `S=<folder that contains this SKILL.md>/scripts` at the start of the same shell command.
 Building and capturing need `uv`, which runs them with Pillow 13.0.0 for one run without installing it; without `uv` they say how to install it and exit 3.
