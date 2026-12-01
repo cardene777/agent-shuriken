@@ -55,6 +55,7 @@ Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用し
 どの見張りも、`echo`か`printf`が`xargs`へパイプで渡す語を`xargs`が走らせる命令の一部として読むので`echo ~ | xargs rm -rf`を断り、`$'...'`の文字列をbashが作る文として読むので`eval $'rm -rf ~'`も断ります。
 削除の見張りは、語を`$IFS`で分けて波括弧を広げるので`{rm,-rf,~}`と`rm${IFS}-rf${IFS}~`を断り、`rm -rf docs/../..`や`rm -rf $(pwd)`のように今のフォルダかその上に届くパスは`rm -rf .`と同じく断ります。
 ホームのフォルダに在る鍵の置き場、パスワードの保管場所、ログインの時に起動する物の置き場、シェルの起動とログアウトのファイル、`~/.codex/sessions`、`~/.codex/archived_sessions`、`~/.claude/projects`に在るClaude CodeとCodexの会話の記録 (`rm -rf ~/.aws`、`rm -rf ~/.password-store`、`rm -rf ~/Library/LaunchAgents`、`rm -f ~/.zshrc`、`rm -rf ~/.codex/sessions`)、一時フォルダの外でシステムのフォルダの中に在る置き場 (`rm -rf /usr/local`)、ほかの利用者のホームのフォルダ (`rm -rf /Users/<name>`) に対する`rm`、`mv`、`find -delete`も断ります。`rm -rf .git`は断り、`rm -f .git/index.lock`は通します。
+削除の見張りは1つの命令の中の`cd`をたどるため、`cd ~/.codex/sessions && rm -rf 2026`を断ります。`echo x > ~/.codex/sessions/a.jsonl`のように会話の記録へ上書きする命令も断ります。
 `find -delete`と同じく、`find`から削除する`xargs`の命令へパイプで渡す形は開始場所で検査するため、`find /tmp -type f | xargs rm`は断り、名前を指定した項目は通します。Python、Perl、Ruby、Node.jsへ渡したコードが`shutil.rmtree`のような削除の呼び出しで会話の記録を消す時も断ります。
 `rm -rf /tmp/*`のように一時フォルダ全体を一度に空にする命令も断りますが、AIが`mktemp -d`で作ったフォルダのように名前を指定した項目は通します。
 
