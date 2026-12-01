@@ -32,6 +32,7 @@ Exit codes:
 import base64
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -44,6 +45,10 @@ import schema  # noqa: E402
 import with_pillow  # noqa: E402
 
 USAGE = "usage: build.py <theme-dir> <script.json> <out.html>"
+
+# The recorded MP4 width is record.py's OUT_W; the page stage width is engine/engine.js's W.
+RECORD_OUT_W = 1920
+ENGINE_STAGE_W = 896
 
 
 def refuse(problems):
@@ -74,15 +79,15 @@ class Pictures:
     def visible_box(self, im):
         return im.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox() or (0, 0, im.width, im.height)
 
-    def uri(self, im, quality=90, jpeg=False, lossless=False):
+    def uri(self, im, quality=90, jpeg=False, lossless=False, method=4):
         buf = io.BytesIO()
         if jpeg:
             im.convert("RGB").save(buf, "JPEG", quality=86, optimize=True)
             return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
         if lossless:
-            im.save(buf, "WEBP", lossless=True, quality=100, method=4)
+            im.save(buf, "WEBP", lossless=True, quality=100, method=method)
         else:
-            im.save(buf, "WEBP", quality=quality, method=4)
+            im.save(buf, "WEBP", quality=quality, method=method)
         return "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode()
 
     def svg(self, name, path, field):
@@ -146,17 +151,21 @@ class Pictures:
             boxes = [self.visible_box(im) for im in ims.values()]
             box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
             width = (box[2] - box[0]) * scale * ch.get("scale", 1)
+            page_width = round(width)
             faces = {}
             for f, im in ims.items():
                 if f != default and f not in used[cid]:
                     continue
                 cut = im.crop(box)
                 if not self.pixelated:
-                    cut.thumbnail((int(width * 3), int(width * 3 * cut.height / cut.width) + 1), self.Image.Resampling.LANCZOS)
+                    face_width = math.ceil(page_width * RECORD_OUT_W / ENGINE_STAGE_W)
+                    face_height = math.ceil(face_width * cut.height / cut.width)
+                    cut.thumbnail((face_width, face_height), self.Image.Resampling.LANCZOS)
                 key = "%s:%s" % (cid, f)
-                self.images[key] = self.uri(cut, lossless=self.pixelated)
+                self.images[key] = (self.uri(cut, lossless=True) if self.pixelated
+                                    else self.uri(cut, quality=80, method=6))
                 faces[f] = key
-            chars[cid] = {"default": default, "faces": faces, "width": round(width),
+            chars[cid] = {"default": default, "faces": faces, "width": page_width,
                           "aspect": round((box[3] - box[1]) / (box[2] - box[0]), 4), "head": ch.get("head", 1)}
         return chars
 

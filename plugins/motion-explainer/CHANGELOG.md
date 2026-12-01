@@ -5,6 +5,10 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-01
+
+- Each face is now kept at the width the 1920x1080 MP4 shows it, as a WebP at quality 80, in place of 3 times its width at quality 90, so the faces of a page take about half the bytes and look the same at the size they show at: 281134 to 130932 bytes for `examples/redelivery`
+
 ## [2.0.1] - 2026-12-01
 
 - The time under the video reads `0:00` right after the video starts from its start. Before, it read `-1:-1`, since a browser can stamp the first frame of a play before the moment the play began, which put the clock a little below 0
@@ -56,7 +60,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - Figures under the player answer one question each, drawn from the same art: the stage at the end of a scene with numbered labels, the order of states joined by arrows, two cases side by side, and a table
 - The page works at a phone width without sideways scroll, reads in light and dark, and names its colors and fonts after the keys of the shared theme file
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.0.1...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/motion-explainer--v2.0.2...HEAD
+[2.0.2]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.2
 [2.0.1]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.1
 [2.0.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v2.0.0
 [1.0.0]: https://github.com/cardene777/agent-shuriken/releases/tag/motion-explainer--v1.0.0
