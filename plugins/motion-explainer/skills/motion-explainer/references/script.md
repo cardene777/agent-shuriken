@@ -4,12 +4,14 @@ A script is one JSON file that says what a video shows: who speaks, which things
 Every word on screen comes from the script, and every picture from the theme or from the `images` of the script.
 `examples/cache/script.json` and `examples/redelivery/script.json` are two whole scripts to start from.
 `scripts/schema.py` lists every field below, and `build.py` refuses a field it does not list, naming the field.
+The video waits at its start until at least half of the player comes into view, then plays once.
+The play button shows a play, pause, or replay icon and keeps the matching word as its accessible name.
 
 ## The script
 
 | Field | Needed | What it holds |
 |---|---|---|
-| `lang` | yes | `en` or `ja`, the language of the page and of the player's buttons |
+| `lang` | yes | `en` or `ja`, the language of the page and the accessible names of the player's controls |
 | `title` | yes | The title of the video, shown at the top of the frame and the page |
 | `subtitle` | no | A shorter line under the title in the frame |
 | `lead` | no | One sentence above the video that says what it follows |

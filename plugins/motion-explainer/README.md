@@ -71,9 +71,9 @@ The chapters can also show as Sakuga tabs at the top of the frame.
 
 | Part | What it does |
 |---|---|
-| Video | Plays the scenes once by itself. The speaker of each line takes its face and says the line in a speech bubble, and the line also shows under the video at a phone width |
+| Video | Waits at its start until at least half of the player comes into view, then plays the scenes once. The speaker of each line takes its face and says the line in a speech bubble, and the line also shows under the video at a phone width |
 | Bar | One segment per step, filling as it plays. Clicking a segment plays that step from its start |
-| Play button | Pauses and plays again from the same moment |
+| Play button | Shows a play, pause, or replay icon, with the matching word as its accessible name. It pauses and plays again from the same moment |
 | Effects | The burst, sparkle, puffs, and sound-effect word a beat names, fired only as the beat plays |
 | Figures | Under the video. Each answers one question as one frame with numbered labels, an order of states, two cases side by side, or a table |
 
