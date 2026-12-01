@@ -217,8 +217,8 @@ check "suggest --allow-common may offer a common default port" 'printf "%s\n" "$
 pm suggest --from 40000 >/dev/null 2>&1; rc=$?
 check "suggest refuses to start in the ephemeral range" '[ "$rc" = 2 ]'
 
-# A real listener on 127.0.0.1, found only by the socket test.
-base="$(python3 - <<'PY'
+pick_test_port() {
+  python3 - <<'PY'
 import socket
 def free(port):
     for host in ("127.0.0.1", "0.0.0.0"):
@@ -235,7 +235,34 @@ for start in range(22000, 26000, 41):
         print(start)
         break
 PY
-)"
+}
+
+ipv6_port="$(pick_test_port)"
+python3 - "$ipv6_port" "$T/ipv6-ready" <<'PY' &
+import socket, sys, time
+try:
+    s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    s.bind(("::1", int(sys.argv[1])))
+    s.listen()
+except OSError as error:
+    open(sys.argv[2], "w").write(f"IPv6 loopback unavailable: {error}\n")
+    sys.exit(1)
+open(sys.argv[2], "w").write("ready\n")
+time.sleep(60)
+PY
+LISTENER=$!
+for _ in $(seq 1 50); do [ -f "$T/ipv6-ready" ] && break; sleep 0.1; done
+ipv6_ready="$(cat "$T/ipv6-ready" 2>/dev/null)"
+ipv6_next=""
+[ "$ipv6_ready" = ready ] && ipv6_next="$(pick_test_port)"
+check "the test port picker skips a port held on ::1" \
+  'if [ "$ipv6_ready" = ready ]; then [ -n "$ipv6_port" ] && [ "$ipv6_next" != "$ipv6_port" ]; else printf "%s\n" "${ipv6_ready:-IPv6 loopback unavailable: listener did not become ready}" >&2; false; fi'
+kill "$LISTENER" 2>/dev/null
+wait "$LISTENER" 2>/dev/null
+LISTENER=""
+
+# A real listener on 127.0.0.1, found only by the socket test.
+base="$(pick_test_port)"
 python3 - "$base" "$T/ready" <<'PY' &
 import socket, sys, time
 s = socket.socket()
