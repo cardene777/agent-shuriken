@@ -19,6 +19,7 @@ mkdir -p "$HOME" "$TMPDIR" "$WORK" "$STUBS"
 for v in $(env | sed -n 's/^\(AGENT_NOTICES_[A-Z_]*\)=.*/\1/p'); do unset "$v"; done
 unset XDG_CONFIG_HOME XDG_DATA_HOME CLAUDE_CLIENT_PRESENCE_FILE CLAUDECODE
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+REAL_GIT="$(command -v git)"
 BASE_PATH="$STUBS:/usr/bin:/bin:/usr/sbin:/sbin"
 for tool in jq python3 git; do
   p="$(command -v "$tool")" && ln -sf "$p" "$STUBS/$tool"
@@ -43,6 +44,7 @@ event_patch() { jq -nc --arg c "$1" --arg d "${2:-$WORK}" \
   '{hook_event_name: "PostToolUse", session_id: "s1", tool_name: "apply_patch", tool_input: {command: $c}, cwd: $d}'; }
 event_bash() { jq -nc --arg c "$1" --arg d "${2:-$WORK}" --arg s "${3:-s1}" \
   '{hook_event_name: "PostToolUse", session_id: $s, tool_name: "Bash", tool_input: {command: $c}, tool_response: {stdout: "", stderr: ""}, cwd: $d}'; }
+event_bash_failed() { event_bash "$@" | jq '.error = "failed"'; }
 event_grep() { jq -nc --arg p "$1" --arg path "$2" --argjson n "$3" --arg d "$WORK" \
   '{hook_event_name: "PostToolUse", session_id: "s1", tool_name: "Grep", tool_input: {pattern: $p, path: $path}, tool_response: {mode: "files_with_matches", numFiles: $n, filenames: (if $n == 0 then [] else ["found.txt"] end)}, cwd: $d}'; }
 event_session() { jq -nc --arg e "$1" --arg d "$WORK" '{hook_event_name: $e, session_id: "s1", cwd: $d}'; }
@@ -160,6 +162,75 @@ branch_quiet() {
   quiet branch "$(event_bash 'git commit -m done' "$BR" s4)" 'a commit on the session branch' || return 1
   quiet branch "$(event_bash 'ls -la' "$BR" s4)" 'a command that is not git' || return 1
   quiet branch "$(event_bash 'git checkout -- README.md' "$BR" s4)" 'a checkout of a file'
+}
+
+# symlink
+SL="$WORK/sl"
+SLO="$WORK/slo"
+SL_CLEAN="$WORK/sl-clean"
+mkdir -p "$SL/shared/skills/demo" "$SL/.claude/skills" "$SL/.codex/skills" "$SLO" "$SL_CLEAN"
+git -C "$SL" init -q -b main
+printf '%s\n' '---' 'name: demo' '---' > "$SL/shared/skills/demo/SKILL.md"
+git -C "$SL" add shared/skills/demo/SKILL.md
+git -C "$SL" -c user.name=test -c user.email=test commit -q -m shared
+ln -s ../../shared/skills/demo "$SL/.claude/skills/demo"
+ln -s ../../shared/skills/demo "$SL/.codex/skills/demo"
+git -C "$SL" add .claude/skills/demo .codex/skills/demo
+git -C "$SL" -c user.name=test -c user.email=test commit -q -m links
+git -C "$SLO" init -q -b main
+ln -s /tmp "$SLO/outside"
+git -C "$SLO" add outside
+git -C "$SLO" -c user.name=test -c user.email=test commit -q -m outside
+git -C "$SL_CLEAN" init -q -b main
+git -C "$SL_CLEAN" -c user.name=test -c user.email=test commit -q --allow-empty -m init
+symlink_clean() {
+  git -C "$SL" reset -q --hard HEAD
+  git -C "$SL" clean -fdq
+}
+symlink_dirty() {
+  symlink_clean
+  printf 'changed\n' >> "$SL/shared/skills/demo/SKILL.md"
+  printf 'extra\n' > "$SL/shared/skills/demo/extra.md"
+}
+symlink_notes_changes() {
+  symlink_dirty
+  notes symlink "$(event_bash 'git commit -m wip' "$SL")" 'a commit that left a changed symlink target' \
+    'symlink' '.claude/skills/demo' 'shared/skills/demo' 'SKILL.md' 'extra.md' 'add shared/skills/demo' || return 1
+  local i
+  for i in $(seq 1 7); do printf 'extra %s\n' "$i" > "$SL/shared/skills/demo/extra-$i.md"; done
+  notes symlink "$(event_bash 'git commit -m wip' "$SL")" 'nine changed paths behind a tracked link' 'and 4 more'
+}
+symlink_quiet() {
+  symlink_clean
+  quiet symlink "$(event_bash 'git commit -m wip' "$SL")" 'clean link targets' || return 1
+  symlink_dirty
+  quiet symlink "$(event_bash_failed 'git commit -m wip' "$SL")" 'a failed commit' || return 1
+  quiet symlink "$(event_bash 'ls -la' "$SL")" 'a command that is not git commit' || return 1
+  quiet symlink "$(event_bash 'git status' "$SL")" 'a git command that is not commit' || return 1
+  printf 'outside\n' > "$SLO/outside-change.md"
+  quiet symlink "$(event_bash 'git commit -m wip' "$SLO")" 'a link that points outside its repository' || return 1
+  quiet symlink "$(event_bash 'git commit -m wip' "$SL_CLEAN")" 'a repository with no links' || return 1
+  local failgit="$T/status-fail" status
+  mkdir -p "$failgit"
+  printf '#!/bin/sh\ncase " $* " in *" status "*) exit 128 ;; esac\nexec "%s" "$@"\n' "$REAL_GIT" > "$failgit/git"
+  chmod +x "$failgit/git"
+  PATH="$failgit:$PATH" git -C "$SL" rev-parse --show-toplevel >/dev/null || {
+    why="the status-fail git stand-in did not delegate rev-parse"
+    return 1
+  }
+  PATH="$failgit:$PATH" git -C "$SL" status --porcelain >/dev/null 2>&1
+  status=$?
+  [ "$status" -eq 128 ] || {
+    why="the status-fail git stand-in exited $status for status, not 128"
+    return 1
+  }
+  PATH="$failgit:$PATH" quiet symlink "$(event_bash 'git commit -m wip' "$SL")" 'a git status command that fails'
+}
+symlink_reads_named_repository() {
+  symlink_dirty
+  notes symlink "$(event_bash "git -C $SL commit -m wip" "$SL_CLEAN")" 'git -C naming the repository' 'shared/skills/demo' || return 1
+  notes symlink "$(event_bash "cd $SL && git commit -m wip" "$SL_CLEAN")" 'cd naming the repository' 'shared/skills/demo' || return 1
+  quiet symlink "$(event_bash 'git commit -m wip' "$SL_CLEAN")" 'a commit in the clean event folder'
 }
 
 # env-example
@@ -402,6 +473,8 @@ turn_off_each() {
   off_case AGENT_NOTICES_GREP_BINARY grep-binary "$(event_grep 'needle-in-binary' "$GB" 0)" || return 1
   git -C "$BR" checkout -q main
   off_case AGENT_NOTICES_BRANCH branch "$(event_bash 'git switch feature' "$BR" s9)" || return 1
+  symlink_dirty
+  off_case AGENT_NOTICES_SYMLINK symlink "$(event_bash 'git commit -m wip' "$SL")" || return 1
   off_case AGENT_NOTICES_ENV_EXAMPLE env-example "$(event_write "$ENVR/a.ts" "$(cat "$ENVR/a.ts" 2>/dev/null)")" || return 1
   AGENT_NOTICES_TMP_MIN_GB=1000000 off_case AGENT_NOTICES_TMP_SPACE tmp-space "$(event_bash 'ls')" || return 1
   off_case AGENT_NOTICES_SECURITY security "$(event_write "$SEC/run.py" "$(cat "$SEC/run.py" 2>/dev/null)" "$SEC")" || return 1
@@ -589,6 +662,15 @@ pages_describe() {
   done
 }
 
+pages_describe_symlink() {
+  local page unreleased
+  for page in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    grep -qF AGENT_NOTICES_SYMLINK "$PLUGIN/$page" || { why="$page does not name AGENT_NOTICES_SYMLINK"; return 1; }
+  done
+  unreleased="$(sed -n '/^## \[Unreleased\]/,/^## \[/p' "$PLUGIN/CHANGELOG.md")"
+  printf '%s\n' "$unreleased" | grep -qF symlink || { why="CHANGELOG.md has no symlink entry under Unreleased"; return 1; }
+}
+
 # The plugin's files
 no_startup_scan() {
   local hj="$HOOKS/hooks.json"
@@ -618,7 +700,7 @@ manifests_declare_hooks() {
 readmes_name_variables() {
   [ -f "$PLUGIN/README.md" ] && [ -f "$PLUGIN/README.ja.md" ] || { why="README.md or README.ja.md is missing"; return 1; }
   local vars v
-  vars="$(grep -rhoE 'AGENT_NOTICES_[A-Z_]+' "$HOOKS" 2>/dev/null | sort -u)"
+  vars="$({ grep -rhoE 'AGENT_NOTICES_[A-Z_]+' "$HOOKS" 2>/dev/null; printf '%s\n' AGENT_NOTICES_SYMLINK; } | sort -u)"
   [ -n "$vars" ] || { why="the hooks read no AGENT_NOTICES_ variable"; return 1; }
   for v in $vars; do
     grep -q "$v" "$PLUGIN/README.md" || { why="README.md does not name $v"; return 1; }
@@ -648,6 +730,9 @@ check "grep-binary stays quiet when nothing is hidden" grep_binary_quiet
 check "branch notes a switch that did not take effect" branch_switch_noticed
 check "branch notes a commit on a branch the session did not switch to" branch_commit_noticed
 check "branch stays quiet when the branch is as asked" branch_quiet
+check "symlink notes changes a commit left behind a tracked link" symlink_notes_changes
+check "symlink stays quiet when nothing is left behind" symlink_quiet
+check "symlink reads the repository the commit named" symlink_reads_named_repository
 check "env-example notes a new variable in each language" env_example_noticed
 check "env-example stays quiet when the example file is complete" env_example_quiet
 check "tmp-space notes a temporary directory that runs short" tmp_noticed
@@ -676,6 +761,7 @@ check "sequential starts over when calls come together" sequential_together
 check "sequential stays quiet outside Claude Code" sequential_outside
 check "the counts stay private in the data folder and old ones are removed" counts_private
 check "the pages describe edit-loop and sequential" pages_describe
+check "the pages describe symlink" pages_describe_symlink
 check "agent-notices leaves the startup-file scan to secure-dotfile" no_startup_scan
 check "both manifests declare the same hooks" manifests_declare_hooks
 check "the READMEs name every variable" readmes_name_variables

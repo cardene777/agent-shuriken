@@ -18,7 +18,7 @@
     {
       "name": "agent-notices",
       "source": "./plugins/agent-notices",
-      "description": "Hooks that tell an agent about fragile shell commands, branch switches that did not happen, environment variables missing from .env.example, a temporary directory running short, and risky code patterns, format each edited file with the project's own formatter, and log skill and MCP calls when turned on, in Claude Code and Codex, without ever stopping a call"
+      "description": "Hooks that tell an agent about fragile shell commands, branch switches that did not happen, changes a commit left behind tracked symbolic links, environment variables missing from .env.example, a temporary directory running short, and risky code patterns, format each edited file with the project's own formatter, and log skill and MCP calls when turned on, in Claude Code and Codex, without ever stopping a call"
     },
     {
       "name": "chainome-diagram",

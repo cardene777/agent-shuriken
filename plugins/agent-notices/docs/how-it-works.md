@@ -50,6 +50,17 @@ It follows `git -C <folder>` and a `cd <folder>` before the git command to find 
 `git checkout` of a file, with `--` or a name that is not a branch, is not a switch.
 The branch a session last switched to is kept per session and repository in `~/.local/share/agent-notices/branches/`, and records older than seven days are removed.
 
+## symlink
+
+After a successful shell command that contains `git commit`, the hook reads the command with the same splitting and `git -C <folder>` and leading `cd <folder>` handling as branch.
+At the repository top, it reads `git ls-files -s` to find tracked symbolic links, reads each link's target, and keeps targets inside the same repository other than the top itself.
+It then runs `git status --porcelain` once, limited to those link targets.
+When a target has changes, one notice groups the links that point to it, names up to five changed paths, and gives the `git add` command for the target.
+
+The hook is silent when the command failed or was interrupted, the command has no `git commit`, there are no eligible tracked links, every target is clean, or either git command fails or returns output it cannot parse.
+It only reports after the command and never stops the commit.
+`AGENT_NOTICES_SYMLINK=off` turns it off.
+
 ## env-example
 
 The hook reads the names an edit's added text reads from the environment, without the names its removed text read.
@@ -126,7 +137,7 @@ Each hook turns off with its own variable set to `off`, and the two logs turn on
 
 ## Limits
 
-- The nohup and branch hooks see only the command text the agent sends; a script the command runs is not read
+- The nohup, branch, and symlink hooks see only the command text the agent sends; a script the command runs is not read
 - The env-example hook reads the usual forms of each language; a name built at run time is not found
 - The grep-binary hook reads the pattern as a Python regular expression, which matches most patterns of ripgrep but not every one
 - The sequential hook tells calls made together from calls made one at a time only by the time between them, so the first call of a message with several calls counts as one made alone, and edits made through a shell command are not counted by edit-loop

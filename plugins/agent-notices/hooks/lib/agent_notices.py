@@ -59,13 +59,15 @@ def read_text(path, limit=4 * 1024 * 1024):
     return data.decode("utf-8", "replace")
 
 
-def git(args, cwd):
+def git(args, cwd, strip=True):
     try:
         done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=10,
                               stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return None
-    return done.stdout.strip() if done.returncode == 0 else None
+    if done.returncode != 0:
+        return None
+    return done.stdout.strip() if strip else done.stdout
 
 
 def repo_top(path):
@@ -406,6 +408,130 @@ def branch(event):
     if last and head != last:
         say("branch", f"The commit went to `{head}`, but this session last switched {where} to `{last}`. "
             "Another process may have switched the branch; check with `git log -1` and move the commit if it is on the wrong branch.")
+
+
+# ---------------------------------------------------------------- symlink
+
+def call_failed(event):
+    if event.get("error"):
+        return True
+    response = event.get("tool_response") or {}
+    if not isinstance(response, dict):
+        return False
+    exit_code = response.get("exit_code")
+    return (exit_code not in (None, 0, "0") or response.get("is_error") is True or
+            response.get("interrupted") is True)
+
+
+def commit_folder(event):
+    command = str((event.get("tool_input") or {}).get("command") or "")
+    if not re.search(r"\bcommit\b", command):
+        return None
+    folder = event.get("cwd") or os.getcwd()
+    committed = None
+    for segment in split_commands(command):
+        where, sub, _ = git_words(segment)
+        if sub == "cd" and where:
+            folder = os.path.join(folder, os.path.expanduser(where))
+            continue
+        target = os.path.join(folder, os.path.expanduser(where)) if where else folder
+        if sub == "commit":
+            committed = target
+    return committed
+
+
+def tracked_link_targets(top):
+    output = git(["ls-files", "-s", "-z"], top, strip=False)
+    if output is None or (output and not output.endswith("\0")):
+        return None
+    targets = {}
+    for entry in output.split("\0")[:-1]:
+        try:
+            metadata, link = entry.split("\t", 1)
+            mode, _, stage = metadata.split()
+        except ValueError:
+            return None
+        if mode != "120000":
+            continue
+        if stage != "0" or not link:
+            return None
+        link_path = os.path.join(top, link)
+        try:
+            destination = os.readlink(link_path)
+        except OSError:
+            continue
+        target = os.path.normpath(os.path.join(os.path.dirname(link_path), destination))
+        if not inside(target, top) or os.path.realpath(target) == os.path.realpath(top):
+            continue
+        targets.setdefault(target, []).append(link)
+    return targets
+
+
+def porcelain_paths(output):
+    if not output:
+        return []
+    if not output.endswith("\0"):
+        return None
+    entries = output.split("\0")[:-1]
+    paths = []
+    index = 0
+    statuses = " MADRCU?!T"
+    while index < len(entries):
+        entry = entries[index]
+        if len(entry) < 4 or entry[2] != " " or entry[0] not in statuses or entry[1] not in statuses:
+            return None
+        paths.append(entry[3:])
+        if "R" in entry[:2] or "C" in entry[:2]:
+            index += 1
+            if index >= len(entries) or not entries[index]:
+                return None
+            paths.append(entries[index])
+        index += 1
+    return paths
+
+
+def symlink(event):
+    if call_failed(event):
+        return
+    folder = commit_folder(event)
+    if not folder:
+        return
+    top = repo_top(folder)
+    if not top:
+        return
+    targets = tracked_link_targets(top)
+    if not targets:
+        return
+    relative_targets = {target: os.path.relpath(target, top) for target in targets}
+    output = git(["status", "--porcelain", "-z", "--", *relative_targets.values()], top, strip=False)
+    if output is None:
+        return
+    changed = porcelain_paths(output)
+    if changed is None:
+        return
+    changes_by_target = {target: [] for target in targets}
+    ordered_targets = sorted(targets, key=lambda path: len(os.path.realpath(path)), reverse=True)
+    for path in changed:
+        absolute = os.path.normpath(os.path.join(top, path))
+        target = next((candidate for candidate in ordered_targets if inside(absolute, candidate)), None)
+        if target and path not in changes_by_target[target]:
+            changes_by_target[target].append(path)
+    notices = []
+    for target in sorted(targets, key=lambda path: relative_targets[path]):
+        paths = sorted(changes_by_target[target])
+        if not paths:
+            continue
+        links = ", ".join(f"`{path}`" for path in sorted(targets[target]))
+        target_name = relative_targets[target]
+        listed = ", ".join(f"`{path}`" for path in paths[:5])
+        if len(paths) > 5:
+            listed += f", and {len(paths) - 5} more"
+        command = f"git -C {shlex.quote(top)} add {shlex.quote(target_name)}"
+        notices.append(f"{links} points to `{target_name}`, which still has changes: {listed}. "
+                       f"Stage them with `{command}`.")
+    if notices:
+        say("symlink", " ".join(notices) + " Git tracks a symbolic link itself, not the files it points to, "
+            "so adding the link stages nothing and the commit left these changes out; stage the target if they belong in this commit.")
 
 
 # ---------------------------------------------------------------- env-example
@@ -854,6 +980,7 @@ HOOKS = {
     "nohup": nohup,
     "grep-binary": grep_binary,
     "branch": branch,
+    "symlink": symlink,
     "env-example": env_example,
     "tmp-space": tmp_space,
     "security": security,
