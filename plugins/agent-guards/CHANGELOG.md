@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- The delete check follows `cd` within a command and refuses writing over the conversation records of Claude Code or Codex.
+
 ## [0.12.0] - 2026-12-01
 
 - The delete check treats `find ... | xargs rm` like `find -delete`, and refuses interpreter delete calls such as `shutil.rmtree` when they target the conversation records of Claude Code or Codex.

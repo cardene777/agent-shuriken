@@ -1733,6 +1733,51 @@ delete_named_find_and_reading_code_pass() {
     "python3 -c \"import os; print(os.listdir('$HOME/.codex/sessions'))\""
 }
 
+delete_follows_cd() {
+  local r
+  mkdir -p "$HOME/.codex/sessions" "$HOME/.ssh"
+  refuses_each delete 'cd ~/.codex/sessions && rm -rf 2026' 'cd ~/.ssh && rm id_ed25519' 'cd /tmp && rm -rf *' || {
+    why="delete does not follow cd to the folder where the delete runs"
+    return 1
+  }
+  r="$(reason delete "$(event_bash 'cd ~/.codex/sessions && rm -rf 2026')")"
+  case "$r" in *'conversation records'*) ;; *) why="the refusal after cd does not call them conversation records"; return 1 ;; esac
+  case "$r" in *'If you mean it, run it yourself in this conversation:'*) ;; *) why="the refusal after cd does not tell the person to run it themselves"; return 1 ;; esac
+}
+
+delete_record_overwrite_refused() {
+  local r
+  mkdir -p "$HOME/.codex/sessions"
+  refuses_each delete 'echo x > ~/.codex/sessions/a.jsonl' 'cp /tmp/x ~/.codex/sessions/a.jsonl' || {
+    why="delete does not refuse writing over the conversation records"
+    return 1
+  }
+  r="$(reason delete "$(event_bash 'echo x > ~/.codex/sessions/a.jsonl')")"
+  case "$r" in *'conversation records'*) ;; *) why="the overwrite refusal does not call them conversation records"; return 1 ;; esac
+  case "$r" in *'If you mean it, run it yourself in this conversation:'*) ;; *) why="the overwrite refusal does not tell the person to run it themselves"; return 1 ;; esac
+}
+
+delete_cd_named_and_copy_out_pass() {
+  mkdir -p "$HOME/.codex/sessions"
+  passes_each delete 'cd /tmp/build-123 && rm -rf out' 'cat ~/.codex/sessions/a.jsonl > /tmp/copy.jsonl' || {
+    why="delete refuses a named entry after cd or a copy out of the conversation records"
+    return 1
+  }
+}
+
+docs_name_cd_and_record_overwrite_refusals() {
+  local f entries w
+  local -a names=('cd ~/.codex/sessions' '> ~/.codex/sessions')
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in "${names[@]}"; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+  # Every section is read, so the release that moves the entries out of Unreleased keeps this check passing.
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  case "$entries" in *'`cd`'*) ;; *) why='no section of the changelog names `cd`'; return 1 ;; esac
+}
+
 docs_name_temp_folder_refusal() {
   local f entries
   for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
@@ -1978,6 +2023,10 @@ check "delete refuses find piped to xargs rm at a refused place" delete_find_xar
 check "delete refuses interpreter code that deletes the conversation records" delete_interpreter_records_refused
 check "delete lets find of a named entry and reading code through" delete_named_find_and_reading_code_pass
 check "docs name the xargs and interpreter refusals" docs_name_xargs_and_interpreter_refusals
+check "delete follows cd to the folder a delete runs in" delete_follows_cd
+check "delete refuses writing over the conversation records" delete_record_overwrite_refused
+check "delete lets a delete after cd into a named entry and a copy out of the records through" delete_cd_named_and_copy_out_pass
+check "docs name the cd and record overwrite refusals" docs_name_cd_and_record_overwrite_refusals
 check "delete lets other places of the agents' folders through" delete_other_agent_places_pass
 check "docs name the conversation record places" docs_name_conversation_record_places
 check "delete refuses password stores, login items, and the privacy record" delete_password_stores_and_login_items_refused
