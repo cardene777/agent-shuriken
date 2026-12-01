@@ -422,9 +422,13 @@ def segments(text, depth=0):
                 nested.extend(segments(fed, depth + 1) or [])
         if i and before[i] in ("|", "|&") and command_of(seg)[0] == "xargs":
             # xargs adds the words it reads to its command, so `echo ~ | xargs rm -rf` runs `rm -rf ~`.
+            runs = run_commands("xargs", command_of(seg)[1])
+            if command_of(out[i - 1])[0] == "find" and any(
+                    command_of(run)[0] in ("rm", "trash", "unlink", "rmdir") for run in runs):
+                nested.append(out[i - 1] + ["-delete"])
             fed = printed_text(out[i - 1]).split()
             if fed:
-                nested.extend(run + fed for run in run_commands("xargs", command_of(seg)[1]))
+                nested.extend(run + fed for run in runs)
     if depth < 3:
         for inner in substitution_texts(strip_heredocs(text)):
             nested.extend(segments(inner, depth + 1) or [])
@@ -2268,6 +2272,9 @@ CREDENTIAL_PLACES = (".ssh", ".aws", ".config/gcloud", ".azure", ".gnupg", ".doc
 # move, since a record cannot be made again; a cleanup that picks old files runs outside the agent's
 # tools and never reaches this hook.
 RECORD_PLACES = (".codex/sessions", ".codex/archived_sessions", ".claude/projects")
+# Delete calls whose path words are checked when an interpreter receives code on the command line.
+CODE_DELETE_CALLS = ("shutil.rmtree", "os.remove", "os.unlink", "os.rmdir", "os.removedirs", "unlink", "rmtree",
+                     "rmSync", "rmdirSync", "unlinkSync", "FileUtils.rm", "FileUtils.rm_rf", "File.delete")
 # Folders of the system, refused for any delete or move of a place inside them, except the temporary
 # folders below.
 SYSTEM_FOLDERS = ("/etc", "/usr", "/bin", "/sbin", "/var", "/System", "/Library", "/opt", "/root", "/boot",
@@ -2513,6 +2520,21 @@ def delete_checks(seg, cwd, text):
     seg = shell_words(seg)
     cmd, args = command_of(seg)
     recursive = cmd == "rm" and ("--recursive" in args or re.search(r"[rR]", short_flags(args) or ""))
+    code_option = "-c" if cmd in ("python", "python3") else "-e" if cmd in ("perl", "ruby", "node") else None
+    if code_option:
+        for i, arg in enumerate(args[:-1]):
+            if arg != code_option:
+                continue
+            code = args[i + 1]
+            if not any(re.search(rf"(?<!\w){re.escape(call)}\s*\(", code) for call in CODE_DELETE_CALLS):
+                continue
+            for word in strings_in_code(code):
+                path = expand(word)
+                place = record_place(absolute(path, cwd)) if path is not None else None
+                if place:
+                    raise Refusal("conversation records", f"the code would delete the conversation records of "
+                                  f"Claude Code or Codex in `{place}`. A deleted record cannot be made again." +
+                                  run_it_yourself(text))
     for target in delete_targets(cmd, args):
         if protected(target, cwd):
             raise Refusal("protected path", f"`{target}` is in your protected-paths list." + run_it_yourself(text))
