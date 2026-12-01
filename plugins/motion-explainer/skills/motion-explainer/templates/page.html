@@ -52,7 +52,8 @@ html canvas.sakuga-fx { width: 100%; height: 100%; }
 .me-player:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; border-radius: 4px; }
 .me-player > .mx { width: 100%; box-shadow: 0 1px 2px rgba(20, 18, 15, .06), 0 18px 40px -26px rgba(20, 18, 15, .4); }
 .me-under { display: flex; align-items: center; gap: 14px; }
-.me-btn { flex: none; min-width: 96px; padding: 9px 18px; border: 0; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 800; cursor: pointer; }
+.me-btn { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 8px; border: 0; border-radius: 10px; background: var(--ink); color: var(--bg); cursor: pointer; }
+.me-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .me-bar { position: relative; flex: 1 1 auto; min-width: 48px; height: 20px; cursor: pointer; touch-action: none; }
 .me-track { position: absolute; left: 0; right: 0; top: 7px; height: 6px; border-radius: 999px; background: var(--line); }
 .me-fill { position: relative; width: 0; height: 100%; border-radius: inherit; background: var(--accent); }
@@ -135,7 +136,7 @@ html canvas.sakuga-fx { width: 100%; height: 100%; }
   <section id="me-player" class="me-player" aria-label="{{ui_player}}" tabindex="0">
     <div class="mx" data-paused></div>
     <div class="me-under">
-      <button type="button" id="me-play" class="me-btn" aria-pressed="false">{{ui_play}}</button>
+      <button type="button" id="me-play" class="me-btn" aria-label="{{ui_play}}" title="{{ui_play}}" aria-pressed="false"><svg class="ui" viewBox="0 0 34 34" aria-hidden="true" focusable="false"><path d="M11 6 L28 17 L11 28 Z" fill="currentColor"/></svg></button>
       <div id="me-bar" class="me-bar" role="slider" aria-label="{{ui_bar}}" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div class="me-track"><div class="me-fill"><span class="me-knob"></span></div></div></div>
       <p id="me-time" class="me-time">0:00 / 0:00</p>
       <button type="button" id="me-speed" class="me-speed" aria-label="{{ui_speed}}" aria-haspopup="menu" aria-expanded="false">1×</button>

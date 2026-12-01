@@ -731,7 +731,7 @@ out.button = !!button;
 if (button) { button.click(); await wait(400); out.resumed = MX.playing() && MX.now() > t1; }
 await wait(MX.END + 2000);
 out.ended = !MX.playing() && MX.now() === MX.END;
-out.replay = button ? button.textContent.trim() : null;
+out.replay = button ? button.getAttribute('aria-label') : null;
 JS
   probe_js "$WORK/probe.html" player 1000 || return 1
   judge player '
@@ -759,10 +759,9 @@ s["scenes"][1] = {"chapter": "Two", "cast": ["a"], "objects": ["deal"], "beats":
 ' || return 1
   build "$OUT_THEME" "$WORK/click-pause/script.json" "$WORK/click-pause/page.html" || return 1
   js click-pause <<'JS'
-const deal = video.querySelector('.obj[data-object="deal"]');
-const tick = deal && deal.querySelector('sakuga-checkbox');
-const tabs = video.querySelector('.ttl sakuga-tabs');
 const read = async () => {
+  const tick = video.querySelector('.obj[data-object="deal"] sakuga-checkbox');
+  const tabs = video.querySelector('.ttl sakuga-tabs');
   const s = { ticked: tick ? tick.checked : null, tab: tabs ? tabs.selected : null,
     playing: MX.playing(), pressed: document.getElementById('me-play').getAttribute('aria-pressed'),
     paused: video.hasAttribute('data-paused'), before: MX.now() };
@@ -812,10 +811,51 @@ const cv = doc.querySelector('#me-player .mx .cv');
 const ibox = e => { const c = cv.getBoundingClientRect(), r = e.getBoundingClientRect(), k = c.width / 896;
   return [(r.left - c.left) / k, (r.top - c.top) / k, r.width / k, r.height / k]; };
 const shown = e => !e.hasAttribute('data-off');
-out.scene = { actors: [...doc.querySelectorAll('.actor[data-actor]')].filter(shown).map(e => [e.dataset.actor, ibox(e)]),
-  objects: [...doc.querySelectorAll('.obj[data-object]')].filter(shown).map(e => [e.dataset.object, ibox(e)]) };
+out.scene = { actors: [...cv.querySelectorAll('.actor[data-actor]')].filter(shown).map(e => [e.dataset.actor, ibox(e)]),
+  objects: [...cv.querySelectorAll('.obj[data-object]')].filter(shown).map(e => [e.dataset.object, ibox(e)]) };
 JS
-  probe_js "$WORK/hidden-frame.html" hidden-frame 1000 || return 1
+  python3 - "$SKILL_DIR/scripts" "$WORK/hidden-frame.html" "$WORK/hidden-frame.js" "$WORK/hidden-frame.json" <<'PY' 2> "$WORK/hidden-frame.err" || { why="$(head -1 "$WORK/hidden-frame.err")"; [ -n "$why" ] || why="no browser: the browser check failed without a reason"; return 1; }
+import json, os, shutil, sys, tempfile, time
+sys.path.insert(0, sys.argv[1])
+import browser, record
+
+page, steps, out_path = sys.argv[2:]
+profile = tempfile.mkdtemp(prefix="motion-explainer-hidden-frame.")
+b = None
+try:
+    exe = browser.find()
+    if not exe:
+        raise RuntimeError("no Chromium-based browser found")
+    b = record.Browser(exe, profile)
+    target = next((t for t in b.send("Target.getTargets", session=False)["targetInfos"] if t["type"] == "page"), None)
+    target_id = target["targetId"] if target else b.send("Target.createTarget", {"url": "about:blank"}, session=False)["targetId"]
+    b.session = b.send("Target.attachToTarget", {"targetId": target_id, "flatten": True}, session=False)["sessionId"]
+    b.send("Emulation.setDeviceMetricsOverride", {"width": 1000, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+    b.send("Page.navigate", {"url": "file://" + os.path.abspath(page)})
+    deadline = time.monotonic() + 60
+    while not b.evaluate("document.readyState === 'complete'"):
+        if time.monotonic() > deadline:
+            raise RuntimeError("the outer page did not finish loading")
+        time.sleep(0.05)
+    body = open(steps).read()
+    expression = """(async () => {
+const out = {};
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+try {
+%s
+} catch (e) { out.thrown = String(e && e.stack || e); }
+out.errors = document.getElementById('guide').contentWindow.__errors || [];
+return out;
+})()""" % body
+    json.dump(b.evaluate(expression, await_promise=True), open(out_path, "w"))
+except (RuntimeError, OSError) as e:
+    print("no browser: %s" % e, file=sys.stderr)
+    sys.exit(1)
+finally:
+    if b:
+        b.close()
+    shutil.rmtree(profile, ignore_errors=True)
+PY
   judge hidden-frame '
 h = got["hidden"]
 if h["now"] != 0 or h["playing"] or h["pressed"] != "false":
