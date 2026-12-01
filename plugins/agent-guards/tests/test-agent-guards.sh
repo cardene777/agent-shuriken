@@ -1715,8 +1715,9 @@ docs_name_temp_folder_refusal() {
   for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
     grep -qF -- 'rm -rf /tmp/*' "$PLUGIN/$f" || { why="$f does not name rm -rf /tmp/*"; return 1; }
   done
-  entries="$(awk '/^## \[Unreleased\]/{in_unreleased=1; next} in_unreleased && /^## \[/{exit} in_unreleased {print}' "$PLUGIN/CHANGELOG.md")"
-  printf '%s\n' "$entries" | grep -qF -- 'temporary folder' || { why="CHANGELOG.md Unreleased does not name the temporary folder refusal"; return 1; }
+  # Every section is read, so the release that moves the entries out of Unreleased keeps this check passing.
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  printf '%s\n' "$entries" | grep -qF -- 'temporary folder' || { why="no section of the changelog names the temporary folder refusal"; return 1; }
 }
 
 delete_other_agent_places_pass() {
@@ -1732,8 +1733,9 @@ docs_name_conversation_record_places() {
       grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
     done
   done
-  entries="$(awk '/^## \[Unreleased\]/{in_unreleased=1; next} in_unreleased && /^## \[/{exit} in_unreleased {print}' "$PLUGIN/CHANGELOG.md")"
-  case "$entries" in *'.codex/sessions'*) ;; *) why="CHANGELOG.md Unreleased does not name .codex/sessions"; return 1 ;; esac
+  # Every section is read, so the release that moves the entries out of Unreleased keeps this check passing.
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  case "$entries" in *'.codex/sessions'*) ;; *) why="no section of the changelog names .codex/sessions"; return 1 ;; esac
 }
 
 # The places added to the built-in list, refused with no protected-paths file in the throwaway HOME.
