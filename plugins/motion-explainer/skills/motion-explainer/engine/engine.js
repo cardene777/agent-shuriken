@@ -531,11 +531,141 @@ const FX = window.SakugaFX;
 let k = 1;
 if (FX && TH.fx) Object.assign(FX.P, TH.fx);
 function target(t) { return R[t] || (OBJ[t] && OBJ[t].body); }
+const wordBoxes = new Map();
+function wordShape(name, size, rot) {
+  let b = wordBoxes.get(name);
+  if (!b) {
+    const c = FX.paint(name);
+    if (!c) return null;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 12) {
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1);
+    }
+    if (x1 < x0) return null;
+    b = { x0: x0 - c.width / 2, y0: y0 - c.height / 2, x1: x1 - c.width / 2, y1: y1 - c.height / 2 };
+    wordBoxes.set(name, b);
+  }
+  const s = size / FX.words[name][0], co = Math.cos(rot), si = Math.sin(rot);
+  const turn = (x, y) => [x * co - y * si, x * si + y * co];
+  const corners = (pad) => [turn(b.x0 * s - pad, b.y0 * s - pad), turn(b.x1 * s + pad, b.y0 * s - pad), turn(b.x1 * s + pad, b.y1 * s + pad), turn(b.x0 * s - pad, b.y1 * s + pad)];
+  const bare = corners(0), xs = bare.map(p => p[0]);
+  return { corners: corners(4), width: Math.max(...xs) - Math.min(...xs) };
+}
+function wordAt(shape, x, y) { return shape.corners.map(p => [p[0] + x, p[1] + y]); }
+function project(poly, axis) { const a = poly.map(p => p[0] * axis[0] + p[1] * axis[1]); return [Math.min(...a), Math.max(...a)]; }
+function polygonsMeet(a, b) {
+  const axes = [[1, 0], [0, 1]];
+  for (let i = 0; i < a.length; i++) { const p = a[i], q = a[(i + 1) % a.length]; axes.push([p[1] - q[1], q[0] - p[0]]); }
+  return axes.every(axis => { const x = project(a, axis), y = project(b, axis); return x[1] >= y[0] && y[1] >= x[0]; });
+}
+function meetsRect(poly, r) { return polygonsMeet(poly, [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]]); }
+function pointSegmentDistance(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = dx * dx + dy * dy;
+  const t = d ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / d)) : 0;
+  return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
+}
+function nearPolygon(p, poly, radius) {
+  let sign = 0, inside = true;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], cross = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    if (cross) { const s = Math.sign(cross); if (sign && s !== sign) inside = false; sign ||= s; }
+  }
+  return inside || poly.some((a, i) => pointSegmentDistance(p, a, poly[(i + 1) % poly.length]) <= radius);
+}
+// Read the settled frame so a pop-in cannot hide the picture, text, or line the word must avoid.
+function atAnimationEnd(read) {
+  const moved = [];
+  for (const a of document.getAnimations()) {
+    const timing = a.effect && a.effect.getComputedTiming(), end = timing && timing.endTime;
+    if (a.playState !== 'running' || !Number.isFinite(end)) continue;
+    try { const now = a.currentTime; a.currentTime = end; moved.push([a, now]); } catch (_) {}
+  }
+  try { return read(); }
+  finally { for (const [a, now] of moved) try { a.currentTime = now; } catch (_) {} }
+}
+function effectObstacles() {
+  return atAnimationEnd(() => {
+    const pageRect = r => ({ left: r.left + scrollX, top: r.top + scrollY, right: r.right + scrollX, bottom: r.bottom + scrollY });
+    const visible = e => {
+      if (!e || !e.isConnected || e.closest('.flies, [data-off]')) return false;
+      for (let n = e; n && n !== cv.parentElement; n = n.parentElement) {
+        const s = getComputedStyle(n);
+        if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) return false;
+      }
+      const r = e.getBoundingClientRect(); return r.width > 0 || r.height > 0;
+    };
+    // Empty pictures, slots, and status marks are drawn by CSS, but are still things the word must avoid.
+    const boxes = [...cv.querySelectorAll('.objs img, .actor img, .bubble, .npic, .slot, .tok, .mark, .stamp, .emote')]
+      .filter(e => !e.matches('.npic img'));
+    const rects = boxes.filter(visible).map(e => pageRect(e.getBoundingClientRect()));
+    const walker = document.createTreeWalker(cv, NodeFilter.SHOW_TEXT);
+    for (let n; n = walker.nextNode();) {
+      if (!n.nodeValue.trim() || !visible(n.parentElement)) continue;
+      const range = new Range(); range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width && r.height) rects.push(pageRect(r));
+    }
+    const lines = [];
+    for (const path of cv.querySelectorAll('.edges path.line, .links path.line')) {
+      if (!visible(path)) continue;
+      try {
+        const matrix = path.getScreenCTM(), length = path.getTotalLength();
+        if (!matrix || !length) continue;
+        const scale = Math.max(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d));
+        const count = Math.max(1, Math.ceil(length * scale / 2));
+        const radius = parseFloat(getComputedStyle(path).strokeWidth) * scale / 2;
+        for (let i = 0; i <= count; i++) { const p = path.getPointAtLength(length * i / count).matrixTransform(matrix); lines.push({ p: [p.x + scrollX, p.y + scrollY], radius }); }
+      } catch (_) {}
+    }
+    return { stage: pageRect(cv.getBoundingClientRect()), rects, lines };
+  });
+}
+function freeWordSpot(name, x, y, size, rot) {
+  const shape = wordShape(name, size, rot);
+  if (!shape) return [x, y];
+  const obstacles = effectObstacles();
+  const bounds = poly => ({ left: Math.min(...poly.map(p => p[0])), top: Math.min(...poly.map(p => p[1])), right: Math.max(...poly.map(p => p[0])), bottom: Math.max(...poly.map(p => p[1])) });
+  const first = wordAt(shape, x, y), limit = shape.width * 2, reach = bounds(first);
+  reach.left -= limit; reach.top -= limit; reach.right += limit; reach.bottom += limit;
+  // Only things that a nearby candidate could touch take part in the ring search.
+  const rects = obstacles.rects.filter(r => r.right >= reach.left && r.left <= reach.right && r.bottom >= reach.top && r.top <= reach.bottom);
+  const lines = obstacles.lines.filter(l => l.p[0] + l.radius >= reach.left && l.p[0] - l.radius <= reach.right && l.p[1] + l.radius >= reach.top && l.p[1] - l.radius <= reach.bottom);
+  const blocked = poly => rects.some(r => meetsRect(poly, r)) || lines.some(l => nearPolygon(l.p, poly, l.radius));
+  // A clear first spot stays exact; only a covered word searches inside the stage.
+  if (!blocked(first)) return [x, y];
+  const inside = poly => poly.every(p => p[0] >= obstacles.stage.left && p[0] <= obstacles.stage.right && p[1] >= obstacles.stage.top && p[1] <= obstacles.stage.bottom);
+  const onRing = (radius, arc) => {
+    const count = Math.max(8, Math.ceil(Math.PI * 2 * radius / arc));
+    for (let i = 0; i < count; i++) {
+      const angle = Math.PI * 2 * i / count, q = [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius], poly = wordAt(shape, q[0], q[1]);
+      if (inside(poly) && !blocked(poly)) return q;
+    }
+    return null;
+  };
+  let coarse = null, coarseRadius = 0;
+  for (let ring = 1; ring <= Math.ceil(limit / 4); ring++) {
+    const radius = Math.min(ring * 4, limit), q = onRing(radius, 4);
+    if (q) { coarse = q; coarseRadius = radius; break; }
+  }
+  if (coarse) {
+    // Recheck the first clear band one pixel at a time so the coarse search does not move the word too far.
+    for (let radius = Math.max(1, coarseRadius - 4); radius <= coarseRadius; radius++) {
+      const q = onRing(radius, 2);
+      if (q) return q;
+    }
+    return coarse;
+  }
+  return [x, y];
+}
 function effect(spec, at, point) {
   if (REDUCE || !FX || !spec || !at) return;
   const o = typeof spec === 'string' ? { word: spec } : spec;
   const p = point ? FX.at(at, point[0], point[1]) : FX.at(at, .5, .5);
-  if (o.word) FX.sfx(o.word, p.x + (o.dx ?? 0) * k, p.y + (o.dy ?? -46) * k, { size: (o.size || 88) * k, rot: o.rot ?? -0.12 });
+  if (o.word) {
+    const size = (o.size || 88) * k, rot = o.rot ?? -0.12;
+    const q = freeWordSpot(o.word, p.x + (o.dx ?? 0) * k, p.y + (o.dy ?? -46) * k, size, rot);
+    FX.sfx(o.word, q[0], q[1], { size, rot });
+  }
   if (o.burst) { FX.burst(p.x, p.y, { r: (o.burst === true ? 56 : o.burst) * k }); FX.shards(p.x, p.y, { n: 7, speed: 230 * k }); }
   if (o.kira) FX.kira(p.x + (o.kdx ?? 40) * k, p.y - 20 * k, { r: 11 * k });
   if (o.puff) { const q = point ? p : FX.at(at, .5, 1); FX.puff(q.x - q.w * .4, q.y, { n: 4, vx: -26, size: 13 * k }); FX.puff(q.x + q.w * .4, q.y, { n: 4, vx: 26, size: 13 * k }); }
