@@ -670,7 +670,16 @@ function effect(spec, at, point) {
   if (o.kira) FX.kira(p.x + (o.kdx ?? 40) * k, p.y - 20 * k, { r: 11 * k });
   if (o.puff) { const q = point ? p : FX.at(at, .5, 1); FX.puff(q.x - q.w * .4, q.y, { n: 4, vx: -26, size: 13 * k }); FX.puff(q.x + q.w * .4, q.y, { n: 4, vx: 26, size: 13 * k }); }
   if (o.slash) FX.slash(p.x, p.y, { len: 110 * k, ang: -0.6, thick: 12 * k });
-  if (o.ring) FX.ring(p.x, p.y, { rx: 70 * k, ry: 22 * k });
+  if (o.ring) {
+    const picture = at._pic || at.querySelector(':scope > .npic') || at;
+    const c = cv.getBoundingClientRect(), r = picture.getBoundingClientRect(), e = el('div', 'ring');
+    flyLayer.append(e);
+    e.style.cssText = `left:${(r.left - c.left) / k - 8}px;top:${(r.top - c.top) / k - 8}px;width:${r.width / k + 16}px;height:${r.height / k + 16}px;transform:scale(1);opacity:1;transition:none`;
+    // Draw it here because vendored FX.ring grows from 0.3 times its size and starts inside the thing.
+    void e.offsetWidth; e.style.transition = '';
+    e.style.transform = 'scale(1.3)'; e.style.opacity = 0;
+    later(600, () => e.remove());
+  }
 }
 function centerOf(e) { const c = cv.getBoundingClientRect(), r = e.getBoundingClientRect(); return [(r.left + r.width / 2 - c.left) / k, (r.top + r.height / 2 - c.top) / k]; }
 function fly(b) {
