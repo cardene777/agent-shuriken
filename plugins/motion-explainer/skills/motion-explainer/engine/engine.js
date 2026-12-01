@@ -555,7 +555,8 @@ function fly(b) {
   later(800, () => { e.style.opacity = 0; later(250, () => e.remove()); if (b.land) effect(b.land, target(b.to)); });
 }
 function stamp(b, f) {
-  const host = OBJ[b.target] ? OBJ[b.target].body : R[b.target];
+  const object = OBJ[b.target];
+  const host = object ? (object.body.classList.contains('card') ? object.wrap : object.body) : R[b.target];
   let s = host.querySelector(':scope > .stamp');
   if (!s) { s = el('div', 'stamp'); host.append(s); }
   s.textContent = b.text || ''; if (b.tone) s.dataset.tone = b.tone; else delete s.dataset.tone;
@@ -761,7 +762,7 @@ function scene(i, f) {
   // A mark over a head is a reaction to one moment, so it does not carry into the next scene.
   for (const id in ACT) emote(id, null);
   // So is a stamp: the verdict of one scene does not stay on the thing in the next.
-  for (const id in OBJ) OBJ[id].body.querySelectorAll('.stamp').forEach(e => e.remove());
+  for (const id in OBJ) OBJ[id].wrap.querySelectorAll('.stamp').forEach(e => e.remove());
   chapter(RUN[i], f);
   for (const l of Object.values(LK)) l.on = false;
   for (const l of s.links || []) LK[l.id].on = !l.hidden;
@@ -773,7 +774,7 @@ function reset() {
   for (const key in R) if (!ACT[key] && !OBJ[key]) restore(R[key]);
   for (const id in OBJ) if (OBJ[id].body._nodes) { rowsOf(OBJ[id].body); drawEdges(OBJ[id].body); }
   for (const id in OBJ) if (OBJ[id].body._shot) { const b = OBJ[id].body; swap(b, 'base'); focusOn(b, null); off(b._cursor, true); b._shot.querySelectorAll('.mark').forEach(m => { m.querySelector('.mtext').textContent = ''; m.classList.remove('click'); }); }
-  for (const id in OBJ) { const b = OBJ[id].body; b.classList.remove('shake'); b.querySelectorAll('.stamp').forEach(s => s.remove()); if (b.dataset.state) swap(b, 'base'); }
+  for (const id in OBJ) { const o = OBJ[id], b = o.body; b.classList.remove('shake'); o.wrap.querySelectorAll('.stamp').forEach(s => s.remove()); if (b.dataset.state) swap(b, 'base'); }
   for (const id in ACT) { face(id, ACT[id].ch.default); emote(id, null); act(id, null); }
   speaker = null; bl.textContent = ''; caption(null, '');
   comp = { cast: [], columns: [] };
