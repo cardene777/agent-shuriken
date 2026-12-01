@@ -30,6 +30,8 @@ Talk to the user in the language they write in; the script takes the language of
 | Draw a character for the script | Cast the characters of the theme; the script names a character and a face, not a drawing |
 | Put two changes into one scene | Split them, so the reader follows one change at a time |
 | Explain in a line what a figure should carry | Keep the line to one short sentence, and put the reasons, the numbers, and the cases into the figures |
+| Write the lines of code, a file, a configuration, or a command on screen | Show it as a picture with a short name that says what it does, such as a document with a check mark named `Subtraction rule`; the reader follows what it does, not its lines |
+| Use a term of the field without saying what it is | Write every line, label, and figure for a reader who does not know the field: keep an established term, and say what it means in everyday words where it first appears |
 | Place a thing by coordinates | Name the columns of each scene in `layout`; the engine sizes and places them so that nothing overlaps |
 | Name an effect in every beat | Name one only for the change the reader must not miss, with at most one sound-effect word |
 | Draw a picture that loads from outside, runs a script, or has an event handler | Draw with shapes and attributes only; the build refuses the rest and names the field |
@@ -122,6 +124,7 @@ Fix the script or the pictures, build again, and capture and play again until ev
 
 Read every line, label, chapter, question, answer, and cell of the script once more.
 A line is one short sentence about what the frame shows at that moment, and a label is the name of a thing the reader would use, the same name in every scene and figure.
+Look for a line of code or a file name on screen, and for a term of the field used before it is explained, and fix them as the table at the top says.
 When the agent has a skill that checks prose in the language of the script, such as `japanese-writing` or `english-writing`, check the words by its steps too.
 Fix the script, then build and capture again.
 
