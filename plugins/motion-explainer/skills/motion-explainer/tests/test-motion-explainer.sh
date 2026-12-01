@@ -26,7 +26,8 @@
 #      as motion-explainer 2.0.2, the fixed play button is released as motion-explainer 2.0.3, and the
 #      plain words rules are released as motion-explainer 2.0.4, the whole stamp is released as 2.0.5, and
 #      a fly can land at a point on its target picture in motion-explainer 2.1.0, and a flying picture keeps
-#      its center while its data URI decodes in motion-explainer 2.1.1.
+#      its center while its data URI decodes in motion-explainer 2.1.1, and tilt ends a flying picture turned
+#      in motion-explainer 2.2.0.
 #   6. references/ describes every field and beat action, SKILL.md walks the steps, keeps lines short,
 #      keeps code off the screen, writes for readers new to the field, and names no absolute path to
 #      another repository or a home folder in the plugin.
@@ -748,6 +749,77 @@ open(p, "w").write(page[:start] + json.dumps(script) + page[start + end:])
 PY
 }
 
+inject_fly_tilt() {
+  local page="$1" tilts="$2"
+  python3 - "$page" "$tilts" <<'PY'
+import json, sys
+p, tilts = sys.argv[1], json.loads(sys.argv[2])
+page = open(p).read(); mark = "window.MX_SCRIPT = "; start = page.index(mark) + len(mark)
+script, end = json.JSONDecoder().raw_decode(page[start:])
+for beat, tilt in zip(script["scenes"][0]["beats"], tilts): beat["tilt"] = tilt
+open(p, "w").write(page[:start] + json.dumps(script) + page[start + end:])
+PY
+}
+
+fly_tilt_page() {
+  local name="$1"
+  script_variant "$name" 's["objects"]["origin"] = {"type": "prop", "image": "tag", "width": 80}; s["objects"]["target-a"] = {"type": "prop", "image": "tag", "width": 80}; s["objects"]["target-b"] = {"type": "prop", "image": "tag", "width": 80}; s["scenes"] = [{"chapter": "Fly", "cast": [], "objects": ["origin", "target-a", "target-b"], "layout": [["origin", "target-a", "target-b"]], "beats": [{"do": "fly", "image": "tag", "from": "origin", "to": "target-a"}, {"do": "fly", "image": "tag", "from": "origin", "to": "target-b", "wait": 0}]}]; s["figures"] = []' || return 1
+  build "$OUT_THEME" "$WORK/$name/script.json" "$WORK/$name/page.html"
+}
+
+fly_with_tilt_0_lands_upright() {
+  fly_tilt_page fly-tilt-zero || return 1
+  inject_fly_tilt "$WORK/fly-tilt-zero/page.html" '[0]' || return 1
+  js fly-tilt-zero <<'JS'
+const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return fly; await wait(10); } throw new Error('timed out waiting for a fly'); };
+MX.seek(0, true); const fly = await waitForFly(); await wait(775); // browser.py dump uses virtual time, so read fly()'s inline end transform instead of the transition's computed style.
+out.transform = fly.style.transform;
+JS
+  probe_js "$WORK/fly-tilt-zero/page.html" fly-tilt-zero 1000 || return 1
+  judge fly-tilt-zero '
+import re
+match = re.search(r"rotate\((-?[0-9.]+)deg\)", got["transform"])
+angle = float(match.group(1)) if match else 0
+if abs(angle) > 0.01: print("the fly with tilt 0 ends as %r, not upright" % got["transform"]); sys.exit(1)
+'
+}
+
+fly_ends_turned_by_the_degrees_tilt_names() {
+  fly_tilt_page fly-tilt-degrees || return 1
+  inject_fly_tilt "$WORK/fly-tilt-degrees/page.html" '[-20, 12.5]' || return 1
+  js fly-tilt-degrees <<'JS'
+const waitForFlies = async count => { const flies = new Map(), deadline = performance.now() + 6000; while (performance.now() < deadline) { for (const fly of video.querySelectorAll('.fly')) if (!flies.has(fly)) flies.set(fly, performance.now()); if (flies.size >= count) return [...flies.keys()]; await wait(10); } throw new Error(`timed out waiting for ${count} flies`); };
+MX.seek(0, true); const flies = await waitForFlies(2); await wait(775); // browser.py dump uses virtual time, so read fly()'s inline end transform instead of the transition's computed style.
+out.transforms = flies.map(fly => fly.style.transform);
+JS
+  probe_js "$WORK/fly-tilt-degrees/page.html" fly-tilt-degrees 1000 || return 1
+  judge fly-tilt-degrees '
+import re
+wanted = [-20, 12.5]
+actual = []
+for transform in got["transforms"]:
+    match = re.search(r"rotate\((-?[0-9.]+)deg\)", transform)
+    actual.append(float(match.group(1)) if match else 0)
+if any(abs(angle - expected) > 0.01 for angle, expected in zip(actual, wanted)): print("the flies end turned %s, not %s" % (actual, wanted)); sys.exit(1)
+'
+}
+
+fly_without_tilt_ends_turned_8_degrees() {
+  fly_tilt_page fly-no-tilt || return 1
+  js fly-no-tilt <<'JS'
+const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return fly; await wait(10); } throw new Error('timed out waiting for a fly'); };
+MX.seek(0, true); const fly = await waitForFly(); await wait(775); // browser.py dump uses virtual time, so read fly()'s inline end transform instead of the transition's computed style.
+out.transform = fly.style.transform;
+JS
+  probe_js "$WORK/fly-no-tilt/page.html" fly-no-tilt 1000 || return 1
+  judge fly-no-tilt '
+import re
+match = re.search(r"rotate\((-?[0-9.]+)deg\)", got["transform"])
+angle = float(match.group(1)) if match else 0
+if abs(angle - 8) > 0.01: print("the fly without tilt ends as %r, not rotate(8deg)" % got["transform"]); sys.exit(1)
+'
+}
+
 fly_lands_at_the_point_at_names_inside_the_target_picture() {
   fly_at_page || return 1
   inject_fly_at "$WORK/fly-at/page.html" '[[0.5, 0.85], [0.15, 0.2]]' || return 1
@@ -887,8 +959,23 @@ build_refuses_an_at_that_is_not_two_numbers_from_0_to_1() {
   done
 }
 
+build_refuses_a_tilt_that_is_not_a_number_from_minus_45_to_45() {
+  local value literal name
+  for value in -45.5 46 '"8"' true '[0]'; do
+    literal="$value"; [ "$value" = true ] && literal=True
+    name="fly-tilt-bad-${value//[^a-zA-Z0-9]/-}"; script_variant "$name" "s[\"scenes\"][4][\"beats\"].append({\"do\": \"fly\", \"image\": \"tag\", \"from\": \"box\", \"to\": \"pic\", \"tilt\": $literal})" || return 1; build_refuses "$name" "scenes[4].beats[2].tilt" || return 1
+  done
+  for value in -45 0 12.5 45; do
+    name="fly-tilt-good-${value//[^a-zA-Z0-9]/-}"; script_variant "$name" "s[\"scenes\"][4][\"beats\"].append({\"do\": \"fly\", \"image\": \"tag\", \"from\": \"box\", \"to\": \"pic\", \"tilt\": $value})" || return 1; build "$OUT_THEME" "$WORK/$name/script.json" "$WORK/$name/page.html" || { why="build refuses tilt $value: $why"; return 1; }
+  done
+}
+
 script_reference_describes_at_of_fly() {
   grep -qE '^\| `fly` \|.*`at`' "$SKILL_DIR/references/script.md" || { why="the fly row of references/script.md does not name at"; return 1; }
+}
+
+script_reference_describes_tilt_of_fly() {
+  grep -qE '^\| `fly` \|.*`tilt`' "$SKILL_DIR/references/script.md" || { why="the fly row of references/script.md does not name tilt"; return 1; }
 }
 
 the_video_plays_pauses_and_replays() {
@@ -1726,8 +1813,23 @@ PY
   why=""
 }
 
-# The 2.1.1 release names a flying picture and is the version shown by both manifests and marketplace rows.
+# The 2.1.1 release names a flying picture.
 motion_explainer_is_released_as_2_1_1_with_the_fly_height() {
+  need "$PLUGIN/CHANGELOG.md" || return 1
+  why="$(python3 - "$PLUGIN" <<'PY'
+import os, re, sys
+plugin = sys.argv[1]
+changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
+section = re.search(r"^## \[2\.1\.1\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\bflying picture\b", section.group(1), re.I):
+    print("CHANGELOG.md has no 2.1.1 release that names a flying picture"); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+# The 2.2.0 release names tilt and is the version shown by both manifests and marketplace rows.
+motion_explainer_is_released_as_2_2_0_with_the_tilt() {
   need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
     "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
   why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
@@ -1735,12 +1837,12 @@ import json, os, re, sys
 plugin = sys.argv[1]
 changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
 releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
-section = re.search(r"^## \[2\.1\.1\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bflying picture\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.1.1 release that names a flying picture"); sys.exit(1)
+section = re.search(r"^## \[2\.2\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\btilt\b", section.group(1), re.I):
+    print("CHANGELOG.md has no 2.2.0 release that names tilt"); sys.exit(1)
 newest = releases[0] if releases else ""
-if newest != "2.1.1":
-    print("the newest motion-explainer release is %s, want 2.1.1" % (newest or "missing")); sys.exit(1)
+if newest != "2.2.0":
+    print("the newest motion-explainer release is %s, want 2.2.0" % (newest or "missing")); sys.exit(1)
 for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
     version = json.load(open(os.path.join(plugin, manifest))).get("version")
     if version != newest:
@@ -3560,12 +3662,17 @@ check "a beat fires its effect, and a jump fires none" a_beat_fires_its_effect_a
 check "fly lands at the point at names inside the target picture" fly_lands_at_the_point_at_names_inside_the_target_picture
 check "fly fires its land effect at the point at names" fly_fires_its_land_effect_at_the_point_at_names
 check "fly at measures on the picture of a prop, a node, and a card part" fly_at_measures_on_the_picture_of_a_prop_a_node_and_a_card_part
+check "fly with tilt 0 lands upright" fly_with_tilt_0_lands_upright
+check "fly ends turned by the degrees tilt names" fly_ends_turned_by_the_degrees_tilt_names
+check "fly without tilt ends turned 8 degrees" fly_without_tilt_ends_turned_8_degrees
 check "fly of a picture shown for the first time lands at its at point" fly_of_a_picture_shown_for_the_first_time_lands_at_its_at_point
 check "fly of a picture shown for the first time lands at the center of the target" fly_of_a_picture_shown_for_the_first_time_lands_at_the_center_of_the_target
 check "fly of a picture shown for the first time starts from the center of from" fly_of_a_picture_shown_for_the_first_time_starts_from_the_center_of_from
 check "fly of a text slip lands at the center of the target" fly_of_a_text_slip_lands_at_the_center_of_the_target
 check "build refuses an at that is not two numbers from 0 to 1" build_refuses_an_at_that_is_not_two_numbers_from_0_to_1
 check "script reference describes at of fly" script_reference_describes_at_of_fly
+check "build refuses a tilt that is not a number from -45 to 45" build_refuses_a_tilt_that_is_not_a_number_from_minus_45_to_45
+check "script reference describes tilt of fly" script_reference_describes_tilt_of_fly
 check "a click the page makes leaves the video playing" a_click_the_page_makes_leaves_the_video_playing
 check "a video in a hidden frame waits at its start until the frame shows" a_video_in_a_hidden_frame_waits_at_its_start_until_the_frame_shows
 check "the play button shows the play state as an icon" the_play_button_shows_the_play_state_as_an_icon
@@ -3648,6 +3755,7 @@ check "motion-explainer is released as 2.0.4 with the plain words rules" motion_
 check "motion-explainer is released as 2.0.5 with the whole stamp" motion_explainer_is_released_as_2_0_5_with_the_whole_stamp
 check "motion-explainer is released as 2.1.0 with the landing point" motion_explainer_is_released_as_2_1_0_with_the_landing_point
 check "motion-explainer is released as 2.1.1 with the fly height" motion_explainer_is_released_as_2_1_1_with_the_fly_height
+check "motion-explainer is released as 2.2.0 with the tilt" motion_explainer_is_released_as_2_2_0_with_the_tilt
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show
