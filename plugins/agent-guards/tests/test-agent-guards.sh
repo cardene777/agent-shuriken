@@ -1710,6 +1710,29 @@ delete_temp_entries_pass() {
   passes_each delete 'rm -rf /tmp/build-123' 'rm -f /tmp/a.txt' 'rm -rf "$TMPDIR/tmp.abc"' 'find /tmp/build-123 -delete'
 }
 
+delete_find_xargs_refused() {
+  local r
+  refuses_each delete 'find /private/tmp -type f | xargs rm -f' 'find /tmp -mindepth 1 -print0 | xargs -0 rm -rf' \
+    'find ~/.codex/sessions -name '\''*.jsonl'\'' | xargs rm' || return 1
+  r="$(reason delete "$(event_bash 'find ~/.codex/sessions -name '\''*.jsonl'\'' | xargs rm')")"
+  case "$r" in *'conversation records'*) ;; *) why="the refusal does not call them conversation records"; return 1 ;; esac
+  case "$r" in *'If you mean it, run it yourself in this conversation:'*) ;; *) why="the refusal does not tell the person to run it themselves"; return 1 ;; esac
+}
+
+delete_interpreter_records_refused() {
+  local r
+  refuses_each delete "python3 -c \"import shutil; shutil.rmtree('$HOME/.codex/sessions/2026')\"" \
+    "node -e \"require('fs').rmSync('$HOME/.claude/projects', {recursive: true})\"" || return 1
+  r="$(reason delete "$(event_bash "python3 -c \"import shutil; shutil.rmtree('$HOME/.codex/sessions/2026')\"")")"
+  case "$r" in *'conversation records'*) ;; *) why="the refusal does not call them conversation records"; return 1 ;; esac
+  case "$r" in *'If you mean it, run it yourself in this conversation:'*) ;; *) why="the refusal does not tell the person to run it themselves"; return 1 ;; esac
+}
+
+delete_named_find_and_reading_code_pass() {
+  passes_each delete 'find /tmp/build-123 -type f | xargs rm -f' \
+    "python3 -c \"import os; print(os.listdir('$HOME/.codex/sessions'))\""
+}
+
 docs_name_temp_folder_refusal() {
   local f entries
   for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
@@ -1718,6 +1741,19 @@ docs_name_temp_folder_refusal() {
   # Every section is read, so the release that moves the entries out of Unreleased keeps this check passing.
   entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
   printf '%s\n' "$entries" | grep -qF -- 'temporary folder' || { why="no section of the changelog names the temporary folder refusal"; return 1; }
+}
+
+docs_name_xargs_and_interpreter_refusals() {
+  local f entries w
+  local -a names=('xargs rm' 'shutil.rmtree')
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in "${names[@]}"; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+  # Every section is read, so the release that moves the entries out of Unreleased keeps this check passing.
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  case "$entries" in *'xargs rm'*) ;; *) why="no section of the changelog names xargs rm"; return 1 ;; esac
 }
 
 delete_other_agent_places_pass() {
@@ -1938,6 +1974,10 @@ check "delete refuses the conversation records of Claude Code and Codex" delete_
 check "delete refuses clearing a whole temporary folder" delete_temp_folder_cleared_refused
 check "delete lets named entries of a temporary folder through" delete_temp_entries_pass
 check "docs name the temporary folder refusal" docs_name_temp_folder_refusal
+check "delete refuses find piped to xargs rm at a refused place" delete_find_xargs_refused
+check "delete refuses interpreter code that deletes the conversation records" delete_interpreter_records_refused
+check "delete lets find of a named entry and reading code through" delete_named_find_and_reading_code_pass
+check "docs name the xargs and interpreter refusals" docs_name_xargs_and_interpreter_refusals
 check "delete lets other places of the agents' folders through" delete_other_agent_places_pass
 check "docs name the conversation record places" docs_name_conversation_record_places
 check "delete refuses password stores, login items, and the privacy record" delete_password_stores_and_login_items_refused
