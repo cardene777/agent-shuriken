@@ -5,7 +5,7 @@ Hooks that tell your agent, in Claude Code and Codex, about mistakes that fail w
 English · [日本語](README.ja.md)
 
 An agent that writes shell scripts and runs commands for you makes mistakes that no command reports.
-`find . | grep -q x` under `set -o pipefail` fails even when the text is there, `nohup make &` finishes without the agent hearing of it, and `git switch feature` can leave the repository on `main` while the agent goes on as if it switched.
+`find . | grep -q x` under `set -o pipefail` fails even when the text is there, `nohup make &` finishes without the agent hearing of it, `git switch feature` can leave the repository on `main` while the agent goes on as if it switched, and a commit can leave out changes behind a tracked symbolic link.
 This plugin adds hooks that run after the agent's shell commands and edits and add a short notice that the agent reads before its next step.
 The hooks never stop, change, or approve a call; your agent's own permission rules stay as before.
 Hooks that stop risky commands are in the separate [agent-guards](../agent-guards) plugin.
@@ -32,6 +32,7 @@ After an update changes a hook, Codex marks it as modified and stops running it 
 | nohup | A shell command | That `nohup` with `&` or `disown` detaches the command, so no completion notice comes, and to use the agent's own background run | `AGENT_NOTICES_NOHUP=off` |
 | grep-binary | The Grep tool of Claude Code | That the search found nothing while a binary file under the searched path holds the pattern, with the file, and to search it with `grep -a` or `rg -a` | `AGENT_NOTICES_GREP_BINARY=off` |
 | branch | A shell command | That `git switch` or `git checkout` left the repository on another branch, or that `git commit` ran on a branch other than the one the session last switched to | `AGENT_NOTICES_BRANCH=off` |
+| symlink | A shell command | That `git commit` left out uncommitted changes in a place a tracked symbolic link in the same repository points to | `AGENT_NOTICES_SYMLINK=off` |
 | env-example | An edit of JavaScript, TypeScript, Python, Go, Ruby, or Rust | That the edit added a read of an environment variable that the repository's `.env.example` does not list | `AGENT_NOTICES_ENV_EXAMPLE=off` |
 | tmp-space | A shell command | That the temporary directory has less free space than `AGENT_NOTICES_TMP_MIN_GB` gigabytes, 5 by default | `AGENT_NOTICES_TMP_SPACE=off` |
 | security | An edit | The reminder of each pattern of Anthropic's `security-guidance` plugin that the new code matches, such as `os.system(`, `innerHTML =`, `pickle.load`, or a GitHub Actions workflow | `AGENT_NOTICES_SECURITY=off` |
@@ -82,12 +83,12 @@ When `XDG_DATA_HOME` is set, the files live in `$XDG_DATA_HOME/agent-notices/` i
 |---|---|
 | Python 3 | Every hook. Without it, the hooks do nothing |
 | `bash` | Starting the hooks |
-| `git` | The branch hook, finding the top of the repository for env-example and format, and telling whether git ignores a file for edit-loop |
+| `git` | The branch and symlink hooks, finding the top of the repository for env-example and format, and telling whether git ignores a file for edit-loop |
 
 ## What it reads, runs, and sends
 
-- It reads the event Claude Code or Codex sends after each shell command, edit, Grep, skill call, and MCP call, the files an edit changed, the `.env.example` files at the top of the repository, the project settings that name a formatter, and, after a Grep that found nothing, the files under the searched path
-- It runs `git` in the repository a command names, and the project's own formatter on the edited file
+- It reads the event Claude Code or Codex sends after each shell command, edit, Grep, skill call, and MCP call, the tracked symbolic links and their targets after a commit, the files an edit changed, the `.env.example` files at the top of the repository, the project settings that name a formatter, and, after a Grep that found nothing, the files under the searched path
+- It runs `git` in the repository a command names, including status limited to tracked symbolic-link targets after a commit, and the project's own formatter on the edited file
 - It keeps the branch each session last switched to, how many times each session edited each file, how many calls in a row came one at a time, and the start time of a call while the logs are on, in `~/.local/share/agent-notices/`, readable only by you, and removes branch and count records older than seven days
 - It sends nothing anywhere and calls no model
 - It is not uploaded to OpenAI's plugin directory, because a plugin with hooks is not accepted there; install it from this marketplace
