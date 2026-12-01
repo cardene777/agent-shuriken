@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- The `delete` hook refuses clearing a whole temporary folder at once, such as `rm -rf /tmp/*` or `rm -rf "$TMPDIR"/*`, and lets named entries inside it through.
+
 ## [0.10.0] - 2026-12-01
 
 - The delete check also refuses deleting and moving the conversation records of Claude Code and Codex, `~/.codex/sessions`, `~/.codex/archived_sessions`, and `~/.claude/projects`, so `find ~/.codex/sessions -type f -delete` is refused, and the refusal tells the person to run the command themselves.

@@ -1692,6 +1692,34 @@ delete_conversation_records_refused() {
   case "$r" in *'If you mean it, run it yourself in this conversation:'*) ;; *) why="the refusal does not tell the person to run it themselves"; return 1 ;; esac
 }
 
+delete_temp_folder_cleared_refused() {
+  local r
+  local -x TMPDIR="$T/tmpdir"
+  mkdir -p "$TMPDIR"
+  refuses_each delete 'rm -rf /tmp' 'rm -rf /tmp/*' 'rm -rf /private/tmp/*' 'rm -rf /var/tmp/*' \
+    'rm -rf "$TMPDIR"' 'rm -rf "$TMPDIR"/*' 'rm -rf ${TMPDIR}/*' 'rm -rf /var/folders/ab/cd1234/T/*' \
+    'find /tmp -mindepth 1 -delete' 'find "$TMPDIR" -type f -delete' || return 1
+  r="$(reason delete "$(event_bash 'rm -rf /tmp/*')")"
+  case "$r" in *'temporary folder'*) ;; *) why="the refusal does not call it a temporary folder"; return 1 ;; esac
+  case "$r" in *'If you mean it, run it yourself in this conversation:'*) ;; *) why="the refusal does not tell the person to run it themselves"; return 1 ;; esac
+}
+
+delete_temp_entries_pass() {
+  local -x TMPDIR="$T/tmpdir"
+  mkdir -p "$TMPDIR"
+  passes_each delete 'rm -rf /tmp/build-123' 'rm -f /tmp/a.txt' 'rm -rf "$TMPDIR/tmp.abc"' 'find /tmp/build-123 -delete'
+}
+
+docs_name_temp_folder_refusal() {
+  local f entries
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    grep -qF -- 'rm -rf /tmp/*' "$PLUGIN/$f" || { why="$f does not name rm -rf /tmp/*"; return 1; }
+  done
+  # Every section is read, so the release that moves the entries out of Unreleased keeps this check passing.
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  printf '%s\n' "$entries" | grep -qF -- 'temporary folder' || { why="no section of the changelog names the temporary folder refusal"; return 1; }
+}
+
 delete_other_agent_places_pass() {
   passes_each delete 'rm -rf ~/.codex/log' 'rm -f ~/.codex/history.jsonl.bak' 'rm -rf ~/.claude/.context/tmp' \
     'rm -rf ~/.claude/plugins/cache/old' 'rm -rf ~/.codex/sessions-old' 'rm -rf ~/.claude/projects.bak'
@@ -1705,8 +1733,9 @@ docs_name_conversation_record_places() {
       grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
     done
   done
-  entries="$(awk '/^## \[Unreleased\]/{in_unreleased=1; next} in_unreleased && /^## \[/{exit} in_unreleased {print}' "$PLUGIN/CHANGELOG.md")"
-  case "$entries" in *'.codex/sessions'*) ;; *) why="CHANGELOG.md Unreleased does not name .codex/sessions"; return 1 ;; esac
+  # Every section is read, so the release that moves the entries out of Unreleased keeps this check passing.
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  case "$entries" in *'.codex/sessions'*) ;; *) why="no section of the changelog names .codex/sessions"; return 1 ;; esac
 }
 
 # The places added to the built-in list, refused with no protected-paths file in the throwaway HOME.
@@ -1906,6 +1935,9 @@ check "delete resolves parent steps and the current folder written as a substitu
 check "delete reads the targets echo and printf pipe into xargs" delete_xargs_input_read
 check "delete refuses credential places and startup files" delete_credential_places_refused
 check "delete refuses the conversation records of Claude Code and Codex" delete_conversation_records_refused
+check "delete refuses clearing a whole temporary folder" delete_temp_folder_cleared_refused
+check "delete lets named entries of a temporary folder through" delete_temp_entries_pass
+check "docs name the temporary folder refusal" docs_name_temp_folder_refusal
 check "delete lets other places of the agents' folders through" delete_other_agent_places_pass
 check "docs name the conversation record places" docs_name_conversation_record_places
 check "delete refuses password stores, login items, and the privacy record" delete_password_stores_and_login_items_refused

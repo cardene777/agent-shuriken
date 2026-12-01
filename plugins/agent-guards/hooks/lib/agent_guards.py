@@ -2274,6 +2274,29 @@ SYSTEM_FOLDERS = ("/etc", "/usr", "/bin", "/sbin", "/var", "/System", "/Library"
                   "/dev", "/proc", "/sys", "/run", "/private/etc", "/private/var", "/private/usr",
                   "/private/bin", "/private/sbin")
 TEMP_PLACES = re.compile(r"^(/private)?(/tmp|/var/tmp|/var/folders/[^/]+/[^/]+/T)(/|$)")
+# A glob that clears a temporary folder can break the programs and agent sessions working there.
+TEMP_GLOB = re.compile(r"^(?=[*.?\[\]!^-]*[*?\[])[*.?\[\]!^-]+$")
+
+
+def temporary_folder(target):
+    """The temporary folder cleared as a whole by target, or None for a named entry."""
+    tmpdir = os.path.normpath(os.environ["TMPDIR"]) if os.environ.get("TMPDIR") else None
+    for variable in ("$TMPDIR", "${TMPDIR}"):
+        if target == variable or target == variable + "/":
+            return tmpdir or variable
+        if target.startswith(variable + "/") and TEMP_GLOB.fullmatch(target[len(variable) + 1:]):
+            return tmpdir or variable
+    path = os.path.normpath(target)
+    match = TEMP_PLACES.match(path)
+    folders = [match.group(0).rstrip("/")] if match else []
+    if tmpdir:
+        folders.append(tmpdir)
+    for folder in folders:
+        if path == folder:
+            return folder
+        if path.startswith(folder + "/") and TEMP_GLOB.fullmatch(path[len(folder) + 1:]):
+            return folder
+    return None
 
 
 def credential_place(path):
@@ -2429,6 +2452,12 @@ def with_assigned(word, assigned):
 def place_refusal(cmd, recursive, target, cwd, text):
     """Refuse a delete or move of a credential place, a place inside a system folder or another
     account's home folder, or a whole `.git` folder."""
+    place = temporary_folder(target)
+    if place:
+        raise Refusal("temporary folder", f"`{target}` would clear the temporary folder `{place}` at once. Other "
+                      "programs and agent sessions keep their working files there, so clearing it at once breaks "
+                      "them. Remove the named entries the agent made instead, or leave old files to a scheduled "
+                      "cleanup." + run_it_yourself(text))
     path = expand(target)
     if path is None:
         return
