@@ -843,21 +843,21 @@ fly_fires_its_land_effect_at_the_point_at_names() {
   fly_at_page || return 1
   python3 - "$WORK/fly-at/script.json" <<'PY'
 import json, sys
-p = sys.argv[1]; s = json.load(open(p)); s["scenes"][0]["beats"][0]["land"] = {"word": "don", "dx": 13, "dy": 17, "kira": True, "kdx": 29}; open(p, "w").write(json.dumps(s))
+p = sys.argv[1]; s = json.load(open(p)); s["scenes"][0]["beats"][0]["land"] = {"burst": 40, "kira": True, "kdx": 29}; open(p, "w").write(json.dumps(s))
 PY
   build "$OUT_THEME" "$WORK/fly-at/script.json" "$WORK/fly-at/effect.html" || return 1
   inject_fly_at "$WORK/fly-at/effect.html" '[[0.5, 0.85], [0.15, 0.2]]' || return 1
   js fly-at-effect <<'JS'
-const FX = window.SakugaFX, calls = [], sfx = FX.sfx, kira = FX.kira;
-FX.sfx = (...a) => { calls.push(['word', a[1], a[2]]); return sfx.apply(FX, a); }; FX.kira = (...a) => { calls.push(['kira', a[0], a[1]]); return kira.apply(FX, a); };
+const FX = window.SakugaFX, calls = [], burst = FX.burst, kira = FX.kira;
+FX.burst = (...a) => { calls.push(['burst', a[0], a[1]]); return burst.apply(FX, a); }; FX.kira = (...a) => { calls.push(['kira', a[0], a[1]]); return kira.apply(FX, a); };
 const p = FX.at(video.querySelector('.obj[data-object="tall-a"] .ppic'), .5, .85), k = video.getBoundingClientRect().width / 896;
 const waitForFly = async () => { const deadline = performance.now() + 6000; while (performance.now() < deadline) { const fly = video.querySelector('.fly'); if (fly) return performance.now(); await wait(10); } throw new Error('timed out waiting for a fly'); };
-MX.seek(0, true); const appearedAt = await waitForFly(); await wait(Math.max(0, 900 - (performance.now() - appearedAt))); out.calls = calls; out.want = {word: [p.x + 13 * k, p.y + 17 * k], kira: [p.x + 29 * k, p.y - 20 * k]};
+MX.seek(0, true); const appearedAt = await waitForFly(); await wait(Math.max(0, 900 - (performance.now() - appearedAt))); out.calls = calls; out.want = {burst: [p.x, p.y], kira: [p.x + 29 * k, p.y - 20 * k]};
 JS
   probe_js "$WORK/fly-at/effect.html" fly-at-effect 1000 || return 1
   judge fly-at-effect '
 calls = {x[0]: x[1:] for x in got["calls"]}
-for kind in ("word", "kira"):
+for kind in ("burst", "kira"):
     if kind not in calls or max(abs(a - b) for a, b in zip(calls[kind], got["want"][kind])) > 1: print("the %s is not at its at point plus its offset" % kind); sys.exit(1)
 '
 }
