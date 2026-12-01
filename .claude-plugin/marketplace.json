@@ -181,6 +181,11 @@
       "description": "Measure a plugin's skill with claude plugin eval cases kept in the plugin, shorten its SKILL.md, and measure again so that no case scores lower, with the cost agreed before any run and the size capped in the plugin's test"
     },
     {
+      "name": "skill-usage",
+      "source": "./plugins/skill-usage",
+      "description": "See how often each skill and MCP tool is called, how long the calls take, and which fail, over the last day, week, and month, from the call logs of agent-notices, without changing anything"
+    },
+    {
       "name": "slides",
       "source": "./plugins/slides",
       "description": "Write and check the outline of a deck of ten or more slides, and design a short presentation as HTML that you edit in the browser and export as PowerPoint, PDF, and HTML"

@@ -11,15 +11,19 @@
 #      to suit the background, and the cast stands with their tops at one height.
 #   3. In a headless browser: actors and objects never overlap, chart lines come from layout offsets, a
 #      holder hangs and stands its items on its anchor line, a screen zooms to a rect of a taller page, a
-#      beat fires its effect while a jump fires none, the video plays once, pauses, and replays, the row
+#      beat fires its effect while a jump fires none, a click the page makes leaves the video playing, a
+#      hidden frame waits at its start, the play button shows its state as an icon, the video plays once,
+#      pauses, and replays, the row
 #      under it plays, seeks, marks steps, shows the time, changes speed, and accepts keys, reduced motion
 #      shows each scene at its end and fires no effect, a phone width has no sideways scroll and a readable
 #      line, the page reads in light and dark, and the figures draw from the script's objects.
 #   4. capture.py saves scene frames and a sheet and prints the errors of the page, and both examples build
 #      with the default theme.
 #   5. record.py writes a 1920x1080 MP4 at 30 fps without the bar of steps or the pause badge, and stops
-#      with how to install ffmpeg when ffmpeg is missing; the build keeps faces at 3 times the width they
-#      show at and pictures of a script up to 4800 pixels, so the MP4 stays sharp.
+#      with how to install ffmpeg when ffmpeg is missing; the build keeps faces at the width the MP4 shows
+#      them and pictures of a script up to 4800 pixels, keeps every face within 30 dB of its theme picture,
+#      and holds at most half the face bytes of 2.0.1 in the redelivery page. The smaller faces are released
+#      as motion-explainer 2.0.2, and the fixed play button is released as motion-explainer 2.0.3.
 #   6. references/ describes every field and beat action, SKILL.md walks the steps and keeps lines short,
 #      and no absolute path to another repository or a home folder is in the plugin.
 #   7. The Sakuga VFX files are bundled unmodified with their license and pin, and a page holds only the
@@ -727,7 +731,7 @@ out.button = !!button;
 if (button) { button.click(); await wait(400); out.resumed = MX.playing() && MX.now() > t1; }
 await wait(MX.END + 2000);
 out.ended = !MX.playing() && MX.now() === MX.END;
-out.replay = button ? button.textContent.trim() : null;
+out.replay = button ? button.getAttribute('aria-label') : null;
 JS
   probe_js "$WORK/probe.html" player 1000 || return 1
   judge player '
@@ -741,6 +745,160 @@ if not got["button"] or not got.get("resumed"):
     print("the play button does not resume the video"); sys.exit(1)
 if not got["ended"] or got["replay"] != "Replay":
     print("the video does not stop at its end with the button offering a replay (%r)" % got["replay"]); sys.exit(1)
+'
+}
+
+a_click_the_page_makes_leaves_the_video_playing() {
+  script_variant click-pause '
+s["chapters"] = "tabs"
+s["objects"]["deal"] = {"type": "card", "title": "Deal", "width": 260, "parts": [
+    {"type": "checks", "id": "rules", "look": "sakuga", "items": [{"id": "ok", "text": "Ready"}]}]}
+s["scenes"][1] = {"chapter": "Two", "cast": ["a"], "objects": ["deal"], "beats": [
+    {"do": "set", "target": "deal.ok", "state": "ok", "wait": 1200},
+    {"do": "say", "who": "a", "text": "Check this early."}]}
+' || return 1
+  build "$OUT_THEME" "$WORK/click-pause/script.json" "$WORK/click-pause/page.html" || return 1
+  js click-pause <<'JS'
+const read = async () => {
+  const tick = video.querySelector('.obj[data-object="deal"] sakuga-checkbox');
+  const tabs = video.querySelector('.ttl sakuga-tabs');
+  const s = { ticked: tick ? tick.checked : null, tab: tabs ? tabs.selected : null,
+    playing: MX.playing(), pressed: document.getElementById('me-play').getAttribute('aria-pressed'),
+    paused: video.hasAttribute('data-paused'), before: MX.now() };
+  await wait(400);
+  s.grew = MX.now() - s.before;
+  return s;
+};
+MX.seek(0, true);
+await wait(MX.SCENE_T[1] + 300);
+out.afterTab = await read();
+await wait(1000);
+out.afterSet = await read();
+JS
+  probe_js "$WORK/click-pause/page.html" click-pause 1000 || return 1
+  judge click-pause '
+for when, s in (("after the tabs moved", got["afterTab"]), ("after the set beat ticked its check", got["afterSet"])):
+    if not s["playing"] or s["pressed"] != "true" or s["paused"]:
+        print("%s, playing=%r, aria-pressed=%r, data-paused=%r" % (when, s["playing"], s["pressed"], s["paused"])); sys.exit(1)
+    if not 200 <= s["grew"] <= 700:
+        print("%s, the clock grew %.0f ms in a 400 ms wait" % (when, s["grew"])); sys.exit(1)
+if got["afterTab"]["tab"] != 1:
+    print("the second chapter did not open tab 1 (%r)" % got["afterTab"]["tab"]); sys.exit(1)
+if got["afterSet"]["ticked"] is not True:
+    print("the set beat did not tick its Sakuga check (%r)" % got["afterSet"]["ticked"]); sys.exit(1)
+'
+}
+
+a_video_in_a_hidden_frame_waits_at_its_start_until_the_frame_shows() {
+  build_probe || return 1
+  python3 - "$WORK/probe.html" "$WORK/hidden-frame.html" <<'PY'
+import html, sys
+page = open(sys.argv[1]).read()
+open(sys.argv[2], "w").write('<!doctype html><html><head><title>Hidden frame</title></head><body>'
+    '<iframe id="guide" style="display:none" srcdoc="%s"></iframe></body></html>' % html.escape(page, quote=True))
+PY
+  js hidden-frame <<'JS'
+const frame = document.getElementById('guide');
+await wait(2000);
+const inside = frame.contentWindow, doc = frame.contentDocument;
+const button = doc.getElementById('me-play');
+out.hidden = { now: inside.MX.now(), playing: inside.MX.playing(), pressed: button.getAttribute('aria-pressed') };
+frame.style.cssText = 'display:block;width:896px;height:600px;border:0';
+await wait(2000);
+out.shown = { playing: inside.MX.playing() };
+await wait(Math.max(0, inside.MX.SCENE_T[1] - inside.MX.now()) + 150);
+const cv = doc.querySelector('#me-player .mx .cv');
+const ibox = e => { const c = cv.getBoundingClientRect(), r = e.getBoundingClientRect(), k = c.width / 896;
+  return [(r.left - c.left) / k, (r.top - c.top) / k, r.width / k, r.height / k]; };
+const shown = e => !e.hasAttribute('data-off');
+out.scene = { actors: [...cv.querySelectorAll('.actor[data-actor]')].filter(shown).map(e => [e.dataset.actor, ibox(e)]),
+  objects: [...cv.querySelectorAll('.obj[data-object]')].filter(shown).map(e => [e.dataset.object, ibox(e)]) };
+JS
+  python3 - "$SKILL_DIR/scripts" "$WORK/hidden-frame.html" "$WORK/hidden-frame.js" "$WORK/hidden-frame.json" <<'PY' 2> "$WORK/hidden-frame.err" || { why="$(head -1 "$WORK/hidden-frame.err")"; [ -n "$why" ] || why="no browser: the browser check failed without a reason"; return 1; }
+import json, os, shutil, sys, tempfile, time
+sys.path.insert(0, sys.argv[1])
+import browser, record
+
+page, steps, out_path = sys.argv[2:]
+profile = tempfile.mkdtemp(prefix="motion-explainer-hidden-frame.")
+b = None
+try:
+    exe = browser.find()
+    if not exe:
+        raise RuntimeError("no Chromium-based browser found")
+    b = record.Browser(exe, profile)
+    target = next((t for t in b.send("Target.getTargets", session=False)["targetInfos"] if t["type"] == "page"), None)
+    target_id = target["targetId"] if target else b.send("Target.createTarget", {"url": "about:blank"}, session=False)["targetId"]
+    b.session = b.send("Target.attachToTarget", {"targetId": target_id, "flatten": True}, session=False)["sessionId"]
+    b.send("Emulation.setDeviceMetricsOverride", {"width": 1000, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+    b.send("Page.navigate", {"url": "file://" + os.path.abspath(page)})
+    deadline = time.monotonic() + 60
+    while not b.evaluate("document.readyState === 'complete'"):
+        if time.monotonic() > deadline:
+            raise RuntimeError("the outer page did not finish loading")
+        time.sleep(0.05)
+    body = open(steps).read()
+    expression = """(async () => {
+const out = {};
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+try {
+%s
+} catch (e) { out.thrown = String(e && e.stack || e); }
+out.errors = document.getElementById('guide').contentWindow.__errors || [];
+return out;
+})()""" % body
+    json.dump(b.evaluate(expression, await_promise=True), open(out_path, "w"))
+except (RuntimeError, OSError) as e:
+    print("no browser: %s" % e, file=sys.stderr)
+    sys.exit(1)
+finally:
+    if b:
+        b.close()
+    shutil.rmtree(profile, ignore_errors=True)
+PY
+  judge hidden-frame '
+h = got["hidden"]
+if h["now"] != 0 or h["playing"] or h["pressed"] != "false":
+    print("the hidden frame starts at now=%r, playing=%r, aria-pressed=%r" % (h["now"], h["playing"], h["pressed"])); sys.exit(1)
+if not got["shown"]["playing"]:
+    print("the video does not start after its frame shows"); sys.exit(1)
+def cross(a, b):
+    return min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]) > 1 and min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]) > 1
+things = [("actor", n, b) for n, b in got["scene"]["actors"]] + [("object", n, b) for n, b in got["scene"]["objects"]]
+for kind, name, b in things:
+    if b[0] < -1 or b[1] < -1 or b[0] + b[2] > 897 or b[1] + b[3] > 505:
+        print("%s %s is outside the stage at %s" % (kind, name, b)); sys.exit(1)
+for i, (ka, na, a) in enumerate(things):
+    for kb, nb, b in things[i + 1:]:
+        if cross(a, b):
+            print("%s %s overlaps %s %s at the end of scene 1" % (ka, na, kb, nb)); sys.exit(1)
+'
+}
+
+the_play_button_shows_the_play_state_as_an_icon() {
+  build_probe || return 1
+  js play-icon <<'JS'
+const button = document.getElementById('me-play');
+const state = () => ({ label: button.getAttribute('aria-label'), text: button.textContent.trim(),
+  svg: !!button.querySelector('svg'), icon: [...button.querySelectorAll('path')].map(p => p.getAttribute('d')).join('|') });
+MX.pause();
+out.paused = state();
+MX.play();
+await wait(100);
+out.playing = state();
+MX.seek(MX.END, false);
+out.ended = state();
+out.words = window.MX_UI;
+JS
+  probe_js "$WORK/probe.html" play-icon 1000 || return 1
+  judge play-icon '
+p, q, r, words = got["paused"], got["playing"], got["ended"], got["words"]
+if not p["svg"] or p["text"] or not q["svg"] or q["text"] or not r["svg"] or r["text"]:
+    print("the play button has svg=%r and visible text %r while paused" % (p["svg"], p["text"])); sys.exit(1)
+if (p["label"], q["label"], r["label"]) != (words["play"], words["pause"], words["replay"]):
+    print("the play button labels are %r, %r, %r, want the UI play, pause, and replay words" % (p["label"], q["label"], r["label"])); sys.exit(1)
+if len({p["icon"], q["icon"], r["icon"]}) != 3:
+    print("the play, pause, and replay icons are not three different drawings"); sys.exit(1)
 '
 }
 
@@ -1125,8 +1283,9 @@ record_without_ffmpeg_says_how_to_install_it_and_writes_nothing() {
   grep -qi "install ffmpeg" "$WORK/noff.out" || { why="record did not say how to install ffmpeg: $(head -2 "$WORK/noff.out" | tr '\n' ' ')"; return 1; }
 }
 
-build_keeps_faces_at_3_times_their_width_and_script_pictures_up_to_4800_pixels() {
+build_keeps_faces_at_the_width_the_mp4_shows_them_and_script_pictures_up_to_4800_pixels() {
   need "$BUILD" || return 1
+  make_outside || return 1
   local big="$WORK/big"
   mkdir -p "$big/theme" "$big/script"
   python3 - "$OUT_THEME" "$big" <<'PY' || { why="the large pictures could not be written"; return 1; }
@@ -1157,30 +1316,177 @@ json.dump(script, open(os.path.join(big, "script", "script.json"), "w"))
 PY
   build "$big/theme" "$big/script/script.json" "$WORK/big.html" || return 1
   why="$(python3 - "$WORK/big.html" <<'PY'
-import base64, sys
+import base64, math, sys
 from mxpage import held
 page = open(sys.argv[1]).read()
 theme = held(page, "MX_THEME")
-def size(uri):
+def webp(uri):
     raw = base64.b64decode(uri.split(",", 1)[1])
     if raw[:4] != b"RIFF" or raw[8:12] != b"WEBP":
-        return None
+        return None, None
     kind = raw[12:16]
     if kind == b"VP8X":
-        return 1 + int.from_bytes(raw[24:27], "little"), 1 + int.from_bytes(raw[27:30], "little")
-    if kind == b"VP8 ":
-        return int.from_bytes(raw[26:28], "little") & 0x3fff, int.from_bytes(raw[28:30], "little") & 0x3fff
-    if kind == b"VP8L":
+        size = (1 + int.from_bytes(raw[24:27], "little"), 1 + int.from_bytes(raw[27:30], "little"))
+    elif kind == b"VP8 ":
+        size = (int.from_bytes(raw[26:28], "little") & 0x3fff, int.from_bytes(raw[28:30], "little") & 0x3fff)
+    elif kind == b"VP8L":
         bits = int.from_bytes(raw[21:25], "little")
-        return (bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1
-    return None
+        size = ((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1)
+    else:
+        return None, None
+    image_kind = kind
+    if kind == b"VP8X":
+        pos = 12
+        while pos + 8 <= len(raw):
+            chunk, n = raw[pos:pos + 4], int.from_bytes(raw[pos + 4:pos + 8], "little")
+            if chunk in (b"VP8 ", b"VP8L"):
+                image_kind = chunk
+                break
+            pos += 8 + n + (n & 1)
+    return size, image_kind
 one = theme["characters"]["one"]
-face = size(theme["images"][one["faces"]["wait"]])
-if one["width"] != 250 or not face or abs(face[0] - 750) > 1:
+face, kind = webp(theme["images"][one["faces"]["wait"]])
+wanted = math.ceil(one["width"] * 1920 / 896)
+if one["width"] != 250 or not face or abs(face[0] - wanted) > 1:
     print("the character shows at %s pixels and its face is kept at %s" % (one["width"], face)); sys.exit(1)
-wide = size(theme["images"]["wide"])
+if kind != b"VP8 ":
+    print("the character's face is %s, want a lossy VP8 image" % (kind.decode("ascii", "replace") if kind else "not WebP")); sys.exit(1)
+wide, _ = webp(theme["images"]["wide"])
 if not wide or wide[0] != 4800:
     print("the 6000-pixel picture of the script is kept at %s" % (wide,)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+the_redelivery_page_holds_at_most_half_the_face_bytes_of_2_0_1() {
+  build "$PIXEL" "$REDELIVERY_SCRIPT" "$WORK/redelivery-face-bytes.html" || return 1
+  why="$(python3 - "$WORK/redelivery-face-bytes.html" <<'PY'
+import base64, sys
+from mxpage import held
+theme = held(open(sys.argv[1]).read(), "MX_THEME") or {}
+try:
+    faces = [theme["images"][key] for ch in theme["characters"].values() for key in ch["faces"].values()]
+    total = sum(len(base64.b64decode(uri.split(",", 1)[1])) for uri in faces)
+except (KeyError, ValueError):
+    print("the redelivery page does not hold every face picture its characters name"); sys.exit(1)
+# motion-explainer 2.0.1 writes 281134 bytes of faces for this example.
+limit = 281134 // 2
+if total > limit:
+    print("the redelivery page holds %d bytes of faces, want at most %d" % (total, limit)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+every_face_stays_within_30_db_of_its_theme_picture_at_the_mp4_size() {
+  command -v uv >/dev/null 2>&1 || { why="uv is missing; install uv to compare the face pictures with Pillow"; return 1; }
+  local all="$WORK/all-faces"
+  mkdir -p "$all"
+  python3 - "$PIXEL/theme.json" "$all/script.json" <<'PY' || { why="the script of every face could not be written"; return 1; }
+import json, sys
+theme = json.load(open(sys.argv[1]))
+cast = {name: {"character": name, "label": name} for name in theme["characters"]}
+beats = [{"do": "say", "who": name, "face": face, "text": "%s %s" % (name, face)}
+         for name, ch in theme["characters"].items() for face in ch["faces"]]
+script = {"lang": "en", "title": "Every face", "cast": cast, "objects": {},
+          "scenes": [{"chapter": "Faces", "cast": list(cast), "beats": beats}], "figures": []}
+json.dump(script, open(sys.argv[2], "w"))
+PY
+  build "$PIXEL" "$all/script.json" "$WORK/all-faces.html" || return 1
+  why="$(uv run --quiet --with Pillow==13.0.0 python3 - "$WORK/all-faces.html" "$PIXEL" <<'PY'
+import base64, io, json, math, os, sys
+from PIL import Image, ImageChops, ImageColor
+from mxpage import held
+
+page = open(sys.argv[1]).read()
+folder = sys.argv[2]
+source = json.load(open(os.path.join(folder, "theme.json")))
+built = held(page, "MX_THEME") or {}
+bg = ImageColor.getrgb(source["colors"]["bg"])
+
+def visible_box(im):
+    return im.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox() or (0, 0, im.width, im.height)
+
+def on_bg(im):
+    out = Image.new("RGB", im.size, bg)
+    out.paste(im.convert("RGB"), mask=im.getchannel("A"))
+    return out
+
+for character, ch in source["characters"].items():
+    originals = {face: Image.open(os.path.join(folder, path)).convert("RGBA") for face, path in ch["faces"].items()}
+    boxes = [visible_box(im) for im in originals.values()]
+    box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    for face, original in originals.items():
+        try:
+            key = built["characters"][character]["faces"][face]
+            uri = built["images"][key]
+            decoded = Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))).convert("RGBA")
+        except (KeyError, ValueError, OSError):
+            print("%s %s is not held as a decodable face picture" % (character, face)); sys.exit(1)
+        reference = original.crop(box).resize(decoded.size, Image.Resampling.LANCZOS)
+        diff = ImageChops.difference(on_bg(reference), on_bg(decoded))
+        squared = sum((value % 256) ** 2 * count for value, count in enumerate(diff.histogram()))
+        mse = squared / (decoded.width * decoded.height * 3)
+        db = float("inf") if mse == 0 else 10 * math.log10(255 * 255 / mse)
+        if db < 30:
+            print("%s %s stays within %.2f dB of its theme picture, want at least 30 dB" % (character, face, db)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+motion_explainer_is_released_as_2_0_2_with_the_smaller_faces() {
+  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
+    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
+  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
+import json, os, re, sys
+plugin = sys.argv[1]
+changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
+releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
+section = re.search(r"^## \[2\.0\.2\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\bface\w*\b", section.group(1), re.I):
+    print("CHANGELOG.md has no 2.0.2 release that names the faces"); sys.exit(1)
+newest = releases[0] if releases else ""
+if not newest:
+    print("CHANGELOG.md has no motion-explainer release"); sys.exit(1)
+for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+    version = json.load(open(os.path.join(plugin, manifest))).get("version")
+    if version != newest:
+        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
+for readme in sys.argv[2:]:
+    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
+    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
+    if want not in row:
+        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+motion_explainer_is_released_as_2_0_3_with_the_fixed_play_button() {
+  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
+    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
+  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
+import json, os, re, sys
+plugin = sys.argv[1]
+changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
+releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
+section = re.search(r"^## \[2\.0\.3\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
+if not section or not re.search(r"\bplay button\b", section.group(1), re.I):
+    print("CHANGELOG.md has no 2.0.3 release that names the play button"); sys.exit(1)
+newest = releases[0] if releases else ""
+if newest != "2.0.3":
+    print("the newest motion-explainer release is %s, want 2.0.3" % (newest or "missing")); sys.exit(1)
+for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+    version = json.load(open(os.path.join(plugin, manifest))).get("version")
+    if version != newest:
+        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
+for readme in sys.argv[2:]:
+    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
+    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
+    if want not in row:
+        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
 PY
 )" || return 1
   why=""
@@ -2847,6 +3153,9 @@ check "chart lines are the same while nodes pop in and at rest" chart_lines_are_
 check "a holder hangs and stands its items on the anchor line" a_holder_hangs_and_stands_its_items_on_the_anchor_line
 check "a screen zooms to a rect of a taller page" a_screen_zooms_to_a_rect_of_a_taller_page
 check "a beat fires its effect, and a jump fires none" a_beat_fires_its_effect_and_a_jump_fires_none
+check "a click the page makes leaves the video playing" a_click_the_page_makes_leaves_the_video_playing
+check "a video in a hidden frame waits at its start until the frame shows" a_video_in_a_hidden_frame_waits_at_its_start_until_the_frame_shows
+check "the play button shows the play state as an icon" the_play_button_shows_the_play_state_as_an_icon
 check "the video plays, pauses, and replays" the_video_plays_pauses_and_replays
 check "the row under the video holds the play button, the time bar, the time, and the speed" the_row_under_the_video_holds_the_play_button_the_time_bar_the_time_and_the_speed
 check "the time bar moves the video to the point clicked or dragged" the_time_bar_moves_the_video_to_the_point_clicked_or_dragged
@@ -2914,7 +3223,11 @@ check "both examples build as scripts with the default theme" both_examples_buil
 check "record writes a 1920x1080 MP4 at 30 fps that covers the whole video" record_writes_a_1920x1080_mp4_at_30_fps_that_covers_the_whole_video
 check "the MP4 shows no bar of steps and no pause badge" the_mp4_shows_no_bar_of_steps_and_no_pause_badge
 check "record without ffmpeg says how to install it and writes nothing" record_without_ffmpeg_says_how_to_install_it_and_writes_nothing
-check "build keeps faces at 3 times their width and script pictures up to 4800 pixels" build_keeps_faces_at_3_times_their_width_and_script_pictures_up_to_4800_pixels
+check "build keeps faces at the width the MP4 shows them and script pictures up to 4800 pixels" build_keeps_faces_at_the_width_the_mp4_shows_them_and_script_pictures_up_to_4800_pixels
+check "the redelivery page holds at most half the face bytes of 2.0.1" the_redelivery_page_holds_at_most_half_the_face_bytes_of_2_0_1
+check "every face stays within 30 dB of its theme picture at the MP4 size" every_face_stays_within_30_db_of_its_theme_picture_at_the_mp4_size
+check "motion-explainer is released as 2.0.2 with the smaller faces" motion_explainer_is_released_as_2_0_2_with_the_smaller_faces
+check "motion-explainer is released as 2.0.3 with the fixed play button" motion_explainer_is_released_as_2_0_3_with_the_fixed_play_button
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show

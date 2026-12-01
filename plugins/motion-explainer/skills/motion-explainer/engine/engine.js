@@ -54,6 +54,7 @@ mx.append(badge);
 const ico = badge.querySelector('.ico');
 const player = document.getElementById('me-player');
 const playBtn = document.getElementById('me-play');
+const playIco = playBtn && playBtn.querySelector('path');
 const bar = document.getElementById('me-bar');
 const barTrack = bar && bar.querySelector('.me-track');
 const barFill = bar && bar.querySelector('.me-fill');
@@ -610,7 +611,7 @@ const DO = {
     const cb = e.querySelector(':scope > sakuga-checkbox');
     if (cb && b.state === 'ok' && !cb.checked) {
       const inp = f && !REDUCE && cb.shadowRoot && cb.shadowRoot.querySelector('input');
-      if (inp) inp.click(); else cb.checked = true;
+      if (inp) clickFromEngine(inp); else cb.checked = true;
     }
   },
   mark(b) { const e = R[b.target]; if (b.on === false) e.removeAttribute('data-on'); else e.setAttribute('data-on', ''); },
@@ -717,6 +718,11 @@ function setBar(t) {
   if (timeEl && second !== shownSecond) { shownSecond = second; timeEl.textContent = clockText(t) + ' / ' + clockText(END); }
 }
 let stepNow = -1;
+let engineClick = false;
+function clickFromEngine(target) {
+  engineClick = true;
+  try { target.click(); } finally { engineClick = false; }
+}
 /* With chapters as tabs, the named chapters are the tabs of a Sakuga tab bar at the top, and the tab of the
    chapter being played is raised: it slides there with its landing effects when played, and moves there
    quietly on a jump. */
@@ -736,7 +742,7 @@ function chapter(i, f) {
     const n = NAMED.indexOf(CH[i]);
     if (n < 0) return;
     const tab = tabsEl.shadowRoot && tabsEl.shadowRoot.querySelectorAll('button[role=tab]')[n];
-    if (f && !REDUCE && tab) tab.click(); else tabsEl.selected = n;
+    if (f && !REDUCE && tab) clickFromEngine(tab); else tabsEl.selected = n;
     return;
   }
   const old = stepEl.querySelector('.cur:not(.out)');
@@ -791,6 +797,7 @@ function syncAnimationRates() {
   for (const animation of document.getAnimations()) if (animation.playbackRate !== rate) animation.playbackRate = rate;
 }
 function tick(now) {
+  raf = 0;
   const prev = T;
   T = Math.min(END, T + (now - last) * rate); last = now;
   if (REDUCE) { const i = sceneAt(T); if (i !== held) { held = i; settle(sceneEnd(i) + 1, false); } }
@@ -798,16 +805,37 @@ function tick(now) {
   setBar(T);
   syncAnimationRates();
   if (T >= END) { setPlaying(false); return; }
-  raf = requestAnimationFrame(tick);
+  if (playing && !raf) raf = requestAnimationFrame(tick);
+}
+const ICON_PATH = {
+  play: 'M11 6 L28 17 L11 28 Z',
+  pause: 'M9 7 H14 V27 H9 Z M20 7 H25 V27 H20 Z',
+  replay: 'M24 9 A10 10 0 1 0 27 19 M24 3 V10 H17'
+};
+function drawIcon(path, kind, paint) {
+  if (!path) return;
+  path.setAttribute('d', ICON_PATH[kind]);
+  path.setAttribute('fill', kind === 'replay' ? 'none' : paint);
+  path.setAttribute('stroke', kind === 'replay' ? paint : 'none');
+  path.setAttribute('stroke-width', 3.5);
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
 }
 function setPlaying(v) {
+  cancelAnimationFrame(raf); raf = 0;
   playing = v;
   mx.toggleAttribute('data-paused', !v);
   const done = T >= END;
-  ico.setAttribute('d', done ? 'M24 9 A10 10 0 1 0 27 19 M24 3 V10 H17' : 'M11 6 L28 17 L11 28 Z');
-  ico.setAttribute('fill', done ? 'none' : color('primary')); ico.setAttribute('stroke', done ? color('primary') : 'none'); ico.setAttribute('stroke-width', 3.5); ico.setAttribute('stroke-linecap', 'round');
-  if (playBtn) { playBtn.textContent = v ? (UI.pause || 'Pause') : done ? (UI.replay || 'Replay') : (UI.play || 'Play'); playBtn.setAttribute('aria-pressed', String(v)); }
-  if (v) { last = performance.now(); raf = requestAnimationFrame(tick); } else cancelAnimationFrame(raf);
+  const state = done ? 'replay' : v ? 'pause' : 'play';
+  const label = done ? (UI.replay || 'Replay') : v ? (UI.pause || 'Pause') : (UI.play || 'Play');
+  drawIcon(ico, done ? 'replay' : 'play', color('primary'));
+  if (playBtn) {
+    drawIcon(playIco, state, 'currentColor');
+    playBtn.setAttribute('aria-label', label);
+    playBtn.setAttribute('title', label);
+    playBtn.setAttribute('aria-pressed', String(v));
+  }
+  if (v) { last = performance.now(); raf = requestAnimationFrame(tick); }
 }
 function seek(t, play) {
   cancelAnimationFrame(raf); timers.forEach(clearTimeout); timers = [];
@@ -817,7 +845,7 @@ function seek(t, play) {
   setPlaying(!!play);
 }
 function toggle() { if (playing) setPlaying(false); else if (T >= END) seek(0, true); else setPlaying(true); }
-mx.addEventListener('click', () => { player.focus(); toggle(); });
+mx.addEventListener('click', () => { if (engineClick) return; player.focus(); toggle(); });
 if (playBtn) playBtn.addEventListener('click', toggle);
 
 let dragging = false, dragWasPlaying = false;
@@ -948,10 +976,20 @@ function fit() {
   for (const s of STILLS) s.firstChild.style.transform = `scale(${s.clientWidth / W})`;
 }
 addEventListener('resize', fit);
+if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(mx);
 fit();
 figures();
 fit();
 window.MX = { END, SCENE_T, steps: CH.map(({ name, t, end }) => ({ name, t, end })), seek, now: () => T, playing: () => playing, rate: () => rate, play: () => { if (!playing) toggle(); }, pause: () => setPlaying(false) };
 if (typeof window.SHOT_T === 'number') seek(window.SHOT_T + 1, false);
-else { seek(0, false); later(600, () => seek(0, true)); }
+else {
+  seek(0, false);
+  let startPending = false;
+  const firstView = new IntersectionObserver(entries => {
+    if (startPending || !entries.some(entry => entry.target === player && entry.intersectionRatio >= 0.5)) return;
+    startPending = true;
+    later(600, () => { seek(0, true); firstView.disconnect(); });
+  }, { threshold: 0.5 });
+  firstView.observe(player);
+}
 })();
