@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- css-vars tells the agent when tracked style, markup, or script files keep the old value of a CSS custom property changed by a commit, and `AGENT_NOTICES_CSS_VARS=off` turns it off
+
 ## [0.3.0] - 2026-12-01
 
 - symlink tells the agent when a commit left uncommitted changes in a place a tracked symbolic link in the same repository points to, and `AGENT_NOTICES_SYMLINK=off` turns it off

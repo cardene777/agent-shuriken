@@ -35,6 +35,7 @@ Codexの会話で`/hooks`を開き、agent-noticesのフックを信用してく
 | grep-binary | Claude CodeのGrepの後 | 探した所のバイナリのファイルに語が在るのに、何も見つからなかったこと。ファイルを示し、`grep -a`か`rg -a`で探すように言います | `AGENT_NOTICES_GREP_BINARY=off` |
 | branch | シェルの命令の後 | `git switch`か`git checkout`の後もリポジトリが別のブランチに居ること、またはその会話が最後に切り替えたのと違うブランチで`git commit`したこと | `AGENT_NOTICES_BRANCH=off` |
 | symlink | シェルの命令の後 | 同じリポジトリが追跡するシンボリックリンクの指す所に、`git commit`がコミットしていない変更を残したこと | `AGENT_NOTICES_SYMLINK=off` |
+| css-vars | シェルの命令の後 | コミットでCSSのカスタムプロパティの値を変えたのに、追跡するスタイル、マークアップ、スクリプトのファイルに古い値が残っていること | `AGENT_NOTICES_CSS_VARS=off` |
 | env-example | JavaScript、TypeScript、Python、Go、Ruby、Rustの編集の後 | 編集で足した環境変数の読み取りを、リポジトリの`.env.example`が持っていないこと | `AGENT_NOTICES_ENV_EXAMPLE=off` |
 | tmp-space | シェルの命令の後 | 一時ディレクトリの空きが`AGENT_NOTICES_TMP_MIN_GB`ギガバイト (既定は5) より少ないこと | `AGENT_NOTICES_TMP_SPACE=off` |
 | security | 編集の後 | 新しいコードに当たる、Anthropicの`security-guidance`プラグインの型ごとの注意。例えば`os.system(`、`innerHTML =`、`pickle.load`、GitHub Actionsのワークフロー | `AGENT_NOTICES_SECURITY=off` |
