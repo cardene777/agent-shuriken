@@ -45,11 +45,18 @@ repo-progress                         2         4     100%  2033-05-18 08:20:03
 | `--mcp` | MCP servers and tools instead of skills |
 | `--period 24h\|7d\|30d` | One period |
 | `--skill <name>` | One skill across all periods and its last 30 calls |
+| `--installed` | Installed skills with description length, 30-day calls, and closest description |
+| `--sort calls\|length\|overlap\|name` | Sort an `--installed` report; the default is `calls` |
+| `--dir <folder>` | Add an installed-skill folder; repeat for more folders |
 | `--json` | Compact JSON, combined with the other arguments when needed |
 | `--help` | Command help |
 
-Skills with no logged calls do not appear.
-Compare the report with the installed skills to find candidates that have not been used since logging was enabled.
+The installed-skills report includes skills with no logged calls.
+
+```text
+NAME                              SOURCE                                            DESC_CHARS  CALLS_30D  CLOSEST                          OVERLAP
+repo-progress                     /skills/repo                                             156          0  techdebt                              18%
+```
 
 ## Requirements
 
@@ -68,6 +75,7 @@ Skill calls cover Claude Code because Codex has no skill call event.
 [How it works](docs/how-it-works.md) gives the exact input rules and calculations.
 
 - It reads `skill-calls.jsonl.1` and then `skill-calls.jsonl`, or `mcp-calls.jsonl.1` and then `mcp-calls.jsonl`, under the agent-notices log folder
+- With `--installed`, it reads `SKILL.md` files from the user Claude Code, Claude plugin cache, Codex, and shared agent skill folders; the current folder's `.claude/skills`; and every folder passed with `--dir`
 - It runs only `jq` and `date`
 - It writes nothing and keeps no state
 - It sends nothing to any service
