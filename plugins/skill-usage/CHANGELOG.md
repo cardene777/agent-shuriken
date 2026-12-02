@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- Added `--installed`, sorting, and extra skill folders for finding unused, long, or overlapping skills
+
 ## [0.1.0] - 2026-12-01
 
 - The plugin was added with read-only summaries of skill and MCP tool call counts, mean duration, success rates, and latest calls over the last day, week, and month

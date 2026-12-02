@@ -204,13 +204,13 @@ make_installed_fixture() {
   mkdir -p "$log"
   {
     skill_line claude-one $((2 * 86400)) 1 true
-    skill_line marketplace:catalog $((3 * 86400)) 1 true
-    skill_line marketplace:catalog $((4 * 86400)) 1 true
+    skill_line catalog:catalog $((3 * 86400)) 1 true
+    skill_line catalog:catalog $((4 * 86400)) 1 true
   } > "$log/skill-calls.jsonl.1"
   {
     skill_line claude-one $((5 * 86400)) 1 true
     skill_line called-one $((6 * 86400)) 1 true
-    skill_line marketplace:catalog $((31 * 86400)) 1 true
+    skill_line catalog:catalog $((31 * 86400)) 1 true
     skill_line catalog $((1 * 86400)) 1 true
   } > "$log/skill-calls.jsonl"
   export SKILL_USAGE_LOG_DIR="$log"
@@ -237,12 +237,12 @@ literal	$INSTALLED_CLAUDE
 zero-long	$INSTALLED_CLAUDE
 zero-short	$INSTALLED_CLAUDE
 called-one	$INSTALLED_CLAUDE
-catalog	$INSTALLED_PLUGIN
+catalog:catalog	$INSTALLED_PLUGIN
 codex-skill	$INSTALLED_CODEX
 agents-skill	$INSTALLED_AGENTS
 project-skill	$INSTALLED_PROJECT/.claude/skills
 EOF
-  for name in claude-one claude-same claude-none claude-other folded literal zero-long zero-short called-one catalog codex-skill agents-skill project-skill; do
+  for name in claude-one claude-same claude-none claude-other folded literal zero-long zero-short called-one catalog:catalog codex-skill agents-skill project-skill; do
     printf '%s\n' "$out" | jq -e --arg name "$name" '[.[] | select(.name == $name)] | length == 1' > /dev/null 2>&1 || { why="--installed did not list fixture skill $name exactly once"; return 1; }
   done
   printf '%s\n' "$out" | jq -e 'all(.[]; .name != "retired")' > /dev/null 2>&1 || { why="--installed included the older plugin version"; return 1; }
@@ -252,13 +252,14 @@ EOF
   make_installed_fixture
   local out
   out="$(installed_json)" || { why="--installed --json did not exit 0; --installed is not implemented"; return 1; }
-  printf '%s\n' "$out" | jq -e '[.[] | select(.name == "claude-one")][0].calls == 2 and [.[] | select(.name == "marketplace:catalog")][0].calls == 2 and [.[] | select(.name == "catalog")] | length == 0 and [.[] | select(.name == "zero-short")][0].calls == 0' > /dev/null 2>&1 || { why="--installed did not count exact 30-day log names, including the plugin prefix"; return 1; }
+  printf '%s\n' "$out" | jq -e '[.[] | select(.name == "claude-one")][0].calls == 2 and [.[] | select(.name == "catalog:catalog")][0].calls == 2 and ([.[] | select(.name == "catalog")] | length) == 0 and [.[] | select(.name == "zero-short")][0].calls == 0' > /dev/null 2>&1 || { why="--installed did not count exact 30-day log names, including the plugin prefix"; return 1; }
 }
 
 --installed_measures_overlap_from_shared_words_and_character_pairs() {
   make_installed_fixture
-  installed_skill "$INSTALLED_CLAUDE" japanese-one 'description: 日本語説明は似た文字列です'
-  installed_skill "$INSTALLED_CLAUDE" japanese-two 'description: 日本語説明は似た文字です'
+  # Japanese descriptions written without spaces, built from escapes so this file stays in English.
+  installed_skill "$INSTALLED_CLAUDE" japanese-one "description: $(jq -rn '"日本語説明は似た文字列です"')"
+  installed_skill "$INSTALLED_CLAUDE" japanese-two "description: $(jq -rn '"日本語説明は似た文字です"')"
   local out
   out="$(installed_json)" || { why="--installed --json did not exit 0; --installed is not implemented"; return 1; }
   printf '%s\n' "$out" | jq -e '[.[] | select(.name == "claude-one")][0] | .closest == "claude-same" and .overlap == 100' > /dev/null 2>&1 || { why="--installed did not give identical English descriptions 100 percent overlap"; return 1; }
