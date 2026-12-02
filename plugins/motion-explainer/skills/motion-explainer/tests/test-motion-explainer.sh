@@ -2176,148 +2176,27 @@ PY
   why=""
 }
 
-motion_explainer_is_released_as_2_0_2_with_the_smaller_faces() {
-  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
-    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
-  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
-import json, os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
-section = re.search(r"^## \[2\.0\.2\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bface\w*\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.0.2 release that names the faces"); sys.exit(1)
-newest = releases[0] if releases else ""
-if not newest:
-    print("CHANGELOG.md has no motion-explainer release"); sys.exit(1)
-for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
-    version = json.load(open(os.path.join(plugin, manifest))).get("version")
-    if version != newest:
-        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
-for readme in sys.argv[2:]:
-    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
-    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
-    if want not in row:
-        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_0_3_with_the_fixed_play_button() {
-  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
-    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
-  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
-import json, os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
-section = re.search(r"^## \[2\.0\.3\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bplay button\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.0.3 release that names the play button"); sys.exit(1)
-newest = releases[0] if releases else ""
-if not newest:
-    print("CHANGELOG.md has no motion-explainer release"); sys.exit(1)
-for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
-    version = json.load(open(os.path.join(plugin, manifest))).get("version")
-    if version != newest:
-        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
-for readme in sys.argv[2:]:
-    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
-    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
-    if want not in row:
-        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_0_4_with_the_plain_words_rules() {
-  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
-    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
-  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
-import json, os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
-section = re.search(r"^## \[2\.0\.4\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bcode\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.0.4 release that names code on screen"); sys.exit(1)
-newest = releases[0] if releases else ""
-if not newest:
-    print("CHANGELOG.md has no motion-explainer release"); sys.exit(1)
-for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
-    version = json.load(open(os.path.join(plugin, manifest))).get("version")
-    if version != newest:
-        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
-for readme in sys.argv[2:]:
-    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
-    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
-    if want not in row:
-        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-# The 2.0.5 release names the whole stamp.
-motion_explainer_is_released_as_2_0_5_with_the_whole_stamp() {
+# A release before the newest keeps one check: its CHANGELOG entry names what it shipped. The newest release's check
+# also asks for its version in both manifests and both README rows.
+released_with() {
   need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-section = re.search(r"^## \[2\.0\.5\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bstamp\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.0.5 release that names the stamp"); sys.exit(1)
+  why="$(python3 - "$PLUGIN/CHANGELOG.md" "$1" "$2" "$3" <<'PY'
+import re, sys
+changelog, version, pattern, what = open(sys.argv[1]).read(), sys.argv[2], sys.argv[3], sys.argv[4]
+section = re.search(r'^## \[' + re.escape(version) + r'\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
+if not section or not re.search(pattern, section.group(1), re.I | re.S): print('CHANGELOG.md has no %s release that names %s' % (version, what)); sys.exit(1)
 PY
 )" || return 1
   why=""
 }
+motion_explainer_is_released_as_2_0_2_with_the_smaller_faces() { released_with 2.0.2 '\bface\w*\b' 'the faces'; }
+motion_explainer_is_released_as_2_0_3_with_the_fixed_play_button() { released_with 2.0.3 '\bplay button\b' 'the play button'; }
+motion_explainer_is_released_as_2_0_4_with_the_plain_words_rules() { released_with 2.0.4 '\bcode\b' 'code on screen'; }
 
-# The 2.1.0 release names at of a fly.
-motion_explainer_is_released_as_2_1_0_with_the_landing_point() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-section = re.search(r"^## \[2\.1\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bfly\b.*\bat\b|\bat\b.*\bfly\b", section.group(1), re.I | re.S):
-    print("CHANGELOG.md has no 2.1.0 release that names at of a fly"); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-# The 2.1.1 release names a flying picture.
-motion_explainer_is_released_as_2_1_1_with_the_fly_height() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-section = re.search(r"^## \[2\.1\.1\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bflying picture\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.1.1 release that names a flying picture"); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_2_0_with_the_tilt() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-section = re.search(r"^## \[2\.2\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\btilt\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.2.0 release that names tilt"); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
+motion_explainer_is_released_as_2_0_5_with_the_whole_stamp() { released_with 2.0.5 '\bstamp\b' 'the stamp'; }
+motion_explainer_is_released_as_2_1_0_with_the_landing_point() { released_with 2.1.0 '\bfly\b.*\bat\b|\bat\b.*\bfly\b' 'at of a fly'; }
+motion_explainer_is_released_as_2_1_1_with_the_fly_height() { released_with 2.1.1 '\bflying picture\b' 'a flying picture'; }
+motion_explainer_is_released_as_2_2_0_with_the_tilt() { released_with 2.2.0 '\btilt\b' 'tilt'; }
 
 # An effect word is painted on Sakuga's page-wide canvas.  The probes below wrap sfx before playback, then
 # turn the opaque pixels of SakugaFX.paint() with the same size and rotation as sfx.  This deliberately
@@ -2591,53 +2470,10 @@ PY
   why=""
 }
 
-motion_explainer_is_released_as_2_3_0_with_words_that_avoid_what_is_drawn() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
-section = re.search(r'^## \[2\.3\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'effect words?.*avoid.*drawn|avoid.*what is drawn', section.group(1), re.I | re.S): print('CHANGELOG.md has no 2.3.0 release about effect words that avoid what is drawn'); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_4_0_with_the_lift() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
-section = re.search(r'^## \[2\.4\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'lift', section.group(1), re.I): print('CHANGELOG.md has no 2.4.0 release that names lift'); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_4_1_with_the_ring_around_the_thing() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
-section = re.search(r'^## \[2\.4\.1\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'ring', section.group(1), re.I): print('CHANGELOG.md has no 2.4.1 release that names the ring'); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_4_2_with_straight_tree_lines_and_words_off_name_tags() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
-section = re.search(r'^## \[2\.4\.2\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'tree line', section.group(1), re.I) or not re.search(r'name tag', section.group(1), re.I): print('CHANGELOG.md has no 2.4.2 release that names the tree line and name tag'); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
+motion_explainer_is_released_as_2_3_0_with_words_that_avoid_what_is_drawn() { released_with 2.3.0 'effect words?.*avoid.*drawn|avoid.*what is drawn' 'effect words that avoid what is drawn'; }
+motion_explainer_is_released_as_2_4_0_with_the_lift() { released_with 2.4.0 'lift' 'lift'; }
+motion_explainer_is_released_as_2_4_1_with_the_ring_around_the_thing() { released_with 2.4.1 'ring' 'the ring'; }
+motion_explainer_is_released_as_2_4_2_with_straight_tree_lines_and_words_off_name_tags() { released_with 2.4.2 'tree line.*name tag|name tag.*tree line' 'the tree line and name tag'; }
 
 motion_explainer_is_released_as_2_4_3_with_rings_around_the_corners_and_charts_that_grow_in_place() {
   need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
