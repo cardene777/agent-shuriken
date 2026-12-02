@@ -26,6 +26,7 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 | `outbound.sh` | チェーン | シェルの命令の前 | `AGENT_GUARDS_CHAIN=off` |
 | `outbound.sh` | 他人のリポジトリ | シェルの命令の前 | `AGENT_GUARDS_OTHER_REPOS=off` |
 | `outbound.sh` | 題の接頭辞 | `conventions`のファイルに`title-prefixes`が在る時の、シェルの命令の前 | `AGENT_GUARDS_TITLE_PREFIX=off` |
+| `outbound.sh` | 題の拒否 | `conventions`のファイルに`title-rejects`が在る時の、シェルの命令の前 | `AGENT_GUARDS_TITLE_REJECTS=off` |
 | `git.sh` | git | シェルの命令の前 | `AGENT_GUARDS_GIT=off` |
 | `git.sh` | 既定のブランチでのgitの命令 | シェルの命令の前 | `AGENT_GUARDS_DEFAULT_BRANCH=off`で、行が在っても外れる。`AGENT_GUARDS_DEFAULT_BRANCH=on`か`default-branch`の行が在るまで動かない |
 | `git.sh` | 新しい依存 | `conventions`のファイルに`no-new-deps`が在る時の、シェルの命令の前 | `AGENT_GUARDS_NO_NEW_DEPS=off` |
@@ -274,6 +275,7 @@ agent-guardsの設定のフォルダの`conventions`のファイルには、自�
 | `package-manager <name>`。`<name>`は`npm`、`pnpm`、`yarn`、`bun`のどれか | パッケージマネージャー | ほかの3つで依存を変える命令。install、ci、add、update、removeと、`npm i`や`npm un`のような短い形と、引数の無い`yarn`で、`sudo`、`env`、`bash -c`の後ろも見ます。パッケージを名指すinstallはaddとして読みます。理由に、`npm install left-pad`に対する`pnpm add left-pad`のように、選んだ物で打つ命令を書きます | スクリプトの実行 (`npm run`、`npm test`、`yarn run`、`bun run`)、パッケージを走らせる命令 (`npx`、`npm exec`、`pnpm dlx`、`bunx`)、`--version`と`--help`、選んだパッケージマネージャーの全ての命令 |
 | `commit-prefixes <prefix> ...` | コミットの題 | `-m`、`--message`、`-F`、`--file`で渡したメッセージの1行目が、どの接頭辞でも始まらない`git commit`。題として読むのは最初の`-m`だけです。引用符で囲んだ接頭辞には空白を含められます | 接頭辞で始まる題、新しいメッセージを書かない`--amend`と`--fixup`と`--squash`、エディタを開くコミット、`-F -`で標準入力から読むメッセージ、変数から来るメッセージ。変数から来るメッセージは、外へ送る文の検査が読めない物として断ります |
 | `title-prefixes <prefix> ...` | 題の接頭辞 | `gh issue create`、`gh pr create`、それぞれの`edit`、対応するissueとpull requestの送り先への`gh api`で、自分のリポジトリへ送る題がどの接頭辞でも始まらない物。先頭の空白は無視し、引用符で囲んだ接頭辞には空白を含められます | 接頭辞で始まる題、題を渡さないかファイルやエディタから読む命令、ほかの持ち主のリポジトリへの送信、その行が無い時の全て |
+| `title-rejects <pattern> [reason]` | 題の拒否 | 同じ命令で自分のリポジトリへ送るissueかpull requestの題全体に、Pythonの正規表現が一致する物。1行を1つの決まりとして扱い、最初に一致した行の理由だけを示します。`"`か`\`を含む正規表現は、一重引用符で囲むと書きやすくなります | コンパイルできる正規表現のどれにも一致しない題、題を渡さないかファイルやエディタから読む命令、ほかの持ち主のリポジトリへの送信、その行が無い時の全て、正規表現をコンパイルできない行 |
 | `no-ci` | CIのファイル | file tool、Codexのパッチ、シェルの書き込みで、`.github/workflows/`、`.gitlab-ci.yml`、`.circleci/`、`Jenkinsfile`、`azure-pipelines.yml`、`bitbucket-pipelines.yml`、`.travis.yml`、`.drone.yml`、`.buildkite/`、`.husky/`、`lefthook.yml`とその別の名前、`.pre-commit-config.yaml`に書くこと。今在るワークフローに仕事を足すのもCIを足すことなので、新しいファイルも今在るファイルも断ります | パッチか`rm`でのそれらのファイルの削除と、ほかのファイルへの書き込み |
 | `default-branch` | 既定のブランチ | 上の既定のブランチの節が断る編集と命令。`AGENT_GUARDS_DEFAULT_BRANCH=on`と同じです | その節が通す物。`AGENT_GUARDS_DEFAULT_BRANCH=off`は、行が在っても検査を外します |
 | `no-ci` | gitのフックの道具 | `husky init`、`husky install`、`husky add`、`lefthook install`、`lefthook add`、`pre-commit install`。`npx`、`pnpm exec`、`pnpm dlx`などのパッケージを走らせる命令の後ろも見ます | これらの道具のほかの命令 |

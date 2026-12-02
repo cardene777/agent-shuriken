@@ -12,6 +12,7 @@ cd "$root" || exit 1
 # word lists that check Japanese prose, Japanese samples and their tests, and quotes copied word for
 # word from Japanese guidance.
 JA_ALLOWED=(
+  plugins/agent-guards/tests/test-agent-guards.sh
   plugins/design-formats/skills/page-design/formats/look.md
   plugins/design-formats/skills/page-design/formats/patterns/sources.md
   plugins/design-formats/skills/page-design/templates/report.html

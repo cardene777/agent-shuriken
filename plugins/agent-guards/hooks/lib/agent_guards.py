@@ -2065,7 +2065,7 @@ def default_branch_commands(event):
 
 
 # ---------------------------------------------------------------------------------------------
-# conventions: the package manager, title and commit subject prefixes, no CI, and no new dependencies,
+# conventions: the package manager, title and commit subject rules, no CI, and no new dependencies,
 # as the user wrote them in the conventions file
 
 PACKAGE_MANAGERS = ("npm", "pnpm", "yarn", "bun")
@@ -2095,8 +2095,8 @@ GIT_HOOK_TOOLS = {"husky": {"install", "init", "add", "set"}, "lefthook": {"inst
 
 def conventions():
     """The choices in the conventions file: `package-manager <name>`, title and commit prefixes,
-    `no-ci`, `no-new-deps [owner/name ...]`, and `default-branch`, one per line. A missing file, a `#`
-    line, and an unknown line choose nothing."""
+    title rejection patterns, `no-ci`, `no-new-deps [owner/name ...]`, and `default-branch`, one per
+    line. A missing file, a `#` line, and an unknown line choose nothing."""
     try:
         with open(config_file("conventions"), encoding="utf-8") as f:
             lines = f.read().splitlines()
@@ -2116,6 +2116,8 @@ def conventions():
             chosen["commit-prefixes"] = words[1:]
         elif words[0] == "title-prefixes" and len(words) > 1:
             chosen["title-prefixes"] = words[1:]
+        elif words[0] == "title-rejects" and len(words) > 1:
+            chosen.setdefault("title-rejects", []).append((words[1], words[2] if len(words) > 2 else None))
         elif words[0] == "no-ci":
             chosen["no-ci"] = True
         elif words[0] == "no-new-deps":
@@ -2300,6 +2302,42 @@ def title_prefix_check(event):
         if not any(title.lstrip().startswith(prefix) for prefix in prefixes):
             raise Refusal("title prefix", f"the title `{title}` starts with none of the title prefixes in your "
                           f"conventions file ({' '.join(prefixes)}). Start it with one of them." + run_it_yourself(text))
+
+
+def title_rejects_check(event):
+    rules = []
+    for pattern, reason in conventions().get("title-rejects", []):
+        try:
+            rules.append((re.compile(pattern), pattern, reason))
+        except re.error:
+            continue
+    if not rules:
+        return
+    text = command_text(event)
+    segs = segments(text)
+    if segs is None:
+        return
+    folder = event.get("cwd") or os.getcwd()
+    for seg in segs:
+        cmd, args = command_of(seg)
+        if cmd == "cd":
+            folder = moved(folder, next((a for a in args if not a.startswith("-") or a == "-"), "~"))
+            continue
+        if cmd != "gh":
+            continue
+        title = gh_title(args)
+        if title is None or not own_gh_target(seg, folder):
+            continue
+        for compiled, pattern, reason in rules:
+            if not compiled.search(title):
+                continue
+            if reason is not None:
+                message = (f"the title `{title}` matches a title-rejects line in your conventions file: "
+                           f"{reason.rstrip('.')}. Rewrite the title.")
+            else:
+                message = (f"the title `{title}` matches the pattern `{pattern}` of a title-rejects line in your "
+                           "conventions file. Rewrite the title.")
+            raise Refusal("title rejects", message + run_it_yourself(text))
 
 
 def ci_file(path):
@@ -3100,7 +3138,8 @@ CHECKS["secret-write"] += [("AGENT_GUARDS_HARD_LINKS", hard_links), ("AGENT_GUAR
                            ("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_edits), ("AGENT_GUARDS_CI", ci_check),
                            ("AGENT_GUARDS_NO_NEW_DEPS", no_new_deps_write_check)]
 CHECKS["outbound"] += [("AGENT_GUARDS_CHAIN", chain_sends), ("AGENT_GUARDS_OTHER_REPOS", other_repos),
-                       ("AGENT_GUARDS_TITLE_PREFIX", title_prefix_check)]
+                       ("AGENT_GUARDS_TITLE_PREFIX", title_prefix_check),
+                       ("AGENT_GUARDS_TITLE_REJECTS", title_rejects_check)]
 CHECKS["git"] += [("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_commands),
                   ("AGENT_GUARDS_NO_NEW_DEPS", no_new_deps_check),
                   ("AGENT_GUARDS_PACKAGE_MANAGER", package_manager_check),
@@ -3142,6 +3181,8 @@ def main():
     if not checks:
         return 0
     try:
+        if hasattr(sys.stdin, "reconfigure"):
+            sys.stdin.reconfigure(encoding="utf-8")
         event = json.load(sys.stdin)
     except ValueError:
         deny(hook, "it could not read the event Claude Code or Codex sent, so it refuses the call.")
