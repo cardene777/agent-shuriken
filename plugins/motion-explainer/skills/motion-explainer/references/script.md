@@ -286,7 +286,7 @@ A jump to a step, and a reader who asks for reduced motion, set the end state of
 | `slash` | `true` adds a slash across the thing |
 | `ring` | `true` surrounds the picture of the thing with a ring that starts 8 pixels outside it on every side, then grows outward as it fades |
 
-`dx` and `dy` give the word's first spot. If the word would cover a picture, text, an edge line, or the cast there, it moves to the nearest free spot within two word widths and inside the stage. When no spot that near is free, it stays at its first spot.
+`dx` and `dy` give the word's first spot. If the word would cover a picture, text, a name tag, an edge line, or the cast there, it moves to the nearest free spot within two word widths and inside the stage. When no spot that near is free, it stays at its first spot.
 
 ## `figures`
 
