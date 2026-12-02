@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-02
+
 - A `no-new-deps [owner/name ...]` convention refuses commands that add a dependency, such as `npm install <package>`, `pip install <package>`, `cargo add`, `go get`, and `brew install`, and file writes whose lines run one, in the repositories it names, or in your own repositories when it names none, says to ask the owner first, and turns off with `AGENT_GUARDS_NO_NEW_DEPS=off`.
 
 ## [0.15.0] - 2026-12-02
@@ -94,7 +96,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The git hook refuses force pushes, `git reset --hard`, `--no-verify`, `git clean -f`, and commands that throw away uncommitted changes, and the delete hook refuses deletes of the root, the home folder, the current folder, and system folders; both show the refused command with a leading `!`
 - `~/.config/agent-guards/secret-paths` and `protected-paths` add your own places, each hook turns off with its own `AGENT_GUARDS_*` variable, and `AGENT_GUARDS_RECORD=on` writes one line per refusal
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.15.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.16.0...HEAD
+[0.16.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.16.0
 [0.15.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.15.0
 [0.14.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.14.0
 [0.13.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.13.0
