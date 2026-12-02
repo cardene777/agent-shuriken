@@ -1090,7 +1090,9 @@ MX.seek(0, true);
 const deadline = performance.now() + 6000; while (!rings.length && performance.now() < deadline) await wait(10);
 if (rings.length) {
   const ring = rings[0]; await wait(Math.max(0, 100 - (performance.now() - ring.appeared)));
-  out.after = {transform: ring.node.style.transform, opacity: ring.node.style.opacity};
+  const style = ring.node.style;
+  out.after = {transform: style.transform, opacity: style.opacity, left: style.left, top: style.top, width: style.width, height: style.height};
+  out.picture = box(video.querySelector('.obj[data-object="small"] .ppic'));
   await wait(Math.max(0, 800 - (performance.now() - ring.appeared)));
   out.gone = !flies.contains(ring.node);
 } else out.after = null;
@@ -1100,9 +1102,18 @@ JS
   judge ring-motion '
 import re
 if not got["after"]: print("the page added no ring that grows outward and fades"); sys.exit(1)
-match = re.search(r"scale\(([0-9.]+)\)", got["after"]["transform"])
-if not match or float(match.group(1)) <= 1: print("the ring does not grow outward: %r" % got["after"]["transform"]); sys.exit(1)
-if got["after"]["opacity"] != "0": print("the ring does not fade to opacity 0: %r" % got["after"]["opacity"]); sys.exit(1)
+# The ring starts 8 pixels outside the picture; the box it moves to, its inline box scaled about its center by its
+# inline scale, lies farther out on every side.
+after = got["after"]
+match = re.search(r"scale\(([0-9.]+)(?:,\s*([0-9.]+))?\)", after["transform"] or "")
+sx = float(match.group(1)) if match else 1.0
+sy = float(match.group(2) or match.group(1)) if match else 1.0
+left, top, width, height = (float(after[k].removesuffix("px")) for k in ("left", "top", "width", "height"))
+left, top, width, height = left - width * (sx - 1) / 2, top - height * (sy - 1) / 2, width * sx, height * sy
+px, py, pw, ph = got["picture"]
+margins = (px - left, py - top, left + width - px - pw, top + height - py - ph)
+if any(m <= 8.5 for m in margins): print("the ring does not grow outward: it moves to %s pixels outside the picture" % ", ".join("%.1f" % m for m in margins)); sys.exit(1)
+if after["opacity"] != "0": print("the ring does not fade to opacity 0: %r" % after["opacity"]); sys.exit(1)
 if not got["gone"]: print("the ring remains after its 800 ms fade"); sys.exit(1)
 '
 }
