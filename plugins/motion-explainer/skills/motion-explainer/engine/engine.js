@@ -327,7 +327,32 @@ for (const [id, s] of Object.entries(SC.objects)) {
 }
 /* A row whose nodes are all hidden takes no room, so a chart grows as its rows appear. */
 function rowsOf(body) { let changed = false; for (const row of body.querySelectorAll(':scope > .nrow')) { const empty = !row.querySelector('.node:not([data-off])'); if (row.classList.contains('empty') !== empty) { row.classList.toggle('empty', empty); changed = true; } } return changed; }
-function refreshNodes(e) { const body = e.closest('.nodes'); if (!body) return; if (rowsOf(body)) layout(); drawEdges(body); }
+/* When a row appears or goes, the chart takes its new shape at once while its thing would slide to its new place, so
+   a node on screen would jump with the chart and slide back. The thing takes its new place at once instead, and its
+   nodes on screen move from where they were to where they are now in one straight slide. */
+function refreshNodes(e, f) {
+  const body = e.closest('.nodes'); if (!body) return;
+  const wrap = body.closest('.obj'), glides = f && !REDUCE && wrap && wrap.style.left && !wrap.hasAttribute('data-off');
+  const stay = glides ? [...body.querySelectorAll(':scope > .nrow:not(.empty) .node:not([data-off])')].filter(d => d !== e).map(d => d.querySelector('.npic') || d) : [];
+  const before = stay.length ? centerOn(stay) : null, was = before && wrap.getBoundingClientRect().width / wrap.offsetWidth;
+  if (rowsOf(body)) {
+    if (before) { if (wrap._glide) wrap._glide.cancel(); wrap.classList.add('snap'); }
+    layout();
+    if (before) { void wrap.offsetWidth; wrap.classList.remove('snap'); glideFrom(wrap, before, was, stay); }
+  }
+  drawEdges(body);
+}
+const centerOn = list => list.reduce((s, e) => { const r = e.getBoundingClientRect(); return [s[0] + (r.left + r.width / 2) / list.length, s[1] + (r.top + r.height / 2) / list.length]; }, [0, 0]);
+/* The thing starts at a translate and a scale that put its nodes back where they were on screen, and both ease to
+   none. Its origin is its top left corner, so a point of it moves on a straight line between its two places. */
+function glideFrom(wrap, before, was, stay) {
+  const now = wrap.getBoundingClientRect(), after = centerOn(stay), r = was / (now.width / wrap.offsetWidth);
+  const dx = (before[0] - now.left - r * (after[0] - now.left)) / k, dy = (before[1] - now.top - r * (after[1] - now.top)) / k;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(r - 1) < 0.002) return;
+  const ease = getComputedStyle(wrap).getPropertyValue('--ease').trim() || 'ease';
+  wrap._glide = wrap.animate([{ translate: `${dx}px ${dy}px`, scale: `${r}` }, { translate: '0px 0px', scale: '1' }], { duration: 600, easing: ease });
+  wrap._glide.playbackRate = rate;
+}
 addEventListener('load', () => { for (const id in OBJ) drawEdges(OBJ[id].body); });
 for (const id in OBJ) if (OBJ[id].body._nodes) { rowsOf(OBJ[id].body); drawEdges(OBJ[id].body); }
 if (document.fonts) document.fonts.ready.then(() => { for (const id in OBJ) if (OBJ[id].body._nodes) drawEdges(OBJ[id].body); });
@@ -681,11 +706,18 @@ function effect(spec, at, point) {
   if (o.ring) {
     const picture = at._pic || at.querySelector(':scope > .npic') || at;
     const c = cv.getBoundingClientRect(), r = picture.getBoundingClientRect(), e = el('div', 'ring');
+    const w = r.width / k + 16, h = r.height / k + 16;
+    // The ring follows the shape of the picture: a round picture keeps its round corners, and any other picture gets
+    // a rounded rectangle. An arc of radius q around a corner 8 pixels inside it holds that corner while
+    // (q - 8) * sqrt(2) <= q, so the radius stays at 27 pixels or less.
+    const corner = getComputedStyle(picture).borderTopLeftRadius;
+    const radius = corner.endsWith('%') ? corner : Math.min(27, 8 + (parseFloat(corner) || 0)) + 'px';
     flyLayer.append(e);
-    e.style.cssText = `left:${(r.left - c.left) / k - 8}px;top:${(r.top - c.top) / k - 8}px;width:${r.width / k + 16}px;height:${r.height / k + 16}px;transform:scale(1);opacity:1;transition:none`;
+    e.style.cssText = `left:${(r.left - c.left) / k - 8}px;top:${(r.top - c.top) / k - 8}px;width:${w}px;height:${h}px;border-radius:${radius};transform:scale(1);opacity:1;transition:none`;
     // Draw it here because vendored FX.ring grows from 0.3 times its size and starts inside the thing.
     void e.offsetWidth; e.style.transition = '';
-    e.style.transform = 'scale(1.3)'; e.style.opacity = 0;
+    // It grows by 12 pixels on every side as it fades, the same for a small picture and a large one.
+    e.style.transform = `scale(${(w + 24) / w}, ${(h + 24) / h})`; e.style.opacity = 0;
     later(600, () => e.remove());
   }
 }
@@ -753,12 +785,12 @@ const DO = {
   show(b, f) {
     if (LK[b.target]) linkOn(LK[b.target], true, f);
     else if (OBJ[b.target]) { if (!comp.columns.flat().includes(b.target)) { if (comp.columns[b.column]) comp.columns[b.column].push(b.target); else comp.columns.push([b.target]); } layout(); }
-    else { const e = R[b.target]; off(e, false); edgeOff(e, false); refreshNodes(e); if (f) edgeGrow(e); }
+    else { const e = R[b.target]; off(e, false); edgeOff(e, false); refreshNodes(e, f); if (f) edgeGrow(e); }
   },
   hide(b, f) {
     if (LK[b.target]) linkOn(LK[b.target], false, f);
     else if (OBJ[b.target]) { comp.columns = comp.columns.map(c => c.filter(x => x !== b.target)); layout(); }
-    else { off(R[b.target], true); edgeOff(R[b.target], true); refreshNodes(R[b.target]); }
+    else { off(R[b.target], true); edgeOff(R[b.target], true); refreshNodes(R[b.target], f); }
   },
   press(b, f) {
     const e = R[b.target], sk = e.querySelector(':scope > sakuga-button');
@@ -933,6 +965,7 @@ function scene(i, f) {
 }
 function reset() {
   flyLayer.innerHTML = '';
+  for (const id in OBJ) if (OBJ[id].wrap._glide) { OBJ[id].wrap._glide.cancel(); OBJ[id].wrap._glide = null; }
   for (const key in R) if (!ACT[key] && !OBJ[key]) restore(R[key]);
   for (const id in OBJ) if (OBJ[id].body._nodes) { rowsOf(OBJ[id].body); drawEdges(OBJ[id].body); }
   for (const id in OBJ) if (OBJ[id].body._shot) { const b = OBJ[id].body; swap(b, 'base'); focusOn(b, null); off(b._cursor, true); b._shot.querySelectorAll('.mark').forEach(m => { m.querySelector('.mtext').textContent = ''; m.classList.remove('click'); }); }

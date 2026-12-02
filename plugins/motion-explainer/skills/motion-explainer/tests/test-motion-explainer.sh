@@ -647,6 +647,90 @@ if got["popping"] != got["rest"]:
 '
 }
 
+a_node_on_screen_stays_in_place_when_its_chart_grows() {
+  script_variant chart-grow '
+s["objects"] = {"chart": {"type": "nodes", "edges": "tree", "levels": [[{"id": "top", "image": "tag", "label": "top"}], [{"id": "a", "image": "tag", "label": "a", "parent": "top", "hidden": True}, {"id": "b", "image": "tag", "label": "b", "parent": "top", "hidden": True}, {"id": "c", "image": "tag", "label": "c", "parent": "top", "hidden": True}]]}}
+s["scenes"] = [{"chapter": "Grow", "cast": [], "objects": ["chart"], "beats": [{"do": "show", "target": "chart", "wait": 500}, {"do": "show", "target": "chart.a", "wait": 1500}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/chart-grow/script.json" "$WORK/chart-grow/page.html" || return 1
+  js chart-grow <<'JS' || return 1
+const obj = video.querySelector('.obj[data-object="chart"]'), body = obj.querySelector('.nodes'), labelled = text => [...obj.querySelectorAll('.node')].find(node => node.querySelector('.nlabel').textContent.trim() === text);
+const top = labelled('top').querySelector('.npic'), a = labelled('a');
+// A seek resets the scene without transitions, so the samples and the watch start after it.
+MX.seek(0, true);
+const samples = [], sample = () => samples.push({top: box(top), width: box(body)[2]});
+const timer = setInterval(sample, 10); sample();
+let done = false;
+// The watch runs right after the beat that shows a, before the next sample, so the last sample is the place before.
+const observer = new MutationObserver(() => {
+  if (done || a.hasAttribute('data-off')) return;
+  done = true; clearInterval(timer); observer.disconnect();
+  const last = samples.at(-1); out.before = last.top; out.beforeWidth = last.width; out.after = box(top);
+  const animations = obj.getAnimations({subtree: true}); out.animations = animations.length;
+  for (const animation of animations) animation.pause();
+  for (const animation of animations) animation.currentTime = animation.effect.getComputedTiming().duration / 2;
+  out.middle = box(top);
+  for (const animation of animations) animation.finish();
+  out.end = box(top); out.endWidth = box(body)[2];
+});
+observer.observe(a, {attributes: true, attributeFilter: ['data-off']});
+const deadline = performance.now() + 6000; while (!done && performance.now() < deadline) await wait(10);
+clearInterval(timer); observer.disconnect(); out.changed = done;
+JS
+  probe_js "$WORK/chart-grow/page.html" chart-grow 1000 || return 1
+  judge chart-grow '
+def center(b): return (b[0] + b[2] / 2, b[1] + b[3] / 2)
+if not got["changed"]: print("the fixture did not show node a"); sys.exit(1)
+if got["endWidth"] - got["beforeWidth"] < 100: print("the fixture chart does not grow"); sys.exit(1)
+before, middle, end = map(center, (got["before"], got["middle"], got["end"]))
+told = "the top picture centers are before (%.1f, %.1f), middle (%.1f, %.1f), end (%.1f, %.1f)" % (before + middle + end)
+for axis in range(2):
+    if abs(before[axis] - end[axis]) <= 1:
+        if abs(middle[axis] - before[axis]) > 1: print(told); sys.exit(1)
+    elif not min(before[axis], end[axis]) - 1 <= middle[axis] <= max(before[axis], end[axis]) + 1:
+        print(told); sys.exit(1)
+'
+}
+
+an_object_pushed_by_a_new_object_slides_to_its_new_place() {
+  script_variant object-push '
+s["objects"] = {"one": {"type": "prop", "image": "tag", "width": 120}, "two": {"type": "prop", "image": "tag", "width": 120}}
+s["scenes"] = [{"chapter": "Push", "cast": [], "objects": ["one", "two"], "layout": [["one"]], "beats": [{"do": "show", "target": "one", "wait": 500}, {"do": "show", "target": "two", "wait": 1500}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/object-push/script.json" "$WORK/object-push/page.html" || return 1
+  js object-push <<'JS' || return 1
+const one = video.querySelector('.obj[data-object="one"]'), picture = one.querySelector('.ppic');
+// A seek resets the scene without transitions, so the place before and the watch start after it.
+MX.seek(0, true);
+const startLeft = one.style.left; out.before = box(picture);
+let done = false;
+// The watch runs right after the layout that makes room for two, before its slide has moved one.
+const observer = new MutationObserver(() => {
+  if (done || one.style.left === startLeft) return;
+  done = true; observer.disconnect();
+  const animations = one.getAnimations({subtree: true}); out.animations = animations.length;
+  for (const animation of animations) animation.pause();
+  for (const animation of animations) animation.currentTime = animation.effect.getComputedTiming().duration / 2;
+  out.middle = box(picture);
+  for (const animation of animations) animation.finish();
+  out.end = box(picture);
+});
+observer.observe(one, {attributes: true, attributeFilter: ['style']});
+const deadline = performance.now() + 6000; while (!done && performance.now() < deadline) await wait(10);
+observer.disconnect(); out.moved = done;
+JS
+  probe_js "$WORK/object-push/page.html" object-push 1000 || return 1
+  judge object-push '
+def center(b): return (b[0] + b[2] / 2, b[1] + b[3] / 2)
+if not got["moved"]: print("the fixture object does not move"); sys.exit(1)
+before, middle, end = map(center, (got["before"], got["middle"], got["end"]))
+if abs(end[0] - before[0]) < 30: print("the fixture object does not move"); sys.exit(1)
+if not min(before[0], end[0]) + 5 < middle[0] < max(before[0], end[0]) - 5: print("the object centers are before %s, middle %s, end %s" % (before, middle, end)); sys.exit(1)
+'
+}
+
 a_clamped_row_puts_the_child_nearest_its_parent_directly_under_it() {
   script_variant tree-clamped '
 s["objects"] = {"tree": {"type":"nodes", "edges":"tree", "levels":[
@@ -846,9 +930,9 @@ ring_page() {
 s["objects"] = {
     "small": {"type": "prop", "image": "tag", "width": 60},
     "large": {"type": "prop", "image": "tall", "width": 160},
-    "ring-nodes": {"type": "nodes", "levels": [[{"id": "node", "image": "tag", "label": "Node"}]]},
+    "ring-nodes": {"type": "nodes", "levels": [[{"id": "node", "image": "tag", "label": "Node"}, {"id": "blank", "label": "Blank"}]]},
 }
-s["scenes"] = [{"chapter": "Ring", "cast": [], "objects": ["small", "large", "ring-nodes"], "layout": [["small", "large", "ring-nodes"]], "beats": [{"do": "fx", "target": "small", "fx": {"ring": True}}, {"do": "fx", "target": "large", "fx": {"ring": True}, "wait": 900}, {"do": "fx", "target": "ring-nodes.node", "fx": {"ring": True}, "wait": 900}]}]
+s["scenes"] = [{"chapter": "Ring", "cast": [], "objects": ["small", "large", "ring-nodes"], "layout": [["small", "large", "ring-nodes"]], "beats": [{"do": "fx", "target": "small", "fx": {"ring": True}}, {"do": "fx", "target": "large", "fx": {"ring": True}, "wait": 900}, {"do": "fx", "target": "ring-nodes.node", "fx": {"ring": True}, "wait": 900}, {"do": "fx", "target": "ring-nodes.blank", "fx": {"ring": True}, "wait": 900}]}]
 s["figures"] = []
 ' || return 1
   build "$OUT_THEME" "$WORK/ring/script.json" "$WORK/ring/page.html"
@@ -868,15 +952,105 @@ out.pictures = [box(video.querySelector('.obj[data-object="small"] .ppic')), box
 JS
   probe_js "$WORK/ring/page.html" ring-start 1000 || return 1
   judge ring-start '
-if len(got["rings"]) != 3: print("the page added %d rings, want one around each of three pictures" % len(got["rings"])); sys.exit(1)
+if len(got["rings"]) < 3: print("the page added %d rings, want one around each of three pictures" % len(got["rings"])); sys.exit(1)
 pictures = got["pictures"]
 if pictures[1][2] - pictures[0][2] < 40: print("the small and large pictures differ by %.1f pixels, want at least 40" % (pictures[1][2] - pictures[0][2])); sys.exit(1)
-for ring, picture in zip(got["rings"], pictures):
+for ring, picture in zip(got["rings"][:3], pictures):
     left, top, width, height = (float(ring[k].removesuffix("px")) for k in ("left", "top", "width", "height"))
     px, py, pw, ph = picture
     margins = (px - left, py - top, left + width - px - pw, top + height - py - ph)
     if abs(left + width / 2 - (px + pw / 2)) > 1 or abs(top + height / 2 - (py + ph / 2)) > 1: print("the ring is not centered on its picture: %s vs %s" % (ring, picture)); sys.exit(1)
     if min(margins) < 4: print("the ring does not start outside its picture: margins %s" % (margins,)); sys.exit(1)
+'
+}
+
+the_ring_of_a_rectangular_picture_starts_as_a_rounded_rectangle_8_pixels_outside_its_box() {
+  ring_page || return 1
+  js ring-rectangle <<'JS' || return 1
+const flies = video.querySelector('.flies'), rings = [];
+const observer = new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.ring')) rings.push({left: node.style.left, top: node.style.top, width: node.style.width, height: node.style.height, radius: getComputedStyle(node).borderTopLeftRadius}); });
+observer.observe(flies, {childList: true});
+MX.seek(0, true);
+const deadline = performance.now() + 6000; while (rings.length < 2 && performance.now() < deadline) await wait(10);
+observer.disconnect();
+out.ring = rings[1]; out.picture = box(video.querySelector('.obj[data-object="large"] .ppic'));
+JS
+  probe_js "$WORK/ring/page.html" ring-rectangle 1000 || return 1
+  judge ring-rectangle '
+import math
+ring, picture = got["ring"], got["picture"]
+if not ring: print("the page added no ring around the rectangular picture"); sys.exit(1)
+px, py, pw, ph = picture
+if abs(pw - ph) < 20: print("the fixture picture is not a rectangle"); sys.exit(1)
+left, top, width, height = (float(ring[k].removesuffix("px")) for k in ("left", "top", "width", "height"))
+margins = (px - left, py - top, left + width - px - pw, top + height - py - ph)
+if any(abs(m - 8) > 1 for m in margins): print("the rectangular ring margins are %s, want 8 pixels" % (margins,)); sys.exit(1)
+def length(value, side): return float(value.removesuffix("%")) * side / 100 if value.endswith("%") else float(value.removesuffix("px"))
+parts = ring["radius"].split()
+r = min(length(parts[0], width), length(parts[-1], height))
+# A corner of the picture is outside the ring only when it lies in the square of the ring corner arc and farther than r
+# from the arc center; elsewhere it is inside the straight sides.
+corners = (("top left", px, py, left + r, top + r, -1, -1), ("top right", px + pw, py, left + width - r, top + r, 1, -1), ("bottom left", px, py + ph, left + r, top + height - r, -1, 1), ("bottom right", px + pw, py + ph, left + width - r, top + height - r, 1, 1))
+for name, x, y, cx, cy, sx, sy in corners:
+    if (x - cx) * sx > 0 and (y - cy) * sy > 0 and math.hypot(x - cx, y - cy) > r + 1:
+        print("the rectangular ring margins are %s, radius %.1f, and the %s corner sticks out" % (margins, r, name)); sys.exit(1)
+'
+}
+
+the_ring_of_a_round_picture_starts_as_a_circle_8_pixels_outside_it() {
+  ring_page || return 1
+  js ring-round <<'JS' || return 1
+const flies = video.querySelector('.flies'), rings = [];
+const observer = new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.ring')) rings.push({left: node.style.left, top: node.style.top, width: node.style.width, height: node.style.height, radius: getComputedStyle(node).borderTopLeftRadius}); });
+observer.observe(flies, {childList: true});
+MX.seek(0, true);
+const deadline = performance.now() + 7000; while (rings.length < 4 && performance.now() < deadline) await wait(10);
+observer.disconnect();
+const picture = [...video.querySelectorAll('.obj[data-object="ring-nodes"] .node')].find(node => node.querySelector('.nlabel').textContent.trim() === 'Blank').querySelector('.npic');
+out.ring = rings[3]; out.picture = box(picture); out.pictureRadius = getComputedStyle(picture).borderTopLeftRadius;
+JS
+  probe_js "$WORK/ring/page.html" ring-round 1000 || return 1
+  judge ring-round '
+ring, picture = got["ring"], got["picture"]
+if not ring: print("the page added no ring around the blank picture"); sys.exit(1)
+if got["pictureRadius"] != "50%": print("the blank picture has border radius %r, want 50%%" % got["pictureRadius"]); sys.exit(1)
+left, top, width, height = (float(ring[k].removesuffix("px")) for k in ("left", "top", "width", "height"))
+px, py, pw, ph = picture; margins = (px - left, py - top, left + width - px - pw, top + height - py - ph)
+if any(abs(m - 8) > 1 for m in margins): print("the blank-picture ring margins are %s, want 8 pixels" % (margins,)); sys.exit(1)
+if ring["radius"] != "50%": print("the blank-picture ring has border radius %r, want 50%%" % ring["radius"]); sys.exit(1)
+'
+}
+
+the_ring_grows_by_12_pixels_on_every_side_for_a_small_and_a_tall_picture() {
+  ring_page || return 1
+  js ring-growth <<'JS' || return 1
+const flies = video.querySelector('.flies'), ends = [];
+// A ring is removed 600 ms after it is added, so its end box is read right when it is added.
+const endBox = node => {
+  const animations = node.getAnimations();
+  if (animations.length) { animations.forEach(animation => animation.finish()); return {box: box(node), animations: animations.length, way: 'finished animations'}; }
+  // Without an animation, the scale comes from the inline target, since the computed transform is the value of the moment.
+  const start = {left: parseFloat(node.style.left), top: parseFloat(node.style.top), width: parseFloat(node.style.width), height: parseFloat(node.style.height)};
+  const match = node.style.transform.match(/scale\(([0-9.]+)/), scale = match ? Number(match[1]) : 1;
+  return {box: [start.left - start.width * (scale - 1) / 2, start.top - start.height * (scale - 1) / 2, start.width * scale, start.height * scale], animations: 0, way: 'inline transform ' + node.style.transform};
+};
+const observer = new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.ring')) ends.push(endBox(node)); });
+observer.observe(flies, {childList: true});
+MX.seek(0, true);
+const deadline = performance.now() + 6000; while (ends.length < 2 && performance.now() < deadline) await wait(10);
+observer.disconnect();
+out.ends = ends.slice(0, 2);
+out.pictures = [box(video.querySelector('.obj[data-object="small"] .ppic')), box(video.querySelector('.obj[data-object="large"] .ppic'))];
+JS
+  probe_js "$WORK/ring/page.html" ring-growth 1000 || return 1
+  judge ring-growth '
+if len(got["ends"]) != 2: print("the page added %d rings, want small and tall rings" % len(got["ends"])); sys.exit(1)
+def margins(ring, picture):
+    left, top, width, height = ring; px, py, pw, ph = picture
+    return (px - left, py - top, left + width - px - pw, top + height - py - ph)
+small, tall = (margins(end["box"], picture) for end, picture in zip(got["ends"], got["pictures"]))
+way = ", ".join(sorted({end["way"] for end in got["ends"]}))
+if any(abs(m - 20) > 1.5 for m in small) or any(abs(m - 20) > 1.5 for m in tall): print("the small and tall ring end margins are (%s) and (%s), want 20 pixels each (read from %s)" % (", ".join("%.1f" % m for m in small), ", ".join("%.1f" % m for m in tall), way)); sys.exit(1)
 '
 }
 
@@ -916,7 +1090,9 @@ MX.seek(0, true);
 const deadline = performance.now() + 6000; while (!rings.length && performance.now() < deadline) await wait(10);
 if (rings.length) {
   const ring = rings[0]; await wait(Math.max(0, 100 - (performance.now() - ring.appeared)));
-  out.after = {transform: ring.node.style.transform, opacity: ring.node.style.opacity};
+  const style = ring.node.style;
+  out.after = {transform: style.transform, opacity: style.opacity, left: style.left, top: style.top, width: style.width, height: style.height};
+  out.picture = box(video.querySelector('.obj[data-object="small"] .ppic'));
   await wait(Math.max(0, 800 - (performance.now() - ring.appeared)));
   out.gone = !flies.contains(ring.node);
 } else out.after = null;
@@ -926,9 +1102,18 @@ JS
   judge ring-motion '
 import re
 if not got["after"]: print("the page added no ring that grows outward and fades"); sys.exit(1)
-match = re.search(r"scale\(([0-9.]+)\)", got["after"]["transform"])
-if not match or float(match.group(1)) <= 1: print("the ring does not grow outward: %r" % got["after"]["transform"]); sys.exit(1)
-if got["after"]["opacity"] != "0": print("the ring does not fade to opacity 0: %r" % got["after"]["opacity"]); sys.exit(1)
+# The ring starts 8 pixels outside the picture; the box it moves to, its inline box scaled about its center by its
+# inline scale, lies farther out on every side.
+after = got["after"]
+match = re.search(r"scale\(([0-9.]+)(?:,\s*([0-9.]+))?\)", after["transform"] or "")
+sx = float(match.group(1)) if match else 1.0
+sy = float(match.group(2) or match.group(1)) if match else 1.0
+left, top, width, height = (float(after[k].removesuffix("px")) for k in ("left", "top", "width", "height"))
+left, top, width, height = left - width * (sx - 1) / 2, top - height * (sy - 1) / 2, width * sx, height * sy
+px, py, pw, ph = got["picture"]
+margins = (px - left, py - top, left + width - px - pw, top + height - py - ph)
+if any(m <= 8.5 for m in margins): print("the ring does not grow outward: it moves to %s pixels outside the picture" % ", ".join("%.1f" % m for m in margins)); sys.exit(1)
+if after["opacity"] != "0": print("the ring does not fade to opacity 0: %r" % after["opacity"]); sys.exit(1)
 if not got["gone"]: print("the ring remains after its 800 ms fade"); sys.exit(1)
 '
 }
@@ -1991,148 +2176,27 @@ PY
   why=""
 }
 
-motion_explainer_is_released_as_2_0_2_with_the_smaller_faces() {
-  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
-    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
-  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
-import json, os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
-section = re.search(r"^## \[2\.0\.2\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bface\w*\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.0.2 release that names the faces"); sys.exit(1)
-newest = releases[0] if releases else ""
-if not newest:
-    print("CHANGELOG.md has no motion-explainer release"); sys.exit(1)
-for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
-    version = json.load(open(os.path.join(plugin, manifest))).get("version")
-    if version != newest:
-        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
-for readme in sys.argv[2:]:
-    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
-    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
-    if want not in row:
-        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_0_3_with_the_fixed_play_button() {
-  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
-    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
-  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
-import json, os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
-section = re.search(r"^## \[2\.0\.3\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bplay button\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.0.3 release that names the play button"); sys.exit(1)
-newest = releases[0] if releases else ""
-if not newest:
-    print("CHANGELOG.md has no motion-explainer release"); sys.exit(1)
-for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
-    version = json.load(open(os.path.join(plugin, manifest))).get("version")
-    if version != newest:
-        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
-for readme in sys.argv[2:]:
-    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
-    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
-    if want not in row:
-        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_0_4_with_the_plain_words_rules() {
-  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" \
-    "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
-  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
-import json, os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-releases = re.findall(r"^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$", changelog, re.M)
-section = re.search(r"^## \[2\.0\.4\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bcode\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.0.4 release that names code on screen"); sys.exit(1)
-newest = releases[0] if releases else ""
-if not newest:
-    print("CHANGELOG.md has no motion-explainer release"); sys.exit(1)
-for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
-    version = json.load(open(os.path.join(plugin, manifest))).get("version")
-    if version != newest:
-        print("%s is %s, want %s" % (manifest, version, newest)); sys.exit(1)
-for readme in sys.argv[2:]:
-    row = next((line for line in open(readme) if re.match(r"^\| \[motion-explainer\]\(plugins/motion-explainer\) \|", line)), "")
-    want = "| [%s](plugins/motion-explainer/CHANGELOG.md) |" % newest
-    if want not in row:
-        print("%s does not name motion-explainer %s" % (os.path.basename(readme), newest)); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-# The 2.0.5 release names the whole stamp.
-motion_explainer_is_released_as_2_0_5_with_the_whole_stamp() {
+# A release before the newest keeps one check: its CHANGELOG entry names what it shipped. The newest release's check
+# also asks for its version in both manifests and both README rows.
+released_with() {
   need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-section = re.search(r"^## \[2\.0\.5\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bstamp\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.0.5 release that names the stamp"); sys.exit(1)
+  why="$(python3 - "$PLUGIN/CHANGELOG.md" "$1" "$2" "$3" <<'PY'
+import re, sys
+changelog, version, pattern, what = open(sys.argv[1]).read(), sys.argv[2], sys.argv[3], sys.argv[4]
+section = re.search(r'^## \[' + re.escape(version) + r'\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
+if not section or not re.search(pattern, section.group(1), re.I | re.S): print('CHANGELOG.md has no %s release that names %s' % (version, what)); sys.exit(1)
 PY
 )" || return 1
   why=""
 }
+motion_explainer_is_released_as_2_0_2_with_the_smaller_faces() { released_with 2.0.2 '\bface\w*\b' 'the faces'; }
+motion_explainer_is_released_as_2_0_3_with_the_fixed_play_button() { released_with 2.0.3 '\bplay button\b' 'the play button'; }
+motion_explainer_is_released_as_2_0_4_with_the_plain_words_rules() { released_with 2.0.4 '\bcode\b' 'code on screen'; }
 
-# The 2.1.0 release names at of a fly.
-motion_explainer_is_released_as_2_1_0_with_the_landing_point() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-section = re.search(r"^## \[2\.1\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bfly\b.*\bat\b|\bat\b.*\bfly\b", section.group(1), re.I | re.S):
-    print("CHANGELOG.md has no 2.1.0 release that names at of a fly"); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-# The 2.1.1 release names a flying picture.
-motion_explainer_is_released_as_2_1_1_with_the_fly_height() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-section = re.search(r"^## \[2\.1\.1\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\bflying picture\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.1.1 release that names a flying picture"); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_2_0_with_the_tilt() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]
-changelog = open(os.path.join(plugin, "CHANGELOG.md")).read()
-section = re.search(r"^## \[2\.2\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
-if not section or not re.search(r"\btilt\b", section.group(1), re.I):
-    print("CHANGELOG.md has no 2.2.0 release that names tilt"); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
+motion_explainer_is_released_as_2_0_5_with_the_whole_stamp() { released_with 2.0.5 '\bstamp\b' 'the stamp'; }
+motion_explainer_is_released_as_2_1_0_with_the_landing_point() { released_with 2.1.0 '\bfly\b.*\bat\b|\bat\b.*\bfly\b' 'at of a fly'; }
+motion_explainer_is_released_as_2_1_1_with_the_fly_height() { released_with 2.1.1 '\bflying picture\b' 'a flying picture'; }
+motion_explainer_is_released_as_2_2_0_with_the_tilt() { released_with 2.2.0 '\btilt\b' 'tilt'; }
 
 # An effect word is painted on Sakuga's page-wide canvas.  The probes below wrap sfx before playback, then
 # turn the opaque pixels of SakugaFX.paint() with the same size and rotation as sfx.  This deliberately
@@ -2406,57 +2470,26 @@ PY
   why=""
 }
 
-motion_explainer_is_released_as_2_3_0_with_words_that_avoid_what_is_drawn() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
-section = re.search(r'^## \[2\.3\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'effect words?.*avoid.*drawn|avoid.*what is drawn', section.group(1), re.I | re.S): print('CHANGELOG.md has no 2.3.0 release about effect words that avoid what is drawn'); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
+motion_explainer_is_released_as_2_3_0_with_words_that_avoid_what_is_drawn() { released_with 2.3.0 'effect words?.*avoid.*drawn|avoid.*what is drawn' 'effect words that avoid what is drawn'; }
+motion_explainer_is_released_as_2_4_0_with_the_lift() { released_with 2.4.0 'lift' 'lift'; }
+motion_explainer_is_released_as_2_4_1_with_the_ring_around_the_thing() { released_with 2.4.1 'ring' 'the ring'; }
+motion_explainer_is_released_as_2_4_2_with_straight_tree_lines_and_words_off_name_tags() { released_with 2.4.2 'tree line.*name tag|name tag.*tree line' 'the tree line and name tag'; }
 
-motion_explainer_is_released_as_2_4_0_with_the_lift() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
-section = re.search(r'^## \[2\.4\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'lift', section.group(1), re.I): print('CHANGELOG.md has no 2.4.0 release that names lift'); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_4_1_with_the_ring_around_the_thing() {
-  need "$PLUGIN/CHANGELOG.md" || return 1
-  why="$(python3 - "$PLUGIN" <<'PY'
-import os, re, sys
-plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
-section = re.search(r'^## \[2\.4\.1\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'ring', section.group(1), re.I): print('CHANGELOG.md has no 2.4.1 release that names the ring'); sys.exit(1)
-PY
-)" || return 1
-  why=""
-}
-
-motion_explainer_is_released_as_2_4_2_with_straight_tree_lines_and_words_off_name_tags() {
+motion_explainer_is_released_as_2_4_3_with_rings_around_the_corners_and_charts_that_grow_in_place() {
   need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
   why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
 import json, os, re, sys
 plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
 releases = re.findall(r'^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$', changelog, re.M)
-section = re.search(r'^## \[2\.4\.2\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'tree line', section.group(1), re.I) or not re.search(r'name tag', section.group(1), re.I): print('CHANGELOG.md has no 2.4.2 release that names the tree line and name tag'); sys.exit(1)
+section = re.search(r'^## \[2\.4\.3\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
+if not section or not re.search(r'ring', section.group(1), re.I) or not re.search(r'chart', section.group(1), re.I): print('CHANGELOG.md has no 2.4.3 release that names the ring and chart'); sys.exit(1)
 newest = releases[0] if releases else ''
-if newest != '2.4.2': print('the newest motion-explainer release is %s, want 2.4.2' % (newest or 'missing')); sys.exit(1)
+if newest != '2.4.3': print('the newest motion-explainer release is %s, want 2.4.3' % (newest or 'missing')); sys.exit(1)
 for manifest in ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
     if json.load(open(os.path.join(plugin, manifest))).get('version') != newest: print('%s does not name %s' % (manifest, newest)); sys.exit(1)
 for readme in sys.argv[2:]:
     row = next((line for line in open(readme) if re.match(r'^\| \[motion-explainer\]\(plugins/motion-explainer\) \|', line)), '')
-    if '| [2.4.2](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.4.2' % os.path.basename(readme)); sys.exit(1)
+    if '| [2.4.3](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.4.3' % os.path.basename(readme)); sys.exit(1)
 PY
 )" || return 1
   why=""
@@ -4261,6 +4294,8 @@ check "the engine draws the rim of a character in light and dark" the_engine_dra
 check "the cast stands with their tops at one height" the_cast_stands_with_their_tops_at_one_height
 check "actors and objects never overlap in any scene" actors_and_objects_never_overlap_in_any_scene
 check "chart lines are the same while nodes pop in and at rest" chart_lines_are_the_same_while_nodes_pop_in_and_at_rest
+check "a node on screen stays in place when its chart grows" a_node_on_screen_stays_in_place_when_its_chart_grows
+check "an object pushed by a new object slides to its new place" an_object_pushed_by_a_new_object_slides_to_its_new_place
 check "a clamped row puts the child nearest its parent directly under it" a_clamped_row_puts_the_child_nearest_its_parent_directly_under_it
 check "a row that fits under its parent is centered under it" a_row_that_fits_under_its_parent_is_centered_under_it
 check "a holder hangs and stands its items on the anchor line" a_holder_hangs_and_stands_its_items_on_the_anchor_line
@@ -4268,6 +4303,9 @@ check "a screen zooms to a rect of a taller page" a_screen_zooms_to_a_rect_of_a_
 check "a beat fires its effect, and a jump fires none" a_beat_fires_its_effect_and_a_jump_fires_none
 check "ring starts just outside the picture of the thing" ring_starts_just_outside_the_picture_of_the_thing
 check "ring is sized from the picture of the thing" ring_is_sized_from_the_picture_of_the_thing
+check "the ring of a rectangular picture starts as a rounded rectangle 8 pixels outside its box" the_ring_of_a_rectangular_picture_starts_as_a_rounded_rectangle_8_pixels_outside_its_box
+check "the ring of a round picture starts as a circle 8 pixels outside it" the_ring_of_a_round_picture_starts_as_a_circle_8_pixels_outside_it
+check "the ring grows by 12 pixels on every side for a small and a tall picture" the_ring_grows_by_12_pixels_on_every_side_for_a_small_and_a_tall_picture
 check "ring grows outward and is removed after it fades" ring_grows_outward_and_is_removed_after_it_fades
 check "a jump and reduced motion draw no ring" a_jump_and_reduced_motion_draw_no_ring
 check "fly lands at the point at names inside the target picture" fly_lands_at_the_point_at_names_inside_the_target_picture
@@ -4387,6 +4425,7 @@ check "motion-explainer is released as 2.3.0 with words that avoid what is drawn
 check "motion-explainer is released as 2.4.0 with the lift" motion_explainer_is_released_as_2_4_0_with_the_lift
 check "motion-explainer is released as 2.4.1 with the ring around the thing" motion_explainer_is_released_as_2_4_1_with_the_ring_around_the_thing
 check "motion-explainer is released as 2.4.2 with straight tree lines and words off name tags" motion_explainer_is_released_as_2_4_2_with_straight_tree_lines_and_words_off_name_tags
+check "motion-explainer is released as 2.4.3 with rings around the corners and charts that grow in place" motion_explainer_is_released_as_2_4_3_with_rings_around_the_corners_and_charts_that_grow_in_place
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show

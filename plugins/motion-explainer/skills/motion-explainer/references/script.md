@@ -284,7 +284,7 @@ A jump to a step, and a reader who asks for reduced motion, set the end state of
 | `kdx` | How far right of the center the sparkle sits, 40 when left out |
 | `puff` | `true` adds puffs of dust at both feet of the thing |
 | `slash` | `true` adds a slash across the thing |
-| `ring` | `true` surrounds the picture of the thing with a ring that starts 8 pixels outside it on every side, then grows outward as it fades |
+| `ring` | `true` surrounds the picture of the thing with a ring that starts 8 pixels outside it on every side, then grows outward by 12 pixels on every side as it fades. The ring follows the shape of the picture: a circle around a round picture, and a rounded rectangle that holds the corners of any other picture |
 
 `dx` and `dy` give the word's first spot. If the word would cover a picture, text, a name tag, an edge line, or the cast there, it moves to the nearest free spot within two word widths and inside the stage. When no spot that near is free, it stays at its first spot.
 
