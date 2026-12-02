@@ -46,11 +46,18 @@ repo-progress                         2         4     100%  2033-05-18 08:20:03
 | `--mcp` | スキルの代わりにMCPのサーバーと道具を集計 |
 | `--period 24h\|7d\|30d` | 1つの期間だけを表示 |
 | `--skill <name>` | 1つのスキルの全期間と直近30回の呼び出し |
+| `--installed` | 入っているスキルの説明の長さ、30日間の呼び出し、最も近い説明を表示 |
+| `--sort calls\|length\|overlap\|name` | `--installed`の並び順。既定は`calls` |
+| `--dir <folder>` | スキルのフォルダを追加。複数回指定できます |
 | `--json` | 短いJSON。ほかの引数と組み合わせられます |
 | `--help` | コマンドの案内 |
 
-呼び出しが0件のスキルは表に出ません。
-ログを有効にしてから使っていない候補は、この報告と入っているスキルを比べて探します。
+入っているスキルの報告には、呼び出しが0件のスキルも出ます。
+
+```text
+NAME                              SOURCE                                            DESC_CHARS  CALLS_30D  CLOSEST                          OVERLAP
+repo-progress                     /skills/repo                                             156          0  techdebt                              18%
+```
 
 ## 必要な物
 
@@ -69,6 +76,7 @@ Codexにはスキルの呼び出しの出来事が無いため、スキルのロ
 [仕組み](docs/how-it-works.ja.md)に、入力の決まりと計算方法を載せています。
 
 - agent-noticesのログのフォルダにある`skill-calls.jsonl.1`の後に`skill-calls.jsonl`を読みます。MCPでは`mcp-calls.jsonl.1`の後に`mcp-calls.jsonl`を読みます
+- `--installed`では、利用者のClaude Code、Claudeプラグインのキャッシュ、Codex、共通エージェントのスキル用フォルダ、現在のフォルダの`.claude/skills`、各`--dir`で指定したフォルダにある`SKILL.md`を読みます
 - 動かす物は`jq`と`date`だけです
 - 何も書かず、状態を保存しません
 - どのサービスにも何も送りません

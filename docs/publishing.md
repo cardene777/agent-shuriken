@@ -49,6 +49,7 @@ Each directory takes one plugin folder at a time, and a maintainer submits it fr
 | skill-usage | Ready to submit after its first release. Its name is made of generic words, so a version may be held for a reviewer | Ready to upload after its first release, with its icon set the same way |
 | slides | Ready to submit after its first release. Its name is made of generic words, so a version may be held for a reviewer | Ready to upload after its first release, with its icon set the same way |
 | socratic-tutor | Ready to submit after its first release. Its name is made of generic words, so a version may be held for a reviewer | Ready to upload after its first release, with its icon set the same way |
+| t3-session-check | Ready to submit after its first release | Ready to upload after its first release, with its icon set the same way |
 | techdebt | Ready to submit | Ready to upload, with its icon set the same way |
 
 Names made only of generic words can also be held for a reviewer in Anthropic's directory.
@@ -110,6 +111,14 @@ The listing text comes from `interface` in `.codex-plugin/plugin.json`, where `d
 | Question | launchd-status |
 |---|---|
 | Reads personal data | The launch agent plists on your Mac, the status launchd returns, and the modified times and sizes of the log files named by each plist. It reads error log text only when you ask why a job failed |
+| Stores personal data | No. It writes nothing and keeps no files |
+| Sends data elsewhere | Nothing |
+| Keeps data for | It keeps nothing |
+| Intended for people under 18 | No |
+
+| Question | t3-session-check |
+|---|---|
+| Reads personal data | T3 Code thread event types, times, commands, actors, titles, project names, current locations, and visible pull request states from `statev2.sqlite`. For an unknown stop, only the matching provider event's `payload.exitKind` |
 | Stores personal data | No. It writes nothing and keeps no files |
 | Sends data elsewhere | Nothing |
 | Keeps data for | It keeps nothing |

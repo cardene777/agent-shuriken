@@ -124,6 +124,7 @@ JA_ALLOWED=(
   plugins/digital-dashboard/skills/digital-dashboard/references/time-axis.md
   plugins/digital-dashboard/THIRD_PARTY_NOTICES.md
   plugins/product-deck/skills/product-deck/tests/test-product-deck.sh
+  plugins/t3-session-check/skills/t3-session-check/tests/test-t3-session-check.sh
   plugins/product-deck/skills/product-deck/scripts/audit-text.mjs
   plugins/product-deck/skills/product-deck/references/banned-words.txt
   plugins/japanese-writing/skills/japanese-writing/references/word-pairs-sources.tsv
