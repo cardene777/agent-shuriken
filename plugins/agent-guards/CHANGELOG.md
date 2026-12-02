@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- A `no-new-deps [owner/name ...]` convention refuses commands that add a dependency, such as `npm install <package>`, `pip install <package>`, `cargo add`, `go get`, and `brew install`, and file writes whose lines run one, in the repositories it names, or in your own repositories when it names none, says to ask the owner first, and turns off with `AGENT_GUARDS_NO_NEW_DEPS=off`.
+
 ## [0.15.0] - 2026-12-02
 
 - A `title-prefixes <prefix> ...` convention refuses issue and pull request titles that start with none of its prefixes in your own repositories, turns off with `AGENT_GUARDS_TITLE_PREFIX=off`, and, like `commit-prefixes`, accepts quoted prefixes that contain spaces.

@@ -18,7 +18,7 @@ mkdir -p "$HOME" "$WORK"
 unset XDG_CONFIG_HOME XDG_DATA_HOME AGENT_GUARDS_SECRET_READ AGENT_GUARDS_SECRET_WRITE AGENT_GUARDS_ONEPASSWORD \
   AGENT_GUARDS_OUTBOUND AGENT_GUARDS_GIT AGENT_GUARDS_DELETE AGENT_GUARDS_RECORD AGENT_GUARDS_HARD_LINKS \
   AGENT_GUARDS_STARTUP_KEYS AGENT_GUARDS_SYSTEM AGENT_GUARDS_CHAIN AGENT_GUARDS_OTHER_REPOS AGENT_GUARDS_DEFAULT_BRANCH \
-  AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_CI GH_REPO
+  AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_CI AGENT_GUARDS_NO_NEW_DEPS GH_REPO
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset AGENT_GUARDS_PROCESSES
 
@@ -1028,6 +1028,9 @@ git -C "$WORK/fork" remote add origin "${SSH_USER}github.com:me/proj.git"
 git -C "$WORK/fork" remote add upstream https://github.com/other/proj.git
 git -C "$WORK/mine" remote add origin https://github.com/me/tool.git
 git -C "$WORK/theirs" remote add origin "ssh://${SSH_USER}github.com/other/lib.git"
+# site is a second clone of the user's own, under the my-org owner, for the checks that name repositories.
+git init -q "$WORK/site"
+git -C "$WORK/site" remote add origin "${SSH_USER}github.com:my-org/site.git"
 own_owners() { mkdir -p "$HOME/.config/agent-guards"; printf '%s\n' '# my accounts' me my-org > "$HOME/.config/agent-guards/own-owners"; }
 no_own_owners() { rm -f "$HOME/.config/agent-guards/own-owners"; }
 
@@ -1592,7 +1595,7 @@ convention_variables() {
   return "$result"
 }
 
-CONVENTION_WORDS=(conventions package-manager commit-prefixes title-prefixes no-ci AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_TITLE_PREFIX AGENT_GUARDS_CI)
+CONVENTION_WORDS=(conventions package-manager commit-prefixes title-prefixes no-ci no-new-deps AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_TITLE_PREFIX AGENT_GUARDS_CI AGENT_GUARDS_NO_NEW_DEPS)
 
 docs_name_conventions() {
   local f w
@@ -1609,6 +1612,155 @@ changelog_names_conventions() {
   for w in "${CONVENTION_WORDS[@]}"; do
     case "$entries" in *"$w"*) ;; *) why="no section of the changelog names $w"; return 1 ;; esac
   done
+}
+
+# ---------------------------------------------------------------------------------------------
+# The no-new-deps line: commands that add a dependency, and file writes whose text runs one, are
+# refused in the repositories the line names, or wherever the conventions hold when it names none.
+# Commands that install only the dependencies already listed pass.
+
+NO_NEW_DEPS_COMMANDS=('npm install left-pad' 'npm i left-pad' 'pnpm add left-pad' 'yarn add left-pad' 'bun add left-pad'
+  'pip install requests' 'pip3 install requests' 'uv add requests' 'uv pip install requests' 'uv tool install ruff'
+  'cargo add serde' 'cargo install ripgrep' 'go get github.com/pkg/errors' 'go install golang.org/x/tools/gopls@latest'
+  'gem install rails' 'brew install jq' "bash -c 'pip install requests'" 'npm test && pnpm add left-pad')
+NO_NEW_DEPS_INSTALLS=('npm install' 'pnpm install' 'npm ci' 'yarn install' 'pip install -r requirements.txt' 'uv sync')
+
+no_new_deps_refused() {
+  own_owners
+  conventions 'no-new-deps me/tool my-org/site'
+  local c d result=0
+  for d in "$WORK/mine" "$WORK/site"; do
+    for c in "${NO_NEW_DEPS_COMMANDS[@]}"; do
+      [ "$result" -eq 0 ] && { refuses git "$(event_bash "$c" "$d")" "$c in ${d##*/}, a named repository" || result=1; }
+    done
+  done
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+no_new_deps_installs_pass() {
+  own_owners
+  conventions 'no-new-deps me/tool'
+  local c result=0
+  for c in "${NO_NEW_DEPS_INSTALLS[@]}"; do
+    [ "$result" -eq 0 ] && { passes git "$(event_bash "$c" "$WORK/mine")" "$c in mine, a named repository" || result=1; }
+  done
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+no_new_deps_other_repos_pass() {
+  own_owners
+  conventions 'no-new-deps me/tool'
+  local c d result=0
+  # site is the user's own but not named, notes has no remote, and $WORK is outside any repository.
+  for d in "$WORK/site" "$WORK/theirs" "$WORK/fork" "$DBW/notes" "$WORK"; do
+    for c in 'npm install left-pad' 'pip install requests' 'cargo add serde' 'brew install jq'; do
+      [ "$result" -eq 0 ] && { passes git "$(event_bash "$c" "$d")" "$c in ${d##*/}, not named" || result=1; }
+    done
+  done
+  for d in "$WORK/site" "$WORK/theirs"; do
+    [ "$result" -eq 0 ] && { passes secret-write "$(event_text Write "$d/setup.sh" $'#!/bin/sh\npip install requests')" "Write of a script running pip install requests in ${d##*/}, not named" || result=1; }
+  done
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+no_new_deps_without_names() {
+  own_owners
+  conventions 'no-new-deps'
+  local c d result=0
+  for d in "$WORK/mine" "$WORK/site" "$DBW/notes" "$WORK"; do
+    for c in 'npm install left-pad' 'pip install requests'; do
+      [ "$result" -eq 0 ] && { refuses git "$(event_bash "$c" "$d")" "$c in ${d##*/} with a bare no-new-deps line" || result=1; }
+    done
+  done
+  for d in "$WORK/theirs" "$WORK/fork"; do
+    [ "$result" -eq 0 ] && { passes git "$(event_bash 'pip install requests' "$d")" "pip install requests in ${d##*/}, another owner's clone" || result=1; }
+  done
+  [ "$result" -eq 0 ] && { refuses secret-write "$(event_text Write "$WORK/mine/setup.sh" 'pip install requests')" 'Write of a script running pip install requests in mine with a bare line' || result=1; }
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_text Write "$WORK/theirs/setup.sh" 'pip install requests')" "Write of a script running pip install requests in theirs, another owner's clone" || result=1; }
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+no_new_deps_writes_refused() {
+  own_owners
+  conventions 'no-new-deps me/tool'
+  local result=0
+  refuses secret-write "$(event_text Write "$WORK/mine/setup.sh" $'#!/bin/sh\nset -e\npip install requests')" 'Write of a script holding pip install requests' || result=1
+  [ "$result" -eq 0 ] && { refuses secret-write "$(event_text Write "$WORK/mine/scripts/bootstrap.sh" 'cd app && npm install left-pad')" 'Write of a script running npm install left-pad after &&' || result=1; }
+  [ "$result" -eq 0 ] && { refuses secret-write "$(event_text Edit "$WORK/mine/scripts/setup.sh" 'cargo add serde')" 'Edit whose new text is cargo add serde' || result=1; }
+  [ "$result" -eq 0 ] && { refuses secret-write "$(event_patch "$(patch_of "*** Add File: $WORK/mine/install.sh"$'\n+#!/bin/sh\n+uv add httpx')")" 'a Codex patch adding a script with uv add httpx' || result=1; }
+  [ "$result" -eq 0 ] && { refuses secret-write "$(event_patch "$(patch_of "*** Update File: $WORK/mine/scripts/setup.sh"$'\n@@\n-echo ready\n+gem install rails')")" 'a Codex patch changing a script to gem install rails' || result=1; }
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+no_new_deps_mentions_pass() {
+  own_owners
+  conventions 'no-new-deps me/tool'
+  local result=0
+  passes secret-write "$(event_text Write "$WORK/mine/setup.sh" $'#!/bin/sh\necho npm install left-pad')" 'Write of a script that echoes npm install left-pad' || result=1
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_text Write "$WORK/mine/README.md" 'Run npm install left-pad to try it.')" 'Write of a Markdown sentence naming npm install left-pad' || result=1; }
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_text Edit "$WORK/mine/docs/setup.md" 'To add it, you would run pip install requests by hand.')" 'Edit of a sentence naming pip install requests' || result=1; }
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_patch "$(patch_of "*** Add File: $WORK/mine/NOTES.md"$'\n+Try pip install requests if you need it.')")" 'a Codex patch adding a sentence naming pip install requests' || result=1; }
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_text Write "$WORK/mine/setup.sh" $'#!/bin/sh\nnpm ci\npip install -r requirements.txt')" 'Write of a script installing only listed dependencies' || result=1; }
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_text Write "$WORK/mine/docs/install.md" $'```sh\npip install requests\n```')" 'Write of a Markdown code block showing pip install requests' || result=1; }
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+# asks_owner <reason> <package> <label>: the refusal names the package and says to ask the owner.
+asks_owner() {
+  [ -n "$1" ] || { why="$3 was not refused"; return 1; }
+  printf '%s' "$1" | grep -qi owner || { why="the refusal of $3 does not say to ask the owner: $1"; return 1; }
+  case "$1" in *"$2"*) ;; *) why="the refusal of $3 does not name $2: $1"; return 1 ;; esac
+}
+
+no_new_deps_refusal_asks_owner() {
+  own_owners
+  conventions 'no-new-deps me/tool'
+  local result=0
+  asks_owner "$(reason git "$(event_bash 'pip install requests' "$WORK/mine")")" requests 'pip install requests in mine' || result=1
+  [ "$result" -eq 0 ] && { asks_owner "$(reason git "$(event_bash 'cargo add serde' "$WORK/mine")")" serde 'cargo add serde in mine' || result=1; }
+  [ "$result" -eq 0 ] && { asks_owner "$(reason secret-write "$(event_text Write "$WORK/mine/setup.sh" 'npm install left-pad')")" left-pad 'a Write of a script running npm install left-pad' || result=1; }
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+no_new_deps_turns_off() {
+  own_owners
+  conventions 'no-new-deps me/tool' 'package-manager pnpm' 'no-ci'
+  local c pm ci result=0
+  pm="$(event_bash 'npm install' "$WORK/mine")"
+  ci="$(event_file Write "$WORK/mine/.github/workflows/ci.yml")"
+  # With the variable off, adding passes and the other convention checks still refuse.
+  for c in 'pip install requests' 'pnpm add left-pad' 'cargo add serde' 'brew install jq'; do
+    [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_NO_NEW_DEPS git "$(event_bash "$c" "$WORK/mine")" git "$pm" secret-write "$ci" || result=1; }
+  done
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_NO_NEW_DEPS secret-write "$(event_text Write "$WORK/mine/setup.sh" 'pip install requests')" secret-write "$ci" git "$pm" || result=1; }
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+docs_name_no_new_deps() {
+  local f w unreleased
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in no-new-deps AGENT_GUARDS_NO_NEW_DEPS; do
+      grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
+    done
+  done
+  unreleased="$(awk '/^## \[Unreleased\]/{f=1; next} /^## \[/{f=0} f' "$PLUGIN/CHANGELOG.md")"
+  case "$unreleased" in *no-new-deps*) ;; *) why="the Unreleased section of the changelog does not name no-new-deps"; return 1 ;; esac
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -2146,6 +2298,15 @@ check "without conventions nothing is refused for a convention" conventions_with
 check "each convention check turns off with its own variable" convention_variables
 check "the docs name the convention checks" docs_name_conventions
 check "the changelog names the convention checks" changelog_names_conventions
+check "no-new-deps refuses commands that add a dependency in a named repository" no_new_deps_refused
+check "no-new-deps lets installs of listed dependencies pass" no_new_deps_installs_pass
+check "no-new-deps lets other repositories add dependencies" no_new_deps_other_repos_pass
+check "no-new-deps without names holds wherever the conventions hold" no_new_deps_without_names
+check "no-new-deps refuses writes of files that add a dependency" no_new_deps_writes_refused
+check "no-new-deps lets writes that mention an install pass" no_new_deps_mentions_pass
+check "no-new-deps refusal says to ask the owner" no_new_deps_refusal_asks_owner
+check "no-new-deps turns off with its variable" no_new_deps_turns_off
+check "the docs and the changelog describe no-new-deps" docs_name_no_new_deps
 check "the default-branch line turns the default branch checks on" default_branch_line_turns_on
 check "the off variable wins over the default-branch line" default_branch_off_wins
 check "the docs and the changelog name the default-branch line" docs_name_default_branch_line
