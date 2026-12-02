@@ -1,7 +1,0 @@
-interface:
-  display_name: "Sync Anthropic Docs"
-  short_description: "Track Anthropic documentation changes"
-  default_prompt: "Use $sync-anthropic-docs to check Anthropic's public sources and report agent instructions that may need updates."
-
-policy:
-  allow_implicit_invocation: true
