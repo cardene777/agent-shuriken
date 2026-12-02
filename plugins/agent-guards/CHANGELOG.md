@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-03
+
 - A `title-rejects <pattern> [reason]` convention refuses issue and pull request titles that match its Python regular expression in your own repositories, keeps each line as a separate rule, skips patterns that do not compile, and turns off with `AGENT_GUARDS_TITLE_REJECTS=off`.
 
 ## [0.16.0] - 2026-12-02
@@ -98,7 +100,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The git hook refuses force pushes, `git reset --hard`, `--no-verify`, `git clean -f`, and commands that throw away uncommitted changes, and the delete hook refuses deletes of the root, the home folder, the current folder, and system folders; both show the refused command with a leading `!`
 - `~/.config/agent-guards/secret-paths` and `protected-paths` add your own places, each hook turns off with its own `AGENT_GUARDS_*` variable, and `AGENT_GUARDS_RECORD=on` writes one line per refusal
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.16.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.17.0...HEAD
+[0.17.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.17.0
 [0.16.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.16.0
 [0.15.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.15.0
 [0.14.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.14.0
