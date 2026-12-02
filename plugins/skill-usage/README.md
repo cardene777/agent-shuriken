@@ -58,6 +58,26 @@ NAME                              SOURCE                                        
 repo-progress                     /skills/repo                                             156          0  techdebt                              18%
 ```
 
+### Measure skill selection
+
+In Claude Code, the skill can also measure whether the right skill loads for a request, with `skill_selection.py`.
+Ask, for example, "Does the right skill load for my requests?"
+When you have no requests yet, the agent drafts them from your installed skills' descriptions, including requests that should load no skill, and shows them to you to correct.
+Before each run, it says how many requests there are and that each one starts Claude Code once on your plan, and it starts only after you agree.
+
+```text
+ran 6, not judged 0
+wrong pick 2/4 (50.0%): another skill 1, no skill 1
+needless load 1/2 (50.0%)
+another skill: repo-progress:repo-progress -> techdebt:techdebt
+no skill: compare-report:compare-report
+needless load: plain-1 -> techdebt:techdebt
+```
+
+To compare settings, run once per setting, such as `--settings '{"skillListingMaxDescChars":120}'`, each into its own results file.
+Results vary between runs of the same setting, so small differences are not evidence.
+A run stopped partway continues when the same command runs again.
+
 ## Requirements
 
 | Tool or setting | When it is needed |
@@ -66,6 +86,7 @@ repo-progress                     /skills/repo                                  
 | `jq` | Always |
 | The agent-notices plugin with `AGENT_NOTICES_SKILL_LOG=on` | For skill calls |
 | `AGENT_NOTICES_MCP_LOG=on` | For MCP calls |
+| Claude Code, Python 3, and `git` | For the selection measure, which runs only in Claude Code |
 
 Only calls made after the matching setting is enabled are counted.
 Skill calls cover Claude Code because Codex has no skill call event.
@@ -74,11 +95,20 @@ Skill calls cover Claude Code because Codex has no skill call event.
 
 [How it works](docs/how-it-works.md) gives the exact input rules and calculations.
 
+The call counts and `--installed` only read.
+
 - It reads `skill-calls.jsonl.1` and then `skill-calls.jsonl`, or `mcp-calls.jsonl.1` and then `mcp-calls.jsonl`, under the agent-notices log folder
 - With `--installed`, it reads `SKILL.md` files from the user Claude Code, Claude plugin cache, Codex, and shared agent skill folders; the current folder's `.claude/skills`; and every folder passed with `--dir`
 - It runs only `jq` and `date`
 - It writes nothing and keeps no state
 - It sends nothing to any service
+
+The selection measure, `skill_selection.py`, is the one part that runs Claude Code, sends text, and keeps files, and the agent asks before each run.
+
+- It runs `claude -p` once per request, with hooks, session records, and MCP servers off and only the `Skill`, `Read`, `Grep`, and `Glob` tools, in a throwaway folder made by `git init` and removed at the end
+- It stops each run at the first skill call, so no skill runs
+- It sends the request texts to Anthropic through your own Claude Code, like any prompt you type; the script sends nothing else
+- It keeps the requests file and one results file per setting under `~/.local/share/skill-usage/selection/`, readable only by you
 
 ## License
 
