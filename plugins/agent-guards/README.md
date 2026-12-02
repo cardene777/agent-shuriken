@@ -7,7 +7,7 @@ English · [日本語](README.ja.md)
 An agent that runs shell commands for you can read `~/.ssh/id_ed25519` or `.env` while it looks for a setting, paste what it read into an issue, run `git push --force` to get past a rejected push, or run `rm -rf ~ /tmp/build` with a stray space.
 Each of these takes one command, and none of them can be undone after the command runs.
 This plugin adds six hooks that run before every shell command, file read, and file edit the agent makes, and refuse those commands with a reason the agent can act on.
-Four of the hooks run more than one check in the same process, so the sixteen checks start no more processes than the six hooks.
+Four of the hooks run more than one check in the same process, so the seventeen checks start no more processes than the six hooks.
 The hooks never approve a command; anything they do not refuse goes on to your agent's own permission rules as before.
 
 ## Install
@@ -40,6 +40,7 @@ Each check turns off with its own variable; a check named after another one in p
 | Startup keys (secret write) | A literal value in a variable named like a key (ending in `_KEY`, `_TOKEN`, `_SECRET`, or `_PASSWORD`), or any key-shaped value, written into `.zshrc`, `.bashrc`, `.profile`, the fish config, or another shell startup file, also in a dotfiles folder or under a chezmoi source name, by the file tools, a Codex patch, or a command such as `echo ... >> ~/.zshrc`. It names the file and the variable, never the value | Values read at startup, such as `"$(security find-generic-password -s NAME -w)"`, placeholders such as `REPLACE_ME`, and every other line | `AGENT_GUARDS_STARTUP_KEYS=off` |
 | Chain (outbound) | `cast send`, `cast publish`, the sending forms of `cast rpc` and `cast erc20-token`, `forge script --broadcast`, `forge create`, and `hardhat ignition deploy`, when the target is not `127.0.0.1`, `localhost`, or `::1`, or cannot be read | The same commands against a chain on this machine, and reads such as `cast call` | `AGENT_GUARDS_CHAIN=off` |
 | Other repositories (outbound) | With an `own-owners` list, issues, pull requests, comments, reviews, and title or body edits sent with `gh` or `gh api` to a repository of an owner not in the list, a `git push` to such a repository, GraphQL mutations, and repositories held in variables | Sends to your own owners, reads, label changes, and every send when there is no list | `AGENT_GUARDS_OTHER_REPOS=off` |
+| Title prefix (outbound) | With `title-prefixes <prefix> ...` in your `conventions` file, issue and pull request titles sent to your own repositories by `gh issue create`, `gh pr create`, their `edit` forms, or the matching `gh api` endpoints, when the title starts with none of the prefixes | Titles with a prefix, commands that supply no title, sends to another owner's repository, and everything without the line | `AGENT_GUARDS_TITLE_PREFIX=off` |
 | System (delete) | `mount`, `umount`, `chroot`, `pfctl`, `mkfs`, and `osascript` running a shell script with administrator privileges, also behind `sudo` and `bash -c` | The same names as arguments, such as `grep mount notes.txt`, and other `osascript` scripts | `AGENT_GUARDS_SYSTEM=off` |
 | Default branch (git and secret write) | Only with `AGENT_GUARDS_DEFAULT_BRANCH=on` or a `default-branch` line in your conventions file: a Write, Edit, MultiEdit, or NotebookEdit tool call or a Codex patch to a file git does not ignore, and `git add`, `git commit`, `git push`, `git merge`, and `git rebase`, in a repository whose checked-out branch is its default branch, also with `git -C <folder>`, after `cd <folder>`, in a linked worktree, and on a detached HEAD. A `cd` or `-C` path from a variable is refused too | The same on another branch, files git ignores, files outside a repository, a repository with no commit yet, pushes that send only tags, and the repositories in your `default-branch-repos` list | `AGENT_GUARDS_DEFAULT_BRANCH=off`, even with the line. Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` or the `default-branch` line |
 | Package manager (git) | With `package-manager <name>` in your `conventions` file, the installing commands of the other package managers among npm, pnpm, yarn, and bun, such as `npm install`, `npm ci`, `yarn add`, a bare `yarn`, and `bun add`, also behind `sudo`, `env`, and `bash -c`. The reason names the command of the chosen one | Running scripts, `npx`, `pnpm dlx`, and the other package runners, every command of the chosen package manager, and everything without the line | `AGENT_GUARDS_PACKAGE_MANAGER=off` |
@@ -57,7 +58,7 @@ Like `find -delete`, a `find` piped to a deleting `xargs` command is checked at 
 The delete check reads the body of a here-document fed to a shell, such as `bash <<EOF`, and refuses interpreter code that opens a conversation record for writing, such as `python3 -c "open('<record>', 'w')"`.
 It also refuses clearing a whole temporary folder at once with a command such as `rm -rf /tmp/*`; a named entry such as the agent's own `mktemp -d` folder still passes.
 
-A refused git, default branch, package manager, commit subject, git hook manager, delete, system, process, chain, or other-repository command comes back with the same command after a leading `!`, so you can run it yourself when you mean it.
+A refused git, default branch, package manager, commit subject, title prefix, git hook manager, delete, system, process, chain, or other-repository command comes back with the same command after a leading `!`, so you can run it yourself when you mean it.
 In Claude Code, a line typed with a leading `!` runs in your shell as your own command; in Codex, run the command in a terminal.
 
 Set a variable in the `env` field of `~/.claude/settings.json` for Claude Code, or in your shell's startup file for Codex.
@@ -96,7 +97,8 @@ Each line turns on its checks, and a missing file or line refuses nothing.
 | Line | What it does |
 |---|---|
 | `package-manager <name>` | `<name>` is `npm`, `pnpm`, `yarn`, or `bun`, and the installing commands of the other three are refused |
-| `commit-prefixes <prefix> ...` | A commit subject must start with one of the prefixes |
+| `commit-prefixes <prefix> ...` | A commit subject must start with one of the prefixes; quote a prefix to include a space |
+| `title-prefixes <prefix> ...` | An issue or pull request title sent to your own repository must start with one of the prefixes; quote a prefix to include a space |
 | `no-ci` | CI files and local git hook managers are not written |
 | `default-branch` | Edits and `git add`, `git commit`, `git push`, `git merge`, and `git rebase` on the default branch are refused, as with `AGENT_GUARDS_DEFAULT_BRANCH=on`. `AGENT_GUARDS_DEFAULT_BRANCH=off` turns them off even with the line |
 
@@ -104,6 +106,7 @@ Each line turns on its checks, and a missing file or line refuses nothing.
 # ~/.config/agent-guards/conventions
 package-manager pnpm
 commit-prefixes ✨ 🐛 🔧 📝 ✅ 🎨 ⚡ 🔐 🔥 🚚 ⏪
+title-prefixes "✨ feat" "🐛 fix" "🔧 refactor" "📝 docs"
 no-ci
 default-branch
 ```
