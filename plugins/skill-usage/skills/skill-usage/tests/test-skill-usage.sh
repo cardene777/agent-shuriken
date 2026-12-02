@@ -30,7 +30,13 @@ mcp_line() {
   jq -nc --arg server "$1" --arg tool "$2" --arg start "$(stamp "$3")" --argjson duration "$4" --argjson ok "$5" \
     '{v:1, server:$server, tool:$tool, start:$start, end:$start, duration_ms:$duration, ok:$ok}'
 }
-run() { bash "$SCRIPT" "$@"; }
+run() {
+  if [ -n "${RUN_CWD:-}" ]; then
+    (cd "$RUN_CWD" && bash "$SCRIPT" "$@")
+  else
+    bash "$SCRIPT" "$@"
+  fi
+}
 json_ok() { printf '%s\n' "$1" | jq -e "$2" > /dev/null 2>&1; }
 
 make_skill_fixture() {
@@ -164,6 +170,149 @@ the_plugin_is_listed_and_documented() {
   grep -Fq AGENT_NOTICES_SKILL_LOG "$PLUGIN/README.md" && grep -Fq AGENT_NOTICES_MCP_LOG "$PLUGIN/README.md" || { why="plugin README does not name both logging settings"; return 1; }
 }
 
+installed_skill() {
+  local root="$1" name="$2" description="$3"
+  mkdir -p "$root/$name"
+  printf '%s\n' '---' "name: $name" "$description" '---' 'Fixture body.' > "$root/$name/SKILL.md"
+}
+
+make_installed_fixture() {
+  local cache="$HOME/.claude/plugins/cache/marketplace/catalog" log="$T/installed-log"
+  INSTALLED_PROJECT="$T/installed-project"
+  INSTALLED_EXTRA="$T/extra-skills"
+  INSTALLED_CLAUDE="$HOME/.claude/skills"
+  INSTALLED_CODEX="$HOME/.codex/skills"
+  INSTALLED_AGENTS="$HOME/.agents/skills"
+  INSTALLED_PLUGIN="$cache/2.0.0/skills"
+
+  installed_skill "$INSTALLED_CLAUDE" claude-one 'description: Shared words travel together'
+  installed_skill "$INSTALLED_CLAUDE" claude-same 'description: Shared words travel together'
+  installed_skill "$INSTALLED_CLAUDE" claude-none 'description: Quartz velvet nebula'
+  installed_skill "$INSTALLED_CLAUDE" claude-other 'description: Crimson amber saffron'
+  installed_skill "$INSTALLED_CLAUDE" folded $'description: >\n  Folded words travel\n  together'
+  installed_skill "$INSTALLED_CLAUDE" literal $'description: |\n  Literal words\n  stay separate'
+  installed_skill "$INSTALLED_CLAUDE" zero-long 'description: A deliberately long description with isolated vocabulary for ordering the zero call skills before every shorter description'
+  installed_skill "$INSTALLED_CLAUDE" zero-short 'description: Tiny description'
+  installed_skill "$INSTALLED_CLAUDE" called-one 'description: One call ordering sample'
+  installed_skill "$cache/1.0.0/skills" retired 'description: This older plugin version must not be listed'
+  installed_skill "$INSTALLED_PLUGIN" catalog 'description: Plugin catalog description'
+  installed_skill "$INSTALLED_CODEX" codex-skill 'description: Codex folder description'
+  installed_skill "$INSTALLED_AGENTS" agents-skill 'description: Agents folder description'
+  installed_skill "$INSTALLED_PROJECT/.claude/skills" project-skill 'description: Project folder description'
+  installed_skill "$INSTALLED_EXTRA" extra-skill 'description: Extra folder description'
+
+  mkdir -p "$log"
+  {
+    skill_line claude-one $((2 * 86400)) 1 true
+    skill_line marketplace:catalog $((3 * 86400)) 1 true
+    skill_line marketplace:catalog $((4 * 86400)) 1 true
+  } > "$log/skill-calls.jsonl.1"
+  {
+    skill_line claude-one $((5 * 86400)) 1 true
+    skill_line called-one $((6 * 86400)) 1 true
+    skill_line marketplace:catalog $((31 * 86400)) 1 true
+    skill_line catalog $((1 * 86400)) 1 true
+  } > "$log/skill-calls.jsonl"
+  export SKILL_USAGE_LOG_DIR="$log"
+  RUN_CWD="$INSTALLED_PROJECT"
+}
+
+installed_json() {
+  run --installed --json 2>"$T/err"
+}
+
+--installed_lists_the_skills_of_each_folder_with_their_measures() {
+  make_installed_fixture
+  local out name source
+  out="$(installed_json)" || { why="--installed --json did not exit 0; --installed is not implemented"; return 1; }
+  while IFS=$'\t' read -r name source; do
+    printf '%s\n' "$out" | jq -e --arg name "$name" --arg source "$source" '[.[] | select(.name == $name)] | length == 1 and .[0].source == $source and (.[0].description_length | type) == "number" and (.[0].calls | type) == "number" and (.[0].closest | type) == "string" and (.[0].overlap | type) == "number"' > /dev/null 2>&1 || { why="--installed did not give $name its source and all measures"; return 1; }
+  done <<EOF
+claude-one	$INSTALLED_CLAUDE
+claude-same	$INSTALLED_CLAUDE
+claude-none	$INSTALLED_CLAUDE
+claude-other	$INSTALLED_CLAUDE
+folded	$INSTALLED_CLAUDE
+literal	$INSTALLED_CLAUDE
+zero-long	$INSTALLED_CLAUDE
+zero-short	$INSTALLED_CLAUDE
+called-one	$INSTALLED_CLAUDE
+catalog	$INSTALLED_PLUGIN
+codex-skill	$INSTALLED_CODEX
+agents-skill	$INSTALLED_AGENTS
+project-skill	$INSTALLED_PROJECT/.claude/skills
+EOF
+  for name in claude-one claude-same claude-none claude-other folded literal zero-long zero-short called-one catalog codex-skill agents-skill project-skill; do
+    printf '%s\n' "$out" | jq -e --arg name "$name" '[.[] | select(.name == $name)] | length == 1' > /dev/null 2>&1 || { why="--installed did not list fixture skill $name exactly once"; return 1; }
+  done
+  printf '%s\n' "$out" | jq -e 'all(.[]; .name != "retired")' > /dev/null 2>&1 || { why="--installed included the older plugin version"; return 1; }
+}
+
+--installed_counts_calls_by_the_name_the_agent_calls() {
+  make_installed_fixture
+  local out
+  out="$(installed_json)" || { why="--installed --json did not exit 0; --installed is not implemented"; return 1; }
+  printf '%s\n' "$out" | jq -e '[.[] | select(.name == "claude-one")][0].calls == 2 and [.[] | select(.name == "marketplace:catalog")][0].calls == 2 and [.[] | select(.name == "catalog")] | length == 0 and [.[] | select(.name == "zero-short")][0].calls == 0' > /dev/null 2>&1 || { why="--installed did not count exact 30-day log names, including the plugin prefix"; return 1; }
+}
+
+--installed_measures_overlap_from_shared_words_and_character_pairs() {
+  make_installed_fixture
+  installed_skill "$INSTALLED_CLAUDE" japanese-one 'description: 日本語説明は似た文字列です'
+  installed_skill "$INSTALLED_CLAUDE" japanese-two 'description: 日本語説明は似た文字です'
+  local out
+  out="$(installed_json)" || { why="--installed --json did not exit 0; --installed is not implemented"; return 1; }
+  printf '%s\n' "$out" | jq -e '[.[] | select(.name == "claude-one")][0] | .closest == "claude-same" and .overlap == 100' > /dev/null 2>&1 || { why="--installed did not give identical English descriptions 100 percent overlap"; return 1; }
+  printf '%s\n' "$out" | jq -e '[.[] | select(.name == "claude-none")][0] | .overlap == 0' > /dev/null 2>&1 || { why="--installed did not give disjoint English descriptions 0 percent overlap"; return 1; }
+  printf '%s\n' "$out" | jq -e '[.[] | select(.name == "japanese-one")][0] | .closest == "japanese-two" and .overlap > 0' > /dev/null 2>&1 || { why="--installed did not measure Japanese character-pair overlap"; return 1; }
+}
+
+--installed_reads_one-line_and_block_descriptions() {
+  make_installed_fixture
+  local out one folded literal
+  one='Shared words travel together'
+  folded=$'Folded words travel together\n'
+  literal=$'Literal words\nstay separate\n'
+  out="$(installed_json)" || { why="--installed --json did not exit 0; --installed is not implemented"; return 1; }
+  printf '%s\n' "$out" | jq -e --argjson one "$(jq -n --arg text "$one" '$text | length')" --argjson folded "$(jq -n --arg text "$folded" '$text | length')" --argjson literal "$(jq -n --arg text "$literal" '$text | length')" '[.[] | select(.name == "claude-one")][0].description_length == $one and [.[] | select(.name == "folded")][0].description_length == $folded and [.[] | select(.name == "literal")][0].description_length == $literal' > /dev/null 2>&1 || { why="--installed did not count one-line, folded, and literal frontmatter text"; return 1; }
+}
+
+--installed_sorts_by_calls_length_overlap_or_name() {
+  make_installed_fixture
+  local default calls length overlap name rc
+  default="$(installed_json)" || { why="--installed --json did not exit 0; --installed is not implemented"; return 1; }
+  calls="$(run --installed --sort calls --json 2>"$T/err")" || { why="--installed --sort calls did not exit 0; --installed is not implemented"; return 1; }
+  length="$(run --installed --sort length --json 2>"$T/err")" || { why="--installed --sort length did not exit 0; --installed is not implemented"; return 1; }
+  overlap="$(run --installed --sort overlap --json 2>"$T/err")" || { why="--installed --sort overlap did not exit 0; --installed is not implemented"; return 1; }
+  name="$(run --installed --sort name --json 2>"$T/err")" || { why="--installed --sort name did not exit 0; --installed is not implemented"; return 1; }
+  printf '%s\n' "$default" | jq -e '([.[].name] | index("zero-long")) < ([.[].name] | index("zero-short")) and ([.[].name] | index("zero-short")) < ([.[].name] | index("called-one"))' > /dev/null 2>&1 || { why="default --installed order was not fewest calls then longest description"; return 1; }
+  [ "$(printf '%s\n' "$calls" | jq -c '[.[] | .name]')" = "$(printf '%s\n' "$default" | jq -c '[.[] | .name]')" ] || { why="--sort calls did not order by fewest calls"; return 1; }
+  printf '%s\n' "$length" | jq -e '.[0].name == "zero-long"' > /dev/null 2>&1 || { why="--sort length did not put the longest description first"; return 1; }
+  printf '%s\n' "$overlap" | jq -e '.[0].overlap == 100' > /dev/null 2>&1 || { why="--sort overlap did not put the greatest overlap first"; return 1; }
+  printf '%s\n' "$name" | jq -e '[.[].name] == ([.[].name] | sort)' > /dev/null 2>&1 || { why="--sort name did not sort names alphabetically"; return 1; }
+  run --installed --sort x > /dev/null 2>"$T/err"; rc=$?
+  [ "$rc" = 64 ] || { why="--installed --sort x did not exit 64"; return 1; }
+}
+
+--installed_takes_--dir_skips_missing_folders_and_gives_JSON() {
+  make_installed_fixture
+  local table json table_names json_names
+  table="$(run --installed --dir "$INSTALLED_EXTRA" --dir "$T/missing-skills" 2>"$T/err")" || { why="--installed --dir did not exit 0; --installed is not implemented"; return 1; }
+  json="$(run --installed --dir "$INSTALLED_EXTRA" --dir "$T/missing-skills" --json 2>"$T/err")" || { why="--installed --dir --json did not exit 0; --installed is not implemented"; return 1; }
+  printf '%s\n' "$json" | jq -e --arg source "$INSTALLED_EXTRA" 'any(.[]; .name == "extra-skill" and .source == $source)' > /dev/null 2>&1 || { why="--installed --dir did not list the additional skill folder"; return 1; }
+  table_names="$(printf '%s\n' "$table" | awk 'NR > 1 { print $1 }' | LC_ALL=C sort)"
+  json_names="$(printf '%s\n' "$json" | jq -r '.[].name' | LC_ALL=C sort)"
+  [ "$table_names" = "$json_names" ] || { why="--installed table and --json did not contain the same rows"; return 1; }
+}
+
+the_pages_describe_--installed() {
+  local path missing=""
+  for path in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md CHANGELOG.md; do
+    grep -Fq -- '--installed' "$PLUGIN/$path" || missing="${missing}${missing:+, }$path"
+  done
+  awk '/^## \[Unreleased\]/{on=1; next} on && /^## /{exit} on && /--installed/{found=1} END{exit !found}' "$PLUGIN/CHANGELOG.md" || missing="${missing}${missing:+, }CHANGELOG.md Unreleased"
+  [ -z "$missing" ] || { why="$missing do not describe the unimplemented --installed option"; return 1; }
+}
+
 check "the table counts skill calls per period from the log and its .1" table_counts_skill_calls_per_period_from_the_log_and_its_1
 check "--mcp counts calls per MCP server and tool" mcp_counts_calls_per_mcp_server_and_tool
 check "--skill, --period, and --json work and an unknown argument exits 64" skill_period_and_json_work_and_an_unknown_argument_exits_64
@@ -171,6 +320,13 @@ check "a missing or empty log names the setting to turn on" a_missing_or_empty_l
 check "the log folder follows XDG_DATA_HOME and SKILL_USAGE_LOG_DIR" the_log_folder_follows_xdg_data_home_and_skill_usage_log_dir
 check "the skill only reads and has no step trace mode" the_skill_only_reads_and_has_no_step_trace_mode
 check "the plugin is listed and documented" the_plugin_is_listed_and_documented
+check "--installed lists the skills of each folder with their measures" --installed_lists_the_skills_of_each_folder_with_their_measures
+check "--installed counts calls by the name the agent calls" --installed_counts_calls_by_the_name_the_agent_calls
+check "--installed measures overlap from shared words and character pairs" --installed_measures_overlap_from_shared_words_and_character_pairs
+check "--installed reads one-line and block descriptions" --installed_reads_one-line_and_block_descriptions
+check "--installed sorts by calls, length, overlap, or name" --installed_sorts_by_calls_length_overlap_or_name
+check "--installed takes --dir, skips missing folders, and gives JSON" --installed_takes_--dir_skips_missing_folders_and_gives_JSON
+check "the pages describe --installed" the_pages_describe_--installed
 
 total=$((PASS + FAIL))
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
