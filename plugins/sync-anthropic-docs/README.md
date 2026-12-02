@@ -53,10 +53,10 @@ It reports exact affected files and proposed edits, but changes, files, and send
 - It reads `https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md`
 - It reads `https://code.claude.com/docs/llms.txt` and each documentation page linked from that index
 - It reads `https://platform.claude.com/llms.txt`; with `--api-pages`, it also reads each page linked from that index
-- It reads `https://claude.com/blog` and records its `/blog/<slug>` links
+- It reads `https://claude.com/blog/rss.xml` and records the link of each item in the feed
 - It sends a plain `User-Agent: sync-anthropic-docs` and follows redirects, with a 20-second timeout for each request
 - It runs only its Python script and no outside command
-- It stores only source addresses, page SHA-256 hashes, versions, blog slugs, and the latest report in `state.json`, readable only by the user
+- It stores only source addresses, page SHA-256 hashes, versions, blog item links, and the latest report in `state.json`, readable only by the user
 - It sends no information about the person, their files, or their agent instructions to any source
 - It changes no instruction, files no issue, and sends no message unless the user asks
 

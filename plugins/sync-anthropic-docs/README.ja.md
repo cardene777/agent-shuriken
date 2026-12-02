@@ -5,7 +5,7 @@ Anthropicの公開文書の変更を追い、更新が必要なエージェン�
 [English](README.md) · 日本語
 
 このプラグインは、初回の実行で比較の基準を記録します。
-2回目からは、Claude Codeの変更履歴の新しい版、Claude Codeの文書で追加、変更、削除されたページ、Claude APIの文書で追加、削除されたページ、Claudeのブログの新しい記事を報告します。
+2回目からは、Claude Codeの変更履歴の新しいバージョン、Claude Codeの文書で追加、変更、削除されたページ、Claude APIの文書で追加、削除されたページ、Claudeのブログの新しい記事を報告します。
 `--api-pages`を付けると、Claude APIの文書で本文が変わったページも報告します。
 
 ## インストール
@@ -54,10 +54,10 @@ Claude Codeでは`/sync-anthropic-docs:sync-anthropic-docs`を実行し、Codex�
 - `https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md`を読みます
 - `https://code.claude.com/docs/llms.txt`と、その一覧からつながる文書の各ページを読みます
 - `https://platform.claude.com/llms.txt`を読みます。`--api-pages`を付けると、その一覧からつながる各ページも読みます
-- `https://claude.com/blog`を読み、`/blog/<slug>`のリンクを記録します
+- `https://claude.com/blog/rss.xml`を読み、フィードの各項目のリンクを記録します
 - `User-Agent: sync-anthropic-docs`を送り、転送に従います。各リクエストの待ち時間は20秒です
 - Pythonのscriptだけを動かし、外のコマンドは動かしません
-- 情報源のアドレス、ページのSHA-256、版、ブログのslug、直近の報告だけを、本人だけが読める`state.json`に保存します
+- 情報源のアドレス、ページのSHA-256、バージョン、ブログの項目のリンク、直近の報告だけを、本人だけが読める`state.json`に保存します
 - 本人の情報、本人のファイル、エージェントの指示は、どの情報源にも送りません
 - 本人に頼まれない限り、指示を変えず、Issueを起票せず、メッセージを送りません
 

@@ -9,10 +9,10 @@ Python 3の標準ライブラリだけを使います。
 
 | 情報源 | アドレス | 記録する物 |
 |---|---|---|
-| Claude Codeの変更履歴 | `https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md` | 一番新しい`## <version>`の見出し。後から加わった版は、その下の`- `で始まる項目も報告します |
+| Claude Codeの変更履歴 | `https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md` | 一番新しい`## <version>`の見出し。後から加わったバージョンは、その下の`- `で始まる項目も報告します |
 | Claude Codeの文書 | `https://code.claude.com/docs/llms.txt` | Markdownの各リンクと、つながる各ページのSHA-256 |
 | Claude APIの文書 | `https://platform.claude.com/llms.txt` | Markdownの各リンク。`--api-pages`を付けた時は、各ページのSHA-256も記録します |
-| Claudeのブログ | `https://claude.com/blog` | pathが`/blog/<slug>`の各リンク |
+| Claudeのブログ | `https://claude.com/blog/rss.xml` | フィードの各項目のリンク |
 
 `--sources <file>`を使うと、4つのアドレスを、`changelog`、`code_index`、`api_index`、`blog`をキーに持つJSONの内容で置き換えます。
 手元のテスト用データなど、管理された別の情報源に使います。
@@ -25,7 +25,7 @@ Python 3の標準ライブラリだけを使います。
 変更履歴は`## <version>`から節が始まり、その見出しの下にある`- `で始まる項目を含みます。
 文書の一覧ではMarkdownのリンクを使い、一覧のアドレスを基準にリンク先を決めます。
 ページのbyte列をSHA-256にしてから比べます。
-ブログでは、`/blog/`の直下にslugが1つあるリンクだけを残します。
+ブログでは、RSSの`channel`にある各`item`のリンクを記録し、リンクが無い時はGUIDを使います。
 
 ## 状態と分割されない書き込み
 
@@ -33,13 +33,13 @@ Python 3の標準ライブラリだけを使います。
 フォルダはmode 700、`state.json`はmode 600です。
 
 更新するたびに、同じフォルダの本人だけが読める一時ファイルへ書き、内容を同期してから`state.json`へ分割されない形で置き換えます。
-状態には、情報源のアドレス、ページのhash、変更履歴の一番新しい版、ブログのslug、直近の空でない報告を入れます。
+状態には、情報源のアドレス、ページのハッシュ、変更履歴の一番新しいバージョン、ブログの項目のリンク、直近の空でない報告を入れます。
 取得したページの本文や、本人のファイルから読んだ情報は入れません。
 
 ## 変更の報告
 
 最初に成功した実行では、比較の基準を記録し、変更を並べません。
-2回目からは、変更履歴の新しい版と項目、Claude Codeの文書で追加、変更、削除されたページ、API文書で追加、削除されたページ、ブログの新しいslugを報告します。
+2回目からは、変更履歴の新しいバージョンと項目、Claude Codeの文書で追加、変更、削除されたページ、API文書で追加、削除されたページ、ブログの新しい項目の題名とリンクを報告します。
 `--api-pages`を付けると、API文書で本文が変わったページも報告します。
 
 文章の出力は情報源ごとに結果をまとめ、変更のない情報源には`Nothing new.`と表示します。

@@ -5,4 +5,4 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
-- Adds the sync-anthropic-docs skill, which records Anthropic's public changelog, documentation indexes and pages, and blog list, then reports later changes and affected agent instructions without changing or filing anything
+- Adds the sync-anthropic-docs skill, which records Anthropic's public changelog, documentation indexes and pages, and blog RSS item links, then reports later changes and affected agent instructions without changing or filing anything

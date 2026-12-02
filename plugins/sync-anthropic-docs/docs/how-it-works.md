@@ -12,7 +12,7 @@ It uses only the Python 3 standard library.
 | Claude Code changelog | `https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md` | The newest `## <version>` heading; later new versions include their `- ` entries in the report |
 | Claude Code documentation | `https://code.claude.com/docs/llms.txt` | Every Markdown link and the SHA-256 of each linked page |
 | Claude API documentation | `https://platform.claude.com/llms.txt` | Every Markdown link; the SHA-256 of each page is also kept with `--api-pages` |
-| Claude blog | `https://claude.com/blog` | Every link whose path is `/blog/<slug>` |
+| Claude blog | `https://claude.com/blog/rss.xml` | The link of every item in the feed |
 
 `--sources <file>` replaces all four addresses with a JSON object keyed `changelog`, `code_index`, `api_index`, and `blog`.
 It is intended for controlled alternatives such as local test fixtures.
@@ -25,7 +25,7 @@ The four indexes are fetched concurrently, and documentation pages are fetched i
 Changelog sections begin at `## <version>` and include the `- ` entries below that heading.
 Documentation indexes use their Markdown links, resolved relative to the index address.
 Page bytes are hashed with SHA-256 before any comparison.
-The blog parser keeps only links with one slug directly under `/blog/`.
+The blog parser reads each RSS channel item and records its link, falling back to its GUID when the link is absent.
 
 ## State and atomic writes
 
@@ -33,13 +33,13 @@ The state folder is selected in this order: `SYNC_ANTHROPIC_DOCS_DIR`, `$XDG_DAT
 The folder is mode 700 and `state.json` is mode 600.
 
 Each update is written to a private temporary file in the same folder, synchronized, and atomically replaced over `state.json`.
-The state contains source addresses, page hashes, the newest changelog version, blog slugs, and the latest non-empty report.
+The state contains source addresses, page hashes, the newest changelog version, blog item links, and the latest non-empty report.
 It does not contain fetched page text or any information from the person's files.
 
 ## Change reports
 
 The first successful run records a baseline and lists no change.
-A later run reports new changelog versions with their entries, added, changed, and removed Claude Code pages, added and removed API pages, and new blog slugs.
+A later run reports new changelog versions with their entries, added, changed, and removed Claude Code pages, added and removed API pages, and new blog items with their titles and links.
 With `--api-pages`, it also reports changed API pages.
 
 Text output groups the result by source and says `Nothing new.` for a source without a change.

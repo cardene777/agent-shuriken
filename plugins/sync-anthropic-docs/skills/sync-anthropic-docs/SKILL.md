@@ -18,7 +18,7 @@ S=<skill folder>/scripts; python3 "$S/sync_anthropic_docs.py"
 ```
 
 The first run records a baseline and reports no changes.
-Later runs compare the Claude Code changelog, every page in the Claude Code documentation index, the page list in the Claude API documentation index, and the Claude blog list.
+Later runs compare the Claude Code changelog, every page in the Claude Code documentation index, the page list in the Claude API documentation index, and the item links in the Claude blog RSS feed.
 Use `--api-pages` when the user also wants every API documentation page fetched and compared by SHA-256.
 Use `--json` when a machine-readable copy of the latest change report is useful.
 Use `--sources <file>` only for a user-provided source set or a local test fixture.

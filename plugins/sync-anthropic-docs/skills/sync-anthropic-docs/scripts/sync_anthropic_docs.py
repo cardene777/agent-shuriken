@@ -9,11 +9,11 @@ import json
 import os
 import re
 import tempfile
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
 
@@ -21,33 +21,13 @@ DEFAULT_SOURCE_TEXT = """\
 https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md
 https://code.claude.com/docs/llms.txt
 https://platform.claude.com/llms.txt
-https://claude.com/blog
+https://claude.com/blog/rss.xml
 """
 SOURCE_KEYS = ("changelog", "code_index", "api_index", "blog")
 DEFAULT_SOURCES = dict(zip(SOURCE_KEYS, DEFAULT_SOURCE_TEXT.splitlines(), strict=True))
 USER_AGENT = "sync-anthropic-docs"
 REQUEST_TIMEOUT = 20
 PAGE_WORKERS = 4
-
-
-class BlogLinkParser(HTMLParser):
-    """Collect links whose path is one blog post."""
-
-    def __init__(self, base_url: str) -> None:
-        super().__init__()
-        self.base_url = base_url
-        self.posts: dict[str, str] = {}
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag.lower() != "a":
-            return
-        href = dict(attrs).get("href")
-        if not href:
-            return
-        full_url = urljoin(self.base_url, href)
-        match = re.fullmatch(r"/blog/([^/?#]+)/?", urlparse(full_url).path)
-        if match:
-            self.posts[match.group(1)] = full_url
 
 
 def parse_args() -> argparse.Namespace:
@@ -156,10 +136,26 @@ def fetch_hashes(pages: list[str]) -> dict[str, str]:
     return hashes
 
 
-def parse_blog(text: str, base_url: str) -> dict[str, str]:
-    parser = BlogLinkParser(base_url)
-    parser.feed(text)
-    return parser.posts
+def parse_blog(text: str) -> dict[str, str]:
+    """Return each RSS channel item's link and optional title."""
+    upper_text = text.upper()
+    if "<!DOCTYPE" in upper_text or "<!ENTITY" in upper_text:
+        raise ValueError("RSS feed contains a forbidden DOCTYPE or ENTITY declaration")
+
+    root = ET.fromstring(text)
+    channel = root.find("channel")
+    if channel is None:
+        raise ValueError("RSS feed has no channel")
+
+    posts: dict[str, str] = {}
+    for item in channel.findall("item"):
+        link = (item.findtext("link") or item.findtext("guid") or "").strip()
+        if not link:
+            continue
+        title = (item.findtext("title") or "").strip()
+        if link not in posts or not posts[link]:
+            posts[link] = title
+    return posts
 
 
 def empty_report() -> dict[str, Any]:
@@ -247,12 +243,16 @@ def compare_api_docs(
 def compare_blog(
     posts: dict[str, str], old: dict[str, Any] | None
 ) -> tuple[dict[str, Any], list[dict[str, str]]]:
-    slugs = sorted(posts)
-    new_state = {"slugs": slugs}
+    links = sorted(posts)
+    new_state = {"links": links}
     if old is None:
         return new_state, []
-    known = set(old.get("slugs", []))
-    new_posts = [{"slug": slug, "url": posts[slug]} for slug in slugs if slug not in known]
+    known = set(old.get("links", []))
+    new_posts = [
+        {"title": posts[link], "link": link}
+        for link in links
+        if link not in known
+    ]
     return new_state, new_posts
 
 
@@ -331,7 +331,7 @@ def build_report(
 
     if "blog" in texts:
         try:
-            posts = parse_blog(texts["blog"], sources["blog"])
+            posts = parse_blog(texts["blog"])
             state, changes = compare_blog(posts, old_state.get("blog"))
             new_state["blog"] = state
             report["blog"]["new_posts"] = changes
@@ -361,7 +361,8 @@ def print_text(report: dict[str, Any]) -> None:
     posts = report["blog"]["new_posts"]
     if posts:
         for post in posts:
-            print(f"- New post: {post['slug']} ({post['url']})")
+            title = post["title"] or "Untitled"
+            print(f"- New post: {title} ({post['link']})")
     else:
         print("- Nothing new.")
 
