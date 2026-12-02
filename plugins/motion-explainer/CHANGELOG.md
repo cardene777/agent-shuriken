@@ -5,6 +5,12 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [2.4.3] - 2026-12-02
+
+- The ring now follows the shape of the picture: a round picture keeps a circle, and any other picture gets a rounded rectangle that holds its corners
+- The ring now grows by 12 pixels on every side as it fades, for a small picture and a large one alike
+- A chart that grows or shrinks by a row now moves its nodes on screen once, straight to their new place, instead of jumping with the chart and sliding back
+
 ## [2.4.2] - 2026-12-02
 
 - A clamped row now puts the child nearest its parent under it, so the tree line between them stays straight
