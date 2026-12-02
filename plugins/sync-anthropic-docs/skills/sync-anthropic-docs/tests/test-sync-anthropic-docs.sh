@@ -13,6 +13,16 @@ PASS=0
 FAIL=0
 SERVER_PID=
 
+# An RSS feed of the blog whose items link to the named posts; the channel link is not a post.
+feed() {
+  local slug
+  printf '%s\n' '<?xml version="1.0"?>' '<rss version="2.0"><channel><title>Blog</title><link>https://example.invalid/blog</link>'
+  for slug in "$@"; do
+    printf '<item><title>%s</title><link>https://example.invalid/resources/articles/%s</link></item>\n' "$slug" "$slug"
+  done
+  printf '%s\n' '</channel></rss>'
+}
+
 cleanup() {
   [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null || true
   rm -rf "$T" "$STATE_DIR"
@@ -36,7 +46,7 @@ write_fixtures() {
   printf '%s\n' '[API reference](api/reference.md)' '[API removed](api/removed.md)' > "$T/fixtures/api-index.txt"
   printf '%s\n' '# API reference' 'Original API page.' > "$T/fixtures/api/reference.md"
   printf '%s\n' '# API removed' 'This API page will disappear.' > "$T/fixtures/api/removed.md"
-  printf '%s\n' '<a href="/blog/first-post">First post</a>' > "$T/fixtures/blog.html"
+  feed first-post > "$T/fixtures/blog.html"
 }
 write_fixtures
 
@@ -71,7 +81,7 @@ change_fixtures() {
   printf '%s\n' '# API reference' 'Changed API page.' > "$T/fixtures/api/reference.md"
   rm -f "$T/fixtures/api/removed.md"
   printf '%s\n' '# API added' 'New API page.' > "$T/fixtures/api/added.md"
-  printf '%s\n' '<a href="/blog/first-post">First post</a>' '<a href="/blog/second-post">Second post</a>' > "$T/fixtures/blog.html"
+  feed first-post second-post > "$T/fixtures/blog.html"
 }
 
 the_first_run_only_records() {
@@ -145,7 +155,7 @@ for node in ast.walk(tree):
         raise SystemExit(1)
 PY
   ! grep -Eq 'subprocess|os\.system' "$SCRIPT" || { why="script invokes a shell"; return 1; }
-  for address in 'https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md' 'https://code.claude.com/docs/llms.txt' 'https://platform.claude.com/llms.txt' 'https://claude.com/blog'; do
+  for address in 'https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md' 'https://code.claude.com/docs/llms.txt' 'https://platform.claude.com/llms.txt' 'https://claude.com/blog/rss.xml'; do
     grep -Fxq "$address" "$SCRIPT" || { why="missing default address $address"; return 1; }
   done
 }
@@ -163,7 +173,7 @@ the_plugin_is_listed_and_documented() {
   python3 -c 'import json,sys; x=json.load(open(sys.argv[1])); sys.exit(0 if any(p.get("name")=="sync-anthropic-docs" and p.get("source")=="./plugins/sync-anthropic-docs" for p in x.get("plugins", [])) else 1)' "$ROOT/.claude-plugin/marketplace.json" || { why="marketplace entry is missing"; return 1; }
   grep -Fq '[sync-anthropic-docs](plugins/sync-anthropic-docs)' "$ROOT/README.md" && grep -Fq '[sync-anthropic-docs](plugins/sync-anthropic-docs)' "$ROOT/README.ja.md" || { why="root README links are missing"; return 1; }
   for path in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md CHANGELOG.md; do [ -f "$PLUGIN/$path" ] || { why="missing plugin file $path"; return 1; }; done
-  for address in 'https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md' 'https://code.claude.com/docs/llms.txt' 'https://platform.claude.com/llms.txt' 'https://claude.com/blog' 'state.json'; do
+  for address in 'https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md' 'https://code.claude.com/docs/llms.txt' 'https://platform.claude.com/llms.txt' 'https://claude.com/blog/rss.xml' 'state.json'; do
     grep -Fq "$address" "$PLUGIN/README.md" && grep -Fq "$address" "$PLUGIN/README.ja.md" || { why="plugin READMEs do not name $address"; return 1; }
   done
 }
