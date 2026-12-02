@@ -1,0 +1,7 @@
+interface:
+  display_name: "T3 Session Check"
+  short_description: "Explain why T3 Code threads left the list or stopped"
+  default_prompt: "Use $t3-session-check to explain why my recent T3 Code threads left the list or stopped."
+
+policy:
+  allow_implicit_invocation: true
