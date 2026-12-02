@@ -647,6 +647,66 @@ if got["popping"] != got["rest"]:
 '
 }
 
+a_clamped_row_puts_the_child_nearest_its_parent_directly_under_it() {
+  script_variant tree-clamped '
+s["objects"] = {"tree": {"type":"nodes", "edges":"tree", "levels":[
+  [{"id":"n1", "image":"tag", "label":"n1"}, {"id":"n2", "image":"tag", "label":"n2"}, {"id":"n3", "image":"tag", "label":"n3"}, {"id":"n4", "image":"tag", "label":"n4"}, {"id":"parent", "image":"tag", "label":"Parent node"}],
+  [{"id":"c1", "image":"tag", "label":"c1", "parent":"parent"}, {"id":"c2", "image":"tag", "label":"c2", "parent":"parent"}, {"id":"c3", "image":"tag", "label":"c3", "parent":"parent"}]
+]}}
+s["scenes"] = [{"cast": [], "objects": ["tree"], "beats": [{"do":"show", "target":"tree"}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/tree-clamped/script.json" "$WORK/tree-clamped/page.html" || return 1
+  js tree-clamped <<'JS' || return 1
+MX.seek(MX.END - 1, false);
+const tree = video.querySelector('.obj[data-object="tree"]'), body = tree.querySelector('.nodes');
+const node = label => [...tree.querySelectorAll('.node')].find(e => e.querySelector('.nlabel').textContent.trim() === label);
+const picture = id => box(node(id).querySelector('.npic'));
+const row = node('c1').parentElement, style = getComputedStyle(body), bodyBox = box(body);
+out.parent = picture('Parent node'); out.c3 = picture('c3'); out.row = box(row);
+const k = video.querySelector('.cv').getBoundingClientRect().width / 896;
+out.inner = [bodyBox[0] + parseFloat(style.paddingLeft) / k, bodyBox[1] + parseFloat(style.paddingTop) / k, bodyBox[0] + bodyBox[2] - parseFloat(style.paddingRight) / k, bodyBox[1] + bodyBox[3] - parseFloat(style.paddingBottom) / k];
+JS
+  probe_js "$WORK/tree-clamped/page.html" tree-clamped 1000 || return 1
+  judge tree-clamped '
+parent, child, row, inner = got["parent"], got["c3"], got["row"], got["inner"]
+centered_right = parent[0] + parent[2] / 2 + row[2] / 2
+if centered_right <= inner[2] + .5:
+    print("the fixture does not clamp the row"); sys.exit(1)
+parent_center, child_center = parent[0] + parent[2] / 2, child[0] + child[2] / 2
+if abs(child_center - parent_center) > .5:
+    print("c3 center %.1f is not within 0.5 pixels of parent center %.1f" % (child_center, parent_center)); sys.exit(1)
+if row[0] < inner[0] - .5 or row[1] < inner[1] - .5 or row[0] + row[2] > inner[2] + .5 or row[1] + row[3] > inner[3] + .5:
+    print("row box %s is outside inner box %s" % (row, inner)); sys.exit(1)
+'
+}
+
+a_row_that_fits_under_its_parent_is_centered_under_it() {
+  script_variant tree-fits '
+s["objects"] = {"tree": {"type":"nodes", "edges":"tree", "levels":[
+  [{"id":"parent", "image":"tag", "label":"parent"}],
+  [{"id":"c1", "image":"tag", "label":"c1", "parent":"parent"}, {"id":"c2", "image":"tag", "label":"c2", "parent":"parent"}, {"id":"c3", "image":"tag", "label":"c3", "parent":"parent"}]
+]}}
+s["scenes"] = [{"cast": [], "objects": ["tree"], "beats": [{"do":"show", "target":"tree"}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/tree-fits/script.json" "$WORK/tree-fits/page.html" || return 1
+  js tree-fits <<'JS' || return 1
+MX.seek(MX.END - 1, false);
+const tree = video.querySelector('.obj[data-object="tree"]');
+const node = label => [...tree.querySelectorAll('.node')].find(e => e.querySelector('.nlabel').textContent.trim() === label);
+out.parent = box(node('parent').querySelector('.npic'));
+out.first = box(node('c1').querySelector('.npic')); out.last = box(node('c3').querySelector('.npic'));
+JS
+  probe_js "$WORK/tree-fits/page.html" tree-fits 1000 || return 1
+  judge tree-fits '
+parent, first, last = got["parent"], got["first"], got["last"]
+row_center = ((first[0] + first[2] / 2) + (last[0] + last[2] / 2)) / 2
+if abs(row_center - (parent[0] + parent[2] / 2)) > .5:
+    print("the row that fits is not centered under its parent"); sys.exit(1)
+'
+}
+
 a_holder_hangs_and_stands_its_items_on_the_anchor_line() {
   build_probe || return 1
   js holder <<'JS'
@@ -2105,6 +2165,8 @@ out.stage = rect(video.querySelector('.cv'));
 out.k = video.clientWidth / 896; // engine.js sets k to mx.clientWidth / W, and W is 896.
 out.objects = Object.fromEntries([...video.querySelectorAll('.obj[data-object]:not([data-off])')].map(e => [e.dataset.object, rect(e.firstElementChild)]));
 out.nodes = Object.fromEntries([...video.querySelectorAll('.node:not([data-off])')].map(e => [e.querySelector('.nlabel').textContent.trim(), rect(e)]));
+out.nameTags = [...video.querySelectorAll('.node:not([data-off]) .nlabel, .prop:not([data-off]) .plabel, .holder:not([data-off]) .hlabel')].map(rect);
+out.nameTagTexts = [...video.querySelectorAll('.node:not([data-off]) .nlabel, .prop:not([data-off]) .plabel, .holder:not([data-off]) .hlabel')].flatMap(textRects);
 out.actors = Object.fromEntries([...video.querySelectorAll('.actor:not([data-off])')].map(e => [e.dataset.actor, rect(e)]));
 out.objectPictures = Object.fromEntries([...video.querySelectorAll('.obj[data-object]:not([data-off])')].map(e => {
   const p = e.querySelector('.ppic, .npic, .part.pic'); return [e.dataset.object, p ? rect(p) : null];
@@ -2227,6 +2289,26 @@ s["figures"] = []
   effect_word_probe "$WORK/word-text/page.html" word-text || return 1
   effect_word_precondition word-text text || return 1
   effect_word_judge_clear word-text text
+}
+
+an_effect_word_that_would_touch_a_name_tag_moves_clear_of_the_tag() {
+  effect_word_variant word-name-tag '
+s["objects"] = {"tree": {"type":"nodes", "levels":[[{"id":"tagged", "image":"tag", "label":"I"}]]}}
+s["scenes"] = [{"cast": [], "objects": ["tree"], "beats": [{"do":"show", "target":"tree.tagged", "fx":{"word":"pon", "size":18, "dx":20, "dy":45}}]}]
+s["figures"] = []
+' || return 1
+  effect_word_probe "$WORK/word-name-tag/page.html" word-name-tag || return 1
+  judge word-name-tag '
+def intersects(pixels, rect): return any(rect[0] <= x <= rect[2] and rect[1] <= y <= rect[3] for x, y in pixels)
+if len(got["nameTags"]) != 1:
+    print("the fixture has %d name tags, want one" % len(got["nameTags"])); sys.exit(1)
+if not intersects(got["firstPixels"], got["nameTags"][0]):
+    print("the fixture does not cover a tag without its letters"); sys.exit(1)
+if any(intersects(got["firstPixels"], rect) for rect in got["nameTagTexts"]):
+    print("the fixture does not cover a tag without its letters"); sys.exit(1)
+if intersects(got["pixels"], got["nameTags"][0]):
+    print("the effect word still touches the name tag"); sys.exit(1)
+'
 }
 
 an_effect_word_that_would_cover_an_edge_line_moves_off_it() {
@@ -2363,6 +2445,26 @@ for manifest in ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
 for readme in sys.argv[2:]:
     row = next((line for line in open(readme) if re.match(r'^\| \[motion-explainer\]\(plugins/motion-explainer\) \|', line)), '')
     if '| [2.4.1](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.4.1' % os.path.basename(readme)); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+motion_explainer_is_released_as_2_4_2_with_straight_tree_lines_and_words_off_name_tags() {
+  need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
+  why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
+import json, os, re, sys
+plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
+releases = re.findall(r'^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$', changelog, re.M)
+section = re.search(r'^## \[2\.4\.2\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
+if not section or not re.search(r'tree line', section.group(1), re.I) or not re.search(r'name tag', section.group(1), re.I): print('CHANGELOG.md has no 2.4.2 release that names the tree line and name tag'); sys.exit(1)
+newest = releases[0] if releases else ''
+if newest != '2.4.2': print('the newest motion-explainer release is %s, want 2.4.2' % (newest or 'missing')); sys.exit(1)
+for manifest in ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
+    if json.load(open(os.path.join(plugin, manifest))).get('version') != newest: print('%s does not name %s' % (manifest, newest)); sys.exit(1)
+for readme in sys.argv[2:]:
+    row = next((line for line in open(readme) if re.match(r'^\| \[motion-explainer\]\(plugins/motion-explainer\) \|', line)), '')
+    if '| [2.4.2](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.4.2' % os.path.basename(readme)); sys.exit(1)
 PY
 )" || return 1
   why=""
@@ -4167,6 +4269,8 @@ check "the engine draws the rim of a character in light and dark" the_engine_dra
 check "the cast stands with their tops at one height" the_cast_stands_with_their_tops_at_one_height
 check "actors and objects never overlap in any scene" actors_and_objects_never_overlap_in_any_scene
 check "chart lines are the same while nodes pop in and at rest" chart_lines_are_the_same_while_nodes_pop_in_and_at_rest
+check "a clamped row puts the child nearest its parent directly under it" a_clamped_row_puts_the_child_nearest_its_parent_directly_under_it
+check "a row that fits under its parent is centered under it" a_row_that_fits_under_its_parent_is_centered_under_it
 check "a holder hangs and stands its items on the anchor line" a_holder_hangs_and_stands_its_items_on_the_anchor_line
 check "a screen zooms to a rect of a taller page" a_screen_zooms_to_a_rect_of_a_taller_page
 check "a beat fires its effect, and a jump fires none" a_beat_fires_its_effect_and_a_jump_fires_none
@@ -4279,6 +4383,7 @@ check "motion-explainer is released as 2.1.1 with the fly height" motion_explain
 check "motion-explainer is released as 2.2.0 with the tilt" motion_explainer_is_released_as_2_2_0_with_the_tilt
 check "an effect word that would cover a picture moves to the nearest free spot" an_effect_word_that_would_cover_a_picture_moves_to_the_nearest_free_spot
 check "an effect word that would cover a text moves off it" an_effect_word_that_would_cover_a_text_moves_off_it
+check "an effect word that would touch a name tag moves clear of the tag" an_effect_word_that_would_touch_a_name_tag_moves_clear_of_the_tag
 check "an effect word that would cover an edge line moves off it" an_effect_word_that_would_cover_an_edge_line_moves_off_it
 check "an effect word that would cover the cast moves off it" an_effect_word_that_would_cover_the_cast_moves_off_it
 check "a moved effect word stays inside the stage" a_moved_effect_word_stays_inside_the_stage
@@ -4289,6 +4394,7 @@ check "script reference says how an effect word avoids what is drawn" script_ref
 check "motion-explainer is released as 2.3.0 with words that avoid what is drawn" motion_explainer_is_released_as_2_3_0_with_words_that_avoid_what_is_drawn
 check "motion-explainer is released as 2.4.0 with the lift" motion_explainer_is_released_as_2_4_0_with_the_lift
 check "motion-explainer is released as 2.4.1 with the ring around the thing" motion_explainer_is_released_as_2_4_1_with_the_ring_around_the_thing
+check "motion-explainer is released as 2.4.2 with straight tree lines and words off name tags" motion_explainer_is_released_as_2_4_2_with_straight_tree_lines_and_words_off_name_tags
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show
