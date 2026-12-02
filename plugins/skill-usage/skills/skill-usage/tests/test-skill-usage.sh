@@ -257,9 +257,9 @@ EOF
 
 --installed_measures_overlap_from_shared_words_and_character_pairs() {
   make_installed_fixture
-  # Japanese descriptions written without spaces, built from escapes so this file stays in English.
-  installed_skill "$INSTALLED_CLAUDE" japanese-one "description: $(jq -rn '"日本語説明は似た文字列です"')"
-  installed_skill "$INSTALLED_CLAUDE" japanese-two "description: $(jq -rn '"日本語説明は似た文字です"')"
+  # Japanese descriptions written without spaces, built from code points so this file stays in English.
+  installed_skill "$INSTALLED_CLAUDE" japanese-one "description: $(jq -rn '[26085,26412,35486,35500,26126,12399,20284,12383,25991,23383,21015,12391,12377] | implode')"
+  installed_skill "$INSTALLED_CLAUDE" japanese-two "description: $(jq -rn '[26085,26412,35486,35500,26126,12399,20284,12383,25991,23383,12391,12377] | implode')"
   local out
   out="$(installed_json)" || { why="--installed --json did not exit 0; --installed is not implemented"; return 1; }
   printf '%s\n' "$out" | jq -e '[.[] | select(.name == "claude-one")][0] | .closest == "claude-same" and .overlap == 100' > /dev/null 2>&1 || { why="--installed did not give identical English descriptions 100 percent overlap"; return 1; }

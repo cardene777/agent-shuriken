@@ -248,10 +248,15 @@ if [ "$mode" = "installed" ]; then
       --argjson calls "$call_counts" --arg sort "$sort_mode" '
       def stop_words:
         ["and","are","but","for","from","has","have","into","its","not","of","on","or","that","the","their","them","then","they","this","to","was","were","will","with","you","your"];
+      # Han (with extension A), hiragana, katakana, and Hangul syllables, by code point.
+      def cjk($c):
+        ($c >= 13312 and $c <= 19903) or ($c >= 19968 and $c <= 40959) or ($c >= 12353 and $c <= 12543)
+        or ($c >= 44032 and $c <= 55203);
       def tokens($text):
         ([ $text | scan("[A-Za-z0-9]{3,}") | ascii_downcase | select(. as $word | stop_words | index($word) | not) ]
-         + [ $text | scan("[㐀-䶿一-鿿ぁ-ゟ゠-ヿ가-힣]+") | explode as $characters
+         + [ ($text | explode) as $characters
              | range(0; (($characters | length) - 1)) as $at
+             | select(cjk($characters[$at]) and cjk($characters[$at + 1]))
              | [$characters[$at], $characters[$at + 1]] | implode ])
         | unique;
       def overlap($left; $right):
