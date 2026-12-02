@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
 - css-vars tells the agent when tracked style, markup, or script files keep the old value of a CSS custom property changed by a commit, and `AGENT_NOTICES_CSS_VARS=off` turns it off
 
 ## [0.3.0] - 2026-12-01
@@ -28,7 +30,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The skill and MCP logs, off unless `AGENT_NOTICES_SKILL_LOG=on` or `AGENT_NOTICES_MCP_LOG=on`, write names, times, durations, and outcomes, never arguments or results
 - Each hook turns off with its own `AGENT_NOTICES_*` variable
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-notices--v0.3.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-notices--v0.4.0...HEAD
+[0.4.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-notices--v0.4.0
 [0.3.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-notices--v0.3.0
 [0.2.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-notices--v0.2.0
 [0.1.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-notices--v0.1.0

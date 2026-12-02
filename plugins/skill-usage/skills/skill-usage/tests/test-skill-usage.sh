@@ -310,7 +310,6 @@ the_pages_describe_--installed() {
   for path in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md CHANGELOG.md; do
     grep -Fq -- '--installed' "$PLUGIN/$path" || missing="${missing}${missing:+, }$path"
   done
-  awk '/^## \[Unreleased\]/{on=1; next} on && /^## /{exit} on && /--installed/{found=1} END{exit !found}' "$PLUGIN/CHANGELOG.md" || missing="${missing}${missing:+, }CHANGELOG.md Unreleased"
   [ -z "$missing" ] || { why="$missing do not describe the unimplemented --installed option"; return 1; }
 }
 

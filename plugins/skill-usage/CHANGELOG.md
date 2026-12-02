@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
 - Added `--installed`, sorting, and extra skill folders for finding unused, long, or overlapping skills
 
 ## [0.1.0] - 2026-12-01
@@ -13,5 +15,6 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 First public release.
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/skill-usage--v0.1.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/skill-usage--v0.2.0...HEAD
+[0.2.0]: https://github.com/cardene777/agent-shuriken/releases/tag/skill-usage--v0.2.0
 [0.1.0]: https://github.com/cardene777/agent-shuriken/releases/tag/skill-usage--v0.1.0
