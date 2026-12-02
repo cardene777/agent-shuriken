@@ -49,6 +49,7 @@ Each directory takes one plugin folder at a time, and a maintainer submits it fr
 | skill-usage | Ready to submit after its first release. Its name is made of generic words, so a version may be held for a reviewer | Ready to upload after its first release, with its icon set the same way |
 | slides | Ready to submit after its first release. Its name is made of generic words, so a version may be held for a reviewer | Ready to upload after its first release, with its icon set the same way |
 | socratic-tutor | Ready to submit after its first release. Its name is made of generic words, so a version may be held for a reviewer | Ready to upload after its first release, with its icon set the same way |
+| sync-anthropic-docs | Ready to submit after its first release | Ready to upload after its first release, with its icon set the same way |
 | t3-session-check | Ready to submit after its first release | Ready to upload after its first release, with its icon set the same way |
 | techdebt | Ready to submit | Ready to upload, with its icon set the same way |
 
@@ -114,6 +115,14 @@ The listing text comes from `interface` in `.codex-plugin/plugin.json`, where `d
 | Stores personal data | No. It writes nothing and keeps no files |
 | Sends data elsewhere | Nothing |
 | Keeps data for | It keeps nothing |
+| Intended for people under 18 | No |
+
+| Question | sync-anthropic-docs |
+|---|---|
+| Reads personal data | No. It reads only Anthropic's public changelog, documentation indexes and pages, and blog list. The agent separately reads the instruction files it is already allowed to inspect |
+| Stores personal data | No. It stores only public source addresses, page hashes, versions, blog slugs, and its latest report in a private local `state.json` |
+| Sends data elsewhere | Nothing about the person. It sends only requests for the four public Anthropic sources and documentation pages listed in their indexes |
+| Keeps data for | Until the user removes `state.json` |
 | Intended for people under 18 | No |
 
 | Question | t3-session-check |
