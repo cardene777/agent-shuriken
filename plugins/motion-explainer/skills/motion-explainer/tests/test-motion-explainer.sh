@@ -780,6 +780,124 @@ fly_tilt_page() {
   build "$OUT_THEME" "$WORK/$name/script.json" "$WORK/$name/page.html"
 }
 
+ring_page() {
+  [ -s "$WORK/ring/page.html" ] && return 0
+  script_variant ring '
+s["objects"] = {
+    "small": {"type": "prop", "image": "tag", "width": 60},
+    "large": {"type": "prop", "image": "tall", "width": 160},
+    "ring-nodes": {"type": "nodes", "levels": [[{"id": "node", "image": "tag", "label": "Node"}]]},
+}
+s["scenes"] = [{"chapter": "Ring", "cast": [], "objects": ["small", "large", "ring-nodes"], "layout": [["small", "large", "ring-nodes"]], "beats": [{"do": "fx", "target": "small", "fx": {"ring": True}}, {"do": "fx", "target": "large", "fx": {"ring": True}, "wait": 900}, {"do": "fx", "target": "ring-nodes.node", "fx": {"ring": True}, "wait": 900}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/ring/script.json" "$WORK/ring/page.html"
+}
+
+ring_starts_just_outside_the_picture_of_the_thing() {
+  ring_page || return 1
+  js ring-start <<'JS' || return 1
+const flies = video.querySelector('.flies'), rings = [];
+const observer = new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.ring')) rings.push({left: node.style.left, top: node.style.top, width: node.style.width, height: node.style.height}); });
+observer.observe(flies, {childList: true});
+MX.seek(0, true);
+const deadline = performance.now() + 6000; while (rings.length < 3 && performance.now() < deadline) await wait(10);
+observer.disconnect();
+out.rings = rings;
+out.pictures = [box(video.querySelector('.obj[data-object="small"] .ppic')), box(video.querySelector('.obj[data-object="large"] .ppic')), box(video.querySelector('.obj[data-object="ring-nodes"] .node .npic'))];
+JS
+  probe_js "$WORK/ring/page.html" ring-start 1000 || return 1
+  judge ring-start '
+if len(got["rings"]) != 3: print("the page added %d rings, want one around each of three pictures" % len(got["rings"])); sys.exit(1)
+pictures = got["pictures"]
+if pictures[1][2] - pictures[0][2] < 40: print("the small and large pictures differ by %.1f pixels, want at least 40" % (pictures[1][2] - pictures[0][2])); sys.exit(1)
+for ring, picture in zip(got["rings"], pictures):
+    left, top, width, height = (float(ring[k].removesuffix("px")) for k in ("left", "top", "width", "height"))
+    px, py, pw, ph = picture
+    margins = (px - left, py - top, left + width - px - pw, top + height - py - ph)
+    if abs(left + width / 2 - (px + pw / 2)) > 1 or abs(top + height / 2 - (py + ph / 2)) > 1: print("the ring is not centered on its picture: %s vs %s" % (ring, picture)); sys.exit(1)
+    if min(margins) < 4: print("the ring does not start outside its picture: margins %s" % (margins,)); sys.exit(1)
+'
+}
+
+ring_is_sized_from_the_picture_of_the_thing() {
+  ring_page || return 1
+  js ring-size <<'JS' || return 1
+const flies = video.querySelector('.flies'), rings = [];
+const observer = new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.ring')) rings.push({left: node.style.left, top: node.style.top, width: node.style.width, height: node.style.height}); });
+observer.observe(flies, {childList: true});
+MX.seek(0, true);
+const deadline = performance.now() + 6000; while (rings.length < 2 && performance.now() < deadline) await wait(10);
+observer.disconnect();
+out.rings = rings;
+out.pictures = [box(video.querySelector('.obj[data-object="small"] .ppic')), box(video.querySelector('.obj[data-object="large"] .ppic'))];
+JS
+  probe_js "$WORK/ring/page.html" ring-size 1000 || return 1
+  judge ring-size '
+if len(got["rings"]) < 2: print("the page added %d rings, want rings around the small and large pictures" % len(got["rings"])); sys.exit(1)
+def margins(ring, picture):
+    left, top, width, height = (float(ring[k].removesuffix("px")) for k in ("left", "top", "width", "height"))
+    px, py, pw, ph = picture
+    return (px - left, py - top, left + width - px - pw, top + height - py - ph)
+small, large = got["rings"][:2]
+small_picture, large_picture = got["pictures"]
+if any(abs(a - b) > 1 for a, b in zip(margins(small, small_picture), margins(large, large_picture))): print("the small and large rings do not have one equal picture margin"); sys.exit(1)
+if abs((float(large["width"].removesuffix("px")) - float(small["width"].removesuffix("px"))) - (large_picture[2] - small_picture[2])) > 1: print("the large ring width does not grow by the difference of the picture widths"); sys.exit(1)
+'
+}
+
+ring_grows_outward_and_is_removed_after_it_fades() {
+  ring_page || return 1
+  js ring-motion <<'JS' || return 1
+const flies = video.querySelector('.flies'), rings = [];
+const observer = new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.ring')) rings.push({node, appeared: performance.now()}); });
+observer.observe(flies, {childList: true});
+MX.seek(0, true);
+const deadline = performance.now() + 6000; while (!rings.length && performance.now() < deadline) await wait(10);
+if (rings.length) {
+  const ring = rings[0]; await wait(Math.max(0, 100 - (performance.now() - ring.appeared)));
+  out.after = {transform: ring.node.style.transform, opacity: ring.node.style.opacity};
+  await wait(Math.max(0, 800 - (performance.now() - ring.appeared)));
+  out.gone = !flies.contains(ring.node);
+} else out.after = null;
+observer.disconnect();
+JS
+  probe_js "$WORK/ring/page.html" ring-motion 1000 || return 1
+  judge ring-motion '
+import re
+if not got["after"]: print("the page added no ring that grows outward and fades"); sys.exit(1)
+match = re.search(r"scale\(([0-9.]+)\)", got["after"]["transform"])
+if not match or float(match.group(1)) <= 1: print("the ring does not grow outward: %r" % got["after"]["transform"]); sys.exit(1)
+if got["after"]["opacity"] != "0": print("the ring does not fade to opacity 0: %r" % got["after"]["opacity"]); sys.exit(1)
+if not got["gone"]: print("the ring remains after its 800 ms fade"); sys.exit(1)
+'
+}
+
+a_jump_and_reduced_motion_draw_no_ring() {
+  ring_page || return 1
+  js ring-none <<'JS' || return 1
+const flies = video.querySelector('.flies');
+const additions = async play => { let count = 0; const observer = new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.ring')) count++; }); observer.observe(flies, {childList: true}); await play(); observer.disconnect(); return count; };
+out.played = await additions(async () => { MX.seek(0, true); await wait(MX.END + 1000); });
+out.jumped = await additions(async () => { for (let i = 0; i < MX.SCENE_T.length; i++) { MX.seek((MX.SCENE_T[i + 1] ?? MX.END) - 1, false); await wait(100); } });
+JS
+  probe_js "$WORK/ring/page.html" ring-none 1000 || return 1
+  judge ring-none '
+if got["played"] < 1: print("playing the ring fixture added no ring"); sys.exit(1)
+if got["jumped"]: print("jumping added %d rings" % got["jumped"]); sys.exit(1)
+' || return 1
+  js ring-reduced <<'JS' || return 1
+const flies = video.querySelector('.flies'); let count = 0;
+const observer = new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && node.matches('.ring')) count++; });
+observer.observe(flies, {childList: true});
+MX.seek(0, true); await wait(MX.END + 1000); observer.disconnect(); out.rings = count;
+JS
+  probe_js "$WORK/ring/page.html" ring-reduced 1000 --reduced-motion || return 1
+  judge ring-reduced '
+if got["rings"]: print("reduced motion added %d rings" % got["rings"]); sys.exit(1)
+'
+}
+
 fly_with_tilt_0_lands_upright() {
   fly_tilt_page fly-tilt-zero || return 1
   inject_fly_tilt "$WORK/fly-tilt-zero/page.html" '[0]' || return 1
@@ -1076,6 +1194,17 @@ import re, sys
 row = next((line for line in open(sys.argv[1]) if re.match(r'^\| `fly` \|', line)), '')
 if not re.search(r'`lift`', row): print('the fly row of references/script.md does not name lift'); sys.exit(1)
 if not all(re.search(word, row, re.I) for word in (r'false', r'start', r'angle', r'size')): print('the fly row of references/script.md does not say that lift false starts at its landing angle and size'); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+script_reference_describes_where_the_ring_is_drawn() {
+  why="$(python3 - "$SKILL_DIR/references/script.md" <<'PY'
+import re, sys
+row = next((line for line in open(sys.argv[1]) if re.match(r'^\| `ring` \|', line)), '')
+if not all(re.search(word, row, re.I) for word in ('picture', 'outside', 'grow')):
+    print('the ring row of references/script.md does not say that the ring surrounds the picture, starts outside it, and grows outward'); sys.exit(1)
 PY
 )" || return 1
   why=""
@@ -2208,20 +2337,32 @@ PY
 }
 
 motion_explainer_is_released_as_2_4_0_with_the_lift() {
+  need "$PLUGIN/CHANGELOG.md" || return 1
+  why="$(python3 - "$PLUGIN" <<'PY'
+import os, re, sys
+plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
+section = re.search(r'^## \[2\.4\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
+if not section or not re.search(r'lift', section.group(1), re.I): print('CHANGELOG.md has no 2.4.0 release that names lift'); sys.exit(1)
+PY
+)" || return 1
+  why=""
+}
+
+motion_explainer_is_released_as_2_4_1_with_the_ring_around_the_thing() {
   need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
   why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
 import json, os, re, sys
 plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
 releases = re.findall(r'^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$', changelog, re.M)
-section = re.search(r'^## \[2\.4\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'lift', section.group(1), re.I): print('CHANGELOG.md has no 2.4.0 release that names lift'); sys.exit(1)
+section = re.search(r'^## \[2\.4\.1\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
+if not section or not re.search(r'ring', section.group(1), re.I): print('CHANGELOG.md has no 2.4.1 release that names the ring'); sys.exit(1)
 newest = releases[0] if releases else ''
-if newest != '2.4.0': print('the newest motion-explainer release is %s, want 2.4.0' % (newest or 'missing')); sys.exit(1)
+if newest != '2.4.1': print('the newest motion-explainer release is %s, want 2.4.1' % (newest or 'missing')); sys.exit(1)
 for manifest in ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
     if json.load(open(os.path.join(plugin, manifest))).get('version') != newest: print('%s does not name %s' % (manifest, newest)); sys.exit(1)
 for readme in sys.argv[2:]:
     row = next((line for line in open(readme) if re.match(r'^\| \[motion-explainer\]\(plugins/motion-explainer\) \|', line)), '')
-    if '| [2.4.0](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.4.0' % os.path.basename(readme)); sys.exit(1)
+    if '| [2.4.1](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.4.1' % os.path.basename(readme)); sys.exit(1)
 PY
 )" || return 1
   why=""
@@ -4029,6 +4170,10 @@ check "chart lines are the same while nodes pop in and at rest" chart_lines_are_
 check "a holder hangs and stands its items on the anchor line" a_holder_hangs_and_stands_its_items_on_the_anchor_line
 check "a screen zooms to a rect of a taller page" a_screen_zooms_to_a_rect_of_a_taller_page
 check "a beat fires its effect, and a jump fires none" a_beat_fires_its_effect_and_a_jump_fires_none
+check "ring starts just outside the picture of the thing" ring_starts_just_outside_the_picture_of_the_thing
+check "ring is sized from the picture of the thing" ring_is_sized_from_the_picture_of_the_thing
+check "ring grows outward and is removed after it fades" ring_grows_outward_and_is_removed_after_it_fades
+check "a jump and reduced motion draw no ring" a_jump_and_reduced_motion_draw_no_ring
 check "fly lands at the point at names inside the target picture" fly_lands_at_the_point_at_names_inside_the_target_picture
 check "fly fires its land effect at the point at names" fly_fires_its_land_effect_at_the_point_at_names
 check "fly at measures on the picture of a prop, a node, and a card part" fly_at_measures_on_the_picture_of_a_prop_a_node_and_a_card_part
@@ -4048,6 +4193,7 @@ check "build refuses a tilt that is not a number from -45 to 45" build_refuses_a
 check "script reference describes tilt of fly" script_reference_describes_tilt_of_fly
 check "build refuses a lift that is not true or false" build_refuses_a_lift_that_is_not_true_or_false
 check "script reference describes lift of fly" script_reference_describes_lift_of_fly
+check "script reference describes where the ring is drawn" script_reference_describes_where_the_ring_is_drawn
 check "a click the page makes leaves the video playing" a_click_the_page_makes_leaves_the_video_playing
 check "a video in a hidden frame waits at its start until the frame shows" a_video_in_a_hidden_frame_waits_at_its_start_until_the_frame_shows
 check "the play button shows the play state as an icon" the_play_button_shows_the_play_state_as_an_icon
@@ -4142,6 +4288,7 @@ check "a flying picture does not move an effect word" a_flying_picture_does_not_
 check "script reference says how an effect word avoids what is drawn" script_reference_says_how_an_effect_word_avoids_what_is_drawn
 check "motion-explainer is released as 2.3.0 with words that avoid what is drawn" motion_explainer_is_released_as_2_3_0_with_words_that_avoid_what_is_drawn
 check "motion-explainer is released as 2.4.0 with the lift" motion_explainer_is_released_as_2_4_0_with_the_lift
+check "motion-explainer is released as 2.4.1 with the ring around the thing" motion_explainer_is_released_as_2_4_1_with_the_ring_around_the_thing
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show

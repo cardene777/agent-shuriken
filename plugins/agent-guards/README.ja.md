@@ -7,7 +7,7 @@ Claude CodeとCodexで、エージェントが鍵のファイルを読むか上�
 シェルの命令を代わりに打つエージェントは、設定を探す途中で`~/.ssh/id_ed25519`や`.env`を読み、読んだ物をIssueに貼り、断られたpushを通すために`git push --force`を打ち、空白を1つ間違えて`rm -rf ~ /tmp/build`を打つことがあります。
 どれも命令1つで起き、打った後には戻せません。
 このプラグインは、エージェントが打つ全てのシェルの命令と、全てのファイルの読み取りと書き換えの前に動くフックを6つ足し、こうした命令を、エージェントが次の手を決められる理由を付けて断ります。
-4つのフックは同じプロセスの中で2つ以上の検査を回すので、16の検査が起動するプロセスは6つのフックの分だけです。
+4つのフックは同じプロセスの中で2つ以上の検査を回すので、17の検査が起動するプロセスは6つのフックの分だけです。
 フックは命令を許可しません。
 断らなかった命令は、今までどおりエージェントの許可の決まりへ進みます。
 
@@ -43,6 +43,7 @@ Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用し
 | 起動ファイルの鍵 (秘密の書き込み) | 鍵のような名前 (`_KEY`、`_TOKEN`、`_SECRET`、`_PASSWORD`で終わる) の変数にそのまま書いた値か、鍵の形の値を、`.zshrc`、`.bashrc`、`.profile`、fishの設定などのシェルの起動ファイルへ書くこと。dotfilesのフォルダとchezmoiの元の名前も含み、file tool、Codexのパッチ、`echo ... >> ~/.zshrc`のような命令で書く物を見ます。ファイルと変数を出し、値は出しません | `"$(security find-generic-password -s NAME -w)"`のように起動の時に読む値、`REPLACE_ME`のような置き換え用の値、そのほかの全ての行 | `AGENT_GUARDS_STARTUP_KEYS=off` |
 | チェーン (外へ送る文) | 送り先が`127.0.0.1`、`localhost`、`::1`でないか読めない、`cast send`、`cast publish`、`cast rpc`と`cast erc20-token`の送る形、`forge script --broadcast`、`forge create`、`hardhat ignition deploy` | このPCのチェーンへの同じ命令と、`cast call`のような読むだけの命令 | `AGENT_GUARDS_CHAIN=off` |
 | 他人のリポジトリ (外へ送る文) | `own-owners`の一覧が在る時に、一覧に無い持ち主のリポジトリへ`gh`か`gh api`で送るissue、pull request、コメント、レビュー、題と本文の書き換えと、そうしたリポジトリへの`git push`と、GraphQLのmutationと、変数で渡したリポジトリ | 自分の持ち主への送信、読むだけの命令、ラベルの変更、一覧が無い時の全ての送信 | `AGENT_GUARDS_OTHER_REPOS=off` |
+| 題の接頭辞 (外へ送る文) | `conventions`のファイルに`title-prefixes <prefix> ...`が在る時に、`gh issue create`、`gh pr create`、それぞれの`edit`、対応する`gh api`の送り先で、自分のリポジトリへ送るissueとpull requestの題がどの接頭辞でも始まらない物 | 接頭辞で始まる題、題を渡さない命令、ほかの持ち主のリポジトリへの送信、その行が無い時の全て | `AGENT_GUARDS_TITLE_PREFIX=off` |
 | システム (削除) | `mount`、`umount`、`chroot`、`pfctl`、`mkfs`と、管理者の権限でシェルのスクリプトを走らせる`osascript`。`sudo`と`bash -c`の後ろも見ます | `grep mount notes.txt`のように引数に在るだけの同じ名前と、ほかの`osascript`のスクリプト | `AGENT_GUARDS_SYSTEM=off` |
 | 既定のブランチ (gitと秘密の書き込み) | `AGENT_GUARDS_DEFAULT_BRANCH=on`の時か、`conventions`のファイルに`default-branch`の行が在る時だけ、取り出したブランチが既定のブランチであるリポジトリで、gitが無視しないファイルを変えるWrite、Edit、MultiEdit、NotebookEditのtoolとCodexのパッチ、`git add`、`git commit`、`git push`、`git merge`、`git rebase`を断ります。`git -C <folder>`、`cd <folder>`の後、リンクしたworktree、切り離したHEADの上も見ます。`cd`か`-C`のパスが変数から来る時も断ります | ほかのブランチの上での同じ操作、gitが無視するファイル、リポジトリの外のファイル、まだコミットが無いリポジトリ、タグだけを送るpush、`default-branch-repos`の一覧のリポジトリ | `AGENT_GUARDS_DEFAULT_BRANCH=off`で、行が在っても外れる。`AGENT_GUARDS_DEFAULT_BRANCH=on`か`default-branch`の行が在るまで動かない |
 | パッケージマネージャー (git) | `conventions`のファイルに`package-manager <name>`が在る時に、npm、pnpm、yarn、bunのうち選んでいない物で依存を変える命令。例えば`npm install`、`npm ci`、`yarn add`、引数の無い`yarn`、`bun add`で、`sudo`、`env`、`bash -c`の後ろも見ます。理由に、選んだ物で打つ命令を書きます | スクリプトの実行、`npx`や`pnpm dlx`のようなパッケージを走らせる命令、選んだパッケージマネージャーの全ての命令、その行が無い時の全て | `AGENT_GUARDS_PACKAGE_MANAGER=off` |
@@ -60,7 +61,7 @@ Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用し
 削除の見張りは、`bash <<EOF`のようにシェルへ渡すヒアドキュメントの本文を読みます。`python3 -c "open('<record>', 'w')"`のように、インタープリターのコードが会話の記録を書き込み用に開く時も断ります。
 `rm -rf /tmp/*`のように一時フォルダ全体を一度に空にする命令も断りますが、AIが`mktemp -d`で作ったフォルダのように名前を指定した項目は通します。
 
-断ったgit、既定のブランチ、パッケージマネージャー、コミットの題、gitのフックの道具、削除、システム、プロセス、チェーン、他人のリポジトリの命令は、先頭に`!`を付けた同じ命令と一緒に返るので、本当に打つ時は自分で打てます。
+断ったgit、既定のブランチ、パッケージマネージャー、コミットの題、issueとpull requestの題の接頭辞、gitのフックの道具、削除、システム、プロセス、チェーン、他人のリポジトリの命令は、先頭に`!`を付けた同じ命令と一緒に返るので、本当に打つ時は自分で打てます。
 Claude Codeでは、先頭に`!`を付けて打った行は本人の命令としてシェルで動きます。
 Codexでは、その命令を端末で打ちます。
 
@@ -102,7 +103,8 @@ your-organization
 | 行 | 働き |
 |---|---|
 | `package-manager <name>` | `<name>`は`npm`、`pnpm`、`yarn`、`bun`のどれかで、ほかの3つで依存を変える命令を断ります |
-| `commit-prefixes <prefix> ...` | コミットの題を、どれかの接頭辞で始めさせます |
+| `commit-prefixes <prefix> ...` | コミットの題を、どれかの接頭辞で始めさせます。空白を含む接頭辞は引用符で囲みます |
+| `title-prefixes <prefix> ...` | 自分のリポジトリへ送るissueとpull requestの題を、どれかの接頭辞で始めさせます。空白を含む接頭辞は引用符で囲みます |
 | `no-ci` | CIのファイルと、手元のgitのフックの道具を書かせません |
 | `default-branch` | 既定のブランチの上での編集と、`git add`、`git commit`、`git push`、`git merge`、`git rebase`を、`AGENT_GUARDS_DEFAULT_BRANCH=on`と同じく断ります。`AGENT_GUARDS_DEFAULT_BRANCH=off`は、行が在っても外します |
 
@@ -110,6 +112,7 @@ your-organization
 # ~/.config/agent-guards/conventions
 package-manager pnpm
 commit-prefixes ✨ 🐛 🔧 📝 ✅ 🎨 ⚡ 🔐 🔥 🚚 ⏪
+title-prefixes "✨ feat" "🐛 fix" "🔧 refactor" "📝 docs"
 no-ci
 default-branch
 ```
