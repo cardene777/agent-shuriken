@@ -180,8 +180,16 @@ function alignRows(body) {
     if (ps.size !== 1 || ps.has(null) || ps.has(undefined)) continue;
     const p = R[`${body._oid}.${[...ps][0]}`];
     if (!p || p.parentElement === row) continue;
-    const w = row.offsetWidth, left = Math.max(pl, Math.min(pl + inner - w, picBox(p, body).cx - w / 2));
+    const w = row.offsetWidth, parent = picBox(p, body), centered = parent.cx - w / 2;
+    let left = Math.max(pl, Math.min(pl + inner - w, centered));
     row.style.justifySelf = 'start'; row.style.marginLeft = (left - pl) + 'px';
+    if (left !== centered) {
+      const child = [...row.children].reduce((nearest, d) => Math.abs(picBox(d, body).cx - parent.cx) < Math.abs(picBox(nearest, body).cx - parent.cx) ? d : nearest);
+      const aligned = left + parent.cx - picBox(child, body).cx;
+      if (aligned >= pl && aligned + w <= pl + inner) {
+        left = aligned; row.style.marginLeft = (left - pl) + 'px';
+      }
+    }
   }
 }
 function drawEdges(body) {
@@ -596,7 +604,7 @@ function effectObstacles() {
       const r = e.getBoundingClientRect(); return r.width > 0 || r.height > 0;
     };
     // Empty pictures, slots, and status marks are drawn by CSS, but are still things the word must avoid.
-    const boxes = [...cv.querySelectorAll('.objs img, .actor img, .bubble, .npic, .slot, .tok, .mark, .stamp, .emote')]
+    const boxes = [...cv.querySelectorAll('.objs img, .actor img, .bubble, .npic, .nlabel, .plabel, .hlabel, .slot, .tok, .mark, .stamp, .emote')]
       .filter(e => !e.matches('.npic img'));
     const rects = boxes.filter(visible).map(e => pageRect(e.getBoundingClientRect()));
     const walker = document.createTreeWalker(cv, NodeFilter.SHOW_TEXT);
