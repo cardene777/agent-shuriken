@@ -44,6 +44,7 @@ Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用し
 | チェーン (外へ送る文) | 送り先が`127.0.0.1`、`localhost`、`::1`でないか読めない、`cast send`、`cast publish`、`cast rpc`と`cast erc20-token`の送る形、`forge script --broadcast`、`forge create`、`hardhat ignition deploy` | このPCのチェーンへの同じ命令と、`cast call`のような読むだけの命令 | `AGENT_GUARDS_CHAIN=off` |
 | 他人のリポジトリ (外へ送る文) | `own-owners`の一覧が在る時に、一覧に無い持ち主のリポジトリへ`gh`か`gh api`で送るissue、pull request、コメント、レビュー、題と本文の書き換えと、そうしたリポジトリへの`git push`と、GraphQLのmutationと、変数で渡したリポジトリ | 自分の持ち主への送信、読むだけの命令、ラベルの変更、一覧が無い時の全ての送信 | `AGENT_GUARDS_OTHER_REPOS=off` |
 | 題の接頭辞 (外へ送る文) | `conventions`のファイルに`title-prefixes <prefix> ...`が在る時に、`gh issue create`、`gh pr create`、それぞれの`edit`、対応する`gh api`の送り先で、自分のリポジトリへ送るissueとpull requestの題がどの接頭辞でも始まらない物 | 接頭辞で始まる題、題を渡さない命令、ほかの持ち主のリポジトリへの送信、その行が無い時の全て | `AGENT_GUARDS_TITLE_PREFIX=off` |
+| 題の拒否 (外へ送る文) | `conventions`のファイルに`title-rejects <pattern> [reason]`の行が在る時に、同じ命令で自分のリポジトリへ送るissueとpull requestの題の全体に、Pythonの正規表現が一致する物 | コンパイルできる正規表現のどれにも一致しない題、題を渡さない命令、ほかの持ち主のリポジトリへの送信、その行が無い時の全て | `AGENT_GUARDS_TITLE_REJECTS=off` |
 | システム (削除) | `mount`、`umount`、`chroot`、`pfctl`、`mkfs`と、管理者の権限でシェルのスクリプトを走らせる`osascript`。`sudo`と`bash -c`の後ろも見ます | `grep mount notes.txt`のように引数に在るだけの同じ名前と、ほかの`osascript`のスクリプト | `AGENT_GUARDS_SYSTEM=off` |
 | 既定のブランチ (gitと秘密の書き込み) | `AGENT_GUARDS_DEFAULT_BRANCH=on`の時か、`conventions`のファイルに`default-branch`の行が在る時だけ、取り出したブランチが既定のブランチであるリポジトリで、gitが無視しないファイルを変えるWrite、Edit、MultiEdit、NotebookEditのtoolとCodexのパッチ、`git add`、`git commit`、`git push`、`git merge`、`git rebase`を断ります。`git -C <folder>`、`cd <folder>`の後、リンクしたworktree、切り離したHEADの上も見ます。`cd`か`-C`のパスが変数から来る時も断ります | ほかのブランチの上での同じ操作、gitが無視するファイル、リポジトリの外のファイル、まだコミットが無いリポジトリ、タグだけを送るpush、`default-branch-repos`の一覧のリポジトリ | `AGENT_GUARDS_DEFAULT_BRANCH=off`で、行が在っても外れる。`AGENT_GUARDS_DEFAULT_BRANCH=on`か`default-branch`の行が在るまで動かない |
 | パッケージマネージャー (git) | `conventions`のファイルに`package-manager <name>`が在る時に、npm、pnpm、yarn、bunのうち選んでいない物で依存を変える命令。例えば`npm install`、`npm ci`、`yarn add`、引数の無い`yarn`、`bun add`で、`sudo`、`env`、`bash -c`の後ろも見ます。理由に、選んだ物で打つ命令を書きます | スクリプトの実行、`npx`や`pnpm dlx`のようなパッケージを走らせる命令、選んだパッケージマネージャーの全ての命令、その行が無い時の全て | `AGENT_GUARDS_PACKAGE_MANAGER=off` |
@@ -106,6 +107,7 @@ your-organization
 | `package-manager <name>` | `<name>`は`npm`、`pnpm`、`yarn`、`bun`のどれかで、ほかの3つで依存を変える命令を断ります |
 | `commit-prefixes <prefix> ...` | コミットの題を、どれかの接頭辞で始めさせます。空白を含む接頭辞は引用符で囲みます |
 | `title-prefixes <prefix> ...` | 自分のリポジトリへ送るissueとpull requestの題を、どれかの接頭辞で始めさせます。空白を含む接頭辞は引用符で囲みます |
+| `title-rejects <pattern> [reason]` | Pythonの正規表現をissueかpull requestの題全体から探します。1行を1つの決まりとして扱い、コンパイルできない正規表現は飛ばします。`"`か`\`を含む正規表現は、一重引用符で囲むと書きやすくなります |
 | `no-ci` | CIのファイルと、手元のgitのフックの道具を書かせません |
 | `no-new-deps [owner/name ...]` | `pip install requests`のように依存を足す命令とファイルの行を、名指したリポジトリで断ります。名前はGitHubのリモートの`owner/name`と大文字と小文字を区別せずに比べます。名前が無い時は、決まりが効く所の全てで断ります |
 | `default-branch` | 既定のブランチの上での編集と、`git add`、`git commit`、`git push`、`git merge`、`git rebase`を、`AGENT_GUARDS_DEFAULT_BRANCH=on`と同じく断ります。`AGENT_GUARDS_DEFAULT_BRANCH=off`は、行が在っても外します |
@@ -115,6 +117,7 @@ your-organization
 package-manager pnpm
 commit-prefixes ✨ 🐛 🔧 📝 ✅ 🎨 ⚡ 🔐 🔥 🚚 ⏪
 title-prefixes "✨ feat" "🐛 fix" "🔧 refactor" "📝 docs"
+title-rejects '(?<![0-9A-Za-z#.-])[0-9]{3}(?![0-9A-Za-z.])' "Say what the number guards instead of the number"
 no-ci
 no-new-deps your-github-name/your-project
 default-branch
