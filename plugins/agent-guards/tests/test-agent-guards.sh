@@ -1526,6 +1526,135 @@ title_prefixes_quoted() {
   return "$result"
 }
 
+title_rejects_refused() {
+  own_owners
+  conventions 'title-rejects "(?<![0-9A-Za-z#.-])[0-9]{3}(?![0-9A-Za-z.])" "Say what the number guards"'
+  local title='✨ feat(x): fix 142' r result=0
+  refuses outbound "$(event_bash "gh issue create --title \"$title\" --body y" "$WORK/mine")" 'a matching issue title' || result=1
+  r="$(reason outbound "$(event_bash "gh issue create --title \"$title\" --body y" "$WORK/mine")")"
+  [ "$result" -eq 0 ] && case "$r" in *"$title"*'Say what the number guards'*) ;; *) why="the refusal does not name the title and reason: $r"; result=1 ;; esac
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+title_rejects_every_command_refused() {
+  own_owners
+  conventions 'title-rejects "(?<![0-9A-Za-z#.-])[0-9]{3}(?![0-9A-Za-z.])" "Say what the number guards"'
+  local c result=0
+  for c in 'gh pr create -t "✨ feat(x): fix 142" -b y' \
+    'gh issue edit 3 --title "✨ feat(x): fix 142"' 'gh pr edit 3 --title "✨ feat(x): fix 142"' \
+    'gh api repos/me/tool/issues -f "title=✨ feat(x): fix 142" -f body=y' \
+    'gh api -X PATCH repos/me/tool/pulls/3 -f "title=✨ feat(x): fix 142"'; do
+    [ "$result" -eq 0 ] && { refuses outbound "$(event_bash "$c" "$WORK/mine")" "$c in mine" || result=1; }
+  done
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+title_rejects_others_pass() {
+  own_owners
+  conventions 'title-rejects "(?<![0-9A-Za-z#.-])[0-9]{3}(?![0-9A-Za-z.])" "Say what the number guards"'
+  local c result=0
+  for c in 'gh issue create --title "✨ feat(x): fix the title check" --body y' \
+    'gh issue create --title "✨ feat(x): close #1883" --body y' 'gh pr create --fill'; do
+    [ "$result" -eq 0 ] && { passes outbound "$(event_bash "$c" "$WORK/mine")" "$c in mine" || result=1; }
+  done
+  export AGENT_GUARDS_OTHER_REPOS=off
+  [ "$result" -eq 0 ] && { passes outbound "$(event_bash 'gh issue create -R other/proj --title "✨ feat(x): fix 142" --body y' "$WORK/mine")" 'a matching title in another owner' || result=1; }
+  unset AGENT_GUARDS_OTHER_REPOS
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+title_rejects_each_line() {
+  own_owners
+  conventions 'title-rejects "zzz" "first reason"' 'title-rejects "fix 142" "second reason"'
+  local r result=0
+  refuses outbound "$(event_bash 'gh issue create --title "✨ feat(x): fix 142" --body y' "$WORK/mine")" 'a title matching the second rule' || result=1
+  r="$(reason outbound "$(event_bash 'gh issue create --title "✨ feat(x): fix 142" --body y' "$WORK/mine")")"
+  [ "$result" -eq 0 ] && case "$r" in *'second reason'*) case "$r" in *'first reason'*) why="the refusal names the first rule: $r"; result=1 ;; esac ;; *) why="the refusal does not name the second rule: $r"; result=1 ;; esac
+  [ "$result" -eq 0 ] && { passes outbound "$(event_bash 'gh issue create --title "✨ feat(x): other" --body y' "$WORK/mine")" 'a title matching no rule' || result=1; }
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+title_rejects_japanese_locale() {
+  own_owners
+  conventions 'title-rejects "[ぁ-んァ-ヶ一-龠] [0-9A-Za-z]" "No space"'
+  export LC_ALL=C
+  refuses outbound "$(event_bash 'gh issue create --title "✨ feat(x): 題を 3つ直す" --body y' "$WORK/mine")" 'a Japanese title with a forbidden space' || { no_conventions; no_own_owners; unset LC_ALL; return 1; }
+  no_conventions
+  no_own_owners
+  unset LC_ALL
+}
+
+title_rejects_searches_whole_title() {
+  own_owners
+  conventions 'title-rejects "^✨" "no sparkles"'
+  refuses outbound "$(event_bash 'gh issue create --title "✨ feat(x): y" --body y' "$WORK/mine")" 'a title whose prefix matches' || { no_conventions; no_own_owners; return 1; }
+  no_conventions
+  no_own_owners
+}
+
+title_rejects_skips_broken_pattern() {
+  own_owners
+  conventions 'title-rejects "(" "broken"' 'title-rejects "fix 142" "second"'
+  local r result=0
+  refuses outbound "$(event_bash 'gh issue create --title "✨ feat(x): fix 142" --body y' "$WORK/mine")" 'a title matching a rule after a broken pattern' || result=1
+  r="$(reason outbound "$(event_bash 'gh issue create --title "✨ feat(x): fix 142" --body y' "$WORK/mine")")"
+  [ "$result" -eq 0 ] && case "$r" in *second*) ;; *) why="the refusal does not name the rule after the broken pattern: $r"; result=1 ;; esac
+  conventions 'title-rejects "(" "broken"'
+  [ "$result" -eq 0 ] && { passes outbound "$(event_bash 'gh issue create --title "✨ feat(x): fix 142" --body y' "$WORK/mine")" 'a title with only a broken pattern' || result=1; }
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+title_rejects_without_reason_quotes_pattern() {
+  own_owners
+  conventions 'title-rejects "f.x 1[0-9]2"'
+  local r result=0
+  refuses outbound "$(event_bash 'gh issue create --title "✨ feat(x): fix 142" --body y' "$WORK/mine")" 'a title matching a rule without a reason' || result=1
+  r="$(reason outbound "$(event_bash 'gh issue create --title "✨ feat(x): fix 142" --body y' "$WORK/mine")")"
+  [ "$result" -eq 0 ] && case "$r" in *'f.x 1[0-9]2'*) ;; *) why="the refusal does not quote the pattern: $r"; result=1 ;; esac
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+title_rejects_turns_off() {
+  own_owners
+  conventions 'title-rejects "fix 142" "r"' 'title-prefixes ✨'
+  local result=0
+  refuses outbound "$(event_bash 'gh issue create --title "✨ feat(x): fix 142" --body y' "$WORK/mine")" 'a matching title before turning the check off' || result=1
+  export AGENT_GUARDS_TITLE_REJECTS=off
+  [ "$result" -eq 0 ] && { passes outbound "$(event_bash 'gh issue create --title "✨ feat(x): fix 142" --body y' "$WORK/mine")" 'a matching title with title-rejects off' || result=1; }
+  [ "$result" -eq 0 ] && { refuses outbound "$(event_bash 'gh issue create --title "fix: x" --body y' "$WORK/mine")" 'a title without a title-prefix with title-rejects off' || result=1; }
+  unset AGENT_GUARDS_TITLE_REJECTS
+  no_conventions
+  no_own_owners
+  return "$result"
+}
+
+docs_name_title_rejects() {
+  local f w entries result=0
+  for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    for w in title-rejects AGENT_GUARDS_TITLE_REJECTS; do
+      [ "$result" -eq 0 ] && grep -qF -- "$w" "$PLUGIN/$f" || {
+        [ "$result" -eq 0 ] && why="$f does not name $w"
+        result=1
+      }
+    done
+  done
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  [ "$result" -eq 0 ] && case "$entries" in *title-rejects*) ;; *) why='no section of the changelog names title-rejects'; result=1 ;; esac
+  return "$result"
+}
+
 ci_refused() {
   own_owners
   conventions 'no-ci'
@@ -1753,14 +1882,14 @@ no_new_deps_turns_off() {
 }
 
 docs_name_no_new_deps() {
-  local f w unreleased
+  local f w entries
   for f in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
     for w in no-new-deps AGENT_GUARDS_NO_NEW_DEPS; do
       grep -qF -- "$w" "$PLUGIN/$f" || { why="$f does not name $w"; return 1; }
     done
   done
-  unreleased="$(awk '/^## \[Unreleased\]/{f=1; next} /^## \[/{f=0} f' "$PLUGIN/CHANGELOG.md")"
-  case "$unreleased" in *no-new-deps*) ;; *) why="the Unreleased section of the changelog does not name no-new-deps"; return 1 ;; esac
+  entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
+  case "$entries" in *no-new-deps*) ;; *) why="no section of the changelog names no-new-deps"; return 1 ;; esac
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -2292,6 +2421,16 @@ check "conventions refuse issue and pull request titles without a listed prefix"
 check "conventions refuse gh api titles without a listed prefix" title_prefixes_api_refused
 check "conventions pass titles with a prefix, titles not given, and other owners' repositories" title_prefixes_others_pass
 check "conventions read a quoted prefix as one prefix" title_prefixes_quoted
+check "title-rejects refuses a matching title with the line's reason" title_rejects_refused
+check "title-rejects checks every command title-prefixes reads" title_rejects_every_command_refused
+check "title-rejects passes other titles, titles not given, and other owners' repositories" title_rejects_others_pass
+check "title-rejects reads each line as its own rule" title_rejects_each_line
+check "title-rejects matches Japanese ranges in any locale" title_rejects_japanese_locale
+check "title-rejects searches the whole title" title_rejects_searches_whole_title
+check "title-rejects skips a pattern that does not compile" title_rejects_skips_broken_pattern
+check "title-rejects without a reason quotes the pattern" title_rejects_without_reason_quotes_pattern
+check "title-rejects turns off with its own variable" title_rejects_turns_off
+check "the docs and changelog name the title-rejects line" docs_name_title_rejects
 check "conventions refuse writes to CI files and git hook managers" ci_refused
 check "conventions pass CI deletes, other files, and other owners' repositories" ci_others_pass
 check "without conventions nothing is refused for a convention" conventions_without_file_pass
