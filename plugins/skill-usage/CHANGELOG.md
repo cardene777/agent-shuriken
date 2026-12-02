@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- Added `skill_selection.py`, which measures in Claude Code how often the right skill loads for a set of requests and how often a skill loads when none should, asking before each run
+
 ## [0.2.0] - 2026-12-02
 
 - Added `--installed`, sorting, and extra skill folders for finding unused, long, or overlapping skills

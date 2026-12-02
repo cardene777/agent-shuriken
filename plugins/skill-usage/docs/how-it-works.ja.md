@@ -2,8 +2,9 @@
 
 [English](how-it-works.md) · 日本語
 
-この頁では、Skill Usageが読むファイル、数える記録、集計の計算方法を説明します。
-全ての処理は`skills/skill-usage/scripts/skill_usage.sh`がBash、`jq`、`date`で行います。
+この頁では、Skill Usageが読むファイル、数える記録、集計の計算方法と、スキルの選び方の測定が1回の実行をどう判定するかを説明します。
+集計は`skills/skill-usage/scripts/skill_usage.sh`がBash、`jq`、`date`で行います。
+スキルの選び方の測定は`skills/skill-usage/scripts/skill_selection.py`がPython 3の標準ライブラリ、Claude Code、`git`で行います。
 
 ## 読むファイル
 
@@ -107,9 +108,96 @@ Jaccard係数は共通する集合の大きさを両方を合わせた重複無�
 | `XDG_DATA_HOME` | 直接のフォルダが無ければ`$XDG_DATA_HOME/agent-notices`を使います |
 | `HOME` | どちらの上書きも無ければ`$HOME/.local/share/agent-notices`を使います |
 | `SKILL_USAGE_NOW` | この秒単位の値を全ての期間の終わりとして使います |
+| `SKILL_USAGE_CLAUDE_BIN` | `skill_selection.py`が起動するClaude Codeのコマンド。無ければ`claude`です |
+
+## スキルの選び方の測定
+
+`skill_selection.py`は、`--requests`のファイルにある各依頼を1回ずつClaude Codeへ送り、依頼1件につき1行を`--results`のファイルへ足します。
+Claude Codeの中でだけ動き、エージェントは測る前に毎回、依頼の件数を見せて確かめます。
+
+### 依頼
+
+依頼のファイルの各行は1つのJSONオブジェクトです。
+
+```json
+{"id": "progress-1", "kind": "skill", "expected": "repo-progress:repo-progress", "accepts": [], "prompt": "Where does each of my repositories stand?"}
+```
+
+| 欄 | 決まり |
+|---|---|
+| `id` | 文字列。ファイルの中で1回だけ使います |
+| `kind` | 1つのスキルが読み込まれるべき時は`skill`、どのスキルも読み込まれるべきでない時は`none` |
+| `expected` | `skill`の時に、エージェントが呼ぶ名前。`--installed`が出す名前と同じです |
+| `accepts` | ほかに正しいと数える名前の一覧。省けます |
+| `prompt` | 依頼として送る文 |
+
+`--requests`か`--results`が無い時、`--settings`がJSONのオブジェクトでない時、依頼が上の決まりに合わない時、`claude`のコマンドが見つからない時は、何も始めずに標準エラーへ理由を書いて終了状態2で終わります。
+
+### 1回の実行で起動する物
+
+各実行は、Pythonの`tempfile`で作った使い捨てのフォルダで次のコマンドを起動します。フォルダには`README.md`と小さな`calc.py`を置き、`git init`で空のリポジトリにするため、中を見て回る実行も普通のプロジェクトを見ます。
+1回の呼び出しの実行は全て同じフォルダを使い、スクリプトが終わる時にフォルダを消します。
+
+```text
+claude -p <prompt> --output-format stream-json --verbose --no-session-persistence --strict-mcp-config --max-turns <turns> --settings <settings> --tools Skill,Read,Grep,Glob [--model <name>]
+```
+
+| フラグ | 理由 |
+|---|---|
+| `--output-format stream-json --verbose` | 出来事を1つずつJSONの1行で出させ、最初の道具の呼び出しをその場で見るため |
+| `--no-session-persistence` | 実行を会話の記録に残さないため |
+| `--strict-mcp-config` | `--mcp-config`を渡さないので、MCPサーバーを1つも起動しないため |
+| `--settings` | `--settings`の値に`"disableAllHooks": true`を足した物。hookを動かさず、このスキルが読むログにも何も届かないようにするため |
+| `--tools Skill,Read,Grep,Glob` | `Skill`の道具と読むだけの道具に絞るため |
+| `--max-turns` | `--turns`の値。既定は3です |
+| `--model` | `--model`を渡した時だけ付けます |
+
+実行には、スクリプトの環境から`CLAUDECODE`と`CLAUDE_CODE_ENTRYPOINT`を除いた物を渡し、今の会話の中に入れ子になったClaude Codeではなく、新しいClaude Codeとして始めさせます。
+標準入力は空にし、標準エラーは捨てます。
+同時に動かす実行は`--jobs`の数までで、既定は4です。
+
+### 1回の実行の判定
+
+スクリプトは出来事を1行ずつ読みます。
+
+| 出来事 | 扱い |
+|---|---|
+| `Skill`という名前の最初の`tool_use` | その`input.skill`を最初のスキル、`input.args`をその引数とします。ここで実行をプロセスグループごと止めるため、スキル自体は動きません。行は`ok`です |
+| それより前の別の名前の`tool_use` | その名前を`tools_before`に足します |
+| 終わりまで進んだか、回数の上限で終わった`result` | 最初のスキルが無い`ok`の行です |
+| 利用の上限やサインインの失敗など、ほかのエラーを伝える`result` | 行は`unknown`です |
+| `--timeout`の秒数で止めた時など、`Skill`の呼び出しも`result`も無い時 | 行は`unknown`です |
+
+各行は`id`、`kind`、`expected`、`accepts`、`first_skill`、`skill_args`、`tools_before`、`status`、`duration_sec`を持ちます。
+結果のファイルと、無かった時に作るそのフォルダは利用者だけが読めるようにし、既にある結果のファイルもモード600にします。
+
+### 割合
+
+報告には、結果のファイルにある各`id`の最も新しい行を使います。
+`first_skill`が`expected`と同じか、`accepts`のどれかであれば正しいと数えます。
+
+| 行 | 計算 |
+|---|---|
+| `ran N, not judged M` | `N`個の`id`のうち、最も新しい行が`unknown`の物が`M`個 |
+| `wrong pick X/Y (P%)` | 判定できた`skill`の行`Y`件のうち、正しくない物が`X`件。`another skill`と`no skill`に分けます |
+| `needless load X/Y (P%)` | 判定できた`none`の行`Y`件のうち、スキルを読み込んだ物が`X`件 |
+
+判定できた行が1件も無い割合は`X/0 (not measured)`と出します。
+`unknown`の行はどちらの割合にも入れません。スキルを読み込まなかったと数えると、測っていない選び方を報告することになるためです。
+3行の後には、正しくなかった依頼ごとに`another skill: <expected> -> <first_skill>`、`no skill: <expected>`、`needless load: <id> -> <first_skill>`のどれかを1行ずつ出します。
+
+### 測定が止まった時
+
+各実行が終わるたびに行を足すため、止まった測定でも終わった分の行は残ります。途中で切れた行は、ファイルを読む時に飛ばします。
+同じコマンドをもう一度実行すると、`ok`の行が既にある`id`の依頼を全て飛ばし、`unknown`の物を含む残りを測って新しい行を足します。
+利用者がCtrl-Cで止めた時は、動いているClaude Codeを全て止め、それらの行は書かずに終了状態130で終わります。
 
 ## 絶対にしないこと
 
-スクリプトは、ログへ書く、ログを回す、ログを空にする、ログを消すことをしません。
+`skill_usage.sh`は、ログへ書く、ログを回す、ログを空にする、ログを消すことをしません。
 ほかのプラグインを動かさず、ネットワークのサービスを呼ばず、どの記録も外へ送りません。
 設定などの状態を保存しません。
+
+`skill_selection.py`は、各実行を最初の`Skill`の呼び出しで止めるため、スキルを動かすことはありません。
+書くのは`--results`のファイルと、無かった時に作るそのフォルダと、使い捨てのフォルダだけで、起動するのはClaude Codeと`git`だけです。
+自分では何も送りません。依頼の文は、ほかの依頼と同じように利用者自身のClaude Codeを通してAnthropicへ届きます。

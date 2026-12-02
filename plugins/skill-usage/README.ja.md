@@ -59,6 +59,26 @@ NAME                              SOURCE                                        
 repo-progress                     /skills/repo                                             156          0  techdebt                              18%
 ```
 
+### スキルの選び方を測る
+
+Claude Codeでは、依頼に対して正しいスキルが読み込まれるかを`skill_selection.py`で測ることもできます。
+たとえば「私の依頼で正しいスキルが読み込まれるか測って」と頼みます。
+依頼の集まりがまだ無ければ、エージェントが入っているスキルの説明から依頼を書き起こし、どのスキルも読み込むべきでない依頼も含めて、直してもらうために見せます。
+測る前には毎回、依頼の件数と、1件ごとにClaude Codeを1回起動して利用者のプランを使うことを伝え、同意を得てから始めます。
+
+```text
+ran 6, not judged 0
+wrong pick 2/4 (50.0%): another skill 1, no skill 1
+needless load 1/2 (50.0%)
+another skill: repo-progress:repo-progress -> techdebt:techdebt
+no skill: compare-report:compare-report
+needless load: plain-1 -> techdebt:techdebt
+```
+
+設定を比べる時は、`--settings '{"skillListingMaxDescChars":120}'`のように設定ごとに1回ずつ測り、結果をそれぞれ別のファイルに書きます。
+同じ設定でも測るたびに結果が揺れるため、小さな差は根拠になりません。
+途中で止まった測定は、同じコマンドをもう一度実行すると続きから測ります。
+
 ## 必要な物
 
 | 道具または設定 | 要る時 |
@@ -67,6 +87,7 @@ repo-progress                     /skills/repo                                  
 | `jq` | 常に |
 | agent-noticesプラグインと`AGENT_NOTICES_SKILL_LOG=on` | スキルの呼び出しを数える時 |
 | `AGENT_NOTICES_MCP_LOG=on` | MCPの呼び出しを数える時 |
+| Claude Code、Python 3、`git` | スキルの選び方を測る時。Claude Codeの中でだけ動きます |
 
 対応する設定を有効にした後の呼び出しだけを数えます。
 Codexにはスキルの呼び出しの出来事が無いため、スキルのログはClaude Codeだけを扱います。
@@ -75,11 +96,20 @@ Codexにはスキルの呼び出しの出来事が無いため、スキルのロ
 
 [仕組み](docs/how-it-works.ja.md)に、入力の決まりと計算方法を載せています。
 
+呼び出しの集計と`--installed`は読むだけです。
+
 - agent-noticesのログのフォルダにある`skill-calls.jsonl.1`の後に`skill-calls.jsonl`を読みます。MCPでは`mcp-calls.jsonl.1`の後に`mcp-calls.jsonl`を読みます
 - `--installed`では、利用者のClaude Code、Claudeプラグインのキャッシュ、Codex、共通エージェントのスキル用フォルダ、現在のフォルダの`.claude/skills`、各`--dir`で指定したフォルダにある`SKILL.md`を読みます
 - 動かす物は`jq`と`date`だけです
 - 何も書かず、状態を保存しません
 - どのサービスにも何も送りません
+
+スキルの選び方の測定`skill_selection.py`だけが、Claude Codeを動かし、文を送り、ファイルを残します。エージェントは測る前に毎回確かめます。
+
+- 依頼1件ごとに`claude -p`を1回動かします。hook、会話の記録、MCPサーバーを切り、道具は`Skill`、`Read`、`Grep`、`Glob`だけにして、`git init`で作って最後に消す使い捨てのフォルダで動かします
+- 最初のスキルの呼び出しで止めるため、スキル自体は動きません
+- 依頼の文を、手で打つ依頼と同じように利用者自身のClaude Codeを通してAnthropicへ送ります。スクリプトはほかに何も送りません
+- 依頼のファイルと、設定ごとに1つの結果のファイルを`~/.local/share/skill-usage/selection/`に残し、利用者だけが読めるようにします
 
 ## ライセンス
 
