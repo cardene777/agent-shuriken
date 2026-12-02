@@ -20,6 +20,7 @@ The convention checks refuse nothing until you write your choices in the convent
 | `secret-write.sh` | Startup keys | The same calls as secret write | `AGENT_GUARDS_STARTUP_KEYS=off` |
 | `secret-write.sh` | Default branch edits | The Write, Edit, MultiEdit, and NotebookEdit tools, and Codex's `apply_patch` | `AGENT_GUARDS_DEFAULT_BRANCH=off`, even with the line. Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` or the `default-branch` line |
 | `secret-write.sh` | CI files | The same calls as secret write, with `no-ci` in the conventions file | `AGENT_GUARDS_CI=off` |
+| `secret-write.sh` | New dependencies in files | The Write, Edit, and MultiEdit tools, and Codex's `apply_patch`, with `no-new-deps` in the conventions file | `AGENT_GUARDS_NO_NEW_DEPS=off` |
 | `onepassword.sh` | 1Password | A shell command | `AGENT_GUARDS_ONEPASSWORD=off` |
 | `outbound.sh` | Outbound | A shell command | `AGENT_GUARDS_OUTBOUND=off` |
 | `outbound.sh` | Chain | A shell command | `AGENT_GUARDS_CHAIN=off` |
@@ -27,6 +28,7 @@ The convention checks refuse nothing until you write your choices in the convent
 | `outbound.sh` | Title prefix | A shell command, with `title-prefixes` in the conventions file | `AGENT_GUARDS_TITLE_PREFIX=off` |
 | `git.sh` | Git | A shell command | `AGENT_GUARDS_GIT=off` |
 | `git.sh` | Default branch commands | A shell command | `AGENT_GUARDS_DEFAULT_BRANCH=off`, even with the line. Off until `AGENT_GUARDS_DEFAULT_BRANCH=on` or the `default-branch` line |
+| `git.sh` | New dependencies | A shell command, with `no-new-deps` in the conventions file | `AGENT_GUARDS_NO_NEW_DEPS=off` |
 | `git.sh` | Package manager | A shell command, with `package-manager` in the conventions file | `AGENT_GUARDS_PACKAGE_MANAGER=off` |
 | `git.sh` | Commit subject | A shell command, with `commit-prefixes` in the conventions file | `AGENT_GUARDS_COMMIT_SUBJECT=off` |
 | `git.sh` | Git hook managers | A shell command, with `no-ci` in the conventions file | `AGENT_GUARDS_CI=off` |
@@ -261,11 +263,14 @@ A line that starts with `#`, an unknown line, a missing line, and a missing file
 | `no-ci` | CI files | Writes by the file tools, a Codex patch, or a shell write to `.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`, `.travis.yml`, `.drone.yml`, `.buildkite/`, `.husky/`, `lefthook.yml` and its other names, and `.pre-commit-config.yaml`, new or existing, since a new job in an existing workflow adds CI too | Deleting those files, with a patch or `rm`, and writing other files |
 | `default-branch` | Default branch | The edits and the commands the default branch section above refuses, as with `AGENT_GUARDS_DEFAULT_BRANCH=on` | What that section lets through. `AGENT_GUARDS_DEFAULT_BRANCH=off` turns the checks off even with the line |
 | `no-ci` | Git hook managers | `husky init`, `husky install`, `husky add`, `lefthook install`, `lefthook add`, and `pre-commit install`, also through `npx`, `pnpm exec`, `pnpm dlx`, and the other package runners | The other commands of these tools |
+| `no-new-deps [owner/name ...]` | New dependencies | A part of a shell command that starts with a command naming a package to add: `npm install`, `npm i`, and `npm add`, `pnpm add`, `yarn add`, `bun add`, `pip install`, `pip3 install`, `python -m pip install`, `uv add`, `uv pip install`, `uv tool install`, `cargo add`, `cargo install`, `go get`, `go install`, `gem install`, and `brew install`, with options before or between the words, also behind `sudo`, `env`, and `bash -c` and after `&&`. The reason names the command, says to ask the owner before adding the dependency, and says to remove the line or set `AGENT_GUARDS_NO_NEW_DEPS=off` | The same commands without a package, such as `npm install`, `pnpm install`, `yarn install`, and a bare `yarn`, and `npm ci` and `uv sync`. The file after `-r`, `--requirement`, `-c`, and `--constraint`, the project after `-e` and `--editable`, and a local path such as `.` or `./...` are not packages |
+| `no-new-deps [owner/name ...]` | New dependencies in files | A Write or a MultiEdit whose new text, an Edit whose `new_string`, or a Codex patch whose added lines hold a line that, read as shell, has a part that starts with one of those commands, as in a script with `pip install requests` | A mention after `echo` or `printf`, a sentence such as `Run npm install left-pad to try it.`, an install in backticks within a sentence, a commented line, a script that installs only the listed dependencies, and documentation files ending in `.md`, `.mdx`, `.markdown`, `.txt`, `.rst`, or `.adoc`, whose code blocks show commands to readers |
 
 The conventions hold in your own repositories.
 A repository is yours when its GitHub remotes, read with `git config`, name only owners in your `own-owners` list, or when it has no GitHub remote; a folder outside any repository counts as yours too.
 In a clone of another owner's project, including a fork whose upstream belongs to another owner, the project's own package manager, commit and issue title styles, and CI pass.
 Without an `own-owners` list, the conventions hold everywhere.
+A `no-new-deps` line that names repositories holds only in clones with a remote, read with `git config`, whose `owner/name` is one of the names, compared without case and whoever the owner is; HTTPS remotes such as `https://github.com/owner/name.git`, SSH remotes such as `github.com:owner/name.git` after the user name, and `ssh://` remotes are read alike, and a file write is judged by the clone that holds the file. Without names, it holds where the other lines hold.
 The `default-branch` line is the exception: like the variable, it holds in every repository except those in `default-branch-repos`.
 
 ## Delete
@@ -343,3 +348,4 @@ The default branch checks run only while `AGENT_GUARDS_DEFAULT_BRANCH=on` is set
 - `kill` of PIDs read from standard input, as in `pgrep -f node | xargs kill`, is not checked against the processes it ends, and a machine without `ps` and `pgrep` lets `kill`, `pkill`, and `killall` through
 - The default branch checks read the file tools, Codex patches, and the five git commands; a file written on the default branch by a shell command, such as `echo x > notes.md`, is refused only when it is committed
 - The package manager check reads the command name, so a package manager run through a script, or a lock file written by hand, is not read
+- The new dependency check reads commands and the lines of written files, so a dependency written by hand into `package.json`, `requirements.txt`, `pyproject.toml`, `Cargo.toml`, or another manifest, and a package manager it does not list, such as `poetry add`, are not read

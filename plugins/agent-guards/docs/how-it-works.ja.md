@@ -20,6 +20,7 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 | `secret-write.sh` | 起動ファイルの鍵 | 秘密の書き込みと同じ呼び出しの前 | `AGENT_GUARDS_STARTUP_KEYS=off` |
 | `secret-write.sh` | 既定のブランチでの編集 | Write、Edit、MultiEdit、NotebookEditのtool、Codexの`apply_patch`の前 | `AGENT_GUARDS_DEFAULT_BRANCH=off`で、行が在っても外れる。`AGENT_GUARDS_DEFAULT_BRANCH=on`か`default-branch`の行が在るまで動かない |
 | `secret-write.sh` | CIのファイル | `conventions`のファイルに`no-ci`が在る時の、秘密の書き込みと同じ呼び出しの前 | `AGENT_GUARDS_CI=off` |
+| `secret-write.sh` | ファイルの中の新しい依存 | `conventions`のファイルに`no-new-deps`が在る時の、Write、Edit、MultiEditのtoolとCodexの`apply_patch`の前 | `AGENT_GUARDS_NO_NEW_DEPS=off` |
 | `onepassword.sh` | 1Password | シェルの命令の前 | `AGENT_GUARDS_ONEPASSWORD=off` |
 | `outbound.sh` | 外へ送る文 | シェルの命令の前 | `AGENT_GUARDS_OUTBOUND=off` |
 | `outbound.sh` | チェーン | シェルの命令の前 | `AGENT_GUARDS_CHAIN=off` |
@@ -27,6 +28,7 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 | `outbound.sh` | 題の接頭辞 | `conventions`のファイルに`title-prefixes`が在る時の、シェルの命令の前 | `AGENT_GUARDS_TITLE_PREFIX=off` |
 | `git.sh` | git | シェルの命令の前 | `AGENT_GUARDS_GIT=off` |
 | `git.sh` | 既定のブランチでのgitの命令 | シェルの命令の前 | `AGENT_GUARDS_DEFAULT_BRANCH=off`で、行が在っても外れる。`AGENT_GUARDS_DEFAULT_BRANCH=on`か`default-branch`の行が在るまで動かない |
+| `git.sh` | 新しい依存 | `conventions`のファイルに`no-new-deps`が在る時の、シェルの命令の前 | `AGENT_GUARDS_NO_NEW_DEPS=off` |
 | `git.sh` | パッケージマネージャー | `conventions`のファイルに`package-manager`が在る時の、シェルの命令の前 | `AGENT_GUARDS_PACKAGE_MANAGER=off` |
 | `git.sh` | コミットの題 | `conventions`のファイルに`commit-prefixes`が在る時の、シェルの命令の前 | `AGENT_GUARDS_COMMIT_SUBJECT=off` |
 | `git.sh` | gitのフックの道具 | `conventions`のファイルに`no-ci`が在る時の、シェルの命令の前 | `AGENT_GUARDS_CI=off` |
@@ -275,11 +277,14 @@ agent-guardsの設定のフォルダの`conventions`のファイルには、自�
 | `no-ci` | CIのファイル | file tool、Codexのパッチ、シェルの書き込みで、`.github/workflows/`、`.gitlab-ci.yml`、`.circleci/`、`Jenkinsfile`、`azure-pipelines.yml`、`bitbucket-pipelines.yml`、`.travis.yml`、`.drone.yml`、`.buildkite/`、`.husky/`、`lefthook.yml`とその別の名前、`.pre-commit-config.yaml`に書くこと。今在るワークフローに仕事を足すのもCIを足すことなので、新しいファイルも今在るファイルも断ります | パッチか`rm`でのそれらのファイルの削除と、ほかのファイルへの書き込み |
 | `default-branch` | 既定のブランチ | 上の既定のブランチの節が断る編集と命令。`AGENT_GUARDS_DEFAULT_BRANCH=on`と同じです | その節が通す物。`AGENT_GUARDS_DEFAULT_BRANCH=off`は、行が在っても検査を外します |
 | `no-ci` | gitのフックの道具 | `husky init`、`husky install`、`husky add`、`lefthook install`、`lefthook add`、`pre-commit install`。`npx`、`pnpm exec`、`pnpm dlx`などのパッケージを走らせる命令の後ろも見ます | これらの道具のほかの命令 |
+| `no-new-deps [owner/name ...]` | 新しい依存 | 足すパッケージを名指す命令で始まる、シェルの命令の区切り。命令は`npm install`、`npm i`、`npm add`、`pnpm add`、`yarn add`、`bun add`、`pip install`、`pip3 install`、`python -m pip install`、`uv add`、`uv pip install`、`uv tool install`、`cargo add`、`cargo install`、`go get`、`go install`、`gem install`、`brew install`で、語の前と間のオプションを許し、`sudo`、`env`、`bash -c`の後ろと`&&`の後も見ます。理由に命令を書き、依存を足す前に持ち主へ尋ねるように言い、行を消すか`AGENT_GUARDS_NO_NEW_DEPS=off`にすれば外れると伝えます | `npm install`、`pnpm install`、`yarn install`、引数の無い`yarn`のようにパッケージの無い同じ命令と、`npm ci`と`uv sync`。`-r`、`--requirement`、`-c`、`--constraint`の後のファイル、`-e`と`--editable`の後のプロジェクト、`.`や`./...`のような手元のパスはパッケージと数えません |
+| `no-new-deps [owner/name ...]` | ファイルの中の新しい依存 | WriteかMultiEditの新しい文、Editの`new_string`、Codexのパッチが足す行に、シェルとして読むとそれらの命令で始まる区切りを持つ行が在る物。例えば`pip install requests`を持つスクリプトです | `echo`か`printf`の後で触れるだけの物、`Run npm install left-pad to try it.`のような文、文の中でバッククォートに囲んだinstall、コメントにした行、書いてある依存だけを入れるスクリプト、名前が`.md`、`.mdx`、`.markdown`、`.txt`、`.rst`、`.adoc`で終わる説明の文書。説明の文書のコードの塊は読み手に命令を見せる物です |
 
 決まりが効くのは自分のリポジトリです。
 `git config`で読んだGitHubのリモートが`own-owners`の一覧の持ち主だけを指すリポジトリと、GitHubのリモートが無いリポジトリを自分の物とし、どのリポジトリにも無いフォルダも自分の物として扱います。
 upstreamがほかの持ち主のforkを含め、ほかの持ち主のプロジェクトのクローンでは、そのプロジェクトのパッケージマネージャー、コミットとissueの題の書き方、CIを通します。
 `own-owners`の一覧が無い時は、どこでも決まりが効きます。
+リポジトリを名指した`no-new-deps`の行は、`git config`で読んだリモートの`owner/name`が名前のどれかであるクローンだけで効き、大文字と小文字を区別せず、持ち主も問いません。`https://github.com/owner/name.git`のようなHTTPSのリモート、ユーザー名の後に`github.com:owner/name.git`と書くSSHのリモート、`ssh://`のリモートを同じく読み、ファイルの書き込みはそのファイルを持つクローンで判断します。名前が無い時は、ほかの行と同じ所で効きます。
 `default-branch`の行だけは例外で、変数と同じく、`default-branch-repos`の一覧のリポジトリを除く全てのリポジトリで効きます。
 
 ## 削除
@@ -357,3 +362,4 @@ Python 3が無いと、各フックは毎回断り、Python 3を入れるか検�
 - `pgrep -f node | xargs kill`のように標準入力から読むPIDへの`kill`は、止めるプロセスを調べません。`ps`と`pgrep`の無いPCでは、`kill`、`pkill`、`killall`を通します
 - 既定のブランチの検査が読むのは、ファイルのtoolとCodexのパッチと5つのgitの命令です。`echo x > notes.md`のようにシェルの命令が既定のブランチで書いたファイルは、コミットする時に初めて断ります
 - パッケージマネージャーの検査は命令の名前を読むので、スクリプトの中で動くパッケージマネージャーと、手で書いたロックファイルは読みません
+- 新しい依存の検査が読むのは命令と書くファイルの行なので、`package.json`、`requirements.txt`、`pyproject.toml`、`Cargo.toml`などの依存の一覧へ手で書いた依存と、`poetry add`のように一覧に無いパッケージマネージャーは読みません

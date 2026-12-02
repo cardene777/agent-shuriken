@@ -1595,7 +1595,7 @@ convention_variables() {
   return "$result"
 }
 
-CONVENTION_WORDS=(conventions package-manager commit-prefixes title-prefixes no-ci AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_TITLE_PREFIX AGENT_GUARDS_CI)
+CONVENTION_WORDS=(conventions package-manager commit-prefixes title-prefixes no-ci no-new-deps AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_TITLE_PREFIX AGENT_GUARDS_CI AGENT_GUARDS_NO_NEW_DEPS)
 
 docs_name_conventions() {
   local f w
@@ -1711,6 +1711,7 @@ no_new_deps_mentions_pass() {
   [ "$result" -eq 0 ] && { passes secret-write "$(event_text Edit "$WORK/mine/docs/setup.md" 'To add it, you would run pip install requests by hand.')" 'Edit of a sentence naming pip install requests' || result=1; }
   [ "$result" -eq 0 ] && { passes secret-write "$(event_patch "$(patch_of "*** Add File: $WORK/mine/NOTES.md"$'\n+Try pip install requests if you need it.')")" 'a Codex patch adding a sentence naming pip install requests' || result=1; }
   [ "$result" -eq 0 ] && { passes secret-write "$(event_text Write "$WORK/mine/setup.sh" $'#!/bin/sh\nnpm ci\npip install -r requirements.txt')" 'Write of a script installing only listed dependencies' || result=1; }
+  [ "$result" -eq 0 ] && { passes secret-write "$(event_text Write "$WORK/mine/docs/install.md" $'```sh\npip install requests\n```')" 'Write of a Markdown code block showing pip install requests' || result=1; }
   no_conventions
   no_own_owners
   return "$result"

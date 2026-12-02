@@ -901,6 +901,25 @@ def patch_files(text):
     return [(path, added) for path, added in files]
 
 
+def written_texts(event):
+    """The files a file tool or a Codex patch writes, each as (path, the text it writes, how it writes
+    it), or None for a shell command. The text is the content of Write, the new_string of Edit and of
+    each edit of MultiEdit, and the lines a patch adds."""
+    tool = event.get("tool_name")
+    tool_input = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    if tool in FILE_TOOLS:
+        path = tool_input.get(FILE_TOOLS[tool]) or ""
+        if not isinstance(path, str) or not path:
+            return []
+        texts = [tool_input.get("content"), tool_input.get("new_string")]
+        texts += [e.get("new_string") for e in tool_input.get("edits") or [] if isinstance(e, dict)]
+        return [(path, "\n".join(t for t in texts if isinstance(t, str)), f"{tool} would write")]
+    if tool == "apply_patch":
+        return [(path, "\n".join(added), "the patch would write")
+                for path, added in patch_files(patch_text(event.get("tool_input")))]
+    return None
+
+
 # Commands that write through the file a name points at. `mv`, `ln`, `install`, `rsync`, `sed -i`, and
 # `perl -i` replace the name with a new file instead, which leaves the other names untouched.
 WRITES_THROUGH = {"tee", "cp", "scp", "truncate", "dd"}
@@ -1048,19 +1067,10 @@ def startup_refusal(word, found, how):
 
 
 def startup_keys(event):
-    tool = event.get("tool_name")
-    tool_input = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
-    if tool in FILE_TOOLS:
-        path = tool_input.get(FILE_TOOLS[tool]) or ""
-        if not isinstance(path, str) or not path:
-            return
-        texts = [tool_input.get("content"), tool_input.get("new_string")]
-        texts += [e.get("new_string") for e in tool_input.get("edits") or [] if isinstance(e, dict)]
-        check_startup_text(path, "\n".join(t for t in texts if isinstance(t, str)), f"{tool} would write")
-        return
-    if tool == "apply_patch":
-        for path, added in patch_files(patch_text(event.get("tool_input"))):
-            check_startup_text(path, "\n".join(added), "the patch would write")
+    writes = written_texts(event)
+    if writes is not None:
+        for path, text, how in writes:
+            check_startup_text(path, text, how)
         return
     text = command_text(event)
     segs = segments(text)
@@ -1540,6 +1550,25 @@ def owner_of_remote_url(url):
     return m.group(1) if m else None
 
 
+def repo_of_remote_url(url):
+    """The `owner/name` a git remote URL names, in lower case and without `.git`, or None for a local path."""
+    if "://" in url:
+        try:
+            path = urlsplit(url).path
+        except ValueError:
+            return None
+    else:
+        m = re.match(r"^[^@/\s]+@[^:/\s]+:(.+)$", url)
+        if not m:
+            return None
+        path = m.group(1)
+    parts = [p for p in path.split("/") if p]
+    if len(parts) < 2:
+        return None
+    name = parts[1][:-4] if parts[1].endswith(".git") else parts[1]
+    return f"{parts[0]}/{name}".lower()
+
+
 def git_out(folder, *args):
     try:
         out = subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, timeout=10)
@@ -1560,6 +1589,12 @@ def remote_owners(folder):
         elif value == "base":
             resolved = name
     return owners, resolved
+
+
+def remote_repos(folder):
+    """The `owner/name` each remote of the clone at a folder names, in lower case."""
+    listing = git_out(folder, "config", "--get-regexp", r"^remote\..*\.url$") or ""
+    return {repo_of_remote_url(line.partition(" ")[2]) for line in listing.splitlines()} - {None}
 
 
 def gh_api_send(args):
@@ -2030,8 +2065,8 @@ def default_branch_commands(event):
 
 
 # ---------------------------------------------------------------------------------------------
-# conventions: the package manager, title and commit subject prefixes, and no CI, as the user wrote
-# them in the conventions file
+# conventions: the package manager, title and commit subject prefixes, no CI, and no new dependencies,
+# as the user wrote them in the conventions file
 
 PACKAGE_MANAGERS = ("npm", "pnpm", "yarn", "bun")
 # The subcommands of each package manager that change the dependencies, by what they do.
@@ -2060,8 +2095,8 @@ GIT_HOOK_TOOLS = {"husky": {"install", "init", "add", "set"}, "lefthook": {"inst
 
 def conventions():
     """The choices in the conventions file: `package-manager <name>`, title and commit prefixes,
-    `no-ci`, and `default-branch`, one per line. A missing file, a `#` line, and an unknown line choose
-    nothing."""
+    `no-ci`, `no-new-deps [owner/name ...]`, and `default-branch`, one per line. A missing file, a `#`
+    line, and an unknown line choose nothing."""
     try:
         with open(config_file("conventions"), encoding="utf-8") as f:
             lines = f.read().splitlines()
@@ -2083,6 +2118,9 @@ def conventions():
             chosen["title-prefixes"] = words[1:]
         elif words[0] == "no-ci":
             chosen["no-ci"] = True
+        elif words[0] == "no-new-deps":
+            # The repositories it holds in, or an empty set for wherever the conventions hold.
+            chosen["no-new-deps"] = {w.lower() for w in words[1:]}
         elif words[0] == "default-branch":
             chosen["default-branch"] = True
     return chosen
@@ -2316,6 +2354,99 @@ def ci_install_check(event):
         if name in GIT_HOOK_TOOLS and words and words[0] in GIT_HOOK_TOOLS[name] and own_place(here):
             raise Refusal("git hook manager", f"`{name} {words[0]}` sets up a local git hook manager, and your "
                           "conventions file says `no-ci`." + run_it_yourself(text))
+
+
+# The subcommands that add a new dependency when packages follow them, by command: add and install of
+# the JavaScript package managers, and those of pip, uv, cargo, go, gem, and brew.
+ADD_COMMANDS: dict[str, set[tuple[str, ...]]] = {manager: {(sub,) for sub in actions["add"] | actions["install"]}
+                                                  for manager, actions in INSTALL_ACTIONS.items()}
+ADD_COMMANDS.update({"pip": {("install",)}, "pip3": {("install",)},
+                     "uv": {("add",), ("pip", "install"), ("tool", "install")}, "cargo": {("add",), ("install",)},
+                     "go": {("get",), ("install",)}, "gem": {("install",)}, "brew": {("install",)}})
+# Options of pip and uv whose value is a requirements file, a constraints file, or a local project.
+PIP_FILE_OPTIONS = {"-r", "--requirement", "--requirements", "-c", "--constraint", "--constraints", "-e", "--editable"}
+PYTHON = re.compile(r"^python[0-9.]*$")
+# A line of a file without one of these command names adds nothing, so it is not read as shell.
+ADD_WORD = re.compile(r"\b(?:" + "|".join(sorted(ADD_COMMANDS)) + r"|python[0-9.]*)\b")
+# Documentation files show install commands to readers instead of running them, so their lines are not read.
+DOC_SUFFIXES = (".md", ".mdx", ".markdown", ".txt", ".rst", ".adoc")
+NO_NEW_DEPS_ASK = ("and your conventions file says `no-new-deps`. Ask the owner before adding the dependency. To turn "
+                   "this off, remove `no-new-deps` from the conventions file or set AGENT_GUARDS_NO_NEW_DEPS=off.")
+
+
+def added_packages(cmd, args):
+    """The packages a command adds as new dependencies, or [] for one that adds none, such as `npm install`,
+    `npm ci`, `pip install -r requirements.txt`, and `uv sync`. Options may stand before and between the
+    words, and a local path such as `.` or `./tools` is not a package."""
+    if PYTHON.match(cmd) and "-m" in args[:-1]:
+        k = args.index("-m")
+        cmd, args = args[k + 1], args[k + 2:]
+    subs = ADD_COMMANDS.get(cmd)
+    if not subs:
+        return []
+    words, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a.startswith("-"):
+            skip = cmd in ("pip", "pip3", "uv") and a in PIP_FILE_OPTIONS
+        else:
+            words.append(a)
+    sub = next((s for s in subs if tuple(words[:len(s)]) == s), None)
+    if sub is None:
+        return []
+    return [w for w in words[len(sub):] if w not in (".", "..") and not w.startswith(("./", "../"))]
+
+
+def no_new_deps_hold(folder, names):
+    """Whether the no-new-deps line holds at a folder: in a clone with a remote that is one of the names,
+    or, with no names, wherever the conventions hold. A folder that cannot be read counts, as for
+    own_place."""
+    if not names:
+        return own_place(folder)
+    return folder is None or bool(remote_repos(folder) & names)
+
+
+def first_addition(text):
+    """The first command that adds a new dependency in a file's text, read line by line as shell, or None.
+    Backticks are read as Markdown code marks, since a line naming an install in backticks is far more
+    often a sentence than a substitution."""
+    for line in text.splitlines():
+        if not ADD_WORD.search(line):
+            continue
+        for seg in segments(line.replace("`", "")) or []:
+            cmd, args = command_of(seg)
+            if added_packages(cmd, args):
+                return " ".join([cmd] + args)
+    return None
+
+
+def no_new_deps_check(event):
+    names = conventions().get("no-new-deps")
+    if names is None:
+        return
+    text = command_text(event)
+    for cmd, args, here in located_commands(event, text):
+        if added_packages(cmd, args) and no_new_deps_hold(here, names):
+            raise Refusal("new dependency", f"`{' '.join([cmd] + args)}` adds a new dependency, {NO_NEW_DEPS_ASK}"
+                          + run_it_yourself(text))
+
+
+def no_new_deps_write_check(event):
+    names = conventions().get("no-new-deps")
+    writes = written_texts(event)
+    if names is None or not writes:
+        return
+    cwd = event.get("cwd") or os.getcwd()
+    for word, text, how in writes:
+        if word.lower().endswith(DOC_SUFFIXES):
+            continue
+        shown = first_addition(text)
+        path = expand(word)
+        if shown and path is not None and no_new_deps_hold(
+                existing_folder(absolute(os.path.expanduser(path), cwd)), names):
+            raise Refusal("new dependency", f"{how} `{word}` with a line that runs `{shown}`, which adds a new "
+                          f"dependency, {NO_NEW_DEPS_ASK}")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2966,10 +3097,12 @@ HOOKS = {"secret-read": secret_read, "secret-write": secret_write, "onepassword"
 # first run in the same process, so they start no process of their own.
 CHECKS = {hook: [(OFF_VARS[hook], run)] for hook, run in HOOKS.items()}
 CHECKS["secret-write"] += [("AGENT_GUARDS_HARD_LINKS", hard_links), ("AGENT_GUARDS_STARTUP_KEYS", startup_keys),
-                           ("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_edits), ("AGENT_GUARDS_CI", ci_check)]
+                           ("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_edits), ("AGENT_GUARDS_CI", ci_check),
+                           ("AGENT_GUARDS_NO_NEW_DEPS", no_new_deps_write_check)]
 CHECKS["outbound"] += [("AGENT_GUARDS_CHAIN", chain_sends), ("AGENT_GUARDS_OTHER_REPOS", other_repos),
                        ("AGENT_GUARDS_TITLE_PREFIX", title_prefix_check)]
 CHECKS["git"] += [("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_commands),
+                  ("AGENT_GUARDS_NO_NEW_DEPS", no_new_deps_check),
                   ("AGENT_GUARDS_PACKAGE_MANAGER", package_manager_check),
                   ("AGENT_GUARDS_COMMIT_SUBJECT", commit_subject_check), ("AGENT_GUARDS_CI", ci_install_check)]
 CHECKS["delete"] += [("AGENT_GUARDS_SYSTEM", system_commands), ("AGENT_GUARDS_PROCESSES", process_kills)]
