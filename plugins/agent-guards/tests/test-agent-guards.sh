@@ -1585,7 +1585,8 @@ convention_variables() {
   # The git check and the secret write check turned off leave the convention checks in their hooks on.
   [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_GIT git "$(event_bash 'git push --force' "$WORK/mine")" git "$pm" git "$cs" outbound "$ti" || result=1; }
   [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_SECRET_WRITE secret-write "$(event_file Write "$WORK/.env")" secret-write "$ci" git "$pm" git "$cs" outbound "$ti" || result=1; }
-  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_OUTBOUND outbound "$ti" git "$pm" git "$cs" secret-write "$ci" || result=1; }
+  # The outbound key check turned off leaves the title check in the same hook on, as with git and secret write.
+  [ "$result" -eq 0 ] && { off_lets_only AGENT_GUARDS_OUTBOUND outbound "$(event_bash "gh issue comment 1 --body \"key $KEY_AWS\"" "$WORK/mine")" outbound "$ti" git "$pm" git "$cs" secret-write "$ci" || result=1; }
   no_conventions
   no_own_owners
   return "$result"

@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- A `title-prefixes <prefix> ...` convention refuses issue and pull request titles that start with none of its prefixes in your own repositories, turns off with `AGENT_GUARDS_TITLE_PREFIX=off`, and, like `commit-prefixes`, accepts quoted prefixes that contain spaces.
+
 ## [0.14.0] - 2026-12-02
 
 - The delete check reads a here-document fed to a shell, recognizes `find -exec` programs by full path and BSD `sed -i ''`, and refuses interpreter code that writes over a conversation record.

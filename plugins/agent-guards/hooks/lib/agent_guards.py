@@ -1563,8 +1563,8 @@ def remote_owners(folder):
 
 
 def gh_api_send(args):
-    """For `gh api`, ("graphql", query) or ("rest", endpoint) when it writes, or None for a read."""
-    words, i, method, fields, query = [], 0, None, False, None
+    """For `gh api`, ("graphql", query) or ("rest", endpoint, title) when it writes, or None for a read."""
+    words, i, method, fields, query, title = [], 0, None, False, None, None
     while i < len(args):
         a = args[i]
         name, eq, inline = a.partition("=")
@@ -1577,6 +1577,9 @@ def gh_api_send(args):
             fields = True
             if name in GH_FIELD_FLAGS and value.startswith("query="):
                 query = value[len("query="):]
+            if name in GH_FIELD_FLAGS and value.startswith("title="):
+                candidate = value[len("title="):]
+                title = None if (name in ("-F", "--field") and candidate.startswith("@")) else candidate
             i += 1 if eq else 2
             continue
         if name in ("-H", "--header", "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p", "--preview"):
@@ -1589,7 +1592,7 @@ def gh_api_send(args):
     if endpoint == "graphql":
         return ("graphql", query)
     if (method or ("POST" if fields else "GET")) in WRITE_METHODS:
-        return ("rest", endpoint)
+        return ("rest", endpoint, title)
     return None
 
 
@@ -2027,8 +2030,8 @@ def default_branch_commands(event):
 
 
 # ---------------------------------------------------------------------------------------------
-# conventions: the package manager, the commit subject prefixes, and no CI, as the user wrote them in
-# the conventions file
+# conventions: the package manager, title and commit subject prefixes, and no CI, as the user wrote
+# them in the conventions file
 
 PACKAGE_MANAGERS = ("npm", "pnpm", "yarn", "bun")
 # The subcommands of each package manager that change the dependencies, by what they do.
@@ -2056,7 +2059,7 @@ GIT_HOOK_TOOLS = {"husky": {"install", "init", "add", "set"}, "lefthook": {"inst
 
 
 def conventions():
-    """The choices in the conventions file: `package-manager <name>`, `commit-prefixes <prefix> ...`,
+    """The choices in the conventions file: `package-manager <name>`, title and commit prefixes,
     `no-ci`, and `default-branch`, one per line. A missing file, a `#` line, and an unknown line choose
     nothing."""
     try:
@@ -2066,13 +2069,18 @@ def conventions():
         return {}
     chosen = {}
     for line in lines:
-        words = line.split()
+        try:
+            words = shlex.split(line)
+        except ValueError:
+            words = line.split()
         if not words or words[0].startswith("#"):
             continue
         if words[0] == "package-manager" and len(words) > 1 and words[1] in PACKAGE_MANAGERS:
             chosen["package-manager"] = words[1]
         elif words[0] == "commit-prefixes" and len(words) > 1:
             chosen["commit-prefixes"] = words[1:]
+        elif words[0] == "title-prefixes" and len(words) > 1:
+            chosen["title-prefixes"] = words[1:]
         elif words[0] == "no-ci":
             chosen["no-ci"] = True
         elif words[0] == "default-branch":
@@ -2196,6 +2204,63 @@ def commit_subject_check(event):
             continue
         if not any(subject.lstrip().startswith(p) for p in prefixes):
             raise Refusal("commit subject", f"the subject `{subject}` starts with none of the commit prefixes in your "
+                          f"conventions file ({' '.join(prefixes)}). Start it with one of them." + run_it_yourself(text))
+
+
+TITLE_API_ENDPOINT = re.compile(r"^/?repos/[^/]+/[^/]+/(?:issues|pulls)(?:/[0-9]+)?/?$")
+
+
+def gh_title(args):
+    """The literal title a supported issue or pull request send supplies, or None when it supplies none."""
+    words = [a for a in args if not a.startswith("-")]
+    sub = tuple(words[:2])
+    if sub[:1] == ("api",):
+        found = gh_api_send(args)
+        if found is None or found[0] != "rest" or not TITLE_API_ENDPOINT.match(found[1]):
+            return None
+        title = found[2]
+    elif sub in (("issue", "create"), ("pr", "create"), ("issue", "edit"), ("pr", "edit")):
+        titles = option_values(args, {"--title", "-t"})
+        title = titles[-1] if titles else None
+    else:
+        return None
+    return None if title is None or unreadable_value(title) else title
+
+
+def own_gh_target(seg, folder):
+    """Whether a gh send targets a repository where the user's conventions hold."""
+    found = gh_send(seg, folder)
+    if found is None:
+        return False
+    owners = {o.lower() for o in list_entries("own-owners")}
+    if not owners:
+        return True
+    if found[0] == "owner":
+        return found[2].lower() in owners
+    return found[0] == "implicit" and own_place(folder)
+
+
+def title_prefix_check(event):
+    prefixes = conventions().get("title-prefixes")
+    if not prefixes:
+        return
+    text = command_text(event)
+    segs = segments(text)
+    if segs is None:
+        return
+    folder = event.get("cwd") or os.getcwd()
+    for seg in segs:
+        cmd, args = command_of(seg)
+        if cmd == "cd":
+            folder = moved(folder, next((a for a in args if not a.startswith("-") or a == "-"), "~"))
+            continue
+        if cmd != "gh":
+            continue
+        title = gh_title(args)
+        if title is None or not own_gh_target(seg, folder):
+            continue
+        if not any(title.lstrip().startswith(prefix) for prefix in prefixes):
+            raise Refusal("title prefix", f"the title `{title}` starts with none of the title prefixes in your "
                           f"conventions file ({' '.join(prefixes)}). Start it with one of them." + run_it_yourself(text))
 
 
@@ -2902,7 +2967,8 @@ HOOKS = {"secret-read": secret_read, "secret-write": secret_write, "onepassword"
 CHECKS = {hook: [(OFF_VARS[hook], run)] for hook, run in HOOKS.items()}
 CHECKS["secret-write"] += [("AGENT_GUARDS_HARD_LINKS", hard_links), ("AGENT_GUARDS_STARTUP_KEYS", startup_keys),
                            ("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_edits), ("AGENT_GUARDS_CI", ci_check)]
-CHECKS["outbound"] += [("AGENT_GUARDS_CHAIN", chain_sends), ("AGENT_GUARDS_OTHER_REPOS", other_repos)]
+CHECKS["outbound"] += [("AGENT_GUARDS_CHAIN", chain_sends), ("AGENT_GUARDS_OTHER_REPOS", other_repos),
+                       ("AGENT_GUARDS_TITLE_PREFIX", title_prefix_check)]
 CHECKS["git"] += [("AGENT_GUARDS_DEFAULT_BRANCH", default_branch_commands),
                   ("AGENT_GUARDS_PACKAGE_MANAGER", package_manager_check),
                   ("AGENT_GUARDS_COMMIT_SUBJECT", commit_subject_check), ("AGENT_GUARDS_CI", ci_install_check)]
