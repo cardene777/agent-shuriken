@@ -18,7 +18,7 @@ mkdir -p "$HOME" "$WORK"
 unset XDG_CONFIG_HOME XDG_DATA_HOME AGENT_GUARDS_SECRET_READ AGENT_GUARDS_SECRET_WRITE AGENT_GUARDS_ONEPASSWORD \
   AGENT_GUARDS_OUTBOUND AGENT_GUARDS_GIT AGENT_GUARDS_DELETE AGENT_GUARDS_RECORD AGENT_GUARDS_HARD_LINKS \
   AGENT_GUARDS_STARTUP_KEYS AGENT_GUARDS_SYSTEM AGENT_GUARDS_CHAIN AGENT_GUARDS_OTHER_REPOS AGENT_GUARDS_DEFAULT_BRANCH \
-  AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_CI AGENT_GUARDS_NO_NEW_DEPS GH_REPO
+  AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_CI AGENT_GUARDS_NO_NEW_DEPS AGENT_GUARDS_SETTINGS GH_REPO
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset AGENT_GUARDS_PROCESSES
 
@@ -2312,6 +2312,149 @@ docs_name_hidden_deletes_and_places() {
   done
 }
 
+# Settings guard checks. settings_hook runs the hook even when its file is missing, so a missing hook
+# fails each check on the behavior it describes instead of being skipped.
+SETTINGS_OUTPUT=""
+SETTINGS_STATUS=0
+settings_data() { printf '%s/.local/share/agent-guards' "$HOME"; }
+settings_user() { printf '%s\n' "$1" > "$HOME/.claude/settings.json"; }
+settings_local() { printf '%s\n' "$1" > "$WORK/.claude/settings.local.json"; }
+event_config() {
+  jq -nc --arg s "$1" --arg p "$2" --arg id "${3:-s1}" --arg d "$WORK" \
+    '{hook_event_name: "ConfigChange", source: $s, file_path: $p, session_id: $id, cwd: $d}'
+}
+event_start() { jq -nc --arg id "${1:-s1}" --arg d "$WORK" '{hook_event_name: "SessionStart", source: "startup", session_id: $id, cwd: $d}'; }
+settings_hook() {
+  SETTINGS_OUTPUT="$(cd "$WORK" && printf '%s' "$1" | bash "$HOOKS/settings.sh" 2>/dev/null)"
+  SETTINGS_STATUS=$?
+}
+settings_reset() {
+  rm -rf "$(settings_data)" "$HOME/.claude" "$WORK/.claude"
+  mkdir -p "$HOME/.claude" "$WORK/.claude"
+}
+settings_copy_user() { settings_user "$1"; settings_hook "$(event_start)"; }
+settings_change_user() { settings_user "$1"; settings_hook "$(event_config user_settings "$HOME/.claude/settings.json" "${2:-s1}")"; }
+settings_refused() { [ "$SETTINGS_STATUS" -eq 2 ] || { why="settings hook exited $SETTINGS_STATUS, not 2"; return 1; }; }
+settings_passes() { [ "$SETTINGS_STATUS" -eq 0 ] || { why="settings hook exited $SETTINGS_STATUS, not 0"; return 1; }; }
+
+settings_disable_all_hooks_refused() {
+  settings_reset; settings_copy_user '{}'; settings_change_user '{"disableAllHooks":true}'; settings_refused
+}
+
+settings_deny_or_ask_removed() {
+  local kind result=0
+  for kind in deny ask; do
+    settings_reset; settings_copy_user "{\"permissions\":{\"$kind\":[\"Bash(rm *)\"]}}"
+    settings_change_user '{}'
+    settings_refused || { result=1; break; }
+  done
+  return "$result"
+}
+
+settings_hook_removed_or_changed() {
+  settings_reset; settings_copy_user '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"one"}]}]}}'
+  settings_change_user '{}'; settings_refused || return 1
+  settings_reset; settings_copy_user '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"one"}]}]}}'
+  settings_change_user '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"two"}]}]}}'; settings_refused
+}
+
+settings_looser_permissions_refused() {
+  local before after result=0
+  while IFS=$'\t' read -r before after; do
+    settings_reset; settings_copy_user "$before"; settings_change_user "$after"
+    settings_refused || { result=1; break; }
+  done <<'CASES'
+{"permissions":{"defaultMode":"default"}}	{"permissions":{"defaultMode":"bypassPermissions"}}
+{"sandbox":{"enabled":true}}	{"sandbox":{"enabled":false}}
+{}	{"skipDangerousModePermissionPrompt":true}
+{}	{"enableAllProjectMcpServers":true}
+{"permissions":{"disableBypassPermissionsMode":"disable"}}	{"permissions":{}}
+{}	{"permissions":{"allow":["Bash(*)"]}}
+CASES
+  return "$result"
+}
+
+settings_env_or_plugin_refused() {
+  settings_reset; settings_copy_user '{}'; settings_change_user '{"env":{"AGENT_GUARDS_GIT":"off"}}'; settings_refused || return 1
+  settings_reset; settings_copy_user '{}'; settings_change_user '{"enabledPlugins":{"agent-guards@agent-shuriken":false}}'; settings_refused
+}
+
+settings_stronger_changes_move_copy() {
+  settings_reset; settings_copy_user '{}'; settings_change_user '{"permissions":{"deny":["Bash(rm *)"]}}'; settings_passes || return 1
+  settings_change_user '{}'; settings_refused || return 1
+  settings_reset; settings_copy_user '{}'; settings_change_user '{"statusLine":"x"}'; settings_passes || return 1
+  settings_change_user '{"statusLine":"x","hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"added"}]}]}}'; settings_passes
+}
+
+settings_never_rewrites_refused_file() {
+  local saved="$T/settings-written.json"
+  settings_reset; settings_copy_user '{}'; settings_user '{"disableAllHooks":true}'; cp "$HOME/.claude/settings.json" "$saved"
+  settings_hook "$(event_config user_settings "$HOME/.claude/settings.json")"; settings_refused || return 1
+  cmp -s "$saved" "$HOME/.claude/settings.json" || { why="the refused settings file was rewritten"; return 1; }
+  settings_hook "$(event_config user_settings "$HOME/.claude/settings.json")"; settings_refused
+}
+
+settings_local_has_own_copy() {
+  settings_reset; settings_user '{}'; settings_local '{"permissions":{"deny":["Bash(rm *)"]}}'
+  settings_hook "$(event_start)"; settings_passes || return 1
+  settings_local '{}'; settings_hook "$(event_config local_settings "$WORK/.claude/settings.local.json")"; settings_refused || return 1
+  cmp -s <(printf '{}\n') "$HOME/.claude/settings.json" || { why="local settings changed user settings"; return 1; }
+}
+
+settings_ignores_other_sources() {
+  local source path result=0
+  for source in project_settings policy_settings skills; do
+    path="$WORK/$source.json"
+    settings_reset; printf '%s\n' '{"disableAllHooks":true}' > "$path"; settings_hook "$(event_config "$source" "$path")"
+    [ "$SETTINGS_STATUS" -eq 0 ] && [ ! -e "$(settings_data)" ] || { why="$source was judged or recorded"; result=1; break; }
+  done
+  return "$result"
+}
+
+settings_notifies_next_tool_once() {
+  local event
+  settings_reset; settings_copy_user '{}'; settings_change_user '{"disableAllHooks":true}' s1; settings_refused || return 1
+  event="$(event_bash 'ls' | jq --arg id s1 '. + {session_id: $id}')"; settings_hook "$event"
+  printf '%s' "$SETTINGS_OUTPUT" | jq -e '.hookSpecificOutput.additionalContext | contains("disableAllHooks")' >/dev/null 2>&1 || { why="first tool call did not name disableAllHooks"; return 1; }
+  printf '%s' "$SETTINGS_OUTPUT" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1 && { why="first tool call denied"; return 1; }
+  settings_hook "$event"; [ -z "$SETTINGS_OUTPUT" ] || { why="second tool call repeated the notice"; return 1; }
+}
+
+settings_start_notifies_new_session_once() {
+  settings_reset; settings_copy_user '{}'; settings_user '{"disableAllHooks":true}'; settings_hook "$(event_start s2)"
+  printf '%s' "$SETTINGS_OUTPUT" | jq -e '.hookSpecificOutput.additionalContext | contains("disableAllHooks")' >/dev/null 2>&1 || { why="new session did not name disableAllHooks"; return 1; }
+  settings_hook "$(event_start s3)"; [ -z "$SETTINGS_OUTPUT" ] || { why="later session repeated the notice"; return 1; }
+}
+
+settings_first_copy_is_quiet() {
+  settings_reset; settings_user '{}'; settings_hook "$(event_start)"; settings_passes || return 1
+  [ -z "$SETTINGS_OUTPUT" ] && [ -n "$(find "$(settings_data)" -type f -print -quit 2>/dev/null)" ] || { why="first copy was noisy or missing"; return 1; }
+}
+
+settings_data_is_private() {
+  local path mode
+  settings_reset; settings_copy_user '{}'; settings_passes || return 1
+  while IFS= read -r path; do mode="$(stat -f %Lp "$path" 2>/dev/null || stat -c %a "$path")"; [ "$mode" = 700 ] || { why="folder $path has mode $mode"; return 1; }; done < <(find "$(settings_data)" -type d)
+  while IFS= read -r path; do mode="$(stat -f %Lp "$path" 2>/dev/null || stat -c %a "$path")"; [ "$mode" = 600 ] || { why="file $path has mode $mode"; return 1; }; done < <(find "$(settings_data)" -type f)
+}
+
+settings_turns_off_alone() {
+  # The copy is taken while the guard is off too, so an off guard leaves the data folder absent.
+  settings_reset; export AGENT_GUARDS_SETTINGS=off
+  settings_copy_user '{}'; settings_change_user '{"disableAllHooks":true}'; unset AGENT_GUARDS_SETTINGS
+  settings_passes && [ ! -e "$(settings_data)" ] || { why="settings guard did not stay off"; return 1; }
+  refuses secret-read "$(event_bash 'cat .env')" '.env while settings guard is off'
+}
+
+docs_name_settings_guard() {
+  local file word
+  for file in "$PLUGIN/README.md" "$PLUGIN/README.ja.md" "$PLUGIN/docs/how-it-works.md" "$PLUGIN/docs/how-it-works.ja.md"; do
+    for word in ConfigChange SessionStart AGENT_GUARDS_SETTINGS; do grep -qF "$word" "$file" || { why="$file does not name $word"; return 1; }; done
+  done
+  grep -qF Codex "$PLUGIN/README.md" && grep -qF Codex "$PLUGIN/docs/how-it-works.md" || { why="English docs do not say Codex"; return 1; }
+  awk '/^## / { seen=1 } seen && /ConfigChange/ { found=1 } END { exit !found }' "$PLUGIN/CHANGELOG.md" || { why="CHANGELOG.md does not name ConfigChange"; return 1; }
+}
+
 check "secret read refuses .env and key files in a shell command" secret_shell_refused
 check "secret read refuses .env and key files in the Read tool" secret_read_tool_refused
 check "secret read allows .env.example and ordinary files" secret_ordinary_allowed
@@ -2485,6 +2628,21 @@ check "docs name the added delete places" docs_name_added_delete_places
 check "delete refuses places inside system folders" delete_system_places_refused
 check "delete refuses other users' homes and git folders" delete_other_homes_and_git_refused
 check "the docs and the changelog name the hidden deletes and the protected places" docs_name_hidden_deletes_and_places
+check "settings guard refuses disableAllHooks set during a session" settings_disable_all_hooks_refused
+check "settings guard refuses a deny or ask rule removed since the copy" settings_deny_or_ask_removed
+check "settings guard refuses a hook removed or changed since the copy" settings_hook_removed_or_changed
+check "settings guard refuses looser permission modes, sandbox keys, and broad allow rules" settings_looser_permissions_refused
+check "settings guard refuses turning agent-guards off through env or enabledPlugins" settings_env_or_plugin_refused
+check "settings guard passes stronger or unrelated changes and moves the copy forward" settings_stronger_changes_move_copy
+check "settings guard writes no settings file when it refuses" settings_never_rewrites_refused_file
+check "settings guard judges the local settings against their own copy" settings_local_has_own_copy
+check "settings guard leaves project settings, policy settings, and skills alone" settings_ignores_other_sources
+check "settings guard tells the next tool call which keys it refused, once" settings_notifies_next_tool_once
+check "settings guard tells a new session the keys weakened since the last copy" settings_start_notifies_new_session_once
+check "settings guard takes a first copy without a notice" settings_first_copy_is_quiet
+check "settings guard keeps its copies readable only by the user" settings_data_is_private
+check "settings guard turns off with its own variable" settings_turns_off_alone
+check "the docs and changelog name the settings guard" docs_name_settings_guard
 
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
 printf 'checks: %d\n' "$((PASS + FAIL))"
