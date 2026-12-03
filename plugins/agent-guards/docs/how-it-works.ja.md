@@ -5,7 +5,7 @@
 Claude CodeとCodexは、シェルの命令とファイルの読み取りと書き換えの前に各フックを起動し、呼び出しをJSONで標準入力に渡します。
 フックは、断る時は理由を付けた拒否の判断を出し、断らない時は何も出しません。
 許可の判断は出さないので、断らなかった呼び出しも、エージェント自身の許可の決まりを通ります。
-全てのフックは1つのPythonのファイル`hooks/lib/agent_guards.py`を使い、各`hooks/<name>.sh`がフックの名前を渡して起動します。
+6つのフックは1つのPythonのファイル`hooks/lib/agent_guards.py`を使い、各`hooks/<name>.sh`がフックの名前を渡して起動します。
 4つのフックは同じプロセスの中で2つ以上の検査を回すので、検査ごとにプロセスを起動しません。
 各検査は自分の変数で外れ、検査が全て外れたフックはすぐに終わります。
 既定のブランチの検査だけは逆で、`AGENT_GUARDS_DEFAULT_BRANCH=on`を設定するか、`conventions`のファイルに`default-branch`の行を書くまで動きません。
@@ -36,54 +36,6 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 | `delete.sh` | 削除 | シェルの命令の前 | `AGENT_GUARDS_DELETE=off` |
 | `delete.sh` | システム | シェルの命令の前 | `AGENT_GUARDS_SYSTEM=off` |
 | `delete.sh` | プロセス | シェルの命令の前 | `AGENT_GUARDS_PROCESSES=off` |
-| `settings.sh` | 設定 | Claude Codeの`SessionStart`、`ConfigChange`、全ての`PreToolUse` | `AGENT_GUARDS_SETTINGS=off` |
-
-## 設定の見張り
-
-設定の見張りはClaude Codeだけで動きます。
-Codexのmanifestは、今までの命令とファイルのフックだけを持つ`hooks/codex-hooks.json`を指します。
-ファイルを分けることで、Claude Codeの設定が弱くなった後にCodexの`SessionStart`が新しい控えを取ることを防ぎます。
-
-`ConfigChange`は、`user_settings`と`local_settings`について、変更したファイルと最後の控えを比べます。
-出来事がパスを持たない時、利用者の設定は`~/.claude/settings.json`を使います。
-手元の設定は、会話の作業フォルダに在る`.claude/settings.local.json`です。
-`project_settings`、`policy_settings`、`skills`は、データのフォルダを作らずに読み飛ばします。
-
-| 保護するkey | 弱くなったと判断する変更 |
-|---|---|
-| `disableAllHooks` | `true`にする |
-| `permissions.deny`、`permissions.ask` | 控えに在る規則を消す |
-| `hooks` | 出来事ごとに正規化したJSONで比べ、控えに在る項目を消すか変える |
-| `permissions.defaultMode` | `dontAsk`か`plan`から、`default`か`manual`、`acceptEdits`、`auto`を経て、`bypassPermissions`へ近づける |
-| `sandbox.enabled`、`sandbox.failIfUnavailable` | 有効なsandboxを無効にするか消す。または、使えない時に失敗する設定を`true`から`false`にする |
-| `sandbox.allowUnsandboxedCommands`、`sandbox.autoAllowBashIfSandboxed`、`sandbox.filesystem.disabled` | `true`にする |
-| `sandbox.excludedCommands` | 項目を足す |
-| `skipDangerousModePermissionPrompt`、`enableAllProjectMcpServers` | `true`にする |
-| `permissions.disableBypassPermissionsMode` | 控えに在ったkeyを消す |
-| `permissions.allow` | `*`か、`Bash`、`Edit`、`Write`、`MultiEdit`、`NotebookEdit`だけの規則を足す。中身が`*`、`**`、`/**`、`//**`、`~/**`、`./**`の規則も含む |
-| `env` | 大文字と小文字を区別せず、値が`off`である`AGENT_GUARDS_*`の項目を足す |
-| `enabledPlugins` | `agent-guards@...`の項目を`false`にするか、`true`だった項目を消す |
-
-初めて読めた内容は控えになり、何も出力しません。
-設定を強くする変更と関係しない変更は、控えを置き換えます。
-設定を弱くする変更は終了値2で断り、会話へ1回だけ知らせる通知を書き、debug logへkeyを出し、控えを変えません。
-JSONとして読めないファイルも同じく断り、控えを変えません。
-内部の予期しないerrorは変更を通してdebug logへ出します。見張りの不具合で、その後の設定変更を全て止め続けないためです。
-
-`SessionStart`では、`~/.claude/settings.json`と、作業フォルダの`.claude/settings.local.json`が在れば読みます。
-控えより弱くなったファイルとkeyを知らせ、agent-guardsがファイルを変えていないことを伝えた後、控えを置き換えます。
-弱くなったkeyを見つけた時だけ`additionalContext`を出します。
-
-`ConfigChange`を断った後の最初の`PreToolUse`は、ファイルと断ったkeyを`additionalContext`で知らせます。
-出力した後で通知を消し、権限の判断は出しません。
-「Yes, and don't ask again」か`/permissions`で保存した規則には`ConfigChange`が無いため、次の`SessionStart`で見つけます。
-
-設定の見張りは、設定のファイルを書き換えません。
-断った変更は保存されたままで、次の会話から反映され、`SessionStart`が知らせます。
-控えは`$XDG_DATA_HOME/agent-guards/settings/`へ書きます。`XDG_DATA_HOME`が無い時は`~/.local/share/agent-guards/settings/`を使います。
-通知は隣の`settings-notices/`へ書きます。
-フォルダのmodeは700、ファイルのmodeは600で、同じフォルダの一時ファイルから置き換えます。
-`AGENT_GUARDS_SETTINGS=off`を設定した時は、データのフォルダを作りません。
 
 ## 命令の読み方
 
