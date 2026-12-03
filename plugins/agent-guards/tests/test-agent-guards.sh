@@ -18,7 +18,8 @@ mkdir -p "$HOME" "$WORK"
 unset XDG_CONFIG_HOME XDG_DATA_HOME AGENT_GUARDS_SECRET_READ AGENT_GUARDS_SECRET_WRITE AGENT_GUARDS_ONEPASSWORD \
   AGENT_GUARDS_OUTBOUND AGENT_GUARDS_GIT AGENT_GUARDS_DELETE AGENT_GUARDS_RECORD AGENT_GUARDS_HARD_LINKS \
   AGENT_GUARDS_STARTUP_KEYS AGENT_GUARDS_SYSTEM AGENT_GUARDS_CHAIN AGENT_GUARDS_OTHER_REPOS AGENT_GUARDS_DEFAULT_BRANCH \
-  AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_CI AGENT_GUARDS_NO_NEW_DEPS AGENT_GUARDS_SETTINGS GH_REPO
+  AGENT_GUARDS_PACKAGE_MANAGER AGENT_GUARDS_COMMIT_SUBJECT AGENT_GUARDS_CI AGENT_GUARDS_NO_NEW_DEPS AGENT_GUARDS_SETTINGS \
+  PLUGIN_ROOT GH_REPO
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset AGENT_GUARDS_PROCESSES
 
@@ -609,23 +610,9 @@ manifests_declare_hooks() {
   done
 }
 
-# The number of hook commands the hooks file declares, which is how many Codex lists in /hooks.
-# The hooks Codex is told to trust are those of the hooks file its manifest names.
-codex_hooks_file() { printf '%s/%s' "$PLUGIN" "$(jq -r '.hooks' "$PLUGIN/.codex-plugin/plugin.json")"; }
-hook_count() { jq '[.hooks.PreToolUse[].hooks[]] | length' "$(codex_hooks_file)"; }
-
-# Codex gets every hook of the Claude Code hooks file except the settings guard, which runs only in
-# Claude Code; a hook added to one file and not the other would drop a guard from Codex unseen.
-codex_hooks_match_claude_hooks() {
-  local claude codex
-  claude="$(jq -S '{hooks: {PreToolUse: [.hooks.PreToolUse[]
-    | .hooks |= map(select(.command | contains("/hooks/settings.sh") | not))
-    | select(.hooks | length > 0)]}}' "$HOOKS/hooks.json")"
-  codex="$(jq -S '{hooks: {PreToolUse: .hooks.PreToolUse}}' "$(codex_hooks_file)")"
-  [ "$claude" = "$codex" ] || { why="the Codex hooks file differs from the Claude Code hooks file without the settings guard"; return 1; }
-  jq -e '[.hooks | keys[] | select(. != "PreToolUse")] | length == 0' "$(codex_hooks_file)" > /dev/null \
-    || { why="the Codex hooks file registers an event other than PreToolUse"; return 1; }
-}
+hook_count() { jq '[.hooks.PreToolUse[].hooks[]] | length' "$HOOKS/hooks.json"; }
+# Codex lists in /hooks the hooks of the events it supports and skips ConfigChange.
+codex_listed_count() { jq '[.hooks | to_entries[] | select(.key != "ConfigChange") | .value[].hooks[]] | length' "$HOOKS/hooks.json"; }
 number_word() {
   local words=(zero one two three four five six seven eight nine ten eleven twelve)
   printf '%s' "${words[$1]:-$1}"
@@ -639,7 +626,7 @@ docs_name_variables() {
       grep -qF "$v" "$PLUGIN/$f" || { why="$f does not name $v"; return 1; }
     done
   done
-  n="$(hook_count)"
+  n="$(codex_listed_count)"
   grep -qF "trust the $(number_word "$n") agent-guards hooks" "$PLUGIN/README.md" \
     || { why="README.md does not say to trust the $(number_word "$n") agent-guards hooks"; return 1; }
   # The Japanese page counts with a digit; the phrase is matched by its number and the escaped word for hooks.
@@ -2429,12 +2416,34 @@ settings_ignores_other_sources() {
 }
 
 settings_notifies_next_tool_once() {
-  local event
+  local event out
   settings_reset; settings_copy_user '{}'; settings_change_user '{"disableAllHooks":true}' s1; settings_refused || return 1
-  event="$(event_bash 'ls' | jq --arg id s1 '. + {session_id: $id}')"; settings_hook "$event"
-  printf '%s' "$SETTINGS_OUTPUT" | jq -e '.hookSpecificOutput.additionalContext | contains("disableAllHooks")' >/dev/null 2>&1 || { why="first tool call did not name disableAllHooks"; return 1; }
-  printf '%s' "$SETTINGS_OUTPUT" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1 && { why="first tool call denied"; return 1; }
-  settings_hook "$event"; [ -z "$SETTINGS_OUTPUT" ] || { why="second tool call repeated the notice"; return 1; }
+  event="$(event_bash 'ls' | jq --arg id s1 '. + {session_id: $id}')"
+  out="$(run_hook secret-read "$event")"
+  printf '%s' "$out" | jq -e '.hookSpecificOutput.additionalContext | contains("disableAllHooks")' >/dev/null 2>&1 \
+    || { why="first tool call did not name disableAllHooks"; return 1; }
+  printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision? == "deny"' >/dev/null 2>&1 \
+    && { why="first tool call denied"; return 1; }
+  out="$(run_hook secret-read "$event")"
+  if printf '%s' "$out" | jq -e '.hookSpecificOutput.additionalContext? != null' >/dev/null 2>&1; then
+    why="second tool call repeated the notice"; return 1
+  fi
+}
+
+settings_notice_stays_in_its_session() {
+  local event notice out
+  settings_reset; settings_copy_user '{}'; settings_change_user '{"disableAllHooks":true}' s1; settings_refused || return 1
+  notice="$(settings_data)/settings-notices/s1.json"
+  event="$(event_bash 'ls' | jq --arg id s2 '. + {session_id: $id}')"
+  out="$(run_hook secret-read "$event")"
+  if printf '%s' "$out" | jq -e '.hookSpecificOutput.additionalContext? != null' >/dev/null 2>&1; then
+    why="another session received the notice"; return 1
+  fi
+  [ -f "$notice" ] || { why="another session deleted the notice"; return 1; }
+  event="$(event_bash 'ls' | jq --arg id s1 '. + {session_id: $id}')"
+  out="$(run_hook secret-read "$event")"
+  printf '%s' "$out" | jq -e '.hookSpecificOutput.additionalContext | contains("disableAllHooks")' >/dev/null 2>&1 \
+    || { why="the refused session did not receive its notice"; return 1; }
 }
 
 settings_start_notifies_new_session_once() {
@@ -2463,12 +2472,38 @@ settings_turns_off_alone() {
   refuses secret-read "$(event_bash 'cat .env')" '.env while settings guard is off'
 }
 
+settings_codex_does_nothing() {
+  local event notice out status
+  settings_reset; settings_user '{}'; event="$(event_start)"
+  out="$(cd "$WORK" && printf '%s' "$event" | PLUGIN_ROOT="$PLUGIN" bash "$HOOKS/settings.sh" 2>/dev/null)"
+  status=$?
+  [ "$status" -eq 0 ] || { why="settings hook exited $status for Codex"; return 1; }
+  [ -z "$out" ] || { why="settings hook printed output for Codex"; return 1; }
+  [ ! -e "$(settings_data)" ] || { why="settings hook took a copy for Codex"; return 1; }
+
+  settings_copy_user '{}'; settings_change_user '{"disableAllHooks":true}' s1; settings_refused || return 1
+  notice="$(settings_data)/settings-notices/s1.json"
+  event="$(event_bash 'ls' | jq --arg id s1 '. + {session_id: $id}')"
+  out="$(cd "$WORK" && printf '%s' "$event" | PLUGIN_ROOT="$PLUGIN" bash "$HOOKS/secret-read.sh" 2>/dev/null)"
+  if printf '%s' "$out" | jq -e '.hookSpecificOutput.additionalContext? != null' >/dev/null 2>&1; then
+    why="a Codex hook delivered the notice"; return 1
+  fi
+  [ -f "$notice" ] || { why="a Codex hook deleted the notice"; return 1; }
+}
+
 docs_name_settings_guard() {
   local file word
   for file in "$PLUGIN/README.md" "$PLUGIN/README.ja.md" "$PLUGIN/docs/how-it-works.md" "$PLUGIN/docs/how-it-works.ja.md"; do
     for word in ConfigChange SessionStart AGENT_GUARDS_SETTINGS; do grep -qF "$word" "$file" || { why="$file does not name $word"; return 1; }; done
+    ! grep -qF 'codex-hooks.json' "$file" || { why="$file names codex-hooks.json"; return 1; }
   done
-  grep -qF Codex "$PLUGIN/README.md" && grep -qF Codex "$PLUGIN/docs/how-it-works.md" || { why="English docs do not say Codex"; return 1; }
+  for file in README.md docs/how-it-works.md; do
+    grep -qF 'does nothing in Codex' "$PLUGIN/$file" || { why="$file does not say the settings guard does nothing in Codex"; return 1; }
+  done
+  for file in README.ja.md docs/how-it-works.ja.md; do
+    python3 -I -c 'import sys; sys.exit(0 if "Codex\u3067\u306f\u4f55\u3082\u3057\u307e\u305b\u3093" in open(sys.argv[1], encoding="utf-8").read() else 1)' \
+      "$PLUGIN/$file" || { why="$file does not say the settings guard does nothing in Codex"; return 1; }
+  done
   awk '/^## / { seen=1 } seen && /ConfigChange/ { found=1 } END { exit !found }' "$PLUGIN/CHANGELOG.md" || { why="CHANGELOG.md does not name ConfigChange"; return 1; }
 }
 
@@ -2655,12 +2690,13 @@ check "settings guard writes no settings file when it refuses" settings_never_re
 check "settings guard judges the local settings against their own copy" settings_local_has_own_copy
 check "settings guard leaves project settings, policy settings, and skills alone" settings_ignores_other_sources
 check "settings guard tells the next tool call which keys it refused, once" settings_notifies_next_tool_once
+check "settings guard tells a notice only to the session it was refused in" settings_notice_stays_in_its_session
 check "settings guard tells a new session the keys weakened since the last copy" settings_start_notifies_new_session_once
 check "settings guard takes a first copy without a notice" settings_first_copy_is_quiet
 check "settings guard keeps its copies readable only by the user" settings_data_is_private
 check "settings guard turns off with its own variable" settings_turns_off_alone
+check "settings guard does nothing when Codex starts it" settings_codex_does_nothing
 check "the docs and changelog name the settings guard" docs_name_settings_guard
-check "the Codex hooks file lists every hook but the settings guard" codex_hooks_match_claude_hooks
 
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
 printf 'checks: %d\n' "$((PASS + FAIL))"
