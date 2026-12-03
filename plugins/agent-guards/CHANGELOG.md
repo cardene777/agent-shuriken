@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-03
+
 - A settings guard uses `ConfigChange` to refuse weaker Claude Code settings during a session and reports saved weakening at the next `SessionStart`. The existing hooks report a refusal once on the next shell command, file read, or file edit in that session. The guard does nothing in Codex. Set `AGENT_GUARDS_SETTINGS=off` to turn it off.
 
 ## [0.17.0] - 2026-12-03
@@ -102,7 +104,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The git hook refuses force pushes, `git reset --hard`, `--no-verify`, `git clean -f`, and commands that throw away uncommitted changes, and the delete hook refuses deletes of the root, the home folder, the current folder, and system folders; both show the refused command with a leading `!`
 - `~/.config/agent-guards/secret-paths` and `protected-paths` add your own places, each hook turns off with its own `AGENT_GUARDS_*` variable, and `AGENT_GUARDS_RECORD=on` writes one line per refusal
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.17.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/agent-guards--v0.18.0...HEAD
+[0.18.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.18.0
 [0.17.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.17.0
 [0.16.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.16.0
 [0.15.0]: https://github.com/cardene777/agent-shuriken/releases/tag/agent-guards--v0.15.0
