@@ -610,7 +610,22 @@ manifests_declare_hooks() {
 }
 
 # The number of hook commands the hooks file declares, which is how many Codex lists in /hooks.
-hook_count() { jq '[.hooks.PreToolUse[].hooks[]] | length' "$HOOKS/hooks.json"; }
+# The hooks Codex is told to trust are those of the hooks file its manifest names.
+codex_hooks_file() { printf '%s/%s' "$PLUGIN" "$(jq -r '.hooks' "$PLUGIN/.codex-plugin/plugin.json")"; }
+hook_count() { jq '[.hooks.PreToolUse[].hooks[]] | length' "$(codex_hooks_file)"; }
+
+# Codex gets every hook of the Claude Code hooks file except the settings guard, which runs only in
+# Claude Code; a hook added to one file and not the other would drop a guard from Codex unseen.
+codex_hooks_match_claude_hooks() {
+  local claude codex
+  claude="$(jq -S '{hooks: {PreToolUse: [.hooks.PreToolUse[]
+    | .hooks |= map(select(.command | contains("/hooks/settings.sh") | not))
+    | select(.hooks | length > 0)]}}' "$HOOKS/hooks.json")"
+  codex="$(jq -S '{hooks: {PreToolUse: .hooks.PreToolUse}}' "$(codex_hooks_file)")"
+  [ "$claude" = "$codex" ] || { why="the Codex hooks file differs from the Claude Code hooks file without the settings guard"; return 1; }
+  jq -e '[.hooks | keys[] | select(. != "PreToolUse")] | length == 0' "$(codex_hooks_file)" > /dev/null \
+    || { why="the Codex hooks file registers an event other than PreToolUse"; return 1; }
+}
 number_word() {
   local words=(zero one two three four five six seven eight nine ten eleven twelve)
   printf '%s' "${words[$1]:-$1}"
@@ -2383,7 +2398,9 @@ settings_stronger_changes_move_copy() {
   settings_reset; settings_copy_user '{}'; settings_change_user '{"permissions":{"deny":["Bash(rm *)"]}}'; settings_passes || return 1
   settings_change_user '{}'; settings_refused || return 1
   settings_reset; settings_copy_user '{}'; settings_change_user '{"statusLine":"x"}'; settings_passes || return 1
-  settings_change_user '{"statusLine":"x","hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"added"}]}]}}'; settings_passes
+  settings_change_user '{"statusLine":"x","hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"added"}]}]}}'; settings_passes || return 1
+  # A hook added to a group that already holds one, as a deploy does, is not a changed hook.
+  settings_change_user '{"statusLine":"x","hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"added"},{"type":"command","command":"next"}]}]}}'; settings_passes
 }
 
 settings_never_rewrites_refused_file() {
@@ -2643,6 +2660,7 @@ check "settings guard takes a first copy without a notice" settings_first_copy_i
 check "settings guard keeps its copies readable only by the user" settings_data_is_private
 check "settings guard turns off with its own variable" settings_turns_off_alone
 check "the docs and changelog name the settings guard" docs_name_settings_guard
+check "the Codex hooks file lists every hook but the settings guard" codex_hooks_match_claude_hooks
 
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
 printf 'checks: %d\n' "$((PASS + FAIL))"
