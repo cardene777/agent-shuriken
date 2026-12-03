@@ -16,7 +16,7 @@
     "git",
     "safety"
   ],
-  "hooks": "./hooks/codex-hooks.json",
+  "hooks": "./hooks/hooks.json",
   "interface": {
     "displayName": "Agent Guards",
     "shortDescription": "Stop risky agent commands",

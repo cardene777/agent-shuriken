@@ -2,8 +2,8 @@
 """The blocking hooks of agent-guards and the checks each runs.
 
 Claude Code and Codex start a hook for each PreToolUse event and pass the event as JSON on standard
-input. A hook prints a deny decision when it refuses the tool call and prints nothing otherwise, so
-it never approves a call that the agent's own permission rules would ask about.
+input. A hook prints a deny decision when it refuses the tool call. It may also print a one-use
+settings notice, but it never approves a call that the agent's own permission rules would ask about.
 
     agent_guards.py secret-read | secret-write | onepassword | outbound | git | delete | settings
 
@@ -70,12 +70,15 @@ def record(hook, kind):
         pass
 
 
-def deny(hook, reason):
-    print(json.dumps({"hookSpecificOutput": {
+def deny(hook, reason, additional_context=None):
+    output = {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
         "permissionDecisionReason": f"agent-guards ({hook}): {reason}",
-    }}))
+    }
+    if additional_context:
+        output["additionalContext"] = additional_context
+    print(json.dumps({"hookSpecificOutput": output}))
 
 
 def list_entries(name):
@@ -3366,6 +3369,30 @@ def settings_notice_text(notice, refused=False):
             "Check the file and restore the guarded keys if the weakening was not intended.")
 
 
+def claim_settings_notice(event):
+    if "PLUGIN_ROOT" in os.environ or os.environ.get("AGENT_GUARDS_SETTINGS", "").lower() == "off":
+        return None
+    notice_path = settings_notice_path(event.get("session_id"))
+    if notice_path is None:
+        return None
+    claimed_path = f"{notice_path}.{os.getpid()}"
+    try:
+        os.rename(notice_path, claimed_path)
+    except OSError:
+        return None
+    try:
+        with open(claimed_path, encoding="utf-8") as f:
+            notice = json.load(f)
+        return settings_notice_text(notice, refused=True)
+    except Exception:
+        return None
+    finally:
+        try:
+            os.unlink(claimed_path)
+        except OSError:
+            pass
+
+
 def settings_config_change(event):
     if event.get("source") not in SETTINGS_SOURCES:
         return 0
@@ -3419,32 +3446,12 @@ def settings_session_start(event):
     return 0
 
 
-def settings_pre_tool(event):
-    notice_path = settings_notice_path(event.get("session_id"))
-    if notice_path is None:
-        return 0
-    try:
-        with open(notice_path, encoding="utf-8") as f:
-            notice = json.load(f)
-    except (OSError, ValueError):
-        return 0
-    try:
-        os.unlink(notice_path)
-    except OSError:
-        pass
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
-                                             "additionalContext": settings_notice_text(notice, refused=True)}}))
-    return 0
-
-
 def settings_hook(event):
     event_name = event.get("hook_event_name")
     if event_name == "ConfigChange":
         return settings_config_change(event)
     if event_name == "SessionStart":
         return settings_session_start(event)
-    if event_name == "PreToolUse":
-        return settings_pre_tool(event)
     return 0
 
 
@@ -3513,8 +3520,6 @@ def main():
             print(f"agent-guards (settings): failed open after {type(e).__name__}: {e}", file=sys.stderr)
             return 0
     checks = [(var, run) for var, run in CHECKS[hook] if enabled(var)]
-    if not checks:
-        return 0
     try:
         if hasattr(sys.stdin, "reconfigure"):
             sys.stdin.reconfigure(encoding="utf-8")
@@ -3525,18 +3530,22 @@ def main():
         return 0
     if not isinstance(event, dict) or not judged(hook, event):
         return 0
+    additional_context = claim_settings_notice(event)
     for var, run in checks:
         try:
             run(event)
         except Refusal as r:
-            deny(hook, r.reason)
+            deny(hook, r.reason, additional_context)
             record(hook, r.kind)
             return 0
         except Exception as e:  # A bug must not let the call through unseen.
             deny(hook, f"it failed while judging the call ({type(e).__name__}). Turn this check off "
-                 f"(set {var}=off) if it keeps failing, and report it.")
+                 f"(set {var}=off) if it keeps failing, and report it.", additional_context)
             record(hook, "internal error")
             return 0
+    if additional_context:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                                 "additionalContext": additional_context}}))
     return 0
 
 

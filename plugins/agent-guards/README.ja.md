@@ -24,8 +24,8 @@ codex plugin add agent-guards@agent-shuriken
 
 フックは次の会話から動きます。
 Codexは、信用したプラグインのフックだけを動かします。
-Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用してください。
-設定の見張りはClaude Codeだけで動くので、この8つには入りません。
+Codexの会話で`/hooks`を開き、agent-guardsの9つのフックを信用してください。
+そのうち1つが設定の見張りを起動しますが、Codexでは何もしません。
 更新でフックが変わると、Codexはそのフックを変更済みにして止めるので、`/hooks`でもう一度信用してください。
 
 ## 各検査が断る物
@@ -74,8 +74,9 @@ Codexでは、その命令を端末で打ちます。
 
 ## 設定の見張り
 
-設定の見張りはClaude Codeだけで動きます。
-Codexのmanifestが指す`hooks/codex-hooks.json`には、`SessionStart`、`ConfigChange`、`PreToolUse`の登録を入れていません。
+設定の見張りはCodexでは何もしません。
+Codexには設定変更の出来事が無いため、共通のフックのファイルに在る`ConfigChange`の登録を読み飛ばします。
+Codexはプラグインのフックを起動する時に`PLUGIN_ROOT`を設定し、この変数が在ると設定の見張りはすぐに終わります。
 
 設定の見張りは、`~/.claude/settings.json`と、会話の作業フォルダに在る`.claude/settings.local.json`を読みます。
 設定のファイルごとに、保護するkeyの控えを`~/.local/share/agent-guards/settings/`へ書きます。
@@ -85,7 +86,8 @@ Codexのmanifestが指す`hooks/codex-hooks.json`には、`SessionStart`、`Conf
 設定の見張りは、設定のファイルを書き換えません。
 断った`ConfigChange`は、弱くなった設定を今の会話へ読み込ませませんが、保存した変更は次の会話で反映されます。
 次の`SessionStart`は弱くなったkeyを知らせ、その後で控えを更新します。
-今の会話では、次のtoolの呼び出しでも、断ったkeyを1回だけ知らせます。
+今までのフックが、断った会話の次のシェルの命令、ファイルの読み取り、ファイルの書き換えで、断ったkeyを1回だけ知らせます。
+検索やwebの取得のように、どのフックも見ないtoolには知らせません。
 
 Claude Codeは、「Yes, and don't ask again」か`/permissions`で保存した権限の規則について、`ConfigChange`を送りません。
 設定の見張りは、次の`SessionStart`でその規則を見つけます。
@@ -172,7 +174,7 @@ GitHubのリモートが`own-owners`の一覧の持ち主だけを指すリポ�
 
 ## 読む物と動かす物と送る物
 
-- Claude CodeやCodexがシェルの命令とファイルの読み取りと書き換えの前に送る出来事、`gh`の命令が名指す本文のファイル、コミットの前のステージした変更と`git add`が名指すファイル、書き込みが名指す各ファイルの名前の数、rebaseしているブランチを示すリポジトリの`.git`のファイル、4つの一覧のファイル、`conventions`のファイル、`git commit -F`が名指すファイルの1行目を読みます。Claude Codeでは、設定の見張りが`~/.claude/settings.json`と作業フォルダの`.claude/settings.local.json`も読みます
+- Claude CodeやCodexがシェルの命令とファイルの読み取りと書き換えの前に送る出来事、`gh`の命令が名指す本文のファイル、コミットの前のステージした変更と`git add`が名指すファイル、書き込みが名指す各ファイルの名前の数、rebaseしているブランチを示すリポジトリの`.git`のファイル、4つの一覧のファイル、`conventions`のファイル、`git commit -F`が名指すファイルの1行目を読みます。Claude Codeでは、設定の見張りが`~/.claude/settings.json`と作業フォルダの`.claude/settings.local.json`も読みます。通知が在る時は、今までのフックが出来事の会話に対応する1回だけの通知を読みます
 - コミットのリポジトリで`git rev-parse`、`git diff`、`git ls-files`を動かし、`gh`の送信かpushを打つクローンでリモートを読むために`git config`、`git symbolic-ref`、`git remote get-url`を動かします。ブランチを消すpushの既定のブランチと、強制で消すブランチを持つほかのブランチを読むために`git symbolic-ref`、`git rev-parse`、`git for-each-ref`を動かし、`kill`、`pkill`、`killall`が名指すプロセスを調べるために`ps`と`pgrep`を動かします。`AGENT_GUARDS_DEFAULT_BRANCH=on`の時か`default-branch`の行が在る時は、ファイルの編集ごとと、add、commit、push、merge、rebaseごとに、そのリポジトリで`git rev-parse`、`git symbolic-ref`、`git config`、`git check-ignore`も動かします。`conventions`のファイルと`own-owners`の一覧が在る時か、リポジトリを名指した`no-new-deps`の行が在る時は、決まりで断るかもしれないリポジトリのリモートを読むために`git config`を動かします。ほかは何も動かしません
 - どこにも何も送りません。設定の見張りは、保護するkeyの控えと1回だけ知らせる通知をデータのフォルダへ残します。ほかのフックは、`AGENT_GUARDS_RECORD=on`にしない限り何も残しません
 - フックを持つプラグインはOpenAIのプラグインの公式ディレクトリに載せられないので、載せていません。このマーケットプレイスから入れます

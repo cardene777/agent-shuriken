@@ -3,7 +3,8 @@
 English · [日本語](how-it-works.ja.md)
 
 Claude Code and Codex start each hook before a shell command, a file read, or a file edit, and pass the call as JSON on standard input.
-A hook prints a deny decision with its reason when it refuses the call, and prints nothing otherwise.
+A hook prints a deny decision with its reason when it refuses the call.
+It may also print a one-use settings notice, and prints nothing when it has neither a refusal nor a notice.
 It never prints an approval, so a call it does not refuse still goes through the agent's own permission rules.
 All hooks share one Python file, `hooks/lib/agent_guards.py`, and each `hooks/<name>.sh` starts it with the hook's name.
 Four hooks run more than one check in the same process, so a check starts no process of its own.
@@ -36,13 +37,13 @@ The convention checks refuse nothing until you write your choices in the convent
 | `delete.sh` | Delete | A shell command | `AGENT_GUARDS_DELETE=off` |
 | `delete.sh` | System | A shell command | `AGENT_GUARDS_SYSTEM=off` |
 | `delete.sh` | Processes | A shell command | `AGENT_GUARDS_PROCESSES=off` |
-| `settings.sh` | Settings | Claude Code `SessionStart`, `ConfigChange`, and every `PreToolUse` | `AGENT_GUARDS_SETTINGS=off` |
+| `settings.sh` | Settings | Claude Code `SessionStart` and `ConfigChange` | `AGENT_GUARDS_SETTINGS=off` |
 
 ## Settings guard
 
-The settings guard runs only in Claude Code.
-The Codex manifest points to `hooks/codex-hooks.json`, which contains only the existing command and file hooks.
-This separate file prevents a Codex `SessionStart` from taking a new copy after Claude Code settings become weaker.
+The settings guard does nothing in Codex.
+Codex has no settings change event, so it skips the `ConfigChange` registration in the shared hooks file.
+Codex sets `PLUGIN_ROOT` when it starts a plugin hook, and the guard exits at once when that variable is set.
 
 For `user_settings` and `local_settings`, `ConfigChange` compares the changed file with its last guarded copy.
 The user file defaults to `~/.claude/settings.json` when the event has no path.
@@ -74,8 +75,9 @@ At `SessionStart`, the hook reads `~/.claude/settings.json` and the working fold
 It reports files and keys that became weaker since their copies, says that agent-guards did not change the files, and then replaces the copies.
 It emits `additionalContext` only when it finds a weaker key.
 
-After a refused `ConfigChange`, the next `PreToolUse` emits `additionalContext` with the file and refused keys.
-It deletes the notice after that output and never emits a permission decision.
+After a refused `ConfigChange`, the existing hooks tell the next shell command, file read, or file edit in that session which keys were refused.
+They claim the notice once and add it to `additionalContext` without changing their permission decision.
+A tool none of those hooks sees, such as a search or a web fetch, is not told.
 A rule saved with "Yes, and don't ask again" or `/permissions` has no `ConfigChange`, so the hook sees it at the next `SessionStart`.
 
 The hook never writes a settings file.

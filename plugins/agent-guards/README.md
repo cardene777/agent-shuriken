@@ -22,8 +22,8 @@ codex plugin add agent-guards@agent-shuriken
 ```
 
 The hooks start working in the next session.
-Codex runs a plugin's hooks only after you trust them: in a Codex session, open `/hooks` and trust the eight agent-guards hooks.
-The settings guard is not among them, since it runs only in Claude Code.
+Codex runs a plugin's hooks only after you trust them: in a Codex session, open `/hooks` and trust the nine agent-guards hooks.
+One of them starts the settings guard, which does nothing in Codex.
 After an update changes a hook, Codex marks it as modified and stops running it until you trust it again in `/hooks`.
 
 ## What each check refuses
@@ -70,8 +70,9 @@ Set a variable in the `env` field of `~/.claude/settings.json` for Claude Code, 
 
 ## Settings guard
 
-The settings guard runs only in Claude Code.
-Its `SessionStart`, `ConfigChange`, and `PreToolUse` registrations are absent from `hooks/codex-hooks.json`, the hooks file in the Codex manifest.
+The settings guard does nothing in Codex.
+Codex has no settings change event, so it skips the `ConfigChange` registration in the shared hooks file.
+Codex sets `PLUGIN_ROOT` when it starts a plugin hook, and the guard exits at once when that variable is set.
 
 The guard reads `~/.claude/settings.json` and the `.claude/settings.local.json` under the session's working folder.
 It keeps one copy of the guarded keys per settings file under `~/.local/share/agent-guards/settings/`.
@@ -81,7 +82,8 @@ It writes a one-use notice under `~/.local/share/agent-guards/settings-notices/`
 The guard never writes a settings file.
 A refused `ConfigChange` prevents the weaker settings from loading in the current session, but the saved change takes effect in the next session.
 The next `SessionStart` names the weaker keys and then updates its copy.
-The next tool call in the current session also reports the refused keys once.
+The existing hooks tell the next shell command, file read, or file edit in the refused session which keys were refused, once.
+A tool none of those hooks sees, such as a search or a web fetch, is not told.
 
 Claude Code does not send `ConfigChange` for a permission rule saved with "Yes, and don't ask again" or `/permissions`.
 The guard sees that rule at the next `SessionStart`.
@@ -165,7 +167,7 @@ The line never holds the command or a value.
 
 ## What it reads, runs, and sends
 
-- It reads the event Claude Code or Codex sends before each shell command, file read, and file edit, the body files a `gh` command names, the staged change and the files `git add` names before a commit, the link count of each file a write names, the branch a rebase is on from the repository's `.git` folder, the four list files, the conventions file, and the first line of the file `git commit -F` names. In Claude Code, the settings guard also reads `~/.claude/settings.json` and the working folder's `.claude/settings.local.json`
+- It reads the event Claude Code or Codex sends before each shell command, file read, and file edit, the body files a `gh` command names, the staged change and the files `git add` names before a commit, the link count of each file a write names, the branch a rebase is on from the repository's `.git` folder, the four list files, the conventions file, and the first line of the file `git commit -F` names. In Claude Code, the settings guard also reads `~/.claude/settings.json` and the working folder's `.claude/settings.local.json`. The existing hooks read a one-use notice for the event's session when one is waiting
 - It runs `git rev-parse`, `git diff`, and `git ls-files` in the repository of a commit, and `git config`, `git symbolic-ref`, and `git remote get-url` in the clone of a `gh` send or a push to read its remotes, `git symbolic-ref`, `git rev-parse`, and `git for-each-ref` to read the default branch of a push that deletes a branch and the branches that hold a force-deleted branch, and `ps` and `pgrep` to find which processes a `kill`, `pkill`, or `killall` names. With `AGENT_GUARDS_DEFAULT_BRANCH=on` or the `default-branch` line, it also runs `git rev-parse`, `git symbolic-ref`, `git config`, and `git check-ignore` in the repository of each file edit and of each add, commit, push, merge, and rebase. With a conventions file and an `own-owners` list, or a `no-new-deps` line that names repositories, it runs `git config` to read the remotes of the repository a convention would refuse in. It runs nothing else
 - It sends nothing anywhere. The settings guard keeps guarded-key copies and one-use notices under the data folder; other hooks keep nothing unless `AGENT_GUARDS_RECORD=on` is set
 - It is not uploaded to OpenAI's plugin directory, because a plugin with hooks is not accepted there; install it from this marketplace

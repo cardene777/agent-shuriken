@@ -3,7 +3,8 @@
 [English](how-it-works.md) · 日本語
 
 Claude CodeとCodexは、シェルの命令とファイルの読み取りと書き換えの前に各フックを起動し、呼び出しをJSONで標準入力に渡します。
-フックは、断る時は理由を付けた拒否の判断を出し、断らない時は何も出しません。
+フックは、断る時は理由を付けた拒否の判断を出します。
+設定の通知を1回だけ出すこともあり、拒否も通知も無い時は何も出しません。
 許可の判断は出さないので、断らなかった呼び出しも、エージェント自身の許可の決まりを通ります。
 全てのフックは1つのPythonのファイル`hooks/lib/agent_guards.py`を使い、各`hooks/<name>.sh`がフックの名前を渡して起動します。
 4つのフックは同じプロセスの中で2つ以上の検査を回すので、検査ごとにプロセスを起動しません。
@@ -36,13 +37,13 @@ Claude CodeとCodexは、シェルの命令とファイルの読み取りと書�
 | `delete.sh` | 削除 | シェルの命令の前 | `AGENT_GUARDS_DELETE=off` |
 | `delete.sh` | システム | シェルの命令の前 | `AGENT_GUARDS_SYSTEM=off` |
 | `delete.sh` | プロセス | シェルの命令の前 | `AGENT_GUARDS_PROCESSES=off` |
-| `settings.sh` | 設定 | Claude Codeの`SessionStart`、`ConfigChange`、全ての`PreToolUse` | `AGENT_GUARDS_SETTINGS=off` |
+| `settings.sh` | 設定 | Claude Codeの`SessionStart`と`ConfigChange` | `AGENT_GUARDS_SETTINGS=off` |
 
 ## 設定の見張り
 
-設定の見張りはClaude Codeだけで動きます。
-Codexのmanifestは、今までの命令とファイルのフックだけを持つ`hooks/codex-hooks.json`を指します。
-ファイルを分けることで、Claude Codeの設定が弱くなった後にCodexの`SessionStart`が新しい控えを取ることを防ぎます。
+設定の見張りはCodexでは何もしません。
+Codexには設定変更の出来事が無いため、共通のフックのファイルに在る`ConfigChange`の登録を読み飛ばします。
+Codexはプラグインのフックを起動する時に`PLUGIN_ROOT`を設定し、この変数が在ると設定の見張りはすぐに終わります。
 
 `ConfigChange`は、`user_settings`と`local_settings`について、変更したファイルと最後の控えを比べます。
 出来事がパスを持たない時、利用者の設定は`~/.claude/settings.json`を使います。
@@ -74,8 +75,9 @@ JSONとして読めないファイルも同じく断り、控えを変えませ�
 控えより弱くなったファイルとkeyを知らせ、agent-guardsがファイルを変えていないことを伝えた後、控えを置き換えます。
 弱くなったkeyを見つけた時だけ`additionalContext`を出します。
 
-`ConfigChange`を断った後の最初の`PreToolUse`は、ファイルと断ったkeyを`additionalContext`で知らせます。
-出力した後で通知を消し、権限の判断は出しません。
+`ConfigChange`を断った後は、今までのフックが、同じ会話の次のシェルの命令、ファイルの読み取り、ファイルの書き換えで、断ったkeyを知らせます。
+通知を1回だけ取得し、権限の判断を変えずに`additionalContext`へ足します。
+検索やwebの取得のように、どのフックも見ないtoolには知らせません。
 「Yes, and don't ask again」か`/permissions`で保存した規則には`ConfigChange`が無いため、次の`SessionStart`で見つけます。
 
 設定の見張りは、設定のファイルを書き換えません。
