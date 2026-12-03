@@ -7,6 +7,7 @@ Claude CodeとCodexで、エージェントが鍵のファイルを読むか上�
 シェルの命令を代わりに打つエージェントは、設定を探す途中で`~/.ssh/id_ed25519`や`.env`を読み、読んだ物をIssueに貼り、断られたpushを通すために`git push --force`を打ち、空白を1つ間違えて`rm -rf ~ /tmp/build`を打つことがあります。
 どれも命令1つで起き、打った後には戻せません。
 このプラグインは、エージェントが打つ全てのシェルの命令と、全てのファイルの読み取りと書き換えの前に動くフックを6つ足し、こうした命令を、エージェントが次の手を決められる理由を付けて断ります。
+Claude Codeでは、設定の変更を監視して弱くなった設定を知らせるフックも動きます。
 4つのフックは同じプロセスの中で2つ以上の検査を回すので、18の検査が起動するプロセスは6つのフックの分だけです。
 フックは命令を許可しません。
 断らなかった命令は、今までどおりエージェントの許可の決まりへ進みます。
@@ -23,7 +24,8 @@ codex plugin add agent-guards@agent-shuriken
 
 フックは次の会話から動きます。
 Codexは、信用したプラグインのフックだけを動かします。
-Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用してください。
+Codexの会話で`/hooks`を開き、agent-guardsの9つのフックを信用してください。
+そのうち1つが設定の見張りを起動しますが、Codexでは何もしません。
 更新でフックが変わると、Codexはそのフックを変更済みにして止めるので、`/hooks`でもう一度信用してください。
 
 ## 各検査が断る物
@@ -39,6 +41,7 @@ Codexの会話で`/hooks`を開き、agent-guardsの8つのフックを信用し
 | 外へ送る文 | `gh issue`、`gh pr`、`gh release`、`gh gist`、`gh api`の命令と`git commit`で、命令の行か本文のファイルかステージした変更に、GitHub、AWS、Anthropic、OpenAI、Google、Slack、Stripeの鍵や秘密鍵の塊やURLの中のパスワードのような鍵の形の値が在るもの。鍵の種類と行を出し、値は出しません。`--body "$(cat file)"`や`--body -`のように読めない本文も断り、`--body-file <path>`の形を示します | 鍵の形の値が無い文 | `AGENT_GUARDS_OUTBOUND=off` |
 | git | `git push --force`とその別の形、`git reset --hard`、`--no-verify`、`git clean -f`、`git checkout -- .`、`git restore`など、コミットしていない変更を捨てる形。`git push origin --delete main`や`git push origin :main`のように遠くの既定のブランチを消すpushをどのブランチから打っても断り、ほかのブランチにも遠くにもコミットが無いブランチの`git branch -D`も断ります | 普通のpush、ブランチの切り替え、`git clean -n`、`git restore --staged`、ほかのブランチを消すpush、取り込んだかpushしたブランチの`git branch -D`、そのほかの全てのgitの命令 | `AGENT_GUARDS_GIT=off` |
 | 削除 | ルート、ホームのフォルダ、今のフォルダ、最上位のシステムのフォルダ、`*`に対する`rm -r`と`mv`、それらに対する`-delete`付きの`find`、それらに対する`chmod -R`と`chown -R`と`chgrp -R`。権限を変えると、消した時と同じくフォルダに入れなくなることがあります | 名指したファイルやフォルダの削除と権限の変更、例えば`rm -rf ./build`と`chmod -R 755 ./build` | `AGENT_GUARDS_DELETE=off` |
+| 設定 | `~/.claude/settings.json`か`.claude/settings.local.json`で保護する値を弱くする変更。フックの無効化、denyかaskの規則の削除、フックの変更、権限かsandboxの緩和、広すぎるallowの規則、`AGENT_GUARDS_*`の変数への`off`の設定、プラグインの無効化を含みます | 設定を強くする変更、関係しない設定、プロジェクトとポリシーの設定、skill | `AGENT_GUARDS_SETTINGS=off` |
 | ハードリンク (秘密の書き込み) | 別名 (ハードリンク) を持つファイルへの、file tool、Codexのパッチ、`>`、`tee`、`cp`、`truncate`、`dd`での書き込み。害の無い名前から、別の名前の鍵のファイルを上書きできるため | 名前が1つのファイル、新しいファイル、名前を置き換える`mv`と`ln`と`sed -i` | `AGENT_GUARDS_HARD_LINKS=off` |
 | 起動ファイルの鍵 (秘密の書き込み) | 鍵のような名前 (`_KEY`、`_TOKEN`、`_SECRET`、`_PASSWORD`で終わる) の変数にそのまま書いた値か、鍵の形の値を、`.zshrc`、`.bashrc`、`.profile`、fishの設定などのシェルの起動ファイルへ書くこと。dotfilesのフォルダとchezmoiの元の名前も含み、file tool、Codexのパッチ、`echo ... >> ~/.zshrc`のような命令で書く物を見ます。ファイルと変数を出し、値は出しません | `"$(security find-generic-password -s NAME -w)"`のように起動の時に読む値、`REPLACE_ME`のような置き換え用の値、そのほかの全ての行 | `AGENT_GUARDS_STARTUP_KEYS=off` |
 | チェーン (外へ送る文) | 送り先が`127.0.0.1`、`localhost`、`::1`でないか読めない、`cast send`、`cast publish`、`cast rpc`と`cast erc20-token`の送る形、`forge script --broadcast`、`forge create`、`hardhat ignition deploy` | このPCのチェーンへの同じ命令と、`cast call`のような読むだけの命令 | `AGENT_GUARDS_CHAIN=off` |
@@ -68,6 +71,27 @@ Claude Codeでは、先頭に`!`を付けて打った行は本人の命令とし
 Codexでは、その命令を端末で打ちます。
 
 変数は、Claude Codeでは`~/.claude/settings.json`の`env`に、Codexではシェルの起動ファイルに書きます。
+
+## 設定の見張り
+
+設定の見張りはCodexでは何もしません。
+Codexには設定変更の出来事が無いため、共通のフックのファイルに在る`ConfigChange`の登録を読み飛ばします。
+Codexはプラグインのフックを起動する時に`PLUGIN_ROOT`を設定し、この変数が在ると設定の見張りはすぐに終わります。
+
+設定の見張りは、`~/.claude/settings.json`と、会話の作業フォルダに在る`.claude/settings.local.json`を読みます。
+設定のファイルごとに、保護するkeyの控えを`~/.local/share/agent-guards/settings/`へ書きます。
+`ConfigChange`を断った時は、1回だけ知らせる通知を`~/.local/share/agent-guards/settings-notices/`へ書きます。
+`XDG_DATA_HOME`を設定している時は、`~/.local/share`の代わりに使います。
+
+設定の見張りは、設定のファイルを書き換えません。
+断った`ConfigChange`は、弱くなった設定を今の会話へ読み込ませませんが、保存した変更は次の会話で反映されます。
+次の`SessionStart`は弱くなったkeyを知らせ、その後で控えを更新します。
+今までのフックが、断った会話の次のシェルの命令、ファイルの読み取り、ファイルの書き換えで、断ったkeyを1回だけ知らせます。
+検索やwebの取得のように、どのフックも見ないtoolには知らせません。
+
+Claude Codeは、「Yes, and don't ask again」か`/permissions`で保存した権限の規則について、`ConfigChange`を送りません。
+設定の見張りは、次の`SessionStart`でその規則を見つけます。
+`AGENT_GUARDS_SETTINGS=off`を設定すると、データのフォルダを作らずに設定の見張りを外します。
 
 ## 自分の置き場
 
@@ -134,7 +158,8 @@ GitHubのリモートが`own-owners`の一覧の持ち主だけを指すリポ�
 
 ## 記録
 
-フックは既定では何も書きません。
+命令を調べるフックは既定では何も書きません。
+設定の見張りは、上の説明のとおり、保護するkeyの控えと1回だけ知らせる通知を書きます。
 `AGENT_GUARDS_RECORD=on`にすると、断るたびに、時刻、フック、断った種類の1行を`~/.local/share/agent-guards/refusals.log`に足します。
 その行は命令も値も持ちません。
 
@@ -149,9 +174,9 @@ GitHubのリモートが`own-owners`の一覧の持ち主だけを指すリポ�
 
 ## 読む物と動かす物と送る物
 
-- Claude CodeやCodexがシェルの命令とファイルの読み取りと書き換えの前に送る出来事、`gh`の命令が名指す本文のファイル、コミットの前のステージした変更と`git add`が名指すファイル、書き込みが名指す各ファイルの名前の数、rebaseしているブランチを示すリポジトリの`.git`のファイル、4つの一覧のファイル、`conventions`のファイル、`git commit -F`が名指すファイルの1行目を読みます
+- Claude CodeやCodexがシェルの命令とファイルの読み取りと書き換えの前に送る出来事、`gh`の命令が名指す本文のファイル、コミットの前のステージした変更と`git add`が名指すファイル、書き込みが名指す各ファイルの名前の数、rebaseしているブランチを示すリポジトリの`.git`のファイル、4つの一覧のファイル、`conventions`のファイル、`git commit -F`が名指すファイルの1行目を読みます。Claude Codeでは、設定の見張りが`~/.claude/settings.json`と作業フォルダの`.claude/settings.local.json`も読みます。通知が在る時は、今までのフックが出来事の会話に対応する1回だけの通知を読みます
 - コミットのリポジトリで`git rev-parse`、`git diff`、`git ls-files`を動かし、`gh`の送信かpushを打つクローンでリモートを読むために`git config`、`git symbolic-ref`、`git remote get-url`を動かします。ブランチを消すpushの既定のブランチと、強制で消すブランチを持つほかのブランチを読むために`git symbolic-ref`、`git rev-parse`、`git for-each-ref`を動かし、`kill`、`pkill`、`killall`が名指すプロセスを調べるために`ps`と`pgrep`を動かします。`AGENT_GUARDS_DEFAULT_BRANCH=on`の時か`default-branch`の行が在る時は、ファイルの編集ごとと、add、commit、push、merge、rebaseごとに、そのリポジトリで`git rev-parse`、`git symbolic-ref`、`git config`、`git check-ignore`も動かします。`conventions`のファイルと`own-owners`の一覧が在る時か、リポジトリを名指した`no-new-deps`の行が在る時は、決まりで断るかもしれないリポジトリのリモートを読むために`git config`を動かします。ほかは何も動かしません
-- どこにも何も送りません。`AGENT_GUARDS_RECORD=on`にしない限り何も残しません
+- どこにも何も送りません。設定の見張りは、保護するkeyの控えと1回だけ知らせる通知をデータのフォルダへ残します。ほかのフックは、`AGENT_GUARDS_RECORD=on`にしない限り何も残しません
 - フックを持つプラグインはOpenAIのプラグインの公式ディレクトリに載せられないので、載せていません。このマーケットプレイスから入れます
 
 各フックが従う決まりは[仕組み](docs/how-it-works.ja.md)にあります。

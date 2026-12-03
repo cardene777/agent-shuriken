@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- A settings guard uses `ConfigChange` to refuse weaker Claude Code settings during a session and reports saved weakening at the next `SessionStart`. The existing hooks report a refusal once on the next shell command, file read, or file edit in that session. The guard does nothing in Codex. Set `AGENT_GUARDS_SETTINGS=off` to turn it off.
+
 ## [0.17.0] - 2026-12-03
 
 - A `title-rejects <pattern> [reason]` convention refuses issue and pull request titles that match its Python regular expression in your own repositories, keeps each line as a separate rule, skips patterns that do not compile, and turns off with `AGENT_GUARDS_TITLE_REJECTS=off`.

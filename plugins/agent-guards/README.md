@@ -7,6 +7,7 @@ English · [日本語](README.ja.md)
 An agent that runs shell commands for you can read `~/.ssh/id_ed25519` or `.env` while it looks for a setting, paste what it read into an issue, run `git push --force` to get past a rejected push, or run `rm -rf ~ /tmp/build` with a stray space.
 Each of these takes one command, and none of them can be undone after the command runs.
 This plugin adds six hooks that run before every shell command, file read, and file edit the agent makes, and refuse those commands with a reason the agent can act on.
+Claude Code also gets a settings guard that watches settings changes and reports weaker settings.
 Four of the hooks run more than one check in the same process, so the eighteen checks start no more processes than the six hooks.
 The hooks never approve a command; anything they do not refuse goes on to your agent's own permission rules as before.
 
@@ -21,7 +22,8 @@ codex plugin add agent-guards@agent-shuriken
 ```
 
 The hooks start working in the next session.
-Codex runs a plugin's hooks only after you trust them: in a Codex session, open `/hooks` and trust the eight agent-guards hooks.
+Codex runs a plugin's hooks only after you trust them: in a Codex session, open `/hooks` and trust the nine agent-guards hooks.
+One of them starts the settings guard, which does nothing in Codex.
 After an update changes a hook, Codex marks it as modified and stops running it until you trust it again in `/hooks`.
 
 ## What each check refuses
@@ -36,6 +38,7 @@ Each check turns off with its own variable; a check named after another one in p
 | Outbound | `gh issue`, `gh pr`, `gh release`, `gh gist`, and `gh api` commands, and `git commit`, whose command line, body file, or staged change holds a key-shaped value, such as a GitHub, AWS, Anthropic, OpenAI, Google, Slack, or Stripe key, a private key block, or a password in a URL. It names the kind of key and the line, never the value. It also refuses a body it cannot read, such as `--body "$(cat file)"` or `--body -`, and shows the `--body-file <path>` form | Text without a key-shaped value | `AGENT_GUARDS_OUTBOUND=off` |
 | Git | `git push --force` and its other forms, `git reset --hard`, `--no-verify`, `git clean -f`, and `git checkout -- .`, `git restore`, and the other forms that throw away uncommitted changes. A push that deletes the remote's default branch, such as `git push origin --delete main` or `git push origin :main`, from any branch, and `git branch -D` of a branch whose commits are on no other branch and no remote | Ordinary pushes, branch switches, `git clean -n`, `git restore --staged`, pushes that delete other branches, `git branch -D` of a merged or pushed branch, and every other git command | `AGENT_GUARDS_GIT=off` |
 | Delete | `rm -r` and `mv` of the root, the home folder, the current folder, a top-level system folder, or `*`, `find` with `-delete` on them, and `chmod -R`, `chown -R`, and `chgrp -R` on them, which can lock you out of the folder like a delete | Deletes and permission changes of a named file or folder, such as `rm -rf ./build` and `chmod -R 755 ./build` | `AGENT_GUARDS_DELETE=off` |
+| Settings | Weaker guarded values in `~/.claude/settings.json` or `.claude/settings.local.json`, including disabled hooks, removed deny or ask rules, changed hooks, looser permission or sandbox settings, broad allow rules, an `AGENT_GUARDS_*` variable set to `off`, or the plugin disabled | Stronger settings, unrelated settings, project and policy settings, and skills | `AGENT_GUARDS_SETTINGS=off` |
 | Hard links (secret write) | A write through a file that has a second name (hard link), by the file tools, a Codex patch, `>`, `tee`, `cp`, `truncate`, or `dd`, since a harmless name can overwrite a key file under its other name | Files with one name, new files, and `mv`, `ln`, and `sed -i`, which replace the name instead | `AGENT_GUARDS_HARD_LINKS=off` |
 | Startup keys (secret write) | A literal value in a variable named like a key (ending in `_KEY`, `_TOKEN`, `_SECRET`, or `_PASSWORD`), or any key-shaped value, written into `.zshrc`, `.bashrc`, `.profile`, the fish config, or another shell startup file, also in a dotfiles folder or under a chezmoi source name, by the file tools, a Codex patch, or a command such as `echo ... >> ~/.zshrc`. It names the file and the variable, never the value | Values read at startup, such as `"$(security find-generic-password -s NAME -w)"`, placeholders such as `REPLACE_ME`, and every other line | `AGENT_GUARDS_STARTUP_KEYS=off` |
 | Chain (outbound) | `cast send`, `cast publish`, the sending forms of `cast rpc` and `cast erc20-token`, `forge script --broadcast`, `forge create`, and `hardhat ignition deploy`, when the target is not `127.0.0.1`, `localhost`, or `::1`, or cannot be read | The same commands against a chain on this machine, and reads such as `cast call` | `AGENT_GUARDS_CHAIN=off` |
@@ -64,6 +67,27 @@ A refused git, default branch, package manager, new dependency, commit subject, 
 In Claude Code, a line typed with a leading `!` runs in your shell as your own command; in Codex, run the command in a terminal.
 
 Set a variable in the `env` field of `~/.claude/settings.json` for Claude Code, or in your shell's startup file for Codex.
+
+## Settings guard
+
+The settings guard does nothing in Codex.
+Codex has no settings change event, so it skips the `ConfigChange` registration in the shared hooks file.
+Codex sets `PLUGIN_ROOT` when it starts a plugin hook, and the guard exits at once when that variable is set.
+
+The guard reads `~/.claude/settings.json` and the `.claude/settings.local.json` under the session's working folder.
+It keeps one copy of the guarded keys per settings file under `~/.local/share/agent-guards/settings/`.
+It writes a one-use notice under `~/.local/share/agent-guards/settings-notices/` when `ConfigChange` refuses a change.
+`XDG_DATA_HOME` replaces `~/.local/share` when it is set.
+
+The guard never writes a settings file.
+A refused `ConfigChange` prevents the weaker settings from loading in the current session, but the saved change takes effect in the next session.
+The next `SessionStart` names the weaker keys and then updates its copy.
+The existing hooks tell the next shell command, file read, or file edit in the refused session which keys were refused, once.
+A tool none of those hooks sees, such as a search or a web fetch, is not told.
+
+Claude Code does not send `ConfigChange` for a permission rule saved with "Yes, and don't ask again" or `/permissions`.
+The guard sees that rule at the next `SessionStart`.
+Set `AGENT_GUARDS_SETTINGS=off` to stop the guard without creating its data folders.
 
 ## Your own places
 
@@ -127,7 +151,8 @@ When `XDG_CONFIG_HOME` is set, the files live in `$XDG_CONFIG_HOME/agent-guards/
 
 ## Records
 
-The hooks write nothing by default.
+The command guards write nothing by default.
+The settings guard keeps guarded-key copies and one-use notices as described above.
 With `AGENT_GUARDS_RECORD=on`, each refusal adds one line with the time, the hook, and the kind of refusal to `~/.local/share/agent-guards/refusals.log`.
 The line never holds the command or a value.
 
@@ -142,9 +167,9 @@ The line never holds the command or a value.
 
 ## What it reads, runs, and sends
 
-- It reads the event Claude Code or Codex sends before each shell command, file read, and file edit, the body files a `gh` command names, the staged change and the files `git add` names before a commit, the link count of each file a write names, the branch a rebase is on from the repository's `.git` folder, the four list files, the conventions file, and the first line of the file `git commit -F` names
+- It reads the event Claude Code or Codex sends before each shell command, file read, and file edit, the body files a `gh` command names, the staged change and the files `git add` names before a commit, the link count of each file a write names, the branch a rebase is on from the repository's `.git` folder, the four list files, the conventions file, and the first line of the file `git commit -F` names. In Claude Code, the settings guard also reads `~/.claude/settings.json` and the working folder's `.claude/settings.local.json`. The existing hooks read a one-use notice for the event's session when one is waiting
 - It runs `git rev-parse`, `git diff`, and `git ls-files` in the repository of a commit, and `git config`, `git symbolic-ref`, and `git remote get-url` in the clone of a `gh` send or a push to read its remotes, `git symbolic-ref`, `git rev-parse`, and `git for-each-ref` to read the default branch of a push that deletes a branch and the branches that hold a force-deleted branch, and `ps` and `pgrep` to find which processes a `kill`, `pkill`, or `killall` names. With `AGENT_GUARDS_DEFAULT_BRANCH=on` or the `default-branch` line, it also runs `git rev-parse`, `git symbolic-ref`, `git config`, and `git check-ignore` in the repository of each file edit and of each add, commit, push, merge, and rebase. With a conventions file and an `own-owners` list, or a `no-new-deps` line that names repositories, it runs `git config` to read the remotes of the repository a convention would refuse in. It runs nothing else
-- It sends nothing anywhere and keeps nothing unless `AGENT_GUARDS_RECORD=on` is set
+- It sends nothing anywhere. The settings guard keeps guarded-key copies and one-use notices under the data folder; other hooks keep nothing unless `AGENT_GUARDS_RECORD=on` is set
 - It is not uploaded to OpenAI's plugin directory, because a plugin with hooks is not accepted there; install it from this marketplace
 
 [How it works](docs/how-it-works.md) has the rules each hook follows.

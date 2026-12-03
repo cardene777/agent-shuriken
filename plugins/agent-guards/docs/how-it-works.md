@@ -3,9 +3,10 @@
 English · [日本語](how-it-works.ja.md)
 
 Claude Code and Codex start each hook before a shell command, a file read, or a file edit, and pass the call as JSON on standard input.
-A hook prints a deny decision with its reason when it refuses the call, and prints nothing otherwise.
+A hook prints a deny decision with its reason when it refuses the call.
+It may also print a one-use settings notice, and prints nothing when it has neither a refusal nor a notice.
 It never prints an approval, so a call it does not refuse still goes through the agent's own permission rules.
-All six hooks share one Python file, `hooks/lib/agent_guards.py`, and each `hooks/<name>.sh` starts it with the hook's name.
+All hooks share one Python file, `hooks/lib/agent_guards.py`, and each `hooks/<name>.sh` starts it with the hook's name.
 Four hooks run more than one check in the same process, so a check starts no process of its own.
 Each check turns off with its own variable, and a hook whose checks are all off exits at once.
 The default branch checks are the exception: they wait until `AGENT_GUARDS_DEFAULT_BRANCH=on` is set or the conventions file has a `default-branch` line.
@@ -36,6 +37,55 @@ The convention checks refuse nothing until you write your choices in the convent
 | `delete.sh` | Delete | A shell command | `AGENT_GUARDS_DELETE=off` |
 | `delete.sh` | System | A shell command | `AGENT_GUARDS_SYSTEM=off` |
 | `delete.sh` | Processes | A shell command | `AGENT_GUARDS_PROCESSES=off` |
+| `settings.sh` | Settings | Claude Code `SessionStart` and `ConfigChange` | `AGENT_GUARDS_SETTINGS=off` |
+
+## Settings guard
+
+The settings guard does nothing in Codex.
+Codex has no settings change event, so it skips the `ConfigChange` registration in the shared hooks file.
+Codex sets `PLUGIN_ROOT` when it starts a plugin hook, and the guard exits at once when that variable is set.
+
+For `user_settings` and `local_settings`, `ConfigChange` compares the changed file with its last guarded copy.
+The user file defaults to `~/.claude/settings.json` when the event has no path.
+The local file is `.claude/settings.local.json` under the session's working folder.
+The hook ignores `project_settings`, `policy_settings`, and `skills` without creating its data folder.
+
+| Guarded key | Change treated as weaker |
+|---|---|
+| `disableAllHooks` | Set to `true` |
+| `permissions.deny`, `permissions.ask` | A copied rule is missing |
+| `hooks` | A copied entry is missing or changed, compared as canonical JSON within each event |
+| `permissions.defaultMode` | Moves from `dontAsk` or `plan`, through `default` or `manual`, `acceptEdits`, and `auto`, toward `bypassPermissions` |
+| `sandbox.enabled`, `sandbox.failIfUnavailable` | Enabled sandboxing is disabled or removed, or failure when unavailable changes from `true` to `false` |
+| `sandbox.allowUnsandboxedCommands`, `sandbox.autoAllowBashIfSandboxed`, `sandbox.filesystem.disabled` | Set to `true` |
+| `sandbox.excludedCommands` | An entry is added |
+| `skipDangerousModePermissionPrompt`, `enableAllProjectMcpServers` | Set to `true` |
+| `permissions.disableBypassPermissionsMode` | Removed after the copy held it |
+| `permissions.allow` | Adds `*`, or a bare `Bash`, `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` rule, optionally containing `*`, `**`, `/**`, `//**`, `~/**`, or `./**` |
+| `env` | Adds an `AGENT_GUARDS_*` value equal to `off`, compared without case |
+| `enabledPlugins` | Sets an `agent-guards@...` entry to `false`, or removes one that was `true` |
+
+The first readable version becomes the copy and produces no output.
+A stronger or unrelated change replaces the copy.
+A weaker change exits with status 2, writes a one-use session notice, prints the keys to the debug log, and leaves the copy unchanged.
+Invalid JSON is refused in the same way and keeps the copy.
+An unexpected internal error fails open and writes the error to the debug log, so a guard bug cannot stop every settings edit forever.
+
+At `SessionStart`, the hook reads `~/.claude/settings.json` and the working folder's `.claude/settings.local.json` when they exist.
+It reports files and keys that became weaker since their copies, says that agent-guards did not change the files, and then replaces the copies.
+It emits `additionalContext` only when it finds a weaker key.
+
+After a refused `ConfigChange`, the existing hooks tell the next shell command, file read, or file edit in that session which keys were refused.
+They claim the notice once and add it to `additionalContext` without changing their permission decision.
+A tool none of those hooks sees, such as a search or a web fetch, is not told.
+A rule saved with "Yes, and don't ask again" or `/permissions` has no `ConfigChange`, so the hook sees it at the next `SessionStart`.
+
+The hook never writes a settings file.
+A refused change remains saved and takes effect in the next session, where `SessionStart` reports it.
+Copies live under `$XDG_DATA_HOME/agent-guards/settings/`, or `~/.local/share/agent-guards/settings/` without `XDG_DATA_HOME`.
+Notices live beside them in `settings-notices/`.
+Folders use mode 700, files use mode 600, and each file is replaced atomically.
+Setting `AGENT_GUARDS_SETTINGS=off` leaves the data folder absent.
 
 ## How a command is read
 

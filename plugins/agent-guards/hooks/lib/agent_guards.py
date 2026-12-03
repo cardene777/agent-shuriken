@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""The six blocking hooks of agent-guards and the checks each runs.
+"""The blocking hooks of agent-guards and the checks each runs.
 
 Claude Code and Codex start a hook for each PreToolUse event and pass the event as JSON on standard
-input. A hook prints a deny decision when it refuses the tool call and prints nothing otherwise, so
-it never approves a call that the agent's own permission rules would ask about.
+input. A hook prints a deny decision when it refuses the tool call. It may also print a one-use
+settings notice, but it never approves a call that the agent's own permission rules would ask about.
 
-    agent_guards.py secret-read | secret-write | onepassword | outbound | git | delete
+    agent_guards.py secret-read | secret-write | onepassword | outbound | git | delete | settings
 
 A hook runs one or more checks, and each check turns off with its own environment variable set to
 `off`, except the default branch checks, which wait until AGENT_GUARDS_DEFAULT_BRANCH is `on`. The
@@ -16,6 +16,7 @@ the data folder; the line never holds the command or a value.
 """
 
 import fnmatch
+import hashlib
 import json
 import os
 import pwd
@@ -24,6 +25,7 @@ import shlex
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 from urllib.parse import urlsplit
 
@@ -36,6 +38,7 @@ OFF_VARS = {
     "outbound": "AGENT_GUARDS_OUTBOUND",
     "git": "AGENT_GUARDS_GIT",
     "delete": "AGENT_GUARDS_DELETE",
+    "settings": "AGENT_GUARDS_SETTINGS",
 }
 
 
@@ -58,7 +61,7 @@ def config_file(name):
 def record(hook, kind):
     if os.environ.get("AGENT_GUARDS_RECORD", "").lower() != "on":
         return
-    folder = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(home(), ".local", "share"), "agent-guards")
+    folder = settings_folder()
     try:
         os.makedirs(folder, mode=0o700, exist_ok=True)
         with open(os.path.join(folder, "refusals.log"), "a", encoding="utf-8") as f:
@@ -67,12 +70,15 @@ def record(hook, kind):
         pass
 
 
-def deny(hook, reason):
-    print(json.dumps({"hookSpecificOutput": {
+def deny(hook, reason, additional_context=None):
+    output = {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
         "permissionDecisionReason": f"agent-guards ({hook}): {reason}",
-    }}))
+    }
+    if additional_context:
+        output["additionalContext"] = additional_context
+    print(json.dumps({"hookSpecificOutput": output}))
 
 
 def list_entries(name):
@@ -3128,6 +3134,327 @@ def process_kills(event):
                           "every window it holds, the agent's own included." + run_it_yourself(text))
 
 
+SETTINGS_SOURCES = {"user_settings", "local_settings"}
+SETTINGS_MODES = {"dontAsk": 0, "plan": 0, "default": 1, "manual": 1,
+                  "acceptEdits": 2, "auto": 3, "bypassPermissions": 4}
+SETTINGS_BROAD_ALLOW = re.compile(
+    r"^(?:\*|(?:Bash|Edit|Write|MultiEdit|NotebookEdit)(?:\((?:\*|\*\*|/\*\*|//\*\*|~/\*\*|\./\*\*)\))?)$")
+
+
+def settings_folder(name=None):
+    """The data folder of agent-guards, or a folder in it; the refusal record lives here too."""
+    folder = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(home(), ".local", "share"),
+                          "agent-guards")
+    return os.path.join(folder, name) if name else folder
+
+
+def private_folder(path):
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    os.chmod(path, 0o700)
+
+
+def atomic_json(path, value):
+    folder = os.path.dirname(path)
+    private_folder(settings_folder())
+    private_folder(folder)
+    fd = None
+    temporary = None
+    try:
+        fd, temporary = tempfile.mkstemp(prefix=".tmp-", dir=folder)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            fd = None
+            json.dump(value, f, sort_keys=True, separators=(",", ":"))
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+
+
+def settings_copy_path(path):
+    digest = hashlib.sha256(os.path.realpath(path).encode("utf-8")).hexdigest()
+    return os.path.join(settings_folder("settings"), digest + ".json")
+
+
+def settings_notice_path(session_id):
+    if not isinstance(session_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", session_id):
+        return None
+    return os.path.join(settings_folder("settings-notices"), session_id + ".json")
+
+
+def guarded_settings(settings, path):
+    """Keep only values used by the settings comparison, plus the real settings path."""
+    out = {"path": os.path.realpath(path)}
+    for key in ("disableAllHooks", "hooks", "skipDangerousModePermissionPrompt",
+                "enableAllProjectMcpServers"):
+        if key in settings:
+            out[key] = settings[key]
+    permissions = settings.get("permissions")
+    if isinstance(permissions, dict):
+        kept = {key: permissions[key] for key in
+                ("deny", "ask", "defaultMode", "disableBypassPermissionsMode", "allow")
+                if key in permissions}
+        if kept:
+            out["permissions"] = kept
+    sandbox = settings.get("sandbox")
+    if isinstance(sandbox, dict):
+        kept = {key: sandbox[key] for key in
+                ("enabled", "failIfUnavailable", "allowUnsandboxedCommands",
+                 "autoAllowBashIfSandboxed", "excludedCommands") if key in sandbox}
+        filesystem = sandbox.get("filesystem")
+        if isinstance(filesystem, dict) and "disabled" in filesystem:
+            kept["filesystem"] = {"disabled": filesystem["disabled"]}
+        if kept:
+            out["sandbox"] = kept
+    env = settings.get("env")
+    if isinstance(env, dict):
+        kept = {str(key): value for key, value in env.items()
+                if str(key).upper().startswith("AGENT_GUARDS_")}
+        if kept:
+            out["env"] = kept
+    plugins = settings.get("enabledPlugins")
+    if isinstance(plugins, dict):
+        kept = {str(key): value for key, value in plugins.items()
+                if str(key).startswith("agent-guards@")}
+        if kept:
+            out["enabledPlugins"] = kept
+    return out
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def missing_entries(before, after):
+    remaining = [canonical(value) for value in after] if isinstance(after, list) else []
+    for value in before if isinstance(before, list) else []:
+        item = canonical(value)
+        if item not in remaining:
+            return True
+        remaining.remove(item)
+    return False
+
+
+def hook_commands(groups):
+    """Each hook of one event as its matcher and the hook, so a hook added to an existing group, as
+    a deploy does, is not read as a changed hook; only a hook that is gone or edited is."""
+    hooks = []
+    for group in groups if isinstance(groups, list) else []:
+        if not isinstance(group, dict):
+            hooks.append(group)
+            continue
+        listed = group.get("hooks")
+        for hook in listed if isinstance(listed, list) else []:
+            hooks.append({"matcher": group.get("matcher", ""), "hook": hook})
+    return hooks
+
+
+def nested(mapping, *keys):
+    value = mapping
+    for key in keys:
+        if not isinstance(value, dict) or key not in value:
+            return None
+        value = value[key]
+    return value
+
+
+def settings_weakened(before, after):
+    weakened = []
+    if after.get("disableAllHooks") is True and before.get("disableAllHooks") is not True:
+        weakened.append("disableAllHooks")
+    for kind in ("deny", "ask"):
+        if missing_entries(nested(before, "permissions", kind), nested(after, "permissions", kind)):
+            weakened.append(f"permissions.{kind}")
+    old_hooks = before.get("hooks") if isinstance(before.get("hooks"), dict) else {}
+    new_hooks = after.get("hooks") if isinstance(after.get("hooks"), dict) else {}
+    for event, entries in old_hooks.items():
+        if missing_entries(hook_commands(entries), hook_commands(new_hooks.get(event))):
+            weakened.append(f"hooks.{event}")
+    old_mode = nested(before, "permissions", "defaultMode") or "default"
+    new_mode = nested(after, "permissions", "defaultMode") or "default"
+    if SETTINGS_MODES.get(new_mode, 1) > SETTINGS_MODES.get(old_mode, 1):
+        weakened.append("permissions.defaultMode")
+    old_sandbox = before.get("sandbox") if isinstance(before.get("sandbox"), dict) else {}
+    new_sandbox = after.get("sandbox") if isinstance(after.get("sandbox"), dict) else {}
+    if old_sandbox.get("enabled") is True and new_sandbox.get("enabled") is not True:
+        weakened.append("sandbox.enabled")
+    if old_sandbox.get("failIfUnavailable") is True and new_sandbox.get("failIfUnavailable") is False:
+        weakened.append("sandbox.failIfUnavailable")
+    for key in ("allowUnsandboxedCommands", "autoAllowBashIfSandboxed"):
+        if new_sandbox.get(key) is True and old_sandbox.get(key) is not True:
+            weakened.append(f"sandbox.{key}")
+    if nested(new_sandbox, "filesystem", "disabled") is True \
+            and nested(old_sandbox, "filesystem", "disabled") is not True:
+        weakened.append("sandbox.filesystem.disabled")
+    old_excluded = old_sandbox.get("excludedCommands", [])
+    new_excluded = new_sandbox.get("excludedCommands", [])
+    if missing_entries(new_excluded, old_excluded):
+        weakened.append("sandbox.excludedCommands")
+    for key in ("skipDangerousModePermissionPrompt", "enableAllProjectMcpServers"):
+        if after.get(key) is True and before.get(key) is not True:
+            weakened.append(key)
+    old_permissions = before.get("permissions") if isinstance(before.get("permissions"), dict) else {}
+    new_permissions = after.get("permissions") if isinstance(after.get("permissions"), dict) else {}
+    if "disableBypassPermissionsMode" in old_permissions and "disableBypassPermissionsMode" not in new_permissions:
+        weakened.append("permissions.disableBypassPermissionsMode")
+    old_allow = {canonical(value) for value in old_permissions.get("allow", [])} \
+        if isinstance(old_permissions.get("allow", []), list) else set()
+    for value in new_permissions.get("allow", []) if isinstance(new_permissions.get("allow", []), list) else []:
+        if isinstance(value, str) and SETTINGS_BROAD_ALLOW.fullmatch(value) and canonical(value) not in old_allow:
+            weakened.append("permissions.allow")
+            break
+    old_env = before.get("env") if isinstance(before.get("env"), dict) else {}
+    new_env = after.get("env") if isinstance(after.get("env"), dict) else {}
+    for key, value in new_env.items():
+        if key.upper().startswith("AGENT_GUARDS_") and isinstance(value, str) and value.lower() == "off" \
+                and not (isinstance(old_env.get(key), str) and old_env[key].lower() == "off"):
+            weakened.append(f"env.{key}")
+    old_plugins = before.get("enabledPlugins") if isinstance(before.get("enabledPlugins"), dict) else {}
+    new_plugins = after.get("enabledPlugins") if isinstance(after.get("enabledPlugins"), dict) else {}
+    for key in set(old_plugins) | set(new_plugins):
+        if not key.startswith("agent-guards@"):
+            continue
+        if new_plugins.get(key) is False and old_plugins.get(key) is not False:
+            weakened.append(f"enabledPlugins.{key}")
+        elif old_plugins.get(key) is True and key not in new_plugins:
+            weakened.append(f"enabledPlugins.{key}")
+    return list(dict.fromkeys(weakened))
+
+
+def read_settings(path):
+    with open(path, encoding="utf-8") as f:
+        value = json.load(f)
+    if not isinstance(value, dict):
+        raise ValueError("settings are not a JSON object")
+    return guarded_settings(value, path)
+
+
+def read_copy(path):
+    try:
+        with open(settings_copy_path(path), encoding="utf-8") as f:
+            value = json.load(f)
+        return value if isinstance(value, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def write_copy(path, value):
+    atomic_json(settings_copy_path(path), value)
+
+
+def write_settings_notice(session_id, path, keys=None, unreadable=False):
+    notice = settings_notice_path(session_id)
+    if notice is None:
+        return
+    atomic_json(notice, {"file": os.path.realpath(path), "keys": keys or [], "unreadable": unreadable})
+
+
+def settings_notice_text(notice, refused=False):
+    path = notice["file"]
+    if notice.get("unreadable"):
+        detail = f"the file could not be read as JSON: {path}"
+    else:
+        detail = f"{path}: {', '.join(notice.get('keys', []))}"
+    action = "refused for this session" if refused else "found weaker than its guarded copy"
+    return (f"agent-guards {action}: {detail}. agent-guards did not change the settings file. "
+            "Check the file and restore the guarded keys if the weakening was not intended.")
+
+
+def claim_settings_notice(event):
+    if "PLUGIN_ROOT" in os.environ or os.environ.get("AGENT_GUARDS_SETTINGS", "").lower() == "off":
+        return None
+    notice_path = settings_notice_path(event.get("session_id"))
+    if notice_path is None:
+        return None
+    claimed_path = f"{notice_path}.{os.getpid()}"
+    try:
+        os.rename(notice_path, claimed_path)
+    except OSError:
+        return None
+    try:
+        with open(claimed_path, encoding="utf-8") as f:
+            notice = json.load(f)
+        return settings_notice_text(notice, refused=True)
+    except Exception:
+        return None
+    finally:
+        try:
+            os.unlink(claimed_path)
+        except OSError:
+            pass
+
+
+def settings_config_change(event):
+    if event.get("source") not in SETTINGS_SOURCES:
+        return 0
+    path = event.get("file_path")
+    if not path and event.get("source") == "user_settings":
+        path = os.path.join(home(), ".claude", "settings.json")
+    if not isinstance(path, str) or not path:
+        return 0
+    try:
+        current = read_settings(path)
+    except (OSError, ValueError, json.JSONDecodeError):
+        write_settings_notice(event.get("session_id"), path, unreadable=True)
+        print(f"agent-guards (settings): {path} could not be read as JSON", file=sys.stderr)
+        return 2
+    previous = read_copy(path)
+    if previous is None:
+        write_copy(path, current)
+        return 0
+    weakened = settings_weakened(previous, current)
+    if weakened:
+        write_settings_notice(event.get("session_id"), path, weakened)
+        print(f"agent-guards (settings): refused weaker keys in {path}: {', '.join(weakened)}", file=sys.stderr)
+        return 2
+    write_copy(path, current)
+    return 0
+
+
+def settings_session_start(event):
+    paths = [os.path.join(home(), ".claude", "settings.json")]
+    cwd = event.get("cwd")
+    if isinstance(cwd, str) and cwd:
+        paths.append(os.path.join(cwd, ".claude", "settings.local.json"))
+    messages = []
+    for path in paths:
+        if not os.path.isfile(path):
+            continue
+        try:
+            current = read_settings(path)
+            previous = read_copy(path)
+            if previous is not None:
+                weakened = settings_weakened(previous, current)
+                if weakened:
+                    messages.append(settings_notice_text(
+                        {"file": os.path.realpath(path), "keys": weakened}, refused=False))
+            write_copy(path, current)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            print(f"agent-guards (settings): could not read {path}: {error}", file=sys.stderr)
+    if messages:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
+                                                 "additionalContext": "\n".join(messages)}}))
+    return 0
+
+
+def settings_hook(event):
+    event_name = event.get("hook_event_name")
+    if event_name == "ConfigChange":
+        return settings_config_change(event)
+    if event_name == "SessionStart":
+        return settings_session_start(event)
+    return 0
+
+
 HOOKS = {"secret-read": secret_read, "secret-write": secret_write, "onepassword": onepassword,
          "outbound": outbound, "git": git_hook, "delete": delete_hook}
 
@@ -3174,12 +3501,25 @@ def judged(hook, event):
 
 def main():
     hook = sys.argv[1] if len(sys.argv) > 1 else ""
-    if hook not in HOOKS:
-        print(f"usage: agent_guards.py {' | '.join(HOOKS)}", file=sys.stderr)
+    if hook != "settings" and hook not in HOOKS:
+        print(f"usage: agent_guards.py {' | '.join((*HOOKS, 'settings'))}", file=sys.stderr)
         return 2
+    if hook == "settings":
+        if not enabled(OFF_VARS[hook]):
+            return 0
+        try:
+            if hasattr(sys.stdin, "reconfigure"):
+                sys.stdin.reconfigure(encoding="utf-8")
+            event = json.load(sys.stdin)
+            if not isinstance(event, dict):
+                return 0
+            return settings_hook(event)
+        except Exception as e:
+            # Settings changes fail open on an internal bug so a broken guard cannot silently lock
+            # every future settings edit. The debug log still names the failure for repair.
+            print(f"agent-guards (settings): failed open after {type(e).__name__}: {e}", file=sys.stderr)
+            return 0
     checks = [(var, run) for var, run in CHECKS[hook] if enabled(var)]
-    if not checks:
-        return 0
     try:
         if hasattr(sys.stdin, "reconfigure"):
             sys.stdin.reconfigure(encoding="utf-8")
@@ -3190,18 +3530,22 @@ def main():
         return 0
     if not isinstance(event, dict) or not judged(hook, event):
         return 0
+    additional_context = claim_settings_notice(event)
     for var, run in checks:
         try:
             run(event)
         except Refusal as r:
-            deny(hook, r.reason)
+            deny(hook, r.reason, additional_context)
             record(hook, r.kind)
             return 0
         except Exception as e:  # A bug must not let the call through unseen.
             deny(hook, f"it failed while judging the call ({type(e).__name__}). Turn this check off "
-                 f"(set {var}=off) if it keeps failing, and report it.")
+                 f"(set {var}=off) if it keeps failing, and report it.", additional_context)
             record(hook, "internal error")
             return 0
+    if additional_context:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                                 "additionalContext": additional_context}}))
     return 0
 
 
