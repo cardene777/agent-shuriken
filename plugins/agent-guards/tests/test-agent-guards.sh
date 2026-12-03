@@ -106,6 +106,13 @@ passes() {
   out="$(run_hook "$1" "$2")"
   [ -z "$out" ] || { why="$1 printed a decision for: $3 ($out)"; return 1; }
 }
+# asks <hook> <event> <label>: the hook leaves the call for Claude Code to ask about.
+asks() {
+  [ -f "$HOOKS/$1.sh" ] || { why="hooks/$1.sh does not exist"; return 1; }
+  local got
+  got="$(decision "$1" "$2")"
+  [ "$got" = ask ] || { why="$1 answered '${got:-nothing}', not ask, for: $3"; return 1; }
+}
 
 # A GitHub token shape and an AWS key id shape, assembled here so the file never holds one.
 KEY_GH="gh""p_aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE3fG5"
@@ -1330,13 +1337,6 @@ push_delete_other_pass() {
   done
 }
 
-force_delete_lone_refused() {
-  local c
-  for c in 'git branch -D lone' 'git branch --delete --force lone' 'git branch -df lone' 'git branch -d -f lone'; do
-    refuses git "$(event_bash "$c" "$DBW/repo")" "$c" || return 1
-  done
-}
-
 force_delete_kept_pass() {
   local c
   for c in 'git branch -D merged' 'git branch -D pushed' 'git branch -d lone' 'git branch -D missing'; do
@@ -1350,9 +1350,8 @@ default_branch_variables() {
   edit="$(event_file Write "$DBW/repo/a.txt")"
   force="$(event_bash 'git branch -D lone' "$DBW/repo")"
   del="$(event_bash 'git push origin --delete main' "$DBW/feat")"
-  # Off by default: the deletes are refused and the default branch checks wait.
-  refuses git "$force" 'git branch -D lone' || result=1
-  [ "$result" -eq 0 ] && { refuses git "$del" 'push --delete main' || result=1; }
+  # Off by default: a remote default branch delete is refused and the default branch checks wait.
+  refuses git "$del" 'push --delete main' || result=1
   [ "$result" -eq 0 ] && { passes git "$commit" 'commit on main without the variable' || result=1; }
   export AGENT_GUARDS_DEFAULT_BRANCH=on
   # AGENT_GUARDS_GIT=off turns off the deletes and the rest of the git check, not the default branch checks.
@@ -1384,6 +1383,180 @@ changelog_names_default_branch() {
   entries="$(awk '/^## \[/{f=1; next} /^\[[^]]+\]: /{f=0} f && /^- /' "$PLUGIN/CHANGELOG.md")"
   for w in AGENT_GUARDS_DEFAULT_BRANCH=on default-branch-repos 'git branch -D' 'git push origin --delete'; do
     case "$entries" in *"$w"*) ;; *) why="no section of the changelog names $w"; return 1 ;; esac
+  done
+}
+
+# ---------------------------------------------------------------------------------------------
+# Local branch force deletes. Every repository is below the throwaway test folder, and the hook
+# only judges the commands: it never runs a branch delete.
+
+BDW="$T/branch-delete"
+mkdir -p "$BDW"
+new_repo "$BDW/repo"
+commit_file "$BDW/repo" base.txt base
+git -C "$BDW/repo" branch reachable-branch
+commit_file "$BDW/repo" main.txt main
+
+git -C "$BDW/repo" branch losing-branch
+git -C "$BDW/repo" worktree add -q "$BDW/losing" losing-branch
+commit_file "$BDW/losing" losing.txt only-on-losing
+git -C "$BDW/repo" worktree remove "$BDW/losing"
+
+git -C "$BDW/repo" branch second-losing-branch
+git -C "$BDW/repo" worktree add -q "$BDW/second-losing" second-losing-branch
+commit_file "$BDW/second-losing" second-losing.txt only-on-second-losing
+git -C "$BDW/repo" worktree remove "$BDW/second-losing"
+
+git -C "$BDW/repo" branch squash-branch
+git -C "$BDW/repo" worktree add -q "$BDW/squash" squash-branch
+commit_file "$BDW/squash" squash.txt same-after-squash
+git -C "$BDW/repo" worktree remove "$BDW/squash"
+printf '%s\n' same-after-squash >"$BDW/repo/squash.txt"
+git -C "$BDW/repo" add squash.txt
+git -C "$BDW/repo" commit -qm 'squash copy on main'
+
+git init -q --bare "$BDW/origin.git"
+git -C "$BDW/origin.git" symbolic-ref HEAD refs/heads/main
+git -C "$BDW/repo" remote add origin "$BDW/origin.git"
+git -C "$BDW/repo" push -q origin main
+git -C "$BDW/repo" remote set-head origin main
+git -C "$BDW/repo" branch pushed-branch
+git -C "$BDW/repo" worktree add -q "$BDW/pushed" pushed-branch
+commit_file "$BDW/pushed" pushed.txt pushed
+git -C "$BDW/pushed" push -q origin pushed-branch
+git -C "$BDW/repo" worktree remove "$BDW/pushed"
+
+git init -q "$BDW/no-default"
+git -C "$BDW/no-default" symbolic-ref HEAD refs/heads/trunk
+git -C "$BDW/no-default" config user.email test
+git -C "$BDW/no-default" config user.name test
+commit_file "$BDW/no-default" base.txt base
+git -C "$BDW/no-default" branch uncertain-branch
+git -C "$BDW/no-default" worktree add -q "$BDW/uncertain" uncertain-branch
+commit_file "$BDW/uncertain" uncertain.txt uncertain
+git -C "$BDW/no-default" worktree remove "$BDW/uncertain"
+
+branch_delete_asks_before_losing_commits() {
+  local event r
+  event="$(event_bash 'git branch -D losing-branch' "$BDW/repo")"
+  asks git "$event" 'git branch -D losing-branch' || return 1
+  r="$(reason git "$event")"
+  case "$r" in *losing-branch*) ;; *) why="ask reason did not name losing-branch: $r"; return 1 ;; esac
+}
+
+branch_delete_asks_under_bypass_permissions() {
+  local event
+  event="$(event_bash 'git branch -D losing-branch' "$BDW/repo" | jq '. + {permission_mode: "bypassPermissions"}')"
+  asks git "$event" 'git branch -D losing-branch under bypassPermissions'
+}
+
+branch_delete_refuses_losing_commits_in_codex() {
+  local event codex r
+  event="$(event_bash 'git branch -D losing-branch' "$BDW/repo")"
+  codex="$(PLUGIN_ROOT="$PLUGIN" decision git "$event")"
+  [ "$codex" = deny ] || { why="observed Codex decision '${codex:-nothing}', not deny"; return 1; }
+  r="$(PLUGIN_ROOT="$PLUGIN" reason git "$event")"
+  case "$r" in *losing-branch*) ;; *) why="Codex refusal reason did not name losing-branch: $r"; return 1 ;; esac
+}
+
+branch_delete_judges_every_force_form() {
+  local command event
+  for command in 'git branch -D losing-branch' 'git branch --delete --force losing-branch' \
+    'git branch -d -f losing-branch' 'git branch -df losing-branch'; do
+    event="$(event_bash "$command" "$BDW/repo")"
+    asks git "$event" "$command" || return 1
+  done
+  command="git -C $BDW/repo branch -D losing-branch"
+  asks git "$(event_bash "$command" "$WORK")" "$command"
+}
+
+branch_delete_passes_reachable_branch() {
+  passes git "$(event_bash 'git branch -D reachable-branch' "$BDW/repo")" \
+    'git branch -D reachable-branch'
+}
+
+branch_delete_passes_squash_merged_branch() {
+  local main_tip squash_tip
+  main_tip="$(git -C "$BDW/repo" rev-parse main)"
+  squash_tip="$(git -C "$BDW/repo" rev-parse squash-branch)"
+  [ "$main_tip" != "$squash_tip" ] || {
+    why="the squash fixture has the same commit at main and squash-branch"; return 1;
+  }
+  git -C "$BDW/repo" diff --quiet main squash-branch -- squash.txt || {
+    why="the squash fixture does not leave squash.txt with the same content on main"; return 1;
+  }
+  passes git "$(event_bash 'git branch -D squash-branch' "$BDW/repo")" \
+    'git branch -D squash-branch'
+}
+
+branch_delete_passes_pushed_branch() {
+  passes git "$(event_bash 'git branch -D pushed-branch' "$BDW/repo")" \
+    'git branch -D pushed-branch'
+}
+
+branch_delete_asks_when_uncertain() {
+  local command
+  for command in 'git branch -D "$NAME"' 'git branch -D $(echo x)'; do
+    asks git "$(event_bash "$command" "$BDW/repo")" "$command" || return 1
+  done
+  rm -f "$HOME/.config/agent-guards/conventions"
+  asks git "$(event_bash 'git branch -D uncertain-branch' "$BDW/no-default")" \
+    'git branch -D uncertain-branch without a default branch'
+}
+
+branch_delete_names_every_losing_branch() {
+  local event r name
+  event="$(event_bash 'git branch -D losing-branch reachable-branch second-losing-branch' "$BDW/repo")"
+  asks git "$event" 'git branch -D losing-branch reachable-branch second-losing-branch' || return 1
+  r="$(reason git "$event")"
+  for name in losing-branch second-losing-branch; do
+    case "$r" in *"\`$name\`"*) ;; *) why="ask reason did not name $name: $r"; return 1 ;; esac
+  done
+  case "$r" in *reachable-branch*) why="ask reason also named reachable-branch: $r"; return 1 ;; esac
+}
+
+branch_delete_passes_soft_delete() {
+  passes git "$(event_bash 'git branch -d losing-branch' "$BDW/repo")" \
+    'git branch -d losing-branch'
+}
+
+branch_delete_turns_off_with_git_variable() {
+  local result=0
+  export AGENT_GUARDS_GIT=off
+  passes git "$(event_bash 'git branch -D losing-branch' "$BDW/repo")" \
+    'git branch -D losing-branch with AGENT_GUARDS_GIT=off' || result=1
+  unset AGENT_GUARDS_GIT
+  return "$result"
+}
+
+docs_and_changelog_name_branch_delete_check() {
+  local file missing line
+  for file in README.md README.ja.md docs/how-it-works.md docs/how-it-works.ja.md; do
+    missing="$(python3 -I - "$PLUGIN/$file" <<'PY'
+import re
+import sys
+
+text = open(sys.argv[1], encoding="utf-8").read()
+mentions = list(re.finditer(r"git branch -D", text))
+near = "\n".join(text[max(0, match.start() - 600):match.end() + 1200] for match in mentions)
+checks = {
+    "the default-branch state": r"default branch|\u65e2\u5b9a\u306e\u30d6\u30e9\u30f3\u30c1",
+    "the squash state": r"squash|\u30b9\u30ab\u30c3\u30b7\u30e5",
+    "the remote-tracking state": r"remote-tracking branch|\u30ea\u30e2\u30fc\u30c8\u8ffd\u8de1\u30d6\u30e9\u30f3\u30c1|\u9060\u304f\u3092\u5199\u3057\u305f\u30d6\u30e9\u30f3\u30c1",
+    "Claude Code asking": r"(?:Claude Code.{0,500}(?:\bask\w*|\u5c0b\u306d|\u78ba\u8a8d)|(?:\bask\w*|\u5c0b\u306d|\u78ba\u8a8d).{0,500}Claude Code)",
+    "Codex refusing": r"(?:Codex.{0,500}(?:refus\w*|\bdeny\b|\u65ad|\u62d2\u5426)|(?:refus\w*|\bdeny\b|\u65ad|\u62d2\u5426).{0,500}Codex)",
+}
+missing = ([] if mentions else ["git branch -D"])
+missing.extend(label for label, pattern in checks.items() if not re.search(pattern, near, re.I | re.S))
+print(", ".join(missing))
+PY
+)"
+    [ -z "$missing" ] || { why="$file does not name $missing"; return 1; }
+  done
+  line="$(awk '/^## \[Unreleased\]/{f=1; next} f && /^## \[/{f=0} f && /^- / && /git branch -D/{print; exit}' "$PLUGIN/CHANGELOG.md")"
+  [ -n "$line" ] || { why="CHANGELOG.md has no Unreleased line about git branch -D"; return 1; }
+  for missing in ask Codex squash 'default branch' remote; do
+    case "$line" in *"$missing"*) ;; *) why="the Unreleased branch delete line does not name $missing: $line"; return 1 ;; esac
   done
 }
 
@@ -2602,8 +2775,19 @@ check "default branch passes repositories listed in default-branch-repos" defaul
 check "default branch checks wait until turned on" default_branch_off_by_default
 check "git refuses a push that deletes the remote default branch" push_delete_default_refused
 check "git passes a push that deletes another remote branch" push_delete_other_pass
-check "git refuses force deleting a branch whose commits are nowhere else" force_delete_lone_refused
 check "git passes force deleting a merged or pushed branch" force_delete_kept_pass
+check "branch delete asks before a force delete that would lose commits" branch_delete_asks_before_losing_commits
+check "branch delete asks under bypassPermissions too" branch_delete_asks_under_bypass_permissions
+check "branch delete refuses in Codex a force delete that would lose commits" branch_delete_refuses_losing_commits_in_codex
+check "branch delete judges every force delete form" branch_delete_judges_every_force_form
+check "branch delete passes a branch reachable from the default branch" branch_delete_passes_reachable_branch
+check "branch delete passes a squash merged branch" branch_delete_passes_squash_merged_branch
+check "branch delete passes a branch pushed to a remote" branch_delete_passes_pushed_branch
+check "branch delete asks when it cannot tell" branch_delete_asks_when_uncertain
+check "branch delete names every branch that would lose commits and no other" branch_delete_names_every_losing_branch
+check "branch delete passes the soft delete" branch_delete_passes_soft_delete
+check "branch delete turns off with the git variable" branch_delete_turns_off_with_git_variable
+check "the docs and changelog name the branch delete check" docs_and_changelog_name_branch_delete_check
 check "the default branch and delete checks follow their variables" default_branch_variables
 check "the docs name the default branch checks and default-branch-repos" docs_name_default_branch
 check "the changelog names the default branch checks" changelog_names_default_branch

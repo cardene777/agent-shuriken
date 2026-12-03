@@ -116,7 +116,6 @@
 | Without `AGENT_GUARDS_DEFAULT_BRANCH=on`, edits and the five commands on the default branch pass | check `"default branch checks wait until turned on"` | #629 |
 | The git hook refuses a push that deletes the remote default branch, written as `--delete`, `-d`, `:main`, or `:refs/heads/main`, from any branch | check `"git refuses a push that deletes the remote default branch"` | #629 |
 | The git hook passes a push that deletes another remote branch | check `"git passes a push that deletes another remote branch"` | #629 |
-| The git hook refuses `git branch -D`, `git branch --delete --force`, and `git branch -df` of a branch whose commits are on no other local branch and no remote-tracking branch | check `"git refuses force deleting a branch whose commits are nowhere else"` | #629 |
 | The git hook passes `git branch -D` of a branch whose commits are on another branch or a remote-tracking branch, and every `git branch -d` | check `"git passes force deleting a merged or pushed branch"` | #629 |
 | `AGENT_GUARDS_DEFAULT_BRANCH=on` turns on only the default branch checks, and `AGENT_GUARDS_GIT=off` turns off the two delete checks with the rest of the git check | check `"the default branch and delete checks follow their variables"` | #629 |
 | README.md, README.ja.md, docs/how-it-works.md, and docs/how-it-works.ja.md name the default branch checks, `AGENT_GUARDS_DEFAULT_BRANCH=on`, `default-branch-repos`, and the two delete checks | check `"the docs name the default branch checks and default-branch-repos"` | #629 |
