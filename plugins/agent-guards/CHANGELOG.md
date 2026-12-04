@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-04
+
 - The `git branch -D` check asks in Claude Code and refuses in Codex when deletion would lose commits or cannot be judged, while passing a branch held by another local or remote-tracking branch and a squash merged branch whose changed files match the default branch.
 
 ## [0.18.0] - 2026-12-03
