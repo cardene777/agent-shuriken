@@ -10,7 +10,7 @@ Claude CodeとCodexで、エージェントが鍵のファイルを読むか上�
 Claude Codeでは、設定の変更を監視して弱くなった設定を知らせるフックも動きます。
 4つのフックは同じプロセスの中で2つ以上の検査を回すので、18の検査が起動するプロセスは6つのフックの分だけです。
 フックは命令を許可しません。
-断らなかった命令は、今までどおりエージェントの許可の決まりへ進みます。
+下の強制削除の検査だけはClaude Codeで断る代わりに確認し、どのフックも確認も拒否もしなかった命令は、今までどおりエージェントの許可の決まりへ進みます。
 
 ## インストール
 
@@ -39,7 +39,7 @@ Codexの会話で`/hooks`を開き、agent-guardsの9つのフックを信用し
 | 秘密の書き込み | 同じ秘密のファイルと`secret-paths`の一覧の置き場に、`>`、`>>`、`tee`、`cp`、`mv`、`sed -i`、`truncate`、`dd`で書くこと、Claude CodeのWrite、Edit、MultiEdit、NotebookEditのtoolで書くこと、それらを足す、直す、移す、消すCodexのパッチ。これらのファイルはgitに無いので、上書きすると戻せません | `.env.example`とそのほかの全てのファイルへの書き込み、書く先が変数から来る書き込み | `AGENT_GUARDS_SECRET_WRITE=off` |
 | 1Password | 1PasswordのCLIの`op`の命令のうち、控えた値を出せる物。例えば`op read`、`op item get`、`op document get`、`op run`、`op inject`、`op signin`と、項目を作るか消す命令。`bash -c`と`$(...)`の中も見ます | `op whoami`、`op account list`、`op vault list`、`op item list`、`op document list`、`op document create`、`op document edit`、`op --version`、`op help`。`.env`を読まずに1Passwordへ控えられます | `AGENT_GUARDS_ONEPASSWORD=off` |
 | 外へ送る文 | `gh issue`、`gh pr`、`gh release`、`gh gist`、`gh api`の命令と`git commit`で、命令の行か本文のファイルかステージした変更に、GitHub、AWS、Anthropic、OpenAI、Google、Slack、Stripeの鍵や秘密鍵の塊やURLの中のパスワードのような鍵の形の値が在るもの。鍵の種類と行を出し、値は出しません。`--body "$(cat file)"`や`--body -`のように読めない本文も断り、`--body-file <path>`の形を示します | 鍵の形の値が無い文 | `AGENT_GUARDS_OUTBOUND=off` |
-| git | `git push --force`とその別の形、`git reset --hard`、`--no-verify`、`git clean -f`、`git checkout -- .`、`git restore`など、コミットしていない変更を捨てる形。`git push origin --delete main`や`git push origin :main`のように遠くの既定のブランチを消すpushをどのブランチから打っても断り、ほかのブランチにも遠くにもコミットが無いブランチの`git branch -D`も断ります | 普通のpush、ブランチの切り替え、`git clean -n`、`git restore --staged`、ほかのブランチを消すpush、取り込んだかpushしたブランチの`git branch -D`、そのほかの全てのgitの命令 | `AGENT_GUARDS_GIT=off` |
+| git | `git push --force`とその別の形、`git reset --hard`、`--no-verify`、`git clean -f`、`git checkout -- .`、`git restore`など、コミットしていない変更を捨てる形。`git push origin --delete main`や`git push origin :main`のように遠くの既定のブランチを消すpushをどのブランチから打っても断ります。コミットがほかに無いか状態を読めないブランチの`git branch -D`は、Claude Codeでは本人に確認し、Codexでは拒否します | 普通のpush、ブランチの切り替え、`git clean -n`、`git restore --staged`、ほかのブランチを消すpush、ほかの手元のブランチか既定のブランチに在る、リモート追跡ブランチへpush済み、またはスカッシュマージされて変更したファイルが既定のブランチと同じ内容であるブランチの`git branch -D`、そのほかの全てのgitの命令 | `AGENT_GUARDS_GIT=off` |
 | 削除 | ルート、ホームのフォルダ、今のフォルダ、最上位のシステムのフォルダ、`*`に対する`rm -r`と`mv`、それらに対する`-delete`付きの`find`、それらに対する`chmod -R`と`chown -R`と`chgrp -R`。権限を変えると、消した時と同じくフォルダに入れなくなることがあります | 名指したファイルやフォルダの削除と権限の変更、例えば`rm -rf ./build`と`chmod -R 755 ./build` | `AGENT_GUARDS_DELETE=off` |
 | 設定 | `~/.claude/settings.json`か`.claude/settings.local.json`で保護する値を弱くする変更。フックの無効化、denyかaskの規則の削除、フックの変更、権限かsandboxの緩和、広すぎるallowの規則、`AGENT_GUARDS_*`の変数への`off`の設定、プラグインの無効化を含みます | 設定を強くする変更、関係しない設定、プロジェクトとポリシーの設定、skill | `AGENT_GUARDS_SETTINGS=off` |
 | ハードリンク (秘密の書き込み) | 別名 (ハードリンク) を持つファイルへの、file tool、Codexのパッチ、`>`、`tee`、`cp`、`truncate`、`dd`での書き込み。害の無い名前から、別の名前の鍵のファイルを上書きできるため | 名前が1つのファイル、新しいファイル、名前を置き換える`mv`と`ln`と`sed -i` | `AGENT_GUARDS_HARD_LINKS=off` |

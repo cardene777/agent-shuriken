@@ -289,11 +289,14 @@ RPCのURLのpathはAPIの鍵を持つことがあるので、断る時はホス�
 | `--`、`.`、`-f`、`--force`、`--discard-changes`を持つ`git checkout`と`git switch` | コミットしていない変更を捨てる |
 | `--staged`を持たないか、`--worktree`を持つ`git restore` | コミットしていない変更を捨てる |
 | 遠くのリポジトリの既定のブランチを消すpush。例は`git push origin --delete main`、`git push origin -d main`、`git push origin :main`、`git push origin :refs/heads/main`で、どのブランチから打っても断る | 既定のブランチが、そこで作業する全員の手元から消える |
-| ほかの手元のブランチにも遠くを写したブランチにも先端が無いブランチの`git branch -D`、`git branch --delete --force`、`git branch -df` | そのコミットが失われる。`git branch -d`なら、取り込んでいないブランチをgit自身が断る |
+| コミットがほかに無いか状態を読めないブランチの`git branch -D`、`git branch --delete --force`、`git branch -df`は、Claude Codeでは本人に確認し、Codexでは拒否する | 許可すると、ほかのブランチに無いコミットが消える。`git branch -d`なら、取り込んでいないブランチをgit自身が断る |
 
 遠くのリポジトリの既定のブランチは、その`refs/remotes/<remote>/HEAD`が指すブランチです。
 それが無い時は、`main`と`master`と`init.defaultBranch`の値を既定のブランチとみなします。
-ほかのブランチを消すpushと、ほかの手元のブランチか遠くを写したブランチが先端を持つブランチの強制の削除は通ります。
+ほかのブランチを消すpushは通ります。
+ほかの手元のブランチか既定のブランチが先端を持つ時、リモート追跡ブランチが先端を持つ時、またはスカッシュマージされて変更したファイルが既定のブランチと同じ内容である時は、ブランチの強制削除を通します。
+スカッシュマージの検査は、既定のブランチとのマージベースを求め、その後に対象のブランチが変えたファイルを列挙し、既定のブランチに在る同じファイルと比べます。
+消すブランチを判別できない時、既定のブランチの参照が無い時、またはgitの呼び出しが失敗した時は、Claude Codeでは本人に確認し、Codexでは拒否します。
 gitの検査は、エージェントが命令を打つフォルダから`cd <folder>`と`git -C <folder>`をたどり、命令が動くリポジトリを決めます。
 
 ## 既定のブランチ

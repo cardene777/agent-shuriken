@@ -276,11 +276,14 @@ The refusal ends with the command after a leading `!`.
 | `git checkout` and `git switch` with `--`, `.`, `-f`, `--force`, or `--discard-changes` | It throws away uncommitted changes |
 | `git restore` without `--staged`, or with `--worktree` | It throws away uncommitted changes |
 | A push that deletes the remote's default branch, such as `git push origin --delete main`, `git push origin -d main`, `git push origin :main`, or `git push origin :refs/heads/main`, from any branch | The default branch is gone for everyone who works on it |
-| `git branch -D`, `git branch --delete --force`, and `git branch -df` of a branch whose tip is on no other local branch and no remote-tracking branch | Its commits would be lost; `git branch -d` refuses an unmerged branch on its own |
+| In Claude Code, `git branch -D`, `git branch --delete --force`, and `git branch -df` ask before deleting a branch whose commits are nowhere else, or whose state cannot be read; Codex refuses the same command | Allowing it deletes commits that are on no other branch; `git branch -d` refuses an unmerged branch on its own |
 
 The default branch of a remote is the branch its `refs/remotes/<remote>/HEAD` names.
 Without one, `main`, `master`, and the value of `init.defaultBranch` count as the default branch.
-A push that deletes another branch, and a force delete of a branch whose tip another local branch or a remote-tracking branch holds, pass.
+A push that deletes another branch passes.
+A force delete passes when another local branch, including the default branch, holds its tip; when a remote-tracking branch holds its tip; or when it was squash merged and the files it changed have the same content on the default branch.
+The squash merge check finds the merge base with the default branch, lists the files changed on the branch since that base, and compares those files with the default branch.
+If the hook cannot tell which branch is being deleted, cannot find a default branch ref, or a git call fails, Claude Code asks and Codex refuses.
 The git check reads `cd <folder>` and `git -C <folder>` to find the repository a command runs in, starting from the folder the agent runs the command in.
 
 ## Default branch
