@@ -332,6 +332,12 @@ git_dangerous_refused() {
     r="$(reason git "$(event_bash "$c" "$REPO_DIR")")"
     case "$r" in *"! $c"*) ;; *) why="the refusal of '$c' does not show '! $c'"; return 1 ;; esac
   done
+  # A force delete that is only asked about does not turn a refusal in the same line into a question,
+  # whether the refusal comes from the git check itself or from a later check of the same hook.
+  c='git branch -D losing-branch && git push --force'
+  refuses git "$(event_bash "$c" "$BDW/repo")" "$c" || return 1
+  c='git branch -D losing-branch && git commit -m wip'
+  AGENT_GUARDS_DEFAULT_BRANCH=on refuses git "$(event_bash "$c" "$BDW/repo")" "$c on main" || return 1
 }
 
 git_ordinary_allowed() {

@@ -49,6 +49,13 @@ class Refusal(Exception):
         self.reason = reason
 
 
+class Ask(Exception):
+    def __init__(self, kind, reason):
+        super().__init__(reason)
+        self.kind = kind
+        self.reason = reason
+
+
 def home():
     return os.environ.get("HOME") or os.path.expanduser("~")
 
@@ -74,6 +81,17 @@ def deny(hook, reason, additional_context=None):
     output = {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
+        "permissionDecisionReason": f"agent-guards ({hook}): {reason}",
+    }
+    if additional_context:
+        output["additionalContext"] = additional_context
+    print(json.dumps({"hookSpecificOutput": output}))
+
+
+def ask(hook, reason, additional_context=None):
+    output = {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "ask",
         "permissionDecisionReason": f"agent-guards ({hook}): {reason}",
     }
     if additional_context:
@@ -1575,12 +1593,16 @@ def repo_of_remote_url(url):
     return f"{parts[0]}/{name}".lower()
 
 
-def git_out(folder, *args):
+def git_result(folder, *args):
     try:
-        out = subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, timeout=10)
+        return subprocess.run(["git", "-C", folder, *args], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return None
-    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def git_out(folder, *args):
+    out = git_result(folder, *args)
+    return out.stdout.strip() if out is not None and out.returncode == 0 else None
 
 
 def remote_owners(folder):
@@ -1945,16 +1967,77 @@ def force_deleted_branches(rest):
 
 def branch_held_elsewhere(folder, name):
     """Whether the tip of a local branch is on another local branch or a remote-tracking branch, or the
-    branch does not exist, which git refuses on its own."""
-    tip = git_out(folder, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}^{{commit}}")
-    if tip is None:
+    branch does not exist, which git refuses on its own. None means git could not judge it."""
+    tip_result = git_result(folder, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}^{{commit}}")
+    if tip_result is None or tip_result.returncode not in (0, 1):
+        return None
+    if tip_result.returncode == 1:
         return True
-    holders = git_out(folder, "for-each-ref", "--contains", tip, "--format=%(refname)", "refs/heads", "refs/remotes")
-    return holders is None or any(ref != f"refs/heads/{name}" for ref in holders.splitlines())
+    holders = git_result(folder, "for-each-ref", "--contains", tip_result.stdout.strip(),
+                         "--format=%(refname)", "refs/heads", "refs/remotes")
+    if holders is None or holders.returncode != 0:
+        return None
+    return any(ref != f"refs/heads/{name}" for ref in holders.stdout.splitlines())
+
+
+def ref_state(folder, ref):
+    """True when ref exists, False when it does not, and None when git could not tell."""
+    result = git_result(folder, "rev-parse", "--verify", "--quiet", ref)
+    if result is None or result.returncode not in (0, 1):
+        return None
+    return result.returncode == 0
+
+
+def default_branch_ref(folder):
+    """The remote-tracking default branch ref, or its local ref when no remote-tracking ref exists."""
+    names = sorted(default_branch_names(folder, "origin"))
+    for prefix in ("refs/remotes/origin/", "refs/heads/"):
+        for name in names:
+            ref = prefix + name
+            exists = ref_state(folder, ref)
+            if exists is None:
+                return None
+            if exists:
+                return ref
+    return None
+
+
+def squash_merged(folder, name):
+    """Whether the branch's changed files have the same content on the default branch."""
+    default = default_branch_ref(folder)
+    branch = f"refs/heads/{name}"
+    if default is None:
+        return None
+    base = git_result(folder, "merge-base", default, branch)
+    if base is None or base.returncode != 0:
+        return None
+    changed = git_result(folder, "diff", "--name-only", "-z", base.stdout.strip(), branch)
+    if changed is None or changed.returncode != 0:
+        return None
+    files = [path for path in changed.stdout.split("\0") if path]
+    if not files:
+        return True
+    same = git_result(folder, "diff", "--quiet", default, branch, "--", *files)
+    if same is None or same.returncode not in (0, 1):
+        return None
+    return same.returncode == 0
+
+
+def branch_delete_reason(losing, uncertain):
+    parts = []
+    if losing:
+        names = ", ".join(f"`{name}`" for name in losing)
+        parts.append(f"`git branch` force deletes {names}, whose commits are on no other branch, no remote, "
+                     "and not on the default branch by content, so allowing it loses them.")
+    if uncertain:
+        parts.append("It could not tell which branch `git branch` force deletes, or whether its commits are "
+                     "elsewhere, so allowing it may lose commits.")
+    return " ".join(parts)
 
 
 def git_hook(event):
     text = command_text(event)
+    losing, uncertain = [], False
     for sub, rest, where in git_commands(event, text):
         why = git_danger(sub, rest)
         if why:
@@ -1969,13 +2052,29 @@ def git_hook(event):
         if sub == "branch":
             for name in force_deleted_branches(rest):
                 if where is None or expand(name) is None:
-                    raise Refusal("unreadable branch delete", "it cannot tell which branch `git branch` deletes, "
-                                  "because the folder or the name comes from a variable or a command substitution. "
-                                  "Write them in the command." + run_it_yourself(text))
-                if not branch_held_elsewhere(where, name):
-                    raise Refusal("unpushed branch delete", f"`git branch` force deletes `{name}`, whose commits are "
-                                  "on no other branch and no remote, so they would be lost. Push or merge it first, "
-                                  "or use `git branch -d`, which refuses unmerged branches." + run_it_yourself(text))
+                    uncertain = True
+                    continue
+                held = branch_held_elsewhere(where, name)
+                if held is True:
+                    continue
+                if held is None:
+                    uncertain = True
+                    continue
+                merged = squash_merged(where, name)
+                if merged is True:
+                    continue
+                if merged is None:
+                    uncertain = True
+                    continue
+                if name not in losing:
+                    losing.append(name)
+    # Judged after every git command of the line, so a refusal later in the same line is not
+    # turned into a question.
+    if losing or uncertain:
+        kind = "uncertain branch delete" if uncertain else "unpushed branch delete"
+        if "PLUGIN_ROOT" in os.environ:
+            raise Refusal(kind, branch_delete_reason(losing, uncertain) + run_it_yourself(text))
+        raise Ask(kind, branch_delete_reason(losing, uncertain))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -3531,9 +3630,14 @@ def main():
     if not isinstance(event, dict) or not judged(hook, event):
         return 0
     additional_context = claim_settings_notice(event)
+    pending = None
     for var, run in checks:
         try:
             run(event)
+        except Ask as a:
+            # A question waits until every other check of the hook has had its say, so a refusal
+            # never turns into a question the user might allow.
+            pending = pending or a
         except Refusal as r:
             deny(hook, r.reason, additional_context)
             record(hook, r.kind)
@@ -3543,6 +3647,10 @@ def main():
                  f"(set {var}=off) if it keeps failing, and report it.", additional_context)
             record(hook, "internal error")
             return 0
+    if pending:
+        ask(hook, pending.reason, additional_context)
+        record(hook, pending.kind)
+        return 0
     if additional_context:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                                  "additionalContext": additional_context}}))
