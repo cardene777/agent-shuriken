@@ -5,6 +5,10 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-05
+
+### Fixed
+
 - Keep `ms-playwright` and `codex-runtimes` during scheduled cleanup and show how to download them again before a manual cleanup.
 
 ## [0.3.0] - 2026-11-24
@@ -74,7 +78,8 @@ First public release.
 - Reports free disk, memory used, and load before and after, measured on the machine, and says when Docker Desktop gives the space back later
 - Starts when you say the disk is full or the computer is slow, or when you call it, in Claude Code, Codex, GitHub Copilot CLI, Gemini CLI, and other agents that read `SKILL.md`
 
-[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/machine-cleanup--v0.3.0...HEAD
+[Unreleased]: https://github.com/cardene777/agent-shuriken/compare/machine-cleanup--v0.3.1...HEAD
+[0.3.1]: https://github.com/cardene777/agent-shuriken/releases/tag/machine-cleanup--v0.3.1
 [0.3.0]: https://github.com/cardene777/agent-shuriken/releases/tag/machine-cleanup--v0.3.0
 [0.2.0]: https://github.com/cardene777/agent-shuriken/releases/tag/machine-cleanup--v0.2.0
 [0.1.0]: https://github.com/cardene777/agent-shuriken/releases/tag/machine-cleanup--v0.1.0
