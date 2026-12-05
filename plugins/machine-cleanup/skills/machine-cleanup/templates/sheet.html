@@ -363,7 +363,7 @@ dialog h2 { margin: 0 0 12px; font-size: 20px; line-height: 1.35; }
     <p class="lead" id="tab-lead"></p>
     <div class="caution" id="caution" hidden>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-      <div><h3 data-i18n="cautionTitle">Some rows cannot be put back</h3><p data-i18n="cautionText">Emptying the Trash and deleting old logs, tool versions, and models cannot be undone. Some caches need to be downloaded again by hand. See each cache's reason for how to get it back.</p></div>
+      <div><h3 data-i18n="cautionTitle">Some rows cannot be put back</h3><p data-i18n="cautionText">Emptying the Trash and deleting old logs, tool versions, and models cannot be undone. The other rows are rebuilt the next time they are needed or move to the Trash.</p></div>
     </div>
     <div class="overview" id="overview" hidden></div>
     <div class="toolbar" id="toolbar" hidden>
@@ -494,7 +494,7 @@ dialog h2 { margin: 0 0 12px; font-size: 20px; line-height: 1.35; }
     "lead_login": "Programs that start each time you log in. Stopped items are kept, and the agent can turn them back on.",
     "lead_container": "Docker containers that are running now. Stopping a container keeps its data.",
     "cautionTitle": "Some rows cannot be put back",
-    "cautionText": "Emptying the Trash and deleting old logs, tool versions, and models cannot be undone. Some caches need to be downloaded again by hand. See each cache's reason for how to get it back.",
+    "cautionText": "Emptying the Trash and deleting old logs, tool versions, and models cannot be undone. The other rows are rebuilt the next time they are needed or move to the Trash.",
     "searchLabel": "Search by name or location",
     "kindGroup": "Kind",
     "kindAll": "All",
@@ -639,8 +639,6 @@ dialog h2 { margin: 0 0 12px; font-size: 20px; line-height: 1.35; }
     "helpNextTitle": "What happens next",
     "helpNext": "The agent frees only what you picked, then reports the free disk space, memory, and load before and after, measured on this computer.",
     "why_rebuilt": "Rebuilt the next time it is needed",
-    "why_playwright_manual_download": "Playwright browsers are not downloaded again automatically. Run npx playwright install in your project to get them back.",
-    "why_codex_manual_download": "Codex runtimes are not downloaded again automatically. In the Codex app settings, open Workspace Dependencies and choose Reinstall.",
     "why_build_idle": "The project has had no commit for {days} days. The next install or build makes it again",
     "why_build_recent": "The project's last commit was {days} days ago. The next install or build makes it again, which takes time",
     "why_build_unknown": "git could not tell when the project last changed",
@@ -792,7 +790,7 @@ dialog h2 { margin: 0 0 12px; font-size: 20px; line-height: 1.35; }
     "lead_login": "ログインするたびに起動するプログラムです。止めた物は取っておき、エージェントが元に戻せます。",
     "lead_container": "いま動いているDockerのコンテナです。止めてもデータは残ります。",
     "cautionTitle": "戻せない行があります",
-    "cautionText": "ゴミ箱を空にすることと、古いログ、道具のバージョン、モデルを消すことは元に戻せません。手動で入れ直すキャッシュもあります。戻し方は行の理由に表示されます。",
+    "cautionText": "ゴミ箱を空にすることと、古いログ、道具のバージョン、モデルを消すことは元に戻せません。ほかの行は、次に要る時に作り直されるか、ゴミ箱へ移ります。",
     "searchLabel": "名前か場所で探す",
     "kindGroup": "種類",
     "kindAll": "すべて",
@@ -937,8 +935,6 @@ dialog h2 { margin: 0 0 12px; font-size: 20px; line-height: 1.35; }
     "helpNextTitle": "この後に起きること",
     "helpNext": "エージェントは選んだ物だけを空け、このコンピューターで測ったディスクの空き、メモリ、負荷の前後を知らせます。",
     "why_rebuilt": "次に要る時に作り直されます",
-    "why_playwright_manual_download": "Playwrightのブラウザは自動では入れ直されません。戻すにはプロジェクトでnpx playwright installを実行してください。",
-    "why_codex_manual_download": "Codexのランタイムは自動では入れ直されません。Codexアプリの設定でWorkspace Dependenciesを開き、Reinstallを選んでください。",
     "why_build_idle": "プロジェクトは{days}日commitされていません。次のインストールかビルドで作り直されます",
     "why_build_recent": "プロジェクトの最後のcommitは{days}日前です。次のインストールかビルドで作り直されますが、時間がかかります",
     "why_build_unknown": "プロジェクトが最後に変わった日をgitから読めませんでした",

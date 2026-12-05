@@ -114,11 +114,6 @@ COVERED_CACHES = {"Homebrew", "Yarn", "yarn", "pip", "CocoaPods", "go-build", "u
 # Places whose contents a sync service mirrors to the cloud and to other devices.
 # Folders under the cache folder that hold downloaded AI models, which take long to download again.
 MODEL_CACHES = {"huggingface", "lm-studio"}
-# User cache folders that require manual reinstallation, with their page reason codes.
-MANUAL_DOWNLOAD_CACHES = {
-    "ms-playwright": "playwright_manual_download",
-    "codex-runtimes": "codex_manual_download",
-}
 # The Library folders where macOS apps keep files, and the name forms of a bundle id there.
 LEFTOVER_PLACES = ("Application Support", "Caches", "Preferences", "Containers", "Saved Application State",
                    "HTTPStorages", "WebKit", "Logs")
@@ -726,8 +721,7 @@ def scan_app_caches(ctx, procs, running_ids, deadline, skipped):
             continue
         name = os.path.basename(path)
         lock = "the app is running" if (name in running_ids or name.lower() in bases) else None
-        rebuilt = name not in MANUAL_DOWNLOAD_CACHES
-        items.append(disk_item("cache", "app-cache", name, path, size, rebuilt, "delete", None, lock))
+        items.append(disk_item("cache", "app-cache", name, path, size, True, "delete", None, lock))
     return items
 
 
@@ -2320,10 +2314,6 @@ def rank(ctx, it, last_commits):
     program or container, whose work stops when it is ended, is careful."""
     cat = it["category"]
     if cat == "cache":
-        if it["kind"] == "app-cache":
-            reason = MANUAL_DOWNLOAD_CACHES.get(it["name"])
-            if reason:
-                return "check", {"code": reason}
         return "recommended", {"code": "rebuilt"}
     if cat == "build":
         ts = last_commit((it.get("detail") or {}).get("project") or "", last_commits)

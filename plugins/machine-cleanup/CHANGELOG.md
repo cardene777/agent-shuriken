@@ -5,8 +5,6 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
-- Keep `ms-playwright` and `codex-runtimes` during scheduled cleanup and show how to download them again before a manual cleanup.
-
 ## [0.3.0] - 2026-11-24
 
 ### Added
