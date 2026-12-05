@@ -57,6 +57,8 @@ GitHub Copilot CLIでは依頼の文に`/machine-cleanup`と書き、Gemini CLI�
 許せるのは3つの種類だけです。`cache` (道具が作り直すキャッシュ)、`build` (30日コミットの無いプロジェクトの、gitが無視するビルドの出力)、`log` (30日より古いログ) です。
 `schedule add`は03:00 (毎週の時は日曜日) に動く仕事を1件、macOSではLaunchAgent、Linuxではsystemdのユーザーのタイマー、systemdのユーザーのセッションが無い時はcrontabの1行として登録します。
 1回ごとに、許した種類のうち調べた結果がおすすめにした行だけを、`apply`と同じ確かめを通して空け、空けた物を記録します。
+`ms-playwright`や`codex-runtimes`のように手動で入れ直すキャッシュは、**戻せる**（`check`）として表示され、予約した片付けでは残ります。
+ページで選んで空けることができ、行の理由に入れ直し方が表示されます。
 `schedule show`と次に調べた時に最後の回が出て、`schedule remove`で仕事を外します。
 予約は管理者の行を空けません。
 種類ごとに空ける物と残す物は[仕組み](docs/how-it-works.ja.md#予約した片付け)にあります。
@@ -74,7 +76,7 @@ System Integrity Protectionが守る場所とApple自身のキャッシュは出
 
 | 種類 | 並ぶ物 | 空けた時に起きること |
 |---|---|---|
-| キャッシュ | npm、pnpm、Yarn、Bun、pip、uv、Homebrew、Cargo、Go、Gradle、Maven、CocoaPodsのキャッシュ、Dockerのイメージとビルドのキャッシュ、XcodeのDerivedDataと端末の対応ファイル、50MB以上のアプリのキャッシュ | 道具が次に要る時に、もう一度取ってくるか作り直します。`npm cache clean --force`、`brew cleanup --prune=all`、`docker builder prune`のように道具が自分の消す命令を持つ時は、その命令を使います |
+| キャッシュ | npm、pnpm、Yarn、Bun、pip、uv、Homebrew、Cargo、Go、Gradle、Maven、CocoaPodsのキャッシュ、Dockerのイメージとビルドのキャッシュ、XcodeのDerivedDataと端末の対応ファイル、50MB以上のアプリのキャッシュ | ほとんどのキャッシュは次に使う時に作り直されます。手動で入れ直すキャッシュには戻し方が表示されます。`npm cache clean --force`、`brew cleanup --prune=all`、`docker builder prune`のように道具が自分の消す命令を持つ時は、その命令を使います |
 | ビルドの出力 | gitが無視し、追跡するファイルを1つも持たない、gitのプロジェクトの中の`node_modules`、`.next`、`dist`、`target`、`.venv`などのフォルダ | 消します。次のインストールかビルドで作り直されます |
 | ゴミ箱とログ | ゴミ箱、30日より古いログとクラッシュの記録、ダウンロードの30日より古いインストーラー | ゴミ箱を空にし、古いログを完全に消します。インストーラーはゴミ箱へ移します |
 | 大きいファイルと重複 | 500MB以上のファイルと、同じ中身が複数の場所にある10MB以上のファイル | ゴミ箱へ移します。重複は少なくとも1つが必ず残ります |
