@@ -2916,6 +2916,9 @@ done'
 # Caches, build output, logs, the Trash, and an installer in the schedule's HOME. old's last commit
 # is 40 days old and fresh's is new; busy is old, but a running program works in it.
 for d in .cargo/registry/cache .npm/_cacache Library/Caches/pip; do fill "$SH/$d"; ssize "$SH/$d" 81920; done
+for name in ms-playwright codex-runtimes com.example.scheduled; do
+  fill "$SH/Library/Caches/$name"; ssize "$SH/Library/Caches/$name" 81920
+done
 S_OLD="$SH/projects/old"; S_FRESH="$SH/projects/fresh"; S_BUSY="$SH/projects/busy"
 for p in "$S_OLD" "$S_FRESH" "$S_BUSY"; do
   gitrepo "$p"
@@ -3031,6 +3034,10 @@ sched darwin schedule add --kinds cache,log > /dev/null 2>&1
 : > "$SM/calls.log"
 sched darwin scheduled-run > "$T/sched-run1.out" 2>&1; rc_run1=$?
 cp "$SM/calls.log" "$T/sched-run1.calls"
+check "a scheduled run leaves caches no tool downloads again" \
+  '[ "$rc_run1" = 0 ] && [ -f "$SH/Library/Caches/ms-playwright/file" ] && [ -f "$SH/Library/Caches/codex-runtimes/file" ]'
+check "a scheduled run frees other app caches" \
+  '[ "$rc_run1" = 0 ] && [ ! -e "$SH/Library/Caches/com.example.scheduled" ] && jq -e --arg path "$SH/Library/Caches/com.example.scheduled" ".freed | any(.path == \$path and .kind == \"app-cache\")" "$SS/schedule-runs.jsonl" > /dev/null'
 kept_build1=false
 [ -d "$S_OLD/node_modules" ] && kept_build1=true
 sched darwin schedule add --kinds cache,build,log > /dev/null 2>&1
@@ -3083,6 +3090,101 @@ schedule_docs_ok() {
     || { echo "  a What it never does section does not name the schedule"; return 1; }
 }
 check "the SKILL.md and the docs describe the schedule and the approved kinds" 'schedule_docs_ok'
+
+# --- caches that need manual reinstallation -------------------------------------------------
+MANUAL_HOME="$T/manual-cache-home"
+MAC_CACHE="$MANUAL_HOME/Library/Caches"
+LINUX_CACHE="$MANUAL_HOME/.cache"
+MAC_CACHE_STATE="$T/manual-cache-mac"
+LINUX_CACHE_STATE="$T/manual-cache-linux"
+for root in "$MAC_CACHE" "$LINUX_CACHE"; do
+  for name in ms-playwright codex-runtimes com.example.cache; do
+    fill "$root/$name"; size "$root/$name" 81920
+  done
+done
+HOME="$MANUAL_HOME" MACHINE_CLEANUP_HOME="$MAC_CACHE_STATE" mc_as darwin scan --json --sample 0 \
+  --apps-dir "$MANUAL_HOME/Applications" > "$T/manual-cache-mac.out" 2>&1
+HOME="$MANUAL_HOME" MACHINE_CLEANUP_HOME="$LINUX_CACHE_STATE" mc_as linux scan --json --sample 0 > "$T/manual-cache-linux.out" 2>&1
+
+manual_cache_rows_ok() {
+  jq -e --arg root "$1" '
+    .items as $items |
+    ["ms-playwright", "codex-runtimes"] |
+    all(. as $name | $items | any(.path == ($root + "/" + $name) and .kind == "app-cache"
+      and .level == "check" and .rebuilt == false))
+    and ($items | any(.path == ($root + "/com.example.cache") and .kind == "app-cache"
+      and .level == "recommended" and .rebuilt == true))
+  ' "$2" > /dev/null
+}
+check "scan ranks caches no tool downloads again as check" \
+  'manual_cache_rows_ok "$MAC_CACHE" "$MAC_CACHE_STATE/scan.json" && manual_cache_rows_ok "$LINUX_CACHE" "$LINUX_CACHE_STATE/scan.json"'
+
+manual_cache_list_ok() {
+  HOME="$MANUAL_HOME" "$PY" - "$SCRIPTS" <<'PY'
+import sys
+import time
+from unittest.mock import patch
+
+sys.path.insert(0, sys.argv[1])
+import machine_cleanup as m
+
+assert {"ms-playwright", "codex-runtimes"} <= m.MANUAL_DOWNLOAD_CACHES.keys()
+ctx = m.Ctx("darwin")
+with patch.dict(m.MANUAL_DOWNLOAD_CACHES, {"com.example.cache": "test_reason"}):
+    rows = m.scan_app_caches(ctx, {}, set(), time.time() + 10, [])
+    row = next(it for it in rows if it["name"] == "com.example.cache")
+    assert row["rebuilt"] is False, row
+    assert m.rank(ctx, row, {}) == ("check", {"code": "test_reason"}), row
+PY
+}
+check "caches no tool downloads again are named in one list" 'manual_cache_list_ok'
+
+MANUAL_ROWS="$(jq -c '[.items[] | select(.kind == "app-cache" and (.name == "ms-playwright" or .name == "codex-runtimes"))]' "$MAC_CACHE_STATE/scan.json")"
+manual_cache_reasons_ok() {
+  local out
+  out="$(page_run "t whyText" "
+const rows = $MANUAL_ROWS;
+for (const row of rows) {
+  lang = 'en';
+  console.log(row.name + ' ' + whyText(row));
+  lang = 'ja';
+  console.log(row.name + ' ' + whyText(row));
+}")" || return 1
+  printf '%s\n' "$out" | grep -qE '^ms-playwright .*not downloaded again automatically.*npx playwright install' &&
+    printf '%s\n' "$out" | grep -qE '^codex-runtimes .*not downloaded again automatically.*Workspace Dependencies.*Reinstall' &&
+    "$PY" -c 'import re, sys; text = sys.argv[1]; hint = "\u81ea\u52d5\u3067\u306f"; assert re.search("^ms-playwright .*" + hint + ".*npx playwright install", text, re.M); assert re.search("^codex-runtimes .*" + hint + ".*Workspace Dependencies.*Reinstall", text, re.M)' "$out"
+}
+if [ -n "$NODE" ]; then
+  check "page says a cache is not downloaded again and how to get it back" 'manual_cache_reasons_ok'
+else
+  printf 'skip  %s (node is not installed)\n' "page says a cache is not downloaded again and how to get it back"
+fi
+
+manual_cache_apply_ok() {
+  local picks
+  picks="$(jq -er 'map(select(.level == "check" and .locked == null and .action == "delete") | .id) |
+    select(length == 2) | join(" ")' <<< "$MANUAL_ROWS")" || return 1
+  if [ -n "$NODE" ]; then
+    [ "$(page_run "t human levelOf tierTag pickToggle rowEl" "
+const picked = new Set();
+const rows = $MANUAL_ROWS;
+console.log(rows.every(row => rowEl(row.name, '', row).all().some(el => el.className === 'pick')));")" = true ] || return 1
+  fi
+  HOME="$MANUAL_HOME" MACHINE_CLEANUP_HOME="$MAC_CACHE_STATE" mc_as darwin apply --select "machine-cleanup:select $picks" \
+    > "$T/manual-cache-apply.out" 2>&1 &&
+    [ ! -e "$MAC_CACHE/ms-playwright" ] && [ ! -e "$MAC_CACHE/codex-runtimes" ] && [ -f "$MAC_CACHE/com.example.cache/file" ]
+}
+check "apply frees a cache no tool downloads again when picked" 'manual_cache_apply_ok'
+
+manual_cache_docs_ok() {
+  local plugin="$SKILL_DIR/../.."
+  grep -qE 'ms-playwright.*codex-runtimes.*Restorable.*check' "$plugin/README.md" &&
+    grep -qE 'ms-playwright.*codex-runtimes.*check' "$plugin/README.ja.md" &&
+    awk '/^## / { unreleased = ($0 == "## [Unreleased]") }
+      unreleased && /^- .*ms-playwright.*codex-runtimes/ { found = 1 }
+      END { exit !found }' "$plugin/CHANGELOG.md"
+}
+check "readme says caches no tool downloads again are not recommended" 'manual_cache_docs_ok'
 
 # --- boundaries -----------------------------------------------------------------------------
 check "every path the tests touch is under the throwaway HOME" \

@@ -56,6 +56,8 @@ Ask the agent to clean up on its own, and it asks which kinds to approve, with e
 Only three kinds can be approved: `cache` (caches tools rebuild), `build` (build output git ignores, in a project with no commit for 30 days), and `log` (logs older than 30 days).
 `schedule add` registers one job at 03:00, on Sunday when weekly, as a LaunchAgent on macOS, a systemd user timer on Linux, or one crontab line where no systemd user session runs.
 Each run frees only the approved kinds' rows that the scan ranks Recommended, after the same check `apply` runs, and records what it freed.
+Caches that need a manual download, including `ms-playwright` and `codex-runtimes`, appear as **Restorable** (`check`) and stay in place during scheduled runs.
+You can pick either cache on the page, where its reason tells you how to download it again.
 `schedule show` and the next scan print the last run, and `schedule remove` takes the job away.
 A schedule never frees administrator rows.
 [How it works](docs/how-it-works.md#the-schedule) lists what each kind frees and leaves.
@@ -73,7 +75,7 @@ Places System Integrity Protection guards and Apple's own caches never appear.
 
 | Kind | What it lists | What freeing it does |
 |---|---|---|
-| Caches | Caches of npm, pnpm, Yarn, Bun, pip, uv, Homebrew, Cargo, Go, Gradle, Maven, and CocoaPods, Docker images and build cache, Xcode DerivedData and device support, and app caches of 50 MB or more | The tool downloads or builds it again the next time it needs it. Where the tool has its own clean command, such as `npm cache clean --force`, `brew cleanup --prune=all`, or `docker builder prune`, that command runs |
+| Caches | Caches of npm, pnpm, Yarn, Bun, pip, uv, Homebrew, Cargo, Go, Gradle, Maven, and CocoaPods, Docker images and build cache, Xcode DerivedData and device support, and app caches of 50 MB or more | Most caches are rebuilt on next use. Caches that need a manual download show how to get them back. Where the tool has its own clean command, such as `npm cache clean --force`, `brew cleanup --prune=all`, or `docker builder prune`, that command runs |
 | Build output | `node_modules`, `.next`, `dist`, `target`, `.venv`, and similar folders in git projects that git ignores and that hold no tracked file | Deleted. The next install or build makes it again |
 | Trash and logs | The Trash, logs and crash reports older than 30 days, and installers in Downloads older than 30 days | The Trash is emptied and old logs are deleted for good. Installers move to the Trash |
 | Large and duplicate files | Files of 500 MB or more, and files of 10 MB or more with the same content in several places | Moved to the Trash. At least one copy of each duplicate always stays |
