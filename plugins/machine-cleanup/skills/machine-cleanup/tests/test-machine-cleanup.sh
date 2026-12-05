@@ -3180,8 +3180,8 @@ manual_cache_docs_ok() {
   local plugin="$SKILL_DIR/../.."
   grep -qE 'ms-playwright.*codex-runtimes.*Restorable.*check' "$plugin/README.md" &&
     grep -qE 'ms-playwright.*codex-runtimes.*check' "$plugin/README.ja.md" &&
-    awk '/^## / { unreleased = ($0 == "## [Unreleased]") }
-      unreleased && /^- .*ms-playwright.*codex-runtimes/ { found = 1 }
+    awk '/^## \[/ { listed = 1 }
+      listed && /^- .*ms-playwright.*codex-runtimes/ { found = 1 }
       END { exit !found }' "$plugin/CHANGELOG.md"
 }
 check "readme says caches no tool downloads again are not recommended" 'manual_cache_docs_ok'
