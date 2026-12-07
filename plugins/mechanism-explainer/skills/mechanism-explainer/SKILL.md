@@ -208,6 +208,7 @@ Bold with `**` the one phrase of a paragraph the reader must not miss: a term wh
 Bold at most one phrase per paragraph, or two when the paragraph defines or contrasts two terms, so the bold stays a signal a skimming reader can follow.
 Leave the `>` answer, headings, tables, check questions, and the sentence before a figure without bold.
 Start and end the bold phrase on a word, not on punctuation such as a bracket or a comma, or Markdown shows the asterisks instead of bold.
+On a Japanese page, also bold the words between Japanese corner brackets, which name an item, a heading, or a value the reader looks for: put the asterisks inside the brackets, so the brackets stay plain, and do not count these quoted words toward the one phrase per paragraph.
 
 Put explanations of a box into its `note:`, so they open as a card under the box instead of crowding the figure.
 Put terms the reader may not know into a `glossary.md` next to the page and link them from the text, as the `page` format says.
