@@ -204,8 +204,15 @@ Keep the sentence before a figure and the paragraph after it as separate paragra
 The paragraph after a figure states what the reader should conclude, such as which case passes and why, or what the next question builds on, instead of repeating the figure's step texts.
 Write the prose by the writing rules of step 2: paragraphs and tables instead of bullet lists, and no sentence written twice.
 
+Bold with `**` the one phrase of a paragraph the reader must not miss: a term where the paragraph defines it, a number or condition that decides what happens, or a negation that turns the answer around.
+Bold at most one phrase per paragraph, or two when the paragraph defines or contrasts two terms, so the bold stays a signal a skimming reader can follow.
+Leave the `>` answer, headings, tables, check questions, and the sentence before a figure without bold.
+Start and end the bold phrase on a word, not on punctuation such as a bracket or a comma, or Markdown shows the asterisks instead of bold.
+
 Put explanations of a box into its `note:`, so they open as a card under the box instead of crowding the figure.
 Put terms the reader may not know into a `glossary.md` next to the page and link them from the text, as the `page` format says.
+When the page is in Japanese, write each sentence on its own line, and end every line that another line of the same paragraph or `>` answer follows with `\`, so the page starts each sentence on a new line.
+dragon joins the lines of one paragraph into one line, as Markdown does, so without `\` the sentences of a Japanese paragraph run together into one block.
 When the page is in Japanese, check its prose against the writing rules of `japanese-writing` before the next step.
 When the `japanese-writing` skill is installed, write in the `rules` format of the `japanese-writing` skill: open the `japanese-writing` skill by name and read the file it names for `rules`.
 If the `musubi` command is available, run `musubi check` before reading, and stop if it fails.
@@ -262,7 +269,7 @@ With dragon 0.93.0, that is the overview and every topic in order, drawn light e
 ## 8. Look at it and hand it over
 
 Open `<slug>.offline.html` in a browser, at a desktop width and at a phone width, look at the overview, press the overview boxes to open their topics, open every topic through its tab in the header, and open every question and heading through the menu, which folds into a menu button at a phone width.
-Fix figures that break, cards that do not open, and pages whose answer or figures say little, then run steps 5 to 7 again.
+Fix figures that break, cards that do not open, pages whose answer or figures say little, sentences of a Japanese page that run together on one line, and asterisks that show instead of bold, then run steps 5 to 7 again.
 
 Report to the user:
 

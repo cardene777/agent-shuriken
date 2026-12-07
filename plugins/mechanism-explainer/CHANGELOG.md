@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- On a Japanese page, the agent ends every line that another line of the same paragraph or answer follows with `\`, so each sentence starts on a new line instead of running together. On every page, it bolds at most one phrase per paragraph that the reader must not miss: a term where it is defined, a number or condition that decides what happens, or a negation
+
 ## [0.8.0] - 2026-11-29
 
 - When the user asks for English as well, the agent writes `<slug>.en.md` beside `<slug>.md` with the same topics, questions, headings, check questions, and terms, and exports both as one guide with a language switch in the header. When the user asks for the explainer in English, it writes only English. Otherwise it keeps writing one explainer in the language the user writes in

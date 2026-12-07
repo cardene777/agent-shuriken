@@ -50,6 +50,7 @@ The page has only a light color scheme.
 | Answer | `> <the point of the page>` right under the heading | The answer under the heading |
 | Heading | `#### <section name>`, followed by its point | A heading that divides the question's page, listed under the question in the menu and scrolled to when pressed |
 | Figure | One sentence, a `dragon` fence, then two to four sentences, one figure per question and two at most | A figure drawn by dragon that follows the flow or the mechanism, with what to look at before it and what it shows after it |
+| Prose | Paragraphs with at most one phrase in `**` each. On a Japanese page, one sentence per line, and every line that another line of the paragraph follows ends with `\` | Paragraphs where the defined term, the deciding number or condition, or the negation stands out in bold, and a Japanese page that starts each sentence on a new line |
 | Table or code | A Markdown table or a code fence | Lists of values, fields of a record, and commands that need no figure |
 | Card | `note:` on a box | A mark on the box, and a card just below it on a click |
 | Term | A link into `glossary.md` | An underlined word that opens a card with its meaning |
