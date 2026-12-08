@@ -15,6 +15,7 @@
   "chapters": [
     {
       "name": "The lookup",
+      "icon": "steps",
       "point": "One lookup passes through four kinds of servers, and each of them points to the next one until the address is found.",
       "pages": [
         {
@@ -59,6 +60,7 @@
     },
     {
       "name": "Reference",
+      "icon": "book",
       "point": "The terms of this explainer are listed with one sentence each.",
       "pages": [
         {
