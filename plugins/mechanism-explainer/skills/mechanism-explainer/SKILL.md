@@ -220,7 +220,6 @@ Write the page lead, after the `#` title and before the first topic, in this ord
 
 1. The point of the outline's title, with one more sentence on what the mechanism does when it helps
 2. The overview figure of the whole mechanism, so dragon shows it as the overview at the head of the page, with one row per topic under it
-3. A paragraph that says which topic explains which part of the figure
 
 Put the overview figure in the page lead, before the first topic, and nowhere else: a topic named Overview would show up as one more topic in the menu.
 Every box of the overview figure that a topic explains gets `link: #<topic id>` among its attributes, such as `box api as API [link: #how-a-request-passes, note: ...]`.
@@ -245,6 +244,8 @@ Write each question in this order.
 Keep the sentence before a figure and the paragraph after it as separate paragraphs, so that between two figures there are two paragraphs.
 The paragraph after a figure states what the reader should conclude, such as which case passes and why, or what the next question builds on, instead of repeating the figure's step texts.
 Write the prose by the writing rules of step 2: paragraphs and tables instead of bullet lists, and no sentence written twice.
+Write no sentence that tells the reader how to use the page or a figure, such as playing a figure, pressing a box or a button, or where a tab or a page is.
+Write no sentence that describes the explainer itself, such as which topic explains what or what a page lists, since the topic rows, the tabs, the menu, and the cards already show it; keep the one sentence before a figure that says what to look at in it.
 
 Put explanations of a box into its `note:`, so they open as a card under the box instead of crowding the figure.
 Give every box of every figure an `icon:` from dragon's icons, such as `icon: server` or `icon: doc`, so the reader tells the boxes apart before reading their names.
@@ -281,7 +282,7 @@ npx -y @cardenelabs/dragon@0.93.0 embed explainer/<slug>/<slug>.html
 ```
 
 - `export` writes `<slug>.html` next to the Markdown. Add `--lang ja` when the page is in Japanese, so the words dragon adds to the page are Japanese.
-- `finish.py` changes `<slug>.html` in place, draws every figure marked `// still` still in its last step, hides anything carried in a still figure, keeps the header's buttons on one row on a narrow screen, removes dragon's list of page names and answers from each topic's map, and puts one row per topic under the overview figure with the chapter's icon on a tile in the topic's color, the topic's name, its first sentence, and a button that opens it. Run it after every export, since `export` writes the page anew.
+- `finish.py` changes `<slug>.html` in place, draws every figure marked `// still` still in its last step, hides anything carried in a still figure, keeps the header's buttons on one row on a narrow screen, centers the column beside the menu on a wide screen, removes dragon's list of page names and answers from each topic's map, and puts one row per topic under the overview figure with the chapter's icon on a tile in the topic's color, the topic's name, its first sentence, and a button that opens it. Run it after every export, since `export` writes the page anew.
 - `embed` writes `<slug>.offline.html`, which carries its scripts and opens without a network connection. Hand this file to other people.
 
 | Exit code | What to do |

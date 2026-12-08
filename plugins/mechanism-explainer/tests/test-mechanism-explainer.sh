@@ -1333,9 +1333,11 @@ if len(re.findall(r"<li\b", routes[0].group(1))) != topics:
     print("the inserted route does not have one row per topic"); sys.exit(1)
 text = overview.group(0)
 overview_text = re.search(r'<div class="pg-overview-text"(?=[\s>])[^>]*>.*?</div>', text, re.S)
+overview_figure = re.search(r'<div class="pg-figure"(?=[\s>])[^>]*>.*?</div>', text, re.S)
 pager = re.search(r'<nav class="pg-pager"(?=[\s>])', text)
-if not overview_text or not pager or not (overview_text.end() <= routes[0].start() < pager.start()):
-    print("the inserted route is not between the overview text and pager"); sys.exit(1)
+content_end = overview_text.end() if overview_text else overview_figure.end() if overview_figure else -1
+if not pager or not (content_end <= routes[0].start() < pager.start()):
+    print("the inserted route is not between the overview content and pager"); sys.exit(1)
 PY
 )" || { why="$out"; return 1; }
 }
@@ -1518,6 +1520,172 @@ PY
 )" || { why="$out"; return 1; }
 }
 
+# The skill and its pages state the subject without telling the reader how to use the page (#841).
+no_guidance_sentences() {
+  local phrase out
+  phrase='A paragraph that says which topic explains which part of the figure'
+  if grep -q -F -- "$phrase" "$DOC"; then
+    why="SKILL.md still holds '$phrase'"; return 1
+  fi
+  for phrase in \
+    'Write no sentence that tells the reader how to use the page or a figure' \
+    'no sentence that describes the explainer itself'; do
+    grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md lacks '$phrase'"; return 1; }
+  done
+  out="$(python3 - "$PLUGIN" "$SKILL" <<'PY'
+import glob, os, re, sys
+
+plugin, skill = sys.argv[1:]
+paths = [
+    os.path.join(plugin, "tests", "fixtures", "guide.md"),
+    os.path.join(plugin, "tests", "fixtures", "page.md"),
+]
+paths.extend(sorted(glob.glob(os.path.join(skill, "examples", "*.md"))))
+pattern = re.compile(
+    r"\bthis (explainer|page|guide|topic)\b|\bexplains? (the|which|what)\b"
+    r"|\b(is|are) (explained|listed)\b|\bpress(es|ing)?\b|\bclick"
+    r"|\bplay(s|ing)? the\b|\b(the|a) (tab|menu|button)\b",
+    re.IGNORECASE,
+)
+for path in paths:
+    lines = open(path, encoding="utf-8").read().splitlines()
+    fence = False
+    details = 0
+    front_matter = bool(lines and lines[0].strip() == "---")
+    for number, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if front_matter:
+            if number > 1 and stripped == "---":
+                front_matter = False
+            continue
+        if stripped.startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        opened = len(re.findall(r"<details\b", line, re.IGNORECASE))
+        closed = len(re.findall(r"</details>", line, re.IGNORECASE))
+        if details or opened:
+            details = max(0, details + opened - closed)
+            continue
+        if not stripped or stripped.startswith("#") or stripped.startswith("|"):
+            continue
+        if pattern.search(line):
+            print("%s:%d: %s" % (os.path.relpath(path, plugin), number, line))
+            sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# A topic column has balanced space beside the menu on a wide screen and no narrow overflow (#841).
+topic_column_centered() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local version status dir dragon browser out size name
+  finish_run topic-centered pass pass
+  status=$?
+  dir="$T/finish-topic-centered"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  version="$(grep -o -E '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' "$DOC" | head -1)"
+  dragon="$(cd "$T" && npm exec --offline --yes --package="$version" -- sh -c 'command -v dragon' 2>/dev/null)"
+  [ -n "$dragon" ] || { why="dragon ${version#@cardenelabs/dragon@} is not on this machine"; return 77; }
+  (cd "$dir" && "$dragon" embed page.html >/dev/null 2>&1) \
+    && [ -s "$dir/page.offline.html" ] || { why="dragon embed wrote no page.offline.html"; return 1; }
+  browser="$(python3 - "$PDF" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("mechanism_to_pdf", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+browser, _ = module.find_browser()
+print(browser or "")
+PY
+)"
+  [ -n "$browser" ] || { why="no Chromium-based browser on this machine"; return 77; }
+  python3 - "$dir/page.offline.html" "$dir/measured.html" 2>"$dir/measured.err" <<'PY' \
+    || { why="the measured copy was not written: $(tail -1 "$dir/measured.err")"; return 1; }
+import sys
+page = open(sys.argv[1], encoding="utf-8").read()
+script = r'''<script>
+addEventListener("load",async()=>{
+  location.hash="#the-lookup";
+  await new Promise((resolve)=>setTimeout(resolve,1500));
+  const menu=document.querySelector("nav.pg-menu").getBoundingClientRect();
+  const main=document.querySelector("main.pg-main").getBoundingClientRect();
+  const values={
+    width:innerWidth,
+    scroll:document.documentElement.scrollWidth,
+    menuRight:menu.right,
+    mainLeft:main.left,
+    mainRight:main.right,
+    mainWidth:main.width
+  };
+  const pre=document.createElement("pre");pre.id="measure";pre.textContent=JSON.stringify(values);document.body.append(pre);
+});
+</script>'''
+# The embedded runtime holds the text </body> in its code, so the script goes before the last one.
+head, mark, tail = page.rpartition("</body>")
+page = head + script + "\n" + mark + tail
+open(sys.argv[2], "w", encoding="utf-8").write(page)
+PY
+  for name in wide narrow; do
+    case "$name" in
+      wide) size="1440,1000" ;;
+      narrow) size="390,1400" ;;
+    esac
+    mkdir -p "$T/topic-$name-profile"
+    python3 - "$browser" "$dir/measured.html" "$T/topic-$name-profile" "$T" \
+      "$dir/$name-dom.html" "$dir/$name-browser.err" "$size" <<'PY'
+import os, subprocess, sys
+from pathlib import Path
+browser, page, profile, tmp, dom, error, size = sys.argv[1:]
+command = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+           "--user-data-dir=" + profile, "--window-size=" + size, "--virtual-time-budget=4000",
+           "--dump-dom", Path(page).resolve().as_uri()]
+env = os.environ.copy()
+env["TMPDIR"] = tmp
+try:
+    with open(dom, "w", encoding="utf-8") as stdout, open(error, "w", encoding="utf-8") as stderr:
+        result = subprocess.run(command, stdout=stdout, stderr=stderr, env=env, timeout=90)
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+sys.exit(result.returncode)
+PY
+    status=$?
+    [ "$status" -eq 0 ] || { why="the $name browser exited $status: $(sed -n '1p' "$dir/$name-browser.err")"; return 1; }
+  done
+  out="$(python3 - "$dir/wide-dom.html" "$dir/narrow-dom.html" <<'PY'
+import html, json, re, sys
+
+def measurements(path, name):
+    page = open(path, encoding="utf-8").read()
+    found = re.search(r'<pre id="measure">(.*?)</pre>', page, re.S)
+    if not found:
+        print("the %s browser wrote no measurements" % name)
+        sys.exit(1)
+    return json.loads(html.unescape(found.group(1)))
+
+wide = measurements(sys.argv[1], "wide")
+left_gap = wide["mainLeft"] - wide["menuRight"]
+right_gap = wide["width"] - wide["mainRight"]
+wide_values = (
+    "width=%g, menuRight=%g, mainLeft=%g, mainRight=%g, mainWidth=%g, leftGap=%g, rightGap=%g"
+    % (wide["width"], wide["menuRight"], wide["mainLeft"], wide["mainRight"],
+       wide["mainWidth"], left_gap, right_gap)
+)
+if wide["mainWidth"] == 0:
+    print("the topic column has no width: " + wide_values); sys.exit(1)
+if abs(left_gap - right_gap) > 40:
+    print("the topic column is not centered beside the menu: " + wide_values); sys.exit(1)
+
+narrow = measurements(sys.argv[2], "narrow")
+narrow_values = "width=%g, scroll=%g" % (narrow["width"], narrow["scroll"])
+if narrow["width"] > 400:
+    print("the narrow browser viewport is above 400 pixels: " + narrow_values); sys.exit(1)
+if narrow["scroll"] > narrow["width"]:
+    print("the topic page scrolls sideways: " + narrow_values); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
 # One refusal leaves the page unchanged and names every expected part (#841).
 finish_refusal_case() {
   local name="$1" page_edit="$2" outline_edit="$3" status dir expected
@@ -1618,6 +1786,8 @@ check "the topic rows have no arrow and no side strip" rows_no_arrow
 check "the finishing script adds rows when dragon drew no route" rows_without_route
 check "the topic rows fit a narrow screen" rows_fit_narrow
 check "the finished page keeps the header buttons on screen and shows nothing carried in a still" finished_page_on_screen
+check "the skill writes no guidance and no description of the explainer" no_guidance_sentences
+check "the topic page centers its column beside the menu" topic_column_centered
 check "the finishing script refuses a page it cannot finish" refuses_unfinishable
 check "the how-it-works pages describe the finished page" how_it_works_finished
 

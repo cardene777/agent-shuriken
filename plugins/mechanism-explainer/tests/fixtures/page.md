@@ -24,8 +24,6 @@ step Check a transfer
   gate -> signer: checked transfer
 ```
 
-The first topic explains what the gate stops, and the second explains the order of its checks.
-
 ## What the gate does
 
 ### What does the gate stop? [menu: What it stops]

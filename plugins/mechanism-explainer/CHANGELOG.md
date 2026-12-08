@@ -8,7 +8,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - Each topic page opens with the topic's answer in one sentence, an overview figure of the topic whose boxes open its pages, and two to four sentences on what follows from it, instead of dragon's list of page names and answers
 - The overview lists the topics as rows with the chapter's `icon` on a tile in the topic's color, the topic's name, its first sentence, and an Open button, instead of names joined by arrows; every chapter of `outline.json` names an `icon` from the 28 the skill ships, and `scripts/outline.py` refuses a chapter without one
 - A figure with a `// still` line before its head line is drawn still in its last step with no play controls; its lines carry nothing (`[carry: none]`) and it ends with a step of only `say`, so the still shows no lit box, line, or envelope
-- `scripts/finish.py` makes these changes between `export` and `embed`, hides anything carried in a still figure, and keeps the header's buttons on one row on a narrow screen
+- `scripts/finish.py` makes these changes between `export` and `embed`, hides anything carried in a still figure, keeps the header's buttons on one row on a narrow screen, and centers the column of a topic page beside the menu on a wide screen
+- The skill writes no sentence that tells the reader how to use the page or describes the explainer, and the page lead no longer has a paragraph on which topic explains what
 - On a Japanese page, bracketed terms written one after another are separated with 、
 
 ## [0.8.0] - 2026-11-29

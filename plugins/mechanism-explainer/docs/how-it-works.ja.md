@@ -17,7 +17,7 @@ Mechanism Explainerは、題材を、読み手の問いに順に答える説明�
 | 日本語の文を確かめる | 日本語の頁で、japanese-writingが入っている時は、スキルがmusubiで従う`japanese-writing/rules`に照らして文を確かめます | `musubi`コマンドが入っている時は`musubi check` |
 | 確かめる | 全ての図の記法の誤りと配置の崩れを確かめ、dragonが出した行を全て直します | `dragon check`と`dragon check --layout` |
 | 書き出す | dragonが頁を書きます | `dragon export` |
-| 仕上げる | 話題ごとの行と動かない図を足して、書き出した頁を仕上げます。動かない図の中で運ばれる物を隠し、狭い画面でもヘッダーのボタンを1行に保ちます | `scripts/finish.py` |
+| 仕上げる | 話題ごとの行と動かない図を足して、書き出した頁を仕上げます。動かない図の中で運ばれる物を隠し、狭い画面でもヘッダーのボタンを1行に保ち、広い画面では話題の頁の列をメニューの横で中央に置きます | `scripts/finish.py` |
 | 埋め込む | dragonがスクリプトを中に持つ写しを書きます | `dragon embed` |
 | 印刷する | 頁を既定でA3の紙のPDFにします | `scripts/to-pdf.py` |
 

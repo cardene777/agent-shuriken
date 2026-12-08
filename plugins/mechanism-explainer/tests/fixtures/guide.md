@@ -23,8 +23,6 @@ step Follow
   resolver -> root: name
 ```
 
-The lookup explains the servers of the chain, and the reference explains the terms the lookup uses.
-
 ## The lookup
 
 One lookup passes through four kinds of servers, and each of them points to the next one until the address is found.
@@ -117,11 +115,11 @@ An `A` record holds an IPv4 address and an `AAAA` record holds an IPv6 address.
 
 ## Reference
 
-The terms of this explainer are listed with one sentence each.
+Caching reduces repeated DNS lookups until a record's TTL expires.
 
 ### Terms [menu: Terms]
 
-> Each term that the lookup uses is explained in one sentence.
+> A shorter TTL makes resolvers ask the authoritative server again sooner.
 
 #### TTL
 

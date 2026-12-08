@@ -61,11 +61,11 @@
     {
       "name": "Reference",
       "icon": "book",
-      "point": "The terms of this explainer are listed with one sentence each.",
+      "point": "Caching reduces repeated DNS lookups until a record's TTL expires.",
       "pages": [
         {
           "name": "Terms",
-          "point": "Each term that the lookup uses is explained in one sentence.",
+          "point": "A shorter TTL makes resolvers ask the authoritative server again sooner.",
           "sections": [
             {
               "name": "TTL",
