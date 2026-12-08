@@ -28,7 +28,8 @@ The three methods differ in what the wallet hashes before the key signs.
 Read the table column by column: each rule is a question a signer would ask before signing.
 
 ```dragon
-judge Which methods a signer can trust
+// still
+judge Which methods a signer can trust [note: under]
 
 rule fields as Named fields [value: shown]
 rule chain as One chain [value: bound]

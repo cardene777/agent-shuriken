@@ -5,6 +5,12 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- Each topic page opens with the topic's answer in one sentence, an overview figure of the topic whose boxes open its pages, and two to four sentences on what follows from it, instead of dragon's list of page names and answers
+- The overview lists the topics as rows with the chapter's `icon` on a tile in the topic's color, the topic's name, its first sentence, and an Open button, instead of names joined by arrows; every chapter of `outline.json` names an `icon` from the 28 the skill ships, and `scripts/outline.py` refuses a chapter without one
+- A figure with a `// still` line before its head line is drawn still in its last step with no play controls
+- `scripts/finish.py` makes these changes between `export` and `embed`
+- On a Japanese page, bracketed terms written one after another are separated with 、
+
 ## [0.8.0] - 2026-11-29
 
 - When the user asks for English as well, the agent writes `<slug>.en.md` beside `<slug>.md` with the same topics, questions, headings, check questions, and terms, and exports both as one guide with a language switch in the header. When the user asks for the explainer in English, it writes only English. Otherwise it keeps writing one explainer in the language the user writes in

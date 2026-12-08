@@ -3,7 +3,7 @@
 Mechanism Explainer turns a topic into an explainer that answers the reader's questions in order.
 Material of one kind with five or fewer questions is one topic and one page, and six or more questions or more than one kind of material make two or more topics, shown as an overview page and one page per topic, opened from a tab for the overview and each topic in the header.
 It writes the page as Markdown in dragon's guide form, has dragon check, draw, and export it, and prints the PDF with a browser already on the machine.
-The skill itself holds only the steps, the outline script, and the PDF script; the figure kinds and the page form belong to dragon.
+The skill itself holds the steps, the outline script, the finishing script, and the PDF script; the figure kinds and the page form belong to dragon.
 The design rules of the outline page and the source of each are in [outline-design.md](../skills/mechanism-explainer/references/outline-design.md).
 
 ## The steps
@@ -16,7 +16,9 @@ The design rules of the outline page and the source of each are in [outline-desi
 | Write | The agent writes `<name>.md` with `layout: guide` and `note: pop`, and a `glossary.md` for terms | Nothing |
 | Check the Japanese prose | For a page in Japanese, when japanese-writing is installed, the agent checks the prose against `japanese-writing/rules`, which the skill follows through musubi | `musubi check`, when the `musubi` command is installed |
 | Check | Every figure is checked for notation errors and for layout breaks, and each line dragon prints is fixed | `dragon check` and `dragon check --layout` |
-| Export | dragon writes the page, then a copy that carries its scripts | `dragon export` and `dragon embed` |
+| Export | dragon writes the page | `dragon export` |
+| Finish | The skill finishes the exported page with topic rows and still figures | `scripts/finish.py` |
+| Embed | dragon writes a copy that carries its scripts | `dragon embed` |
 | Print | The page is printed to a PDF on A3 paper by default | `scripts/to-pdf.py` |
 
 ## What is in the outline page
@@ -39,17 +41,20 @@ The page has only a light color scheme.
 | An empty point | `"point": ""` |
 | A point written twice | The point of a chapter repeated as the point of one of its pages |
 | A line that starts with a bullet | `- the root server` |
+| A chapter without an `icon`, or with an icon the skill does not ship | A missing `icon`, or `"icon": "rocket"` |
 
 ## What is in the page
 
 | Part | How it is written | How it shows |
 |---|---|---|
-| Overview | A `dragon` fence in the page lead, before the first topic | The figure of the whole mechanism at the head of the page, with the topics as the reading route under it. A box with `link: #<topic id>` opens that topic's page |
+| Overview | A `dragon` fence in the page lead, before the first topic | The figure of the whole mechanism at the head of the page, followed by one row per topic with the chapter's `icon` on a tile in the topic's color, the topic's name, its first sentence, and an Open button. A box with `link: #<topic id>` opens that topic's page |
 | Topic | `## <topic>` | A heading in the page. With two or more topics, each topic is its own page, opened from its tab in the header |
+| The opening of each topic | The answer in one sentence, a `dragon` fence of the topic's figure whose boxes use `link: #<page id>`, then two to four sentences | The topic's answer, a figure whose boxes open its pages, and what follows from the figure |
 | Question | `### <page name> [menu: <short name>]` | A question listed in the menu of its topic by its short name without a number, and shown as its own page inside its topic. The menu lists its headings while it is open |
 | Answer | `> <the point of the page>` right under the heading | The answer under the heading |
 | Heading | `#### <section name>`, followed by its point | A heading that divides the question's page, listed under the question in the menu and scrolled to when pressed |
 | Figure | One sentence, a `dragon` fence, then two to four sentences, one figure per question and two at most | A figure drawn by dragon that follows the flow or the mechanism, with what to look at before it and what it shows after it |
+| Still figure | A `// still` line before the head line, with `note: under` on the head line | A figure drawn still in its last step with no play controls and its cards under it |
 | Table or code | A Markdown table or a code fence | Lists of values, fields of a record, and commands that need no figure |
 | Card | `note:` on a box | A mark on the box, and a card just below it on a click |
 | Term | A link into `glossary.md` | An underlined word that opens a card with its meaning |
@@ -68,6 +73,7 @@ Its `gaps` list names the structures dragon cannot draw yet, with the closest ki
 |---|---|---|
 | dragon | Your machine, through `npx` | The npm registry, once, to fetch the package into npm's cache |
 | `scripts/outline.py` | Your machine, with the Python 3 standard library | Nothing |
+| `scripts/finish.py` | Your machine, with the Python 3 standard library | Nothing |
 | `scripts/to-pdf.py` | Your machine, with the Python 3 standard library | Nothing |
 | The browser that prints | Your machine, headless, with a throwaway profile that is removed afterwards | Nothing; the page it prints carries its scripts |
 

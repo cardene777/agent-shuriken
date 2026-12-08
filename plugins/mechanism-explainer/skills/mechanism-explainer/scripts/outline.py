@@ -11,7 +11,7 @@ The outline is a JSON object.
       "point": "<one sentence>",
       "overview": [{"name": "...", "point": "..."}],
       "chapters": [
-        {"name": "...", "point": "...", "pages": [
+        {"name": "...", "icon": "flow", "point": "...", "pages": [
           {"name": "...", "point": "...", "sections": [{"name": "...", "point": "..."}]}
         ]}
       ]
@@ -22,8 +22,9 @@ chapter holds at least one page. The page is written next to the outline as `<na
 another path.
 
 The script refuses an outline that breaks the rules of references/outline-design.md and writes no page: a
-name that has a question mark or starts with a number, an empty point, a point written twice, or a line that
-starts with a bullet. Every problem is printed on standard error with where it is.
+name that has a question mark or starts with a number, an empty point, a point written twice, a line that
+starts with a bullet, or a chapter without an icon from templates/icons.json. Every problem is printed on
+standard error with where it is.
 
 Exit codes: 0 the page was written, 1 the outline was refused, 2 usage error (a missing or unreadable file).
 """
@@ -38,6 +39,7 @@ from typing import NoReturn
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE.parent / "templates" / "outline.html"
 UI = HERE.parent / "templates" / "ui.json"
+ICONS = HERE.parent / "templates" / "icons.json"
 
 QUESTION = re.compile(r"[?\uff1f]\s*$")
 NUMBERED = re.compile(r"^\s*[0-9\uff10-\uff19]+(?:[-.\uff0e)\uff09\u3001:\uff1a]|\s)")
@@ -51,7 +53,7 @@ def usage(message) -> NoReturn:
     sys.exit(2)
 
 
-def check(outline):
+def check(outline, icons):
     """Return the problems of the outline, one line each, in the order they appear."""
     problems = []
     seen = {}
@@ -111,6 +113,12 @@ def check(outline):
         where = "chapters[%d]" % c
         if not node(chapter, where):
             continue
+        icon = chapter.get("icon")
+        name = chapter.get("name", "<unnamed>")
+        if not isinstance(icon, str) or not icon.strip():
+            problems.append('%s.icon of "%s": missing; give the chapter an icon from templates/icons.json' % (where, name))
+        elif icon not in icons:
+            problems.append('%s.icon "%s" of "%s": not an icon of templates/icons.json' % (where, icon, name))
         for p, page in enumerate(items(chapter.get("pages"), where + ".pages", True)):
             at = "%s.pages[%d]" % (where, p)
             if not node(page, at):
@@ -180,7 +188,11 @@ def main(argv):
         usage("%s does not exist" % source)
     except (OSError, ValueError) as error:
         usage("cannot read %s: %s" % (source, error))
-    problems = check(outline)
+    try:
+        icons = json.loads(ICONS.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        usage("cannot read templates/icons.json: %s" % error)
+    problems = check(outline, icons)
     if problems:
         for problem in problems:
             print("outline: refused: " + problem, file=sys.stderr)
