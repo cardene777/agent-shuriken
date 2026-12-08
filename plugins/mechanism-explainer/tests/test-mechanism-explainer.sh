@@ -970,6 +970,81 @@ marks_still() {
   done
 }
 
+# A still figure ends without a carried item or a lit line or box (#841).
+still_figures_unlit() {
+  local phrase out
+  for phrase in '`[carry: none]`' 'a step that holds only `say`'; do
+    grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md lacks '$phrase'"; return 1; }
+  done
+  out="$(python3 - "$PLUGIN" <<'PY'
+import pathlib
+import re
+import sys
+
+plugin = pathlib.Path(sys.argv[1])
+files = [(plugin / "tests/fixtures/guide.md", "tests/fixtures/guide.md")]
+files.extend(
+    (path, "SKILL/examples/%s" % path.name)
+    for path in sorted((plugin / "skills/mechanism-explainer/examples").glob("*.md"))
+)
+source_line = re.compile(r"^\s*[A-Za-z0-9_-]+\s+(?:<[-=.~]+>?|[-=.~]+>)\s+[A-Za-z0-9_-]+\b")
+step_line = re.compile(r"^\s*step(?:\s|$)")
+guide_still = False
+
+for path, label in files:
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as error:
+        print("%s cannot be read: %s" % (label, error))
+        sys.exit(1)
+    index = 0
+    while index < len(lines):
+        if lines[index].strip() != "```dragon":
+            index += 1
+            continue
+        fence_start = index
+        index += 1
+        block = []
+        while index < len(lines) and lines[index].strip() != "```":
+            block.append((index + 1, lines[index]))
+            index += 1
+        if index == len(lines):
+            print("%s:%d: dragon fence is not closed: %s" % (label, fence_start + 1, lines[fence_start]))
+            sys.exit(1)
+        head = next((offset for offset, (_, line) in enumerate(block) if line.strip() and not line.lstrip().startswith("//")), None)
+        marked = head is not None and any(line.strip() == "// still" for _, line in block[:head])
+        if not marked:
+            index += 1
+            continue
+        if label == "tests/fixtures/guide.md":
+            guide_still = True
+        sources = [(offset, number, line) for offset, (number, line) in enumerate(block) if source_line.match(line)]
+        steps = [offset for offset, (_, line) in enumerate(block) if step_line.match(line)]
+        for _, number, line in sources:
+            attributes = re.findall(r"\[([^]]*)\]", line)
+            if not any(re.search(r"(?:^|,)\s*carry\s*:\s*none\s*(?:,|$)", value) for value in attributes):
+                print("%s:%d: still figure line lacks carry: none: %s" % (label, number, line.strip()))
+                sys.exit(1)
+        if sources and not steps:
+            _, number, line = sources[0]
+            print("%s:%d: still figure has a line but no step: %s" % (label, number, line.strip()))
+            sys.exit(1)
+        if sources:
+            last_step = steps[-1]
+            later = next(((number, line) for offset, number, line in sources if offset > last_step), None)
+            if later:
+                number, line = later
+                print("%s:%d: still figure has a line after its last step: %s" % (label, number, line.strip()))
+                sys.exit(1)
+        index += 1
+
+if not guide_still:
+    print("tests/fixtures/guide.md has no figure marked still")
+    sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
 # On a Japanese page, bracketed terms written one after another are separated with the Japanese comma,
 # so step 4 shows a closing bracket, the comma, and the next opening bracket. SKILL.md holds no kanji or
 # kana, which scripts/check.sh refuses outside the Japanese pages, so the example has no words (#841).
@@ -1434,6 +1509,7 @@ check "the skill gives every topic and every box an icon" icons_everywhere
 check "the outline script refuses a chapter without a known icon" outline_refuses_icon
 check "every icon the skill lists has a drawing" icons_drawn
 check "the skill marks figures that need no motion still" marks_still
+check "a still figure carries nothing and ends on a step without lines" still_figures_unlit
 check "the skill separates bracketed terms in a row" brackets_separated
 check "the skill finishes the page between export and embed" finish_between
 check "the finishing script draws marked figures still" still_drawn

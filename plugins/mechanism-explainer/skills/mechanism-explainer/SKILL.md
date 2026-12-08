@@ -250,6 +250,7 @@ Put explanations of a box into its `note:`, so they open as a card under the box
 Give every box of every figure an `icon:` from dragon's icons, such as `icon: server` or `icon: doc`, so the reader tells the boxes apart before reading their names.
 dragon's icon names are listed in its cheatsheet; `check` names them when one is wrong.
 For a figure the plan draws still, write a `// still` line before the head line, inside the `dragon` fence, and write `note: under` among the attributes of the head line, such as `judge Which methods a signer can trust [note: under]`, so its cards show under the figure instead of opening on a click.
+Write `[carry: none]` on every line of a still figure, such as `root -> com: .com [carry: none]`, so no envelope or coin stays on a box, and end the figure with a step that holds only `say`, so no box or line stays lit in the last step the still draws.
 dragon skips the line and `scripts/finish.py` draws the figure still in its last step.
 A `// still` line outside the fence makes `finish.py` refuse the page.
 Put terms the reader may not know into a `glossary.md` next to the page and link them from the text, as the `page` format says.

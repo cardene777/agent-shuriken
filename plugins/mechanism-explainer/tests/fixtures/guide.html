@@ -352,8 +352,12 @@ box root as Root server [note: Knows the servers of every top-level domain, icon
 box com as .com server [note: Knows the servers of every name under .com, icon: server]
 box auth as Authoritative server [note: Holds the records of example.com, icon: db]
 
-root -&gt; com: .com
-com -&gt; auth: example.com</pre></div>
+step Follow the name
+  say Each server points to the server that knows the next part.
+  root -&gt; com: .com [carry: none]
+  com -&gt; auth: example.com [carry: none]
+step Whole chain
+  say The resolver needs every answer in the chain.</pre></div>
 <p>Each server knows one more part of the name than the one above it. The resolver needs all three answers before it has the address.</p><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-prev" href="#resolver" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Previous</span><span class="pg-pager-to"><span>Resolver</span></span></a><a class="pg-pager-next" href="#authoritative-server" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Next</span><span class="pg-pager-to"><span>Authoritative</span></span></a></nav></section><section class="pg-sec" id="authoritative-server" data-terms><h3 class="pg-sec-title"><span>Authoritative server</span></h3><p class="pg-answer">The authoritative server holds the records of the name and gives the final answer.</p><h4 class="pg-h" id="authoritative-server-h-1">A and AAAA records</h4>
 <p>An <code>A</code> record holds an IPv4 address and an <code>AAAA</code> record holds an IPv6 address.</p>
 <div class="pg-table"><table><thead><tr><th>Record</th><th>Holds</th></tr></thead><tbody><tr><td><code>A</code></td><td>An IPv4 address</td></tr><tr><td><code>AAAA</code></td><td>An IPv6 address</td></tr></tbody></table></div><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-prev" href="#root-and-tld-servers" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Previous</span><span class="pg-pager-to"><span>Root and TLD</span></span></a><a class="pg-pager-next" href="#reference" style="--c:var(--pg-t-amber);--cc:var(--pg-c-amber)"><span class="pg-pager-dir">Next</span><span class="pg-pager-to"><span>Reference</span></span></a></nav></section></section><section class="pg-topic" id="reference" style="--c:var(--pg-t-amber);--cc:var(--pg-c-amber)"><h2 class="pg-topic-title">Reference</h2><div class="pg-topic-head"><div class="pg-map"><div class="pg-map-figure"><pre class="dragon" data-still data-palette="paper" data-note="pop" data-focus="#reference">architecture The whole lookup

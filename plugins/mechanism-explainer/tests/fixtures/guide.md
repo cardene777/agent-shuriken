@@ -92,8 +92,12 @@ box root as Root server [note: Knows the servers of every top-level domain, icon
 box com as .com server [note: Knows the servers of every name under .com, icon: server]
 box auth as Authoritative server [note: Holds the records of example.com, icon: db]
 
-root -> com: .com
-com -> auth: example.com
+step Follow the name
+  say Each server points to the server that knows the next part.
+  root -> com: .com [carry: none]
+  com -> auth: example.com [carry: none]
+step Whole chain
+  say The resolver needs every answer in the chain.
 ```
 
 Each server knows one more part of the name than the one above it. The resolver needs all three answers before it has the address.
