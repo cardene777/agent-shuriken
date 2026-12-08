@@ -54,7 +54,7 @@ The page has only a light color scheme.
 | Answer | `> <the point of the page>` right under the heading | The answer under the heading |
 | Heading | `#### <section name>`, followed by its point | A heading that divides the question's page, listed under the question in the menu and scrolled to when pressed |
 | Figure | One sentence, a `dragon` fence, then two to four sentences, one figure per question and two at most | A figure drawn by dragon that follows the flow or the mechanism, with what to look at before it and what it shows after it |
-| Still figure | A `// still` line before the head line, `note: under` on the head line, `[carry: none]` on every line, and a last step that holds only `say` | A figure drawn still in its last step with no play controls, no envelope left on a box, no lit box or line, and its cards under it |
+| Still figure | A `// still` line before the head line when the figure shows how something is made up or related and has no order in time, `note: under` on the head line of a kind that takes it, `[carry: none]` on the lines of kinds that carry a token, and a clean closing step for its kind | A figure drawn still in its last step with no play controls, no carried token, no lit box or line, and its cards under it |
 | Table or code | A Markdown table or a code fence | Lists of values, fields of a record, and commands that need no figure |
 | Card | `note:` on a box | A mark on the box, and a card just below it on a click |
 | Term | A link into `glossary.md` | An underlined word that opens a card with its meaning |

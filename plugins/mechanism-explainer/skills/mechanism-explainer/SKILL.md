@@ -173,7 +173,7 @@ The plan follows these rules whichever way it is written.
 - Unlike that structure, each question uses the examples it needs: an explainer may hold more than one example, and an example keeps the same names and values wherever it appears.
 
 - Plan one overview figure of the whole mechanism first: the parts, what goes between them, and which topic explains which part. It is the map the reader sees before any question.
-- Decide which figures need no motion: judge tables, and graphs or structures whose every line the reader must see at once, are drawn still, as a whole and with no play controls, while flows the reader follows in order keep their steps.
+- Draw a figure still when it shows how something is made up or related and has no order in time, such as how one thing is split (`tree`), where things come in or go (`sankey`, or sources feeding one store in `architecture`), tables and their keys (`er`), groups, which screens or features use something (`architecture`, `mind`), periods side by side (`time`), judge tables, and graphs or structures whose every line the reader must see at once. Play a figure only when its steps follow events in the order they happen, such as a request and its answer, a decision replaced by a newer one, or a state that moves on, so flows the reader follows in order keep their steps. A schedule whose notes would pile up on one frame keeps its steps.
 - Give each question a short menu name that keeps its key word: at most 12 characters for Japanese and 24 characters for English, so it fits on one line of the menu.
 - Give each question a type from `references/templates.json` by what the reader asks: mechanism, exchange, decision, comparison, state, structure, record, procedure, or terms. Lay out its page from that type's template: the `####` headings in the template's order, the figure in the template's structure and dragon kind, and the template's tables or code.
 - Plan one figure per question that follows the flow or the mechanism the question asks about, under the `####` heading it belongs to.
@@ -249,9 +249,13 @@ Write no sentence that describes the explainer itself, such as which topic expla
 
 Put explanations of a box into its `note:`, so they open as a card under the box instead of crowding the figure.
 Give every box of every figure an `icon:` from dragon's icons, such as `icon: server` or `icon: doc`, so the reader tells the boxes apart before reading their names.
+A `sankey` box, an `er` table, and a `mind` idea take no `icon:`, and a `sankey` box takes no `note:` either: they take only a name and a color, and `check` refuses the rest.
 dragon's icon names are listed in its cheatsheet; `check` names them when one is wrong.
 For a figure the plan draws still, write a `// still` line before the head line, inside the `dragon` fence, and write `note: under` among the attributes of the head line, such as `judge Which methods a signer can trust [note: under]`, so its cards show under the figure instead of opening on a click.
-Write `[carry: none]` on every line of a still figure, such as `root -> com: .com [carry: none]`, so no envelope or coin stays on a box, and end the figure with a step that holds only `say`, so no box or line stays lit in the last step the still draws.
+`check` refuses a `note:` on the head line of some kinds, so leave `note: under` off a `sankey`, `er`, `mind`, `chart`, or `cards` figure.
+For a still figure whose kind carries a token on its lines, such as `architecture`, write `[carry: none]` on every line, such as `root -> com: .com [carry: none]`, so no envelope or coin stays on a box, and end the figure with a step that holds only `say`, so no box or line stays lit in the last step the still draws. A `sankey` or `cards` figure takes no `carry`, and `check` refuses it there.
+A still `er` figure has no `pick` line, since `pick` keeps that table's frame lit in the still.
+A still `time` figure keeps one closing step with `say` and `now -> <end of the last bar>`, since without `now` the bars draw pale as not reached, and a `now` in each step makes `check --layout` warn that step numbers overlap the bars.
 dragon skips the line and `scripts/finish.py` draws the figure still in its last step.
 A `// still` line outside the fence makes `finish.py` refuse the page.
 Put terms the reader may not know into a `glossary.md` next to the page and link them from the text, as the `page` format says.

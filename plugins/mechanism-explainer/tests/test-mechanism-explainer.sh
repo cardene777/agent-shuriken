@@ -987,8 +987,11 @@ files.extend(
     (path, "SKILL/examples/%s" % path.name)
     for path in sorted((plugin / "skills/mechanism-explainer/examples").glob("*.md"))
 )
-source_line = re.compile(r"^\s*[A-Za-z0-9_-]+\s+(?:<[-=.~]+>?|[-=.~]+>)\s+[A-Za-z0-9_-]+\b")
+source_line = re.compile(r"^\s*[A-Za-z0-9_.-]+\s+(?:<[-=.~]+>?|[-=.~]+>)\s+[A-Za-z0-9_.-]+\b")
 step_line = re.compile(r"^\s*step(?:\s|$)")
+say_line = re.compile(r"^\s*say(?:\s|$)")
+now_line = re.compile(r"^\s*now\s*->\s*\S+")
+pick_line = re.compile(r"^\s*pick(?:\s|$)")
 guide_still = False
 
 for path, label in files:
@@ -1018,12 +1021,40 @@ for path, label in files:
             continue
         if label == "tests/fixtures/guide.md":
             guide_still = True
-        sources = [(offset, number, line) for offset, (number, line) in enumerate(block) if source_line.match(line)]
+        head_number, head_line = block[head]
+        kind = head_line.split()[0]
+        sources = [
+            (offset, number, line)
+            for offset, (number, line) in enumerate(block)
+            if source_line.match(line) and not now_line.match(line)
+        ]
         steps = [offset for offset, (_, line) in enumerate(block) if step_line.match(line)]
         for _, number, line in sources:
             attributes = re.findall(r"\[([^]]*)\]", line)
-            if not any(re.search(r"(?:^|,)\s*carry\s*:\s*none\s*(?:,|$)", value) for value in attributes):
+            has_carry = any(re.search(r"(?:^|,)\s*carry\s*:", value) for value in attributes)
+            has_carry_none = any(re.search(r"(?:^|,)\s*carry\s*:\s*none\s*(?:,|$)", value) for value in attributes)
+            if kind in ("sankey", "cards") and has_carry:
+                print("%s:%d: still %s figure line has carry: %s" % (label, number, kind, line.strip()))
+                sys.exit(1)
+            if kind not in ("sankey", "cards") and not has_carry_none:
                 print("%s:%d: still figure line lacks carry: none: %s" % (label, number, line.strip()))
+                sys.exit(1)
+        if kind == "er":
+            picked = next(((number, line) for number, line in block if pick_line.match(line)), None)
+            if picked:
+                number, line = picked
+                print("%s:%d: still er figure has a pick line: %s" % (label, number, line.strip()))
+                sys.exit(1)
+        if kind == "time":
+            if len(steps) != 1:
+                print("%s:%d: still time figure has %d steps instead of one closing step: %s" % (label, head_number, len(steps), head_line.strip()))
+                sys.exit(1)
+            closing = [line for _, line in block[steps[0] + 1:]]
+            if not any(say_line.match(line) for line in closing):
+                print("%s:%d: still time figure's closing step has no say line: %s" % (label, head_number, head_line.strip()))
+                sys.exit(1)
+            if not any(now_line.match(line) for line in closing):
+                print("%s:%d: still time figure's closing step has no now line: %s" % (label, head_number, head_line.strip()))
                 sys.exit(1)
         if sources and not steps:
             _, number, line = sources[0]
@@ -1040,6 +1071,48 @@ for path, label in files:
 
 if not guide_still:
     print("tests/fixtures/guide.md has no figure marked still")
+    sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# The skill names structural stills and the different way each dragon kind reaches a clean final frame.
+# dragon 0.93.0 refuses an icon on a sankey box, an er table, and a mind idea, and note: under on the
+# head line of a sankey, er, mind, chart, or cards figure, so the skill must not ask for them there (#841).
+still_rules_by_kind() {
+  local phrase out
+  for phrase in \
+    'shows how something is made up or related and has no order in time' \
+    'Play a figure only when its steps follow events in the order they happen' \
+    'A schedule whose notes would pile up on one frame keeps its steps' \
+    'whose kind carries a token on its lines' \
+    'A `sankey` or `cards` figure takes no `carry`' \
+    'A still `er` figure has no `pick` line' \
+    'A still `time` figure keeps one closing step with `say` and `now -> <end of the last bar>`' \
+    'A `sankey` box, an `er` table, and a `mind` idea take no `icon:`' \
+    'leave `note: under` off a `sankey`, `er`, `mind`, `chart`, or `cards` figure'; do
+    grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md lacks '$phrase'"; return 1; }
+  done
+  out="$(python3 - "$DOC" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+try:
+    lines = path.read_text(encoding="utf-8").splitlines()
+except OSError as error:
+    print("SKILL.md cannot be read: %s" % error)
+    sys.exit(1)
+phrase = "shows how something is made up or related and has no order in time"
+start = next((index for index, line in enumerate(lines) if line.startswith("## 3.")), None)
+end = next((index for index, line in enumerate(lines[start + 1:], start + 1) if line.startswith("## ")), len(lines)) if start is not None else 0
+bullet = next((line for line in lines[start:end] if line.startswith("- ") and phrase in line), None) if start is not None else None
+if bullet is None:
+    print("the step 3 bullet does not hold the still-figure rule")
+    sys.exit(1)
+missing = [kind for kind in ("tree", "sankey", "er", "architecture", "mind", "time") if "`%s`" % kind not in bullet]
+if missing:
+    print("the step 3 still-figure bullet does not name: %s" % ", ".join(missing))
     sys.exit(1)
 PY
 )" || { why="$out"; return 1; }
@@ -1776,6 +1849,7 @@ check "the outline script refuses a chapter without a known icon" outline_refuse
 check "every icon the skill lists has a drawing" icons_drawn
 check "the skill marks figures that need no motion still" marks_still
 check "a still figure carries nothing and ends on a step without lines" still_figures_unlit
+check "the skill says which figures are still and how each kind is stilled" still_rules_by_kind
 check "the skill separates bracketed terms in a row" brackets_separated
 check "the skill finishes the page between export and embed" finish_between
 check "the finishing script draws marked figures still" still_drawn

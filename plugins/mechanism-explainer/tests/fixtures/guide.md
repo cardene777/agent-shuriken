@@ -72,6 +72,29 @@ step Second lookup
 
 The second lookup never leaves the resolver. A long TTL saves lookups, and a short TTL lets a changed address reach the browser sooner.
 
+Look at how the 120 lookups divide between the cache and the authoritative server before their answers return.
+
+```dragon
+// still
+sankey Where 120 lookups get their answer
+
+box lookups as 120 lookups [color: slate]
+box cache as Resolver cache [color: green]
+box auth as Authoritative server [color: blue]
+box answers as Answers [color: violet]
+
+step Split the lookups
+  say Most lookups stop in the cache, while the rest reach the authoritative server.
+  lookups -> cache: 90 lookups
+  lookups -> auth: 30 lookups
+  cache -> answers: 90 answers
+  auth -> answers: 30 answers
+step Whole split
+  say All 120 lookups get an answer, but only 30 reach the authoritative server.
+```
+
+The cache answers three quarters of the lookups, so the authoritative server handles only the remaining quarter.
+
 ### Root and TLD servers [menu: Root and TLD]
 
 > The root servers point to the server of the top-level domain, and that server points to the server that holds the name.

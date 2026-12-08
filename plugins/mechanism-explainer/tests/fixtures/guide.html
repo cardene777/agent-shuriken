@@ -342,7 +342,25 @@ step Second lookup
   say The answer is still in the cache, so the resolver answers at once.
   browser -&gt; resolver: example.com
   resolver -&gt; browser: 93.184.215.14</pre></div>
-<p>The second lookup never leaves the resolver. A long TTL saves lookups, and a short TTL lets a changed address reach the browser sooner.</p><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-prev" href="#the-lookup" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Previous</span><span class="pg-pager-to"><span>The lookup</span></span></a><a class="pg-pager-next" href="#root-and-tld-servers" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Next</span><span class="pg-pager-to"><span>Root and TLD</span></span></a></nav></section><section class="pg-sec" id="root-and-tld-servers" data-terms><h3 class="pg-sec-title"><span>Root and TLD servers</span></h3><p class="pg-answer">The root servers point to the server of the top-level domain, and that server points to the server that holds the name.</p><h4 class="pg-h" id="root-and-tld-servers-h-1">Root servers</h4>
+<p>The second lookup never leaves the resolver. A long TTL saves lookups, and a short TTL lets a changed address reach the browser sooner.</p>
+<p>Look at how the 120 lookups divide between the cache and the authoritative server before their answers return.</p>
+<div class="pg-figure" id="resolver-fig-2"><pre class="dragon" data-header data-note="pop">// still
+sankey Where 120 lookups get their answer
+
+box lookups as 120 lookups [color: slate]
+box cache as Resolver cache [color: green]
+box auth as Authoritative server [color: blue]
+box answers as Answers [color: violet]
+
+step Split the lookups
+  say Most lookups stop in the cache, while the rest reach the authoritative server.
+  lookups -&gt; cache: 90 lookups
+  lookups -&gt; auth: 30 lookups
+  cache -&gt; answers: 90 answers
+  auth -&gt; answers: 30 answers
+step Whole split
+  say All 120 lookups get an answer, but only 30 reach the authoritative server.</pre></div>
+<p>The cache answers three quarters of the lookups, so the authoritative server handles only the remaining quarter.</p><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-prev" href="#the-lookup" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Previous</span><span class="pg-pager-to"><span>The lookup</span></span></a><a class="pg-pager-next" href="#root-and-tld-servers" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Next</span><span class="pg-pager-to"><span>Root and TLD</span></span></a></nav></section><section class="pg-sec" id="root-and-tld-servers" data-terms><h3 class="pg-sec-title"><span>Root and TLD servers</span></h3><p class="pg-answer">The root servers point to the server of the top-level domain, and that server points to the server that holds the name.</p><h4 class="pg-h" id="root-and-tld-servers-h-1">Root servers</h4>
 <p>The root servers know where the server of every top-level domain such as <code>.com</code> is.</p>
 <p>Look at which server knows which part of the name.</p>
 <div class="pg-figure" id="root-and-tld-servers-fig-1"><pre class="dragon" data-header data-note="pop">// still

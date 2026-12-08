@@ -22,6 +22,7 @@ The whole name space is one tree whose root has no name and is written as the fi
 Read the map from the middle: the root, the top-level domains around it, and a few names under each.
 
 ```dragon
+// still
 mind The DNS name space
 
 step Root
@@ -45,6 +46,9 @@ step jp
   idea jp as jp of root
   idea cojp as co.jp of jp
   idea jprs as jprs.jp of jp
+
+step Whole name space
+  say The root, top-level domains, and names form one name space.
 ```
 
 Each label is read right to left, so `example.com.` is the path root, `com`, `example`.
