@@ -6,6 +6,8 @@ Usage: finish.py <page.html> <outline.json>
 The script rewrites the HTML in place. It draws a dragon figure marked by a `// still` comment before its
 head line without controls, removes dragon's lists of page names and answers from topic maps, replaces the
 overview route with one icon row per topic, and installs the CSS for those rows.
+The installed style also hides any token carried in a still figure and keeps the header's buttons on one row
+on a narrow screen.
 
 The script refuses the page and leaves it byte for byte when a topic cannot be matched to an outline chapter,
 a chapter has no known icon, a `// still` comment is outside a dragon fence, or a marked figure has no head
@@ -39,7 +41,9 @@ FINISH_STYLE = """.pg-route{list-style:none;margin:0;padding:0;display:flex;flex
 .pg-route-go{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--cc) 45%,transparent);border-radius:999px;padding:6px 16px;font-size:14px;font-weight:600;line-height:1.5;color:var(--c);background:color-mix(in srgb,var(--cc) 8%,var(--pg-surf));text-decoration:none}
 .pg-route-go:hover{background:color-mix(in srgb,var(--cc) 18%,var(--pg-surf))}
 .pg-route-go:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:2px}
-@media (max-width:600px){.pg-route li{flex-wrap:wrap}.pg-route-text{flex-basis:calc(100% - 60px)}.pg-route-go{margin-left:auto}}"""
+@media (max-width:600px){.pg-route li{flex-wrap:wrap}.pg-route-text{flex-basis:calc(100% - 60px)}.pg-route-go{margin-left:auto}}
+.dragon-still .dg-env,.dragon-still .dg-env-in,.dragon-still .dg-slot{display:none}
+@media (max-width:860px){.pg-head{column-gap:8px}.pg-head .pg-head-title{flex:1 1 0;min-width:0}.pg-head .pg-theme{margin:0}}"""
 
 
 def usage(message: str) -> NoReturn:

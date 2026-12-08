@@ -281,7 +281,7 @@ npx -y @cardenelabs/dragon@0.93.0 embed explainer/<slug>/<slug>.html
 ```
 
 - `export` writes `<slug>.html` next to the Markdown. Add `--lang ja` when the page is in Japanese, so the words dragon adds to the page are Japanese.
-- `finish.py` changes `<slug>.html` in place, draws every figure marked `// still` still in its last step, removes dragon's list of page names and answers from each topic's map, and puts one row per topic under the overview figure with the chapter's icon on a tile in the topic's color, the topic's name, its first sentence, and a button that opens it. Run it after every export, since `export` writes the page anew.
+- `finish.py` changes `<slug>.html` in place, draws every figure marked `// still` still in its last step, hides anything carried in a still figure, keeps the header's buttons on one row on a narrow screen, removes dragon's list of page names and answers from each topic's map, and puts one row per topic under the overview figure with the chapter's icon on a tile in the topic's color, the topic's name, its first sentence, and a button that opens it. Run it after every export, since `export` writes the page anew.
 - `embed` writes `<slug>.offline.html`, which carries its scripts and opens without a network connection. Hand this file to other people.
 
 | Exit code | What to do |

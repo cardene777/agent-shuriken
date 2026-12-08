@@ -1420,6 +1420,104 @@ PY
 )" || { why="$out"; return 1; }
 }
 
+# The finished page keeps both header buttons on screen and hides carried parts in still figures (#841).
+finished_page_on_screen() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local version status dir dragon browser out
+  finish_run on-screen pass pass
+  status=$?
+  dir="$T/finish-on-screen"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  version="$(grep -o -E '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' "$DOC" | head -1)"
+  dragon="$(cd "$T" && npm exec --offline --yes --package="$version" -- sh -c 'command -v dragon' 2>/dev/null)"
+  [ -n "$dragon" ] || { why="dragon ${version#@cardenelabs/dragon@} is not on this machine"; return 77; }
+  (cd "$dir" && "$dragon" embed page.html >/dev/null 2>&1) \
+    && [ -s "$dir/page.offline.html" ] || { why="dragon embed wrote no page.offline.html"; return 1; }
+  browser="$(python3 - "$PDF" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("mechanism_to_pdf", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+browser, _ = module.find_browser()
+print(browser or "")
+PY
+)"
+  [ -n "$browser" ] || { why="no Chromium-based browser on this machine"; return 77; }
+  mkdir -p "$T/on-screen-profile"
+  python3 - "$dir/page.offline.html" "$dir/measured.html" 2>"$dir/measured.err" <<'PY' \
+    || { why="the measured copy was not written: $(tail -1 "$dir/measured.err")"; return 1; }
+import sys
+page = open(sys.argv[1], encoding="utf-8").read()
+script = r'''<script>
+addEventListener("load",async()=>{
+  const pause=()=>new Promise((resolve)=>setTimeout(resolve,1500));
+  const theme=document.querySelector("button.pg-theme").getBoundingClientRect();
+  const search=document.querySelector("button.pg-sx-open").getBoundingClientRect();
+  const values={
+    width:innerWidth,
+    scroll:document.documentElement.scrollWidth,
+    themeLeft:theme.left,
+    themeTop:theme.top,
+    searchTop:search.top,
+    stills:0,
+    tokens:0
+  };
+  for(const id of ["the-lookup","reference","root-and-tld-servers"]){
+    location.hash="#"+id;
+    await pause();
+    values.stills+=[...document.querySelectorAll(".dragon-still")].filter((node)=>node.getBoundingClientRect().width>0).length;
+    values.tokens+=[...document.querySelectorAll(".dragon-still .dg-env, .dragon-still .dg-env-in, .dragon-still .dg-slot")].filter((node)=>getComputedStyle(node).display!=="none"&&node.getBoundingClientRect().width>0).length;
+  }
+  const pre=document.createElement("pre");pre.id="measure";pre.textContent=JSON.stringify(values);document.body.append(pre);
+});
+</script>'''
+# The embedded runtime holds the text </body> in its code, so the script goes before the last one.
+head, mark, tail = page.rpartition("</body>")
+page = head + script + "\n" + mark + tail
+open(sys.argv[2], "w", encoding="utf-8").write(page)
+PY
+  python3 - "$browser" "$dir/measured.html" "$T/on-screen-profile" "$T" "$dir/measured-dom.html" "$dir/browser.err" <<'PY'
+import os, subprocess, sys
+from pathlib import Path
+browser, page, profile, tmp, dom, error = sys.argv[1:]
+command = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+           "--user-data-dir=" + profile, "--window-size=390,1400", "--virtual-time-budget=9000",
+           "--dump-dom", Path(page).resolve().as_uri()]
+env = os.environ.copy()
+env["TMPDIR"] = tmp
+try:
+    with open(dom, "w", encoding="utf-8") as stdout, open(error, "w", encoding="utf-8") as stderr:
+        result = subprocess.run(command, stdout=stdout, stderr=stderr, env=env, timeout=90)
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+sys.exit(result.returncode)
+PY
+  status=$?
+  [ "$status" -eq 0 ] || { why="the narrow browser exited $status: $(sed -n '1p' "$dir/browser.err")"; return 1; }
+  out="$(python3 - "$dir/measured-dom.html" <<'PY'
+import html, json, re, sys
+page = open(sys.argv[1], encoding="utf-8").read()
+found = re.search(r'<pre id="measure">(.*?)</pre>', page, re.S)
+if not found:
+    print("the narrow browser wrote no measurements"); sys.exit(1)
+values = json.loads(html.unescape(found.group(1)))
+measured = "width=%g, scroll=%g, themeLeft=%g, themeTop=%g, searchTop=%g, stills=%g, tokens=%g" % tuple(values[key] for key in ("width", "scroll", "themeLeft", "themeTop", "searchTop", "stills", "tokens"))
+if values["width"] > 400:
+    print("the browser viewport is above 400 pixels: " + measured); sys.exit(1)
+if values["scroll"] > values["width"]:
+    print("the page scrolls sideways: " + measured); sys.exit(1)
+if values["themeLeft"] < 0:
+    print("the theme button is off screen: " + measured); sys.exit(1)
+if abs(values["themeTop"] - values["searchTop"]) > 1:
+    print("the header buttons are on different rows: " + measured); sys.exit(1)
+if values["stills"] == 0:
+    print("no still figure was drawn: " + measured); sys.exit(1)
+if values["tokens"] > 0:
+    print("a still figure shows a carried token or slot: " + measured); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
 # One refusal leaves the page unchanged and names every expected part (#841).
 finish_refusal_case() {
   local name="$1" page_edit="$2" outline_edit="$3" status dir expected
@@ -1519,6 +1617,7 @@ check "the finishing script lists the topics as icon rows" icon_rows
 check "the topic rows have no arrow and no side strip" rows_no_arrow
 check "the finishing script adds rows when dragon drew no route" rows_without_route
 check "the topic rows fit a narrow screen" rows_fit_narrow
+check "the finished page keeps the header buttons on screen and shows nothing carried in a still" finished_page_on_screen
 check "the finishing script refuses a page it cannot finish" refuses_unfinishable
 check "the how-it-works pages describe the finished page" how_it_works_finished
 

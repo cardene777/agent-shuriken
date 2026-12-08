@@ -17,7 +17,7 @@ The design rules of the outline page and the source of each are in [outline-desi
 | Check the Japanese prose | For a page in Japanese, when japanese-writing is installed, the agent checks the prose against `japanese-writing/rules`, which the skill follows through musubi | `musubi check`, when the `musubi` command is installed |
 | Check | Every figure is checked for notation errors and for layout breaks, and each line dragon prints is fixed | `dragon check` and `dragon check --layout` |
 | Export | dragon writes the page | `dragon export` |
-| Finish | The skill finishes the exported page with topic rows and still figures | `scripts/finish.py` |
+| Finish | The skill finishes the exported page with topic rows and still figures. It hides anything carried in a still figure and keeps the header's buttons on one row on a narrow screen | `scripts/finish.py` |
 | Embed | dragon writes a copy that carries its scripts | `dragon embed` |
 | Print | The page is printed to a PDF on A3 paper by default | `scripts/to-pdf.py` |
 
