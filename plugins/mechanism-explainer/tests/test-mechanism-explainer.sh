@@ -1284,10 +1284,11 @@ PY
 )"
   [ -n "$browser" ] || { why="no Chromium-based browser on this machine"; return 77; }
   mkdir -p "$T/narrow-profile"
-  python3 - "$dir/page.html" "$dir/narrow.html" <<'PY'
+  python3 - "$dir/page.html" "$dir/narrow.html" 2>"$dir/narrow.err" <<'PY' \
+    || { why="the narrow copy was not written: $(tail -1 "$dir/narrow.err")"; return 1; }
 import re, sys
 page = open(sys.argv[1], encoding="utf-8").read()
-page = re.sub(r'<script\b[^>]*\bsrc\s*=\s*(?:"[^"]*"|'\''[^'\'']*'\'')[^>]*>.*?</script>', '', page, flags=re.I | re.S)
+page = re.sub(r'<script\b[^>]*\bsrc\s*=[^>]*>.*?</script>', '', page, flags=re.I | re.S)
 page = re.sub(r'(<pre class="dragon"[^>]*>).*?(</pre>)', r'\1\2', page, flags=re.S)
 script = r'''<script>
 addEventListener("load",()=>{
