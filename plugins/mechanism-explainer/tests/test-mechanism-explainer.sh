@@ -948,7 +948,7 @@ PY
 import json, re, sys
 page = open(sys.argv[1], encoding="utf-8").read()
 icon = json.load(open(sys.argv[2], encoding="utf-8"))[sys.argv[3]]
-route = re.search(r'<ol class="pg-route"\b[^>]*>(.*?)</ol>', page, re.S)
+route = re.search(r'<ol class="pg-route"(?=[\s>])[^>]*>(.*?)</ol>', page, re.S)
 tile = route and re.search(r'<li\b.*?<span class="pg-route-tile" aria-hidden="true"><svg viewBox="0 0 24 24">(.*?)</svg>', route.group(1), re.S)
 if not tile:
     print("the first route row has no icon tile"); sys.exit(1)
@@ -1127,7 +1127,7 @@ topics = re.findall(
 )
 if not topics:
     print("guide.html has no topics"); sys.exit(1)
-overview = re.search(r'<section class="pg-overview"\b.*?</section>', page, re.S)
+overview = re.search(r'<section class="pg-overview"(?=[\s>]).*?</section>', page, re.S)
 if not overview:
     print("the finished page has no overview section"); sys.exit(1)
 routes = re.findall(r'<ol class="pg-route" aria-label="[^"]*">(.*?)</ol>', overview.group(0), re.S)
@@ -1223,7 +1223,7 @@ for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", styles):
         li_border = True
 if not li_border:
     print("the .pg-route li rule has no 1px solid border"); sys.exit(1)
-route = re.search(r'<ol class="pg-route"\b[^>]*>(.*?)</ol>', page, re.S)
+route = re.search(r'<ol class="pg-route"(?=[\s>])[^>]*>(.*?)</ol>', page, re.S)
 if not route:
     print("the finished page has no pg-route list"); sys.exit(1)
 if any("\u2192" in value for value in re.findall(r'<span class="pg-route-(?:name|lead)">(.*?)</span>', route.group(1), re.S)):
@@ -1239,7 +1239,7 @@ PY
 rows_without_route() {
   [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
   local status dir out
-  finish_run without-route 'p = re.sub(r'\''<ol class="pg-route"\b.*?</ol>'\'', '\'''\'', p, count=1, flags=re.S)' pass
+  finish_run without-route 'p = re.sub(r'\''<ol class="pg-route"(?=[\s>]).*?</ol>'\'', '\'''\'', p, count=1, flags=re.S)' pass
   status=$?
   dir="$T/finish-without-route"
   [ "$status" -eq 0 ] || { why="finish.py exited $status without dragon route rows: $(sed -n '1p' "$dir/out.txt")"; return 1; }
@@ -1247,18 +1247,18 @@ rows_without_route() {
 import re, sys
 before = open(sys.argv[1], encoding="utf-8").read()
 page = open(sys.argv[2], encoding="utf-8").read()
-topics = len(re.findall(r'<section class="pg-topic"\b', before))
-overview = re.search(r'<section class="pg-overview"\b.*?</section>', page, re.S)
+topics = len(re.findall(r'<section class="pg-topic"(?=[\s>])', before))
+overview = re.search(r'<section class="pg-overview"(?=[\s>]).*?</section>', page, re.S)
 if not overview:
     print("the finished page has no overview section"); sys.exit(1)
-routes = list(re.finditer(r'<ol class="pg-route"\b[^>]*>(.*?)</ol>', overview.group(0), re.S))
+routes = list(re.finditer(r'<ol class="pg-route"(?=[\s>])[^>]*>(.*?)</ol>', overview.group(0), re.S))
 if len(routes) != 1:
     print("the overview has %d pg-route lists, not 1" % len(routes)); sys.exit(1)
 if len(re.findall(r"<li\b", routes[0].group(1))) != topics:
     print("the inserted route does not have one row per topic"); sys.exit(1)
 text = overview.group(0)
-overview_text = re.search(r'<div class="pg-overview-text"\b[^>]*>.*?</div>', text, re.S)
-pager = re.search(r'<nav class="pg-pager"\b', text)
+overview_text = re.search(r'<div class="pg-overview-text"(?=[\s>])[^>]*>.*?</div>', text, re.S)
+pager = re.search(r'<nav class="pg-pager"(?=[\s>])', text)
 if not overview_text or not pager or not (overview_text.end() <= routes[0].start() < pager.start()):
     print("the inserted route is not between the overview text and pager"); sys.exit(1)
 PY
@@ -1365,7 +1365,7 @@ refuses_unfinishable() {
   finish_refusal_case topic-mismatch pass 'o["chapters"][1]["name"] = "Glossary"' Reference || return 1
   finish_refusal_case missing-topic-icon pass 'del o["chapters"][0]["icon"]' 'The lookup' icon || return 1
   finish_refusal_case unknown-topic-icon pass 'o["chapters"][1]["icon"] = "no-such-icon"' no-such-icon || return 1
-  finish_refusal_case stray-still 'p = re.sub(r'\''(<section class="pg-sec"\b.*?)(<div class="pg-figure")'\'', r'\''\1<p>// still</p>\2'\'', p, count=1, flags=re.S)' pass '// still' || return 1
+  finish_refusal_case stray-still 'p = re.sub(r'\''(<section class="pg-sec"(?=[\s>]).*?)(<div class="pg-figure")'\'', r'\''\1<p>// still</p>\2'\'', p, count=1, flags=re.S)' pass '// still' || return 1
 }
 
 # Both how-it-works pages describe the post-export finishing step (#841).
