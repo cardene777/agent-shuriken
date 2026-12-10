@@ -81,6 +81,12 @@ System Integrity Protectionが守る場所とApple自身のキャッシュは出
 | ゴミ箱とログ | ゴミ箱、30日より古いログとクラッシュの記録、ダウンロードの30日より古いインストーラー | ゴミ箱を空にし、古いログを完全に消します。インストーラーはゴミ箱へ移します |
 | 大きいファイルと重複 | 500MB以上のファイルと、同じ中身が複数の場所にある10MB以上のファイル | ゴミ箱へ移します。重複は少なくとも1つが必ず残ります |
 | プロジェクト | 30日commitもcheckoutも無く、未commitの変更が無く、最後に取り込んだ時点で全てのcommitがremoteに在るgitのプロジェクト | ゴミ箱へ移すので、後から戻せます |
+| 吸収済みのリポジトリ | 残す最新のfirst-parentのcommitかtreeを、別のローカルリポジトリが持つリポジトリ | ゴミ箱へ移して戻せます。変更、stash、ローカルだけのcommitは空ける前に表示します |
+| merge済みのworktree | 全てのcommitがremoteの既定branchのローカル記録に在り、変更の無いlinked worktree | `git worktree remove`で外します。作業はmainのリポジトリに残っています |
+| cloneし直せるclone | 全てのローカルbranchがremoteに在る、別のownerの変更の無いclone | ゴミ箱へ移して戻せます。remoteからもう一度cloneできます |
+| deploy用の依存関係 | rebase中でもbisect中でもない、切り離したcheckout直下の`node_modules` | 消します。deployで依存関係をもう一度installできます |
+| 増え続けるbackup | 時刻付きフォルダーが50個以上ある組のうち、新しい10個以外で7日より古い物 | 古い物をゴミ箱へ移します。新しい10個と直近7日分は残ります |
+| 空のフォルダー | 見つけたリポジトリかworktreeのそばにある、空か`.DS_Store`だけを持つフォルダー | もう一度空か確かめてから消します |
 | アプリ | 管理者のパスワード無しで変えられる、90日開いていないmacOSのアプリと付属のファイル、macOSのLibraryにある消したアプリの残り、Linuxで自分用に入れたFlatpakのアプリ | macOSのアプリは付属のファイルと一緒に、残りはそのままゴミ箱へ移します。Flatpakのアプリはアンインストールします |
 | 道具とモデル | nvm、fnm、pyenv、rbenv、asdf、mise、rustupの版のうち、既定の版でもプロジェクトが指定する版でもない物と、Ollama、Hugging Face、LM Studioで落としたモデル | 消します。Rustの版は`rustup toolchain uninstall`で、OllamaのモデルはOllamaが動いている時は`ollama rm`で消します。道具で落とし直せます |
 | プロセス | 始めた会話が終わった後も残っている開発用のサーバー、監視、テストと、メモリかCPUを最も多く使う15のプロセス | 終了の合図を送るので、プロセスは作業を保存できます。もう一度選んだ時だけ、すぐに終わらせます |

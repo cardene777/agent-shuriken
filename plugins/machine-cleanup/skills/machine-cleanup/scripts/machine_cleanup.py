@@ -127,6 +127,13 @@ LEFTOVER_PLACES = ("Application Support", "Caches", "Preferences", "Containers",
 BUNDLE_ID_RE = re.compile(r"^[a-z]{2,4}\.[A-Za-z0-9-]+(\.[A-Za-z0-9_-]+)+$")
 GENERATED_PART_RE = re.compile(r"^([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-.*|[0-9A-Fa-f]{16,}|(?=.*[0-9])[A-Za-z0-9_-]{20,})$")
 LEFTOVER_WALK_MAX = 5000
+ABSORBED_HISTORY_MAX = 500
+BACKUP_MIN_SIBLINGS = 50
+BACKUP_KEEP_NEWEST = 10
+BACKUP_KEEP_DAYS = 7
+BACKUP_TIME_RE = re.compile(
+    r"(?<!\d)(\d{4})-?(\d{2})-?(\d{2})[T_-]?(\d{2})[-:]?(\d{2})[-:]?(\d{2})(?!\d)"
+)
 # Files where a project names the tool versions it uses, and the version managers that read each.
 VERSION_FILES = {
     ".nvmrc": ("node", ("nvm", "fnm", "mise")), ".node-version": ("node", ("nvm", "fnm", "mise")),
@@ -1126,6 +1133,464 @@ def scan_projects(ctx, repos, procs, cwds, deadline, skipped):
             continue
         items.append(disk_item("project", "git-project", os.path.basename(repo), repo, size, False, "trash", None,
                                folder_lock(repo, cwds, procs), {"project": repo, "last_used": iso(last)}))
+    return items
+
+
+# --- folders that are no longer needed ------------------------------------------------------
+
+def git_text(repo, *args, deadline=None):
+    rc, out, _ = git(repo, *args, deadline=deadline)
+    return out.strip() if rc == 0 else None
+
+
+def git_common_dir(repo, deadline=None):
+    path = git_text(repo, "rev-parse", "--git-common-dir", deadline=deadline)
+    if not path:
+        return None
+    if not os.path.isabs(path):
+        path = os.path.join(repo, path)
+    return os.path.realpath(path)
+
+
+def git_dir(repo, deadline=None):
+    path = git_text(repo, "rev-parse", "--git-dir", deadline=deadline)
+    if not path:
+        return None
+    if not os.path.isabs(path):
+        path = os.path.join(repo, path)
+    return os.path.realpath(path)
+
+
+def repo_head(repo, deadline=None):
+    return git_text(repo, "rev-parse", "HEAD", deadline=deadline)
+
+
+def repo_dirty(repo, deadline=None):
+    out = git_text(repo, "status", "--porcelain", "--untracked-files=normal", deadline=deadline)
+    return None if out is None else bool(out)
+
+
+def repo_has_stash(repo, deadline=None):
+    rc, _, _ = git(repo, "show-ref", "--verify", "--quiet", "refs/stash", deadline=deadline)
+    return rc == 0
+
+
+def remote_owner(url):
+    """Returns the path segment before a remote repository name."""
+    text = (url or "").rstrip("/")
+    if not text:
+        return None
+    if "://" in text:
+        path = urllib.parse.urlparse(text).path
+    elif re.match(r"^[^/]+@[^:]+:", text):
+        path = text.split(":", 1)[1]
+    else:
+        path = text
+    parts = [p for p in path.replace("\\", "/").split("/") if p]
+    return parts[-2] if len(parts) >= 2 else None
+
+
+def normalized_remote(url, repo):
+    """Returns a protocol-independent network repository id, or a real local path."""
+    text = (url or "").rstrip("/")
+    if not text:
+        return None
+    if "://" in text:
+        parsed = urllib.parse.urlparse(text)
+        if parsed.scheme == "file":
+            return ("local", os.path.realpath(urllib.parse.unquote(parsed.path)))
+        host = parsed.hostname
+        path = parsed.path
+    else:
+        scp = re.match(r"^(?:[^/@:]+@)?([^/:]+):(.+)$", text)
+        if scp:
+            host, path = scp.groups()
+        else:
+            path = os.path.expanduser(text)
+            if not os.path.isabs(path):
+                path = os.path.join(repo, path)
+            return ("local", os.path.realpath(path))
+    parts = [part for part in path.replace("\\", "/").split("/") if part]
+    if not host or len(parts) < 2:
+        return None
+    name = parts[-1][:-4] if parts[-1].endswith(".git") else parts[-1]
+    return ("network", host.lower(), parts[-2], name)
+
+
+def repository_remotes(repo, deadline=None):
+    names = git_text(repo, "remote", deadline=deadline)
+    if names is None:
+        return set()
+    repositories = set()
+    for remote in names.splitlines():
+        urls = git_text(repo, "remote", "get-url", "--all", remote, deadline=deadline)
+        if urls is None:
+            continue
+        repositories.update(value for value in (normalized_remote(url, repo) for url in urls.splitlines()) if value)
+    return repositories
+
+
+def default_remote_ref(repo, deadline=None):
+    ref = git_text(repo, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD", deadline=deadline)
+    if ref:
+        return ref
+    for branch in ("main", "master"):
+        ref = "origin/" + branch
+        rc, _, _ = git(repo, "show-ref", "--verify", "--quiet", "refs/remotes/" + ref, deadline=deadline)
+        if rc == 0:
+            return ref
+    return None
+
+
+def repository_history(repo, deadline, skipped):
+    if time.time() > deadline:
+        skipped.append({"path": repo, "reason": "time limit"})
+        return []
+    out = git_text(repo, "log", "--first-parent", "--max-count=%d" % ABSORBED_HISTORY_MAX,
+                   "--format=%H %T", "HEAD", deadline=deadline)
+    if out is None:
+        return []
+    history = []
+    for line_text in out.splitlines():
+        parts = line_text.split()
+        if len(parts) == 2:
+            history.append((parts[0], parts[1]))
+    return history
+
+
+def repository_objects(repo, objects, deadline, skipped):
+    """Checks all candidate objects in one git process for this repository."""
+    if not objects:
+        return set()
+    if time.time() > deadline:
+        skipped.append({"path": repo, "reason": "time limit"})
+        return set()
+    timeout = max(1, min(60, deadline - time.time()))
+    try:
+        proc = subprocess.run(
+            ["git", "-C", repo, "cat-file", "--batch-check=%(objectname) %(objecttype)"],
+            input="".join(oid + "\n" for oid in objects), stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, timeout=timeout, universal_newlines=True, errors="replace",
+            env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        skipped.append({"path": repo, "reason": "time limit"})
+        return set()
+    if proc.returncode != 0:
+        return set()
+    return {line_text.split()[0] for line_text in proc.stdout.splitlines()
+            if len(line_text.split()) == 2 and line_text.split()[1] in ("commit", "tree")}
+
+
+def owner_is_users(repo, remote, email, deadline=None):
+    if not email:
+        return False
+    author = "<%s>" % re.escape(email)
+    out = git_text(repo, "log", "--remotes=%s" % remote, "--extended-regexp", "--author=%s" % author,
+                   "-1", "--format=%H", deadline=deadline)
+    return bool(out)
+
+
+def user_owned_owners(repos, deadline=None):
+    owners = set()
+    email_known = False
+    for repo in repos:
+        email = git_text(repo, "config", "user.email", deadline=deadline)
+        remotes = git_text(repo, "remote", deadline=deadline)
+        if not email or remotes is None:
+            continue
+        email_known = True
+        for remote in remotes.splitlines():
+            if not owner_is_users(repo, remote, email, deadline):
+                continue
+            url = git_text(repo, "remote", "get-url", remote, deadline=deadline)
+            owner = remote_owner(url)
+            if owner:
+                owners.add(owner)
+    return owners if email_known else None
+
+
+def reclonable_state(repo, deadline=None, user_owners=None):
+    if len(parsed_worktrees(repo, deadline)) > 1:
+        return None
+    if repo_dirty(repo, deadline) is not False or repo_has_stash(repo, deadline):
+        return None
+    branches = git_text(repo, "for-each-ref", "--format=%(refname)", "refs/heads", deadline=deadline)
+    if not branches:
+        return None
+    for branch in branches.splitlines():
+        local = git_text(repo, "rev-list", "-1", branch, "--not", "--remotes", deadline=deadline)
+        if local is None or local:
+            return None
+    default = default_remote_ref(repo, deadline)
+    if not default:
+        return None
+    remote, branch = default.split("/", 1)
+    tracked_remote = git_text(repo, "config", "--get", "branch.%s.remote" % branch, deadline=deadline)
+    tracked_merge = git_text(repo, "config", "--get", "branch.%s.merge" % branch, deadline=deadline)
+    if tracked_remote != remote or tracked_merge != "refs/heads/" + branch:
+        return None
+    url = git_text(repo, "remote", "get-url", remote, deadline=deadline)
+    owner = remote_owner(url)
+    if user_owners is None:
+        user_owners = user_owned_owners([repo], deadline)
+    if user_owners is None or not owner or owner in user_owners:
+        return None
+    return {"head": repo_head(repo, deadline), "remote": remote, "branch": branch, "owner": owner}
+
+
+def parsed_worktrees(repo, deadline=None):
+    out = git_text(repo, "worktree", "list", "--porcelain", deadline=deadline)
+    if not out:
+        return []
+    rows, row = [], {}
+    for line_text in out.splitlines() + [""]:
+        if not line_text:
+            if row:
+                rows.append(row)
+                row = {}
+            continue
+        key, _, value = line_text.partition(" ")
+        row[key] = value
+    return rows
+
+
+def worktree_is_merged(path, main, head=None, deadline=None):
+    if repo_dirty(path, deadline) is not False:
+        return False
+    if head and repo_head(path, deadline) != head:
+        return False
+    target = default_remote_ref(main, deadline)
+    if not target:
+        return False
+    rc, _, _ = git(main, "merge-base", "--is-ancestor", "HEAD" if path == main else repo_head(path, deadline),
+                   target, deadline=deadline)
+    if rc == 0:
+        return True
+    out = git_text(main, "cherry", target, repo_head(path, deadline), deadline=deadline)
+    return out is not None and bool(out) and all(line_text.startswith("-") for line_text in out.splitlines())
+
+
+def checkout_is_detached(repo, deadline=None):
+    rc, _, _ = git(repo, "symbolic-ref", "--quiet", "HEAD", deadline=deadline)
+    if rc == 0:
+        return False
+    directory = git_dir(repo, deadline)
+    if not directory:
+        return False
+    return not any(os.path.exists(os.path.join(directory, marker))
+                   for marker in ("rebase-apply", "rebase-merge", "BISECT_LOG"))
+
+
+def backup_stamp(name):
+    match = BACKUP_TIME_RE.search(name)
+    if not match:
+        return None
+    try:
+        when = datetime.datetime(*[int(value) for value in match.groups()]).timestamp()
+    except ValueError:
+        return None
+    key = (name[:match.start()] + name[match.end():]).strip("-_. ")
+    return key, when
+
+
+def find_backup_groups(ctx, roots, deadline, skipped):
+    groups, stack = [], []
+    for root in roots:
+        root = os.path.abspath(os.path.expanduser(root))
+        if os.path.isdir(root) and not excluded(root, ctx.platform, ctx.home):
+            stack.append((root, 0))
+    while stack:
+        if time.time() > deadline:
+            skipped.extend({"path": path, "reason": "time limit"} for path, _ in stack[:50])
+            break
+        path, depth = stack.pop()
+        try:
+            entries = list(os.scandir(path))
+        except (OSError, PermissionError):
+            continue
+        by_key = {}
+        for entry in entries:
+            if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                continue
+            stamp = backup_stamp(entry.name)
+            if stamp:
+                by_key.setdefault(stamp[0], []).append((stamp[1], entry.path, entry.name))
+            if depth < WALK_DEPTH and entry.name not in (".git", "node_modules", ".Trash", "Trash"):
+                if not (ctx.mac and entry.path.startswith(ctx.h("Library") + "/")):
+                    stack.append((entry.path, depth + 1))
+        for key, members in by_key.items():
+            if len(members) < BACKUP_MIN_SIBLINGS:
+                continue
+            members.sort(reverse=True)
+            cutoff = ctx.now - BACKUP_KEEP_DAYS * 86400
+            freeable = [member[1] for member in members[BACKUP_KEEP_NEWEST:] if member[0] < cutoff]
+            if freeable:
+                groups.append((path, key, members, freeable))
+    return groups
+
+
+def empty_folder(path):
+    try:
+        return os.path.isdir(path) and not os.path.islink(path) and set(os.listdir(path)) <= {".DS_Store"}
+    except OSError:
+        return False
+
+
+def scan_unneeded(ctx, roots, repos, project_paths, procs, cwds, deadline, skipped):
+    repos = sorted(set(os.path.realpath(repo) for repo in repos))
+    items, paths_to_measure = [], []
+    user_owners = user_owned_owners(repos, deadline)
+    reclonable = {}
+    for repo in repos:
+        if time.time() > deadline:
+            skipped.append({"path": repo, "reason": "time limit"})
+            continue
+        if repo not in project_paths:
+            state = reclonable_state(repo, deadline, user_owners)
+            if state:
+                reclonable[repo] = state
+                paths_to_measure.append(repo)
+
+    candidates = [repo for repo in repos if repo not in project_paths and repo not in reclonable]
+    histories = {repo: repository_history(repo, deadline, skipped) for repo in candidates}
+    objects = sorted({oid for history in histories.values() for pair in history for oid in pair})
+    common = {repo: git_common_dir(repo, deadline) for repo in repos}
+    remotes = {repo: repository_remotes(repo, deadline) for repo in repos}
+    present = {repo: repository_objects(repo, objects, deadline, skipped) for repo in repos}
+    possible = {}
+    for repo in candidates:
+        held, holders, held_at = None, [], None
+        for index, (commit, tree) in enumerate(histories.get(repo, [])):
+            holders = [other for other in repos if other != repo and common.get(other) != common.get(repo)
+                       and not (remotes.get(repo, set()) & remotes.get(other, set()))
+                       and (commit in present[other] or tree in present[other])]
+            if holders:
+                held, held_at = commit, index
+                break
+        if not held:
+            continue
+        local = git_text(repo, "rev-list", "%s..HEAD" % held, "--not", "--remotes", deadline=deadline)
+        if local is None:
+            continue
+        after = local.splitlines() if local else []
+        local_set = set(after)
+        newer = [commit for commit, _ in histories[repo][:held_at]]
+        if any(commit not in local_set for commit in newer):
+            continue
+        possible[repo] = {"head": repo_head(repo, deadline), "held": held, "after": after,
+                          "holders": holders}
+
+    mutual = set()
+    for repo, detail in possible.items():
+        for holder in detail["holders"]:
+            if holder in possible and repo in possible[holder]["holders"]:
+                mutual.update((repo, holder))
+
+    absorbed = {}
+    for repo, detail in possible.items():
+        if repo in mutual:
+            continue
+        left = []
+        if repo_dirty(repo, deadline):
+            left.append("uncommitted")
+        if repo_has_stash(repo, deadline):
+            left.append("stash")
+        if detail["after"]:
+            left.append("local-only")
+        absorbed[repo] = {key: value for key, value in detail.items() if key != "holders"}
+        absorbed[repo]["left"] = left
+        paths_to_measure.append(repo)
+
+    seen_common = set()
+    worktrees = []
+    for repo in repos:
+        family = common.get(repo)
+        if not family or family in seen_common:
+            continue
+        seen_common.add(family)
+        rows = parsed_worktrees(repo, deadline)
+        if not rows:
+            continue
+        main = os.path.realpath(rows[0].get("worktree", repo))
+        for row in rows[1:]:
+            path = os.path.realpath(row.get("worktree", ""))
+            head = row.get("HEAD")
+            if path and head and worktree_is_merged(path, main, head, deadline):
+                worktrees.append((path, main, head))
+                paths_to_measure.append(path)
+    for path, _, _ in worktrees:
+        absorbed.pop(path, None)
+
+    deploy = []
+    for repo in repos:
+        path = os.path.join(repo, "node_modules")
+        if os.path.isdir(path) and checkout_is_detached(repo, deadline):
+            deploy.append((path, repo, repo_head(repo, deadline)))
+            paths_to_measure.append(path)
+
+    backups = find_backup_groups(ctx, roots, deadline, skipped)
+    for _, _, _, freeable in backups:
+        paths_to_measure.extend(freeable)
+
+    empty = set()
+    for repo in repos:
+        parent = os.path.dirname(repo)
+        for base in (parent, os.path.dirname(parent)):
+            if base == ctx.home or base.startswith(ctx.h("Library") + "/"):
+                continue
+            try:
+                children = list(os.scandir(base))
+            except OSError:
+                continue
+            for child in children:
+                if empty_folder(child.path):
+                    empty.add(child.path)
+                    paths_to_measure.append(child.path)
+
+    sizes = du_sizes(ctx, sorted(set(paths_to_measure)), deadline)
+    for repo, detail in reclonable.items():
+        if repo not in sizes:
+            skipped.append({"path": repo, "reason": "time limit"})
+            continue
+        items.append(disk_item("unneeded", "reclonable-clone", os.path.basename(repo), repo, sizes[repo], False,
+                               "trash", locked=folder_lock(repo, cwds, procs), detail=detail))
+    for repo, detail in absorbed.items():
+        if repo not in sizes:
+            skipped.append({"path": repo, "reason": "time limit"})
+            continue
+        items.append(disk_item("unneeded", "absorbed-repo", os.path.basename(repo), repo, sizes[repo], False,
+                               "trash", locked=folder_lock(repo, cwds, procs), detail=detail))
+    for path, main, head in worktrees:
+        if path not in sizes:
+            skipped.append({"path": path, "reason": "time limit"})
+            continue
+        items.append(disk_item("unneeded", "merged-worktree", os.path.basename(path), path, sizes[path], False,
+                               "worktree-remove", locked=folder_lock(path, cwds, procs),
+                               detail={"main": main, "head": head}))
+    for path, repo, head in deploy:
+        if path not in sizes:
+            skipped.append({"path": path, "reason": "time limit"})
+            continue
+        items.append(disk_item("unneeded", "deploy-deps", os.path.basename(path), path, sizes[path], False,
+                               "delete", locked=folder_lock(repo, cwds, procs),
+                               detail={"project": repo, "head": head}))
+    for path, key, members, freeable in backups:
+        measured = [value for value in freeable if value in sizes]
+        if len(measured) != len(freeable):
+            skipped.append({"path": path, "reason": "time limit"})
+            continue
+        detail = {"group": key, "count": len(members), "freeable": freeable,
+                  "names": [os.path.basename(value) for value in freeable]}
+        items.append(disk_item("unneeded", "growing-backups", os.path.basename(path), path,
+                               sum(sizes[value] for value in freeable), False, "trash-backups",
+                               locked=folder_lock(path, cwds, procs), detail=detail))
+    for path in sorted(empty):
+        if path not in sizes:
+            skipped.append({"path": path, "reason": "time limit"})
+            continue
+        items.append(disk_item("unneeded", "empty-folder", os.path.basename(path), path, sizes[path], False,
+                               "delete", locked=folder_lock(path, cwds, procs)))
     return items
 
 
@@ -2238,8 +2703,15 @@ def cmd_scan(ctx, args):
     listed = {it["path"] for it in items if it.get("path")} | {p for it in items for p in (it.get("detail") or {}).get("support", [])}
     items += scan_leftovers(ctx, procs, args.apps_dir or apps_dirs + [ctx.system("System", "Applications")], listed, deadline, skipped)
     found = {}
-    items += scan_home(ctx, args.root or [ctx.home], procs, cwds, deadline, skipped, found)
-    items += scan_projects(ctx, found["repos"], procs, cwds, deadline, skipped)
+    roots = args.root or [ctx.home]
+    home_items = scan_home(ctx, roots, procs, cwds, deadline, skipped, found)
+    project_items = scan_projects(ctx, found["repos"], procs, cwds, deadline, skipped)
+    project_paths = {item["path"] for item in project_items}
+    unneeded_items = scan_unneeded(ctx, roots, found["repos"], project_paths, procs, cwds, deadline, skipped)
+    deploy_paths = {item["path"] for item in unneeded_items if item["kind"] == "deploy-deps"}
+    items += [item for item in home_items if not (item["category"] == "build" and item["path"] in deploy_paths)]
+    items += project_items
+    items += unneeded_items
     items += scan_tools(ctx, procs, found["version_files"], found["complete"], deadline, skipped)
     seen, unique = set(), []
     for it in items:
@@ -2276,6 +2748,8 @@ def one_row_per_path(items):
     kept, at = [], {}
     for it in items:
         path = it.get("path") if it["group"] == "disk" else None
+        if path and it["kind"] == "growing-backups":
+            path = (path, (it.get("detail") or {}).get("group"))
         first = at.get(path) if path else None
         if first is None:
             if path:
@@ -2346,6 +2820,11 @@ def rank(ctx, it, last_commits):
     if cat == "project":
         used = parse_iso((it.get("detail") or {}).get("last_used"))
         return "check", {"code": "project_idle", "days": days_since(used, ctx.now) if used else 0}
+    if cat == "unneeded":
+        level = "check" if it["kind"] in ("deploy-deps", "growing-backups") else "recommended"
+        if it["kind"] == "absorbed-repo" and (it.get("detail") or {}).get("left"):
+            level = "check"
+        return level, {"code": it["kind"].replace("-", "_")}
     if cat == "app" and it["kind"] == "leftover":
         used = parse_iso((it.get("detail") or {}).get("last_used"))
         return "check", {"code": "leftover", "days": days_since(used, ctx.now) if used else 0}
@@ -2388,7 +2867,7 @@ def print_summary(ctx, result):
         elif it["group"] == "disk":
             c[1] += it["size"] or 0
     print("Scanned in %.0f seconds." % result["seconds"])
-    for cat in ("cache", "build", "trash", "log", "installer", "large", "duplicate", "project", "app", "tool", "model",
+    for cat in ("cache", "build", "trash", "log", "installer", "large", "duplicate", "project", "unneeded", "app", "tool", "model",
                 "dev-process", "heavy-process", "login-item", "container"):
         if cat in by:
             n, size, locked = by[cat]
@@ -2633,6 +3112,38 @@ def changed(ctx, item):
         return "changed after the scan (now a symbolic link)"
     if fp.get("ino") is not None and st.st_ino != fp["ino"]:
         return "changed after the scan (replaced)"
+    if item["category"] == "unneeded":
+        detail = item.get("detail") or {}
+        if item["kind"] == "absorbed-repo":
+            if repo_head(path) != detail.get("head"):
+                return "changed after the scan (new commit)"
+            if repo_dirty(path) != ("uncommitted" in detail.get("left", [])):
+                return "changed after the scan (working tree)"
+            if repo_has_stash(path) != ("stash" in detail.get("left", [])):
+                return "changed after the scan (stash)"
+            local = git_text(path, "rev-list", "%s..HEAD" % detail.get("held"), "--not", "--remotes")
+            if local is None or set(local.splitlines()) != set(detail.get("after", [])):
+                return "changed after the scan (commit reached a remote)"
+            return None
+        if item["kind"] == "reclonable-clone":
+            state = reclonable_state(path)
+            return None if state and state.get("head") == detail.get("head") else "changed after the scan"
+        if item["kind"] == "merged-worktree":
+            return None if worktree_is_merged(path, detail.get("main"), detail.get("head")) else "changed after the scan"
+        if item["kind"] == "deploy-deps":
+            repo = detail.get("project")
+            good = (os.path.dirname(path) == repo and os.path.basename(path) == "node_modules"
+                    and repo_head(repo) == detail.get("head") and checkout_is_detached(repo))
+            return None if good else "changed after the scan"
+        if item["kind"] == "growing-backups":
+            for backup in detail.get("freeable", []):
+                stamp = backup_stamp(os.path.basename(backup))
+                if (os.path.dirname(backup) != path or not os.path.isdir(backup) or os.path.islink(backup)
+                        or not stamp or stamp[0] != detail.get("group")):
+                    return "changed after the scan"
+            return None
+        if item["kind"] == "empty-folder":
+            return None if empty_folder(path) else "changed after the scan (not empty)"
     if item["category"] == "project":
         why, _ = project_state(path, time.time())
         return ("changed after the scan (%s)" % why) if why else None
@@ -2656,6 +3167,9 @@ def changed(ctx, item):
 def disk_lock_now(ctx, item, procs, cwds):
     if item["category"] in ("build", "large", "duplicate", "project"):
         return folder_lock((item.get("detail") or {}).get("project") or find_repo(ctx, item["path"]), cwds, procs)
+    if item["category"] == "unneeded":
+        detail = item.get("detail") or {}
+        return folder_lock(detail.get("project") or detail.get("main") or item["path"], cwds, procs)
     if item["category"] == "tool" and any((item["path"] + "/") in p["args"] for p in procs.values()):
         return "a running program uses this version"
     if item["category"] == "app" and item["kind"] == "mac-app" and item["path"] in running_apps(procs):
@@ -2754,6 +3268,20 @@ def free_disk_item(ctx, item, records, procs):
                 os.remove(p)
                 n += 1
         return "done", "deleted %d old files" % n
+    if action == "worktree-remove":
+        main = (item.get("detail") or {}).get("main")
+        rc, _, err = run(["git", "-C", main, "worktree", "remove", item["path"]], timeout=300,
+                         env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
+        if rc != 0:
+            return "failed", "git worktree remove exited %d: %s" % (rc, (err.strip().splitlines() or [""])[-1][:200])
+        return "done", "removed the merged worktree"
+    if action == "trash-backups":
+        moved = 0
+        for path in (item.get("detail") or {}).get("freeable", []):
+            destination = move_to_trash(path, ctx.platform, ctx.home)
+            records.append({"id": item["id"], "type": "trash", "from": destination, "to": path})
+            moved += 1
+        return "done", "moved %d backups to the Trash" % moved
     if action in ("trash", "trash-app"):
         moved = [move_to_trash(item["path"], ctx.platform, ctx.home)]
         records.append({"id": item["id"], "type": "trash", "from": moved[0], "to": item["path"]})

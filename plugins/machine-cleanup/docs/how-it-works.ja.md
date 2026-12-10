@@ -24,6 +24,12 @@
 | 消したアプリの残り | macOSは`~/Library`の`Application Support`、`Caches`、`Preferences`、`Containers`、`Saved Application State`、`HTTPStorages`、`WebKit`、`Logs`の中で、名前がbundle id (`com.example.app`) の物 |
 | ファイル | ホーム (か各`--root`) を8段の深さまでたどります。隠しフォルダ、macOSの`~/Library`と`~/Applications`、「入らない場所」の場所は飛ばします |
 | 作業フォルダ | たどる途中で見つけたgitのプロジェクトを、`git log`、`git status`、`git remote`、`git rev-list`で読みます |
+| 吸収済みのリポジトリ | first-parentの履歴を500commitまで読み、別のリポジトリごとに1つの`git cat-file --batch-check`で調べます。別のローカルリポジトリが残すcommitかtreeを持つため、ゴミ箱へ移せます |
+| merge済みのworktree | commitがローカルの`origin`の既定branchの祖先か、同じpatchで、変更の無いlinked worktreeです。mainのリポジトリが作業を持つため、`git worktree remove`で安全に外せます |
+| cloneし直せるclone | stashが無く、全てのローカルbranchがremoteに在り、既定branchが別のownerのremoteを追う、変更の無いcloneです。remoteからもう一度cloneできます |
+| deploy用の依存関係 | rebase中でもbisect中でもない、切り離したcheckout直下の`node_modules`です。依存関係をinstallし直すと作り直せます |
+| 増え続けるbackup | 時刻付きの兄弟フォルダーが50個以上ある組です。新しい10個以外で7日より古い物をゴミ箱へ移せます |
+| 空のフォルダー | 見つけたリポジトリかworktreeのそばにある、空か`.DS_Store`だけを持つフォルダーです。消す直前にもう一度確かめます |
 | 道具の版 | nvm、fnm、pyenv、rbenv、asdf、mise、rustupの版のフォルダ (置き場を変える変数`NVM_DIR`、`FNM_DIR`、`PYENV_ROOT`、`RBENV_ROOT`、`ASDF_DATA_DIR`、`MISE_DATA_DIR`、`RUSTUP_HOME`に従います)、それぞれの既定の版、たどる途中で見つけた版の指定のファイル |
 | システムの場所 | 管理者の行の場所を、パスワード無しで読みます。「管理者の行」を見てください |
 
