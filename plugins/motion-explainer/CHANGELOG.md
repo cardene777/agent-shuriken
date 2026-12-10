@@ -5,10 +5,6 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
-## [2.5.0] - 2026-12-11
-
-- A scene can name a standing holder as its `floor`, so a prop alone beside it stands on the same line
-
 ## [2.4.3] - 2026-12-02
 
 - The ring now follows the shape of the picture: a round picture keeps a circle, and any other picture gets a rounded rectangle that holds its corners

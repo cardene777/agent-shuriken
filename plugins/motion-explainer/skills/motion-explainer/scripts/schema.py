@@ -47,7 +47,7 @@ FIELDS = {
     "part.counter": ("type", "id", "hidden", "start", "total", "unit", "label", "look"),
     "part.image": ("type", "id", "hidden", "image", "states", "width", "height"),
     "part.field": ("type", "id", "hidden", "label", "placeholder"),
-    "scene": ("chapter", "cast", "objects", "layout", "floor", "zoom", "gap", "links", "beats"),
+    "scene": ("chapter", "cast", "objects", "layout", "zoom", "gap", "links", "beats"),
     "scene.link": ("id", "from", "to", "label", "tone", "dash", "hidden", "overlap"),
     "scene.cast": ("id", "side"),
     "beat": ("do", "wait", "hold", "fx", "fxAt"),
@@ -374,7 +374,7 @@ class Script:
         if "id" in part:
             self.target("%s.%s" % (oid, part["id"]), pic, states)
 
-    def scene(self, i, s, cast_ids, objects):
+    def scene(self, i, s, cast_ids, object_ids):
         where = "scenes[%d]" % i
         if not self.p.fields(where, s, "scene"):
             return
@@ -388,7 +388,6 @@ class Script:
                     self.p.add(cw + ".side", "must be left or right")
             if cid not in cast_ids:
                 self.p.add(cw, "names %r, who is not in the cast" % (cid,))
-        object_ids = set(objects)
         for j, oid in enumerate(s.get("objects", [])):
             if oid not in object_ids:
                 self.p.add("%s.objects[%d]" % (where, j), "names %r, which is not an object" % (oid,))
@@ -396,13 +395,6 @@ class Script:
             for k, oid in enumerate(col if isinstance(col, list) else [col]):
                 if oid not in object_ids:
                     self.p.add("%s.layout[%d][%d]" % (where, j, k), "names %r, which is not an object" % (oid,))
-        shown = ([oid for col in s.get("layout", []) for oid in (col if isinstance(col, list) else [col])]
-                 if "layout" in s else s.get("objects", []))
-        if "floor" in s:
-            floor = s.get("floor")
-            spec = objects.get(floor) if isinstance(floor, str) else None
-            if floor not in shown or not isinstance(spec, dict) or spec.get("type") != "holder" or spec.get("stand") is not True:
-                self.p.add(where + ".floor", "must name a standing holder shown in this scene")
         for j, l in enumerate(s.get("links", [])):
             lw = "%s.links[%d]" % (where, j)
             if not self.p.fields(lw, l, "scene.link"):
@@ -590,7 +582,7 @@ def check(theme, script, theme_dir, script_dir):
         p.add("scenes", "must hold at least one scene")
         scenes = []
     for i, sc in enumerate(scenes):
-        s.scene(i, sc, set(cast), objects)
+        s.scene(i, sc, set(cast), set(objects))
     figures = script.get("figures", [])
     if not isinstance(figures, list) or len(figures) > 8:
         p.add("figures", "must be a list of at most eight figures")

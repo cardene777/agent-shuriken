@@ -193,7 +193,6 @@ Its start is marked on the time bar under the video.
 | `cast` | no | The cast members on screen, by id or as `{"id": ..., "side": ...}` |
 | `objects` | no | The objects on screen, one column each |
 | `layout` | no | The objects as columns, each a list from the top, such as `[["browser"], ["cache", "origin"]]`; it wins over `objects` |
-| `floor` | no | The id of a shown `holder` whose `stand` is `true`; a prop alone in its column stands its visible picture on that holder's line |
 | `zoom` | no | The largest scale of the objects, 1.3 when left out |
 | `gap` | no | The pause before the scene in milliseconds, 300 when left out |
 | `links` | no | Arrows between the objects and the cast of the scene, below |
