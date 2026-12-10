@@ -82,7 +82,8 @@ System Integrity Protectionが守る場所とApple自身のキャッシュは出
 | 大きいファイルと重複 | 500MB以上のファイルと、同じ中身が複数の場所にある10MB以上のファイル | ゴミ箱へ移します。重複は少なくとも1つが必ず残ります |
 | プロジェクト | 30日commitもcheckoutも無く、未commitの変更が無く、最後に取り込んだ時点で全てのcommitがremoteに在るgitのプロジェクト | ゴミ箱へ移すので、後から戻せます |
 | 吸収済みのリポジトリ | 残す最新のfirst-parentのcommitかtreeを、別のローカルリポジトリが持つリポジトリ | ゴミ箱へ移して戻せます。変更、stash、ローカルだけのcommitは空ける前に表示します |
-| merge済みのworktree | 全てのcommitがremoteの既定branchのローカル記録に在り、変更の無いlinked worktree | `git worktree remove`で外します。作業はmainのリポジトリに残っています |
+| merge済みのworktree | branchか切り離したHEADのreflogにcommitかmergeがあり、その作業がremoteの既定branchのローカル記録に在る、変更の無いlinked worktree | `git worktree remove`で外します。作業はmainのリポジトリに残っています |
+| 使っていない作業場所 | remoteの既定branchから作って7日より古く、branchか切り離したHEADのreflogにcommitもmergeも無い、変更の無いlinked worktree | `git worktree remove`で外します |
 | cloneし直せるclone | 全てのローカルbranchがremoteに在る、別のownerの変更の無いclone | ゴミ箱へ移して戻せます。remoteからもう一度cloneできます |
 | deploy用の依存関係 | rebase中でもbisect中でもない、切り離したcheckout直下の`node_modules` | 消します。deployで依存関係をもう一度installできます |
 | 増え続けるbackup | 時刻付きフォルダーが50個以上ある組のうち、新しい10個以外で7日より古い物 | 古い物をゴミ箱へ移します。新しい10個と直近7日分は残ります |

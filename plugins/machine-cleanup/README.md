@@ -81,7 +81,8 @@ Places System Integrity Protection guards and Apple's own caches never appear.
 | Large and duplicate files | Files of 500 MB or more, and files of 10 MB or more with the same content in several places | Moved to the Trash. At least one copy of each duplicate always stays |
 | Projects | git projects with no commit or checkout for 30 days, nothing uncommitted, and every commit on the remote as of the last fetch | Moved to the Trash, so you can put them back |
 | Absorbed repositories | Repositories whose newest retained first-parent commit or tree is held by another local repository | Moved to the Trash and restorable; changes, stashes, and local-only commits are shown before freeing |
-| Merged worktrees | Clean linked worktrees whose commits are in the local record of the remote default branch | Removed with `git worktree remove`; the main repository already holds their work |
+| Merged worktrees | Clean linked worktrees whose branch or detached HEAD reflog shows commit or merge work that is now in the local record of the remote default branch | Removed with `git worktree remove`; the main repository already holds their work |
+| Unused worktrees | Clean linked worktrees made from the remote default branch more than 7 days ago, with no commit or merge work in the branch or detached HEAD reflog | Removed with `git worktree remove` |
 | Reclonable clones | Clean clones of another owner's repository with every local branch on a remote | Moved to the Trash and restorable; the remote can provide another clone |
 | Deployment dependencies | `node_modules` directly in a detached checkout that is not rebasing or bisecting | Deleted; the deployment can install the dependencies again |
 | Growing backups | Groups of at least 50 timestamped folders with copies older than 7 days outside the newest 10 | The older copies move to the Trash; the newest 10 and the last 7 days stay |

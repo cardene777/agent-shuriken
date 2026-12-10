@@ -25,7 +25,8 @@
 | ファイル | ホーム (か各`--root`) を8段の深さまでたどります。隠しフォルダ、macOSの`~/Library`と`~/Applications`、「入らない場所」の場所は飛ばします |
 | 作業フォルダ | たどる途中で見つけたgitのプロジェクトを、`git log`、`git status`、`git remote`、`git rev-list`で読みます |
 | 吸収済みのリポジトリ | first-parentの履歴を500commitまで読み、別のリポジトリごとに1つの`git cat-file --batch-check`で調べます。別のローカルリポジトリが残すcommitかtreeを持つため、ゴミ箱へ移せます |
-| merge済みのworktree | commitがローカルの`origin`の既定branchの祖先か、同じpatchで、変更の無いlinked worktreeです。mainのリポジトリが作業を持つため、`git worktree remove`で安全に外せます |
+| merge済みのworktree | branchか切り離したHEADのreflogにcommitかmergeがあり、その作業がローカルのremoteの既定branchの祖先か同じpatchで、変更の無いlinked worktreeです。mainのリポジトリが作業を持つため、`git worktree remove`で安全に外せます |
+| 使っていない作業場所 | remoteの既定branchから作って7日より古く、branchか切り離したHEADのreflogにcommitもmergeも無い、変更の無いlinked worktreeです。`git worktree remove`で外します |
 | cloneし直せるclone | stashが無く、全てのローカルbranchがremoteに在り、既定branchが別のownerのremoteを追う、変更の無いcloneです。remoteからもう一度cloneできます |
 | deploy用の依存関係 | rebase中でもbisect中でもない、切り離したcheckout直下の`node_modules`です。依存関係をinstallし直すと作り直せます |
 | 増え続けるbackup | 時刻付きの兄弟フォルダーが50個以上ある組です。新しい10個以外で7日より古い物をゴミ箱へ移せます |

@@ -5,6 +5,12 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-10
+
+### Fixed
+
+- A clean worktree made from the remote default branch is no longer called merged before it has done work; after 7 days without a commit or merge it appears as an unused worktree instead.
+
 ## [0.3.1] - 2026-12-05
 
 ### Fixed
