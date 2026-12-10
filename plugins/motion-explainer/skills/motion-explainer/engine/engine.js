@@ -235,6 +235,7 @@ function buildHolder(oid, s) {
   if (s.label) body.append(el('span', 'hlabel', esc(s.label)));
   const anchor = ((TH.anchors || {})[s.back] || {})[s.anchor || 'hang'];
   const line = (s.line ?? (anchor ? anchor[1] : 0.5)) * H0;
+  body._standLine = line;
   body._nodes = [];
   // A thing with several pictures (an empty hanger that later holds a suit) is measured by all of them, and
   // every name sits on one line, so the names stay level whatever is hanging.
@@ -307,10 +308,13 @@ for (const [id, s] of Object.entries(SC.objects)) {
   else if (s.type === 'prop') {
     // The picture takes its height from the tallest of its states before any picture loads, so the layout
     // never measures a prop smaller than it shows.
-    const PW = s.width || 160, AS = TH.aspect || {};
+    const PW = s.width || 160, AS = TH.aspect || {}, VB = TH.vbox || {};
     body = el('div', 'prop'); body.style.width = PW + 'px';
-    const pic = el('div', 'ppic'); pic.style.height = PW * Math.max(...[s.image, ...Object.values(s.states || {})].map(n => AS[n] || 1)) + 'px';
+    const picH = PW * Math.max(...[s.image, ...Object.values(s.states || {})].map(n => AS[n] || 1));
+    const ownH = PW * (AS[s.image] || 1), own = VB[s.image] || [0, 0, 1, 1];
+    const pic = el('div', 'ppic'); pic.style.height = picH + 'px';
     images(pic, s.image, s.states); body.append(pic); body._pic = pic;
+    body._standBottom = (picH - ownH) / 2 + own[3] * ownH;
     if (s.label) body.append(el('span', 'plabel', esc(s.label)));
   } else {
     body = el('section', 'card' + (s.frame ? ' f-' + s.frame : '')); body.style.setProperty('--w', (s.width || 320) + 'px');
@@ -528,9 +532,20 @@ function layout() {
     const totW = sumW + gx * n, s = scaleAt(gx);
     // The objects center on the frame, and move off the middle only as far as the cast needs.
     let cx = Math.max(x0, Math.min(x1 - totW * s, W / 2 - totW * s / 2));
+    const tops = dims.map(d => TOP + ((BOTTOM - TOP) - d.h * s) / 2);
+    let floorY = null;
+    if (comp.floor) cols.forEach((c, i) => {
+      const j = c.indexOf(comp.floor), floor = OBJ[comp.floor];
+      if (j < 0 || !floor) return;
+      const before = dims[i].hs.slice(0, j).reduce((a, h) => a + h + gy, 0);
+      floorY = tops[i] + (before + floor.body.querySelector('.hstage').offsetTop + floor.body._standLine) * s;
+    });
     cols.forEach((c, i) => {
       const d = dims[i];
-      let cy = TOP + ((BOTTOM - TOP) - d.h * s) / 2;
+      let cy = tops[i];
+      if (floorY != null && c.length === 1 && OBJ[c[0]].spec.type === 'prop') {
+        cy = Math.max(TOP, Math.min(BOTTOM - d.h * s, floorY - OBJ[c[0]].body._standBottom * s));
+      }
       c.forEach((id, j) => { put(OBJ[id].wrap, cx + (d.w - d.ws[j]) * s / 2, cy, s); cy += (d.hs[j] + gy) * s; });
       cx += (d.w + gx) * s;
     });
@@ -951,7 +966,7 @@ function chapter(i, f) {
 
 function scene(i, f) {
   const s = SC.scenes[i];
-  comp = { cast: (s.cast || []).map(c => typeof c === 'string' ? { id: c } : { ...c }), columns: (s.layout || (s.objects || []).map(o => [o])).map(c => [].concat(c)), zoom: s.zoom, links: !!(s.links || []).length, linkIds: (s.links || []).map(l => l.id), shakes: (s.beats || []).some(b => b.do === 'shake' && OBJ[b.target]) };
+  comp = { cast: (s.cast || []).map(c => typeof c === 'string' ? { id: c } : { ...c }), columns: (s.layout || (s.objects || []).map(o => [o])).map(c => [].concat(c)), floor: s.floor, zoom: s.zoom, links: !!(s.links || []).length, linkIds: (s.links || []).map(l => l.id), shakes: (s.beats || []).some(b => b.do === 'shake' && OBJ[b.target]) };
   if (!comp.cast.some(c => c.id === speaker)) speaker = null;
   // A mark over a head is a reaction to one moment, so it does not carry into the next scene.
   for (const id in ACT) emote(id, null);
