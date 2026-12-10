@@ -1,6 +1,6 @@
 ---
 name: machine-cleanup
-description: Frees disk space, memory, and CPU on the user's macOS, Linux, or WSL machine. Scans at the lowest priority for caches that tools rebuild, ignored build output, the Trash, old logs and installers, large and duplicate files, git projects nobody has used for 30 days, unused apps and the files removed apps left behind, old tool versions, downloaded AI models, dev servers left running, heavy processes, login items, and running containers, shows them on a local page where the user picks, and frees only the picks. Use when the disk is full or the machine is slow, hot, or out of memory.
+description: Frees disk space, memory, and CPU on the user's macOS, Linux, or WSL machine. Scans at the lowest priority for caches that tools rebuild, ignored build output, the Trash, old logs and installers, large and duplicate files, unused and absorbed git folders, merged worktrees, reclonable clones, deployment dependencies, growing backups, empty folders, unused apps, old tool versions, downloaded AI models, dev servers left running, heavy processes, login items, and running containers, shows them on a local page where the user picks, and frees only the picks. Use when the disk is full or the machine is slow, hot, or out of memory.
 ---
 
 # Machine Cleanup
@@ -33,6 +33,7 @@ S=<skill folder>/scripts; python3 "$S/machine_cleanup.py" scan
 
 It runs at the lowest CPU and disk priority and stops after 90 seconds, listing what it did not reach.
 It prints a count and a size for each kind of item, how many items are recommended and how much disk they hold, the free disk and memory now, and how many places it did not measure.
+The unneeded folder rows are `absorbed-repo`, `merged-worktree`, `reclonable-clone`, `deploy-deps`, `growing-backups`, and `empty-folder`.
 Tell the user the totals in two or three lines, starting with the recommended ones.
 When the summary ends with a `Last scheduled run` line, also tell the user what that run freed.
 Each item has a level, recommended, check first, or careful, which the page groups by. The level never replaces the user's pick.

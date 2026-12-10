@@ -24,6 +24,12 @@ It looks in this order, so the fastest and most useful results come first.
 | App leftovers | On macOS, the entries of `~/Library/Application Support`, `Caches`, `Preferences`, `Containers`, `Saved Application State`, `HTTPStorages`, `WebKit`, and `Logs` named by a bundle id (`com.example.app`) |
 | Files | A walk of the home folder (or each `--root`) up to 8 levels deep, which skips hidden folders, `~/Library` and `~/Applications` on macOS, and the places in "Places it never enters" |
 | Work folders | The git projects the walk met, read with `git log`, `git status`, `git remote`, and `git rev-list` |
+| Absorbed repositories | First-parent histories capped at 500 commits, checked in one `git cat-file --batch-check` process per other repository; another local repository already holds the retained commit or tree, so the folder can move to the Trash |
+| Merged worktrees | Clean linked worktrees whose commits are ancestors or patch-equivalent commits of the local `origin` default branch; `git worktree remove` is safe because the main repository holds the work |
+| Reclonable clones | Clean clones with no stash, every local branch on a remote, and a default branch tracking another owner's remote; the remote can provide another clone |
+| Deployment dependencies | `node_modules` directly under a detached checkout outside a rebase or bisect; reinstalling dependencies rebuilds it |
+| Growing backups | Timestamped sibling folders in groups of at least 50; copies older than 7 days outside the newest 10 can move to the Trash |
+| Empty folders | Empty folders, or folders holding only `.DS_Store`, beside found repositories and worktrees; they are checked again before deletion |
 | Tool versions | The version folders of nvm, fnm, pyenv, rbenv, asdf, mise, and rustup, honoring `NVM_DIR`, `FNM_DIR`, `PYENV_ROOT`, `RBENV_ROOT`, `ASDF_DATA_DIR`, `MISE_DATA_DIR`, and `RUSTUP_HOME`, their defaults, and the version files the walk met |
 | System places | The places of the administrator rows, without a password: see "Administrator rows" |
 

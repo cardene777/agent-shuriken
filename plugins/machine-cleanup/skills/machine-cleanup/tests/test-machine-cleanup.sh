@@ -3194,7 +3194,7 @@ UN_HOME="$T/unneeded-home"
 UN_ROOT="$UN_HOME/root"
 UN_STATE="$T/unneeded-state"
 mkdir -p "$UN_ROOT" "$UN_HOME/.Trash"
-git config --file "$UN_HOME/.gitconfig" user.email me@example.test
+git config --file "$UN_HOME/.gitconfig" user.email fixture-me
 git config --file "$UN_HOME/.gitconfig" user.name "fixture user"
 un_git() { HOME="$UN_HOME" git "$@"; }
 un_mc() { HOME="$UN_HOME" MACHINE_CLEANUP_HOME="$UN_STATE" mc_as darwin "$@"; }
@@ -3240,6 +3240,18 @@ mkdir -p "$TREE_HOLDER/snapshot"
 cp "$TREE_ABSORBED/README.md" "$TREE_HOLDER/snapshot/README.md"
 un_git -C "$TREE_HOLDER" add snapshot && un_git -C "$TREE_HOLDER" commit -qm snapshot
 
+PUSHED_ABSORBED="$UN_ROOT/pushed-absorbed"
+PUSHED_HOLDER="$UN_ROOT/pushed-holder"
+un_repo "$PUSHED_ABSORBED" "$UN_HOME/remotes/me/pushed-absorbed.git" fixture-me
+printf 'pushed\n' >> "$PUSHED_ABSORBED/README.md"
+un_git -C "$PUSHED_ABSORBED" commit -qam pushed
+un_git -C "$PUSHED_ABSORBED" push -q origin main
+un_repo "$PUSHED_HOLDER" "$UN_HOME/remotes/other/pushed-holder.git" fixture-other
+mkdir -p "$PUSHED_HOLDER/snapshot"
+cp "$PUSHED_ABSORBED/README.md" "$PUSHED_HOLDER/snapshot/README.md"
+un_git -C "$PUSHED_HOLDER" add snapshot && un_git -C "$PUSHED_HOLDER" commit -qm snapshot
+un_git -C "$PUSHED_HOLDER" push -q origin main
+
 CHANGED_ABSORBED="$UN_ROOT/changed-absorbed"
 STASHED_ABSORBED="$UN_ROOT/stashed-absorbed"
 LOCAL_ABSORBED="$UN_ROOT/local-absorbed"
@@ -3254,7 +3266,7 @@ un_git -C "$LOCAL_ABSORBED" commit -qam local
 
 WT_MAIN="$UN_ROOT/worktrees/main"
 WT_REMOTE="$UN_HOME/remotes/other/worktrees.git"
-un_repo "$WT_MAIN" "$WT_REMOTE" other@example.test
+un_repo "$WT_MAIN" "$WT_REMOTE" fixture-other
 WT_REACH="$UN_ROOT/worktrees/proj/wt-reach"
 WT_CHERRY="$UN_ROOT/worktrees/proj/wt-cherry"
 un_git -C "$WT_MAIN" worktree add -q --detach "$WT_REACH" origin/main
@@ -3265,11 +3277,34 @@ un_git -C "$WT_MAIN" cherry-pick -x cherry > /dev/null
 un_git -C "$WT_MAIN" push -q origin main
 
 OWN_REPO="$UN_ROOT/clones/own"
+OWN_HISTORY_REPO="$UN_ROOT/clones/own-history"
 OTHER_REPO="$UN_ROOT/clones/other"
-un_repo "$OWN_REPO" "$UN_HOME/remotes/me/own.git" me@example.test
-un_repo "$OTHER_REPO" "$UN_HOME/remotes/other/lib.git" other@example.test
+un_repo "$OWN_REPO" "$UN_HOME/remotes/me/own.git" fixture-me
+un_repo "$OWN_HISTORY_REPO" "$UN_HOME/remotes/me/own-history.git" fixture-me
+printf 'other tip\n' >> "$OWN_HISTORY_REPO/README.md"
+GIT_AUTHOR_EMAIL=fixture-other GIT_COMMITTER_EMAIL=fixture-other un_git -C "$OWN_HISTORY_REPO" commit -qam other-tip
+un_git -C "$OWN_HISTORY_REPO" push -q origin main
+un_repo "$OTHER_REPO" "$UN_HOME/remotes/other/lib.git" fixture-other
+SHARED_REMOTE="$UN_HOME/remotes/other/shared.git"
+SHARED_SEED="$T/unneeded-shared-seed"
+un_git init -q --initial-branch=main "$SHARED_SEED"
+printf 'old\n' > "$SHARED_SEED/README.md"
+un_git -C "$SHARED_SEED" add README.md
+GIT_AUTHOR_EMAIL=fixture-other GIT_COMMITTER_EMAIL=fixture-other un_git -C "$SHARED_SEED" commit -qm old
+printf 'new\n' >> "$SHARED_SEED/README.md"
+GIT_AUTHOR_EMAIL=fixture-other GIT_COMMITTER_EMAIL=fixture-other un_git -C "$SHARED_SEED" commit -qam new
+un_git init -q --bare --initial-branch=main "$SHARED_REMOTE"
+un_git -C "$SHARED_SEED" remote add origin "$SHARED_REMOTE"
+un_git -C "$SHARED_SEED" push -qu origin main
+SHARED_ONE="$UN_ROOT/shared/one"
+SHARED_TWO="$UN_ROOT/shared/two"
+SHARED_OLD="$UN_ROOT/shared/old"
+un_git clone -q "$SHARED_REMOTE" "$SHARED_ONE"
+un_git clone -q "$SHARED_REMOTE" "$SHARED_TWO"
+un_git clone -q "$SHARED_REMOTE" "$SHARED_OLD"
+un_git -C "$SHARED_OLD" checkout -q --detach HEAD~1
 DETACHED="$UN_ROOT/detached"
-un_repo "$DETACHED" "$UN_HOME/remotes/other/detached.git" other@example.test
+un_repo "$DETACHED" "$UN_HOME/remotes/other/detached.git" fixture-other
 un_git -C "$DETACHED" checkout -q --detach
 fill "$DETACHED/node_modules/deploy"
 
@@ -3312,7 +3347,7 @@ un_kind_count() { jq -r --arg k "$1" '[.items[] | select(.kind == $k)] | length'
 un_row() { jq -e --arg p "$1" --arg k "$2" '.items[] | select(.path == $p and .category == "unneeded" and .kind == $k)' "$UN_SCAN" > /dev/null 2>&1; }
 
 check "scan lists a repository whose commits another repository holds as absorbed" \
-  'un_row "$ABSORBED" absorbed-repo && jq -e --arg p "$ABSORBED" ".items[] | select(.path == \$p and .kind == \"absorbed-repo\") | .level == \"recommended\"" "$UN_SCAN" > /dev/null 2>&1 && ! jq -e --arg p "$ABSORBED_HOLDER" ".items[] | select(.path == \$p and .kind == \"absorbed-repo\")" "$UN_SCAN" > /dev/null 2>&1'
+  'un_row "$ABSORBED" absorbed-repo && jq -e --arg p "$ABSORBED" ".items[] | select(.path == \$p and .kind == \"absorbed-repo\") | .level == \"recommended\"" "$UN_SCAN" > /dev/null 2>&1 && ! jq -e --arg p "$ABSORBED_HOLDER" ".items[] | select(.path == \$p and .kind == \"absorbed-repo\")" "$UN_SCAN" > /dev/null 2>&1 && jq -e --arg p "$PUSHED_ABSORBED" ".items[] | select(.path == \$p and .kind == \"absorbed-repo\") | .level == \"recommended\"" "$UN_SCAN" > /dev/null 2>&1 && ! un_row "$SHARED_ONE" absorbed-repo && ! un_row "$SHARED_TWO" absorbed-repo && ! un_row "$SHARED_OLD" absorbed-repo'
 check "scan lists a repository whose head tree another repository holds as absorbed" \
   'un_row "$TREE_ABSORBED" absorbed-repo'
 absorbed_left_ok() {
@@ -3339,7 +3374,7 @@ check "apply removes a picked merged worktree with git worktree remove" \
 check "scan lists a clean clone of another owner's repository however recent" \
   'un_row "$OTHER_REPO" reclonable-clone'
 check "scan never lists the user's own recent repository as a clone" \
-  'un_row "$OTHER_REPO" reclonable-clone && ! un_row "$OWN_REPO" reclonable-clone'
+  'un_row "$OTHER_REPO" reclonable-clone && ! un_row "$OWN_REPO" reclonable-clone && ! un_row "$OWN_HISTORY_REPO" reclonable-clone'
 check "scan lists node_modules of a detached checkout as check first" \
   'jq -e --arg p "$DETACHED/node_modules" ".items[] | select(.path == \$p and .category == \"unneeded\" and .kind == \"deploy-deps\") | .level == \"check\"" "$UN_SCAN" > /dev/null 2>&1'
 check "scan lists timestamped backups that only grow, keeping the newest 10 and the last 7 days" \
