@@ -3186,6 +3186,217 @@ manual_cache_docs_ok() {
 }
 check "readme says caches no tool downloads again are not recommended" 'manual_cache_docs_ok'
 
+# --- unneeded folders (#843) ----------------------------------------------------------------
+# This separate home keeps the proposed rows out of the baseline scan above.  It also gives the
+# implementation fixtures with current checkouts, because unlike idle projects these rows do not
+# depend on age.
+UN_HOME="$T/unneeded-home"
+UN_ROOT="$UN_HOME/root"
+UN_STATE="$T/unneeded-state"
+mkdir -p "$UN_ROOT" "$UN_HOME/.Trash"
+git config --file "$UN_HOME/.gitconfig" user.email me@example.test
+git config --file "$UN_HOME/.gitconfig" user.name "fixture user"
+un_git() { HOME="$UN_HOME" git "$@"; }
+un_mc() { HOME="$UN_HOME" MACHINE_CLEANUP_HOME="$UN_STATE" mc_as darwin "$@"; }
+un_repo() {
+  local repo="$1" remote="$2" author="$3"
+  mkdir -p "$(dirname "$repo")" "$(dirname "$remote")"
+  un_git init -q --initial-branch=main "$repo"
+  printf 'base\n' > "$repo/README.md"
+  un_git -C "$repo" add README.md
+  GIT_AUTHOR_EMAIL="$author" GIT_COMMITTER_EMAIL="$author" un_git -C "$repo" commit -qm base
+  un_git init -q --bare "$remote"
+  un_git -C "$repo" remote add origin "$remote"
+  un_git -C "$repo" push -qu origin main
+  un_git -C "$repo" branch --set-upstream-to=origin/main main
+}
+un_absorbed() {
+  local repo="$1" holder="$2" holder_name holder_remote
+  un_git init -q --initial-branch=main "$repo"
+  printf '%s\n' "$(basename "$repo")" > "$repo/README.md"
+  un_git -C "$repo" add README.md && un_git -C "$repo" commit -qm base
+  un_git clone -q "$repo" "$holder"
+  holder_name="$(basename "$holder")"
+  holder_remote="$UN_HOME/remotes/holder/$holder_name.git"
+  mkdir -p "$(dirname "$holder_remote")"
+  un_git init -q --bare "$holder_remote"
+  printf 'holder\n' >> "$holder/README.md"
+  un_git -C "$holder" add README.md && un_git -C "$holder" commit -qm holder
+  un_git -C "$holder" remote add holder "$holder_remote"
+  un_git -C "$holder" push -qu holder main
+  un_git -C "$holder" branch --set-upstream-to=holder/main main
+}
+
+ABSORBED="$UN_ROOT/absorbed"
+ABSORBED_HOLDER="$UN_ROOT/absorbed-holder"
+un_absorbed "$ABSORBED" "$ABSORBED_HOLDER"
+TREE_ABSORBED="$UN_ROOT/tree-absorbed"
+TREE_HOLDER="$UN_ROOT/tree-holder"
+un_git init -q --initial-branch=main "$TREE_ABSORBED"
+printf 'tree\n' > "$TREE_ABSORBED/README.md"
+un_git -C "$TREE_ABSORBED" add README.md && un_git -C "$TREE_ABSORBED" commit -qm base
+un_git init -q --initial-branch=main "$TREE_HOLDER"
+mkdir -p "$TREE_HOLDER/snapshot"
+cp "$TREE_ABSORBED/README.md" "$TREE_HOLDER/snapshot/README.md"
+un_git -C "$TREE_HOLDER" add snapshot && un_git -C "$TREE_HOLDER" commit -qm snapshot
+
+CHANGED_ABSORBED="$UN_ROOT/changed-absorbed"
+STASHED_ABSORBED="$UN_ROOT/stashed-absorbed"
+LOCAL_ABSORBED="$UN_ROOT/local-absorbed"
+un_absorbed "$CHANGED_ABSORBED" "$UN_ROOT/changed-holder"
+un_absorbed "$STASHED_ABSORBED" "$UN_ROOT/stashed-holder"
+un_absorbed "$LOCAL_ABSORBED" "$UN_ROOT/local-holder"
+printf 'change\n' >> "$CHANGED_ABSORBED/README.md"
+printf 'stash\n' >> "$STASHED_ABSORBED/README.md"
+un_git -C "$STASHED_ABSORBED" stash push -qm keep
+printf 'local\n' >> "$LOCAL_ABSORBED/README.md"
+un_git -C "$LOCAL_ABSORBED" commit -qam local
+
+WT_MAIN="$UN_ROOT/worktrees/main"
+WT_REMOTE="$UN_HOME/remotes/other/worktrees.git"
+un_repo "$WT_MAIN" "$WT_REMOTE" other@example.test
+WT_REACH="$UN_ROOT/worktrees/proj/wt-reach"
+WT_CHERRY="$UN_ROOT/worktrees/proj/wt-cherry"
+un_git -C "$WT_MAIN" worktree add -q --detach "$WT_REACH" origin/main
+un_git -C "$WT_MAIN" worktree add -q -b cherry "$WT_CHERRY" origin/main
+printf 'cherry\n' > "$WT_CHERRY/cherry.txt"
+un_git -C "$WT_CHERRY" add cherry.txt && un_git -C "$WT_CHERRY" commit -qm cherry
+un_git -C "$WT_MAIN" cherry-pick -x cherry > /dev/null
+un_git -C "$WT_MAIN" push -q origin main
+
+OWN_REPO="$UN_ROOT/clones/own"
+OTHER_REPO="$UN_ROOT/clones/other"
+un_repo "$OWN_REPO" "$UN_HOME/remotes/me/own.git" me@example.test
+un_repo "$OTHER_REPO" "$UN_HOME/remotes/other/lib.git" other@example.test
+DETACHED="$UN_ROOT/detached"
+un_repo "$DETACHED" "$UN_HOME/remotes/other/detached.git" other@example.test
+un_git -C "$DETACHED" checkout -q --detach
+fill "$DETACHED/node_modules/deploy"
+
+BACKUPS="$UN_ROOT/backups"
+mkdir -p "$BACKUPS"
+"$PY" - "$BACKUPS" <<'PY'
+import datetime as dt
+import os
+import sys
+
+root = sys.argv[1]
+now = dt.datetime.now()
+for n in range(60):
+    when = now - dt.timedelta(days=n if n < 5 else n + 30)
+    os.makedirs(os.path.join(root, "config-sync-" + when.strftime("%Y%m%d-%H%M%S")))
+PY
+BACKUPS_49="$UN_ROOT/backups-49"
+mkdir -p "$BACKUPS_49"
+for n in $(seq 1 49); do mkdir -p "$BACKUPS_49/config-sync-20250101-$(printf '%06d' "$n")"; done
+
+EMPTY_ONE="$UN_ROOT/empties/empty"
+EMPTY_DS="$UN_ROOT/empties/finder-empty"
+EMPTY_WORKTREE="$UN_ROOT/worktrees/emptyproj"
+mkdir -p "$UN_ROOT/empties/project" "$EMPTY_ONE" "$EMPTY_DS" "$EMPTY_WORKTREE"
+un_git init -q --initial-branch=main "$UN_ROOT/empties/project"
+printf 'x\n' > "$UN_ROOT/empties/project/README.md"
+un_git -C "$UN_ROOT/empties/project" add README.md && un_git -C "$UN_ROOT/empties/project" commit -qm base
+touch "$EMPTY_DS/.DS_Store"
+LIB_REPO="$UN_HOME/Library/Application Support/x/repo"
+LIB_EMPTY="$UN_HOME/Library/Application Support/x/empty"
+mkdir -p "$LIB_EMPTY"
+un_git init -q --initial-branch=main "$LIB_REPO"
+printf 'x\n' > "$LIB_REPO/README.md"
+un_git -C "$LIB_REPO" add README.md && un_git -C "$LIB_REPO" commit -qm base
+
+un_mc scan --json --sample 0 --root "$UN_HOME" > "$T/unneeded-scan.out" 2> "$T/unneeded-scan.err"
+UN_SCAN="$UN_STATE/scan.json"
+un_id() { jq -r --arg p "$1" --arg k "${2:-}" '[.items[] | select(.path == $p and ($k == "" or .kind == $k)) | .id][0] // empty' "$UN_SCAN" 2>/dev/null; }
+un_kind_count() { jq -r --arg k "$1" '[.items[] | select(.kind == $k)] | length' "$UN_SCAN" 2>/dev/null; }
+un_row() { jq -e --arg p "$1" --arg k "$2" '.items[] | select(.path == $p and .category == "unneeded" and .kind == $k)' "$UN_SCAN" > /dev/null 2>&1; }
+
+check "scan lists a repository whose commits another repository holds as absorbed" \
+  'un_row "$ABSORBED" absorbed-repo && jq -e --arg p "$ABSORBED" ".items[] | select(.path == \$p and .kind == \"absorbed-repo\") | .level == \"recommended\"" "$UN_SCAN" > /dev/null 2>&1 && ! jq -e --arg p "$ABSORBED_HOLDER" ".items[] | select(.path == \$p and .kind == \"absorbed-repo\")" "$UN_SCAN" > /dev/null 2>&1'
+check "scan lists a repository whose head tree another repository holds as absorbed" \
+  'un_row "$TREE_ABSORBED" absorbed-repo'
+absorbed_left_ok() {
+  local path word
+  for path_word in "$CHANGED_ABSORBED uncommitted" "$STASHED_ABSORBED stash" "$LOCAL_ABSORBED local-only"; do
+    path="${path_word% *}"; word="${path_word##* }"
+    jq -e --arg p "$path" --arg w "$word" '.items[] | select(.path == $p and .kind == "absorbed-repo") | .level == "check" and (.detail.left | index($w) != null)' "$UN_SCAN" > /dev/null 2>&1 \
+      || { echo "  missing $word for $path"; return 1; }
+  done
+}
+check "an absorbed repository with changes, a stash, or local-only commits is check first and names what is left" 'absorbed_left_ok'
+merged_worktrees_ok() {
+  local path
+  for path in "$WT_REACH" "$WT_CHERRY"; do
+    jq -e --arg p "$path" '.items[] | select(.path == $p and .category == "unneeded" and .kind == "merged-worktree") | .action == "worktree-remove"' "$UN_SCAN" > /dev/null 2>&1 \
+      || { echo "  missing merged worktree $path"; return 1; }
+  done
+}
+check "scan lists clean worktrees merged into their remote default branch" 'merged_worktrees_ok'
+WT_REACH_ID="$(un_id "$WT_REACH" merged-worktree)"
+un_mc apply --select "machine-cleanup:select $WT_REACH_ID" > "$T/unneeded-worktree-apply.out" 2>&1
+check "apply removes a picked merged worktree with git worktree remove" \
+  '[ -n "$WT_REACH_ID" ] && ! un_git -C "$WT_MAIN" worktree list | grep -Fq "$WT_REACH" && [ ! -e "$WT_REACH" ]'
+check "scan lists a clean clone of another owner's repository however recent" \
+  'un_row "$OTHER_REPO" reclonable-clone'
+check "scan never lists the user's own recent repository as a clone" \
+  'un_row "$OTHER_REPO" reclonable-clone && ! un_row "$OWN_REPO" reclonable-clone'
+check "scan lists node_modules of a detached checkout as check first" \
+  'jq -e --arg p "$DETACHED/node_modules" ".items[] | select(.path == \$p and .category == \"unneeded\" and .kind == \"deploy-deps\") | .level == \"check\"" "$UN_SCAN" > /dev/null 2>&1'
+check "scan lists timestamped backups that only grow, keeping the newest 10 and the last 7 days" \
+  'jq -e --arg p "$BACKUPS" ".items[] | select(.path == \$p and .category == \"unneeded\" and .kind == \"growing-backups\") | .level == \"check\" and .detail.count == 60 and (.detail.freeable | length) == 50" "$UN_SCAN" > /dev/null 2>&1'
+check "scan never lists fewer than 50 timestamped siblings as backups" \
+  'un_row "$BACKUPS" growing-backups && ! un_row "$BACKUPS_49" growing-backups'
+empty_folders_ok() {
+  local path
+  for path in "$EMPTY_ONE" "$EMPTY_DS" "$EMPTY_WORKTREE"; do un_row "$path" empty-folder || return 1; done
+}
+check "scan lists empty folders beside repositories and worktrees" 'empty_folders_ok'
+check "scan never lists empty folders under Library" \
+  'empty_folders_ok && ! un_row "$LIB_EMPTY" empty-folder'
+unneeded_apply_ok() {
+  local absorbed clone backups deps empty
+  absorbed="$(un_id "$ABSORBED" absorbed-repo)"; clone="$(un_id "$OTHER_REPO" reclonable-clone)"
+  backups="$(un_id "$BACKUPS" growing-backups)"; deps="$(un_id "$DETACHED/node_modules" deploy-deps)"; empty="$(un_id "$EMPTY_ONE" empty-folder)"
+  [ -n "$absorbed" ] && [ -n "$clone" ] && [ -n "$backups" ] && [ -n "$deps" ] && [ -n "$empty" ] || return 1
+  un_mc apply --select "machine-cleanup:select $absorbed $clone $backups $deps $empty" > "$T/unneeded-apply.out" 2>&1 || return 1
+  [ -d "$UN_HOME/.Trash/absorbed/.git" ] && [ -d "$UN_HOME/.Trash/other/.git" ] && [ ! -e "$DETACHED/node_modules" ] && [ ! -e "$EMPTY_ONE" ] || return 1
+  [ "$(find "$UN_HOME/.Trash" -maxdepth 1 -type d -name 'config-sync-*' | wc -l | tr -d ' ')" = 50 ] || return 1
+  un_mc restore "$absorbed" > "$T/unneeded-restore.out" 2>&1 && [ -d "$ABSORBED/.git" ]
+}
+check "apply trashes absorbed repositories, clones, and backups, and deletes dependencies and empty folders" 'unneeded_apply_ok'
+
+# The stand-ins make the lock deterministic without touching a real process.  A separate absorbed
+# repository receives a new commit after this scan, so apply must report the re-check as skipped.
+LOCKED_ABSORBED="$UN_ROOT/locked-absorbed"
+CHANGED_AFTER_SCAN="$UN_ROOT/changed-after-scan"
+un_absorbed "$LOCKED_ABSORBED" "$UN_ROOT/locked-holder"
+un_absorbed "$CHANGED_AFTER_SCAN" "$UN_ROOT/changed-after-holder"
+printf 'p4242\nfcwd\nn%s\n' "$LOCKED_ABSORBED" > "$MOCK/lsof"
+un_mc scan --json --sample 0 --root "$UN_HOME" > "$T/unneeded-lock-scan.out" 2>&1
+LOCKED_ID="$(un_id "$LOCKED_ABSORBED" absorbed-repo)"
+CHANGED_ID="$(un_id "$CHANGED_AFTER_SCAN" absorbed-repo)"
+printf 'after scan\n' >> "$CHANGED_AFTER_SCAN/README.md"
+un_git -C "$CHANGED_AFTER_SCAN" commit -qam after-scan
+un_mc apply --select "machine-cleanup:select $CHANGED_ID" > "$T/unneeded-changed-apply.out" 2>&1
+check "new kinds are locked while in use and skipped when changed after the scan" \
+  '[ -n "$LOCKED_ID" ] && jq -e --arg i "$LOCKED_ID" ".items[] | select(.id == \$i and (.locked | type) == \"string\")" "$UN_SCAN" > /dev/null 2>&1 && [ -n "$CHANGED_ID" ] && grep -qE "^skipped +$CHANGED_ID .*changed" "$T/unneeded-changed-apply.out"'
+new_kind_dictionaries_ok() {
+  "$PY" - "$SHEET" <<'PY'
+import json
+import re
+import sys
+
+html = open(sys.argv[1], encoding="utf-8").read()
+words = json.loads(re.search(r'<script id="i18n" type="application/json">(.*?)</script>', html, re.S).group(1))
+for kind in ("absorbed-repo", "merged-worktree", "reclonable-clone", "deploy-deps", "growing-backups", "empty-folder"):
+    suffix = kind.replace("-", "_")
+    for language in ("en", "ja"):
+        assert words[language].get("name_" + suffix), (language, kind, "name")
+        assert words[language].get("why_" + suffix), (language, kind, "reason")
+PY
+}
+check "the page names the new kinds and their reasons from both dictionaries" 'new_kind_dictionaries_ok'
+
 # --- boundaries -----------------------------------------------------------------------------
 check "every path the tests touch is under the throwaway HOME" \
   '[ -s "$T/scan.out" ] && has "[.items[] | (.path // empty), ((.detail.support // [])[])] | length > 0" && has "[.items[] | (.path // empty), ((.detail.support // [])[])] | all(startswith(\"$H/\"))"'
