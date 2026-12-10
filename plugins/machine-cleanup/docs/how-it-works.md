@@ -25,7 +25,8 @@ It looks in this order, so the fastest and most useful results come first.
 | Files | A walk of the home folder (or each `--root`) up to 8 levels deep, which skips hidden folders, `~/Library` and `~/Applications` on macOS, and the places in "Places it never enters" |
 | Work folders | The git projects the walk met, read with `git log`, `git status`, `git remote`, and `git rev-list` |
 | Absorbed repositories | First-parent histories capped at 500 commits, checked in one `git cat-file --batch-check` process per other repository; another local repository already holds the retained commit or tree, so the folder can move to the Trash |
-| Merged worktrees | Clean linked worktrees whose commits are ancestors or patch-equivalent commits of the local `origin` default branch; `git worktree remove` is safe because the main repository holds the work |
+| Merged worktrees | Clean linked worktrees whose branch or detached HEAD reflog has a commit or merge entry, and whose work is an ancestor or patch-equivalent commit of the local remote default branch; `git worktree remove` is safe because the main repository holds the work |
+| Unused worktrees | Clean linked worktrees made from the remote default branch more than 7 days ago, whose branch or detached HEAD reflog has no commit or merge entry; `git worktree remove` removes them |
 | Reclonable clones | Clean clones with no stash, every local branch on a remote, and a default branch tracking another owner's remote; the remote can provide another clone |
 | Deployment dependencies | `node_modules` directly under a detached checkout outside a rebase or bisect; reinstalling dependencies rebuilds it |
 | Growing backups | Timestamped sibling folders in groups of at least 50; copies older than 7 days outside the newest 10 can move to the Trash |

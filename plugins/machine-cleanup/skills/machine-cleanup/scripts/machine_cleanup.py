@@ -131,6 +131,7 @@ ABSORBED_HISTORY_MAX = 500
 BACKUP_MIN_SIBLINGS = 50
 BACKUP_KEEP_NEWEST = 10
 BACKUP_KEEP_DAYS = 7
+UNUSED_WORKTREE_DAYS = 7
 BACKUP_TIME_RE = re.compile(
     r"(?<!\d)(\d{4})-?(\d{2})-?(\d{2})[T_-]?(\d{2})[-:]?(\d{2})[-:]?(\d{2})(?!\d)"
 )
@@ -1175,6 +1176,26 @@ def repo_has_stash(repo, deadline=None):
     return rc == 0
 
 
+def read_reflog(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            lines = list(handle)
+    except OSError:
+        return []
+    entries = []
+    for line_text in lines:
+        header, separator, message = line_text.rstrip("\n").partition("\t")
+        fields = header.rsplit(" ", 2)
+        if not separator or len(fields) != 3:
+            continue
+        try:
+            timestamp = int(fields[-2])
+        except ValueError:
+            continue
+        entries.append((timestamp, message))
+    return entries
+
+
 def remote_owner(url):
     """Returns the path segment before a remote repository name."""
     text = (url or "").rstrip("/")
@@ -1371,6 +1392,45 @@ def worktree_is_merged(path, main, head=None, deadline=None):
     return out is not None and bool(out) and all(line_text.startswith("-") for line_text in out.splitlines())
 
 
+def worktree_reflog(path, deadline=None):
+    rc, out, _ = git(path, "symbolic-ref", "--quiet", "HEAD", deadline=deadline)
+    if rc == 0:
+        common = git_common_dir(path, deadline)
+        ref = out.strip()
+        if common and ref.startswith("refs/heads/"):
+            return os.path.join(common, "logs", *ref.split("/"))
+        return None
+    directory = git_dir(path, deadline)
+    return os.path.join(directory, "logs", "HEAD") if directory else None
+
+
+def worktree_did_work(path, deadline=None):
+    reflog = worktree_reflog(path, deadline)
+    return bool(reflog and any(message.startswith(("commit", "merge"))
+                               for _, message in read_reflog(reflog)))
+
+
+def worktree_created_at(path, deadline=None):
+    directory = git_dir(path, deadline)
+    if not directory:
+        return None
+    entries = read_reflog(os.path.join(directory, "logs", "HEAD"))
+    if entries:
+        return min(timestamp for timestamp, _ in entries)
+    marker = stat_or_none(os.path.join(directory, "gitdir"))
+    return marker.st_mtime if marker else None
+
+
+def worktree_unneeded_kind(path, main, head=None, now=None, deadline=None):
+    if not worktree_is_merged(path, main, head, deadline):
+        return None
+    if worktree_did_work(path, deadline):
+        return "merged-worktree"
+    created = worktree_created_at(path, deadline)
+    cutoff = (time.time() if now is None else now) - UNUSED_WORKTREE_DAYS * 86400
+    return "unused-worktree" if created is not None and created < cutoff else None
+
+
 def checkout_is_detached(repo, deadline=None):
     rc, _, _ = git(repo, "symbolic-ref", "--quiet", "HEAD", deadline=deadline)
     if rc == 0:
@@ -1503,7 +1563,7 @@ def scan_unneeded(ctx, roots, repos, project_paths, procs, cwds, deadline, skipp
         paths_to_measure.append(repo)
 
     seen_common = set()
-    worktrees = []
+    worktrees, linked_worktrees = [], set()
     for repo in repos:
         family = common.get(repo)
         if not family or family in seen_common:
@@ -1516,10 +1576,17 @@ def scan_unneeded(ctx, roots, repos, project_paths, procs, cwds, deadline, skipp
         for row in rows[1:]:
             path = os.path.realpath(row.get("worktree", ""))
             head = row.get("HEAD")
-            if path and head and worktree_is_merged(path, main, head, deadline):
-                worktrees.append((path, main, head))
+            if not path or not head:
+                continue
+            linked_worktrees.add(path)
+            if time.time() > deadline:
+                skipped.append({"path": path, "reason": "time limit"})
+                continue
+            kind = worktree_unneeded_kind(path, main, head, ctx.now, deadline)
+            if kind:
+                worktrees.append((path, main, head, kind))
                 paths_to_measure.append(path)
-    for path, _, _ in worktrees:
+    for path in linked_worktrees:
         absorbed.pop(path, None)
 
     deploy = []
@@ -1561,11 +1628,11 @@ def scan_unneeded(ctx, roots, repos, project_paths, procs, cwds, deadline, skipp
             continue
         items.append(disk_item("unneeded", "absorbed-repo", os.path.basename(repo), repo, sizes[repo], False,
                                "trash", locked=folder_lock(repo, cwds, procs), detail=detail))
-    for path, main, head in worktrees:
+    for path, main, head, kind in worktrees:
         if path not in sizes:
             skipped.append({"path": path, "reason": "time limit"})
             continue
-        items.append(disk_item("unneeded", "merged-worktree", os.path.basename(path), path, sizes[path], False,
+        items.append(disk_item("unneeded", kind, os.path.basename(path), path, sizes[path], False,
                                "worktree-remove", locked=folder_lock(path, cwds, procs),
                                detail={"main": main, "head": head}))
     for path, repo, head in deploy:
@@ -3128,8 +3195,9 @@ def changed(ctx, item):
         if item["kind"] == "reclonable-clone":
             state = reclonable_state(path)
             return None if state and state.get("head") == detail.get("head") else "changed after the scan"
-        if item["kind"] == "merged-worktree":
-            return None if worktree_is_merged(path, detail.get("main"), detail.get("head")) else "changed after the scan"
+        if item["kind"] in ("merged-worktree", "unused-worktree"):
+            kind = worktree_unneeded_kind(path, detail.get("main"), detail.get("head"))
+            return None if kind == item["kind"] else "changed after the scan"
         if item["kind"] == "deploy-deps":
             repo = detail.get("project")
             good = (os.path.dirname(path) == repo and os.path.basename(path) == "node_modules"
@@ -3274,7 +3342,7 @@ def free_disk_item(ctx, item, records, procs):
                          env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
         if rc != 0:
             return "failed", "git worktree remove exited %d: %s" % (rc, (err.strip().splitlines() or [""])[-1][:200])
-        return "done", "removed the merged worktree"
+        return "done", "removed the %s worktree" % ("unused" if item["kind"] == "unused-worktree" else "merged")
     if action == "trash-backups":
         moved = 0
         for path in (item.get("detail") or {}).get("freeable", []):
