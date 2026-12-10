@@ -3269,12 +3269,36 @@ WT_REMOTE="$UN_HOME/remotes/other/worktrees.git"
 un_repo "$WT_MAIN" "$WT_REMOTE" fixture-other
 WT_REACH="$UN_ROOT/worktrees/proj/wt-reach"
 WT_CHERRY="$UN_ROOT/worktrees/proj/wt-cherry"
-un_git -C "$WT_MAIN" worktree add -q --detach "$WT_REACH" origin/main
+un_git -C "$WT_MAIN" worktree add -q -b reach "$WT_REACH" origin/main
+printf 'reach\n' > "$WT_REACH/reach.txt"
+un_git -C "$WT_REACH" add reach.txt && un_git -C "$WT_REACH" commit -qm reach
+un_git -C "$WT_MAIN" merge --ff-only reach > /dev/null
+un_git -C "$WT_MAIN" push -q origin main
 un_git -C "$WT_MAIN" worktree add -q -b cherry "$WT_CHERRY" origin/main
 printf 'cherry\n' > "$WT_CHERRY/cherry.txt"
 un_git -C "$WT_CHERRY" add cherry.txt && un_git -C "$WT_CHERRY" commit -qm cherry
 un_git -C "$WT_MAIN" cherry-pick -x cherry > /dev/null
 un_git -C "$WT_MAIN" push -q origin main
+WT_NEW_DETACHED="$UN_ROOT/worktrees/proj/wt-new-detached"
+WT_NEW_BRANCH="$UN_ROOT/worktrees/proj/wt-new-branch"
+WT_OLD_UNUSED="$UN_ROOT/worktrees/proj/wt-old-unused"
+un_git -C "$WT_MAIN" worktree add -q --detach "$WT_NEW_DETACHED" origin/main
+un_git -C "$WT_MAIN" worktree add -q -b new-branch "$WT_NEW_BRANCH" origin/main
+OLD_WORKTREE_DATE="$("$PY" - <<'PY'
+import datetime as dt
+
+print((dt.datetime.now().astimezone() - dt.timedelta(days=9)).strftime("%Y-%m-%dT%H:%M:%S%z"))
+PY
+)"
+OLD_WORKTREE_TOUCH="$("$PY" - <<'PY'
+import datetime as dt
+
+print((dt.datetime.now() - dt.timedelta(days=9)).strftime("%Y%m%d%H%M.%S"))
+PY
+)"
+GIT_COMMITTER_DATE="$OLD_WORKTREE_DATE" un_git -C "$WT_MAIN" worktree add -q -b old-unused "$WT_OLD_UNUSED" origin/main
+WT_OLD_GIT_DIR="$(un_git -C "$WT_OLD_UNUSED" rev-parse --git-dir)"
+touch -t "$OLD_WORKTREE_TOUCH" "$WT_OLD_GIT_DIR/gitdir"
 
 OWN_REPO="$UN_ROOT/clones/own"
 OWN_HISTORY_REPO="$UN_ROOT/clones/own-history"
@@ -3367,6 +3391,30 @@ merged_worktrees_ok() {
   done
 }
 check "scan lists clean worktrees merged into their remote default branch" 'merged_worktrees_ok'
+new_worktrees_are_not_merged_ok() {
+  local path
+  for path in "$WT_NEW_DETACHED" "$WT_NEW_BRANCH" "$WT_OLD_UNUSED"; do
+    ! jq -e --arg p "$path" '.items[] | select(.path == $p and .kind == "merged-worktree")' "$UN_SCAN" > /dev/null 2>&1 || return 1
+  done
+  for path in "$WT_NEW_DETACHED" "$WT_NEW_BRANCH"; do
+    ! jq -e --arg p "$path" '.items[] | select(.path == $p and .category == "unneeded")' "$UN_SCAN" > /dev/null 2>&1 || return 1
+  done
+}
+check "scan never lists a worktree made from the default branch with no work as merged" \
+  'new_worktrees_are_not_merged_ok'
+unused_worktree_age_ok() {
+  jq -e --arg p "$WT_OLD_UNUSED" '.items[] | select(.path == $p and .category == "unneeded" and .kind == "unused-worktree" and .action == "worktree-remove")' "$UN_SCAN" > /dev/null 2>&1 &&
+    ! un_row "$WT_NEW_DETACHED" unused-worktree && ! un_row "$WT_NEW_BRANCH" unused-worktree
+}
+check "scan lists a worktree with no work as unused only after 7 days" 'unused_worktree_age_ok'
+unused_worktree_apply_ok() {
+  local id
+  id="$(un_id "$WT_OLD_UNUSED" unused-worktree)"
+  [ -n "$id" ] || return 1
+  un_mc apply --select "machine-cleanup:select $id" > "$T/unneeded-unused-worktree-apply.out" 2>&1 &&
+    ! un_git -C "$WT_MAIN" worktree list | grep -Fq "$WT_OLD_UNUSED" && [ ! -e "$WT_OLD_UNUSED" ]
+}
+check "apply removes a picked unused worktree with git worktree remove" 'unused_worktree_apply_ok'
 WT_REACH_ID="$(un_id "$WT_REACH" merged-worktree)"
 un_mc apply --select "machine-cleanup:select $WT_REACH_ID" > "$T/unneeded-worktree-apply.out" 2>&1
 check "apply removes a picked merged worktree with git worktree remove" \
@@ -3431,6 +3479,20 @@ for kind in ("absorbed-repo", "merged-worktree", "reclonable-clone", "deploy-dep
 PY
 }
 check "the page names the new kinds and their reasons from both dictionaries" 'new_kind_dictionaries_ok'
+unused_worktree_dictionaries_ok() {
+  "$PY" - "$SHEET" <<'PY'
+import json
+import re
+import sys
+
+html = open(sys.argv[1], encoding="utf-8").read()
+words = json.loads(re.search(r'<script id="i18n" type="application/json">(.*?)</script>', html, re.S).group(1))
+for language in ("en", "ja"):
+    assert words[language].get("name_unused_worktree"), (language, "name")
+    assert words[language].get("why_unused_worktree"), (language, "reason")
+PY
+}
+check "the page names unused worktrees from both dictionaries" 'unused_worktree_dictionaries_ok'
 
 # --- boundaries -----------------------------------------------------------------------------
 check "every path the tests touch is under the throwaway HOME" \
