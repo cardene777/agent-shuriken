@@ -2,60 +2,9 @@
 # Tests for motion-explainer: a theme folder (colors, characters and their faces, pictures) and a script
 # (cast, objects, scenes of beats, figures) become one offline HTML page with a video and figures under it.
 #
-# What is checked:
-#   1. build.py reads a theme folder from outside the plugin, refuses a broken script or unsafe art and
-#      names the field, and stops with how to install uv when uv is missing. The page loads nothing from
-#      the network and puts the video before the figures.
-#   2. The default theme casts seven characters with eight faces each, and the art comes only from the
-#      theme and the script. A character on the right is mirrored, the engine draws the rim of a character
-#      to suit the background, and the cast stands with their tops at one height.
-#   3. In a headless browser: actors and objects never overlap, chart lines come from layout offsets, a
-#      holder hangs and stands its items on its anchor line, a screen zooms to a rect of a taller page, a
-#      beat fires its effect while a jump fires none, a click the page makes leaves the video playing, a
-#      hidden frame waits at its start, the play button shows its state as an icon, the video plays once,
-#      pauses, and replays, the row
-#      under it plays, seeks, marks steps, shows the time, changes speed, and accepts keys, reduced motion
-#      shows each scene at its end and fires no effect, a phone width has no sideways scroll and a readable
-#      line, the page reads in light and dark, and the figures draw from the script's objects.
-#   4. capture.py saves scene frames and a sheet and prints the errors of the page, and both examples build
-#      with the default theme.
-#   5. record.py writes a 1920x1080 MP4 at 30 fps without the bar of steps or the pause badge, and stops
-#      with how to install ffmpeg when ffmpeg is missing; the build keeps faces at the width the MP4 shows
-#      them and pictures of a script up to 4800 pixels, keeps every face within 30 dB of its theme picture,
-#      and holds at most half the face bytes of 2.0.1 in the redelivery page. The smaller faces are released
-#      as motion-explainer 2.0.2, the fixed play button is released as motion-explainer 2.0.3, and the
-#      plain words rules are released as motion-explainer 2.0.4, the whole stamp is released as 2.0.5, and
-#      a fly can land at a point on its target picture in motion-explainer 2.1.0, and a flying picture keeps
-#      its center while its data URI decodes in motion-explainer 2.1.1, and tilt ends a flying picture turned
-#      in motion-explainer 2.2.0.
-#   6. references/ describes every field and beat action, SKILL.md walks the steps, keeps lines short,
-#      keeps code off the screen, writes for readers new to the field, and names no absolute path to
-#      another repository or a home folder in the plugin.
-#   7. The Sakuga VFX files are bundled unmodified with their license and pin, and a page holds only the
-#      controls its script uses. A scene draws labeled arrows whose labels stand beside the line and leave
-#      with their scene, the things center on the frame, and the pixel cast stands about 140 pixels tall.
-#      The controls react to the beats and reset on a jump back, a leaving bar stops drawing, a whole stamp
-#      sits past a card's clipped round corner and leaves with its scene, a new speaker's bubble does not
-#      slide, a thing that leaves fades out first, a number keeps its unit on its line, and the play check
-#      reports overlaps while a page plays and finds none while both examples play.
-#   8. The picture of every box of a flow or compare figure fits inside the box at the largest size that
-#      keeps its shape, and a screen picture still covers its box from the top.
-#   9. A page in Japanese breaks all its text between phrases, so a playing bubble keeps a word on one
-#      line, and a phrase longer than the bubble still wraps inside it; a page in English keeps its
-#      breaks between words.
-#  10. The badge of a paused video sits small at the bottom right of the frame, so at no pause of the probe
-#      video or the redelivery example does it cover a picture or a name tag of the cast, a thing, or the
-#      bubble.
-#  11. The picture and the buttons of a card sit in its middle at the size the script gives them, while its
-#      title, text, and checks start at its left edge, and a button in a row keeps the place of its row.
-#  12. An arrow is an outlined line whose white dots flow toward its head, its line ends inside the head, and
-#      its label stays clear of the outline. A script with chapters bar shows nothing at the top of the
-#      frame, the time bar marks its chapters, the chosen tab keeps its words in line, build refuses another
-#      value, and a marked row of Sakuga checks holds its box and the box's shadow.
-#
-# The browser cases open a copy of a built page with a probe script added. The probe drives window.MX and
-# writes what it saw into <pre id="mx-probe">, which `browser.py dump` prints. Animation frames do not run
-# on the browser's virtual time, so the copy runs them on timers.
+# The checks cover schema and build failures, offline output, art and theme invariants, browser layout and
+# playback, capture and recording, releases, references, examples, Sakuga controls, and responsive pages.
+# Browser cases add a probe that drives window.MX and writes measurements for browser.py to dump.
 # Exit 0 when every case passes, 1 when any fails (the failing cases are listed).
 set -u
 
@@ -815,6 +764,108 @@ if abs(got["stand"] - expect["rim"]) > 0.012:
 if not got["frontOnTop"]:
     print("the front of the folder does not cover the lower part of the standing tag"); sys.exit(1)
 '
+}
+
+floor_variant() { # floor_variant <name> <scenes and figures>
+  script_variant "$1" "
+s[\"objects\"] = {
+  \"floor-holder\": {\"type\":\"holder\", \"back\":\"folder-back\", \"front\":\"folder-front\", \"anchor\":\"rim\", \"stand\":True, \"width\":320,
+    \"items\":[{\"id\":\"left\", \"image\":\"tag\", \"x\":.35}, {\"id\":\"right\", \"image\":\"tag\", \"x\":.65}]},
+  \"short\": {\"type\":\"prop\", \"image\":\"tag\", \"width\":90},
+  \"medium\": {\"type\":\"prop\", \"image\":\"tag\", \"width\":120},
+  \"tall\": {\"type\":\"prop\", \"image\":\"tag\", \"width\":260}}
+$2
+"
+}
+
+a_prop_alone_in_its_column_stands_on_the_line_of_the_scenes_floor() {
+  floor_variant floor-line '
+s["scenes"] = [
+  {"cast":[], "layout":[["floor-holder"], ["short"]], "floor":"floor-holder", "beats":[{"do":"show", "target":"short"}]},
+  {"cast":[], "layout":[["floor-holder"], ["short"]], "beats":[{"do":"show", "target":"short"}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/floor-line/script.json" "$WORK/floor-line/page.html" || return 1
+  js floor-line <<'JS' || return 1
+const measure = () => { const h = video.querySelector('.obj[data-object="floor-holder"] .hstage'), p = video.querySelector('.obj[data-object="short"] .ppic'); const hb = box(h), pb = box(p); return {line: hb[1] + hb[3] * window.MX_THEME.anchors['folder-back'].rim[1], bottom: pb[1] + pb[3]}; };
+MX.seek(MX.SCENE_T[1] - 1, false); await wait(700); out.withFloor = measure();
+MX.seek(MX.END - 1, false); await wait(700); out.withoutFloor = measure();
+JS
+  probe_js "$WORK/floor-line/page.html" floor-line 1000 || return 1
+  judge floor-line '
+with_floor, without = got["withFloor"], got["withoutFloor"]
+gap, old_gap = abs(with_floor["bottom"] - with_floor["line"]), abs(without["bottom"] - without["line"])
+if gap > 1: print("the prop bottom is %.2f pixels from the floor line" % gap); sys.exit(1)
+if old_gap <= 2: print("the fixture without floor leaves only %.2f pixels" % old_gap); sys.exit(1)
+' || return 1
+  echo "    gap without floor: $(python3 -c 'import json,sys; g=json.load(open(sys.argv[1])); print("%.2f" % abs(g["withoutFloor"]["bottom"]-g["withoutFloor"]["line"]))' "$WORK/floor-line.json") stage px"
+  script_variant floor-unknown 's["scenes"][2]["floor"] = "missing"' && build_refuses floor-unknown 'scenes[2].floor' || return 1
+  script_variant floor-hanging 's["scenes"][1]["floor"] = "rail"' && build_refuses floor-hanging 'scenes[1].floor' || return 1
+}
+
+a_column_of_several_things_keeps_its_centered_place_beside_a_floor() {
+  floor_variant floor-stack '
+s["scenes"] = [
+  {"cast":[], "layout":[["floor-holder"], ["short", "medium"]], "floor":"floor-holder", "beats":[{"do":"show", "target":"short"}]},
+  {"cast":[], "layout":[["floor-holder"], ["short", "medium"]], "beats":[{"do":"show", "target":"short"}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/floor-stack/script.json" "$WORK/floor-stack/page.html" || return 1
+  js floor-stack <<'JS' || return 1
+const column = () => { const bs = ['short','medium'].map(id => box(video.querySelector(`.obj[data-object="${id}"]`))); const x = Math.min(...bs.map(b => b[0])), y = Math.min(...bs.map(b => b[1])), r = Math.max(...bs.map(b => b[0] + b[2])), d = Math.max(...bs.map(b => b[1] + b[3])); return [x,y,r-x,d-y]; };
+MX.seek(MX.SCENE_T[1] - 1, false); await wait(700); out.withFloor = column();
+MX.seek(MX.END - 1, false); await wait(700); out.withoutFloor = column();
+JS
+  probe_js "$WORK/floor-stack/page.html" floor-stack 1000 || return 1
+  judge floor-stack '
+if max(abs(a-b) for a,b in zip(got["withFloor"], got["withoutFloor"])) > .5: print("the column boxes differ: %s and %s" % (got["withFloor"], got["withoutFloor"])); sys.exit(1)
+'
+}
+
+a_prop_standing_on_a_floor_stays_inside_the_stage() {
+  floor_variant floor-tall '
+s["scenes"] = [{"cast":[], "layout":[["floor-holder"], ["tall"]], "floor":"floor-holder", "beats":[{"do":"show", "target":"tall"}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/floor-tall/script.json" "$WORK/floor-tall/page.html" || return 1
+  js floor-tall <<'JS' || return 1
+MX.seek(MX.SCENE_T[1] - 1, false); await wait(700);
+const h = box(video.querySelector('.obj[data-object="floor-holder"] .hstage')), p = box(video.querySelector('.obj[data-object="tall"] .ppic'));
+out.line = h[1] + h[3] * window.MX_THEME.anchors['folder-back'].rim[1]; out.picture = p; out.stage = [84, 478];
+JS
+  probe_js "$WORK/floor-tall/page.html" floor-tall 1000 || return 1
+  judge floor-tall '
+p, stage = got["picture"], got["stage"]
+if got["line"] - p[3] >= stage[0]: print("the fixture would fit above its floor line"); sys.exit(1)
+if p[1] < stage[0] - 1 or p[1] + p[3] > stage[1] + 1: print("the prop box %s is outside the stage %s" % (p, stage)); sys.exit(1)
+'
+}
+
+a_scene_without_a_floor_centers_every_column() {
+  floor_variant floor-none '
+s["scenes"] = [{"cast":[], "layout":[["short"], ["medium"], ["tall"]], "beats":[{"do":"show", "target":"short"}]}]
+s["figures"] = []
+' || return 1
+  build "$OUT_THEME" "$WORK/floor-none/script.json" "$WORK/floor-none/page.html" || return 1
+  js floor-none <<'JS' || return 1
+MX.seek(MX.SCENE_T[1] - 1, false); await wait(700);
+const col = ids => { const bs = ids.map(id => box(video.querySelector(`.obj[data-object="${id}"]`))), y = Math.min(...bs.map(b => b[1])), d = Math.max(...bs.map(b => b[1] + b[3])); return (y + d) / 2; };
+out.centers = [col(['short']), col(['medium']), col(['tall'])]; out.middle = (84 + 478) / 2;
+JS
+  probe_js "$WORK/floor-none/page.html" floor-none 1000 || return 1
+  judge floor-none '
+if any(abs(c-got["middle"]) > 1 for c in got["centers"]): print("column centers %s do not equal %.1f" % (got["centers"], got["middle"])); sys.exit(1)
+'
+}
+
+the_script_reference_describes_the_floor_of_a_scene() {
+  why="$(python3 - "$SKILL_DIR/references/script.md" <<'PY'
+import re, sys
+row = next((line for line in open(sys.argv[1]) if line.startswith('| `floor` |')), '')
+if not row or not re.search(r'standing.*holder|holder.*stand', row, re.I): print('the floor row does not say it names a standing holder'); sys.exit(1)
+PY
+)" || return 1
+  why=""
 }
 
 a_screen_zooms_to_a_rect_of_a_taller_page() {
@@ -2475,21 +2526,20 @@ motion_explainer_is_released_as_2_4_0_with_the_lift() { released_with 2.4.0 'lif
 motion_explainer_is_released_as_2_4_1_with_the_ring_around_the_thing() { released_with 2.4.1 'ring' 'the ring'; }
 motion_explainer_is_released_as_2_4_2_with_straight_tree_lines_and_words_off_name_tags() { released_with 2.4.2 'tree line.*name tag|name tag.*tree line' 'the tree line and name tag'; }
 
-motion_explainer_is_released_as_2_4_3_with_rings_around_the_corners_and_charts_that_grow_in_place() {
+motion_explainer_is_released_as_2_4_3_with_rings_around_the_corners_and_charts_that_grow_in_place() { released_with 2.4.3 'ring.*chart|chart.*ring' 'the ring and chart'; }
+
+motion_explainer_is_released_as_2_5_0_with_props_that_stand_on_a_holders_floor() {
   need "$PLUGIN/CHANGELOG.md" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/.codex-plugin/plugin.json" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" || return 1
   why="$(python3 - "$PLUGIN" "$PLUGIN/../../README.md" "$PLUGIN/../../README.ja.md" <<'PY'
 import json, os, re, sys
 plugin = sys.argv[1]; changelog = open(os.path.join(plugin, 'CHANGELOG.md')).read()
-releases = re.findall(r'^## \[([0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$', changelog, re.M)
-section = re.search(r'^## \[2\.4\.3\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
-if not section or not re.search(r'ring', section.group(1), re.I) or not re.search(r'chart', section.group(1), re.I): print('CHANGELOG.md has no 2.4.3 release that names the ring and chart'); sys.exit(1)
-newest = releases[0] if releases else ''
-if newest != '2.4.3': print('the newest motion-explainer release is %s, want 2.4.3' % (newest or 'missing')); sys.exit(1)
+section = re.search(r'^## \[2\.5\.0\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\n(.*?)(?=^## \[|\Z)', changelog, re.M | re.S)
+if not section or not re.search(r'floor', section.group(1), re.I): print('CHANGELOG.md has no 2.5.0 release that names the floor'); sys.exit(1)
 for manifest in ('.claude-plugin/plugin.json', '.codex-plugin/plugin.json'):
-    if json.load(open(os.path.join(plugin, manifest))).get('version') != newest: print('%s does not name %s' % (manifest, newest)); sys.exit(1)
+    if json.load(open(os.path.join(plugin, manifest))).get('version') != '2.5.0': print('%s does not name 2.5.0' % manifest); sys.exit(1)
 for readme in sys.argv[2:]:
     row = next((line for line in open(readme) if re.match(r'^\| \[motion-explainer\]\(plugins/motion-explainer\) \|', line)), '')
-    if '| [2.4.3](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.4.3' % os.path.basename(readme)); sys.exit(1)
+    if '| [2.5.0](plugins/motion-explainer/CHANGELOG.md) |' not in row: print('%s does not name motion-explainer 2.5.0' % os.path.basename(readme)); sys.exit(1)
 PY
 )" || return 1
   why=""
@@ -4299,6 +4349,11 @@ check "an object pushed by a new object slides to its new place" an_object_pushe
 check "a clamped row puts the child nearest its parent directly under it" a_clamped_row_puts_the_child_nearest_its_parent_directly_under_it
 check "a row that fits under its parent is centered under it" a_row_that_fits_under_its_parent_is_centered_under_it
 check "a holder hangs and stands its items on the anchor line" a_holder_hangs_and_stands_its_items_on_the_anchor_line
+check "a prop alone in its column stands on the line of the scene's floor" a_prop_alone_in_its_column_stands_on_the_line_of_the_scenes_floor
+check "a column of several things keeps its centered place beside a floor" a_column_of_several_things_keeps_its_centered_place_beside_a_floor
+check "a prop standing on a floor stays inside the stage" a_prop_standing_on_a_floor_stays_inside_the_stage
+check "a scene without a floor centers every column" a_scene_without_a_floor_centers_every_column
+check "the script reference describes the floor of a scene" the_script_reference_describes_the_floor_of_a_scene
 check "a screen zooms to a rect of a taller page" a_screen_zooms_to_a_rect_of_a_taller_page
 check "a beat fires its effect, and a jump fires none" a_beat_fires_its_effect_and_a_jump_fires_none
 check "ring starts just outside the picture of the thing" ring_starts_just_outside_the_picture_of_the_thing
@@ -4426,6 +4481,7 @@ check "motion-explainer is released as 2.4.0 with the lift" motion_explainer_is_
 check "motion-explainer is released as 2.4.1 with the ring around the thing" motion_explainer_is_released_as_2_4_1_with_the_ring_around_the_thing
 check "motion-explainer is released as 2.4.2 with straight tree lines and words off name tags" motion_explainer_is_released_as_2_4_2_with_straight_tree_lines_and_words_off_name_tags
 check "motion-explainer is released as 2.4.3 with rings around the corners and charts that grow in place" motion_explainer_is_released_as_2_4_3_with_rings_around_the_corners_and_charts_that_grow_in_place
+check "motion-explainer is released as 2.5.0 with props that stand on a holder's floor" motion_explainer_is_released_as_2_5_0_with_props_that_stand_on_a_holders_floor
 check "SKILL.md tells how to write the MP4 and the theme reference asks for 3 times" skill_md_tells_how_to_write_the_mp4_and_the_theme_reference_asks_for_3_times
 check "references describe every field of a theme and a script" references_describe_every_field_of_a_theme_and_a_script
 check "SKILL.md walks composition, script, build, capture, words check, and show" skill_md_walks_composition_script_build_capture_words_check_and_show
