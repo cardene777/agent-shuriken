@@ -2,7 +2,6 @@
   "name": "whiteboard",
   "font": "\"Hiragino Maru Gothic ProN\", \"Yu Gothic\", \"Noto Sans JP\", system-ui, sans-serif",
   "pen": true,
-  "characterScale": 0.25,
   "floorY": 450,
   "colors": {
     "ink": "#273940",
@@ -24,33 +23,6 @@
     "okSoft": "#d9eef0",
     "edge": "#273940"
   },
-  "characters": {
-    "robot-a": {
-      "default": "idle",
-      "faces": {
-        "idle": "robots/robot-a/idle.png",
-        "thinking": "robots/robot-a/thinking.png",
-        "troubled": "robots/robot-a/troubled.png",
-        "happy": "robots/robot-a/happy.png",
-        "talk": "robots/robot-a/talk.png"
-      }
-    },
-    "robot-b": {
-      "default": "idle",
-      "faces": {
-        "idle": "robots/robot-b/idle.png",
-        "thinking": "robots/robot-b/thinking.png",
-        "troubled": "robots/robot-b/troubled.png",
-        "happy": "robots/robot-b/happy.png",
-        "talk": "robots/robot-b/talk.png"
-      }
-    },
-    "robot-c": {
-      "default": "idle",
-      "faces": {
-        "idle": "robots/robot-c/idle.png"
-      }
-    }
-  },
+  "characters": {},
   "images": {}
 }

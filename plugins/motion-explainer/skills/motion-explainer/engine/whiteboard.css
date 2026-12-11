@@ -18,12 +18,6 @@
 .mx.wb .wb-small { font-size: 17px; }
 .mx.wb .wb-title { font-size: 37px; font-weight: 850; }
 .mx.wb .wb-document-line { font-size: 12px; font-weight: 650; }
-.mx.wb .wb-robot { image-rendering: auto; filter: drop-shadow(0 2px 1px rgba(39,57,64,.16)); }
-.mx.wb .wb-robot-bubble { opacity: 0; pointer-events: none; }
-.mx.wb .wb-robot-bubble[data-on] { opacity: 1; }
-.mx.wb .wb-robot-bubble-box { fill: #fbfcf7; stroke: var(--wb-ink); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; }
-.mx.wb .wb-robot-bubble-tail { fill: none; stroke: var(--wb-ink); stroke-width: 3px; stroke-linecap: round; }
-.mx.wb .wb-robot-bubble-text { font-size: 12px; }
 .mx.wb .wb-marker { pointer-events: none; filter: drop-shadow(0 2px 1px rgba(39,57,64,.18)); }
 .mx.wb .wb-marker path:first-child { fill: #eef0eb; stroke: #758180; stroke-width: 1.5; }
 .mx.wb .wb-marker path:last-child { fill: currentColor; }

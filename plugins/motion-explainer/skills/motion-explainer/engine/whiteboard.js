@@ -52,7 +52,6 @@ const speedMenu = document.getElementById('me-speed-menu');
 const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = value => String(value ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const ink = key => TH.colors[{ teal: 'primary', vermilion: 'accent', gold: 'yellow' }[key] || key] || key || TH.colors.ink;
-const image = key => TH.images[key] || '';
 const textWidth = (text, size = 21) => Math.max(34, Array.from(String(text)).length * size * .94);
 const el = (tag, attrs = {}) => {
   const node = document.createElementNS(NS, tag);
@@ -256,6 +255,9 @@ function icon(id, name, x, y, size = 38, color = 'teal') {
   if (name === 'person') {
     circle(id + '-head', x, y - r * .38, r * .3, color, 4, 'icon');
     path(id + '-body', `M${x - r * .55} ${y + r * .65} Q${x} ${y + r * .08} ${x + r * .55} ${y + r * .65}`, color, 4, 'icon');
+  } else if (name === 'lock') {
+    path(id + '-shackle', `M${x - r * .42} ${y - r * .08} V${y - r * .45} Q${x} ${y - r * .9} ${x + r * .42} ${y - r * .45} V${y - r * .08}`, color, 4, 'icon');
+    rect(id + '-body', x - r * .62, y - r * .08, r * 1.24, r * .92, color, 4, 4, 'icon');
   } else if (name === 'calendar') {
     rect(id, x - r, y - r * .72, size, size * .82, color, 5, 4, 'icon');
     line(id + '-top', x - r, y - r * .2, x + r, y - r * .2, color, 3, 'icon');
@@ -269,6 +271,7 @@ function icon(id, name, x, y, size = 38, color = 'teal') {
   return c;
 }
 const PART_PADDING = 12;
+const DOCUMENT_FOLD = 24;
 const ICON_LABEL_GAP = 10;
 const PART_GAP = 60;
 const ENCLOSURE_GAP = 16;
@@ -281,15 +284,20 @@ function boxPart(id, spec, center, role = 'card') {
   const iconSize = item.icon ? 30 : 0;
   const labelText = role === 'document' ? item.title || 'Document' : item.text || item.label || '';
   const contentText = role === 'document' ? item.content || '' : '';
+  const rows = role === 'document' && Array.isArray(item.rows) ? item.rows.slice(0, 4) : [];
   const labelHeight = fontSize * 1.3;
   const iconHeight = iconSize ? iconSize + 2 : 0;
   const contentHeight = iconHeight + (iconHeight ? ICON_LABEL_GAP : 0) + labelHeight
-    + (role === 'document' ? ICON_LABEL_GAP + labelHeight + 20 : 0);
-  const width = Math.ceil(Math.max(
+    + (role === 'document' ? ICON_LABEL_GAP + (rows.length ? rows.length * 48 : labelHeight + 20) : 0);
+  const rowWidth = rows.reduce((widest, row) => Math.max(widest,
+    measuredTextWidth(row.label || '', 18) + measuredTextWidth(row.value || row.text || '', 20) + 56), 0);
+  const width = Math.ceil(Math.max(role === 'document' && rows.length ? 420 : 0,
     iconSize,
     measuredTextWidth(labelText, fontSize),
     measuredTextWidth(contentText, fontSize),
-  ) + PART_PADDING * 2);
+    rowWidth,
+  // A document leaves its folded corner's width free on both sides, so a centered title never meets the fold.
+  ) + PART_PADDING * 2 + (role === 'document' ? DOCUMENT_FOLD * 2 : 0));
   const height = Math.ceil(contentHeight + PART_PADDING * 2);
   const x = center.x - width / 2;
   const y = center.y - height / 2;
@@ -306,10 +314,25 @@ function boxPart(id, spec, center, role = 'card') {
   title.dataset.wbCard = id;
   if (role === 'document') {
     cursor += labelHeight + ICON_LABEL_GAP;
-    const content = label(id + '-content', contentText, center.x, cursor + labelHeight / 2,
-      fontSize, 'ink', 'wb-document-line');
-    content.dataset.wbCard = id;
-    const fold = Math.min(24, width / 5);
+    if (rows.length) {
+      rows.forEach((row, index) => {
+        const ruleY = cursor + index * 48;
+        line(id + '-rule-' + index, x + PART_PADDING, ruleY, x + width - PART_PADDING,
+          ruleY, 'sub', 2, 'document-detail');
+        const y = ruleY + 27;
+        const rowLabel = label(id + '-row-label-' + index, row.label || '', x + width * .28,
+          y, 18, 'sub', 'wb-small');
+        const rowValue = label(id + '-row-value-' + index, row.value || row.text || '',
+          x + width * .68, y, 20, row.color || 'ink', 'wb-small');
+        rowLabel.dataset.wbCard = id;
+        rowValue.dataset.wbCard = id;
+      });
+    } else {
+      const content = label(id + '-content', contentText, center.x, cursor + labelHeight / 2,
+        fontSize, 'ink', 'wb-document-line');
+      content.dataset.wbCard = id;
+    }
+    const fold = DOCUMENT_FOLD;
     path(id + '-fold', `M${x + width - fold} ${y} L${x + width - fold} ${y + fold} L${x + width} ${y + fold}`,
       color, 3, 'document-detail');
     line(id + '-line', x + PART_PADDING, y + height - PART_PADDING,
@@ -317,6 +340,21 @@ function boxPart(id, spec, center, role = 'card') {
   }
   const outline = { id, kind: 'box', x, y, w: width, h: height, radius: role === 'document' ? 4 : 12 };
   return { id, role, x: center.x, y: center.y, w: width, h: height, outline };
+}
+
+// A person is board content, never cast. The same pen weight draws the head and shoulders, and the
+// returned outline includes the name so connectors cannot cross it.
+function personPart(id, spec, center) {
+  const item = spec || {};
+  const color = item.color || 'teal';
+  const size = 62;
+  circle(id + '-head', center.x, center.y - 30, 16, color, 4, 'icon');
+  path(id + '-shoulders', `M${center.x - size / 2} ${center.y + 24} Q${center.x} ${center.y - 5} ${center.x + size / 2} ${center.y + 24}`,
+    color, 4, 'icon', { x: center.x, y: center.y + 10, w: size, h: 30 });
+  label(id + '-name', item.name || item.text || 'Person', center.x, center.y + 57, 22, color);
+  const outline = { id, kind: 'box', x: center.x - 54, y: center.y - 48, w: 108, h: 122, radius: 18 };
+  shapes.set(id, outline);
+  return { id, role: 'person', x: center.x, y: center.y, w: outline.w, h: outline.h, outline };
 }
 
 function groupMark(id, parts, color = 'gold', style = 'box') {
@@ -334,12 +372,14 @@ function groupMark(id, parts, color = 'gold', style = 'box') {
   return { id, kind: style, x, y, w: right - x, h: bottom - y };
 }
 
-// Every pattern asks this one layout step for relative positions. The step reserves the cast first,
-// uses about 80% of the remaining board, and can switch a long row to two rows without shrinking text.
-function sceneLayout(scene, cast) {
-  const reservedLeft = cast.some(entry => entry.side === 'left') ? 120 : 0;
-  const reservedRight = cast.some(entry => entry.side === 'right') ? 120 : 0;
-  const free = { x: reservedLeft, y: 0, w: 834 - reservedLeft - reservedRight, h: 390 };
+// Every pattern asks this one layout step for relative positions. It keeps a scene to three groups,
+// uses about 80% of the board, and can switch a long row to two rows without shrinking text.
+function sceneLayout(scene) {
+  const topLevelGroups = scene.data && Array.isArray(scene.data.groups) ? scene.data.groups.length : 0;
+  if (topLevelGroups > 3) {
+    throw new Error(`whiteboard layout ${scene.chapter || scene.pattern}: more than three top-level groups`);
+  }
+  const free = { x: 0, y: 0, w: 834, h: 390 };
   const frame = {
     x: free.x + free.w * .1,
     y: free.h * .1,
@@ -367,12 +407,6 @@ function sceneLayout(scene, cast) {
 }
 function defaults(data, key, fallback) {
   return Array.isArray(data[key]) && data[key].length ? data[key] : fallback;
-}
-function sceneCast(scene) {
-  return (scene.cast || []).map((entry, index) => typeof entry === 'string'
-    ? { id: entry, side: index % 2 ? 'right' : 'left' }
-    : { id: entry.id, side: entry.side || (index % 2 ? 'right' : 'left') })
-    .filter(entry => SC.cast && SC.cast[entry.id] && TH.characters[SC.cast[entry.id].character]);
 }
 function patternTransform() {
   return '';
@@ -411,16 +445,15 @@ function drawPattern(scene, index) {
   shapes = new Map();
   connectors = [];
   const sceneGroup = el('g', { class: 'wb-scene', 'data-scene': index, 'data-pattern': scene.pattern });
-  const cast = sceneCast(scene);
   group = el('g', { class: 'wb-pattern' });
-  const transform = patternTransform(cast, Boolean(scene.data && scene.data.document));
+  const transform = patternTransform();
   if (transform) group.setAttribute('transform', transform);
   sceneGroup.append(group);
   svg.insertBefore(sceneGroup, marker);
   const d = scene.data || {};
   const facts = { pattern: scene.pattern };
   const items = defaults(d, 'items', [{ text: 'First' }, { text: 'Second' }, { text: 'Third' }]);
-  const layout = sceneLayout(scene, cast);
+  const layout = sceneLayout(scene);
 
   // Chapter door: introduce one question with a strong centered title.
   if (scene.pattern === 'chapterDoor') {
@@ -536,10 +569,9 @@ function drawPattern(scene, index) {
   } else if (scene.pattern === 'table' || scene.pattern === 'decisionMatrix') {
     const cols = defaults(d, 'columns', ['Item', 'Value', 'Decision']);
     const rows = defaults(d, 'rows', [['First', '✓', 'Take'], ['Second', '✗', 'Skip']]);
-    const shifted = scene.pattern === 'decisionMatrix' && cast.some(entry => entry.side === 'right');
-    const x = shifted ? 20 : 95;
+    const x = 95;
     const y = 72;
-    const width = shifted ? 640 : 644;
+    const width = 644;
     const height = scene.pattern === 'decisionMatrix' ? 76 : 68;
     const columnWidth = width / cols.length;
     label('table-title', d.title || '', x + width / 2, 40, 24, 'ink');
@@ -671,11 +703,102 @@ function drawPattern(scene, index) {
         x, above ? 181 : 209, 'sub', 3);
     });
 
-  // Dialogue: the theme's robots speak, and every short tail ends at the speaking robot's face.
+  // Thread: show who wrote each sample message, when, and the message itself from top to bottom.
+  } else if (scene.pattern === 'thread') {
+    const messages = defaults(d, 'messages', [
+      { badge: 'A', name: 'Name', date: 'Date', text: 'First message' },
+      { badge: 'B', name: 'Name', date: 'Date', text: 'Second message' },
+    ]).slice(0, 3);
+    if (d.title) label('thread-title', d.title, layout.point(.5, .02).x, 28, 24, 'ink');
+    const ys = messages.length === 1 ? [.5] : messages.length === 2 ? [.32, .68] : [.2, .5, .8];
+    messages.forEach((message, index) => {
+      const point = layout.point(.5, ys[index]);
+      const y = point.y;
+      const badge = boxPart('thread-badge-' + index,
+        { text: message.badge || String(index + 1), color: message.color || 'teal' },
+        { x: layout.point(.08, ys[index]).x, y }, 'card');
+      const messagePart = boxPart('thread-message-' + index,
+        { text: message.text || '', color: message.color || 'teal' },
+        { x: layout.point(.78, ys[index]).x, y }, 'card');
+      // The name and date stand above the measured message box, at its left and right ends.
+      const headY = messagePart.y - messagePart.h / 2 - 16;
+      const left = messagePart.x - messagePart.w / 2;
+      const right = messagePart.x + messagePart.w / 2;
+      const name = message.name || 'Name';
+      const date = message.date || 'Date';
+      const nameWidth = measuredTextWidth(name, 19);
+      const dateWidth = measuredTextWidth(date, 17);
+      label('thread-name-' + index, name, left + nameWidth / 2, headY, 19, 'ink', 'wb-small');
+      label('thread-date-' + index, date,
+        Math.max(right, left + nameWidth + 16 + dateWidth) - dateWidth / 2, headY, 17, 'sub', 'wb-small');
+      connector('thread-link-' + index, badge.id, messagePart.id, message.color || 'teal', false);
+    });
+    facts.messageCount = messages.length;
+
+  // Paper: show a sample sheet with its title and ruled rows, not a symbol for a document.
+  } else if (scene.pattern === 'paper') {
+    const paper = boxPart('paper-sheet', {
+      title: d.documentTitle || d.title || 'Document',
+      rows: defaults(d, 'rows', [{ label: 'Field', value: 'Sample' }]),
+      color: d.color || 'gold',
+    }, layout.point(.5, .5), 'document');
+    groupMark('paper-outline', [paper], 'sub');
+    facts.rowCount = (d.rows || []).length;
+
+  // Access: compare opened and closed copies of one document beside the people they belong to.
+  } else if (scene.pattern === 'access') {
+    if (d.documentTitle) label('access-title', d.documentTitle, 417, 30, 24, 'ink');
+    const people = defaults(d, 'people', [
+      { name: 'Person A', canOpen: true },
+      { name: 'Person B', canOpen: true },
+      { name: 'Person C', canOpen: false },
+    ]).slice(0, 3);
+    const positions = layout.row(people.length, .28, .08);
+    people.forEach((person, index) => {
+      const figure = personPart('access-person-' + index, person, { x: positions[index].x, y: 110 });
+      const paper = boxPart('access-paper-' + index, {
+        title: person.canOpen ? (d.openText || 'Open') : (d.closedText || 'Closed'),
+        icon: person.canOpen ? '' : 'lock',
+        color: person.canOpen ? (person.color || 'teal') : 'sub',
+      }, { x: positions[index].x, y: 305 }, 'document');
+      connector('access-link-' + index, figure.id, paper.id,
+        person.canOpen ? (person.color || 'teal') : 'sub', false);
+    });
+    facts.openCount = people.filter(person => person.canOpen).length;
+    facts.closedCount = people.filter(person => !person.canOpen).length;
+
+  // Dialogue: people are pen-drawn content, and each short tail points toward its named person.
   } else if (scene.pattern === 'dialogue') {
     facts.dialogueLines = defaults(d, 'lines', [{ from: 'left', text: 'Ask' }, { from: 'right', text: 'Answer' }]).slice(0, 3);
     facts.requestedTailLength = Number.isFinite(d.tailLength) ? d.tailLength : null;
     facts.bubbles = [];
+    const people = {
+      left: personPart('dialogue-person-left', d.left || { text: 'First person', color: 'teal' }, { x: 105, y: 190 }),
+      right: personPart('dialogue-person-right', d.right || { text: 'Second person', color: 'vermilion' }, { x: 729, y: 190 }),
+    };
+    facts.dialogueLines.forEach((value, index) => {
+      const side = value.from || (index % 2 ? 'right' : 'left');
+      const speaker = people[side];
+      const bubbleWidth = Math.max(180, measuredTextWidth(value.text || '', 22) + PART_PADDING * 2);
+      const bubbleHeight = 54;
+      const x = side === 'left' ? 245 : 589 - bubbleWidth;
+      const y = 72 + index * 92;
+      const bubbleId = 'dialogue-bubble-' + index;
+      rect(bubbleId, x, y, bubbleWidth, bubbleHeight, value.color || 'ink', 18, 4, 'bubble');
+      const bubbleLabel = label('dialogue-text-' + index, value.text || '', x + bubbleWidth / 2,
+        y + bubbleHeight / 2, 22);
+      bubbleLabel.dataset.wbCard = bubbleId;
+      const from = side === 'left' ? { x, y: y + bubbleHeight / 2 }
+        : { x: x + bubbleWidth, y: y + bubbleHeight / 2 };
+      const toward = centerOf(speaker.outline);
+      const length = Math.hypot(toward.x - from.x, toward.y - from.y) || 1;
+      const tailLength = facts.requestedTailLength == null ? Math.min(40, length) : facts.requestedTailLength;
+      const tip = { x: from.x + (toward.x - from.x) / length * tailLength,
+        y: from.y + (toward.y - from.y) / length * tailLength };
+      line('dialogue-tail-' + index, from.x, from.y, tip.x, tip.y, value.color || 'ink', 4, 'bubble-tail');
+      facts.bubbles.push({ tailLength, side, pointsAtSpeaker:
+        (toward.x - from.x) * (tip.x - from.x) + (toward.y - from.y) * (tip.y - from.y) > 0 });
+    });
 
   // Balance: lower the pan that carries the heavier choice.
   } else if (scene.pattern === 'balance') {
@@ -710,7 +833,9 @@ function drawPattern(scene, index) {
   }
 
   if (d.forceOverlap) {
-    label('forced-overlap', d.forceOverlap, 417, 208, 22, 'vermilion');
+    // The planted fault lands on the scene's first text, wherever the layout put it.
+    const target = marks.find(mark => mark.kind === 'text' && mark.box);
+    label('forced-overlap', d.forceOverlap, target ? target.box.x : 417, target ? target.box.y : 208, 22, 'vermilion');
   }
   if (d.connectorFault === 'diamond-corner' && shapes.has('branch-question') && shapes.has('branch-yes')) {
     const question = shapes.get('branch-question');
@@ -730,146 +855,12 @@ function drawPattern(scene, index) {
   transformGeometry(transform);
   group = sceneGroup;
   if (d.document) {
-    // The document stands beside the robot who opens it, PART_GAP from the robot's picture, as every other
-    // part keeps from its neighbors; speakerPart puts the robot at x 20 (left) or 814 minus its width (right).
-    const side = cast[0] && cast[0].side || 'left';
-    const castSpec = cast[0] && SC.cast[cast[0].id];
-    const robotWidth = castSpec ? TH.characters[castSpec.character].width * (castSpec.scale || 1) : 0;
-    // The same width boxPart gives a document: its widest line plus the padding on both sides.
-    const documentWidth = Math.ceil(Math.max(measuredTextWidth(d.document.title || 'Document', 22),
-      measuredTextWidth(d.document.content || '', 22)) + PART_PADDING * 2);
-    const documentCenter = side === 'right'
-      ? { x: 814 - robotWidth - PART_GAP - documentWidth / 2, y: 178 }
-      : { x: 20 + robotWidth + PART_GAP + documentWidth / 2, y: 178 };
-    boxPart('scene-document', d.document, documentCenter, 'document');
+    boxPart('scene-document', d.document, layout.point(.5, .68), 'document');
     facts.document = { id: 'scene-document', title: d.document.title || '', content: d.document.content || '' };
   }
   facts.shapes = [...shapes.values()];
   facts.connectors = connectors;
-  facts.cast = cast;
   return { index, pattern: scene.pattern, facts, marks: marks.map(mark => ({ id: mark.id, kind: mark.kind, box: mark.box })) };
-}
-
-let robotCast = [];
-function robotFaceSource(robot, face) {
-  const name = robot.character.faces[face] ? face : robot.character.default;
-  return { name, src: image(robot.character.faces[name]) };
-}
-function shapeBounds(shape) {
-  if (shape.kind === 'circle') return { x: shape.x - shape.r, y: shape.y - shape.r, w: shape.r * 2, h: shape.r * 2 };
-  if (shape.kind === 'diamond') return { x: shape.x - shape.w / 2, y: shape.y - shape.h / 2, w: shape.w, h: shape.h };
-  return { x: shape.x, y: shape.y, w: shape.w, h: shape.h };
-}
-function boxClearOfShapes(box, sceneShapes, clearance) {
-  return sceneShapes.every(shape => {
-    const bounds = shapeBounds(shape);
-    return box.x + box.w <= bounds.x - clearance || box.x >= bounds.x + bounds.w + clearance
-      || box.y + box.h <= bounds.y - clearance || box.y >= bounds.y + bounds.h + clearance;
-  });
-}
-function speakerPart(scene, meta, root, entry) {
-    const castSpec = SC.cast[entry.id];
-    const character = TH.characters[castSpec.character];
-    const width = character.width * (castSpec.scale || 1);
-    const height = width * character.aspect;
-    const x = entry.side === 'right' ? 814 - width : 20;
-    const baseY = 370 - height;
-    const first = robotFaceSource({ character }, character.default);
-    const node = el('image', { class: 'wb-robot', 'data-cast': entry.id, 'data-character': castSpec.character,
-      'data-face': first.name, x, y: baseY, width, height, href: first.src, preserveAspectRatio: 'xMidYMax meet' });
-    root.append(node);
-    const bubble = el('g', { class: 'wb-robot-bubble', 'data-speaker': entry.id });
-    const faceY = baseY + height * .28;
-    const speech = (scene.beats || []).filter(beat => beat.who === entry.id && beat.do === 'say');
-    const bubbleFontSize = 22;
-    const bubbleWidth = Math.max(112, ...speech.map(beat => measuredTextWidth(beat.text || '', bubbleFontSize) + 28));
-    const bubbleHeight = 58;
-    let bubbleX = entry.side === 'right' ? x - bubbleWidth - 12 : x + width + 12;
-    let bubbleY = faceY - bubbleHeight / 2;
-    const sceneShapes = meta.facts.shapes.filter(shape => shape.kind !== 'robot');
-    if (!boxClearOfShapes({ x: bubbleX, y: bubbleY, w: bubbleWidth, h: bubbleHeight }, sceneShapes, 60)) {
-      bubbleX = Math.max(8, Math.min(834 - bubbleWidth - 8, x + width / 2 - bubbleWidth / 2));
-      let bubbleBottom = baseY - 12;
-      for (const shape of sceneShapes) {
-        const bounds = shapeBounds(shape);
-        const horizontallyNear = bubbleX + bubbleWidth > bounds.x - 60 && bubbleX < bounds.x + bounds.w + 60;
-        if (horizontallyNear) bubbleBottom = Math.min(bubbleBottom, bounds.y - 60);
-      }
-      bubbleY = bubbleBottom - bubbleHeight;
-    }
-    const bubblePath = el('path', { d: `M${bubbleX + 12} ${bubbleY} H${bubbleX + bubbleWidth - 12} Q${bubbleX + bubbleWidth} ${bubbleY} ${bubbleX + bubbleWidth} ${bubbleY + 12} V${bubbleY + bubbleHeight - 12} Q${bubbleX + bubbleWidth} ${bubbleY + bubbleHeight} ${bubbleX + bubbleWidth - 12} ${bubbleY + bubbleHeight} H${bubbleX + 12} Q${bubbleX} ${bubbleY + bubbleHeight} ${bubbleX} ${bubbleY + bubbleHeight - 12} V${bubbleY + 12} Q${bubbleX} ${bubbleY} ${bubbleX + 12} ${bubbleY} Z`, class: 'wb-robot-bubble-box' });
-    const text = el('text', { x: bubbleX + bubbleWidth / 2, y: bubbleY + bubbleHeight / 2, class: 'wb-text wb-robot-bubble-text' });
-    text.style.fontSize = bubbleFontSize + 'px';
-    const aboveRobot = bubbleY + bubbleHeight < baseY;
-    const startX = aboveRobot ? Math.max(bubbleX + 12, Math.min(bubbleX + bubbleWidth - 12, entry.side === 'right' ? x + 4 : x + width - 4))
-      : entry.side === 'right' ? bubbleX + bubbleWidth : bubbleX;
-    const startY = aboveRobot ? bubbleY + bubbleHeight : faceY;
-    const endX = entry.side === 'right' ? x + 4 : x + width - 4;
-    const tail = el('path', { d: `M${startX} ${startY} L${endX} ${faceY}`, class: 'wb-robot-bubble-tail',
-      'data-tail-start-x': startX, 'data-tail-start-y': startY, 'data-tail-end-x': endX, 'data-tail-end-y': faceY });
-    bubble.append(bubblePath, tail, text);
-    root.append(bubble);
-    const robot = { id: entry.id, side: entry.side, node, bubble, text, character, width, height, x, baseY };
-    meta.facts.shapes.push({ id: 'robot:' + entry.id, kind: 'robot', x, y: baseY, w: width, h: height, radius: 0 });
-    if (scene.pattern === 'dialogue') {
-      const entries = (meta.facts.dialogueLines || []).map((value, index) => ({ value, index }))
-        .filter(({ value, index }) => (value.from || (index % 2 ? 'right' : 'left')) === entry.side);
-      entries.forEach(({ value, index }, speakerIndex) => {
-        const bubbleWidth = Math.max(180, measuredTextWidth(value.text || '', 22) + PART_PADDING * 2);
-        const bubbleHeight = 54;
-        const faceX = entry.side === 'right' ? x + 4 : x + width - 4;
-        const placement = speakerIndex === 0
-          ? { x: entry.side === 'right' ? faceX - 12 - bubbleWidth : faceX + 12, y: faceY + 18 }
-          : { x: Math.max(8, Math.min(834 - bubbleWidth - 8, faceX - bubbleWidth / 2)), y: faceY - 12 - bubbleHeight };
-        const box = { x: placement.x, y: placement.y, w: bubbleWidth, h: bubbleHeight };
-        const bubbleId = 'dialogue-bubble-' + index;
-        rect(bubbleId, box.x, box.y, box.w, box.h, value.color || 'ink', 18, 4, 'bubble');
-        const bubbleLabel = label('dialogue-text-' + index, value.text || '', box.x + box.w / 2, box.y + box.h / 2, 22);
-        bubbleLabel.dataset.wbCard = bubbleId;
-        const beside = speakerIndex === 0;
-        const start = beside
-          ? { x: entry.side === 'right' ? box.x + box.w : box.x,
-            y: Math.max(box.y + 12, Math.min(box.y + box.h - 12, faceY)) }
-          : { x: Math.max(box.x + 12, Math.min(box.x + box.w - 12, faceX)), y: box.y + box.h };
-        const dx = faceX - start.x;
-        const dy = faceY - start.y;
-        const directLength = Math.hypot(dx, dy) || 1;
-        const tailLength = meta.facts.requestedTailLength == null ? Math.min(40, directLength) : meta.facts.requestedTailLength;
-        const tip = { x: start.x + dx / directLength * tailLength, y: start.y + dy / directLength * tailLength };
-        line('dialogue-tail-' + index, start.x, start.y, tip.x, tip.y, value.color || 'ink', 4, 'bubble-tail');
-        meta.facts.bubbles.push({ tailLength, side: entry.side, pointsAtSpeaker: dx * (tip.x - start.x) + dy * (tip.y - start.y) > 0 });
-      });
-    }
-    return robot;
-}
-function drawRobotCast(scene, meta) {
-  robotCast = [];
-  const root = svg.querySelector(`.wb-scene[data-scene="${meta.index}"]`);
-  for (const entry of sceneCast(scene)) {
-    robotCast.push(speakerPart(scene, meta, root, entry));
-  }
-}
-function updateRobotCast(local, scene) {
-  const elapsed = Math.max(0, local - scene._erase);
-  const beatTimes = (scene.beats || []).map((_, index) => 450 + index * 900);
-  for (const robot of robotCast) {
-    const hop = elapsed < 300 && !REDUCE ? Math.sin(Math.PI * elapsed / 300) * 15 : 0;
-    robot.node.setAttribute('y', robot.baseY - hop);
-    let face = robot.character.default;
-    let saying = null;
-    (scene.beats || []).forEach((beat, index) => {
-      if (beatTimes[index] > elapsed || beat.who !== robot.id) return;
-      if (beat.face) face = beat.face;
-      if (beat.do === 'say') saying = elapsed - beatTimes[index] <= Math.max(1500, beat.hold || 0) ? beat : null;
-    });
-    const source = robotFaceSource(robot, face);
-    if (robot.node.dataset.face !== source.name) {
-      robot.node.dataset.face = source.name;
-      robot.node.setAttribute('href', source.src);
-    }
-    robot.bubble.toggleAttribute('data-on', Boolean(saying) && scene.pattern !== 'dialogue');
-    robot.text.textContent = saying ? saying.text : '';
-  }
 }
 
 const scenes = [];
@@ -879,7 +870,7 @@ for (const [index, scene] of SC.scenes.entries()) {
   starts.push(end);
   const lines = scene.lines || (scene.beats || []).filter(beat => beat.do === 'caption').map(beat => beat.text);
   scene.lines = lines.length ? lines : [''];
-  scene._duration = Math.max(LINE_MS, scene.lines.length * LINE_MS);
+  scene._duration = Math.max(DRAW_MS + HOLD_MS, scene.lines.length * LINE_MS);
   scene._erase = index ? ERASE_MS : 0;
   end += scene._duration + scene._erase;
   scenes.push({ index, pattern: scene.pattern, facts: {} });
@@ -910,21 +901,23 @@ function showScene(index) {
   if (shownScene === index) return;
   svg.querySelectorAll('.wb-scene').forEach(node => node.remove());
   currentMeta = drawPattern(SC.scenes[index], index);
-  drawRobotCast(SC.scenes[index], currentMeta);
   scenes[index] = currentMeta;
   shownScene = index;
   svg.append(marker);
 }
 function progressMarks(local, scene) {
   const drawStart = scene._erase;
-  const quickPattern = ['network', 'branch', 'timeline', 'balance'].includes(scene.pattern);
-  const usable = quickPattern ? 600 : Math.max(400, Math.min(DRAW_MS, scene._duration - HOLD_MS));
-  const progress = Math.max(0, Math.min(1, (local - drawStart) / usable));
-  const each = 1 / Math.max(1, marks.length);
   let active = null;
   let activeProgress = 0;
   marks.forEach((mark, i) => {
-    const markProgress = Math.max(0, Math.min(1, (progress - i * each) / each));
+    const lineIndex = Math.min(scene.lines.length - 1,
+      Math.floor(i * scene.lines.length / Math.max(1, marks.length)));
+    const first = Math.ceil(lineIndex * marks.length / scene.lines.length);
+    const last = Math.ceil((lineIndex + 1) * marks.length / scene.lines.length);
+    const count = Math.max(1, last - first);
+    const lineLocal = local - drawStart - lineIndex * LINE_MS;
+    const eachMs = DRAW_MS / count;
+    const markProgress = Math.max(0, Math.min(1, (lineLocal - (i - first) * eachMs) / eachMs));
     mark.node.style.opacity = markProgress > 0 ? 1 : 0;
     if (mark.node.tagName === 'path') {
       mark.node.style.strokeDasharray = '1';
@@ -960,7 +953,6 @@ function update(time) {
   const erasing = index > 0 && local < scene._erase;
   showScene(index);
   progressMarks(erasing ? 0 : local, scene);
-  updateRobotCast(local, scene);
   eraser.toggleAttribute('data-on', erasing && !REDUCE);
   if (erasing) {
     const progress = local / scene._erase;

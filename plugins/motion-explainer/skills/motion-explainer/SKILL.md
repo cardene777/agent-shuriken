@@ -1,13 +1,13 @@
 ---
 name: motion-explainer
-description: Explains how a mechanism works by playing one running example from start to end as a short video on one offline HTML page. By default, it draws each scene stroke by stroke on a hand-drawn whiteboard, choosing one of 17 question-led patterns and showing the line in a caption band; it also ships the earlier pixel-art cast theme and accepts another theme folder. Use when the user wants a mechanism, protocol, process, or system explained as an animated video with figures rather than as text, or when another skill needs an explainer video in its own look.
+description: Explains how a mechanism works by playing one running example from start to end as a short video on one offline HTML page. By default, it draws each scene gradually on a hand-drawn whiteboard, choosing a question-led pattern and showing the line in a caption band; it also ships the earlier pixel-art cast theme and accepts another theme folder. Use when the user wants a mechanism, protocol, process, or system explained as an animated video with figures rather than as text, or when another skill needs an explainer video in its own look.
 ---
 
 # Motion explainer
 
 This skill explains a mechanism by playing one running example from start to end as a short video, and answers the details with figures under the video.
 A video is made of two files: a theme, which sets the look, and a script, which says what happens.
-The theme is a folder with `theme.json` and, when it uses them, the faces of its characters and its pictures. The skill ships `themes/whiteboard`, the default hand-drawn board with three small marker-drawn robots, and `themes/pixel`, seven pixel-art characters with eight faces each. Another plugin can pass a theme folder of its own.
+The theme is a folder with `theme.json` and, when it uses them, the faces of its characters and its pictures. The skill ships `themes/whiteboard`, the default hand-drawn board without a cast, and `themes/pixel`, seven pixel-art characters with eight faces each. Another plugin can pass a theme folder of its own.
 The seven are `guide`, a guide with a headset; `glasses`, a young man with round glasses; `engineer`, an engineer with a tablet; `fox`; `owl`, a professor; `robot`; and `adventurer`, a game guide drawn in full body.
 The script is one JSON file with the cast, the things on screen, the scenes with their beats, and the figures.
 The engine lays out each scene so that the cast and the things never overlap, plays the beats on a clock that pauses and jumps to a step, and fires its effects from Sakuga VFX by finktheartist (MIT).
@@ -43,6 +43,7 @@ Talk to the user in the language they write in; the script takes the language of
 
 Read the material the user points at: a document, an issue, code, or the user's own words.
 Pick one concrete case that passes through the whole mechanism from its start to its end, such as one request, one parcel, or one payment, and give it real values, such as a time or an amount.
+Take every count, date, and amount in that example from a sample in the user's source material, such as a design document. Never invent an example the source does not have.
 Split its journey into steps, and each step into scenes that change one thing each: a thing that changes its state, a thing that moves, or a thing that appears.
 A step is a chapter name shared by the scenes in a row, and its start is marked on the time bar under the video.
 
@@ -61,8 +62,8 @@ Choose the pattern of every scene from the question that scene explains, so the 
 For every whiteboard scene, make the generation decisions in this order before building anything:
 
 1. Decide the scene's content: the one question it answers, the things it must show, and the one real sample line shown when it opens a document.
-2. Choose the parts and name their relations, such as left of, above, joined to, or enclosed by. A box part is the only way to draw a card, slip, bar label, event box, or document; a speaker part is the only way to place a robot or anything it says; the connector is the only way to join parts or draw an arrow; and a group mark is the only way to ring or mark related parts.
-3. Give those relative parts to the scene layout step. It reserves the speakers, measures every part, chooses one or two rows, scales the composition to about 80% of the free board, centers it, and refuses a scene that cannot fit at 22 px instead of overlapping it. Do not choose coordinates or fixed box sizes in the script.
+2. Choose the parts and name their relations, such as left of, above, joined to, or enclosed by. A box part is the only way to draw a card, slip, bar label, event box, or document; a person part draws a head circle, shoulder arc, and name only where the content needs a person; the connector is the only way to join parts or draw an arrow; and a group mark is the only way to ring or mark related parts.
+3. Give those relative parts to the scene layout step. Keep at most three top-level groups in one scene; split a larger composition into several scenes before generating it. The step measures every part, chooses one or two rows, scales the composition to about 80% of the free board, centers it, and refuses a scene that cannot fit at 22 px instead of overlapping it. Do not choose coordinates or fixed box sizes in the script.
 
 | Pattern | Use it to answer |
 |---|---|
@@ -83,8 +84,11 @@ For every whiteboard scene, make the generation decisions in this order before b
 | `dialogue` | Who asks and who answers? |
 | `balance` | Which side weighs more? |
 | `decisionMatrix` | Which option passes the rules? |
+| `thread` | What did people say, and in what order? |
+| `paper` | What does the document actually contain? |
+| `access` | Who can open the document? |
 
-Use `themes/whiteboard` unless the user or the skill that called this one names another theme folder. Cast its `robot-a`, `robot-b`, and `robot-c` only by those ids, and use their faces in `say` or `face` beats. Its scene `lines` still appear in the caption band under the board. Show the material through robots opening documents whose sheets carry a short title and one real content line; do not explain the material with diagrams alone. A `roadmap` scene is allowed only in a chapter marked `"procedure": true`.
+Use `themes/whiteboard` unless the user or the skill that called this one names another theme folder. It has no cast. Its scene `lines` appear in the caption band under the board, and a person is drawn with the pen only where the scene asks for one. Show material through sample messages, filled document rows, and access examples; do not explain the material with diagrams alone. A `roadmap` scene is allowed only in a chapter marked `"procedure": true`.
 When `themes/pixel` is named, choose the cast from its characters: one narrator for most subjects and one more cast member for each role that speaks for itself. Cast `guide` as the narrator unless the user or the skill that called this one names another character.
 Choose the questions the video leaves open, one figure each: `still` for one frame with labels, `flow` for the order of states, `compare` for two cases side by side, and `table` for values.
 
@@ -102,11 +106,12 @@ Choose a world that belongs to the subject, such as a sorting office for a queue
 Draw each thing the theme does not hold as SVG files in that direction, one file per state on one canvas size, such as `cache-empty.svg` and `cache-kept.svg`.
 
 Then write the script as JSON, as [the script format](references/script.md) describes; [the theme format](references/theme.md) describes a theme folder.
+Name the material files in the script's top-level `source` list. `build.py` refuses every date, amount, counted value, or marked person's name used on the board or in a caption when the source files do not contain it. A script without `source` builds with a warning, so add the field before treating the example as checked.
 [`examples/`](../../examples/) holds a script in English with one cast member and one in Japanese with two, each with its own pictures, and `rank-fusion`, a script in English whose chapters are questions and whose first chapter goes from one running example through how it works and the name after its meaning to the source and how a product uses it.
 
 - Keep every line to one short sentence in a speech bubble, and every label to the name of a thing, such as `Cache` or `Parcel`, never a sentence.
 - Give each `say` the face that fits the change: in `themes/pixel`, `explain` for a plain step, `surprised` for a problem or a miss, `cheer` for a result, `wait` while listening, `think` for a question, `trouble` for a failure, `agree` for a check that passes, and `present` for showing a thing on screen.
-- In `themes/whiteboard`, use `thinking` or `troubled` while a robot works through a question, `happy` when it understands, `talk` while it speaks, and `idle` while it listens. Put the real material on a `data.document` sheet with one content line when a scene explains a document.
+- In `themes/whiteboard`, put the real material in `thread` messages, `paper` rows, an `access` example, or a `data.document` sheet with one content line. Draw a named person figure only when that person is part of the scene's answer.
 - Give a beat an `fx` only for the change the reader must not miss.
 - Give each scene a `layout` of columns, from the left, of the things it shows; the cast stands at the edges.
 - Give a scene `links` only where the viewer must see what goes where, two arrows or fewer, each with a label of one or two words.
@@ -131,7 +136,22 @@ If the `page-design` skill is not installed, go on without the `verify` of `page
 Run that file as `python3 <that file> theme --keys light,dark,font.sans,font.mono <page.html>`, which reads `.design-theme.json` at the repository root, else `~/.design-theme.json`.
 Run it again after each build, since the build writes the page anew.
 
-## 4. Confirm the finished page
+## 4. Check a changed scene quickly, then confirm once
+
+When a scene changes, first build one HTML sample that contains only that scene and show it to the user for approval. Do not export the whole video for this approval.
+
+After the user approves the scene, build the full page and export only that scene's script-derived time range at half scale. Show its MP4, the frames every 500 ms, and the still of its last drawn frame:
+
+```bash
+S=<folder>/scripts; python3 "$S/record.py" <page.html> <scene.mp4> --scene <number-or-id> --scale 0.5
+S=<folder>/scripts; python3 "$S/capture.py" scene <page.html> <number-or-id> <out-folder> --scale 0.5
+```
+
+`record.py --scene` and `capture.py scene` use the same range computed from the embedded script in a few seconds, without starting a browser for the calculation. An unknown number or id is refused by name. The capture command saves only that scene every 500 ms and its last drawn frame.
+
+Export the whole video only once, after every scene is approved. Never export the whole video for each change.
+
+For that final confirmation, run:
 
 ```bash
 S=<folder>/scripts; python3 "$S/capture.py" scenes <page.html> <out-folder>

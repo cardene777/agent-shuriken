@@ -7,21 +7,21 @@ The `whiteboard` theme draws the explanation as marker ink on one framed board. 
 Decide a scene before generating it. First write the one question, the things that answer it, and the one real sample line a document will show. Next choose parts and relative relations such as left of, above, joined to, and enclosed by. Only then give the set to the scene layout step; never hand-place a repair after generation.
 
 - The box part is the only way to draw a card, slip, bar label, event box, or document. It measures its icon and text, keeps at least 10 px between an icon and its label, keeps at least 12 px of padding on every side, and returns its real outline. A caller never supplies its width or height.
-- The scene layout step is the only way to place a pattern. A pattern supplies parts with relative positions and relations, never pixels. The step reserves speakers first, keeps unrelated parts 60 px apart and enclosures 16 px from their contents, uses about 80% of the free board, centers the result, and uses two rows rather than text below 22 px. It refuses the scene by name when neither arrangement fits.
-- The connector is the only way to draw a line or arrow between parts. It meets the real edge of a circle, diamond, rounded box, or robot picture, stops an arrowhead 10 to 16 px before its target, and routes around every unrelated part.
+- The scene layout step is the only way to place a pattern. A pattern supplies parts with relative positions and relations, never pixels. It keeps unrelated parts 60 px apart and enclosures 16 px from their contents, uses about 80% of the free board, centers the result, and uses two rows rather than text below 22 px. A scene has at most three top-level groups; split a larger scene before generating it. The step refuses the scene by name when the group limit or either arrangement fails.
+- The connector is the only way to draw a line or arrow between parts. It meets the real edge of a circle, diamond, or rounded box, stops an arrowhead 10 to 16 px before its target, and routes around every unrelated part.
 - A group mark is the only way to draw a ring or winner mark. It follows the group's returned outline with 16 px clearance, so it cannot cross a title.
-- The speaker part is the only way to place a robot or a line it says. It reserves the robot and bubble together, puts the bubble beside or above the face on the free side with 60 px clearance, and ends its tail at the face within 40 px. The `dialogue` pattern uses speaker parts for every line.
-- The document form of the box part always shows one title and one content line. A scene that opens a document places its speaker part beside that document.
+- A person is drawn only when the scene's content needs one. The person part uses the board's pen weight for a head circle and a shoulder arc, then writes the person's name under it. It is never a picture or a standing cast member.
+- The document form of the box part shows its title and either one content line or sample rows separated by ruled lines.
 
 - Lay out the whole scene before drawing. Keep its visual center near the board center, preserve every object's aspect ratio, and leave at least 60 px between separate objects.
-- Draw every line, frame, icon, and word one stroke at a time. The marker tip sits at the end of the active stroke. Use a pen icon for an object, never words written over an icon.
+- Draw every line, frame, icon, and word one stroke at a time. Reveal the parts in the order the caption talks about them, one part at a time, so the board never shows the whole scene in its first second. The marker tip sits at the end of the active stroke. Use a pen icon for an object, never words written over an icon.
 - Use no floating motion without meaning. A large scene change wipes the full board with the eraser; a continuing scene may keep and add to its drawing.
 - Write for a reader new to the subject. Do not use an obscure term where plain words say the same thing.
 - Keep a caption on screen for at least 5 s. Finish drawing at least 2.5 s before its caption ends, leaving that time for reading.
 - Leave 16 px between a bracket or enclosing mark and its contents.
-- Cast only the theme's small marker-drawn robots. A robot stands on the board at 22 to 28% of the board height, at least 60 px clear of every drawn shape. It enters with one rise and landing of about 300 ms, then stands still. A `say` or `face` beat names one of that robot's faces. A speech-bubble tail is at most 40 px and ends in the upper 45% of the speaking robot's picture.
-- Show material as material, not only as diamonds and part boxes. A document is a pen-drawn sheet with a short title and one real, short content line.
-- A connector starts and ends on the real outline of the shapes it joins: the radius of a circle, the four sides of a diamond, the rounded outline of a box, or the picture bounds of a robot. It never runs within 6 px along an outline for more than 40 px and never crosses a shape it does not join. It never loops, folds back, or crosses another connector.
+- The whiteboard has no cast. Its lines remain captions under the board. When a person matters to the explanation, draw that person as board content with the person part.
+- Show material as material, not only as diamonds and part boxes. Use `thread` for messages, `paper` for a filled sheet, and `access` for who can and cannot open one document.
+- A connector starts and ends on the real outline of the shapes it joins: the radius of a circle, the four sides of a diamond, or the rounded outline of a box. It never runs within 6 px along an outline for more than 40 px and never crosses a shape it does not join. It never loops, folds back, or crosses another connector.
 
 ## Choosing a pattern
 
@@ -44,6 +44,9 @@ Decide a scene before generating it. First write the one question, the things th
 | `dialogue` | Who asks and who answers? | Cast the theme's robots as speakers. Keep each bubble beside its speaker, and end its tail within the upper 45% of that robot's picture. |
 | `balance` | Which side weighs more? | Use two ropes per pan, keep cards 16 px clear of the scale, and hang the heavier pan lower. |
 | `decisionMatrix` | Which option passes the rules? | Put rules in columns, options in rows, checks and crosses in the cells, and the final decision in the last column. |
+| `thread` | What did people say, and in what order? | Draw each message from top to bottom with a square speaker mark, the person's name and date, and the sample message text. |
+| `paper` | What does the document actually contain? | Draw one folded-corner sheet with a title and sample rows separated by ruled lines. |
+| `access` | Who can open the document? | Draw named person figures, an opened sheet for each person who can open it, and a closed sheet with a lock for each person who cannot. |
 
 ## Script fields
 

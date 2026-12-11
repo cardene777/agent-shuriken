@@ -19,7 +19,7 @@ WORDS = ("don", "pon", "kachi", "shu", "zuza", "gogo")
 PICTURE_TYPES = (".png", ".webp", ".jpg", ".jpeg", ".svg")
 WHITEBOARD_PATTERNS = ("chapterDoor", "roadmap", "network", "zoom", "comparison", "beforeAfter",
                        "layers", "exploded", "table", "bars", "scatter", "branch", "cycle",
-                       "timeline", "dialogue", "balance", "decisionMatrix")
+                       "timeline", "dialogue", "balance", "decisionMatrix", "thread", "paper", "access")
 
 FIELDS = {
     "theme": ("name", "font", "colors", "fx", "floorY", "mark", "characterScale", "pixelated", "pen", "characters", "images"),
@@ -28,7 +28,7 @@ FIELDS = {
     "theme.characters": ("default", "faces", "head", "scale"),
     "theme.images": ("file", "px", "crop", "group", "jpeg"),
     "theme.anchors": ("anchors",),
-    "script": ("lang", "title", "subtitle", "lead", "chapters", "cast", "images", "objects", "scenes", "figures"),
+    "script": ("lang", "title", "subtitle", "lead", "chapters", "source", "cast", "images", "objects", "scenes", "figures"),
     "script.cast": ("character", "label", "tone", "scale"),
     "script.images": ("file", "px", "quality"),
     "object.nodes": ("type", "title", "levels", "edges", "gap", "rowGap", "size"),
@@ -50,7 +50,7 @@ FIELDS = {
     "part.counter": ("type", "id", "hidden", "start", "total", "unit", "label", "look"),
     "part.image": ("type", "id", "hidden", "image", "states", "width", "height"),
     "part.field": ("type", "id", "hidden", "label", "placeholder"),
-    "scene": ("chapter", "procedure", "pattern", "data", "lines", "cast", "objects", "layout", "floor", "zoom", "gap", "links", "beats"),
+    "scene": ("id", "chapter", "procedure", "pattern", "data", "lines", "cast", "objects", "layout", "floor", "zoom", "gap", "links", "beats"),
     "scene.link": ("id", "from", "to", "label", "tone", "dash", "hidden", "overlap"),
     "scene.cast": ("id", "side"),
     "beat": ("do", "wait", "hold", "fx", "fxAt"),
@@ -586,6 +586,8 @@ def check(theme, script, theme_dir, script_dir):
     if not isinstance(cast, dict):
         p.add("cast", "must map each id to a cast member")
         cast = {}
+    if theme.get("pen") and cast:
+        p.add("cast", "the whiteboard has no cast; draw a person as scene content only where needed")
     for cid, c in cast.items():
         where = "cast.%s" % cid
         if not p.fields(where, c, "script.cast"):

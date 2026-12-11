@@ -9,9 +9,13 @@
 
 Usage:
   capture.py scenes <page.html> <out-dir>
+  capture.py scene <page.html> <scene-number-or-id> <out-dir> [--scale 0.5]
   capture.py sheet <page.html> <out.png> [--every <ms>] [--cols <n>]
 
-scenes saves the middle and the end of every scene as scene-<NN>-mid.png and scene-<NN>-end.png,
+scenes saves the middle and the end of every scene as scene-<NN>-mid.png and scene-<NN>-end.png.
+scene computes its range from the script embedded in the page, then saves frames of only that scene
+every 500 ms and its last drawn frame. `--scale` scales those files, with 0.5 intended for a quick check.
+The full-size frames are
 896 x 504 each. sheet saves one picture with a frame every <ms> milliseconds (1000 unless --every
 says otherwise), <cols> to a row (4 unless --cols says otherwise), each with its time under it.
 
@@ -41,10 +45,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import browser  # noqa: E402
+import scene_range  # noqa: E402
 import with_pillow  # noqa: E402
 
 W, H = 896, 504
-USAGE = "usage: capture.py scenes <page.html> <out-dir>\n       capture.py sheet <page.html> <out.png> [--every <ms>] [--cols <n>]"
+USAGE = ("usage: capture.py scenes <page.html> <out-dir>\n"
+         "       capture.py scene <page.html> <scene-number-or-id> <out-dir> [--scale 0.5]\n"
+         "       capture.py sheet <page.html> <out.png> [--every <ms>] [--cols <n>]")
 
 # Records errors before the engine runs, and runs animation frames on timers, which run on virtual time.
 WATCH = ("<script>window.__errors = []; addEventListener('error', e => __errors.push(String(e.message || e)));"
@@ -81,13 +88,19 @@ def report(page, work):
     return json.loads(html.unescape(m.group(1))) if m and m.group(1).strip() else None
 
 
-def frames(page, work, times, names):
+def frames(page, work, times, names, scale=1.0):
     """Saves a screenshot of the video at each time; returns the paths, in order."""
     def one(job):
         t, name = job
         copy = os.path.join(work, "frame-%d.html" % t)
         open(copy, "w", encoding="utf-8").write(insert(page, FRAME_CSS + "<script>window.SHOT_T = %d;</script>" % t))
-        return name if browser.shot("file://" + copy, name, "%dx%d" % (W, H), False, budget=4000) == 0 else None
+        if browser.shot("file://" + copy, name, "%dx%d" % (W, H), False, budget=4000) != 0:
+            return None
+        if scale != 1:
+            from PIL import Image
+            with Image.open(name) as image:
+                image.resize((round(W * scale), round(H * scale)), Image.Resampling.LANCZOS).save(name)
+        return name
     with ThreadPoolExecutor(max_workers=4) as pool:
         return list(pool.map(one, zip(times, names)))
 
@@ -123,6 +136,27 @@ def scenes(page, out_dir, work):
     return errors_of(got)
 
 
+def scene(page, selector, out_dir, work, scale):
+    try:
+        chosen = scene_range.resolve(scene_range.script_from_page(page), selector)
+    except ValueError as error:
+        print("motion-explainer: %s" % error, file=sys.stderr)
+        return 1
+    os.makedirs(out_dir, exist_ok=True)
+    times = list(range(chosen["start"], chosen["end"], 500))
+    prefix = "scene-%02d" % chosen["number"]
+    names = [os.path.join(out_dir, "%s-%06d.png" % (prefix, time - chosen["start"])) for time in times]
+    times.append(chosen["draw_end"] - 1)
+    names.append(os.path.join(out_dir, prefix + "-end.png"))
+    saved = frames(page, work, times, names, scale)
+    if None in saved:
+        print("motion-explainer: the browser did not save every frame", file=sys.stderr)
+        return 1
+    print("saved %d frames and the last drawn frame of scene %d to %s at scale %g" %
+          (len(saved) - 1, chosen["number"], out_dir, scale))
+    return 0
+
+
 def sheet(page, out, every, cols, work):
     from PIL import Image, ImageDraw
     got = report(page, work)
@@ -154,18 +188,34 @@ def sheet(page, out, every, cols, work):
 
 
 def main(argv):
-    if len(argv) < 3 or argv[0] not in ("scenes", "sheet"):
+    if len(argv) < 3 or argv[0] not in ("scenes", "scene", "sheet"):
         print(USAGE, file=sys.stderr)
         return 2
-    command, page_path, out = argv[:3]
-    every, cols, rest = 1000, 4, argv[3:]
+    command, page_path = argv[:2]
+    if command == "scene":
+        if len(argv) < 4:
+            print(USAGE, file=sys.stderr)
+            return 2
+        selector, out, rest = argv[2], argv[3], argv[4:]
+    else:
+        selector, out, rest = None, argv[2], argv[3:]
+    every, cols, scale = 1000, 4, 1.0
     while rest:
         if command == "sheet" and rest[0] in ("--every", "--cols") and len(rest) > 1 and rest[1].isdigit() and int(rest[1]) > 0:
             every, cols = (int(rest[1]), cols) if rest[0] == "--every" else (every, int(rest[1]))
             rest = rest[2:]
+        elif command == "scene" and rest[0] == "--scale" and len(rest) > 1:
+            try:
+                scale = float(rest[1])
+            except ValueError:
+                scale = 0
+            rest = rest[2:]
         else:
             print(USAGE, file=sys.stderr)
             return 2
+    if not 0 < scale <= 1:
+        print("motion-explainer: --scale must be above 0 and at most 1", file=sys.stderr)
+        return 2
     try:
         page = open(page_path, encoding="utf-8").read()
     except OSError as e:
@@ -178,14 +228,26 @@ def main(argv):
     try:
         if command == "scenes":
             return scenes(page, out, work)
+        if command == "scene":
+            return scene(page, selector, out, work, scale)
         return sheet(page, out, every, cols, work)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4 or sys.argv[1] not in ("scenes", "sheet"):
+    if len(sys.argv) < 4 or sys.argv[1] not in ("scenes", "scene", "sheet"):
         print(USAGE, file=sys.stderr)
         sys.exit(2)
+    if sys.argv[1] == "scene":
+        if len(sys.argv) < 5:
+            print(USAGE, file=sys.stderr)
+            sys.exit(2)
+        try:
+            with open(sys.argv[2], encoding="utf-8") as page_file:
+                scene_range.resolve(scene_range.script_from_page(page_file.read()), sys.argv[3])
+        except (OSError, ValueError) as error:
+            print("motion-explainer: %s" % error, file=sys.stderr)
+            sys.exit(1)
     with_pillow.ensure(__file__)
     sys.exit(main(sys.argv[1:]))

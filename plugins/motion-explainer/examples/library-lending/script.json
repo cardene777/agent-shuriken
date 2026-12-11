@@ -3,24 +3,17 @@
   "title": "図書館の貸し出しを17の描き方で見る",
   "lead": "同じ貸し出しを、問いに合う17種類の手描き図で見ます。",
   "chapters": "bar",
-  "cast": {
-    "案内役": {"character": "robot-a", "label": "案内役"},
-    "読み手": {"character": "robot-b", "label": "読み手"},
-    "手伝い役": {"character": "robot-c", "label": "手伝い役"}
-  },
+  "source": ["lending-rules.ja.md"],
   "scenes": [
     {
-      "chapter": "入口",
-      "pattern": "chapterDoor",
-      "data": {"title": "貸し出しの流れ", "question": "返す日はいつ決まる？", "document": {"title": "貸出票", "content": "返却期限は4月8日"}},
-      "cast": [{"id": "案内役", "side": "left"}],
-      "beats": [
-        {"do": "face", "who": "案内役", "face": "troubled"},
-        {"do": "face", "who": "案内役", "face": "thinking"},
-        {"do": "face", "who": "案内役", "face": "troubled"},
-        {"do": "face", "who": "案内役", "face": "happy"}
-      ],
-      "lines": ["案内役が貸出票を開くと、返す日が書かれています。"]
+      "id": "lending-thread",
+      "chapter": "貸し出しの記録",
+      "pattern": "thread",
+      "data": {"title": "読み手と貸し出しの係", "messages": [
+        {"badge": "読", "name": "読み手", "date": "4月1日", "text": "海の本を借りたい", "color": "teal"},
+        {"badge": "係", "name": "貸し出しの係", "date": "4月1日", "text": "返す日は4月8日", "color": "gold"}
+      ]},
+      "lines": ["読み手と貸し出しの係が、借りる本と返す日を上から順に記録します。"]
     },
     {
       "chapter": "手順",
@@ -52,11 +45,6 @@
         {"text": "予約した人", "icon": "person", "color": "gold"},
         {"text": "返す日", "icon": "calendar", "color": "vermilion"}
       ]},
-      "cast": [{"id": "読み手", "side": "right"}],
-      "beats": [
-        {"do": "face", "who": "読み手", "face": "troubled"},
-        {"do": "face", "who": "読み手", "face": "happy"}
-      ],
       "lines": ["読み手は迷った後、予約した本に必要な情報を見つけます。"]
     },
     {
@@ -100,12 +88,15 @@
       "lines": ["一つの貸し出しを、本、利用者、係、返す日に分けて見ます。"]
     },
     {
-      "chapter": "一覧",
-      "pattern": "table",
-      "data": {"title": "貸し出しの一覧", "columns": ["本", "利用者", "返す日"], "rows": [
-        ["海の本", "利用者A", "4月8日"], ["星の本", "利用者B", "4月15日"], ["森の本", "利用者C", "4月22日"]
+      "id": "lending-slip",
+      "chapter": "貸出票",
+      "pattern": "paper",
+      "data": {"title": "貸し出しの見本", "documentTitle": "貸出票", "rows": [
+        {"label": "本", "value": "海の本"},
+        {"label": "読み手", "value": "利用者A"},
+        {"label": "返す日", "value": "4月8日", "color": "vermilion"}
       ]},
-      "lines": ["複数の貸し出しを同じ三つの観点で表に並べます。"]
+      "lines": ["貸出票には、借りる本、読み手、返す日が罫線で分けて書かれます。"]
     },
     {
       "chapter": "数",
@@ -133,11 +124,6 @@
       "chapter": "条件",
       "pattern": "branch",
       "data": {"question": "予約がある？", "yes": {"text": "予約した人へ", "icon": "person", "color": "teal"}, "no": {"text": "棚へ戻す", "icon": "shelf", "color": "vermilion"}},
-      "cast": [{"id": "案内役", "side": "left"}],
-      "beats": [
-        {"do": "say", "who": "案内役", "text": "予約を確かめよう", "face": "talk"},
-        {"do": "face", "who": "案内役", "face": "happy"}
-      ],
       "lines": ["予約があるかを問い、答えに合わせて二つの道へ分かれます。"]
     },
     {
@@ -161,20 +147,15 @@
       "lines": ["貸し出しから予約へ渡すまでの出来事を、日付の順に並べます。"]
     },
     {
-      "chapter": "会話",
-      "pattern": "dialogue",
-      "data": {"left": {"text": "利用者", "color": "teal"}, "right": {"text": "貸し出しの係", "color": "vermilion"}, "lines": [
-        {"from": "left", "text": "この本を借りたい", "color": "teal"},
-        {"from": "right", "text": "返す日は4月8日", "color": "gold"},
-        {"from": "left", "text": "予約もできる？", "color": "vermilion"}
+      "id": "reservation-access",
+      "chapter": "予約記録を開ける人",
+      "pattern": "access",
+      "data": {"documentTitle": "予約記録", "openText": "開ける", "closedText": "開けない", "people": [
+        {"name": "読み手", "canOpen": true, "color": "teal"},
+        {"name": "貸し出しの係", "canOpen": true, "color": "gold"},
+        {"name": "別の利用者", "canOpen": false, "color": "vermilion"}
       ]},
-      "cast": [{"id": "案内役", "side": "left"}, {"id": "読み手", "side": "right"}],
-      "beats": [
-        {"do": "say", "who": "案内役", "text": "この本を借りたい", "face": "talk"},
-        {"do": "say", "who": "読み手", "text": "返す日は4月8日", "face": "talk"},
-        {"do": "face", "who": "案内役", "face": "happy"}
-      ],
-      "lines": ["二体のロボットが、借りる本と返す日を順に確かめます。"]
+      "lines": ["読み手と貸し出しの係は予約記録を開けますが、別の利用者には鍵が掛かります。"]
     },
     {
       "chapter": "重さ",
@@ -188,8 +169,7 @@
       "data": {"title": "貸し出しの判定", "columns": ["棚にある", "予約なし", "決まり"], "rows": [
         ["✓", "✓", "採る"], ["✓", "✗", "採らない"]
       ]},
-      "cast": [{"id": "手伝い役", "side": "right"}],
-      "lines": ["手伝い役と二つの決まりを確かめ、貸し出す本を最後の列で判定します。"]
+      "lines": ["二つの決まりを確かめ、貸し出す本を最後の列で判定します。"]
     }
   ]
 }

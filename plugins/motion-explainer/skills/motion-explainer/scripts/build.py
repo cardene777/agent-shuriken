@@ -42,6 +42,7 @@ SKILL = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 import schema  # noqa: E402
+import sources  # noqa: E402
 import with_pillow  # noqa: E402
 
 USAGE = "usage: build.py [<theme-dir>] <script.json> <out.html>"
@@ -223,6 +224,8 @@ def main(argv):
     problems = schema.check(theme, script, theme_dir, script_dir)
     if problems:
         refuse(problems)
+    if sources.check(script, script_dir):
+        return 1
 
     pics = Pictures(bool(theme.get("pixelated")))
     images = theme.get("images", {})
@@ -237,7 +240,7 @@ def main(argv):
 
     built = {k: v for k, v in theme.items() if k not in ("images", "characters")}
     built.update(images=pics.images, aspect=pics.aspect, vbox=pics.vbox, anchors=pics.anchors, characters=characters)
-    play = {k: v for k, v in script.items() if k != "images"}
+    play = {k: v for k, v in script.items() if k not in ("images", "source")}
 
     ui = json.load(open(os.path.join(SKILL, "templates", "ui.json"), encoding="utf-8"))
     words = ui[script["lang"]]

@@ -16,6 +16,7 @@ The play button shows a play, pause, or replay icon and keeps the matching word 
 | `subtitle` | no | A shorter line under the title in the frame |
 | `lead` | no | One sentence above the video that says what it follows |
 | `chapters` | no | `tabs` shows the named chapters as a Sakuga VFX tab bar at the top of the frame, whose tab slides to the chapter that plays; `bar` shows nothing at the top of the frame and marks the chapters on the time bar, and the things may use the top of the frame; the name of the chapter shows under the title when left out |
+| `source` | no | Text files such as Markdown, text, JSON, or CSV, as paths from the script's folder. `build.py` checks that every date, amount, counted value, and marked person's name used in an example occurs in these files. Without this field it warns and continues |
 | `cast` | no | The cast members by id, below |
 | `images` | no | The pictures of this script alone by name, below |
 | `objects` | no | The things on screen by id, below. An id holds no dot |
@@ -190,8 +191,9 @@ Its start is marked on the time bar under the video.
 | Field | Needed | What it holds |
 |---|---|---|
 | `chapter` | no | The name of the step this scene belongs to, shown under the title |
+| `id` | no | A stable id that `record.py --scene` and `capture.py scene` may use instead of the scene number |
 | `procedure` | no | `true` when this chapter is a fixed procedure followed in order; required by the whiteboard `roadmap` pattern |
-| `pattern` | whiteboard | One of the 17 whiteboard pattern names in [the whiteboard reference](whiteboard.md) |
+| `pattern` | whiteboard | One of the whiteboard pattern names in [the whiteboard reference](whiteboard.md) |
 | `data` | no | The labels, values, icons, choices, and optional `document` the named whiteboard pattern lays out |
 | `lines` | whiteboard | One or more caption lines; each stays under the board for at least 5 s with at least 2.5 s after drawing for reading |
 | `cast` | no | The cast members on screen, by id or as `{"id": ..., "side": ...}` |
@@ -213,9 +215,9 @@ A cast member in `cast`:
 The cast stands in columns at the left and right edges.
 The objects sit at the middle of the frame, scaled to fit, and move off it only as far as the cast needs, so nothing overlaps.
 A thing that arrives while a thing that stays slides to a new place fades in after the slide ends, so it never shows over the sliding one.
-With the whiteboard theme, cast `robot-a`, `robot-b`, or `robot-c`. A `say` or `face` beat names a face that character has. The robot hops once on entry, then stands still, and a `say` bubble ends its tail at the speaking robot's face.
+The whiteboard theme refuses `cast`. Its `lines` remain captions under the board. When the content needs a person, a pattern draws a head circle, shoulder arc, and name with the pen as board content.
 
-For a whiteboard scene, `data.document` is an object with `title` and `content`. It draws one sheet beside the robot, with the short title and one real, short sample line from the material written on the sheet.
+For a whiteboard scene, `data.document` is an object with `title` and `content`. It draws one sheet with the short title and one real, short sample line from the material. The `paper` pattern instead accepts sample `rows`, and `thread` and `access` show messages and document access from their sample content.
 
 A link in `links` draws an arrow from the edge of one box to the edge of another, so a viewer sees what goes where.
 The arrow is a thick line and a notched head with an ink outline, and white dots flow along it and on into the head up to its tip while the video plays:
