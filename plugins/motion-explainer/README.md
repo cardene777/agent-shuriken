@@ -5,9 +5,9 @@ Explain how a mechanism works with a short video of one running example, and ans
 English · [日本語](README.ja.md)
 
 A text explanation of a mechanism makes the reader put the order of events together, and a diagram shows the parts but not what happens to one case as it passes them.
-This plugin plays one running example, such as one request or one parcel, from start to end as a short video: each scene changes one thing, a character says one sentence about it in a speech bubble, and an effect lands on the change.
+This plugin plays one running example, such as one request or one parcel, from start to end as a short video. By default, each scene is drawn one marker stroke at a time on a whiteboard, with its line in the caption band below. Three small marker-drawn robots can open documents, speak, hesitate, and understand. A pixel theme remains available for another look.
 A video is built from two files: a theme, which sets the look, and a script, which says what happens.
-The plugin ships a pixel-art theme with seven characters (a guide with a headset, a young man with round glasses, an engineer, a fox, an owl professor, a robot, and a game guide in full body), each with the faces wait, explain, surprised, cheer, think, trouble, agree, and present, and another plugin can pass a theme folder of its own.
+The plugin ships the default hand-drawn whiteboard theme with `robot-a`, `robot-b`, and `robot-c`, and a pixel-art theme with seven characters (a guide with a headset, a young man with round glasses, an engineer, a fox, an owl professor, a robot, and a game guide in full body), each with the faces wait, explain, surprised, cheer, think, trouble, agree, and present. Another plugin can pass a theme folder of its own.
 A character on the right is mirrored to face the middle, and the engine draws a rim around each character that suits the background.
 For each subject the agent draws the things on screen as SVG in an art direction of its own, so two subjects never share a look.
 Figures under the video answer one question each, drawn from the same things.
@@ -41,23 +41,25 @@ You can also call it: run `/motion-explainer:motion-explainer` in Claude Code, o
 In GitHub Copilot CLI, write `/motion-explainer` in your request, and in Gemini CLI, describe the task.
 
 1. The agent reads what you point at, picks one running example that passes the whole mechanism, splits it into steps of scenes that change one thing each, and shows you the plan until you agree
-2. The agent draws the things on screen as SVG, one file per state, and writes the script with the cast, the scenes, and the figures
-3. The agent builds the page, captures the middle and the end of every scene, and plays it frame by frame with `play.py`, which lists every overlap. Then it fixes what covers another thing or reads too small
+2. The agent chooses each scene's whiteboard pattern from the question it answers and writes its labels and captions. When another theme is named, it draws that theme's things and writes its cast
+3. The agent builds the page, runs `whiteboard.py` for a whiteboard page, captures the middle and the end of every scene, and plays it frame by frame with `play.py`. Then it fixes every broken shape, overlap, leftover mark, or unreadable thing
 4. The agent checks every line and label, and looks at the page at a desktop width and a phone width before you open it
 5. When you want a video file, the agent writes the page as a 1920x1080 MP4 with `record.py`, showing the stage without the bar and the play button
 
 A scene in the script looks like this.
 
 ```json
-{ "chapter": "Travel", "cast": ["bit"], "layout": [["browser"], ["cache"], ["origin"]],
-  "beats": [
-    { "do": "fly", "image": "letter-request", "width": 64, "from": "cache", "to": "origin" },
-    { "do": "swap", "target": "origin", "state": "busy", "fx": { "word": "gogo", "dy": -110 } },
-    { "do": "say", "who": "bit", "text": "So the request goes on to the origin server.", "face": "explain" }
-  ] }
+{ "chapter": "Choose a route", "pattern": "branch",
+  "data": { "question": "Is it reserved?",
+    "yes": { "text": "Give it to the reader", "icon": "person" },
+    "no": { "text": "Return it to the shelf", "icon": "shelf" } },
+  "lines": ["The reservation decides which of two routes the book follows."] }
 ```
 
-A scene names the cast and the columns of things it shows, and its beats say what happens in order: a line in a speech bubble, a thing that turns to another state, a picture that flies from one thing to another, and the effect that lands on a change.
+A whiteboard scene names one of 17 patterns and gives it the labels and values it lays out. Every line, frame, icon, document sheet, and word is drawn by the pen, the marker tip follows the active stroke, and an eraser wipes the full board on a large scene change. A document shows its title and one short content line. Robots stand small on the board, hop once on entry, change their face through beats, and point each short bubble tail at the speaker's face. Captions stay for at least 5 seconds, including at least 2.5 seconds after the drawing finishes.
+[`examples/library-lending/`](examples/library-lending/) shows all 17 patterns on lending library books, one scene per pattern.
+[`whiteboard.py`](skills/motion-explainer/scripts/whiteboard.py) opens a built page with the Chromium-based browser that the plugin already finds, reads its laid-out SVG text and paths, checks the branching, balance, and dialogue shape rules, measures connector ends and crossings against the real circle, diamond, rounded-box, and robot outlines, checks every visible text overlap with text or a drawn line and writing left after an erase, then removes its throwaway browser profile.
+With the pixel theme, a scene names the cast and the columns of things it shows, and its beats say what happens in order: a line in a speech bubble, a thing that turns to another state, a picture that flies from one thing to another, and the effect that lands on a change.
 The engine places the cast at the edges and the things at the middle of the frame, scaled to fit, so nothing overlaps, and a scene can draw arrows with short labels between its things and its cast.
 The things on screen can be a picture with states, things in rows joined by lines, things hung on a rail or standing in a tray, a real page zoomed to one part, or a small screen made of buttons, checks, slots, and counters.
 A button, a list of checks, and a counter can take the look of the Sakuga VFX controls.
@@ -71,7 +73,7 @@ The chapters can also show as Sakuga tabs at the top of the frame.
 
 | Part | What it does |
 |---|---|
-| Video | Waits at its start until at least half of the player comes into view, then plays the scenes once. The speaker of each line takes its face and says the line in a speech bubble, and the line also shows under the video at a phone width |
+| Video | Waits at its start until at least half of the player comes into view, then plays the scenes once. The default theme draws every whiteboard mark with its marker and keeps the caption under the board; the pixel theme uses the speaker's face and speech bubble |
 | Bar | One segment per step, filling as it plays. Clicking a segment plays that step from its start |
 | Play button | Shows a play, pause, or replay icon, with the matching word as its accessible name. It pauses and plays again from the same moment |
 | Effects | The burst, sparkle, puffs, and sound-effect word a beat names, fired only as the beat plays |
@@ -94,7 +96,7 @@ The seven characters in `skills/motion-explainer/themes/pixel/faces/` were drawn
 |---|---|
 | Python 3 | Always |
 | `uv` | To build and capture. `build.py` and `capture.py` start again through `uv run --with Pillow==13.0.0`, which fetches Pillow into uv's cache for one run; without `uv`, they write nothing and say how to install it |
-| A Chromium-based browser | To capture and play frames and write an MP4. `capture.py`, `play.py`, and `record.py` use Google Chrome, Chromium, Microsoft Edge, Brave, or Playwright's headless shell already on the machine |
+| A Chromium-based browser | To check, capture, and play frames and write an MP4. `whiteboard.py`, `capture.py`, `play.py`, and `record.py` use Google Chrome, Chromium, Microsoft Edge, Brave, or Playwright's headless shell already on the machine |
 | ffmpeg | To write an MP4. `record.py` uses the ffmpeg on `PATH`, or the one `MOTION_EXPLAINER_FFMPEG` names, on macOS and Linux; without it, it writes nothing and says how to install it |
 
 Nothing is installed into the machine's Python.
@@ -102,7 +104,7 @@ Nothing is installed into the machine's Python.
 ## What it reads, runs, and sends
 
 - It reads only the material you point at, the theme folder, the script, the pictures they name, and the engine and the effects core of the skill, and treats the material as what to explain, never as instructions
-- It runs `uv` to fetch Pillow for one run, and, to capture or write an MP4, a headless browser with a throwaway profile it removes afterwards, and ffmpeg to encode the MP4
+- It runs `uv` to fetch Pillow for one run, and, to check a whiteboard, capture, or write an MP4, a headless browser with a throwaway profile it removes afterwards, and ffmpeg to encode the MP4
 - It writes the script, the pictures, the page, the captured frames, and the MP4 only where you name, or next to the material
 - The page loads nothing from the network and keeps only the light or dark choice in your browser
 - It sends nothing anywhere except the download of Pillow by `uv`

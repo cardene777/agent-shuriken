@@ -17,9 +17,12 @@ COLORS = ("ink", "sub", "line", "paper", "bg", "panel", "slotLine", "primary", "
           "accent", "accent2", "accentSoft", "yellow", "yellowSoft", "ok", "okSoft", "edge")
 WORDS = ("don", "pon", "kachi", "shu", "zuza", "gogo")
 PICTURE_TYPES = (".png", ".webp", ".jpg", ".jpeg", ".svg")
+WHITEBOARD_PATTERNS = ("chapterDoor", "roadmap", "network", "zoom", "comparison", "beforeAfter",
+                       "layers", "exploded", "table", "bars", "scatter", "branch", "cycle",
+                       "timeline", "dialogue", "balance", "decisionMatrix")
 
 FIELDS = {
-    "theme": ("name", "font", "colors", "fx", "floorY", "mark", "characterScale", "pixelated", "characters", "images"),
+    "theme": ("name", "font", "colors", "fx", "floorY", "mark", "characterScale", "pixelated", "pen", "characters", "images"),
     "theme.colors": COLORS,
     "theme.fx": ("fill", "shade", "line", "ink", "accent", "sfx"),
     "theme.characters": ("default", "faces", "head", "scale"),
@@ -47,7 +50,7 @@ FIELDS = {
     "part.counter": ("type", "id", "hidden", "start", "total", "unit", "label", "look"),
     "part.image": ("type", "id", "hidden", "image", "states", "width", "height"),
     "part.field": ("type", "id", "hidden", "label", "placeholder"),
-    "scene": ("chapter", "cast", "objects", "layout", "floor", "zoom", "gap", "links", "beats"),
+    "scene": ("chapter", "procedure", "pattern", "data", "lines", "cast", "objects", "layout", "floor", "zoom", "gap", "links", "beats"),
     "scene.link": ("id", "from", "to", "label", "tone", "dash", "hidden", "overlap"),
     "scene.cast": ("id", "side"),
     "beat": ("do", "wait", "hold", "fx", "fxAt"),
@@ -62,6 +65,7 @@ FIELDS = {
 
 # Beat actions and the fields each takes besides FIELDS["beat"].
 ACTIONS = {
+    "caption": ("text",),
     "say": ("who", "text", "face", "act", "emote"),
     "face": ("who", "face"),
     "act": ("who", "act"),
@@ -152,6 +156,8 @@ def check_theme(theme, folder):
         p.add("theme.characterScale", "must be a number above 0")
     if "pixelated" in theme and not isinstance(theme["pixelated"], bool):
         p.add("theme.pixelated", "must be true or false")
+    if "pen" in theme and not isinstance(theme["pen"], bool):
+        p.add("theme.pen", "must be true or false")
     images = theme.get("images", {})
     if isinstance(images, dict):
         for name, spec in images.items():
@@ -174,7 +180,7 @@ def check_theme(theme, folder):
         p.add("theme.mark", "names %r, which is not an image of the theme" % theme["mark"])
     characters = theme.get("characters")
     faces = {}
-    if not isinstance(characters, dict) or not characters:
+    if not isinstance(characters, dict) or (not characters and not theme.get("pen")):
         p.add("theme.characters", "must hold at least one character")
     else:
         for cid, ch in characters.items():
@@ -378,6 +384,16 @@ class Script:
         where = "scenes[%d]" % i
         if not self.p.fields(where, s, "scene"):
             return
+        if "procedure" in s and not isinstance(s["procedure"], bool):
+            self.p.add(where + ".procedure", "must be true or false")
+        if "pattern" in s and s["pattern"] not in WHITEBOARD_PATTERNS:
+            self.p.add(where + ".pattern", "must be one of %s, not %r" % (", ".join(WHITEBOARD_PATTERNS), s["pattern"]))
+        if "data" in s and not isinstance(s["data"], dict):
+            self.p.add(where + ".data", "must be an object")
+        if s.get("pattern") == "roadmap" and s.get("procedure") is not True:
+            self.p.add(where + ".procedure", "must be true when pattern is roadmap")
+        if "lines" in s and (not isinstance(s["lines"], list) or not s["lines"] or not all(is_text(line) for line in s["lines"])):
+            self.p.add(where + ".lines", "must hold one or more caption lines")
         for j, c in enumerate(s.get("cast", [])):
             cw = "%s.cast[%d]" % (where, j)
             cid = c
@@ -415,10 +431,10 @@ class Script:
             else:
                 self.target(l["id"])
         beats = s.get("beats")
-        if not isinstance(beats, list) or not beats:
+        if (not isinstance(beats, list) or not beats) and not s.get("lines"):
             self.p.add(where + ".beats", "must hold at least one beat")
             return
-        for j, b in enumerate(beats):
+        for j, b in enumerate(beats or []):
             self.beat("%s.beats[%d]" % (where, j), b)
 
     def beat(self, where, b):
@@ -440,6 +456,8 @@ class Script:
                     self.p.add(where + ".who", "names %r, who is not in the cast" % (who,))
         if action == "say" and not is_text(b.get("text")):
             self.p.add(where + ".text", "must hold the line")
+        if action == "caption" and not is_text(b.get("text")):
+            self.p.add(where + ".text", "must hold the caption")
         if "face" in b and b.get("who") in self.cast:
             faces = self.faces.get(self.cast[b["who"]], set())
             if b["face"] not in faces:
@@ -590,6 +608,8 @@ def check(theme, script, theme_dir, script_dir):
         p.add("scenes", "must hold at least one scene")
         scenes = []
     for i, sc in enumerate(scenes):
+        if theme.get("pen") and isinstance(sc, dict) and "pattern" not in sc:
+            p.add("scenes[%d].pattern" % i, "must name a whiteboard pattern")
         s.scene(i, sc, set(cast), objects)
     figures = script.get("figures", [])
     if not isinstance(figures, list) or len(figures) > 8:
