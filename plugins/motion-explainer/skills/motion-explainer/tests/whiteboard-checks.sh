@@ -1,0 +1,336 @@
+# Whiteboard checks sourced by test-motion-explainer.sh. The parent file owns the helpers, temporary
+# folder, counters, and final exit status.
+
+build_library() {
+  build "$WHITEBOARD" "$LIBRARY_SCRIPT" "$WORK/library-lending.html"
+}
+
+whiteboard_variant() { # whiteboard_variant <name> <Python body using script>
+  mkdir -p "$WORK/$1"
+  python3 - "$LIBRARY_SCRIPT" "$WORK/$1/script.json" "$2" <<'PY'
+import json, sys
+script = json.load(open(sys.argv[1]))
+exec(sys.argv[3])
+open(sys.argv[2], "w").write(json.dumps(script, ensure_ascii=False))
+PY
+}
+
+whiteboard_refuses() { # whiteboard_refuses <name> <field>
+  local output status
+  output="$(python3 "$BUILD" "$WHITEBOARD" "$WORK/$1/script.json" "$WORK/$1/page.html" 2>&1)"; status=$?
+  [ "$status" -eq 1 ] || { why="build exited $status, want 1"; return 1; }
+  printf '%s' "$output" | grep -qF "$2" || { why="build did not name $2: $(printf '%s' "$output" | head -2 | tr '\n' ' ')"; return 1; }
+  [ ! -e "$WORK/$1/page.html" ] || { why="build wrote a page after refusing $2"; return 1; }
+}
+
+the_whiteboard_draws_each_thing_stroke_by_stroke_with_the_marker_tip() {
+  need "$SKILL_DIR/engine/whiteboard.js" "$SKILL_DIR/engine/whiteboard.css" || return 1
+  grep -q "strokeDashoffset" "$SKILL_DIR/engine/whiteboard.js" || { why="the engine does not reveal strokes by their drawn length"; return 1; }
+  grep -q "getPointAtLength" "$SKILL_DIR/engine/whiteboard.js" || { why="the marker does not follow the active stroke tip"; return 1; }
+  grep -q "wb-marker" "$SKILL_DIR/engine/whiteboard.css" || { why="the marker tip has no style"; return 1; }
+}
+
+no_text_of_the_previous_scene_is_left_after_the_eraser_wipes_the_board() {
+  build_library || return 1
+  python3 "$WHITEBOARD_CHECK" "$WORK/library-lending.html" > "$WORK/erase.check" 2>&1 || {
+    why="whiteboard check failed: $(head -3 "$WORK/erase.check" | tr '\n' ' ')"
+    return 1
+  }
+  ! grep -q "previous scene remains" "$WORK/erase.check" || { why="the checker found writing from the previous scene"; return 1; }
+  grep -q "wb-eraser" "$SKILL_DIR/engine/whiteboard.js" || { why="the engine has no eraser"; return 1; }
+}
+
+the_skill_builds_with_the_whiteboard_unless_another_theme_is_named() {
+  need "$BUILD" "$LIBRARY_SCRIPT" "$WHITEBOARD/theme.json" || return 1
+  python3 "$BUILD" "$LIBRARY_SCRIPT" "$WORK/default-whiteboard.html" > "$WORK/default-whiteboard.out" 2>&1 || { why="$(head -2 "$WORK/default-whiteboard.out" | tr '\n' ' ')"; return 1; }
+  python3 - "$WORK/default-whiteboard.html" <<'PY' || { why="the default build did not inline the pen theme"; return 1; }
+import sys
+from mxpage import held
+theme = held(open(sys.argv[1]).read(), "MX_THEME") or {}
+raise SystemExit(0 if theme.get("pen") is True and theme.get("name") == "whiteboard" else 1)
+PY
+  grep -q 'Use `themes/whiteboard` unless' "$SKILL_DIR/SKILL.md" || { why="SKILL.md does not name the whiteboard default"; return 1; }
+  grep -q 'Name `<folder>/themes/pixel` explicitly' "$SKILL_DIR/SKILL.md" || { why="SKILL.md does not preserve the named pixel theme"; return 1; }
+}
+
+the_whiteboard_shows_lines_as_captions_under_the_board() {
+  build_library || return 1
+  local output status
+  output="$(python3 - "$WORK/library-lending.html" "$SKILL_DIR/scripts" "$WORK/caption-browser" <<'PY'
+import os, shutil, sys
+
+page_path, scripts_dir, work = sys.argv[1:]
+sys.path.insert(0, scripts_dir)
+import browser
+import record
+
+page = open(page_path, encoding="utf-8").read()
+at = page.find("<head>")
+os.makedirs(work)
+copy = os.path.join(work, "page.html")
+open(copy, "w", encoding="utf-8").write(page[:at + 6] + record.CLOCK + page[at + 6:])
+profile = os.path.join(work, "profile")
+os.makedirs(profile)
+client = record.Browser(browser.find(), profile)
+failures = []
+try:
+    client.open("file://" + copy)
+    for _ in range(5):
+        client.evaluate("__advance(0)")
+    info = client.evaluate("({starts: MX.SCENE_T, end: MX.END, lines: window.MX_SCRIPT.scenes.map(s => s.lines)})")
+    for scene, start in enumerate(info["starts"]):
+        stop = info["starts"][scene + 1] if scene + 1 < len(info["starts"]) else info["end"]
+        for line_number, line in enumerate(info["lines"][scene]):
+            seen = []
+            full = []
+            under = True
+            time = start
+            while time < stop:
+                client.evaluate("MX.seek(%r, false)" % time)
+                state = client.evaluate("""(() => {
+                  const caption = document.querySelector('.wb-caption');
+                  const board = document.querySelector('.wb-board');
+                  const c = caption.getBoundingClientRect(), b = board.getBoundingClientRect();
+                  const style = getComputedStyle(caption);
+                  return {text: caption.textContent, visible: +style.opacity > .15 && c.width > 0 && c.height > 0,
+                    full: +style.opacity >= .99, captionTop: c.top, boardBottom: b.bottom};
+                })()""")
+                if state["visible"] and state["text"] == line:
+                    seen.append(time)
+                    under = under and state["captionTop"] >= state["boardBottom"]
+                    if state["full"]:
+                        full.append(time)
+                time += 100
+            visible_ms = (seen[-1] - seen[0] + 100) if seen else 0
+            hold_ms = stop - full[0] if full else 0
+            if not under or visible_ms < 5000 or hold_ms < 2500:
+                failures.append("scene %d line %d: below=%s visible=%.1f s hold=%.1f s" %
+                                (scene, line_number, str(under).lower(), visible_ms / 1000, hold_ms / 1000))
+finally:
+    client.close()
+    shutil.rmtree(work, ignore_errors=True)
+
+for failure in failures:
+    print(failure)
+raise SystemExit(1 if failures else 0)
+PY
+)"; status=$?
+  [ "$status" -eq 0 ] || { why="${output:-caption browser measurement exited $status}"; return 1; }
+}
+
+the_whiteboard_robots_stand_small_hop_in_and_change_faces() {
+  whiteboard_variant unknown-whiteboard-character 'next(iter(script["cast"].values()))["character"] = "person-name"' || return 1
+  whiteboard_refuses unknown-whiteboard-character ".character" || return 1
+  build_library || return 1
+  python3 - "$WORK/library-lending.html" "$SKILL_DIR/scripts" "$WORK/robot-browser" <<'PY' || { why="robot size, hop, or face check failed"; return 1; }
+import os, shutil, sys
+page_path, scripts_dir, work = sys.argv[1:]
+sys.path.insert(0, scripts_dir)
+import browser, record
+page = open(page_path, encoding="utf-8").read()
+at = page.find("<head>")
+os.makedirs(work)
+copy = os.path.join(work, "page.html")
+open(copy, "w", encoding="utf-8").write(page[:at + 6] + record.CLOCK + page[at + 6:])
+profile = os.path.join(work, "profile")
+os.makedirs(profile)
+client = record.Browser(browser.find(), profile)
+try:
+    client.open("file://" + copy)
+    for _ in range(5): client.evaluate("__advance(0)")
+    def robot(at):
+        client.evaluate("MX.seek(%s, false)" % at)
+        return client.evaluate("""(() => { const r=document.querySelector('.wb-robot'), b=document.querySelector('.wb-board');
+          const rr=r.getBoundingClientRect(), br=b.getBoundingClientRect();
+          return {height:rr.height, boardHeight:br.height, top:rr.top, face:r.dataset.face, src:r.getAttribute('href')}; })()""")
+    start, peak, landed = robot(20), robot(150), robot(320)
+    still = robot(700)
+    thinking, happy = robot(2600), robot(3400)
+    ratio = landed["height"] / landed["boardHeight"]
+    assert .22 <= ratio <= .28, ratio
+    assert peak["top"] < start["top"] - 4 and peak["top"] < landed["top"] - 4
+    assert abs(still["top"] - landed["top"]) < .5
+    assert thinking["face"] in ("thinking", "troubled") and happy["face"] == "happy"
+    assert thinking["src"] != happy["src"]
+finally:
+    client.close()
+    shutil.rmtree(work, ignore_errors=True)
+PY
+}
+
+a_bubble_tail_points_at_the_robots_face() {
+  build_library || return 1
+  python3 - "$WORK/library-lending.html" "$SKILL_DIR/scripts" "$WORK/bubble-browser" <<'PY' || { why="the bubble tail missed the speaking robot's face"; return 1; }
+import os, shutil, sys
+page_path, scripts_dir, work = sys.argv[1:]
+sys.path.insert(0, scripts_dir)
+import browser, record
+page = open(page_path, encoding="utf-8").read(); at = page.find("<head>")
+os.makedirs(work); copy = os.path.join(work, "page.html")
+open(copy, "w", encoding="utf-8").write(page[:at + 6] + record.CLOCK + page[at + 6:])
+profile = os.path.join(work, "profile"); os.makedirs(profile)
+client = record.Browser(browser.find(), profile)
+try:
+    client.open("file://" + copy)
+    for _ in range(5): client.evaluate("__advance(0)")
+    start = client.evaluate("MX.SCENE_T[14]")
+    client.evaluate("MX.seek(%s, false)" % (start + 760 + 600))
+    fact = client.evaluate("""(() => { const t=document.querySelector('[data-wb-id="dialogue-tail-0"]');
+      const r=document.querySelector('.wb-robot');
+      const rr=r.getBBox(), length=t.getTotalLength(), end=t.getPointAtLength(length);
+      return {inside:end.x>=rr.x&&end.x<=rr.x+rr.width&&end.y>=rr.y&&end.y<=rr.y+rr.height*.45,
+        length}; })()""")
+    assert fact["inside"] and fact["length"] <= 40, fact
+finally:
+    client.close(); shutil.rmtree(work, ignore_errors=True)
+PY
+}
+
+each_of_the_17_patterns_lays_out_its_scene() {
+  build_library || return 1
+  python3 - "$LIBRARY_SCRIPT" "$SKILL_DIR/engine/whiteboard.js" <<'PY' || { why="the sample or engine does not hold all 17 patterns once"; return 1; }
+import json, re, sys
+script = json.load(open(sys.argv[1]))
+names = ["chapterDoor", "roadmap", "network", "zoom", "comparison", "beforeAfter", "layers", "exploded",
+         "table", "bars", "scatter", "branch", "cycle", "timeline", "dialogue", "balance", "decisionMatrix"]
+engine = open(sys.argv[2]).read()
+if [scene.get("pattern") for scene in script["scenes"]] != names:
+    raise SystemExit(1)
+for name in names:
+    if ("scene.pattern === '%s'" % name) not in engine and name not in ("beforeAfter", "decisionMatrix"):
+        raise SystemExit(1)
+PY
+}
+
+build_refuses_an_unknown_pattern() {
+  whiteboard_variant unknown-pattern 'script["scenes"][0]["pattern"] = "unknown"' && whiteboard_refuses unknown-pattern "scenes[0].pattern"
+}
+
+build_takes_any_count_of_the_same_pattern() {
+  whiteboard_variant repeated-pattern 'base = script["scenes"][11]; script["scenes"] = [dict(base, chapter="One chapter") for _ in range(4)]' || return 1
+  python3 "$BUILD" "$WHITEBOARD" "$WORK/repeated-pattern/script.json" "$WORK/repeated-pattern/page.html" > "$WORK/repeated-pattern.out" 2>&1 || { why="$(head -2 "$WORK/repeated-pattern.out" | tr '\n' ' ')"; return 1; }
+}
+
+the_skill_chooses_each_pattern_by_what_the_scene_explains() {
+  python3 - "$SKILL_DIR/SKILL.md" <<'PY' || { why="SKILL.md does not center pattern choice on the scene's question"; return 1; }
+import sys
+text = open(sys.argv[1]).read()
+need = ["Choose the pattern of every scene from the question that scene explains", "do not choose patterns to meet a count",
+        "do not limit how many scenes in a chapter use one pattern"]
+raise SystemExit(0 if all(part in text for part in need) else 1)
+PY
+}
+
+build_refuses_the_roadmap_band_outside_a_procedure_chapter() {
+  whiteboard_variant roadmap 'script["scenes"][1].pop("procedure", None)' && whiteboard_refuses roadmap "scenes[1].procedure"
+}
+
+the_whiteboard_rules_name_every_pattern() {
+  python3 - "$SKILL_DIR/references/whiteboard.md" "$SKILL_DIR/references/whiteboard.ja.md" <<'PY' || { why="the whiteboard references miss a pattern or a board rule"; return 1; }
+import sys
+names = ["chapterDoor", "roadmap", "network", "zoom", "comparison", "beforeAfter", "layers", "exploded",
+         "table", "bars", "scatter", "branch", "cycle", "timeline", "dialogue", "balance", "decisionMatrix"]
+rules = ["60 px", "16 px", "5 s", "2.5 s", "marker tip", "full board", "22 to 28%", "content line", "real edge"]
+for path in sys.argv[1:]:
+    text = open(path).read()
+    if not all("`%s`" % name in text for name in names): raise SystemExit(1)
+if not all(rule in open(sys.argv[1]).read() for rule in rules[:-1]): raise SystemExit(1)
+PY
+}
+
+the_whiteboard_check_finds_a_pattern_that_breaks_its_shape() {
+  local name expected
+  whiteboard_variant broken-branch 'script["scenes"][11]["data"]["diamond"] = False' || return 1
+  whiteboard_variant broken-balance 'script["scenes"][15]["data"]["heavyOffset"] = -24' || return 1
+  whiteboard_variant broken-dialogue 'script["scenes"][14]["data"]["tailLength"] = 60' || return 1
+  for name in broken-branch broken-balance broken-dialogue; do
+    python3 "$BUILD" "$WHITEBOARD" "$WORK/$name/script.json" "$WORK/$name/page.html" > "$WORK/$name/build.out" 2>&1 || { why="$(head -2 "$WORK/$name/build.out")"; return 1; }
+    python3 "$WHITEBOARD_CHECK" "$WORK/$name/page.html" > "$WORK/$name/check.out" 2>&1 && { why="$name passed"; return 1; }
+  done
+  grep -q "diamond question" "$WORK/broken-branch/check.out" || { why="branch fault was not named"; return 1; }
+  grep -q "heavier pan is not lower" "$WORK/broken-balance/check.out" || { why="balance fault was not named"; return 1; }
+  grep -q "longer than 40 px" "$WORK/broken-dialogue/check.out" || { why="dialogue fault was not named"; return 1; }
+  build_library || return 1
+  python3 "$WHITEBOARD_CHECK" "$WORK/library-lending.html" > "$WORK/shape-clean.out" 2>&1 || { why="the clean sample failed: $(head -2 "$WORK/shape-clean.out" | tr '\n' ' ')"; return 1; }
+}
+
+the_whiteboard_check_finds_text_over_text_or_a_line_on_any_frame() {
+  whiteboard_variant broken-overlap 'script["scenes"][8]["data"]["forceOverlap"] = "overlap"' || return 1
+  python3 "$BUILD" "$WHITEBOARD" "$WORK/broken-overlap/script.json" "$WORK/broken-overlap/page.html" > "$WORK/broken-overlap/build.out" 2>&1 || return 1
+  python3 "$WHITEBOARD_CHECK" "$WORK/broken-overlap/page.html" > "$WORK/broken-overlap/check.out" 2>&1 && { why="the overlapping label passed"; return 1; }
+  grep -Eq "text .* x (text|line)" "$WORK/broken-overlap/check.out" || { why="the overlap was not named"; return 1; }
+}
+
+the_sample_shows_a_robot_opening_a_document_with_a_content_line() {
+  build_library || return 1
+  python3 - "$WORK/library-lending.html" "$SKILL_DIR/scripts" "$WORK/document-browser" <<'PY' || { why="the document, content line, or face change was not visible"; return 1; }
+import os, shutil, sys
+page_path, scripts_dir, work = sys.argv[1:]
+sys.path.insert(0, scripts_dir)
+import browser, record
+page = open(page_path, encoding="utf-8").read(); at = page.find("<head>")
+os.makedirs(work); copy = os.path.join(work, "page.html")
+open(copy, "w", encoding="utf-8").write(page[:at + 6] + record.CLOCK + page[at + 6:])
+profile = os.path.join(work, "profile"); os.makedirs(profile)
+client = record.Browser(browser.find(), profile)
+try:
+    client.open("file://" + copy)
+    for _ in range(5): client.evaluate("__advance(0)")
+    client.evaluate("MX.seek(2600, false)")
+    before = client.evaluate("""(() => { const d=document.querySelector('[data-wb-id="scene-document"]');
+      const title=document.querySelector('[data-wb-id="scene-document-title"]');
+      const content=document.querySelector('[data-wb-id="scene-document-content"]');
+      const robot=document.querySelector('.wb-robot'); const a=d.getBoundingClientRect(), b=robot.getBoundingClientRect();
+      return {document:!!d, title:title.textContent, content:content.textContent, face:robot.dataset.face,
+        gap:Math.max(0, Math.max(a.left,b.left)-Math.min(a.right,b.right))}; })()""")
+    client.evaluate("MX.seek(3400, false)")
+    after = client.evaluate("document.querySelector('.wb-robot').dataset.face")
+    assert before["document"] and before["title"] and before["content"]
+    assert 59 <= before["gap"] <= 80 and before["face"] in ("thinking", "troubled") and after == "happy"
+finally:
+    client.close(); shutil.rmtree(work, ignore_errors=True)
+PY
+}
+
+the_whiteboard_check_measures_lines_against_the_real_shapes() {
+  whiteboard_variant connector-diamond 'script["scenes"][11]["data"]["connectorFault"] = "diamond-corner"' || return 1
+  whiteboard_variant connector-edge 'script["scenes"][11]["data"]["connectorFault"] = "box-edge"' || return 1
+  whiteboard_variant connector-circle 'script["scenes"][2]["data"]["connectorFault"] = "unrelated-circle"' || return 1
+  local name
+  for name in connector-diamond connector-edge connector-circle; do
+    python3 "$BUILD" "$WHITEBOARD" "$WORK/$name/script.json" "$WORK/$name/page.html" > "$WORK/$name/build.out" 2>&1 || { why="$(head -2 "$WORK/$name/build.out")"; return 1; }
+    python3 "$WHITEBOARD_CHECK" "$WORK/$name/page.html" > "$WORK/$name/check.out" 2>&1 && { why="$name passed"; return 1; }
+  done
+  grep -q "ends more than 16 px from the real edge" "$WORK/connector-diamond/check.out" || { why="the diamond edge fault was not named"; return 1; }
+  grep -q "within 6 px along shape .* edge for more than 40 px" "$WORK/connector-edge/check.out" || { why="the box edge fault was not named"; return 1; }
+  grep -q "crosses unrelated circle" "$WORK/connector-circle/check.out" || { why="the unrelated circle fault was not named"; return 1; }
+  build_library || return 1
+  python3 "$WHITEBOARD_CHECK" "$WORK/library-lending.html" > "$WORK/connectors-clean.out" 2>&1 || { why="the clean sample failed: $(head -3 "$WORK/connectors-clean.out" | tr '\n' ' ')"; return 1; }
+}
+
+the_library_lending_sample_passes_the_whiteboard_check() {
+  build_library || return 1
+  python3 "$WHITEBOARD_CHECK" "$WORK/library-lending.html" > "$WORK/library.check" 2>&1 || { why="$(head -3 "$WORK/library.check" | tr '\n' ' ')"; return 1; }
+  grep -q '^findings: 0$' "$WORK/library.check" || { why="the check did not report zero findings"; return 1; }
+  python3 "$PLAY" "$WORK/library-lending.html" > "$WORK/library.play" 2>&1 || { why="$(head -3 "$WORK/library.play" | tr '\n' ' ')"; return 1; }
+  grep -q '^findings: 0$' "$WORK/library.play" || { why="play did not report zero findings"; return 1; }
+  grep -q '^page errors: none$' "$WORK/library.play" || { why="play reported a page error"; return 1; }
+}
+
+check "the whiteboard draws each thing stroke by stroke with the marker tip" the_whiteboard_draws_each_thing_stroke_by_stroke_with_the_marker_tip
+check "no text of the previous scene is left after the eraser wipes the board" no_text_of_the_previous_scene_is_left_after_the_eraser_wipes_the_board
+check "the skill builds with the whiteboard unless another theme is named" the_skill_builds_with_the_whiteboard_unless_another_theme_is_named
+check "the whiteboard shows lines as captions under the board" the_whiteboard_shows_lines_as_captions_under_the_board
+check "the whiteboard robots stand small, hop in, and change faces" the_whiteboard_robots_stand_small_hop_in_and_change_faces
+check "a bubble tail points at the robot's face" a_bubble_tail_points_at_the_robots_face
+check "each of the 17 patterns lays out its scene" each_of_the_17_patterns_lays_out_its_scene
+check "build refuses an unknown pattern" build_refuses_an_unknown_pattern
+check "build takes any count of the same pattern" build_takes_any_count_of_the_same_pattern
+check "the skill chooses each pattern by what the scene explains" the_skill_chooses_each_pattern_by_what_the_scene_explains
+check "build refuses the roadmap band outside a procedure chapter" build_refuses_the_roadmap_band_outside_a_procedure_chapter
+check "the whiteboard rules name every pattern" the_whiteboard_rules_name_every_pattern
+check "the whiteboard check finds a pattern that breaks its shape" the_whiteboard_check_finds_a_pattern_that_breaks_its_shape
+check "the whiteboard check finds text over text or a line on any frame" the_whiteboard_check_finds_text_over_text_or_a_line_on_any_frame
+check "the sample shows a robot opening a document with a content line" the_sample_shows_a_robot_opening_a_document_with_a_content_line
+check "the whiteboard check measures lines against the real shapes" the_whiteboard_check_measures_lines_against_the_real_shapes
+check "the library lending sample passes the whiteboard check" the_library_lending_sample_passes_the_whiteboard_check

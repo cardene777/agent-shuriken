@@ -18,9 +18,12 @@ SCHEMA="$SKILL_DIR/scripts/schema.py"
 BROWSER="$SKILL_DIR/scripts/browser.py"
 ENGINE="$SKILL_DIR/engine"
 PIXEL="$SKILL_DIR/themes/pixel"
+WHITEBOARD="$SKILL_DIR/themes/whiteboard"
+WHITEBOARD_CHECK="$SKILL_DIR/scripts/whiteboard.py"
 CACHE_SCRIPT="$PLUGIN/examples/cache/script.json"
 REDELIVERY_SCRIPT="$PLUGIN/examples/redelivery/script.json"
 RANK_SCRIPT="$PLUGIN/examples/rank-fusion/script.json"
+LIBRARY_SCRIPT="$PLUGIN/examples/library-lending/script.json"
 CORE_DIR="$SKILL_DIR/vendor/sakuga-vfx"
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -4331,6 +4334,9 @@ the_pages_name_the_rank_fusion_example() {
     grep -q 'rank-fusion' "$f" || { why="${f#"$PLUGIN"/} does not name the rank-fusion example"; return 1; }
   done
 }
+
+# Whiteboard cases live separately because this file is already near the repository file-size limit.
+source "$SCRIPT_DIR/whiteboard-checks.sh"
 
 check "build reads a theme folder from outside the plugin" build_reads_a_theme_folder_from_outside_the_plugin
 check "render writes one offline page with the player first" render_writes_one_offline_page
