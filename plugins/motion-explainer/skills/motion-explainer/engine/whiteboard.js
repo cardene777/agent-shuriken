@@ -730,8 +730,17 @@ function drawPattern(scene, index) {
   transformGeometry(transform);
   group = sceneGroup;
   if (d.document) {
+    // The document stands beside the robot who opens it, PART_GAP from the robot's picture, as every other
+    // part keeps from its neighbors; speakerPart puts the robot at x 20 (left) or 814 minus its width (right).
     const side = cast[0] && cast[0].side || 'left';
-    const documentCenter = side === 'right' ? { x: 614, y: 178 } : { x: 220, y: 178 };
+    const castSpec = cast[0] && SC.cast[cast[0].id];
+    const robotWidth = castSpec ? TH.characters[castSpec.character].width * (castSpec.scale || 1) : 0;
+    // The same width boxPart gives a document: its widest line plus the padding on both sides.
+    const documentWidth = Math.ceil(Math.max(measuredTextWidth(d.document.title || 'Document', 22),
+      measuredTextWidth(d.document.content || '', 22)) + PART_PADDING * 2);
+    const documentCenter = side === 'right'
+      ? { x: 814 - robotWidth - PART_GAP - documentWidth / 2, y: 178 }
+      : { x: 20 + robotWidth + PART_GAP + documentWidth / 2, y: 178 };
     boxPart('scene-document', d.document, documentCenter, 'document');
     facts.document = { id: 'scene-document', title: d.document.title || '', content: d.document.content || '' };
   }
