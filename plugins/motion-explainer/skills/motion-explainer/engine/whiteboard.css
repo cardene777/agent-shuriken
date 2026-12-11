@@ -1,0 +1,43 @@
+/* The pen theme keeps the metal frame, dotted board, marker ink, eraser, and caption band together. */
+.mx.wb { --wb-ink: var(--ink); --wb-teal: var(--primary); --wb-red: var(--accent); --wb-gold: var(--yellow);
+  border-radius: 14px; background: #cbd1cf; box-shadow: inset 0 0 0 3px #909a99, inset 0 0 0 7px #e6e8e6; }
+.mx.wb .cv { overflow: hidden; background: #d2d7d4; }
+.mx.wb .wb-board { position: absolute; left: 24px; top: 18px; width: 848px; height: 404px; overflow: visible;
+  border: 7px solid #aeb6b3; border-radius: 9px; background-color: #fbfcf7;
+  background-image: radial-gradient(circle, rgba(39,57,64,.13) 1px, transparent 1.3px);
+  background-size: 22px 22px; box-shadow: inset 0 0 18px rgba(39,57,64,.08), 0 3px 0 #7e8987; }
+.mx.wb .wb-board svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+.mx.wb .wb-scene { opacity: 1; }
+.mx.wb .wb-stroke { fill: none; stroke: var(--wb-ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.mx.wb .wb-heavy { stroke-width: 7; }
+.mx.wb .wb-soft { stroke-width: 3; }
+.mx.wb .wb-fill { fill: color-mix(in srgb, currentColor 10%, #fbfcf7); }
+.mx.wb .wb-text { fill: currentColor; stroke: currentColor; stroke-width: .35px; paint-order: stroke fill;
+  font-family: var(--font); font-weight: 750; text-anchor: middle; dominant-baseline: middle; }
+.mx.wb .wb-label { font-size: 21px; }
+.mx.wb .wb-small { font-size: 17px; }
+.mx.wb .wb-title { font-size: 37px; font-weight: 850; }
+.mx.wb .wb-document-line { font-size: 12px; font-weight: 650; }
+.mx.wb .wb-robot { image-rendering: auto; filter: drop-shadow(0 2px 1px rgba(39,57,64,.16)); }
+.mx.wb .wb-robot-bubble { opacity: 0; pointer-events: none; }
+.mx.wb .wb-robot-bubble[data-on] { opacity: 1; }
+.mx.wb .wb-robot-bubble-box { fill: #fbfcf7; stroke: var(--wb-ink); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; }
+.mx.wb .wb-robot-bubble-tail { fill: none; stroke: var(--wb-ink); stroke-width: 3px; stroke-linecap: round; }
+.mx.wb .wb-robot-bubble-text { font-size: 12px; }
+.mx.wb .wb-marker { pointer-events: none; filter: drop-shadow(0 2px 1px rgba(39,57,64,.18)); }
+.mx.wb .wb-marker path:first-child { fill: #eef0eb; stroke: #758180; stroke-width: 1.5; }
+.mx.wb .wb-marker path:last-child { fill: currentColor; }
+.mx.wb .wb-eraser { position: absolute; width: 72px; height: 28px; border-radius: 5px; background: #526568;
+  border: 3px solid #273940; box-shadow: inset 0 -9px 0 #c6b79a, 0 3px 3px rgba(39,57,64,.2); opacity: 0; z-index: 8; }
+.mx.wb .wb-eraser[data-on] { opacity: 1; }
+.mx.wb .wb-caption { position: absolute; left: 24px; right: 24px; bottom: 14px; height: 58px; display: grid;
+  place-items: center; padding: 0 38px; border: 3px solid #273940; border-radius: 9px; background: #f7f4e8;
+  color: #273940; font-size: 21px; font-weight: 800; line-height: 1.35; text-align: center; }
+.mx.wb .wb-caption::before { content: ""; position: absolute; left: 18px; top: 50%; width: 8px; height: 8px;
+  margin-top: -4px; border-radius: 50%; background: var(--wb-teal); box-shadow: 16px 0 0 var(--wb-gold); }
+.mx.wb .pausebadge { bottom: 77px; }
+.mx.wb + .me-under { margin-top: 2px; }
+.me-player:has(> .mx.wb) .me-line { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mx.wb .wb-marker, .mx.wb .wb-eraser { display: none; }
+}

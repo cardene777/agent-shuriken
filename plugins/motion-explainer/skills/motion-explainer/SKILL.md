@@ -1,13 +1,13 @@
 ---
 name: motion-explainer
-description: Explains how a mechanism works by playing one running example from start to end as a short video on one offline HTML page, scene by scene, with characters who talk in speech bubbles, the things of the subject drawn as pictures with states, effects at each change, and figures under the video drawn from the same things. Builds the page from a theme folder (colors, font, characters with their faces, pictures) and a script (cast, things on screen, scenes of beats, figures), ships a pixel-art theme, and takes the theme folder of another plugin. Use when the user wants a mechanism, a protocol, a process, or a system explained as a short animated video with figures rather than as text, or when another skill needs an explainer video in its own look.
+description: Explains how a mechanism works by playing one running example from start to end as a short video on one offline HTML page. By default, it draws each scene stroke by stroke on a hand-drawn whiteboard, choosing one of 17 question-led patterns and showing the line in a caption band; it also ships the earlier pixel-art cast theme and accepts another theme folder. Use when the user wants a mechanism, protocol, process, or system explained as an animated video with figures rather than as text, or when another skill needs an explainer video in its own look.
 ---
 
 # Motion explainer
 
 This skill explains a mechanism by playing one running example from start to end as a short video, and answers the details with figures under the video.
 A video is made of two files: a theme, which sets the look, and a script, which says what happens.
-The theme is a folder with `theme.json`, the faces of its characters, and its pictures. The skill ships `themes/pixel`, seven pixel-art characters with eight faces each, and another plugin passes a theme folder of its own.
+The theme is a folder with `theme.json` and, when it uses them, the faces of its characters and its pictures. The skill ships `themes/whiteboard`, the default hand-drawn board with three small marker-drawn robots, and `themes/pixel`, seven pixel-art characters with eight faces each. Another plugin can pass a theme folder of its own.
 The seven are `guide`, a guide with a headset; `glasses`, a young man with round glasses; `engineer`, an engineer with a tablet; `fox`; `owl`, a professor; `robot`; and `adventurer`, a game guide drawn in full body.
 The script is one JSON file with the cast, the things on screen, the scenes with their beats, and the figures.
 The engine lays out each scene so that the cast and the things never overlap, plays the beats on a clock that pauses and jumps to a step, and fires its effects from Sakuga VFX by finktheartist (MIT).
@@ -56,9 +56,36 @@ Choose the things on screen and the states each goes through, and the kind of ea
 | `screen` | A real page captured as a picture, zoomed to the part that matters |
 | `card` | A small screen built from parts, such as a form with buttons, checks, and a counter |
 
-Choose the cast from the characters of the theme: one narrator for most subjects, and one more cast member for each role that speaks for itself, such as the person who receives a parcel.
-Use `themes/pixel` unless the user or the skill that called this one names another theme folder.
-In `themes/pixel`, cast `guide` as the narrator unless the user or the skill that called this one names another character.
+Choose the pattern of every scene from the question that scene explains, so the explanation is easiest to follow. This choice is the center of the composition: do not choose patterns to meet a count, and do not limit how many scenes in a chapter use one pattern. Read [the whiteboard rules](references/whiteboard.md) before writing the script.
+
+For every whiteboard scene, make the generation decisions in this order before building anything:
+
+1. Decide the scene's content: the one question it answers, the things it must show, and the one real sample line shown when it opens a document.
+2. Choose the parts and name their relations, such as left of, above, joined to, or enclosed by. A box part is the only way to draw a card, slip, bar label, event box, or document; a speaker part is the only way to place a robot or anything it says; the connector is the only way to join parts or draw an arrow; and a group mark is the only way to ring or mark related parts.
+3. Give those relative parts to the scene layout step. It reserves the speakers, measures every part, chooses one or two rows, scales the composition to about 80% of the free board, centers it, and refuses a scene that cannot fit at 22 px instead of overlapping it. Do not choose coordinates or fixed box sizes in the script.
+
+| Pattern | Use it to answer |
+|---|---|
+| `chapterDoor` | What question does this chapter answer? |
+| `roadmap` | Where are we in a fixed procedure followed in order? |
+| `network` | What connects to what, or which route matters? |
+| `zoom` | Which part of the whole are we discussing? |
+| `comparison` | How do two designs differ? |
+| `beforeAfter` | What changed? |
+| `layers` | What sits on top of what? |
+| `exploded` | What parts make one whole? |
+| `table` | How do several things compare on the same fields? |
+| `bars` | Which measured value is larger? |
+| `scatter` | Which things are near or similar? |
+| `branch` | Which route follows a condition? |
+| `cycle` | What work repeats? |
+| `timeline` | When did each event happen? |
+| `dialogue` | Who asks and who answers? |
+| `balance` | Which side weighs more? |
+| `decisionMatrix` | Which option passes the rules? |
+
+Use `themes/whiteboard` unless the user or the skill that called this one names another theme folder. Cast its `robot-a`, `robot-b`, and `robot-c` only by those ids, and use their faces in `say` or `face` beats. Its scene `lines` still appear in the caption band under the board. Show the material through robots opening documents whose sheets carry a short title and one real content line; do not explain the material with diagrams alone. A `roadmap` scene is allowed only in a chapter marked `"procedure": true`.
+When `themes/pixel` is named, choose the cast from its characters: one narrator for most subjects and one more cast member for each role that speaks for itself. Cast `guide` as the narrator unless the user or the skill that called this one names another character.
 Choose the questions the video leaves open, one figure each: `still` for one frame with labels, `flow` for the order of states, `compare` for two cases side by side, and `table` for values.
 
 Show the user the plan before drawing, and ask with these choices: agree, change the example, change the scenes, change the things on screen.
@@ -70,7 +97,7 @@ Show the user the plan before drawing, and ask with these choices: agree, change
 
 ## 2. Write the script
 
-Write one or two sentences of art direction for the pictures of this subject: the world they borrow from, the shapes, the line, and the mood.
+For `themes/pixel` or another picture theme, write one or two sentences of art direction for the pictures of this subject: the world they borrow from, the shapes, the line, and the mood.
 Choose a world that belongs to the subject, such as a sorting office for a queue or a kitchen for a build, rather than a generic flat style.
 Draw each thing the theme does not hold as SVG files in that direction, one file per state on one canvas size, such as `cache-empty.svg` and `cache-kept.svg`.
 
@@ -79,6 +106,7 @@ Then write the script as JSON, as [the script format](references/script.md) desc
 
 - Keep every line to one short sentence in a speech bubble, and every label to the name of a thing, such as `Cache` or `Parcel`, never a sentence.
 - Give each `say` the face that fits the change: in `themes/pixel`, `explain` for a plain step, `surprised` for a problem or a miss, `cheer` for a result, `wait` while listening, `think` for a question, `trouble` for a failure, `agree` for a check that passes, and `present` for showing a thing on screen.
+- In `themes/whiteboard`, use `thinking` or `troubled` while a robot works through a question, `happy` when it understands, `talk` while it speaks, and `idle` while it listens. Put the real material on a `data.document` sheet with one content line when a scene explains a document.
 - Give a beat an `fx` only for the change the reader must not miss.
 - Give each scene a `layout` of columns, from the left, of the things it shows; the cast stands at the edges.
 - Give a scene `links` only where the viewer must see what goes where, two arrows or fewer, each with a label of one or two words.
@@ -87,10 +115,11 @@ Then write the script as JSON, as [the script format](references/script.md) desc
 ## 3. Build the page
 
 ```bash
+S=<folder>/scripts; python3 "$S/build.py" <script.json> <page.html>
 S=<folder>/scripts; python3 "$S/build.py" <theme-folder> <script.json> <page.html>
 ```
 
-`<theme-folder>` is `<folder>/themes/pixel` for the theme the skill ships.
+Leaving out `<theme-folder>` uses `<folder>/themes/whiteboard`. Name `<folder>/themes/pixel` explicitly when the user asks for the pixel theme.
 `build.py` checks the theme and the script against the fields of the references before it writes anything.
 It prints one line per problem as `motion-explainer: <field>: <reason>`, such as `motion-explainer: scenes[1].beats[1].state: names 'full', which is not a state of cache`, and exits 1.
 Fix each field or file and build again until it prints `motion-explainer: built <page.html>`.
@@ -102,23 +131,25 @@ If the `page-design` skill is not installed, go on without the `verify` of `page
 Run that file as `python3 <that file> theme --keys light,dark,font.sans,font.mono <page.html>`, which reads `.design-theme.json` at the repository root, else `~/.design-theme.json`.
 Run it again after each build, since the build writes the page anew.
 
-## 4. Capture the frames and look at them
+## 4. Confirm the finished page
 
 ```bash
 S=<folder>/scripts; python3 "$S/capture.py" scenes <page.html> <out-folder>
 S=<folder>/scripts; python3 "$S/capture.py" sheet <page.html> <sheet.png> --every 500
+S=<folder>/scripts; python3 "$S/whiteboard.py" <page.html>
 S=<folder>/scripts; python3 "$S/play.py" <page.html> <frames-folder>
 ```
 
 `capture.py scenes` saves the middle and the end of every scene as `scene-NN-mid.png` and `scene-NN-end.png`, and `capture.py sheet` saves one picture with a frame every 500 milliseconds and its time under each.
-Both print each error the page threw as `page error: <message>` and exit 1 when there is one.
+Both capture commands print each error the page threw as `page error: <message>` and exit 1 when there is one.
+For a whiteboard page, `whiteboard.py` checks every pattern frame, including its shape rule, visible text against other text and drawn lines, and writing left after an erase. It prints one line per finding and `findings: 0` when clean.
 Both jump to each moment, and a jump resets what plays out over time.
-So also run `play.py`, which plays every frame in order on the clock of `record.py`, as the MP4 does.
+Run `whiteboard.py` and `play.py` only now, as the final confirmation of the decisions and layout already made. They are not a layout loop. `play.py` plays every frame in order on the clock of `record.py`, as the MP4 does.
 It prints, with the scene and the seconds, each overlap among the arrow labels, the things, the cast, the bubble, and the tabs, each label within 7 pixels of an arrow, and each arrow that runs across a thing, a cast member, the bubble, or the tabs it does not join.
 It also prints each box outside the frame and each label still showing after its arrow went off.
 It saves a frame every half second into `<frames-folder>`, and exits 1 when it finds anything.
 Look at every frame for a thing, a label, or a bubble that covers another, a thing too small to read, an effect that hides what changed, a line that says something the frame does not show, and a frame where nothing changes.
-Fix the script or the pictures, build again, and capture and play again until every frame passes and `play.py` prints `findings: 0`.
+If either confirmation finds a fault, correct the content, relation, or shared part that allowed it before building again; do not hand-move one scene around the finding.
 
 ## 5. Check the words
 

@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- The hand-drawn whiteboard is now the default theme, with one-stroke pen drawing, a marker tip, full-board erasing, three small face-changing robots, document sheets with one content line, real-shape connector routing and checks, 17 question-led scene patterns, caption timing, a browser frame check, and a 17-scene library-lending example; the pixel theme and its seven characters remain available when named
+
 ## [2.5.0] - 2026-12-11
 
 - A scene can name a standing holder as its `floor`, so a prop alone beside it stands on the same line
