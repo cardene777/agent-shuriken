@@ -1559,10 +1559,11 @@ PY
 )"
     [ -z "$missing" ] || { why="$file does not name $missing"; return 1; }
   done
-  line="$(awk '/^## \[Unreleased\]/{f=1; next} f && /^## \[/{f=0} f && /^- / && /git branch -D/{print; exit}' "$PLUGIN/CHANGELOG.md")"
-  [ -n "$line" ] || { why="CHANGELOG.md has no Unreleased line about git branch -D"; return 1; }
+  # Every section is read, so the release that moves the entry out of Unreleased keeps this check passing.
+  line="$(grep -m1 '^- The `git branch -D` check ' "$PLUGIN/CHANGELOG.md")"
+  [ -n "$line" ] || { why="no section of CHANGELOG.md has the entry of the git branch -D check"; return 1; }
   for missing in ask Codex squash 'default branch' remote; do
-    case "$line" in *"$missing"*) ;; *) why="the Unreleased branch delete line does not name $missing: $line"; return 1 ;; esac
+    case "$line" in *"$missing"*) ;; *) why="the branch delete entry of CHANGELOG.md does not name $missing: $line"; return 1 ;; esac
   done
 }
 
