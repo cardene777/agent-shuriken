@@ -41,7 +41,7 @@ Decide a scene before generating it. First write the one question, the things th
 | `branch` | Which of two routes follows a condition? | Start with a diamond question and use two orthogonal routes. |
 | `cycle` | What work repeats? | Place the stages evenly around one ring, join each with a short line, and show at least one fixed arrowhead. |
 | `timeline` | When did each event happen? | Put at least three dated ticks on one line and alternate event cards above and below it. |
-| `dialogue` | Who asks and who answers? | Cast the theme's robots as speakers. Keep each bubble beside its speaker, and end its tail within the upper 45% of that robot's picture. |
+| `dialogue` | Who asks and who answers? | Draw the two speakers as named person figures, one at each side. Keep each bubble beside its speaker, and end its tail of 40 px or less pointing at that person. |
 | `balance` | Which side weighs more? | Use two ropes per pan, keep cards 16 px clear of the scale, and hang the heavier pan lower. |
 | `decisionMatrix` | Which option passes the rules? | Put rules in columns, options in rows, checks and crosses in the cells, and the final decision in the last column. |
 | `thread` | What did people say, and in what order? | Draw each message from top to bottom with a square speaker mark, the person's name and date, and the sample message text. |
