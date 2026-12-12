@@ -18,8 +18,8 @@ Each finding names its scene and its time once. Uses only the Python standard li
 W, H, READ_H = 1920, 1080, 976
 GAP, PAD, SHAFT, OFF_CENTER = 48, 24, 120, 60
 TEXT, WHOLE_TEXT, WHOLE_HOLD = 30, 28, 4000
-MARKS = ("｜", "|", "・", ":", "：")
-STOPS = ("、", "。")
+MARKS = ("\uff5c", "|", "\u30fb", ":", "\uff1a")
+STOPS = ("\u3001", "\u3002")
 
 PROBE = r"""(() => {
   const stage = document.querySelector('.wb-stage').getBoundingClientRect();

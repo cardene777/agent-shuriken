@@ -28,7 +28,7 @@ COLORS = ("ink", "sub", "teal", "gold", "vermilion")
 ARRANGEMENTS = {"flow": (2, 4), "branch": (3, 3), "compare": (2, 2), "rows": (2, 2)}
 PLACED = ("x", "y", "width", "height", "w", "h", "size", "scale")
 COUNTS = {"things": {"steps": (2, 6), "grid": (2, 8)}, "to": (2, 3), "terms": (1, 4), "side": (1, 2)}
-FORMULA = re.compile(r"[0-9０-９]\s*(?:[冊日人件回個])?\s*[×÷+＋=＝]")
+FORMULA = re.compile(r"[0-9\uff10-\uff19]\s*(?:[\u518a\u65e5\u4eba\u4ef6\u56de\u500b])?\s*[×÷+\uff0b=\uff1d]")
 PATH = re.compile(r"[MmLlHhVvCcSsQqTtAaZz0-9eE.,\s-]+\Z")
 ICONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "engine", "icons.js")
 

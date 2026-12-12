@@ -219,7 +219,7 @@ build_refuses_a_link_to_an_unknown_thing() {
 the_parts_of_a_sheet_follow_their_arrangement() {
   board_page large-sheet || return 1
   board_variant rows large-sheet 'script["sheets"]["ledger"]["arrangement"] = "rows"; scenes.pop(2)' || return 1
-  board_variant flow large-sheet 'script["sheets"]["ledger"]["arrangement"] = "flow"; scenes[2]["link"] = {"from": "remind.due", "to": "reservation", "text": "予約"}; scenes[1]["data"]["things"][1]["id"] = "bell"; scenes[2]["link"]["from"] = "remind.bell"' || return 1
+  board_variant flow large-sheet 'script["sheets"]["ledger"]["arrangement"] = "flow"; scenes[2]["link"] = {"from": "remind.due", "to": "reservation", "text": "\u4e88\u7d04"}; scenes[1]["data"]["things"][1]["id"] = "bell"; scenes[2]["link"]["from"] = "remind.bell"' || return 1
   local name
   for name in rows flow; do build "$WHITEBOARD" "$WORK/$name/script.json" "$WORK/$name/page.html" || return 1; done
   local apart='
@@ -239,11 +239,11 @@ assert views[0]['x'] < views[1]['x'] and views[0]['y'] == views[1]['y'], views" 
 build_refuses_a_formula_without_its_reason() {
   board_refuses formula-alone limit-reason "scenes[1].picture" 'scenes.pop(2)' || return 1
   board_refuses formula-half limit-reason "scenes[2].data.without" 'scenes[2]["data"].pop("without")' || return 1
-  board_refuses formula-hidden small-sheets "scenes[0].data" 'scenes[0]["data"]["things"][0]["text"] = "12冊 × 2"' || return 1
+  board_refuses formula-hidden small-sheets "scenes[0].data" 'scenes[0]["data"]["things"][0]["text"] = "12\u518a \u00d7 2"' || return 1
   board_page limit-reason || return 1
   board_measure "$WORK/board-limit-reason.html" '
 text = text_of(look(step(2, "hold")["at"] + 10))
-for word in ("12冊", "2冊", "7冊"):
+for word in ("12\u518a", "2\u518a", "7\u518a"):
     assert any(word in each for each in text), (word, text)
 '
 }
@@ -293,7 +293,7 @@ assert client.evaluate("[...document.querySelectorAll(\"[data-scene=\\\"0\\\"] p
 
 chapter_door_draws_the_teal_heading_gold_underline_and_gold_question() {
   board_page limit-reason || return 1
-  whiteboard_variant door 'script["scenes"] = [{"pattern": "chapterDoor", "data": {"title": "第1章 本を借りる", "question": "何が要るのか"}, "lines": ["本を借りる前の話です。"]}]' || return 1
+  whiteboard_variant door 'script["scenes"] = [{"pattern": "chapterDoor", "data": {"title": "\u7b2c1\u7ae0 \u672c\u3092\u501f\u308a\u308b", "question": "\u4f55\u304c\u8981\u308b\u306e\u304b"}, "lines": ["\u672c\u3092\u501f\u308a\u308b\u524d\u306e\u8a71\u3067\u3059\u3002"]}]' || return 1
   build "$WHITEBOARD" "$WORK/door/script.json" "$WORK/door/page.html" || return 1
   local body='
 teal, gold = "rgb(19, 126, 146)", "rgb(169, 127, 22)"
@@ -327,7 +327,7 @@ PY
 the_board_check_finds_layout_faults() {
   board_fault fault-overlap layout-broken "left-0 and right-0 overlap" 'del scenes[:2]' || return 1
   board_fault fault-shaft layout-broken "px, under 120" 'script["scenes"] = [scenes[1]]' || return 1
-  board_fault fault-gap layout-kept "are less than 48 px apart" 'script["scenes"] = [scenes[1]]; script["scenes"][0]["picture"] = "grid"; things = script["scenes"][0]["data"]["things"]; things[0]["text"] = things[1]["text"] = "返した本を渡す窓"; things[2]["text"] = "傷みを確かめる"' || return 1
+  board_fault fault-gap layout-kept "are less than 48 px apart" 'script["scenes"] = [scenes[1]]; script["scenes"][0]["picture"] = "grid"; things = script["scenes"][0]["data"]["things"]; things[0]["text"] = things[1]["text"] = "\u8fd4\u3057\u305f\u672c\u3092\u6e21\u3059\u7a93"; things[2]["text"] = "\u50b7\u307f\u3092\u78ba\u304b\u3081\u308b"' || return 1
   board_page_fault fault-center small-sheets "the center of the picture is" 'pass' 'document.querySelectorAll("[data-scene=\"0\"] > g").forEach(g => g.setAttribute("transform", "translate(140 0)"));' || return 1
   board_page_fault fault-frame limit-reason "px from its frame, under 24" 'pass' 'document.querySelector("[data-wb-item=\"formula\"] text").setAttribute("x", 860);'
 }
@@ -350,13 +350,13 @@ the_board_check_finds_text_and_icons_cut_by_the_edge() {
 }
 
 the_board_check_finds_a_heading_with_a_comma_or_a_full_stop() {
-  board_fault heading-comma small-sheets "holds a comma or a full stop" 'scenes[0]["data"]["heading"] = "借りる前に、用意する物"' || return 1
-  board_fault heading-stop small-sheets "holds a comma or a full stop" 'scenes[1]["data"]["heading"] = "係に渡す。"'
+  board_fault heading-comma small-sheets "holds a comma or a full stop" 'scenes[0]["data"]["heading"] = "\u501f\u308a\u308b\u524d\u306b\u3001\u7528\u610f\u3059\u308b\u7269"' || return 1
+  board_fault heading-stop small-sheets "holds a comma or a full stop" 'scenes[1]["data"]["heading"] = "\u4fc2\u306b\u6e21\u3059\u3002"'
 }
 
 the_board_check_finds_forbidden_marks_and_avoided_words_only() {
-  board_fault word-mark small-sheets "holds the mark" 'scenes[0]["data"]["things"][0]["text"] = "利用・カード"' || return 1
-  board_fault word-avoided small-sheets "which the script avoids" 'script["avoidWords"] = ["利用カード"]' || return 1
+  board_fault word-mark small-sheets "holds the mark" 'scenes[0]["data"]["things"][0]["text"] = "\u5229\u7528\u30fb\u30ab\u30fc\u30c9"' || return 1
+  board_fault word-avoided small-sheets "which the script avoids" 'script["avoidWords"] = ["\u5229\u7528\u30ab\u30fc\u30c9"]' || return 1
   board_page small-sheets || return 1
   python3 "$WHITEBOARD_CHECK" "$WORK/board-small-sheets.html" > "$WORK/word-free.check" 2>&1 || { why="a word the script does not list was reported: $(head -2 "$WORK/word-free.check")"; return 1; }
 }
@@ -378,7 +378,7 @@ def tables(path, head, columns):
         out.append(len(cells))
     return out
 english = tables(sys.argv[1], "Boards", "| Rule | Why |")
-japanese = tables(sys.argv[2], "板の形", "| 決まり | なぜ |")
+japanese = tables(sys.argv[2], "\u677f\u306e\u5f62", "| \u6c7a\u307e\u308a | \u306a\u305c |")
 assert english == japanese and len(english) == 7, (english, japanese)
 text = open(sys.argv[1], encoding="utf-8").read()
 for word in ("92 x 190", "3840 x 2160", "28 px", "1.4 s", "4 s", "120 px", "48 px", "`chapterDoor`", "`steps`", "`split`", "`compare`", "`grid`", "`formula`", "`reason`"):

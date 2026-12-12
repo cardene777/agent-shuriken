@@ -123,7 +123,7 @@ A script whose scenes name `board` draws on sheets instead of one framed picture
 |---|---|
 | Keep words at 28 px or more on screen in the whole view and 30 px or more in any other held view | Size is judged after the camera, because a pull-back shrinks what was large on the sheet |
 | Write a heading as one short phrase without `、` or `。` | A heading is read at a glance, and a comma makes it two things |
-| Use no `｜`, `・`, or colon in the words on a board | Space, an icon, or an arrow shows the relation that the mark only hints at |
+| Use no vertical bar, middle dot (U+30FB), or colon in the words on a board | Space, an icon, or an arrow shows the relation that the mark only hints at |
 | List the words your readers should not meet in `avoidWords` | The words to avoid depend on the reader, so the skill refuses only those the script names |
 | Say the rest in `lines` | A caption leaves the board to the picture |
 
