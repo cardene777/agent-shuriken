@@ -11,7 +11,6 @@ Usage:
   capture.py scenes <page.html> <out-dir>
   capture.py scene <page.html> <scene-number-or-id> <out-dir> [--scale 0.5]
   capture.py sheet <page.html> <out.png> [--every <ms>] [--cols <n>]
-  capture.py views <page.html> <out-dir>
 
 scenes saves the middle and the end of every scene as scene-<NN>-mid.png and scene-<NN>-end.png.
 scene computes its range from the script embedded in the page, then saves frames of only that scene
@@ -19,9 +18,6 @@ every 500 ms and its last drawn frame. `--scale` scales those files, with 0.5 in
 The full-size frames are
 896 x 504 each. sheet saves one picture with a frame every <ms> milliseconds (1000 unless --every
 says otherwise), <cols> to a row (4 unless --cols says otherwise), each with its time under it.
-views is for a page whose scenes are drawn on boards: it saves every view that stands still at the end of
-its hold, at 1920 x 1080, as scene-<NN>.png, with scene-<NN>-part.png before a link is drawn. It uses one
-browser for all of them and does not play the page.
 
 Both first play the page through once in a headless browser and print the errors it reported, one
 `page error: <message>` per line, then `page errors: <count>`. Frames are taken with the
@@ -48,17 +44,14 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import board_plan  # noqa: E402
 import browser  # noqa: E402
-import record  # noqa: E402
 import scene_range  # noqa: E402
 import with_pillow  # noqa: E402
 
 W, H = 896, 504
 USAGE = ("usage: capture.py scenes <page.html> <out-dir>\n"
          "       capture.py scene <page.html> <scene-number-or-id> <out-dir> [--scale 0.5]\n"
-         "       capture.py sheet <page.html> <out.png> [--every <ms>] [--cols <n>]\n"
-         "       capture.py views <page.html> <out-dir>")
+         "       capture.py sheet <page.html> <out.png> [--every <ms>] [--cols <n>]")
 
 # Records errors before the engine runs, and runs animation frames on timers, which run on virtual time.
 WATCH = ("<script>window.__errors = []; addEventListener('error', e => __errors.push(String(e.message || e)));"
@@ -194,45 +187,8 @@ def sheet(page, out, every, cols, work):
     return errors_of(got)
 
 
-def views(page, out_dir, work):
-    script = scene_range.script_from_page(page)
-    if not board_plan.uses_boards(script):
-        print("motion-explainer: the scenes of this page are not drawn on boards; use capture.py scenes", file=sys.stderr)
-        return 1
-    stops = []
-    for number, entry in enumerate(script["plan"], 1):
-        holds = [step for step in entry["steps"] if step["do"] == "hold"]
-        for step in holds:
-            last = step is holds[-1]
-            stops.append((step["at"] + step["ms"] - 1, "scene-%02d%s.png" % (number, "" if last else "-part")))
-    exe = browser.find()
-    if not exe:
-        print("motion-explainer: no Chromium-based browser found; install Google Chrome or set %s" % browser.ENV, file=sys.stderr)
-        return 1
-    copy, profile = os.path.join(work, "views.html"), os.path.join(work, "profile")
-    os.makedirs(profile)
-    os.makedirs(out_dir, exist_ok=True)
-    with open(copy, "w", encoding="utf-8") as page_file:
-        page_file.write(insert(page, record.CLOCK + record.FRAME_CSS))
-    client = record.Browser(exe, profile)
-    try:
-        client.open("file://" + copy)
-        for at, name in stops:
-            client.evaluate("MX.seek(%d, false)" % at)
-            with open(os.path.join(out_dir, name), "wb") as still:
-                still.write(client.frame())
-        errors = client.evaluate("window.__errors") or []
-    except (RuntimeError, OSError) as error:
-        print("motion-explainer: %s" % error, file=sys.stderr)
-        return 1
-    finally:
-        client.close()
-    print("saved %d held views of %d scenes to %s" % (len(stops), len(script["plan"]), out_dir))
-    return errors_of({"errors": errors})
-
-
 def main(argv):
-    if len(argv) < 3 or argv[0] not in ("scenes", "scene", "sheet", "views"):
+    if len(argv) < 3 or argv[0] not in ("scenes", "scene", "sheet"):
         print(USAGE, file=sys.stderr)
         return 2
     command, page_path = argv[:2]
@@ -270,8 +226,6 @@ def main(argv):
         return 1
     work = tempfile.mkdtemp(prefix="motion-explainer-capture.")
     try:
-        if command == "views":
-            return views(page, out, work)
         if command == "scenes":
             return scenes(page, out, work)
         if command == "scene":
@@ -282,7 +236,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4 or sys.argv[1] not in ("scenes", "scene", "sheet", "views"):
+    if len(sys.argv) < 4 or sys.argv[1] not in ("scenes", "scene", "sheet"):
         print(USAGE, file=sys.stderr)
         sys.exit(2)
     if sys.argv[1] == "scene":

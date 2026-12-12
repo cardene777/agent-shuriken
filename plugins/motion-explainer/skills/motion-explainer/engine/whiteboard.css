@@ -35,28 +35,3 @@
 @media (prefers-reduced-motion: reduce) {
   .mx.wb .wb-marker, .mx.wb .wb-eraser { display: none; }
 }
-/* Boards: one 1920 x 1080 stage with the sheet, the turning page, the eraser, the frame, and the caption over it. */
-.mx.wb-boards .wb-board, .mx.wb-boards .wb-eraser, .mx.wb-boards .wb-caption { display: none; }
-.mx.wb-boards .cv { background: #fbfcf7; }
-.mx.wb-boards .pausebadge { bottom: 60px; }
-.wb-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(.4666667); transform-origin: 0 0;
-  overflow: hidden; background: #fbfcf7; }
-.wb-stage .wb-sheet { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
-.wb-stage .wb-ink { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.wb-stage .wb-hand { font-family: var(--font); font-weight: 750; text-anchor: middle; dominant-baseline: central; }
-.wb-stage .wb-pen path:nth-child(1) { fill: currentColor; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
-.wb-stage .wb-pen path:nth-child(2) { fill: #f4f5f0; stroke: #273940; stroke-width: 4; stroke-linejoin: round; }
-.wb-stage .wb-pen path:nth-child(3) { fill: currentColor; stroke: #273940; stroke-width: 4; stroke-linejoin: round; }
-.wb-stage .wb-wiper { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 92px; height: 190px; border-radius: 14px;
-  border: 5px solid #2c3b40; background: linear-gradient(90deg, #8d9d97 0 66px, #40545a 66px); box-shadow: 10px 12px 14px rgba(39,57,64,.28); display: none; }
-.wb-stage .wb-wiper[data-on] { display: block; }
-.wb-stage .wb-page { position: absolute; inset: 0; display: none; perspective: 4200px; perspective-origin: 50% 45%; }
-.wb-stage .wb-page[data-on] { display: block; }
-.wb-stage .wb-strip { position: absolute; left: 0; top: 0; height: 1080px; overflow: hidden; transform-origin: 0 50%; background: #fbfcf7; }
-.wb-stage .wb-shade { position: absolute; inset: 0; background: #24343a; opacity: 0; }
-.wb-stage .wb-frame { position: absolute; inset: 0; border: 16px solid #9aa8a6; border-radius: 30px;
-  box-shadow: 0 0 0 40px #9aa8a6, inset 0 0 0 3px #7c8b89, inset 0 0 26px rgba(39,57,64,.14); pointer-events: none; }
-.wb-stage .wb-line { position: absolute; left: 0; right: 0; top: 976px; height: 64px; display: none; text-align: center;
-  font: 750 40px/64px var(--font); color: #fff; white-space: nowrap; }
-.wb-stage .wb-line[data-on] { display: block; }
-.wb-stage .wb-line span { display: inline-block; padding: 0 34px; border-radius: 16px; background: #4d5f63; }

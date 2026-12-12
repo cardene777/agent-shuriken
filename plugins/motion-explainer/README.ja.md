@@ -69,10 +69,6 @@ GitHub Copilot CLIでは依頼文に`/motion-explainer`と書き、Gemini CLIで
 一場面の最上位の集まりは三つまでです。
 字幕は5秒以上出し、描き終えてから2.5秒以上の読む間を残します。
 [`examples/library-lending/`](examples/library-lending/)は、`thread`、`paper`、`access`を含む図書館の貸し出し17場面を見せます。
-台本は、紙の上に描く形でも書けます。
-小さい紙には1つの絵を描き、黒板消し1つで拭いてから次の絵を描きます。
-大きい紙ではカメラが2から4の部分を順に映し、部分をつなぐ矢印を描き、全体を見せてからページをめくります。
-[`examples/library-boards/`](examples/library-boards/)には、それぞれの台本と、決まった数の理由を見せる台本と、配置の決まりを守った形と破った形の組があります。
 [`whiteboard.py`](skills/motion-explainer/scripts/whiteboard.py)は、プラグインが既に見つけるChromium系ブラウザーで組み立てたページを開きます。
 配置済みのSVGの文字と線を読み、分かれ道、天秤、会話の形を検査します。
 接続線の端と交差は、丸、菱形、丸い角の箱の実際の輪郭に照らして測ります。

@@ -58,7 +58,6 @@ def examples(scene):
     seen = set()
     board = scene.get("data", {})
     captions = list(scene.get("lines", []))
-    captions.append((scene.get("link") or {}).get("text", ""))
     captions.extend(beat.get("text", "") for beat in scene.get("beats", [])
                     if isinstance(beat, dict) and beat.get("do") == "caption")
     for text in list(strings(board)) + captions:

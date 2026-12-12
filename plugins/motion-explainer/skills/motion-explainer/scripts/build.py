@@ -41,7 +41,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-import board_plan  # noqa: E402
 import schema  # noqa: E402
 import sources  # noqa: E402
 import with_pillow  # noqa: E402
@@ -242,10 +241,6 @@ def main(argv):
     built = {k: v for k, v in theme.items() if k not in ("images", "characters")}
     built.update(images=pics.images, aspect=pics.aspect, vbox=pics.vbox, anchors=pics.anchors, characters=characters)
     play = {k: v for k, v in script.items() if k not in ("images", "source")}
-    engine = ["whiteboard.js"] if theme.get("pen") else ["engine.js"]
-    if board_plan.uses_boards(script):
-        play["plan"] = board_plan.plan(script)
-        engine = ["icons.js", "board.js"] + engine
 
     ui = json.load(open(os.path.join(SKILL, "templates", "ui.json"), encoding="utf-8"))
     words = ui[script["lang"]]
@@ -260,7 +255,7 @@ def main(argv):
         "theme": script_json(built),
         "script": script_json(play),
         "ui": script_json(words),
-        "engine_js": "\n".join(open(os.path.join(SKILL, "engine", name), encoding="utf-8").read() for name in engine),
+        "engine_js": open(os.path.join(SKILL, "engine", "whiteboard.js" if theme.get("pen") else "engine.js"), encoding="utf-8").read(),
     }
     for key, value in words.items():
         fill["ui_" + key] = html_text(value)

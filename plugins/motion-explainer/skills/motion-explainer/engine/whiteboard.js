@@ -51,8 +51,7 @@ const speedBtn = document.getElementById('me-speed');
 const speedMenu = document.getElementById('me-speed-menu');
 const REDUCE = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = value => String(value ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-const GOLD_INK = '#a97f16';
-const ink = key => key === 'goldInk' ? GOLD_INK : TH.colors[{ teal: 'primary', vermilion: 'accent', gold: 'yellow' }[key] || key] || key || TH.colors.ink;
+const ink = key => TH.colors[{ teal: 'primary', vermilion: 'accent', gold: 'yellow' }[key] || key] || key || TH.colors.ink;
 const textWidth = (text, size = 21) => Math.max(34, Array.from(String(text)).length * size * .94);
 const el = (tag, attrs = {}) => {
   const node = document.createElementNS(NS, tag);
@@ -458,13 +457,9 @@ function drawPattern(scene, index) {
 
   // Chapter door: introduce one question with a strong centered title.
   if (scene.pattern === 'chapterDoor') {
-    const door = d.title || SC.title;
-    const half = measuredTextWidth(door, 42) / 2 + 22;
-    let wave = `M${417 - half} 196`;
-    for (let i = 0; i < 8; i++) wave += ` Q${417 - half + half * (i + .5) / 4} ${i % 2 ? 201 : 191} ${417 - half + half * (i + 1) / 4} 196`;
-    label('door-title', door, 417, 150, 42, 'teal', 'wb-title');
-    path('door-underline', wave, 'goldInk', 5, 'underline');
-    label('door-question', d.question || scene.lines[0], 417, 252, 26, 'goldInk');
+    label('door-title', d.title || SC.title, 570, 132, 38, 'ink', 'wb-title');
+    line('door-underline', 420, 177, 720, 177, 'teal', 7, 'underline');
+    label('door-question', d.question || scene.lines[0], 570, 235, 24, 'ink');
 
   // Roadmap: show the ordered stages of an explicitly marked procedure.
   } else if (scene.pattern === 'roadmap') {
@@ -868,13 +863,10 @@ function drawPattern(scene, index) {
   return { index, pattern: scene.pattern, facts, marks: marks.map(mark => ({ id: mark.id, kind: mark.kind, box: mark.box })) };
 }
 
-const boards = SC.plan ? window.MX_BOARDS({ cv, theme: TH, script: SC, reduce: REDUCE }) : null;
-if (boards) mx.classList.add('wb-boards');
 const scenes = [];
 const starts = [];
 let end = 0;
-if (boards) starts.push(...boards.starts);
-for (const [index, scene] of boards ? [] : SC.scenes.entries()) {
+for (const [index, scene] of SC.scenes.entries()) {
   starts.push(end);
   const lines = scene.lines || (scene.beats || []).filter(beat => beat.do === 'caption').map(beat => beat.text);
   scene.lines = lines.length ? lines : [''];
@@ -883,7 +875,7 @@ for (const [index, scene] of boards ? [] : SC.scenes.entries()) {
   end += scene._duration + scene._erase;
   scenes.push({ index, pattern: scene.pattern, facts: {} });
 }
-const END = boards ? boards.END : end + 300;
+const END = end + 300;
 if (bar) bar.setAttribute('aria-valuemax', String(Math.round(END)));
 for (const start of starts) {
   if (barTrack) {
@@ -955,11 +947,6 @@ function progressMarks(local, scene) {
   }
 }
 function update(time) {
-  if (boards) {
-    boards.update(Math.min(time, END - 1));
-    setBar(time);
-    return;
-  }
   const index = sceneAt(Math.min(time, END - 1));
   const scene = SC.scenes[index];
   const local = localAt(time, index);
@@ -1128,7 +1115,7 @@ window.MX = {
   steps: SC.scenes.map((scene, index) => ({
     name: typeof scene.chapter === 'string' ? scene.chapter : '',
     t: starts[index],
-    end: boards ? SC.plan[index].end : starts[index] + scene._duration + scene._erase,
+    end: starts[index] + scene._duration + scene._erase,
   })),
   seek,
   now: () => T,
@@ -1140,7 +1127,6 @@ window.MX = {
     }
   },
   pause: () => setPlaying(false),
-  ...(boards ? { boardState: boards.state } : {}),
   whiteboardScenes: () => scenes,
   whiteboardState: () => ({
     scene: shownScene,
