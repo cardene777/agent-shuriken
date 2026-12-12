@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How DNS finds an address</title>
+<style>:root{color-scheme:light;--pg-page:#ece7dd;--pg-bg:#f9f6f0;--pg-surf:#fffcf6;--pg-sunk:#f2ede4;--pg-ink:#221e18;--pg-ink2:#4b453b;--pg-mute:#7b7366;--pg-hair:#221e181f;--pg-line:#221e1847;--pg-c-blue:#26706e;--pg-t-blue:#1a504f;--pg-c-amber:#c38405;--pg-t-amber:#885a01;--pg-c-green:#57a271;--pg-t-green:#237143;--pg-c-violet:#904698;--pg-t-violet:#904698;--pg-c-rose:#a9513e;--pg-t-rose:#9f4836;--sans:"Noto Sans JP Variable","Noto Sans JP","Noto Sans CJK JP",Arial,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;--mono:"JetBrains Mono Variable","JetBrains Mono",Menlo,Consolas,"Liberation Mono","Courier New",monospace;--r:12px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--pg-bg);color:var(--pg-ink);font:15px/1.8 var(--sans);overflow-wrap:break-word}
+a{color:var(--pg-t-blue)}
+code{font:.87em var(--mono);background:var(--pg-sunk);padding:1px 5px;border-radius:4px}
+pre{overflow-x:auto;background:var(--pg-sunk);padding:12px 14px;border-radius:10px;font-size:12.5px;line-height:1.6;margin:10px 0}
+pre code{background:none;padding:0;font-size:inherit}
+p{margin:6px 0}
+img{max-width:100%;height:auto;border-radius:8px}
+hr{border:0;border-top:1px solid var(--pg-hair);margin:20px 0}
+ul,ol{padding-left:1.5em;margin:6px 0}
+blockquote{margin:10px 0;padding:2px 16px;border-left:3px solid var(--pg-line);color:var(--pg-ink2)}
+.pg-h{line-height:1.5;margin:16px 0 6px}
+h1.pg-h{font-size:22px}h2.pg-h{font-size:19px}h3.pg-h{font-size:17px}h4.pg-h,h5.pg-h,h6.pg-h{font-size:15px}
+.pg-wrap{max-width:1180px;margin:0 auto;padding:0 24px 48px}
+.pg-top{padding:28px 0 10px}
+.pg-top h1{font-size:26px;line-height:1.4;margin:0 0 6px}
+.pg-lead{color:var(--pg-ink2);max-width:880px}
+.pg-figure{margin:10px 0;padding:12px;border-radius:var(--r);background:var(--pg-page)}
+.pg-figure.pg-kind-flow{padding:12px max(12px,calc((100% - 760px) / 2))}
+.pg-figure pre.dragon{margin:0;background:none;padding:0}
+.pg-table{overflow-x:auto;margin:10px 0;background:var(--pg-surf);border:1px solid var(--pg-hair);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--pg-hair);padding:8px 12px;text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{background:var(--pg-sunk);font-size:13px}
+.pg-alert{margin:10px 0 14px;background:var(--pg-surf);border:1px solid var(--pg-hair);border-left:4px solid var(--a);border-radius:0 var(--r) var(--r) 0;padding:10px 18px}
+.pg-alert-title{font-size:12.5px;font-weight:700;color:var(--a);margin:0 0 2px}
+.pg-alert-note,.pg-alert-tip{--a:var(--pg-t-blue)}.pg-alert-important{--a:var(--pg-t-violet)}.pg-alert-warning{--a:var(--pg-t-amber)}.pg-alert-caution{--a:var(--pg-t-rose)}
+.pg-include{margin:10px 0}
+.pg-include-name{font-size:12.5px;font-weight:700;color:var(--pg-ink2);margin:0 0 4px}
+.pg-include pre{margin:0}
+.pg-doc{background:var(--pg-surf);border:1px solid var(--pg-hair);border-radius:var(--r);padding:8px 24px;font-size:14px}
+.pg-doc h1.pg-h{font-size:19px}.pg-doc h2.pg-h{font-size:16px}.pg-doc h3.pg-h,.pg-doc h4.pg-h{font-size:15px}
+.pg-tablist{display:flex;flex-wrap:wrap;gap:2px;margin:6px 0 16px}
+.pg-tablist [role="tab"]{font:inherit;cursor:pointer;color:var(--pg-ink2);border:0;background:transparent}
+.pg-tablist-4{display:inline-flex;padding:3px;background:var(--pg-sunk);border-radius:10px}
+.pg-tablist-4 [role="tab"]{padding:6px 16px;border-radius:8px;font-size:14px}
+.pg-tablist-4 [role="tab"][aria-selected="true"]{background:var(--pg-surf);color:var(--pg-ink);font-weight:600;box-shadow:0 1px 2px var(--pg-hair)}
+.pg-tablist-5{gap:6px}
+.pg-tablist-5 [role="tab"]{padding:4px 14px;border:1px solid var(--pg-hair);border-radius:999px;background:var(--pg-surf);font-size:13.5px}
+.pg-tablist-5 [role="tab"][aria-selected="true"]{border-color:var(--c,var(--pg-t-blue));color:var(--c,var(--pg-t-blue));font-weight:600}
+.pg-pills [role="tab"]{padding:6px 16px;border:1px solid var(--pg-hair);border-radius:999px;background:var(--pg-surf);box-shadow:none;font-size:13.5px}
+.pg-pills{display:flex;gap:6px;padding:0;background:none}
+.pg-pills [role="tab"][aria-selected="true"]{background:var(--pg-surf);border-color:var(--pg-t-blue);color:var(--pg-t-blue);box-shadow:none}
+.pg-tablist [role="tab"]:focus-visible,.pg-card:focus-visible,.pg-nav a:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:2px}
+.pg-page:not([hidden]){animation:pg-page .28s ease}
+.pg-panel:not([hidden]){animation:pg-panel .22s ease}
+@keyframes pg-page{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pg-panel{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pg-page:not([hidden]),.pg-panel:not([hidden]){animation:none}}
+.pg-choose{font-size:19px;margin:28px 0 8px}
+.pg-groups-grid{display:flex;flex-direction:column;gap:10px}
+.pg-group{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;align-items:start;background:var(--pg-surf);border:1px solid var(--pg-hair);border-left:4px solid var(--cc);border-radius:var(--r);padding:12px 14px}
+.pg-group-name{display:block;color:var(--c);font-size:15px;font-weight:700}
+.pg-group-lead{font-size:12.5px;color:var(--pg-ink2);line-height:1.6}
+.pg-cards{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.pg-card{display:flex;flex-direction:column;align-items:flex-start;max-width:100%;border:1px solid var(--pg-hair);background:var(--pg-bg);border-radius:10px;padding:8px 14px;line-height:1.4;text-decoration:none;color:var(--pg-ink)}
+.pg-card:hover{border-color:var(--cc)}
+.pg-card-name{font-weight:600;font-size:14px;color:var(--c)}
+.pg-card-name code{background:none;padding:0;font-weight:600}
+.pg-card-lead{font-size:12.5px;color:var(--pg-ink2)}
+.pg-crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:22px 0 16px;font-size:13px;color:var(--pg-ink2)}
+.pg-back{border:1px solid var(--pg-hair);background:var(--pg-surf);border-radius:999px;padding:5px 14px;font-weight:600;color:var(--pg-ink);text-decoration:none}
+.pg-back:hover{border-color:var(--pg-t-blue);color:var(--pg-t-blue)}
+.pg-crumbs span+span::before{content:"\203A";margin-right:10px;color:var(--pg-mute)}
+.pg-crumbs span:last-child{color:var(--pg-ink)}
+.pg-item-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:0 0 4px}
+.pg-item-name{margin:0;font-size:22px;line-height:1.4;color:var(--c)}
+.pg-item-name code{background:none;padding:0;font-weight:700}
+.pg-item-count{font-size:13px;color:var(--pg-ink2)}
+.pg-item-count span{margin-right:8px}
+.pg-item-lead{margin:0 0 10px}
+.pg-pager{display:flex;justify-content:space-between;gap:12px;margin:22px 0 8px}
+.pg-pager a{border:1px solid var(--pg-hair);background:var(--pg-surf);border-radius:999px;padding:7px 16px;font-size:13px;font-weight:600;color:var(--pg-ink);text-decoration:none;min-width:0}
+.pg-pager a:hover{border-color:var(--pg-t-blue);color:var(--pg-t-blue)}
+.pg-pager code{background:none;padding:0}
+@media (max-width:760px){.pg-wrap{padding:0 16px 40px}.pg-group{grid-template-columns:minmax(0,1fr)}.pg-top h1{font-size:22px}}
+
+body{font-size:16px}
+.pg-guide{max-width:1180px;--dragon-step-no:none}
+.pg-guide .pg-top h1{font-size:30px;line-height:1.35;margin:0 0 16px;padding:16px 20px;border-radius:6px;background:var(--pg-ink);color:var(--pg-surf);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg-guide h4.pg-h:not(.pg-doc *){font-size:18px;line-height:1.45;margin:36px 0 12px;padding:8px 14px;border-radius:4px;background:var(--pg-sunk);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg-guide h5.pg-h:not(.pg-doc *){font-size:17px;margin:28px 0 8px;padding:0 0 4px;border-bottom:1px dashed var(--pg-line)}
+.pg-guide h6.pg-h:not(.pg-doc *){font-size:16px}
+.pg-top .pg-lead{position:relative}
+.pg-overview{margin:6px 0 26px}
+.pg-overview .pg-figure{margin:0 0 12px}
+.pg-overview-text{position:relative;margin:0 0 14px;color:var(--pg-ink2);max-width:880px}
+.pg-route{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pg-route li{display:flex;align-items:center;gap:8px;min-width:0}
+.pg-route li+li::before{content:"\2192";color:var(--pg-mute)}
+.pg-route a{display:block;min-width:0;border:1px solid var(--pg-hair);border-left:4px solid var(--cc);border-radius:10px;background:var(--pg-surf);padding:6px 14px;font-size:14px;font-weight:600;line-height:1.5;color:var(--c);text-decoration:none}
+.pg-route a:hover{border-color:var(--cc)}
+.pg-has-menu{display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"menu top" "menu over" "menu main";column-gap:36px;align-items:start}
+.pg-tabs{grid-area:tabs;position:sticky;top:0;z-index:8;display:flex;gap:4px;overflow-x:auto;margin:0 0 4px;padding:10px 0 0;background:var(--pg-bg);border-bottom:1px solid var(--pg-hair);scrollbar-width:thin}
+.pg-tab{flex:none;display:flex;align-items:center;gap:8px;padding:9px 14px 11px;border-radius:10px 10px 0 0;border-bottom:3px solid transparent;margin-bottom:-1px;font-size:14.5px;font-weight:700;line-height:1.4;color:var(--pg-ink2);text-decoration:none;white-space:nowrap}
+.pg-tab:hover{background:var(--pg-sunk);color:var(--pg-ink)}
+.pg-tab[aria-current="page"]{background:var(--pg-surf);color:var(--c,var(--pg-ink));border-bottom-color:var(--cc,var(--pg-ink))}
+.pg-tab:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:-2px}
+.pg-map{margin:0 0 30px}
+.pg-map-figure{margin:0 0 14px}
+.pg-map-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pg-map-list a{display:grid;row-gap:2px;align-items:start;border:1px solid var(--pg-hair);border-left:4px solid var(--cc);border-radius:10px;background:var(--pg-surf);padding:10px 14px;color:var(--pg-ink);text-decoration:none}
+.pg-map-list a:hover{border-color:var(--cc)}
+.pg-map-list a:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:2px}
+.pg-map-name{font-size:15px;font-weight:700;line-height:1.5}
+.pg-map-answer{font-size:14px;line-height:1.6;color:var(--pg-ink2)}
+.pg-has-menu>.pg-top{grid-area:top}
+.pg-has-menu>.pg-overview,.pg-has-menu>.pg-start{grid-area:over}
+.pg-has-menu>.pg-main{grid-area:main}
+.pg-menu{grid-area:menu;position:sticky;top:0;z-index:7;max-height:100vh;overflow:auto;padding:28px 4px 24px 0;font-size:16px;line-height:1.6}
+.pg-menu-title{margin:0 0 12px;padding:0 8px 12px;border-bottom:1px solid var(--pg-hair);font-size:15px;font-weight:700;line-height:1.5;color:var(--pg-ink)}
+.pg-menu-toggle{display:none}
+.pg-menu-list{display:flex;flex-direction:column;gap:12px}
+.pg-menu-group ol{list-style:none;margin:2px 0 0;padding:0}
+.pg-menu-over{display:block;padding:7px 12px;border-radius:4px;font-weight:700;color:var(--pg-ink2);text-decoration:none}
+.pg-menu-over[aria-current="true"]{background:color-mix(in srgb,var(--pg-ink) 7%,transparent);color:var(--pg-ink)}
+.pg-menu-topic{display:block;padding:3px 12px;font-size:15px;font-weight:700;color:var(--pg-ink);text-decoration:none}
+.pg-menu-topic[aria-current="true"]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.pg-menu-q{display:block;padding:7px 12px;border-radius:4px;color:var(--pg-ink2);text-decoration:none}
+.pg-menu-q[aria-current="true"],.pg-menu-q[data-open]{background:color-mix(in srgb,var(--pg-ink) 7%,transparent);color:var(--pg-ink);font-weight:700}
+.pg-menu-group .pg-menu-figs{margin:2px 0 6px;padding:0}
+.pg-menu-fig,.pg-menu-head{display:block;padding:5px 12px 5px 28px;border-radius:4px;font-size:15px;line-height:1.5;color:var(--pg-ink2);text-decoration:none}
+.pg-menu-fig[aria-current="true"],.pg-menu-head[aria-current="true"]{color:var(--pg-ink);font-weight:700}
+.pg-menu-qs>li{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start}
+.pg-menu-qs>li>.pg-menu-figs{grid-column:2}
+.pg-menu-qs .pg-menu-fig,.pg-menu-qs .pg-menu-head{padding-left:16px}
+.pg-menu-fold,.pg-menu-gap{width:24px;height:24px;margin-top:8px}
+.pg-menu-fold{display:grid;place-items:center;padding:0;border:0;border-radius:4px;background:none;color:var(--pg-mute);cursor:pointer}
+.pg-menu-fold:hover{background:color-mix(in srgb,var(--pg-ink) 5%,transparent);color:var(--pg-ink)}
+.pg-menu-fold svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.pg-menu-fold[aria-expanded="true"] svg{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.pg-menu-fold svg{transition:none}}
+.pg-menu-over:hover,.pg-menu-q:hover,.pg-menu-fig:hover,.pg-menu-head:hover{background:color-mix(in srgb,var(--pg-ink) 5%,transparent);color:var(--pg-ink)}
+.pg-menu a:focus-visible,.pg-menu-toggle:focus-visible,.pg-menu-fold:focus-visible,.pg-theme:focus-visible,.pg-route a:focus-visible,.pg-term:focus-visible,.pg-q-btn:focus-visible,.pg-tc-x:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:2px}
+.pg-main{min-width:0;padding:14px 0 0}
+.pg-topic{margin:0 0 36px;scroll-margin-top:12px}
+.pg-topic-title{font-size:25px;line-height:1.35;margin:0 0 20px;padding:0 0 10px;color:var(--pg-ink);border-bottom:2px solid var(--pg-ink)}
+.pg-topic-lead{position:relative;margin:0 0 14px}
+.pg-sec{position:relative;margin:0 0 34px;scroll-margin-top:12px}
+.pg-figure{scroll-margin-top:12px}
+.pg-sec-title{display:flex;gap:10px;align-items:center;font-size:22px;line-height:1.4;margin:0 0 12px;padding:2px 0 2px 14px;border-left:4px solid var(--cc,var(--pg-ink))}
+.pg-answer{margin:0 0 14px}
+.pg-term{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;font-weight:600;text-decoration:underline;text-decoration-color:var(--pg-t-blue);text-decoration-thickness:2px;text-underline-offset:4px}
+.pg-term[aria-expanded="true"]{color:var(--pg-t-blue)}
+.pg-tc{display:none;position:absolute;z-index:6;box-sizing:border-box;width:300px;max-width:100%;padding:14px 16px;border:1px solid var(--pg-line);border-radius:12px;background:var(--pg-surf);color:var(--pg-ink);box-shadow:0 8px 24px color-mix(in srgb,var(--pg-ink) 22%,transparent);text-align:start;overflow:hidden;line-height:1.6}
+.pg-tc[data-open]{display:block}
+.pg-tc p,.pg-gl p{margin:0;overflow-wrap:anywhere}
+.pg-tc .pg-tc-n,.pg-gl .pg-gl-n{font-size:11px;font-weight:650;color:var(--pg-mute);margin:0 24px 4px 0}
+.pg-tc-t,.pg-gl-t{font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.pg-tc-t p+p,.pg-gl-t p+p{margin-top:6px}
+.pg-tc-e,.pg-gl-e{font-size:12.5px;font-weight:500;margin:12px -16px -14px;padding:12px 16px;background:var(--pg-sunk);color:var(--pg-ink2);overflow-wrap:anywhere}
+.pg-tc-x{position:absolute;top:7px;right:7px;width:24px;height:24px;padding:0;border:0;border-radius:12px;background:none;color:var(--pg-mute);cursor:pointer;display:grid;place-items:center}
+.pg-tc-x:hover{color:var(--pg-ink);background:var(--pg-sunk)}
+.pg-tc-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.pg-glossary{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin:0 0 24px}
+.pg-gl{background:var(--pg-surf);border:1px solid var(--pg-hair);border-radius:12px;padding:14px 16px;overflow:hidden;line-height:1.6;scroll-margin-top:12px}
+.pg-gl .pg-gl-n{font-size:14px;font-weight:500;font-weight:700;color:var(--pg-ink);margin-right:0}
+.pg-quiz{background:var(--pg-surf);border:1px solid var(--pg-hair);border-radius:var(--r);padding:10px 14px;margin:12px 0}
+.pg-quiz-h{font-size:14px;font-weight:700;margin:0 0 4px}
+.pg-q{display:flex;gap:6px 10px;align-items:baseline;flex-wrap:wrap;font-size:14px;padding:6px 0;border-top:1px solid var(--pg-hair)}
+.pg-quiz-h+.pg-q{border-top:0}
+.pg-q{position:relative;padding-left:30px}
+.pg-q::before{content:"";position:absolute;left:0;top:9px;width:20px;height:20px;box-sizing:border-box;border:2px solid var(--pg-line);border-radius:50%}
+.pg-q[data-done]::before{border-color:var(--pg-t-green);background:var(--pg-t-green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/13px no-repeat}
+.pg-map-list a[data-quiz]{position:relative;padding-right:52px}
+.pg-map-list a[data-quiz]::after{content:"";position:absolute;right:16px;top:50%;width:22px;height:22px;margin-top:-11px;box-sizing:border-box;border:2px solid var(--pg-line);border-radius:50%}
+.pg-menu a.pg-menu-q[data-quiz]{position:relative;padding-right:38px}
+.pg-menu a.pg-menu-q[data-done]::after{content:"";position:absolute;right:10px;top:50%;width:18px;height:18px;margin-top:-9px;box-sizing:border-box;border:2px solid var(--pg-line);border-radius:50%}
+.pg-map-list a[data-done]::after,.pg-menu a.pg-menu-q[data-done]::after{border-color:var(--pg-t-green);background:var(--pg-t-green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/62% no-repeat}
+.pg-checks-clear{display:flex;justify-content:flex-end;margin:10px 0 0}
+.pg-checks-clear button{font:inherit;font-size:13px;line-height:1.6;border:1px solid var(--pg-hair);background:var(--pg-surf);color:var(--pg-ink2);border-radius:999px;padding:4px 14px;cursor:pointer}
+.pg-checks-clear button:hover{border-color:var(--pg-line);color:var(--pg-ink)}
+.pg-checks-clear button:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:2px}
+.pg-q-text{margin:0;flex:1 1 12em;min-width:0}
+.pg-q-btn{font:inherit;font-size:12.5px;border:1px solid var(--pg-hair);background:var(--pg-sunk);color:var(--pg-ink);border-radius:999px;padding:1px 12px;cursor:pointer}
+.pg-q-a{flex-basis:100%;color:var(--pg-t-green);font-weight:600}
+.pg-q-a p{margin:2px 0}
+.pg-start{margin:6px 0 26px}
+.pg-pager{display:flex;justify-content:space-between;align-items:stretch;gap:12px;margin:28px 0 0;padding:16px 0 0;border-top:1px solid var(--pg-hair)}
+.pg-pager a{display:flex;flex-direction:column;gap:4px;min-width:0;max-width:48%;box-sizing:border-box;border:1px solid var(--pg-hair);border-radius:10px;background:var(--pg-surf);padding:8px 14px;color:var(--pg-ink);text-decoration:none}
+.pg-pager a:hover{border-color:var(--cc,var(--pg-t-blue))}
+.pg-pager a:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:2px}
+.pg-pager .pg-pager-next{margin-left:auto;align-items:flex-end;text-align:right}
+.pg-pager-dir{font-size:12.5px;line-height:1.4;color:var(--pg-mute)}
+.pg-pager-to{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.pg-head{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:stretch;column-gap:48px;padding:0 36px;background:var(--pg-surf);border-bottom:1px solid var(--pg-hair)}
+.pg-head-title{display:flex;align-items:center;min-height:60px;font-size:18px;font-weight:700;line-height:1.4;color:var(--pg-ink);white-space:nowrap;text-decoration:none}
+.pg-head-tabs{display:flex;flex:0 0 auto;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.pg-head-tabs::-webkit-scrollbar{display:none}
+.pg-head-tabs a{display:flex;align-items:center;min-height:60px;padding:0 14px;font-size:16px;line-height:1.4;color:var(--pg-ink2);text-decoration:none;white-space:nowrap}
+.pg-head-tabs a:hover{background:color-mix(in srgb,var(--pg-ink) 4%,transparent);color:var(--pg-ink)}
+.pg-head-tabs a[aria-current="true"]{color:var(--pg-ink);font-weight:700;box-shadow:inset 0 -2px 0 var(--pg-ink)}
+.pg-head[data-wrap] .pg-head-title{min-height:52px}
+.pg-head[data-wrap] .pg-head-tabs{margin:0 -14px;max-width:calc(100% + 28px)}
+.pg-head[data-wrap] .pg-head-tabs a{min-height:46px}
+.pg-head a:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:-2px}
+body:has(.pg-split){background:var(--pg-surf)}
+.pg-split[data-bare]>.pg-menu{display:none}
+@media screen{.pg-split [data-off]{display:none!important}.pg-split>.pg-top h1{display:none}.pg-split .pg-topic,.pg-split .pg-sec,.pg-split .pg-gl,.pg-split .pg-figure[id],.pg-split .pg-sec h4[id]{scroll-margin-top:calc(var(--pg-head-h,61px) + 16px)}}
+@media (min-width:861px){
+.pg-split{max-width:none;margin:0;padding:0 40px 48px 0;grid-template-columns:300px minmax(0,1fr);column-gap:56px}
+.pg-split>.pg-top,.pg-split>.pg-overview,.pg-split>.pg-start,.pg-split>.pg-main{width:100%;max-width:880px}
+.pg-split>.pg-menu{top:var(--pg-head-h,61px);max-height:calc(100vh - var(--pg-head-h,61px));min-height:calc(100vh - var(--pg-head-h,61px));padding:20px 16px 40px 24px;background:var(--pg-sunk);border-right:1px solid var(--pg-hair)}
+.pg-split[data-bare]{padding:0 40px 48px;grid-template-columns:minmax(0,880px);grid-template-areas:"top" "over" "main";justify-content:center}
+}
+.pg-sx{position:relative;display:flex;align-items:center;align-self:center;flex:0 0 260px;max-width:100%;margin-left:auto;min-width:0}
+.pg-sx-box{position:relative;display:flex;align-items:center;width:100%}
+.pg-sx-box svg,.pg-sx-open svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.pg-sx-box svg{position:absolute;left:11px;color:var(--pg-mute);pointer-events:none}
+.pg-sx-in{width:100%;height:40px;box-sizing:border-box;margin:0;padding:0 12px 0 36px;border:1px solid var(--pg-line);border-radius:8px;background:var(--pg-bg);font:inherit;font-size:15px;color:var(--pg-ink);outline:none}
+.pg-sx-in::placeholder{color:var(--pg-mute)}
+.pg-sx-in:focus{border-color:var(--pg-t-blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--pg-t-blue) 18%,transparent)}
+.pg-sx-list{position:absolute;z-index:40;top:calc(100% + 6px);right:0;width:440px;max-width:calc(100vw - 32px);max-height:min(70vh,520px);overflow:auto;box-sizing:border-box;padding:6px;background:var(--pg-surf);border:1px solid var(--pg-line);border-radius:10px;box-shadow:0 12px 32px color-mix(in srgb,var(--pg-ink) 16%,transparent);text-align:left;font-size:15px;line-height:1.5}
+.pg-sx-h{padding:8px 10px 4px;font-size:13px;font-weight:700;line-height:1.4;color:var(--pg-mute)}
+.pg-sx-g[data-kind="q"] .pg-sx-h span{color:var(--c)}
+.pg-sx-r{display:block;margin:2px 0;padding:8px 12px;border-left:3px solid transparent;border-radius:6px;color:var(--pg-ink);text-decoration:none}
+.pg-sx-g[data-kind="q"] .pg-sx-r{border-left-color:var(--cc)}
+.pg-sx-r:hover,.pg-sx-r[aria-selected="true"]{background:color-mix(in srgb,var(--pg-ink) 6%,transparent)}
+.pg-sx-n{display:block;font-weight:600}
+.pg-sx-s{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.55;color:var(--pg-ink2)}
+.pg-sx mark{padding:0 1px;border-radius:2px;background:color-mix(in srgb,var(--pg-t-amber) 30%,transparent);color:inherit}
+.pg-sx-none{margin:0;padding:14px 12px;font-size:14px;color:var(--pg-ink2)}
+.pg-sx-open{display:none;place-items:center;width:40px;height:40px;padding:0;align-self:center;margin-left:auto;border:1px solid var(--pg-line);border-radius:8px;background:var(--pg-bg);color:var(--pg-ink2);cursor:pointer}
+.pg-sx-open:focus-visible{outline:2px solid var(--pg-t-blue);outline-offset:2px}
+@media (min-width:861px){.pg-head[data-wrap] .pg-sx{order:1}.pg-head[data-wrap] .pg-head-tabs{order:2}}
+.pg-menu .pg-sx{flex:none;width:100%;margin:0 0 16px}
+.pg-menu .pg-sx-list{position:fixed;right:auto}
+.pg-gl:target{border-color:var(--pg-t-blue);box-shadow:0 0 0 1px var(--pg-t-blue)}
+@media (max-width:860px){
+.pg-has-menu{display:flex;flex-direction:column;align-items:stretch}
+.pg-has-menu>.pg-tabs{order:0;position:static;padding-top:6px}
+.pg-has-menu>.pg-top{order:1}
+.pg-has-menu>.pg-overview,.pg-has-menu>.pg-start{order:2}
+.pg-has-menu>.pg-main{order:4}
+.pg-menu{order:3;max-height:none;overflow:visible;padding:8px 0;background:var(--pg-bg);border-bottom:1px solid var(--pg-hair)}
+.pg-menu-title{display:none}
+.pg-menu-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font:inherit;font-size:16px;font-weight:700;color:var(--pg-ink);background:var(--pg-sunk);border:1px solid var(--pg-hair);border-radius:6px;padding:12px 14px;cursor:pointer}
+.pg-menu-toggle svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pg-menu-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+.pg-menu-toggle[aria-expanded="false"]+.pg-menu-list{display:none}
+.pg-menu-list{max-height:calc(100vh - 72px);overflow:auto;padding:10px 0 4px}
+.pg-topic,.pg-sec,.pg-gl,.pg-figure[id],.pg-sec h4[id]{scroll-margin-top:68px}
+.pg-head{padding:0 16px}
+.pg-head-title{white-space:normal}
+.pg-split{padding:0 16px 40px}
+.pg-split>.pg-menu{position:static;padding:16px 0 4px;background:none;border:0}
+}
+@media (max-width:860px){
+.pg-sx-open{display:grid;order:1}
+.pg-head .pg-sx{order:2;flex:0 0 100%;margin:0;padding:0 0 10px}
+.pg-head:not([data-search]) .pg-sx{display:none}
+.pg-head .pg-head-tabs{order:3;flex-basis:calc(100% + 28px)}
+.pg-head .pg-sx-list{left:0;right:0;width:auto;max-width:none;top:calc(100% - 4px)}
+}
+@media screen{:root[data-theme="dark"]{color-scheme:dark;--pg-page:#0e0d0b;--pg-bg:#15130f;--pg-surf:#1e1b17;--pg-sunk:#191612;--pg-ink:#ede6d8;--pg-ink2:#cbc2b1;--pg-mute:#9c9283;--pg-hair:#ede6d81f;--pg-line:#ede6d842;--pg-c-blue:#86d0cc;--pg-t-blue:#a3dcd9;--pg-c-amber:#be8802;--pg-t-amber:#d59e2f;--pg-c-green:#52aa71;--pg-t-green:#61b87e;--pg-c-violet:#90529b;--pg-t-violet:#d08edb;--pg-c-rose:#bb4e3d;--pg-t-rose:#f98672;--dragon-frame-background:var(--pg-bg);--dragon-frame-border:1px solid var(--pg-hair);--dragon-header-surface:var(--pg-sunk);--dragon-header-background:var(--pg-surf);--dragon-header-foreground:var(--pg-ink);--dragon-header-muted:var(--pg-mute);--dragon-header-border:var(--pg-line);--dragon-header-accent:var(--pg-t-green);--dragon-header-hover:color-mix(in srgb,var(--pg-ink) 8%,transparent)}}
+.pg-theme{display:grid;place-items:center;flex:none;align-self:center;width:40px;height:40px;box-sizing:border-box;margin:0 0 0 -36px;padding:0;border:1px solid var(--pg-line);border-radius:8px;background:var(--pg-bg);color:var(--pg-ink2);cursor:pointer}
+.pg-theme:hover{color:var(--pg-ink)}
+.pg-theme svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pg-theme .pg-theme-sun,:root[data-theme="dark"] .pg-theme .pg-theme-moon{display:none}
+:root[data-theme="dark"] .pg-theme .pg-theme-sun{display:block}
+@media (min-width:861px){.pg-head[data-wrap] .pg-theme{order:1}}
+@media (max-width:860px){.pg-head .pg-theme{order:1}}
+.pg-menu-top{display:flex;align-items:center;gap:8px;margin:0 0 16px}
+.pg-menu-top .pg-sx{flex:1 1 auto;width:auto;min-width:0;margin:0}
+.pg-menu-top .pg-theme{margin:0}
+@media (max-width:760px){.pg-guide .pg-top h1{font-size:25px}.pg-topic-title{font-size:22px}.pg-sec-title{font-size:20px}}
+@media print{
+.pg-tcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin:10px 0}
+.pg-tc{display:block;position:static;width:auto!important;max-width:none;box-shadow:none;break-inside:avoid}
+.pg-tc-x,.pg-q-btn,.pg-pager,.pg-tabs{display:none}
+.pg-q-a[hidden]{display:block!important}
+.pg-menu,.pg-menu-toggle,.pg-head,.pg-sx,.pg-sx-open,.pg-theme{display:none!important}
+.pg-q{padding-left:0}
+.pg-q::before,.pg-map-list a::after,.pg-menu a::after,.pg-checks-clear{display:none!important}
+.pg-has-menu{display:block}
+.pg-topic+.pg-topic{break-before:page}
+.pg-topic-title,.pg-sec-title,.pg-answer,.pg-sec p:has(+.pg-figure){break-after:avoid}
+}</style>
+<script>try{if(localStorage.getItem("dragon-guide-theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@cardenelabs/dragon@0.93/dist/cdn/dragon.js"></script>
+</head>
+<body class="pg pg-layout-guide">
+<header class="pg-head"><a class="pg-head-title" href="#overview">How DNS finds an address</a><nav class="pg-head-tabs" aria-label="Chapters"><a href="#overview">Overview</a><a href="#the-lookup">The lookup</a><a href="#reference">Reference</a></nav><div class="pg-sx" id="pg-sx" data-none="No questions or terms contain &quot;{}&quot;"><div class="pg-sx-box"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" class="pg-sx-in" placeholder="Search questions and terms" aria-label="Search questions and terms" role="combobox" aria-expanded="false" aria-controls="pg-sx-list" aria-autocomplete="list" autocomplete="off" spellcheck="false"></div><div class="pg-sx-list" id="pg-sx-list" role="listbox" aria-label="Search questions and terms" hidden></div></div><button type="button" class="pg-sx-open" aria-label="Search questions and terms" title="Search questions and terms" aria-expanded="false" aria-controls="pg-sx"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button><button type="button" class="pg-theme" aria-label="Switch to dark" title="Switch to dark" data-dark="Switch to dark" data-light="Switch to light"><svg class="pg-theme-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="pg-theme-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></header><div class="pg-wrap pg-guide pg-has-menu pg-split" data-bare><nav class="pg-menu" aria-label="Contents"><button type="button" class="pg-menu-toggle" aria-expanded="false" aria-controls="pg-menu-list"><span>Contents</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button><div class="pg-menu-list" id="pg-menu-list"><div class="pg-menu-group" data-topic="the-lookup" hidden><ol class="pg-menu-qs"><li><button type="button" class="pg-menu-fold" aria-expanded="false" aria-label="Headings of Resolver"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></button><a class="pg-menu-q" href="#resolver"><span class="pg-menu-name">Resolver</span></a><ol class="pg-menu-figs" hidden><li><a class="pg-menu-head" href="#resolver-h-1" data-spy>Cache</a></li></ol></li><li><button type="button" class="pg-menu-fold" aria-expanded="false" aria-label="Headings of Root and TLD"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></button><a class="pg-menu-q" href="#root-and-tld-servers"><span class="pg-menu-name">Root and TLD</span></a><ol class="pg-menu-figs" hidden><li><a class="pg-menu-head" href="#root-and-tld-servers-h-1" data-spy>Root servers</a></li></ol></li><li><button type="button" class="pg-menu-fold" aria-expanded="false" aria-label="Headings of Authoritative"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></button><a class="pg-menu-q" href="#authoritative-server"><span class="pg-menu-name">Authoritative</span></a><ol class="pg-menu-figs" hidden><li><a class="pg-menu-head" href="#authoritative-server-h-1" data-spy>A and AAAA records</a></li></ol></li></ol></div><div class="pg-menu-group" data-topic="reference" hidden><ol class="pg-menu-qs"><li><button type="button" class="pg-menu-fold" aria-expanded="false" aria-label="Headings of Terms"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></button><a class="pg-menu-q" href="#terms"><span class="pg-menu-name">Terms</span></a><ol class="pg-menu-figs" hidden><li><a class="pg-menu-head" href="#terms-h-1" data-spy>TTL</a></li></ol></li></ol></div></div></nav><header class="pg-top"><h1>How DNS finds an address</h1><div class="pg-lead" data-terms><p>DNS turns a name such as example.com into an IP address by asking a chain of servers, from the root down to the server that holds the name.</p></div></header><section class="pg-overview" id="overview" aria-label="Overview"><div class="pg-figure pg-kind-architecture"><pre class="dragon" data-header data-note="pop">architecture The whole lookup
+
+box browser as Browser [note: Asks for the address of a name, icon: user]
+box resolver as Resolver [link: #the-lookup, note: Asks the other servers on behalf of the browser, icon: server]
+box root as Root server [link: #the-lookup, note: Points to the server of the top-level domain, icon: server]
+box ttl as TTL [link: #reference, note: How long an answer is kept, icon: clock]
+
+step Ask
+  say The browser asks the resolver for the address of a name.
+  browser -&gt; resolver: name
+step Follow
+  say The resolver follows the chain of servers down to the name.
+  resolver -&gt; root: name</pre></div><ol class="pg-route" aria-label="Topics in order"><li style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><a href="#the-lookup">The lookup</a></li><li style="--c:var(--pg-t-amber);--cc:var(--pg-c-amber)"><a href="#reference">Reference</a></li></ol><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-next" href="#the-lookup" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Next</span><span class="pg-pager-to"><span>The lookup</span></span></a></nav></section><main class="pg-main"><section class="pg-topic" id="the-lookup" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><h2 class="pg-topic-title">The lookup</h2><div class="pg-topic-head"><div class="pg-map"><div class="pg-map-figure"><pre class="dragon" data-still data-palette="paper" data-note="pop" data-focus="#the-lookup">architecture The whole lookup
+
+box browser as Browser [note: Asks for the address of a name, icon: user]
+box resolver as Resolver [link: #the-lookup, note: Asks the other servers on behalf of the browser, icon: server]
+box root as Root server [link: #the-lookup, note: Points to the server of the top-level domain, icon: server]
+box ttl as TTL [link: #reference, note: How long an answer is kept, icon: clock]
+
+step Ask
+  say The browser asks the resolver for the address of a name.
+  browser -&gt; resolver: name
+step Follow
+  say The resolver follows the chain of servers down to the name.
+  resolver -&gt; root: name</pre></div><ol class="pg-map-list" aria-label="Questions and answers in this topic"><li><a href="#resolver"><span class="pg-map-name">Resolver</span><span class="pg-map-answer">The resolver asks the other servers on behalf of the browser and keeps their answers for later lookups.</span></a></li><li><a href="#root-and-tld-servers"><span class="pg-map-name">Root and TLD</span><span class="pg-map-answer">The root servers point to the server of the top-level domain, and that server points to the server that holds the name.</span></a></li><li><a href="#authoritative-server"><span class="pg-map-name">Authoritative</span><span class="pg-map-answer">The authoritative server holds the records of the name and gives the final answer.</span></a></li></ol><div class="pg-checks-clear" hidden><button type="button">Clear marks</button></div></div><div class="pg-topic-lead" data-terms><p>One lookup passes through four kinds of servers, and each of them points to the next one until the address is found.</p>
+<div class="pg-figure pg-kind-architecture"><pre class="dragon" data-header data-note="pop">architecture The servers of one lookup
+
+box resolver as Resolver [link: #resolver, note: Asks on behalf of the browser, icon: server]
+box tld as TLD server [link: #root-and-tld-servers, note: Points to the server that holds the name, icon: server]
+box auth as Authoritative server [link: #authoritative-server, note: Holds the records of the name, icon: db]
+
+step Ask down the chain
+  say The resolver asks each server in turn until one holds the name.
+  resolver -&gt; tld: name
+  tld -&gt; auth: name</pre></div>
+<p>Each server answers only the part of the name it knows. The resolver keeps every answer, so the next lookup of the same name stops at the resolver.</p></div><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-prev" href="#overview"><span class="pg-pager-dir">Previous</span><span class="pg-pager-to"><span>Overview</span></span></a><a class="pg-pager-next" href="#resolver" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Next</span><span class="pg-pager-to"><span>Resolver</span></span></a></nav></div><section class="pg-sec" id="resolver" data-terms><h3 class="pg-sec-title"><span>Resolver</span></h3><p class="pg-answer">The resolver asks the other servers on behalf of the browser and keeps their answers for later lookups.</p><h4 class="pg-h" id="resolver-h-1">Cache</h4>
+<p>A resolver answers from its cache for as long as the TTL of the record allows.</p>
+<p>Look at where the second lookup stops.</p>
+<div class="pg-figure pg-kind-sequence" id="resolver-fig-1"><pre class="dragon" data-header data-note="pop">sequence Two lookups of one name
+
+box browser as Browser
+box resolver as Resolver
+box auth as Authoritative server
+
+step First lookup
+  say The resolver has no answer yet, so it asks the authoritative server.
+  browser -&gt; resolver: example.com
+  resolver -&gt; auth: example.com
+  auth -&gt; resolver: 93.184.215.14
+step Second lookup
+  say The answer is still in the cache, so the resolver answers at once.
+  browser -&gt; resolver: example.com
+  resolver -&gt; browser: 93.184.215.14</pre></div>
+<p>The second lookup never leaves the resolver. A long TTL saves lookups, and a short TTL lets a changed address reach the browser sooner.</p>
+<p>Look at how the 120 lookups divide between the cache and the authoritative server before their answers return.</p>
+<div class="pg-figure" id="resolver-fig-2"><pre class="dragon" data-header data-note="pop">// still
+sankey Where 120 lookups get their answer
+
+box lookups as 120 lookups [color: slate]
+box cache as Resolver cache [color: green]
+box auth as Authoritative server [color: blue]
+box answers as Answers [color: violet]
+
+step Split the lookups
+  say Most lookups stop in the cache, while the rest reach the authoritative server.
+  lookups -&gt; cache: 90 lookups
+  lookups -&gt; auth: 30 lookups
+  cache -&gt; answers: 90 answers
+  auth -&gt; answers: 30 answers
+step Whole split
+  say All 120 lookups get an answer, but only 30 reach the authoritative server.</pre></div>
+<p>The cache answers three quarters of the lookups, so the authoritative server handles only the remaining quarter.</p><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-prev" href="#the-lookup" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Previous</span><span class="pg-pager-to"><span>The lookup</span></span></a><a class="pg-pager-next" href="#root-and-tld-servers" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Next</span><span class="pg-pager-to"><span>Root and TLD</span></span></a></nav></section><section class="pg-sec" id="root-and-tld-servers" data-terms><h3 class="pg-sec-title"><span>Root and TLD servers</span></h3><p class="pg-answer">The root servers point to the server of the top-level domain, and that server points to the server that holds the name.</p><h4 class="pg-h" id="root-and-tld-servers-h-1">Root servers</h4>
+<p>The root servers know where the server of every top-level domain such as <code>.com</code> is.</p>
+<p>Look at which server knows which part of the name.</p>
+<div class="pg-figure" id="root-and-tld-servers-fig-1"><pre class="dragon" data-header data-note="pop">// still
+architecture Who knows which part of the name [note: under]
+
+box root as Root server [note: Knows the servers of every top-level domain, icon: server]
+box com as .com server [note: Knows the servers of every name under .com, icon: server]
+box auth as Authoritative server [note: Holds the records of example.com, icon: db]
+
+step Follow the name
+  say Each server points to the server that knows the next part.
+  root -&gt; com: .com [carry: none]
+  com -&gt; auth: example.com [carry: none]
+step Whole chain
+  say The resolver needs every answer in the chain.</pre></div>
+<p>Each server knows one more part of the name than the one above it. The resolver needs all three answers before it has the address.</p><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-prev" href="#resolver" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Previous</span><span class="pg-pager-to"><span>Resolver</span></span></a><a class="pg-pager-next" href="#authoritative-server" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Next</span><span class="pg-pager-to"><span>Authoritative</span></span></a></nav></section><section class="pg-sec" id="authoritative-server" data-terms><h3 class="pg-sec-title"><span>Authoritative server</span></h3><p class="pg-answer">The authoritative server holds the records of the name and gives the final answer.</p><h4 class="pg-h" id="authoritative-server-h-1">A and AAAA records</h4>
+<p>An <code>A</code> record holds an IPv4 address and an <code>AAAA</code> record holds an IPv6 address.</p>
+<div class="pg-table"><table><thead><tr><th>Record</th><th>Holds</th></tr></thead><tbody><tr><td><code>A</code></td><td>An IPv4 address</td></tr><tr><td><code>AAAA</code></td><td>An IPv6 address</td></tr></tbody></table></div><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-prev" href="#root-and-tld-servers" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Previous</span><span class="pg-pager-to"><span>Root and TLD</span></span></a><a class="pg-pager-next" href="#reference" style="--c:var(--pg-t-amber);--cc:var(--pg-c-amber)"><span class="pg-pager-dir">Next</span><span class="pg-pager-to"><span>Reference</span></span></a></nav></section></section><section class="pg-topic" id="reference" style="--c:var(--pg-t-amber);--cc:var(--pg-c-amber)"><h2 class="pg-topic-title">Reference</h2><div class="pg-topic-head"><div class="pg-map"><div class="pg-map-figure"><pre class="dragon" data-still data-palette="paper" data-note="pop" data-focus="#reference">architecture The whole lookup
+
+box browser as Browser [note: Asks for the address of a name, icon: user]
+box resolver as Resolver [link: #the-lookup, note: Asks the other servers on behalf of the browser, icon: server]
+box root as Root server [link: #the-lookup, note: Points to the server of the top-level domain, icon: server]
+box ttl as TTL [link: #reference, note: How long an answer is kept, icon: clock]
+
+step Ask
+  say The browser asks the resolver for the address of a name.
+  browser -&gt; resolver: name
+step Follow
+  say The resolver follows the chain of servers down to the name.
+  resolver -&gt; root: name</pre></div><ol class="pg-map-list" aria-label="Questions and answers in this topic"><li><a href="#terms"><span class="pg-map-name">Terms</span><span class="pg-map-answer">A shorter TTL makes resolvers ask the authoritative server again sooner.</span></a></li></ol><div class="pg-checks-clear" hidden><button type="button">Clear marks</button></div></div><div class="pg-topic-lead" data-terms><p>Caching reduces repeated DNS lookups until a record&#39;s TTL expires.</p></div><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-prev" href="#authoritative-server" style="--c:var(--pg-t-blue);--cc:var(--pg-c-blue)"><span class="pg-pager-dir">Previous</span><span class="pg-pager-to"><span>Authoritative</span></span></a><a class="pg-pager-next" href="#terms" style="--c:var(--pg-t-amber);--cc:var(--pg-c-amber)"><span class="pg-pager-dir">Next</span><span class="pg-pager-to"><span>Terms</span></span></a></nav></div><section class="pg-sec" id="terms" data-terms><h3 class="pg-sec-title"><span>Terms</span></h3><p class="pg-answer">A shorter TTL makes resolvers ask the authoritative server again sooner.</p><h4 class="pg-h" id="terms-h-1">TTL</h4>
+<p>TTL is the number of seconds a resolver may keep a record before it asks again.</p><nav class="pg-pager" aria-label="Previous and next topics"><a class="pg-pager-prev" href="#reference" style="--c:var(--pg-t-amber);--cc:var(--pg-c-amber)"><span class="pg-pager-dir">Previous</span><span class="pg-pager-to"><span>Reference</span></span></a></nav></section></section></main></div>
+<script>((S)=>{
+const decode=(h)=>{try{return decodeURIComponent(h)}catch(e){return h}};
+let opened=null;
+const close=()=>{if(!opened)return;opened.card.removeAttribute("data-open");opened.term.setAttribute("aria-expanded","false");opened=null};
+const open=(term)=>{const again=opened&&opened.term===term;close();if(again)return;const box=term.closest("[data-terms]");const card=box&&[...box.querySelectorAll(".pg-tc")].find((c)=>c.dataset.term===term.dataset.term);if(!card)return;const f=box.getBoundingClientRect();const r=term.getBoundingClientRect();const w=Math.min(300,f.width);card.style.width=w+"px";card.style.left=Math.max(0,Math.min(r.left+r.width/2-f.left-w/2,f.width-w))+"px";card.style.top=(r.bottom-f.top+8)+"px";card.dataset.open="";term.setAttribute("aria-expanded","true");opened={term,card}};
+const menu=document.querySelector(".pg-menu");
+const toggle=document.querySelector(".pg-menu-toggle");
+const wrap=document.querySelector(".pg-split");
+const head=document.querySelector(".pg-head");
+const title=head?head.querySelector(".pg-head-title"):null;
+const row=head?head.querySelector(".pg-head-tabs"):null;
+const tabs=row?[...row.querySelectorAll("a")]:[];
+const links=menu?[...menu.querySelectorAll("a[data-spy]")]:[];
+const targets=links.map((a)=>document.getElementById(decode(a.getAttribute("href").slice(1))));
+const phone=matchMedia("(max-width:860px)");
+const fold=(on)=>{if(toggle)toggle.setAttribute("aria-expanded",String(!on))};
+let marked=null;
+const main=wrap?wrap.querySelector(":scope>.pg-main"):null;
+const heads=wrap?[...wrap.querySelectorAll(":scope>.pg-top,:scope>.pg-overview,:scope>.pg-start")]:[];
+const off=(el,on)=>{if(on)el.setAttribute("data-off","");else el.removeAttribute("data-off")};
+const idOf=(a)=>decode(a.getAttribute("href").slice(1));
+const groups=menu&&wrap?[...menu.querySelectorAll(".pg-menu-group[data-topic]")]:[];
+const pages=menu&&wrap?[...menu.querySelectorAll(".pg-menu-q")]:[];
+const topicOf=(el)=>!el||!main||!main.contains(el)?null:el.closest(".pg-topic");
+const sx=document.querySelector(".pg-sx");
+const sxIn=sx?sx.querySelector("input"):null;
+const sxList=sx?sx.querySelector(".pg-sx-list"):null;
+const sxOpen=document.querySelector(".pg-sx-open");
+const sxMenu=!!(sx&&sx.closest(".pg-menu"));
+for(const a of links)a.removeAttribute("aria-current");for(const c of document.querySelectorAll(".pg-tc[data-open]"))c.removeAttribute("data-open");for(const b of document.querySelectorAll('.pg-term[aria-expanded="true"]'))b.setAttribute("aria-expanded","false");if(sxList)sxList.hidden=true;
+const layoutHead=()=>{if(!head||!row||!title)return;head.removeAttribute("data-wrap");const below=!sxMenu&&!!sx&&sx.offsetParent!==null&&sx.offsetTop>=title.offsetTop+title.offsetHeight-4;if(row.offsetTop>title.offsetTop+4||below)head.setAttribute("data-wrap","");document.documentElement.style.setProperty("--pg-head-h",head.offsetHeight+"px")};
+const showTab=()=>{const now=tabs.find((a)=>a.getAttribute("aria-current")==="true");if(!now||row.scrollWidth<=row.clientWidth)return;const r=row.getBoundingClientRect();const c=now.getBoundingClientRect();row.scrollLeft+=c.left-r.left-(r.width-c.width)/2};
+const show=(topic,sec)=>{for(const h of heads)off(h,!!topic);off(main,!topic);for(const t of main.querySelectorAll(":scope>.pg-topic"))off(t,t!==topic);
+if(topic){const name=topic.querySelector(":scope>.pg-topic-title");if(name)off(name,!!sec);const map=topic.querySelector(":scope>.pg-topic-head");if(map)off(map,!!sec);for(const s of topic.querySelectorAll(":scope>.pg-sec"))off(s,s!==sec)}
+for(const g of groups)g.hidden=!topic||g.dataset.topic!==topic.id;wrap.toggleAttribute("data-bare",!groups.some((g)=>!g.hidden));
+for(const a of pages){const on=!!sec&&idOf(a)===sec.id;a.toggleAttribute("data-open",on);const list=a.nextElementSibling;if(list)list.hidden=!on;const f=a.previousElementSibling;if(f&&f.matches(".pg-menu-fold"))f.setAttribute("aria-expanded",String(on))}
+const at=topic?topic.id:tabs[0]?idOf(tabs[0]):"";for(const a of tabs){if(idOf(a)===at)a.setAttribute("aria-current","true");else a.removeAttribute("aria-current")}showTab()};
+const spy=()=>{const line=(phone.matches&&toggle&&!wrap?toggle.offsetHeight+16:0)+(head?head.offsetHeight:0)+(wrap?120:80);const shown=links.map((a,i)=>[a,targets[i]]).filter(([,t])=>t&&!(wrap&&t.closest("[data-off]")));let now=shown.length>0?shown[0][0]:null;for(const [a,t] of shown)if(t.getBoundingClientRect().top<=line)now=a;
+if(wrap&&shown.length>0&&innerHeight+scrollY>=document.documentElement.scrollHeight-2)now=shown[shown.length-1][0];if(now===marked)return;if(marked)marked.removeAttribute("aria-current");marked=now;if(!now)return;now.setAttribute("aria-current","true");if(phone.matches)return;const m=menu.getBoundingClientRect();const r=now.getBoundingClientRect();if(r.top<m.top||r.bottom>m.bottom)menu.scrollTop+=r.top-m.top-m.height/3};
+let queued=false;
+addEventListener("scroll",()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;spy();sxPlace()})},{passive:true,...S});
+addEventListener("resize",()=>{layoutHead();showTab();spy();sxPlace()},S);
+const go=()=>{const h=decode(location.hash.slice(1));const target=h?document.getElementById(h):null;
+if(wrap&&main){const topic=topicOf(target);const sec=topic&&target!==topic?target.closest(".pg-sec"):null;show(topic,sec);if(target&&topic&&target!==topic&&target!==sec)target.scrollIntoView();else scrollTo(0,0);spy();return}
+if(target)target.scrollIntoView();spy()};
+const norm=(text)=>{let out="";const at=[];const end=[];let i=0;for(const ch of text){const n=ch.normalize("NFKC").toLowerCase();for(let k=0;k<n.length;k++){out+=n[k];at.push(i);end.push(i+ch.length)}i+=ch.length}return{out,at,end}};
+const paint=(el,text,q)=>{const n=norm(text);let from=0;let last=0;for(;;){const a=n.out.indexOf(q,from);if(a<0)break;const s=n.at[a];const e=n.end[a+q.length-1];if(s>=last){if(s>last)el.append(text.slice(last,s));const m=document.createElement("mark");m.textContent=text.slice(s,e);el.append(m);last=e}from=a+q.length}if(last<text.length)el.append(text.slice(last))};
+const textOf=(el)=>el?el.textContent.replace(/\s+/g," ").trim():"";
+const sxGroups=[];
+if(sx)for(const topic of document.querySelectorAll(".pg-main .pg-topic")){const items=[];
+for(const sec of topic.querySelectorAll(".pg-sec")){const short=menu?[...menu.querySelectorAll("a.pg-menu-q")].find((a)=>idOf(a)===sec.id):null;const name=textOf(sec.querySelector(".pg-sec-title"));const answer=textOf(sec.querySelector(":scope>.pg-answer"));items.push({id:sec.id,name,sub:answer,keys:[name,textOf(short&&short.querySelector(".pg-menu-name")),answer].map((k)=>norm(k).out)})}
+for(const card of topic.querySelectorAll(".pg-gl")){const name=textOf(card.querySelector(".pg-gl-n"));const meaning=textOf(card.querySelector(".pg-gl-t"));items.push({id:card.id,name,sub:meaning,keys:[name,meaning].map((k)=>norm(k).out)})}
+if(items.length>0)sxGroups.push({name:textOf(topic.querySelector(":scope>.pg-topic-title")),style:topic.getAttribute("style")||"",kind:topic.querySelector(".pg-gl")?"t":"q",items})}
+let sxRows=[];let sxAt=-1;
+const sxPlace=()=>{if(!sxMenu||!sxList||sxList.hidden)return;const r=sxIn.getBoundingClientRect();sxList.style.left=r.left+"px";sxList.style.top=(r.bottom+6)+"px";sxList.style.width=Math.max(0,Math.min(440,innerWidth-r.left-16))+"px"};
+const sxShow=(on)=>{sxList.hidden=!on;sxIn.setAttribute("aria-expanded",String(on));if(on)sxPlace();else{sxAt=-1;sxIn.removeAttribute("aria-activedescendant")}};
+const sxPick=(i)=>{sxAt=i;sxRows.forEach((r,k)=>r.setAttribute("aria-selected",String(k===i)));const r=sxRows[i];if(!r)return;sxIn.setAttribute("aria-activedescendant",r.id);r.scrollIntoView({block:"nearest"})};
+const sxFind=()=>{const word=sxIn.value.trim();const q=norm(word).out;sxList.replaceChildren();sxRows=[];if(!q){sxShow(false);return}
+let g=0;for(const group of sxGroups){const hits=group.items.filter((it)=>it.keys.some((k)=>k.includes(q)));if(hits.length===0)continue;
+const box=document.createElement("div");box.className="pg-sx-g";box.setAttribute("role","group");box.dataset.kind=group.kind;if(group.style)box.setAttribute("style",group.style);
+const h=document.createElement("div");h.className="pg-sx-h";h.id="pg-sx-h"+g;g+=1;box.setAttribute("aria-labelledby",h.id);const name=document.createElement("span");name.textContent=group.name;h.append(name," "+hits.length);box.append(h);
+for(const it of hits){const a=document.createElement("a");a.className="pg-sx-r";a.setAttribute("role","option");a.id="pg-sx-o"+sxRows.length;a.href="#"+it.id;a.tabIndex=-1;const n=document.createElement("span");n.className="pg-sx-n";paint(n,it.name,q);a.append(n);if(it.sub){const d=document.createElement("span");d.className="pg-sx-s";paint(d,it.sub,q);a.append(d)}box.append(a);sxRows.push(a)}
+sxList.append(box)}
+if(sxRows.length===0){const none=document.createElement("p");none.className="pg-sx-none";none.textContent=sx.dataset.none.replace("{}",()=>word);sxList.append(none)}
+sxShow(true);sxPick(sxRows.length>0?0:-1)};
+const sxFold=(on)=>{head.toggleAttribute("data-search",!on);sxOpen.setAttribute("aria-expanded",String(!on));layoutHead();if(!on)sxIn.focus()};
+if(sxIn){sxIn.addEventListener("input",sxFind,S);sxIn.addEventListener("focus",()=>{if(sxIn.value.trim())sxFind()},S);
+sxIn.addEventListener("keydown",(event)=>{const k=event.key;
+if(k==="ArrowDown"||k==="ArrowUp"){event.preventDefault();if(sxList.hidden){sxFind();return}if(sxRows.length>0)sxPick(k==="ArrowDown"?Math.min(sxAt+1,sxRows.length-1):Math.max(sxAt-1,0));return}
+if(k==="Enter"){event.preventDefault();const r=sxRows[sxAt];if(r&&!sxList.hidden)r.click();return}
+if(k==="Escape"){event.preventDefault();event.stopPropagation();if(!sxList.hidden)sxShow(false);else if(phone.matches&&!sxMenu)sxFold(true)}},S)}
+if(sxMenu)menu.addEventListener("scroll",sxPlace,{passive:true,...S});
+const store="dragon-guide-checks:"+location.pathname;
+const quizRows=[...document.querySelectorAll(".pg-q")];
+const quizKey=(row)=>row.dataset.key||((row.closest(".pg-sec,.pg-topic")||{id:""}).id+"\n"+textOf(row.querySelector(".pg-q-text")));
+const checks=(()=>{let saved=[];try{const v=JSON.parse(localStorage.getItem(store)||"[]");if(Array.isArray(v))saved=v}catch(e){}const known=new Set(quizRows.map(quizKey));return new Set(saved.filter((k)=>known.has(k)))})();
+const saveChecks=()=>{try{if(checks.size>0)localStorage.setItem(store,JSON.stringify([...checks]));else localStorage.removeItem(store)}catch(e){}};
+const paintChecks=()=>{for(const row of quizRows)row.toggleAttribute("data-done",checks.has(quizKey(row)));
+const rows=[...document.querySelectorAll(".pg-map-list a,.pg-menu a.pg-menu-q")];
+for(const sec of document.querySelectorAll(".pg-sec")){const qs=[...sec.querySelectorAll(".pg-q")];if(qs.length===0)continue;const done=qs.every((q)=>q.hasAttribute("data-done"));for(const a of rows)if(idOf(a)===sec.id){a.setAttribute("data-quiz","");a.toggleAttribute("data-done",done)}}
+for(const c of document.querySelectorAll(".pg-checks-clear"))c.hidden=checks.size===0};
+paintChecks();
+const rootEl=document.documentElement;
+const themeKey="dragon-guide-theme";
+const themeLabel=()=>{const dark=rootEl.getAttribute("data-theme")==="dark";for(const b of document.querySelectorAll(".pg-theme")){const name=dark?b.dataset.light:b.dataset.dark;b.setAttribute("aria-label",name);b.title=name}};
+const setTheme=(to)=>{rootEl.setAttribute("data-theme",to);themeLabel()};
+let paperFrom=null;
+const paper=(on)=>{if(on){if(paperFrom===null){paperFrom=rootEl.getAttribute("data-theme")||"light";if(paperFrom!=="light")setTheme("light")}return}if(paperFrom===null)return;const back=paperFrom;paperFrom=null;if(back!=="light")setTheme(back)};
+matchMedia("print").addEventListener("change",(event)=>paper(event.matches),S);
+addEventListener("beforeprint",()=>paper(true),S);
+addEventListener("afterprint",()=>paper(false),S);
+themeLabel();
+document.addEventListener("click",(event)=>{const t=event.target;
+if(sx){const pick=t.closest?.(".pg-sx-r");if(pick){sxShow(false);if(phone.matches&&!sxMenu)sxFold(true);if(idOf(pick)===decode(location.hash.slice(1))){event.preventDefault();go()}}
+else if(t.closest?.(".pg-sx-open")){sxFold(head.hasAttribute("data-search"));return}
+else if(!t.closest?.(".pg-sx"))sxShow(false)}
+const term=t.closest?.(".pg-term");if(term){open(term);return}
+if(opened&&(t.closest?.(".pg-tc-x")||!opened.card.contains(t)))close();
+const q=t.closest?.(".pg-q-btn");if(q){const a=document.getElementById(q.getAttribute("aria-controls"));const on=a.hidden;a.hidden=!on;q.setAttribute("aria-expanded",String(on));q.textContent=on?q.dataset.hide:q.dataset.show;const row=q.closest(".pg-q");if(on&&row){checks.add(quizKey(row));saveChecks();paintChecks()}return}
+if(t.closest?.(".pg-checks-clear button")){checks.clear();saveChecks();paintChecks();return}
+if(t.closest?.(".pg-theme")){const to=rootEl.getAttribute("data-theme")==="dark"?"light":"dark";setTheme(to);try{localStorage.setItem(themeKey,to)}catch(e){}return}
+const mf=t.closest?.(".pg-menu-fold");if(mf){const on=mf.getAttribute("aria-expanded")!=="true";mf.setAttribute("aria-expanded",String(on));const list=mf.parentElement?mf.parentElement.querySelector(":scope>.pg-menu-figs"):null;if(list)list.hidden=!on;return}
+if(t.closest?.(".pg-menu-toggle")){fold(toggle.getAttribute("aria-expanded")==="true");return}
+if(t.closest?.(".pg-menu a"))fold(true)},S);
+document.addEventListener("keydown",(event)=>{if(event.key==="Escape"){close();fold(true)}},S);
+document.addEventListener("dragon-scene",(event)=>{const name=event.detail?.scene;const sec=event.target.closest?.(".pg-sec");if(!name||!sec)return;
+for(const fig of sec.querySelectorAll(".dragon-figure")){const root=fig.querySelector(".dragon-frame")?.shadowRoot??fig;
+const player=[...root.querySelectorAll('[data-dragon="player"]')].find((p)=>[...p.querySelectorAll('[data-dragon="scene"]')].some((s)=>s.dataset.scene===name));if(!player)continue;
+const behavior=matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";
+const panel=player.dataset.scenes==="stack"?[...player.querySelectorAll('[data-dragon="scene"]')].find((s)=>s.dataset.scene===name):null;
+if(panel)panel.scrollIntoView({behavior,block:"center"});else(fig.closest(".pg-figure")??fig).scrollIntoView({behavior,block:"start"});
+player.dispatchEvent(new CustomEvent("dragon-follow",{detail:{scene:name}}));return}},S);
+addEventListener("hashchange",go,S);
+layoutHead();
+go();
+if(wrap)addEventListener("load",()=>{layoutHead();go()},S);
+})({});</script>
+</body>
+</html>

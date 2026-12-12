@@ -11,10 +11,11 @@ Material of one kind with five or fewer questions makes one topic, and an explai
 Six or more questions, or more than one kind of material, make two or more topics, and an explainer with two or more topics is split into an overview page and one page per topic, so the reader never scrolls through every topic at once.
 Like a documentation site, a header holds the title and a tab for the overview and each topic, and a menu on the left lists the questions of the open topic and the headings of the open page, with no numbers, and a page row that lists headings or figure titles has an arrow that folds its list.
 The guide opens light even when the computer shows dark, and the switch at the right end of the header turns the page and its figures dark.
-Each topic page opens with a map: the part of the overview figure it explains and the one-sentence answers of its questions.
+Each topic page opens with the topic's answer in one sentence, an overview figure of the topic whose boxes open its pages, and a short paragraph on what follows from that figure.
+The overview lists the topics as rows, each with the topic's icon on a tile in its color, its name, its first sentence, and a button that opens it, and figures that need no motion are drawn still.
 Each page answers one question: its one-sentence answer comes first, then the page is laid out from the template of its question type: `####` headings in the template's order, one figure per question that follows the flow or the mechanism the question asks about, at most two, and tables or code where they are enough.
 The figures come first and the prose follows them, and every long explanation sits in a card that opens just below the box it belongs to.
-dragon draws the figures and exports the page, so this skill plans the outline and the figures, writes the page in dragon's Markdown, checks it, exports it, and prints the PDF.
+dragon draws the figures and exports the page, so this skill plans the outline and the figures, writes the page in dragon's Markdown, checks it, exports it, finishes the exported page with `scripts/finish.py`, and prints the PDF.
 
 Talk to the user in the language they write in, and write the outline and the page in that one language unless the user asks for another.
 When the user asks for English as well, add an English page as step 6 says, and when the user asks for the explainer in English, write only English.
@@ -46,7 +47,7 @@ Each level of the outline becomes one part of the explainer.
 |---|---|---|
 | `title` and `point` | The `#` title and the first sentence of the page lead | The name of the mechanism, and the answer to what the user wants to know |
 | `overview` | The page lead and the overview page | The parts the overview explains, such as why the mechanism is needed and how it works as a whole |
-| `chapters` | The topics, as `##` | One topic each |
+| `chapters` | The topics, as `##` | One topic each; every chapter names the `icon` of its row in the overview |
 | `pages` of a chapter | The questions of the topic, as `###` | One question each, whose point is the one-sentence answer the page opens with |
 | `sections` of a page | The `####` headings of the question's page | One part of the page each, whose point is the first sentence under the heading |
 
@@ -79,7 +80,7 @@ Write the outline as `explainer/<slug>/outline.json`.
     {"name": "Why names need DNS", "point": "Computers connect by IP address while people remember names, so something must turn one into the other."}
   ],
   "chapters": [
-    {"name": "The lookup", "point": "One lookup passes through four kinds of servers, and each of them points to the next one.", "pages": [
+    {"name": "The lookup", "icon": "flow", "point": "One lookup passes through four kinds of servers, and each of them points to the next one.", "pages": [
       {"name": "Resolver", "point": "The resolver asks the other servers on behalf of the browser and keeps their answers.", "sections": [
         {"name": "Cache", "point": "A resolver answers from its cache for as long as the TTL of the record allows."}
       ]}
@@ -89,6 +90,41 @@ Write the outline as `explainer/<slug>/outline.json`.
 ```
 
 `lang` is `en` or `ja`, the language of the outline, and picks the words of the button on the page.
+Give every chapter an `icon` from the table below, the one that shows what the topic holds.
+The overview draws it on a tile in the topic's color at the head of the topic's row.
+Two topics should not share an icon, and `outline.py` refuses a chapter without an icon or with a name the table does not hold.
+
+| Icon | What it shows |
+|---|---|
+| `steps` | Steps in order, a procedure |
+| `import` | Taking material in |
+| `graph` | Items and the links between them |
+| `merge` | Joining several into one |
+| `clock` | Time and the order of events |
+| `database` | Where data is stored and read |
+| `lock` | Access and permissions |
+| `screen` | Screens and where something is used |
+| `check` | Accuracy, checks, and results that pass |
+| `scales` | Comparing methods or options |
+| `book` | Terms and reference material |
+| `gear` | Settings and how the inside works |
+| `flow` | A pipeline of stages |
+| `layers` | Layers stacked on each other |
+| `user` | One person or one role |
+| `people` | Several people or roles |
+| `document` | A document or a page |
+| `chart` | Numbers and measured results |
+| `search` | Searching and finding |
+| `shield` | Security and protection |
+| `key` | Keys and secrets |
+| `cloud` | Cloud services |
+| `server` | Servers and machines |
+| `code` | Code |
+| `message` | Messages and conversations |
+| `globe` | Networks and the internet |
+| `bulb` | Ideas and background knowledge |
+| `warning` | Risks and failures |
+
 Wrap the names of code in backticks, and the page shows them as code.
 
 Draw the page and open it in a browser.
@@ -137,6 +173,7 @@ The plan follows these rules whichever way it is written.
 - Unlike that structure, each question uses the examples it needs: an explainer may hold more than one example, and an example keeps the same names and values wherever it appears.
 
 - Plan one overview figure of the whole mechanism first: the parts, what goes between them, and which topic explains which part. It is the map the reader sees before any question.
+- Draw a figure still when it shows how something is made up or related and has no order in time, such as how one thing is split (`tree`), where things come in or go (`sankey`, or sources feeding one store in `architecture`), tables and their keys (`er`), groups, which screens or features use something (`architecture`, `mind`), periods side by side (`time`), judge tables, and graphs or structures whose every line the reader must see at once. Play a figure only when its steps follow events in the order they happen, such as a request and its answer, a decision replaced by a newer one, or a state that moves on, so flows the reader follows in order keep their steps. A schedule whose notes would pile up on one frame keeps its steps.
 - Give each question a short menu name that keeps its key word: at most 12 characters for Japanese and 24 characters for English, so it fits on one line of the menu.
 - Give each question a type from `references/templates.json` by what the reader asks: mechanism, exchange, decision, comparison, state, structure, record, procedure, or terms. Lay out its page from that type's template: the `####` headings in the template's order, the figure in the template's structure and dragon kind, and the template's tables or code.
 - Plan one figure per question that follows the flow or the mechanism the question asks about, under the `####` heading it belongs to.
@@ -144,7 +181,7 @@ The plan follows these rules whichever way it is written.
 - Write what a table or code says well enough, such as a list of values, the fields of a record, or a command, as tables or code instead of figures.
 - When a question needs a figure its template does not name, pick the structure from the structures of `article-diagram-styles` by the question the reader wants answered, and draw it in the dragon kind a template draws that structure in, or else the kind whose line in dragon's cheatsheet fits it. A structure listed under `gaps` in `references/templates.json` is drawn in its closest kind and named in the report of step 8.
 
-Show the plan to the user as a table with one row per figure: its question, the question's type, its `####` heading, its structure, its kind, and what the reader sees in it, and change it until the user agrees.
+Show the plan to the user as a table with one row per figure: its question, the question's type, its `####` heading, its structure, its kind, still or steps, and what the reader sees in it, and change it until the user agrees.
 Do not write the page before the user agrees with the plan.
 
 ## 4. Write the page
@@ -170,8 +207,8 @@ dragon turns every box note into a card that opens on a click.
 With one topic, every question stacks on one page.
 With two or more topics, dragon splits the page into an overview page and one page per topic.
 A header holds the title and a tab for the overview and each topic, and the open tab is bold and underlined.
-The overview page shows the title, the page lead, the overview figure, and the topics in order, with no menu.
-A topic page opens on its map and the one-sentence answers of its questions, and each question is its own page: a question in the menu or a row of the answers shows only that question.
+The overview page shows the title, the page lead, the overview figure, and one row per topic, with no menu.
+A topic page opens on its map and its opening, and each question is its own page: a question in the menu or a box of the topic's figure shows only that question.
 The menu on the left lists the questions of the open topic (`###`) and, under the open question, the headings of the open page (`####`), with no numbers.
 A page row that lists headings or figure titles has an arrow on its left that points down for the open page, and pressing it folds or unfolds the list without leaving the page.
 The open page has a gray background and bold text in the menu.
@@ -182,14 +219,18 @@ Each page ends with links to the previous and next pages, in the order overview,
 Write the page lead, after the `#` title and before the first topic, in this order.
 
 1. The point of the outline's title, with one more sentence on what the mechanism does when it helps
-2. The overview figure of the whole mechanism, so dragon shows it as the overview at the head of the page, with the topics as the reading route under it
-3. A paragraph that says which topic explains which part of the figure
+2. The overview figure of the whole mechanism, so dragon shows it as the overview at the head of the page, with one row per topic under it
 
 Put the overview figure in the page lead, before the first topic, and nowhere else: a topic named Overview would show up as one more topic in the menu.
 Every box of the overview figure that a topic explains gets `link: #<topic id>` among its attributes, such as `box api as API [link: #how-a-request-passes, note: ...]`.
 The topic id is the `##` heading in lower case with spaces turned into `-`, the same name dragon gives the topic's page.
-Pressing the box opens that topic's page, and dragon draws the map at the head of the page from the same links: a still of the overview figure where only the linked boxes keep their colors, and the questions with their one-sentence answers.
-A topic that no box links to, such as the records or the reference material, gets the list of questions without the still.
+Pressing the box opens that topic's page, and dragon draws the map at the head of the page from the same links: a still of the overview figure where only the linked boxes keep their colors.
+A topic that no box links to, such as the records or the reference material, opens without the still.
+
+Write each topic's opening, between `##` and the first `###`, as the topic's answer in one sentence, one overview figure of the topic whose boxes link to the topic's own pages, and two to four sentences on what follows from the figure.
+The first sentence is also the line of the topic's row in the overview, so it must make sense on its own.
+Every box of the topic's figure that one of its questions explains gets `link: #<page id>`, where the page id is the `###` heading in lower case with spaces turned into `-`, such as `box cache as Cache [link: #resolver, note: ...]`, so pressing it opens that question's page.
+The topic's figure follows the same rules as any figure; a sentence before it is not needed, since the answer sentence comes before it.
 
 Write each question in this order.
 
@@ -203,9 +244,22 @@ Write each question in this order.
 Keep the sentence before a figure and the paragraph after it as separate paragraphs, so that between two figures there are two paragraphs.
 The paragraph after a figure states what the reader should conclude, such as which case passes and why, or what the next question builds on, instead of repeating the figure's step texts.
 Write the prose by the writing rules of step 2: paragraphs and tables instead of bullet lists, and no sentence written twice.
+Write no sentence that tells the reader how to use the page or a figure, such as playing a figure, pressing a box or a button, or where a tab or a page is.
+Write no sentence that describes the explainer itself, such as which topic explains what or what a page lists, since the topic rows, the tabs, the menu, and the cards already show it; keep the one sentence before a figure that says what to look at in it.
 
 Put explanations of a box into its `note:`, so they open as a card under the box instead of crowding the figure.
+Give every box of every figure an `icon:` from dragon's icons, such as `icon: server` or `icon: doc`, so the reader tells the boxes apart before reading their names.
+A `sankey` box, an `er` table, and a `mind` idea take no `icon:`, and a `sankey` box takes no `note:` either: they take only a name and a color, and `check` refuses the rest.
+dragon's icon names are listed in its cheatsheet; `check` names them when one is wrong.
+For a figure the plan draws still, write a `// still` line before the head line, inside the `dragon` fence, and write `note: under` among the attributes of the head line, such as `judge Which methods a signer can trust [note: under]`, so its cards show under the figure instead of opening on a click.
+`check` refuses a `note:` on the head line of some kinds, so leave `note: under` off a `sankey`, `er`, `mind`, `chart`, or `cards` figure.
+For a still figure whose kind carries a token on its lines, such as `architecture`, write `[carry: none]` on every line, such as `root -> com: .com [carry: none]`, so no envelope or coin stays on a box, and end the figure with a step that holds only `say`, so no box or line stays lit in the last step the still draws. A `sankey` or `cards` figure takes no `carry`, and `check` refuses it there.
+A still `er` figure has no `pick` line, since `pick` keeps that table's frame lit in the still.
+A still `time` figure keeps one closing step with `say` and `now -> <end of the last bar>`, since without `now` the bars draw pale as not reached, and a `now` in each step makes `check --layout` warn that step numbers overlap the bars.
+dragon skips the line and `scripts/finish.py` draws the figure still in its last step.
+A `// still` line outside the fence makes `finish.py` refuse the page.
 Put terms the reader may not know into a `glossary.md` next to the page and link them from the text, as the `page` format says.
+On a Japanese page, separate bracketed terms written one after another with 、, so a closing 」 and the next 「 always have 、 between them: 「…」、「…」.
 When the page is in Japanese, check its prose against the writing rules of `japanese-writing` before the next step.
 When the `japanese-writing` skill is installed, write in the `rules` format of the `japanese-writing` skill: open the `japanese-writing` skill by name and read the file it names for `rules`.
 If the `musubi` command is available, run `musubi check` before reading, and stop if it fails.
@@ -227,20 +281,28 @@ Add `--lang ja` to both commands when the page is in Japanese, so the messages a
 
 ```bash
 npx -y @cardenelabs/dragon@0.93.0 export explainer/<slug>/<slug>.md
+D=<folder of this SKILL.md>; python3 "$D/scripts/finish.py" explainer/<slug>/<slug>.html explainer/<slug>/outline.json
 npx -y @cardenelabs/dragon@0.93.0 embed explainer/<slug>/<slug>.html
 ```
 
 - `export` writes `<slug>.html` next to the Markdown. Add `--lang ja` when the page is in Japanese, so the words dragon adds to the page are Japanese.
+- `finish.py` changes `<slug>.html` in place, draws every figure marked `// still` still in its last step, hides anything carried in a still figure, keeps the header's buttons on one row on a narrow screen, centers the column beside the menu on a wide screen, removes dragon's list of page names and answers from each topic's map, and puts one row per topic under the overview figure with the chapter's icon on a tile in the topic's color, the topic's name, its first sentence, and a button that opens it. Run it after every export, since `export` writes the page anew.
 - `embed` writes `<slug>.offline.html`, which carries its scripts and opens without a network connection. Hand this file to other people.
 
+| Exit code | What to do |
+|---|---|
+| 0 | Go on to `embed` |
+| 1 | Fix every line it prints, which names a topic whose `##` heading differs from its chapter's name, a chapter without an icon of the table in step 2, or a `// still` line outside a `dragon` fence, then export and finish again |
+| 2 | A file is missing or is not JSON. Fix the path or the JSON |
+
 When the user asks for English as well, write `explainer/<slug>/<slug>.en.md` in English beside `<slug>.md`, with the same topics, questions, `####` headings, check questions in each section, and terms, and give it its own terms file (`glossary.en.md`) when the page has one.
-Check it as step 5 says, then export both with one command, which writes one `<slug>.html` with a language switch in the header, and embed that file as above.
+Check it as step 5 says, then export both with one command, which writes one `<slug>.html` with a language switch in the header.
 
 ```bash
 npx -y @cardenelabs/dragon@0.93.0 export explainer/<slug>/<slug>.md explainer/<slug>/<slug>.en.md
 ```
 
-dragon names the file and line of every difference between the two pages; fix each one and export again.
+dragon names the file and line of every difference between the two pages; fix each one and export again, then finish and embed that one file as above.
 When the user asks for the explainer in English, write only English: write `<slug>.md` in English and export it alone.
 
 ## 7. Print the PDF
@@ -261,7 +323,8 @@ With dragon 0.93.0, that is the overview and every topic in order, drawn light e
 
 ## 8. Look at it and hand it over
 
-Open `<slug>.offline.html` in a browser, at a desktop width and at a phone width, look at the overview, press the overview boxes to open their topics, open every topic through its tab in the header, and open every question and heading through the menu, which folds into a menu button at a phone width.
+Open `<slug>.offline.html` in a browser, at a desktop width and at a phone width, look at the overview and press the button of each topic row, press the overview boxes to open their topics, open every topic through its tab in the header, and open every question and heading through the menu, which folds into a menu button at a phone width.
+Check that the figures marked still show whole with no play controls.
 Fix figures that break, cards that do not open, and pages whose answer or figures say little, then run steps 5 to 7 again.
 
 Report to the user:

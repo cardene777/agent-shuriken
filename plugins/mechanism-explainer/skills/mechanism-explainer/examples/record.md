@@ -40,6 +40,7 @@ cast wallet sign --data --from-file --private-key "$key" mail.json
 Each stage of the run handed fewer bytes to the next, down to the 32 bytes the key signs.
 
 ```dragon
+// still
 chart Bytes at each stage of the run [shape: bar]
 
 item domain as Domain encodeData
@@ -53,6 +54,9 @@ step Hash
   set mail: 128
   set input: 66
   set digest: 32
+
+step All sizes
+  say The four bars show every size from the run together.
 ```
 
 The domain takes five words (its type hash and four fields) and the mail four (its type hash and three fields), whatever the length of the texts, since strings are hashed to one word each.

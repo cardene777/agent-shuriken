@@ -15,6 +15,7 @@
   "chapters": [
     {
       "name": "The lookup",
+      "icon": "steps",
       "point": "One lookup passes through four kinds of servers, and each of them points to the next one until the address is found.",
       "pages": [
         {
@@ -59,11 +60,12 @@
     },
     {
       "name": "Reference",
-      "point": "The terms of this explainer are listed with one sentence each.",
+      "icon": "book",
+      "point": "Caching reduces repeated DNS lookups until a record's TTL expires.",
       "pages": [
         {
           "name": "Terms",
-          "point": "Each term that the lookup uses is explained in one sentence.",
+          "point": "A shorter TTL makes resolvers ask the authoritative server again sooner.",
           "sections": [
             {
               "name": "TTL",

@@ -12,6 +12,9 @@ ROOT="$(cd "$PLUGIN/../.." && pwd)"
 SKILL="$PLUGIN/skills/mechanism-explainer"
 DOC="$SKILL/SKILL.md"
 PDF="$SKILL/scripts/to-pdf.py"
+FINISH="$SKILL/scripts/finish.py"
+ICONS="$SKILL/templates/icons.json"
+GUIDE="$HERE/fixtures/guide.html"
 T="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$T"' EXIT
 
@@ -771,6 +774,1033 @@ sys.exit(0 if all(p in text for p in ("\u30d1\u30bd\u30b3\u30f3\u306e\u8868\u793
 PY7
 }
 
+# Prints the numbered skill section without the next numbered section (#841).
+skill_section() {
+  python3 - "$DOC" "$1" <<'PY'
+import re, sys
+lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+start = re.compile(r"^## %s\." % re.escape(sys.argv[2]))
+at = next((i for i, line in enumerate(lines) if start.match(line)), None)
+if at is None:
+    sys.exit(1)
+end = next((i for i in range(at + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+print("\n".join(lines[at:end]))
+PY
+}
+
+# Writes edited finish fixtures and runs the finishing script in their folder (#841).
+finish_run() {
+  local dir="$T/finish-$1"
+  mkdir -p "$dir"
+  python3 - "$GUIDE" "$dir/page.html" "$2" <<'PY'
+import re, sys
+p = open(sys.argv[1], encoding="utf-8").read()
+exec(sys.argv[3])
+open(sys.argv[2], "w", encoding="utf-8").write(p)
+PY
+  python3 - "$HERE/fixtures/outline.json" "$dir/outline.json" "$3" <<'PY'
+import json, re, sys
+o = json.load(open(sys.argv[1], encoding="utf-8"))
+exec(sys.argv[3])
+json.dump(o, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+PY
+  cp "$dir/page.html" "$dir/before.html"
+  (cd "$dir" && python3 "$FINISH" page.html outline.json >out.txt 2>&1)
+}
+
+# The topic opening carries its answer, map, links, and conclusion (#841).
+opening_with_figure() {
+  local section phrase
+  section="$(skill_section 4)" || { why="SKILL.md has no step 4 section"; return 1; }
+  for phrase in \
+    "Write each topic's opening, between \`##\` and the first \`###\`" \
+    "the topic's answer in one sentence" \
+    'one overview figure of the topic' \
+    "whose boxes link to the topic's own pages" \
+    'two to four sentences on what follows from the figure'; do
+    printf '%s\n' "$section" | grep -q -F -- "$phrase" \
+      || { why="the step 4 section of SKILL.md lacks '$phrase'"; return 1; }
+  done
+}
+
+# Reader pages no longer describe answer lists or a reading route (#841).
+no_answer_list() {
+  local out
+  out="$(python3 - "$ROOT" "${PAGES[@]}" <<'PY'
+import os, re, sys
+root, paths = sys.argv[1], sys.argv[2:]
+pattern = re.compile(
+    r"one-sentence answers of its questions|questions with their one-sentence answers|reading route|a row of the answers"
+    r"|\u554f\u3044\u3054\u3068\u306e1\u6587\u306e\u7b54\u3048|\u8aad\u3080\u9806\u306b\u4e26",
+    re.IGNORECASE,
+)
+for path in paths:
+    for number, line in enumerate(open(path, encoding="utf-8"), 1):
+        found = pattern.search(line)
+        if found:
+            print("%s:%d still says '%s'" % (os.path.relpath(path, root), number, found.group(0)))
+            sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# Every topic and every figure box is assigned an icon (#841).
+icons_everywhere() {
+  local phrase out
+  for phrase in 'Give every chapter an `icon`' 'Give every box of every figure an `icon:`'; do
+    grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md lacks '$phrase'"; return 1; }
+  done
+  out="$(python3 - "$DOC" <<'PY'
+import json, re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+section = re.search(r"^## 2\..*?(?=^## )", text, re.M | re.S)
+if not section:
+    print("SKILL.md has no step 2 section"); sys.exit(1)
+block = re.search(r"```json\s*\n(.*?)\n```", section.group(0), re.S)
+if not block:
+    print("the step 2 section has no JSON example"); sys.exit(1)
+try:
+    outline = json.loads(block.group(1))
+except ValueError as error:
+    print("the first step 2 JSON example is not JSON: %s" % error); sys.exit(1)
+chapters = outline.get("chapters")
+if not isinstance(chapters, list) or not chapters:
+    print("the first step 2 JSON example has no chapters"); sys.exit(1)
+for chapter in chapters:
+    if not isinstance(chapter.get("icon"), str) or not chapter["icon"].strip():
+        print("the chapter %s in the first step 2 JSON example has no icon" % chapter.get("name", "<unnamed>")); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# The outline validator rejects missing and unknown chapter icons (#841).
+outline_refuses_icon() {
+  [ -f "$OUTLINE" ] || { why="scripts/outline.py is missing"; return 1; }
+  local name edit chapter status dir
+  for name in missing-icon unknown-icon; do
+    if [ "$name" = missing-icon ]; then
+      edit='del o["chapters"][1]["icon"]'
+      chapter='Reference'
+    else
+      edit='o["chapters"][0]["icon"] = "no-such-icon"'
+      chapter='The lookup'
+    fi
+    outline_run "$name" "$edit"
+    status=$?
+    dir="$T/outline-$name"
+    [ "$status" -eq 1 ] || { why="outline.py exited $status for $name in $chapter"; return 1; }
+    [ ! -e "$dir/outline.html" ] || { why="outline.py wrote outline.html for $name in $chapter"; return 1; }
+    grep -q -F 'icon' "$dir/out.txt" || { why="outline.py did not say icon for $chapter"; return 1; }
+    grep -q -F "$chapter" "$dir/out.txt" || { why="outline.py did not name $chapter for $name"; return 1; }
+    if [ "$name" = unknown-icon ]; then
+      grep -q -F 'no-such-icon' "$dir/out.txt" || { why="outline.py did not name no-such-icon"; return 1; }
+    fi
+  done
+}
+
+# Every icon named in the skill has exactly one drawing used by finish.py (#841).
+icons_drawn() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local names out name status dir
+  names="$(python3 - "$DOC" 2>"$T/icon-table.err" <<'PY'
+import re, sys
+lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+try:
+    at = lines.index("| Icon | What it shows |")
+except ValueError:
+    print("the icon table is missing", file=sys.stderr); sys.exit(1)
+if at + 1 >= len(lines) or not re.match(r"^\|\s*:?-{3,}", lines[at + 1]):
+    print("the icon table has no separator", file=sys.stderr); sys.exit(1)
+names = []
+for line in lines[at + 2:]:
+    if not line.startswith("|"):
+        break
+    cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+    found = re.fullmatch(r"`([a-z-]+)`", cells[0] if cells else "")
+    if not found:
+        print("the icon table has a row without a lower-case icon name", file=sys.stderr); sys.exit(1)
+    names.append(found.group(1))
+if not names:
+    print("the icon table is empty", file=sys.stderr); sys.exit(1)
+print(" ".join(names))
+PY
+)" || { why="$(sed -n '1p' "$T/icon-table.err")"; return 1; }
+  [ -f "$ICONS" ] || { why="templates/icons.json is missing"; return 1; }
+  out="$(python3 - "$ICONS" $names <<'PY'
+import json, sys
+try:
+    icons = json.load(open(sys.argv[1], encoding="utf-8"))
+except (OSError, ValueError) as error:
+    print("icons.json cannot be read: %s" % error); sys.exit(1)
+names = sys.argv[2:]
+if not isinstance(icons, dict) or any(not isinstance(value, str) or not value.strip() for value in icons.values()):
+    print("icons.json is not an object of non-empty strings"); sys.exit(1)
+if set(icons) != set(names) or len(icons) != len(names):
+    print("icons.json keys do not exactly match the skill's icon table"); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+  for name in $names; do
+    finish_run "icon-$name" pass "o[\"chapters\"][0][\"icon\"] = \"$name\""
+    status=$?
+    dir="$T/finish-icon-$name"
+    [ "$status" -eq 0 ] || { why="finish.py exited $status for icon $name: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+    out="$(python3 - "$dir/page.html" "$ICONS" "$name" <<'PY'
+import json, re, sys
+page = open(sys.argv[1], encoding="utf-8").read()
+icon = json.load(open(sys.argv[2], encoding="utf-8"))[sys.argv[3]]
+route = re.search(r'<ol class="pg-route"(?=[\s>])[^>]*>(.*?)</ol>', page, re.S)
+tile = route and re.search(r'<li\b.*?<span class="pg-route-tile" aria-hidden="true"><svg viewBox="0 0 24 24">(.*?)</svg>', route.group(1), re.S)
+if not tile:
+    print("the first route row has no icon tile"); sys.exit(1)
+collapse = lambda value: " ".join(value.split())
+if collapse(tile.group(1)) != collapse(icon):
+    print("the first route row does not hold the %s drawing" % sys.argv[3]); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+  done
+}
+
+# The skill marks figures whose complete contents must stay visible (#841).
+marks_still() {
+  local phrase
+  for phrase in 'write a `// still` line before the head line' 'judge tables' \
+    'every line the reader must see at once' '`note: under`' \
+    'flows the reader follows in order keep their steps'; do
+    grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md lacks '$phrase'"; return 1; }
+  done
+}
+
+# A still figure ends without a carried item or a lit line or box (#841).
+still_figures_unlit() {
+  local phrase out
+  for phrase in '`[carry: none]`' 'a step that holds only `say`'; do
+    grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md lacks '$phrase'"; return 1; }
+  done
+  out="$(python3 - "$PLUGIN" <<'PY'
+import pathlib
+import re
+import sys
+
+plugin = pathlib.Path(sys.argv[1])
+files = [(plugin / "tests/fixtures/guide.md", "tests/fixtures/guide.md")]
+files.extend(
+    (path, "SKILL/examples/%s" % path.name)
+    for path in sorted((plugin / "skills/mechanism-explainer/examples").glob("*.md"))
+)
+source_line = re.compile(r"^\s*[A-Za-z0-9_.-]+\s+(?:<[-=.~]+>?|[-=.~]+>)\s+[A-Za-z0-9_.-]+\b")
+step_line = re.compile(r"^\s*step(?:\s|$)")
+say_line = re.compile(r"^\s*say(?:\s|$)")
+now_line = re.compile(r"^\s*now\s*->\s*\S+")
+pick_line = re.compile(r"^\s*pick(?:\s|$)")
+guide_still = False
+
+for path, label in files:
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as error:
+        print("%s cannot be read: %s" % (label, error))
+        sys.exit(1)
+    index = 0
+    while index < len(lines):
+        if lines[index].strip() != "```dragon":
+            index += 1
+            continue
+        fence_start = index
+        index += 1
+        block = []
+        while index < len(lines) and lines[index].strip() != "```":
+            block.append((index + 1, lines[index]))
+            index += 1
+        if index == len(lines):
+            print("%s:%d: dragon fence is not closed: %s" % (label, fence_start + 1, lines[fence_start]))
+            sys.exit(1)
+        head = next((offset for offset, (_, line) in enumerate(block) if line.strip() and not line.lstrip().startswith("//")), None)
+        marked = head is not None and any(line.strip() == "// still" for _, line in block[:head])
+        if not marked:
+            index += 1
+            continue
+        if label == "tests/fixtures/guide.md":
+            guide_still = True
+        head_number, head_line = block[head]
+        kind = head_line.split()[0]
+        sources = [
+            (offset, number, line)
+            for offset, (number, line) in enumerate(block)
+            if source_line.match(line) and not now_line.match(line)
+        ]
+        steps = [offset for offset, (_, line) in enumerate(block) if step_line.match(line)]
+        for _, number, line in sources:
+            attributes = re.findall(r"\[([^]]*)\]", line)
+            has_carry = any(re.search(r"(?:^|,)\s*carry\s*:", value) for value in attributes)
+            has_carry_none = any(re.search(r"(?:^|,)\s*carry\s*:\s*none\s*(?:,|$)", value) for value in attributes)
+            if kind in ("sankey", "cards") and has_carry:
+                print("%s:%d: still %s figure line has carry: %s" % (label, number, kind, line.strip()))
+                sys.exit(1)
+            if kind not in ("sankey", "cards") and not has_carry_none:
+                print("%s:%d: still figure line lacks carry: none: %s" % (label, number, line.strip()))
+                sys.exit(1)
+        if kind == "er":
+            picked = next(((number, line) for number, line in block if pick_line.match(line)), None)
+            if picked:
+                number, line = picked
+                print("%s:%d: still er figure has a pick line: %s" % (label, number, line.strip()))
+                sys.exit(1)
+        if kind == "time":
+            if len(steps) != 1:
+                print("%s:%d: still time figure has %d steps instead of one closing step: %s" % (label, head_number, len(steps), head_line.strip()))
+                sys.exit(1)
+            closing = [line for _, line in block[steps[0] + 1:]]
+            if not any(say_line.match(line) for line in closing):
+                print("%s:%d: still time figure's closing step has no say line: %s" % (label, head_number, head_line.strip()))
+                sys.exit(1)
+            if not any(now_line.match(line) for line in closing):
+                print("%s:%d: still time figure's closing step has no now line: %s" % (label, head_number, head_line.strip()))
+                sys.exit(1)
+        if sources and not steps:
+            _, number, line = sources[0]
+            print("%s:%d: still figure has a line but no step: %s" % (label, number, line.strip()))
+            sys.exit(1)
+        if sources:
+            last_step = steps[-1]
+            later = next(((number, line) for offset, number, line in sources if offset > last_step), None)
+            if later:
+                number, line = later
+                print("%s:%d: still figure has a line after its last step: %s" % (label, number, line.strip()))
+                sys.exit(1)
+        index += 1
+
+if not guide_still:
+    print("tests/fixtures/guide.md has no figure marked still")
+    sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# The skill names structural stills and the different way each dragon kind reaches a clean final frame.
+# dragon 0.93.0 refuses an icon on a sankey box, an er table, and a mind idea, and note: under on the
+# head line of a sankey, er, mind, chart, or cards figure, so the skill must not ask for them there (#841).
+still_rules_by_kind() {
+  local phrase out
+  for phrase in \
+    'shows how something is made up or related and has no order in time' \
+    'Play a figure only when its steps follow events in the order they happen' \
+    'A schedule whose notes would pile up on one frame keeps its steps' \
+    'whose kind carries a token on its lines' \
+    'A `sankey` or `cards` figure takes no `carry`' \
+    'A still `er` figure has no `pick` line' \
+    'A still `time` figure keeps one closing step with `say` and `now -> <end of the last bar>`' \
+    'A `sankey` box, an `er` table, and a `mind` idea take no `icon:`' \
+    'leave `note: under` off a `sankey`, `er`, `mind`, `chart`, or `cards` figure'; do
+    grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md lacks '$phrase'"; return 1; }
+  done
+  out="$(python3 - "$DOC" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+try:
+    lines = path.read_text(encoding="utf-8").splitlines()
+except OSError as error:
+    print("SKILL.md cannot be read: %s" % error)
+    sys.exit(1)
+phrase = "shows how something is made up or related and has no order in time"
+start = next((index for index, line in enumerate(lines) if line.startswith("## 3.")), None)
+end = next((index for index, line in enumerate(lines[start + 1:], start + 1) if line.startswith("## ")), len(lines)) if start is not None else 0
+bullet = next((line for line in lines[start:end] if line.startswith("- ") and phrase in line), None) if start is not None else None
+if bullet is None:
+    print("the step 3 bullet does not hold the still-figure rule")
+    sys.exit(1)
+missing = [kind for kind in ("tree", "sankey", "er", "architecture", "mind", "time") if "`%s`" % kind not in bullet]
+if missing:
+    print("the step 3 still-figure bullet does not name: %s" % ", ".join(missing))
+    sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# On a Japanese page, bracketed terms written one after another are separated with the Japanese comma,
+# so step 4 shows a closing bracket, the comma, and the next opening bracket. SKILL.md holds no kanji or
+# kana, which scripts/check.sh refuses outside the Japanese pages, so the example has no words (#841).
+brackets_separated() {
+  local section
+  section="$(skill_section 4)" || { why="SKILL.md has no step 4 section"; return 1; }
+  printf '%s\n' "$section" | grep -q -F 'bracketed terms written one after another' \
+    || { why="the step 4 section lacks 'bracketed terms written one after another'"; return 1; }
+  python3 - "$section" <<'PY' || { why="the step 4 section does not show a closing bracket, the Japanese comma, and an opening bracket"; return 1; }
+import sys
+text = sys.argv[1]
+sys.exit(0 if "\u300d\u3001\u300c" in text else 1)
+PY
+}
+
+# The finishing command is between export and embed in step 6 (#841).
+finish_between() {
+  local section export finish embed
+  section="$(skill_section 6)" || { why="SKILL.md has no step 6 section"; return 1; }
+  export="$(printf '%s\n' "$section" | grep -n -m1 -E '@cardenelabs/dragon@[0-9.]+ export explainer/<slug>/<slug>\.md' | cut -d: -f1)"
+  finish="$(printf '%s\n' "$section" | grep -n -m1 -F 'scripts/finish.py" explainer/<slug>/<slug>.html explainer/<slug>/outline.json' | cut -d: -f1)"
+  embed="$(printf '%s\n' "$section" | grep -n -m1 -E '@cardenelabs/dragon@[0-9.]+ embed explainer/<slug>/<slug>\.html' | cut -d: -f1)"
+  [ -n "$export" ] || { why="the step 6 section has no dragon export command"; return 1; }
+  [ -n "$finish" ] || { why="the step 6 section has no scripts/finish.py command"; return 1; }
+  [ -n "$embed" ] || { why="the step 6 section has no dragon embed command"; return 1; }
+  [ "$export" -lt "$finish" ] && [ "$finish" -lt "$embed" ] \
+    || { why="the step 6 commands are not ordered export, finish.py, embed"; return 1; }
+}
+
+# Marked dragon sources gain still attributes without changing their source (#841).
+still_drawn() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local status dir out
+  finish_run still pass pass
+  status=$?
+  dir="$T/finish-still"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  out="$(python3 - "$dir/before.html" "$dir/page.html" <<'PY'
+import html, re, sys
+pattern = re.compile(r'<pre class="dragon"(?P<attrs>[^>]*)>(?P<source>.*?)</pre>', re.S)
+before = list(pattern.finditer(open(sys.argv[1], encoding="utf-8").read()))
+after = list(pattern.finditer(open(sys.argv[2], encoding="utf-8").read()))
+if len(before) != len(after):
+    print("finish.py changed the number of dragon figures"); sys.exit(1)
+def marked(source):
+    seen = False
+    for line in html.unescape(source).splitlines():
+        line = line.strip()
+        if not line or line.startswith("//"):
+            seen = seen or line == "// still"
+            continue
+        return seen
+    return False
+count = 0
+for old, new in zip(before, after):
+    if not marked(old.group("source")):
+        continue
+    count += 1
+    if " data-still" not in new.group(0).split(">", 1)[0]:
+        print("a marked figure did not gain data-still"); sys.exit(1)
+    if ' data-palette="paper"' not in new.group(0).split(">", 1)[0]:
+        print("a marked figure did not gain the paper palette"); sys.exit(1)
+    if old.group("source") != new.group("source"):
+        print("finish.py changed the source of a marked figure"); sys.exit(1)
+if count == 0:
+    print("guide.html has no marked figure"); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# Unmarked dragon sources and opening tags remain playable and unchanged (#841).
+unmarked_playable() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local status dir out
+  finish_run unmarked pass pass
+  status=$?
+  dir="$T/finish-unmarked"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  out="$(python3 - "$dir/before.html" "$dir/page.html" <<'PY'
+import html, re, sys
+pattern = re.compile(r'<pre class="dragon"(?P<attrs>[^>]*)>(?P<source>.*?)</pre>', re.S)
+before = list(pattern.finditer(open(sys.argv[1], encoding="utf-8").read()))
+after = list(pattern.finditer(open(sys.argv[2], encoding="utf-8").read()))
+if len(before) != len(after):
+    print("finish.py changed the number of dragon figures"); sys.exit(1)
+def marked(source):
+    seen = False
+    for line in html.unescape(source).splitlines():
+        line = line.strip()
+        if not line or line.startswith("//"):
+            seen = seen or line == "// still"
+            continue
+        return seen
+    return False
+playable = 0
+for old, new in zip(before, after):
+    if marked(old.group("source")):
+        continue
+    old_open = old.group(0).split(">", 1)[0] + ">"
+    new_open = new.group(0).split(">", 1)[0] + ">"
+    if old_open != new_open or old.group("source") != new.group("source"):
+        print("finish.py changed an unmarked figure"); sys.exit(1)
+    if "data-header" in old_open and "data-still" not in old_open:
+        playable += 1
+if playable == 0:
+    print("guide.html has no playable figure with data-header"); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# Topic maps keep their figure and lose their answer list (#841).
+maps_without_list() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local status dir out
+  finish_run maps pass pass
+  status=$?
+  dir="$T/finish-maps"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  out="$(python3 - "$dir/before.html" "$dir/page.html" <<'PY'
+import re, sys
+before = open(sys.argv[1], encoding="utf-8").read()
+after = open(sys.argv[2], encoding="utf-8").read()
+if '<ol class="pg-map-list"' in after:
+    print("the finished page still has a pg-map-list"); sys.exit(1)
+pattern = re.compile(r'<div class="pg-map-figure">.*?</div>', re.S)
+old = pattern.findall(before)
+new = pattern.findall(after)
+if len(old) != 2:
+    print("guide.html has %d map figures, not 2" % len(old)); sys.exit(1)
+if old != new:
+    print("finish.py changed or removed a pg-map-figure block"); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# Validates route rows, labels, leads, icons, and tile CSS (#841).
+validate_icon_rows() {
+  python3 - "$1" "$2" "$ICONS" "$3" "$4" <<'PY'
+import html, json, re, sys
+before = open(sys.argv[1], encoding="utf-8").read()
+page = open(sys.argv[2], encoding="utf-8").read()
+icons = json.load(open(sys.argv[3], encoding="utf-8"))
+outline = json.load(open(sys.argv[4], encoding="utf-8"))
+def visible(value):
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", value)).split())
+def sentence(value):
+    text = visible(value)
+    found = re.search(r"\u3002|[.?!](?=\s|$)", text)
+    return text[:found.end()] if found else text
+topics = re.findall(
+    r'<section class="pg-topic" id="([^"]+)" style="([^"]*)">.*?'
+    r'<h2 class="pg-topic-title">(.*?)</h2>.*?'
+    r'<div class="pg-topic-lead"[^>]*>.*?<p>(.*?)</p>',
+    before, re.S,
+)
+if not topics:
+    print("guide.html has no topics"); sys.exit(1)
+overview = re.search(r'<section class="pg-overview"(?=[\s>]).*?</section>', page, re.S)
+if not overview:
+    print("the finished page has no overview section"); sys.exit(1)
+routes = re.findall(r'<ol class="pg-route" aria-label="[^"]*">(.*?)</ol>', overview.group(0), re.S)
+if len(routes) != 1:
+    print("the overview has %d pg-route lists, not 1" % len(routes)); sys.exit(1)
+row_re = re.compile(
+    r'<li style="(?P<style>[^"]*)"><span class="pg-route-tile" aria-hidden="true">'
+    r'<svg viewBox="0 0 24 24">(?P<icon>.*?)</svg></span>'
+    r'<div class="pg-route-text"><span class="pg-route-name">(?P<name>.*?)</span>'
+    r'<span class="pg-route-lead">(?P<lead>.*?)</span></div>'
+    r'<a class="pg-route-go" href="#(?P<id>[^"]+)" title="(?P<title>[^"]*)" '
+    r'aria-label="(?P<label>[^"]*)">(?P<word>.*?)<span aria-hidden="true">\u2192</span></a></li>',
+    re.S,
+)
+rows = list(row_re.finditer(routes[0]))
+if "".join(row.group(0) for row in rows) != routes[0]:
+    print("the pg-route list does not use the exact topic row markup"); sys.exit(1)
+if len(rows) != len(topics):
+    print("the overview has %d rows for %d topics" % (len(rows), len(topics))); sys.exit(1)
+chapter_icons = {chapter["name"].replace("`", ""): chapter.get("icon") for chapter in outline["chapters"]}
+word = "\u958b\u304f" if sys.argv[5] == "ja" else "Open"
+for row, (topic_id, style, name_html, lead_html) in zip(rows, topics):
+    name = visible(name_html)
+    expected_label = name + "\u3092\u958b\u304f" if sys.argv[5] == "ja" else "Open " + name
+    icon_name = chapter_icons.get(name)
+    checks = {
+        "style": (row.group("style"), style),
+        "id": (row.group("id"), topic_id),
+        "name": (row.group("name"), name_html),
+        "lead": (html.unescape(row.group("lead")), sentence(lead_html)),
+        "word": (row.group("word"), word),
+        "title": (html.unescape(row.group("title")), expected_label),
+        "label": (html.unescape(row.group("label")), expected_label),
+    }
+    for field, values in checks.items():
+        if values[0] != values[1]:
+            print("the %s row has the wrong %s" % (name, field)); sys.exit(1)
+    if icon_name not in icons:
+        print("the outline icon for %s has no drawing" % name); sys.exit(1)
+    if " ".join(row.group("icon").split()) != " ".join(icons[icon_name].split()):
+        print("the %s row has the wrong icon drawing" % name); sys.exit(1)
+tile = re.search(r'\.pg-route-tile\{([^}]*)\}', page)
+if not tile or "var(--cc)" not in tile.group(1):
+    print("the pg-route-tile rule does not use var(--cc)"); sys.exit(1)
+PY
+}
+
+# The overview lists every topic as a localized icon row (#841).
+icon_rows() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local status dir out
+  finish_run rows pass pass
+  status=$?
+  dir="$T/finish-rows"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  out="$(validate_icon_rows "$dir/before.html" "$dir/page.html" "$dir/outline.json" en)" \
+    || { why="$out"; return 1; }
+  finish_run rows-ja 'p = p.replace('\''<html lang="en"'\'', '\''<html lang="ja"'\'', 1)' pass
+  status=$?
+  dir="$T/finish-rows-ja"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status for a Japanese page: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  out="$(validate_icon_rows "$dir/before.html" "$dir/page.html" "$dir/outline.json" ja)" \
+    || { why="$out"; return 1; }
+  finish_run rows-sentence 'p = re.sub(r'\''(<section class="pg-topic" id="the-lookup".*?<div class="pg-topic-lead"[^>]*><p>.*?)(</p>)'\'', r'\''\1 A second sentence follows.\2'\'', p, count=1, flags=re.S)' pass
+  status=$?
+  dir="$T/finish-rows-sentence"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status for a two-sentence lead: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  out="$(validate_icon_rows "$dir/before.html" "$dir/page.html" "$dir/outline.json" en)" \
+    || { why="$out"; return 1; }
+}
+
+# Route rows remove dragon's arrows and side strip (#841).
+rows_no_arrow() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local status dir out
+  finish_run no-arrow pass pass
+  status=$?
+  dir="$T/finish-no-arrow"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  out="$(python3 - "$dir/page.html" <<'PY'
+import re, sys
+page = open(sys.argv[1], encoding="utf-8").read()
+styles = "\n".join(re.findall(r"<style[^>]*>(.*?)</style>", page, re.S))
+li_border = False
+for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", styles):
+    if ".pg-route" not in selector:
+        continue
+    if re.search(r"content\s*:[^;}]*(?:\\2192|\u2192)", body):
+        print("a pg-route CSS rule still draws an arrow"); sys.exit(1)
+    if "border-left" in body:
+        print("a pg-route CSS rule still has border-left"); sys.exit(1)
+    if ".pg-route li" in [part.strip() for part in selector.split(",")] and re.search(r"(?:^|;)\s*border\s*:\s*1px\s+solid", body):
+        li_border = True
+if not li_border:
+    print("the .pg-route li rule has no 1px solid border"); sys.exit(1)
+route = re.search(r'<ol class="pg-route"(?=[\s>])[^>]*>(.*?)</ol>', page, re.S)
+if not route:
+    print("the finished page has no pg-route list"); sys.exit(1)
+if any("\u2192" in value for value in re.findall(r'<span class="pg-route-(?:name|lead)">(.*?)</span>', route.group(1), re.S)):
+    print("a topic name or lead holds an arrow"); sys.exit(1)
+rows = re.findall(r"<li\b.*?</li>", route.group(1), re.S)
+if not rows or any('class="pg-route-tile"' not in row for row in rows):
+    print("a topic row has no pg-route-tile"); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# Finish.py inserts topic rows when dragon emitted no route list (#841).
+rows_without_route() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local status dir out
+  finish_run without-route 'p = re.sub(r'\''<ol class="pg-route"(?=[\s>]).*?</ol>'\'', '\'''\'', p, count=1, flags=re.S)' pass
+  status=$?
+  dir="$T/finish-without-route"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status without dragon route rows: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  out="$(python3 - "$dir/before.html" "$dir/page.html" <<'PY'
+import re, sys
+before = open(sys.argv[1], encoding="utf-8").read()
+page = open(sys.argv[2], encoding="utf-8").read()
+topics = len(re.findall(r'<section class="pg-topic"(?=[\s>])', before))
+overview = re.search(r'<section class="pg-overview"(?=[\s>]).*?</section>', page, re.S)
+if not overview:
+    print("the finished page has no overview section"); sys.exit(1)
+routes = list(re.finditer(r'<ol class="pg-route"(?=[\s>])[^>]*>(.*?)</ol>', overview.group(0), re.S))
+if len(routes) != 1:
+    print("the overview has %d pg-route lists, not 1" % len(routes)); sys.exit(1)
+if len(re.findall(r"<li\b", routes[0].group(1))) != topics:
+    print("the inserted route does not have one row per topic"); sys.exit(1)
+text = overview.group(0)
+overview_text = re.search(r'<div class="pg-overview-text"(?=[\s>])[^>]*>.*?</div>', text, re.S)
+overview_figure = re.search(r'<div class="pg-figure"(?=[\s>])[^>]*>.*?</div>', text, re.S)
+pager = re.search(r'<nav class="pg-pager"(?=[\s>])', text)
+content_end = overview_text.end() if overview_text else overview_figure.end() if overview_figure else -1
+if not pager or not (content_end <= routes[0].start() < pager.start()):
+    print("the inserted route is not between the overview content and pager"); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# Topic rows wrap inside a 390-pixel browser viewport (#841).
+rows_fit_narrow() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local status dir browser out
+  finish_run narrow pass pass
+  status=$?
+  dir="$T/finish-narrow"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  browser="$(python3 - "$PDF" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("mechanism_to_pdf", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+browser, _ = module.find_browser()
+print(browser or "")
+PY
+)"
+  [ -n "$browser" ] || { why="no Chromium-based browser on this machine"; return 77; }
+  mkdir -p "$T/narrow-profile"
+  python3 - "$dir/page.html" "$dir/narrow.html" 2>"$dir/narrow.err" <<'PY' \
+    || { why="the narrow copy was not written: $(tail -1 "$dir/narrow.err")"; return 1; }
+import re, sys
+page = open(sys.argv[1], encoding="utf-8").read()
+page = re.sub(r'<script\b[^>]*\bsrc\s*=[^>]*>.*?</script>', '', page, flags=re.I | re.S)
+page = re.sub(r'(<pre class="dragon"[^>]*>).*?(</pre>)', r'\1\2', page, flags=re.S)
+script = r'''<script>
+addEventListener("load",()=>{
+  const rows=[...document.querySelectorAll(".pg-route li")];
+  const values={
+    width:innerWidth,
+    scroll:document.documentElement.scrollWidth,
+    rows:rows.length,
+    under:rows.filter((row)=>{const text=row.querySelector(".pg-route-text").getBoundingClientRect();const go=row.querySelector(".pg-route-go").getBoundingClientRect();return go.top+1>=text.bottom}).length,
+    inside:rows.filter((row)=>row.getBoundingClientRect().right<=innerWidth+1).length,
+    shown:rows.filter((row)=>row.getBoundingClientRect().height>0).length
+  };
+  const pre=document.createElement("pre");pre.id="measure";pre.textContent=JSON.stringify(values);document.body.append(pre);
+});
+</script>'''
+page = page.replace("</body>", script + "\n</body>", 1)
+open(sys.argv[2], "w", encoding="utf-8").write(page)
+PY
+  python3 - "$browser" "$dir/narrow.html" "$T/narrow-profile" "$T" "$dir/dom.html" "$dir/browser.err" <<'PY'
+import os, subprocess, sys
+from pathlib import Path
+browser, page, profile, tmp, dom, error = sys.argv[1:]
+command = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+           "--user-data-dir=" + profile, "--window-size=390,1400", "--virtual-time-budget=4000",
+           "--dump-dom", Path(page).resolve().as_uri()]
+env = os.environ.copy()
+env["TMPDIR"] = tmp
+try:
+    with open(dom, "w", encoding="utf-8") as stdout, open(error, "w", encoding="utf-8") as stderr:
+        result = subprocess.run(command, stdout=stdout, stderr=stderr, env=env, timeout=90)
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+sys.exit(result.returncode)
+PY
+  status=$?
+  [ "$status" -eq 0 ] || { why="the narrow browser exited $status: $(sed -n '1p' "$dir/browser.err")"; return 1; }
+  out="$(python3 - "$dir/dom.html" <<'PY'
+import html, json, re, sys
+page = open(sys.argv[1], encoding="utf-8").read()
+found = re.search(r'<pre id="measure">(.*?)</pre>', page, re.S)
+if not found:
+    print("the narrow browser wrote no measurements"); sys.exit(1)
+values = json.loads(html.unescape(found.group(1)))
+if values["width"] > 400:
+    print("the browser viewport is %d pixels wide" % values["width"]); sys.exit(1)
+if values["scroll"] > values["width"]:
+    print("the page scrolls to %d pixels in a %d-pixel viewport" % (values["scroll"], values["width"])); sys.exit(1)
+if values["rows"] == 0:
+    print("the narrow page has no topic rows"); sys.exit(1)
+for key in ("under", "inside", "shown"):
+    if values[key] != values["rows"]:
+        print("%s is %d for %d rows" % (key, values[key], values["rows"])); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# The finished page keeps both header buttons on screen and hides carried parts in still figures (#841).
+finished_page_on_screen() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local version status dir dragon browser out
+  finish_run on-screen pass pass
+  status=$?
+  dir="$T/finish-on-screen"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  version="$(grep -o -E '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' "$DOC" | head -1)"
+  dragon="$(cd "$T" && npm exec --offline --yes --package="$version" -- sh -c 'command -v dragon' 2>/dev/null)"
+  [ -n "$dragon" ] || { why="dragon ${version#@cardenelabs/dragon@} is not on this machine"; return 77; }
+  (cd "$dir" && "$dragon" embed page.html >/dev/null 2>&1) \
+    && [ -s "$dir/page.offline.html" ] || { why="dragon embed wrote no page.offline.html"; return 1; }
+  browser="$(python3 - "$PDF" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("mechanism_to_pdf", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+browser, _ = module.find_browser()
+print(browser or "")
+PY
+)"
+  [ -n "$browser" ] || { why="no Chromium-based browser on this machine"; return 77; }
+  mkdir -p "$T/on-screen-profile"
+  python3 - "$dir/page.offline.html" "$dir/measured.html" 2>"$dir/measured.err" <<'PY' \
+    || { why="the measured copy was not written: $(tail -1 "$dir/measured.err")"; return 1; }
+import sys
+page = open(sys.argv[1], encoding="utf-8").read()
+script = r'''<script>
+addEventListener("load",async()=>{
+  const pause=()=>new Promise((resolve)=>setTimeout(resolve,1500));
+  const theme=document.querySelector("button.pg-theme").getBoundingClientRect();
+  const search=document.querySelector("button.pg-sx-open").getBoundingClientRect();
+  const values={
+    width:innerWidth,
+    scroll:document.documentElement.scrollWidth,
+    themeLeft:theme.left,
+    themeTop:theme.top,
+    searchTop:search.top,
+    stills:0,
+    tokens:0
+  };
+  for(const id of ["the-lookup","reference","root-and-tld-servers"]){
+    location.hash="#"+id;
+    await pause();
+    values.stills+=[...document.querySelectorAll(".dragon-still")].filter((node)=>node.getBoundingClientRect().width>0).length;
+    values.tokens+=[...document.querySelectorAll(".dragon-still .dg-env, .dragon-still .dg-env-in, .dragon-still .dg-slot")].filter((node)=>getComputedStyle(node).display!=="none"&&node.getBoundingClientRect().width>0).length;
+  }
+  const pre=document.createElement("pre");pre.id="measure";pre.textContent=JSON.stringify(values);document.body.append(pre);
+});
+</script>'''
+# The embedded runtime holds the text </body> in its code, so the script goes before the last one.
+head, mark, tail = page.rpartition("</body>")
+page = head + script + "\n" + mark + tail
+open(sys.argv[2], "w", encoding="utf-8").write(page)
+PY
+  python3 - "$browser" "$dir/measured.html" "$T/on-screen-profile" "$T" "$dir/measured-dom.html" "$dir/browser.err" <<'PY'
+import os, subprocess, sys
+from pathlib import Path
+browser, page, profile, tmp, dom, error = sys.argv[1:]
+command = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+           "--user-data-dir=" + profile, "--window-size=390,1400", "--virtual-time-budget=9000",
+           "--dump-dom", Path(page).resolve().as_uri()]
+env = os.environ.copy()
+env["TMPDIR"] = tmp
+try:
+    with open(dom, "w", encoding="utf-8") as stdout, open(error, "w", encoding="utf-8") as stderr:
+        result = subprocess.run(command, stdout=stdout, stderr=stderr, env=env, timeout=90)
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+sys.exit(result.returncode)
+PY
+  status=$?
+  [ "$status" -eq 0 ] || { why="the narrow browser exited $status: $(sed -n '1p' "$dir/browser.err")"; return 1; }
+  out="$(python3 - "$dir/measured-dom.html" <<'PY'
+import html, json, re, sys
+page = open(sys.argv[1], encoding="utf-8").read()
+found = re.search(r'<pre id="measure">(.*?)</pre>', page, re.S)
+if not found:
+    print("the narrow browser wrote no measurements"); sys.exit(1)
+values = json.loads(html.unescape(found.group(1)))
+measured = "width=%g, scroll=%g, themeLeft=%g, themeTop=%g, searchTop=%g, stills=%g, tokens=%g" % tuple(values[key] for key in ("width", "scroll", "themeLeft", "themeTop", "searchTop", "stills", "tokens"))
+if values["width"] > 400:
+    print("the browser viewport is above 400 pixels: " + measured); sys.exit(1)
+if values["scroll"] > values["width"]:
+    print("the page scrolls sideways: " + measured); sys.exit(1)
+if values["themeLeft"] < 0:
+    print("the theme button is off screen: " + measured); sys.exit(1)
+if abs(values["themeTop"] - values["searchTop"]) > 1:
+    print("the header buttons are on different rows: " + measured); sys.exit(1)
+if values["stills"] == 0:
+    print("no still figure was drawn: " + measured); sys.exit(1)
+if values["tokens"] > 0:
+    print("a still figure shows a carried token or slot: " + measured); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# The skill and its pages state the subject without telling the reader how to use the page (#841).
+no_guidance_sentences() {
+  local phrase out
+  phrase='A paragraph that says which topic explains which part of the figure'
+  if grep -q -F -- "$phrase" "$DOC"; then
+    why="SKILL.md still holds '$phrase'"; return 1
+  fi
+  for phrase in \
+    'Write no sentence that tells the reader how to use the page or a figure' \
+    'no sentence that describes the explainer itself'; do
+    grep -q -F -- "$phrase" "$DOC" || { why="SKILL.md lacks '$phrase'"; return 1; }
+  done
+  out="$(python3 - "$PLUGIN" "$SKILL" <<'PY'
+import glob, os, re, sys
+
+plugin, skill = sys.argv[1:]
+paths = [
+    os.path.join(plugin, "tests", "fixtures", "guide.md"),
+    os.path.join(plugin, "tests", "fixtures", "page.md"),
+]
+paths.extend(sorted(glob.glob(os.path.join(skill, "examples", "*.md"))))
+pattern = re.compile(
+    r"\bthis (explainer|page|guide|topic)\b|\bexplains? (the|which|what)\b"
+    r"|\b(is|are) (explained|listed)\b|\bpress(es|ing)?\b|\bclick"
+    r"|\bplay(s|ing)? the\b|\b(the|a) (tab|menu|button)\b",
+    re.IGNORECASE,
+)
+for path in paths:
+    lines = open(path, encoding="utf-8").read().splitlines()
+    fence = False
+    details = 0
+    front_matter = bool(lines and lines[0].strip() == "---")
+    for number, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if front_matter:
+            if number > 1 and stripped == "---":
+                front_matter = False
+            continue
+        if stripped.startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        opened = len(re.findall(r"<details\b", line, re.IGNORECASE))
+        closed = len(re.findall(r"</details>", line, re.IGNORECASE))
+        if details or opened:
+            details = max(0, details + opened - closed)
+            continue
+        if not stripped or stripped.startswith("#") or stripped.startswith("|"):
+            continue
+        if pattern.search(line):
+            print("%s:%d: %s" % (os.path.relpath(path, plugin), number, line))
+            sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# A topic column has balanced space beside the menu on a wide screen and no narrow overflow (#841).
+topic_column_centered() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  local version status dir dragon browser out size name
+  finish_run topic-centered pass pass
+  status=$?
+  dir="$T/finish-topic-centered"
+  [ "$status" -eq 0 ] || { why="finish.py exited $status: $(sed -n '1p' "$dir/out.txt")"; return 1; }
+  version="$(grep -o -E '@cardenelabs/dragon@[0-9]+\.[0-9]+\.[0-9]+' "$DOC" | head -1)"
+  dragon="$(cd "$T" && npm exec --offline --yes --package="$version" -- sh -c 'command -v dragon' 2>/dev/null)"
+  [ -n "$dragon" ] || { why="dragon ${version#@cardenelabs/dragon@} is not on this machine"; return 77; }
+  (cd "$dir" && "$dragon" embed page.html >/dev/null 2>&1) \
+    && [ -s "$dir/page.offline.html" ] || { why="dragon embed wrote no page.offline.html"; return 1; }
+  browser="$(python3 - "$PDF" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("mechanism_to_pdf", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+browser, _ = module.find_browser()
+print(browser or "")
+PY
+)"
+  [ -n "$browser" ] || { why="no Chromium-based browser on this machine"; return 77; }
+  python3 - "$dir/page.offline.html" "$dir/measured.html" 2>"$dir/measured.err" <<'PY' \
+    || { why="the measured copy was not written: $(tail -1 "$dir/measured.err")"; return 1; }
+import sys
+page = open(sys.argv[1], encoding="utf-8").read()
+script = r'''<script>
+addEventListener("load",async()=>{
+  location.hash="#the-lookup";
+  await new Promise((resolve)=>setTimeout(resolve,1500));
+  const menu=document.querySelector("nav.pg-menu").getBoundingClientRect();
+  const main=document.querySelector("main.pg-main").getBoundingClientRect();
+  const values={
+    width:innerWidth,
+    scroll:document.documentElement.scrollWidth,
+    menuRight:menu.right,
+    mainLeft:main.left,
+    mainRight:main.right,
+    mainWidth:main.width
+  };
+  const pre=document.createElement("pre");pre.id="measure";pre.textContent=JSON.stringify(values);document.body.append(pre);
+});
+</script>'''
+# The embedded runtime holds the text </body> in its code, so the script goes before the last one.
+head, mark, tail = page.rpartition("</body>")
+page = head + script + "\n" + mark + tail
+open(sys.argv[2], "w", encoding="utf-8").write(page)
+PY
+  for name in wide narrow; do
+    case "$name" in
+      wide) size="1440,1000" ;;
+      narrow) size="390,1400" ;;
+    esac
+    mkdir -p "$T/topic-$name-profile"
+    python3 - "$browser" "$dir/measured.html" "$T/topic-$name-profile" "$T" \
+      "$dir/$name-dom.html" "$dir/$name-browser.err" "$size" <<'PY'
+import os, subprocess, sys
+from pathlib import Path
+browser, page, profile, tmp, dom, error, size = sys.argv[1:]
+command = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+           "--user-data-dir=" + profile, "--window-size=" + size, "--virtual-time-budget=4000",
+           "--dump-dom", Path(page).resolve().as_uri()]
+env = os.environ.copy()
+env["TMPDIR"] = tmp
+try:
+    with open(dom, "w", encoding="utf-8") as stdout, open(error, "w", encoding="utf-8") as stderr:
+        result = subprocess.run(command, stdout=stdout, stderr=stderr, env=env, timeout=90)
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+sys.exit(result.returncode)
+PY
+    status=$?
+    [ "$status" -eq 0 ] || { why="the $name browser exited $status: $(sed -n '1p' "$dir/$name-browser.err")"; return 1; }
+  done
+  out="$(python3 - "$dir/wide-dom.html" "$dir/narrow-dom.html" <<'PY'
+import html, json, re, sys
+
+def measurements(path, name):
+    page = open(path, encoding="utf-8").read()
+    found = re.search(r'<pre id="measure">(.*?)</pre>', page, re.S)
+    if not found:
+        print("the %s browser wrote no measurements" % name)
+        sys.exit(1)
+    return json.loads(html.unescape(found.group(1)))
+
+wide = measurements(sys.argv[1], "wide")
+left_gap = wide["mainLeft"] - wide["menuRight"]
+right_gap = wide["width"] - wide["mainRight"]
+wide_values = (
+    "width=%g, menuRight=%g, mainLeft=%g, mainRight=%g, mainWidth=%g, leftGap=%g, rightGap=%g"
+    % (wide["width"], wide["menuRight"], wide["mainLeft"], wide["mainRight"],
+       wide["mainWidth"], left_gap, right_gap)
+)
+if wide["mainWidth"] == 0:
+    print("the topic column has no width: " + wide_values); sys.exit(1)
+if abs(left_gap - right_gap) > 40:
+    print("the topic column is not centered beside the menu: " + wide_values); sys.exit(1)
+
+narrow = measurements(sys.argv[2], "narrow")
+narrow_values = "width=%g, scroll=%g" % (narrow["width"], narrow["scroll"])
+if narrow["width"] > 400:
+    print("the narrow browser viewport is above 400 pixels: " + narrow_values); sys.exit(1)
+if narrow["scroll"] > narrow["width"]:
+    print("the topic page scrolls sideways: " + narrow_values); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
+# One refusal leaves the page unchanged and names every expected part (#841).
+finish_refusal_case() {
+  local name="$1" page_edit="$2" outline_edit="$3" status dir expected
+  shift 3
+  finish_run "$name" "$page_edit" "$outline_edit"
+  status=$?
+  dir="$T/finish-$name"
+  [ "$status" -eq 1 ] || { why="finish.py exited $status for $name"; return 1; }
+  grep -q '^finish: refused: ' "$dir/out.txt" || { why="finish.py printed no refusal line for $name"; return 1; }
+  cmp -s "$dir/page.html" "$dir/before.html" || { why="finish.py changed page.html while refusing $name"; return 1; }
+  for expected in "$@"; do
+    grep -q -F -- "$expected" "$dir/out.txt" || { why="finish.py did not name '$expected' while refusing $name"; return 1; }
+  done
+}
+
+# Finish.py refuses every page it cannot match or mark safely (#841).
+refuses_unfinishable() {
+  [ -f "$FINISH" ] || { why="scripts/finish.py is missing"; return 1; }
+  finish_refusal_case topic-mismatch pass 'o["chapters"][1]["name"] = "Glossary"' Reference || return 1
+  finish_refusal_case missing-topic-icon pass 'del o["chapters"][0]["icon"]' 'The lookup' icon || return 1
+  finish_refusal_case unknown-topic-icon pass 'o["chapters"][1]["icon"] = "no-such-icon"' no-such-icon || return 1
+  finish_refusal_case stray-still 'p = re.sub(r'\''(<section class="pg-sec"(?=[\s>]).*?)(<div class="pg-figure")'\'', r'\''\1<p>// still</p>\2'\'', p, count=1, flags=re.S)' pass '// still' || return 1
+}
+
+# Both how-it-works pages describe the post-export finishing step (#841).
+how_it_works_finished() {
+  local file phrase out
+  file="$PLUGIN/docs/how-it-works.md"
+  for phrase in '`scripts/finish.py`' '`// still`' '`icon`' 'opening of each topic' 'one row per topic'; do
+    grep -q -F -- "$phrase" "$file" || { why="docs/how-it-works.md lacks '$phrase'"; return 1; }
+  done
+  out="$(python3 - "$PLUGIN/docs/how-it-works.ja.md" <<'PY'
+import sys
+text = open(sys.argv[1], encoding="utf-8").read()
+phrases = ("`scripts/finish.py`", "`// still`", "`icon`", "\u8a71\u984c\u306e\u982d", "\u8a71\u984c\u3054\u3068\u306e\u884c")
+for phrase in phrases:
+    if phrase not in text:
+        print("docs/how-it-works.ja.md lacks %s" % phrase); sys.exit(1)
+PY
+)" || { why="$out"; return 1; }
+}
+
 check "the marketplace lists the plugin with its pages" marketplace_and_pages
 check "AGENTS.md names the plugin's dragon use" agents_dragon
 check "the skill plans questions and figures first" plans_first
@@ -812,6 +1842,28 @@ check "the skill writes in the user's language unless asked for another" user_la
 check "the skill writes an English pair on request" english_pair
 check "the skill pins a dragon with the light and dark switch" pins_switch_dragon
 check "the skill describes the light and dark switch" describes_theme_switch
+check "the skill writes each topic's opening with its own overview figure" opening_with_figure
+check "no page describes the answer list or the reading route" no_answer_list
+check "the skill gives every topic and every box an icon" icons_everywhere
+check "the outline script refuses a chapter without a known icon" outline_refuses_icon
+check "every icon the skill lists has a drawing" icons_drawn
+check "the skill marks figures that need no motion still" marks_still
+check "a still figure carries nothing and ends on a step without lines" still_figures_unlit
+check "the skill says which figures are still and how each kind is stilled" still_rules_by_kind
+check "the skill separates bracketed terms in a row" brackets_separated
+check "the skill finishes the page between export and embed" finish_between
+check "the finishing script draws marked figures still" still_drawn
+check "the finishing script leaves unmarked figures playable" unmarked_playable
+check "the finishing script removes the answer list from the maps" maps_without_list
+check "the finishing script lists the topics as icon rows" icon_rows
+check "the topic rows have no arrow and no side strip" rows_no_arrow
+check "the finishing script adds rows when dragon drew no route" rows_without_route
+check "the topic rows fit a narrow screen" rows_fit_narrow
+check "the finished page keeps the header buttons on screen and shows nothing carried in a still" finished_page_on_screen
+check "the skill writes no guidance and no description of the explainer" no_guidance_sentences
+check "the topic page centers its column beside the menu" topic_column_centered
+check "the finishing script refuses a page it cannot finish" refuses_unfinishable
+check "the how-it-works pages describe the finished page" how_it_works_finished
 
 printf 'mechanism-explainer: ran %d checks, %d failed, %d skipped\n' "$((PASS + FAIL + SKIP))" "$FAIL" "$SKIP"
 [ "$FAIL" -eq 0 ]
