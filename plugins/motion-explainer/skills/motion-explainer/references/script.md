@@ -237,6 +237,38 @@ An arrow grows in as its scene starts and goes off with its scene.
 A label keeps its size while the things scale, so the gaps between the columns, and between the cast and the things, widen to hold the widest label of the scene, and the things shrink to make that room.
 Keep two arrows or fewer in a scene, so the labels do not crowd the things.
 
+## Boards
+
+A script for `themes/whiteboard` draws on sheets when its scenes name `board`. Every scene of the script then names one. [The whiteboard rules](whiteboard.md#boards) say how to choose the sheets.
+
+| Field of the script | Needed | What it holds |
+|---|---|---|
+| `sheets` | when a scene names a large sheet | Each large sheet by name, with its `arrangement`: `flow` for two to four parts in a row, `branch` for one part that leads to two, `compare` for two parts side by side, or `rows` for two parts one above the other |
+| `icons` | no | Line icons of this script by name, each a list of SVG path strings drawn in a 100 x 100 box, in drawing order |
+| `avoidWords` | no | Words that `whiteboard.py` reports when they are on a board |
+
+| Field of a scene | Needed | What it holds |
+|---|---|---|
+| `board` | yes | `"small"`; `{"sheet": "ledger", "area": "record"}` for one part of a large sheet; or `{"sheet": "ledger", "view": "whole"}` for the last scene of that sheet, which has `lines` and no picture |
+| `picture` | yes, except in a whole view | One picture of the table below |
+| `data` | yes, except in a whole view | The fields of that picture |
+| `link` | no | On a large sheet, the arrow to this scene from an earlier part: `from` is `area.thing`, `to` is the `id` of a thing of this scene, and `text` is a label of a few words |
+| `lines` | yes | The captions under the board |
+
+| `picture` | Fields of `data` |
+|---|---|
+| `chapterDoor` | `title` and `question`; only on a small sheet |
+| `steps` | `things`, two to six joined by arrows in order |
+| `split` | `from`, one thing; `to`, two or three things it divides into; and `into`, one thing they end in, if any |
+| `compare` | `left` and `right`, each with a `title` and one or two `things` |
+| `grid` | `things`, two to eight without an order |
+| `formula` | `formula`, and up to four `terms` it is made of; the next scene must be a `reason` |
+| `reason` | `example`, one thing; `without` and `with`, each with the `title` of a way of calculating and the result as `text` |
+
+Every picture except `chapterDoor` also takes a `heading`. A thing holds its `text`, and may hold an `icon`, a `note` of a smaller line, a `color` (`ink`, `sub`, `teal`, `gold`, or `vermilion`), and an `id` that a link names. The engine's icons are the names in [`engine/icons.js`](../engine/icons.js).
+
+`build.py` refuses `x`, `y`, `width`, `height`, and every other size or place in these fields.
+
 ## Beats
 
 Every beat has `do`, the action, and may have these fields:

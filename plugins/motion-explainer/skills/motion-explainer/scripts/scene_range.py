@@ -3,11 +3,14 @@
 
 The calculation mirrors engine/whiteboard.js and uses only the Python standard library. Each caption
 gets at least five seconds, its parts draw during the first 2.5 seconds, the last 2.5 seconds remain
-for reading, and every scene after the first starts with the 760 ms board erase.
+for reading, and every scene after the first starts with the 760 ms board erase. A script whose scenes
+name `board` takes its times from board_plan.py instead.
 """
 
 import json
 import re
+
+import board_plan
 
 DRAW_MS = 2500
 LINE_MS = 5000
@@ -40,6 +43,17 @@ def caption_lines(scene):
 
 
 def ranges(script):
+    if board_plan.uses_boards(script):
+        return [{
+            "index": index,
+            "number": index + 1,
+            "id": scene.get("id"),
+            "chapter": scene.get("chapter", ""),
+            "start": entry["start"],
+            "draw_start": entry["start"],
+            "draw_end": entry["drawEnd"],
+            "end": entry["end"],
+        } for index, (scene, entry) in enumerate(zip(script["scenes"], board_plan.plan(script)))]
     result = []
     start = 0
     for index, scene in enumerate(script.get("scenes", [])):
