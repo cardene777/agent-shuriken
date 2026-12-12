@@ -3,8 +3,11 @@
 
 Usage:
   record.py <page.html> <out.mp4>
+  record.py <page.html> <out.mp4> --scene <number-or-id> [--scale 0.5]
 
-The MP4 is 1920 x 1080 at 30 frames per second and lasts the whole video and 0.7 seconds more. It shows
+The MP4 is 1920 x 1080 at 30 frames per second and lasts the whole video and 0.7 seconds more. With
+`--scene`, it records only the range computed from the embedded script and also saves `<out>-end.png`
+at the last drawn frame. `--scale` scales both outputs and is intended to be 0.5 for a quick check. It shows
 the stage only: the bar of steps and the pause badge are left out of it, while the page keeps them.
 Every timer, animation frame, and CSS animation of the page follows one virtual clock that moves 1/30
 of a second per frame, so a slow machine drops no frame.
@@ -39,12 +42,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import browser  # noqa: E402
+import scene_range  # noqa: E402
 
 W, H = 896, 504
 OUT_W, OUT_H, FPS = 1920, 1080, 30
 TAIL_MS = 700
 FFMPEG_ENV = "MOTION_EXPLAINER_FFMPEG"
-USAGE = "usage: record.py <page.html> <out.mp4>"
+USAGE = "usage: record.py <page.html> <out.mp4> [--scene <number-or-id>] [--scale 0.5]"
 
 # Runs before the engine: records the errors of the page and puts its clock, timers, animation frames,
 # and CSS animations on one virtual time that only window.__advance(ms) moves.
@@ -103,8 +107,9 @@ def find_ffmpeg():
 class Browser:
     """One headless browser spoken to over --remote-debugging-pipe: commands on fd 3, replies on fd 4."""
 
-    def __init__(self, exe, profile):
+    def __init__(self, exe, profile, scale=1.0):
         import fcntl
+        self.scale = scale
         to_r, self.to_w = os.pipe()
         self.from_r, from_w = os.pipe()
         # Lift the child's ends above 4 first, so placing them on 3 and 4 cannot overwrite one another.
@@ -159,7 +164,8 @@ class Browser:
         page = next((t for t in self.send("Target.getTargets", session=False)["targetInfos"] if t["type"] == "page"), None)
         target = page["targetId"] if page else self.send("Target.createTarget", {"url": "about:blank"}, session=False)["targetId"]
         self.session = self.send("Target.attachToTarget", {"targetId": target, "flatten": True}, session=False)["sessionId"]
-        self.send("Emulation.setDeviceMetricsOverride", {"width": W, "height": H, "deviceScaleFactor": OUT_W / W, "mobile": False})
+        self.send("Emulation.setDeviceMetricsOverride", {"width": W, "height": H,
+                  "deviceScaleFactor": OUT_W / W * self.scale, "mobile": False})
         self.send("Page.navigate", {"url": url})
         deadline = time.monotonic() + 60
         while not self.evaluate("document.readyState === 'complete' && !!window.MX && typeof window.__advance === 'function'"):
@@ -188,7 +194,7 @@ class Browser:
                 pass
 
 
-def record(page, out, ffmpeg, exe, work):
+def record(page, out, ffmpeg, exe, work, selector=None, scale=1.0):
     copy = os.path.join(work, "page.html")
     i = page.find("<head>")
     open(copy, "w", encoding="utf-8").write(page[:i + 6] + CLOCK + FRAME_CSS + page[i + 6:])
@@ -197,15 +203,18 @@ def record(page, out, ffmpeg, exe, work):
     part = os.path.join(work, "out.mp4")
     # ffmpeg's messages go into a file, so its pipe never fills up while frames go in.
     log = open(os.path.join(work, "ffmpeg.log"), "w+b")
-    b = Browser(exe, profile)
+    b = Browser(exe, profile, scale)
     ff = None
     try:
         b.open("file://" + copy)
         for _ in range(5):
             b.evaluate("__advance(0)")
-        end = b.evaluate("MX.END")
+        selected = scene_range.resolve(scene_range.script_from_page(page), selector) if selector else None
+        start = selected["start"] if selected else 0
+        end = selected["end"] if selected else b.evaluate("MX.END")
+        duration = end - start
         step = 1000 / FPS
-        total = math.ceil((end + TAIL_MS) / step)
+        total = math.ceil((duration + (0 if selected else TAIL_MS)) / step)
         ff = subprocess.Popen([ffmpeg, "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "png", "-i", "-",
                                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium", "-movflags", "+faststart",
                                "-f", "mp4", part], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=log)
@@ -214,10 +223,17 @@ def record(page, out, ffmpeg, exe, work):
             raise RuntimeError("ffmpeg did not open its input")
         started = time.monotonic()
         for f in range(total):
-            b.evaluate("__advance(%r)" % (0 if f == 0 else step))
+            if selected:
+                b.evaluate("MX.seek(%r, false)" % min(end - 1, start + f * step))
+            else:
+                b.evaluate("__advance(%r)" % (0 if f == 0 else step))
             sink.write(b.frame())
             if f % 300 == 0 and f:
                 print("frame %d of %d (%d s)" % (f, total, time.monotonic() - started), file=sys.stderr)
+        still = None
+        if selected:
+            b.evaluate("MX.seek(%r, false)" % (selected["draw_end"] - 1))
+            still = b.frame()
         errors = b.evaluate("window.__errors") or []
         sink.close()
     except (RuntimeError, OSError) as e:
@@ -238,7 +254,14 @@ def record(page, out, ffmpeg, exe, work):
     folder = os.path.dirname(os.path.abspath(out))
     os.makedirs(folder, exist_ok=True)
     shutil.move(part, out)
-    print("saved %s: %d frames at %d fps, %.1f s, %d x %d" % (out, total, FPS, total / FPS, OUT_W, OUT_H))
+    out_width, out_height = round(OUT_W * scale), round(OUT_H * scale)
+    print("saved %s: %d frames at %d fps, %.1f s, %d x %d" %
+          (out, total, FPS, total / FPS, out_width, out_height))
+    if selected and still is not None:
+        still_path = os.path.splitext(out)[0] + "-end.png"
+        with open(still_path, "wb") as still_file:
+            still_file.write(still)
+        print("saved %s at scene %d's last drawn frame" % (still_path, selected["number"]))
     for e in errors:
         print("page error: %s" % e)
     print("page errors: %d" % len(errors))
@@ -246,10 +269,40 @@ def record(page, out, ffmpeg, exe, work):
 
 
 def main(argv):
-    if len(argv) != 2 or not argv[1].lower().endswith(".mp4"):
+    if len(argv) < 2 or not argv[1].lower().endswith(".mp4"):
         print(USAGE, file=sys.stderr)
         return 2
-    page_path, out = argv
+    page_path, out = argv[:2]
+    selector, scale, rest = None, 1.0, argv[2:]
+    while rest:
+        if rest[0] == "--scene" and len(rest) > 1:
+            selector, rest = rest[1], rest[2:]
+        elif rest[0] == "--scale" and len(rest) > 1:
+            try:
+                scale = float(rest[1])
+            except ValueError:
+                scale = 0
+            rest = rest[2:]
+        else:
+            print(USAGE, file=sys.stderr)
+            return 2
+    if not 0 < scale <= 1:
+        print("motion-explainer: --scale must be above 0 and at most 1", file=sys.stderr)
+        return 2
+    try:
+        page = open(page_path, encoding="utf-8").read()
+    except OSError as e:
+        print("motion-explainer: %s cannot be read: %s" % (page_path, e.strerror), file=sys.stderr)
+        return 1
+    if page.find("<head>") < 0:
+        print("motion-explainer: %s has no <head>" % page_path, file=sys.stderr)
+        return 1
+    if selector:
+        try:
+            scene_range.resolve(scene_range.script_from_page(page), selector)
+        except ValueError as error:
+            print("motion-explainer: %s" % error, file=sys.stderr)
+            return 1
     ffmpeg = find_ffmpeg()
     if not ffmpeg:
         print("motion-explainer: ffmpeg is missing; install ffmpeg (macOS: brew install ffmpeg; Debian or Ubuntu: sudo apt install ffmpeg)"
@@ -262,17 +315,13 @@ def main(argv):
     if not exe:
         print("motion-explainer: no Chromium-based browser found; install Google Chrome or set %s" % browser.ENV, file=sys.stderr)
         return 1
-    try:
-        page = open(page_path, encoding="utf-8").read()
-    except OSError as e:
-        print("motion-explainer: %s cannot be read: %s" % (page_path, e.strerror), file=sys.stderr)
-        return 1
-    if page.find("<head>") < 0:
-        print("motion-explainer: %s has no <head>" % page_path, file=sys.stderr)
-        return 1
     work = tempfile.mkdtemp(prefix="motion-explainer-record.")
     try:
-        return record(page, out, ffmpeg, exe, work)
+        try:
+            return record(page, out, ffmpeg, exe, work, selector, scale)
+        except ValueError as error:
+            print("motion-explainer: %s" % error, file=sys.stderr)
+            return 1
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
