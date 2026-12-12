@@ -7,7 +7,7 @@ Usage:
 At every step the check names visible text over other visible text or a visible part of a drawn line, and
 visible marks from an earlier scene after the eraser finishes. Once a scene is fully drawn, it also checks
 the pattern's shape rules and connector ends, edge-following runs, and crossings against the real outlines
-of circles, diamonds, rounded boxes, and robot pictures. A label may cross only its own card outline, and
+of circles, diamonds, and rounded boxes. A label may cross only its own card outline, and
 only when the label lies at least 8 px inside that card. Findings are grouped by scene and show the first
 and last seconds they were visible.
 
