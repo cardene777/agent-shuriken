@@ -1,0 +1,86 @@
+{
+ "lang": "ja",
+ "chapters": "bar",
+ "source": [
+  "lending-rules.ja.md"
+ ],
+ "title": "置き方の決まりを守った絵",
+ "lead": "見出し、左から右の流れ、比べる絵を、決まりを守って描いた見本です。",
+ "scenes": [
+  {
+   "id": "heading",
+   "chapter": "見出し",
+   "board": "small",
+   "picture": "chapterDoor",
+   "data": {
+    "title": "第1章 本を返す",
+    "question": "返した本はどこへ行くのか"
+   },
+   "lines": [
+    "見出しは言うことを1つに絞り、一目で読める長さにします。"
+   ]
+  },
+  {
+   "id": "flow",
+   "chapter": "流れ",
+   "board": "small",
+   "picture": "steps",
+   "data": {
+    "heading": "返した本が棚に戻るまで",
+    "things": [
+     {
+      "icon": "book",
+      "text": "返した本"
+     },
+     {
+      "icon": "desk",
+      "text": "返す窓口",
+      "color": "gold"
+     },
+     {
+      "icon": "check",
+      "text": "傷みの確認"
+     },
+     {
+      "icon": "shelf",
+      "text": "元の棚"
+     }
+    ]
+   },
+   "lines": [
+    "流れは左から右に並べ、矢印を長く取ると順番が分かります。"
+   ]
+  },
+  {
+   "id": "sides",
+   "chapter": "比べる",
+   "board": "small",
+   "picture": "compare",
+   "data": {
+    "heading": "本の探し方を比べる",
+    "left": {
+     "title": "棚を歩く",
+     "things": [
+      {
+       "icon": "shelf",
+       "text": "近くの本も見る"
+      }
+     ]
+    },
+    "right": {
+     "title": "機械で調べる",
+     "things": [
+      {
+       "icon": "search",
+       "text": "題名ですぐ見つかる",
+       "color": "vermilion"
+      }
+     ]
+    }
+   },
+   "lines": [
+    "比べる絵は左右に分け、同じ問いへの答えを短い語で置きます。"
+   ]
+  }
+ ]
+}

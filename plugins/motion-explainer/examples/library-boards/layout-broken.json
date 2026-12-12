@@ -1,0 +1,94 @@
+{
+ "lang": "ja",
+ "chapters": "bar",
+ "source": [
+  "lending-rules.ja.md"
+ ],
+ "title": "置き方の決まりを破った絵",
+ "lead": "同じ3つの場面を、決まりを破って描いた見本です。検査が理由を出します。",
+ "scenes": [
+  {
+   "id": "heading",
+   "chapter": "見出し",
+   "board": "small",
+   "picture": "chapterDoor",
+   "data": {
+    "title": "第1章 本を返す、そして戻す。",
+    "question": "返した本は、どこへ行くのか"
+   },
+   "lines": [
+    "見出しに読点と句点が入ると、文章に見えて一目で読めません。"
+   ]
+  },
+  {
+   "id": "flow",
+   "chapter": "流れ",
+   "board": "small",
+   "picture": "steps",
+   "data": {
+    "heading": "返した本が棚に戻るまで",
+    "things": [
+     {
+      "icon": "book",
+      "text": "返した本"
+     },
+     {
+      "icon": "desk",
+      "text": "返す窓口",
+      "color": "gold"
+     },
+     {
+      "icon": "check",
+      "text": "傷みの確認"
+     },
+     {
+      "icon": "scissors",
+      "text": "破れを直す"
+     },
+     {
+      "icon": "tag",
+      "text": "番号の確認"
+     },
+     {
+      "icon": "shelf",
+      "text": "元の棚"
+     }
+    ]
+   },
+   "lines": [
+    "1枚に物を置きすぎると、矢印が短い印になり順番が読めません。"
+   ]
+  },
+  {
+   "id": "sides",
+   "chapter": "比べる",
+   "board": "small",
+   "picture": "compare",
+   "data": {
+    "heading": "本の探し方を比べる",
+    "left": {
+     "title": "棚を歩く",
+     "things": [
+      {
+       "icon": "shelf",
+       "text": "歩きながら近くに並ぶ本も一緒に見られる"
+      }
+     ]
+    },
+    "right": {
+     "title": "機械で調べる",
+     "things": [
+      {
+       "icon": "search",
+       "text": "題名を入れるとすぐに置き場所が見つかる",
+       "color": "vermilion"
+      }
+     ]
+    }
+   },
+   "lines": [
+    "文をそのまま板に書くと、左右の字がぶつかって比べられません。"
+   ]
+  }
+ ]
+}

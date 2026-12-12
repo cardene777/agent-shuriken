@@ -8,6 +8,11 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 - The hand-drawn whiteboard is now the default theme, with gradual one-part-at-a-time pen drawing, a marker tip, full-board erasing, pen-drawn people only where content needs them, sample threads, filled papers, document access, real-shape connector routing and checks, question-led scene patterns, caption timing, a browser frame check, and a 17-scene library-lending example; the pixel theme and its seven characters remain available when named
 - Whiteboard scenes now allow at most three top-level groups, reject cast, and can name source files that `build.py` checks for every example date, amount, counted value, and marked person's name
 - `record.py --scene` and `capture.py scene` reuse a standard-library scene range calculation to export only one scene at a chosen scale, including its last drawn frame, so the whole video is exported only once at the end
+- A whiteboard script can draw on boards: small sheets that one eraser wipes row by row, and large sheets on which the camera moves between two to four parts, draws the links between them, shows the whole, and turns the page. `build.py` works out every step from the `board` of each scene and refuses coordinates
+- Seven board pictures (`chapterDoor`, `steps`, `split`, `compare`, `grid`, `formula`, and `reason`), more than 30 line icons named by what they do, and icons of the script's own. A `formula` must be followed by a `reason` scene
+- `whiteboard.py` checks pages drawn on boards for overlaps, gaps, arrows, text size after the camera, cut words, headings, and the order of erase, camera, and page turn, and `capture.py views` saves a still of every held view
+- `chapterDoor` draws its title in teal with a wavy gold underline and its question in gold
+- `examples/library-boards/` holds five library-lending scripts, one of which breaks the layout rules on purpose
 
 ## [2.5.0] - 2026-12-11
 
