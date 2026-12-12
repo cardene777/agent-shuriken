@@ -8,7 +8,7 @@
 """Builds one offline HTML page with an explainer video from a theme folder and a script.
 
 Usage:
-  build.py [<theme-dir>] <script.json> <out.html>
+  build.py <theme-dir> <script.json> <out.html>
 
 The theme folder holds theme.json (colors, font, characters and their faces, pictures) and the
 pictures it names. The script names its cast, its objects, its scenes of beats, its figures, and the
@@ -42,10 +42,9 @@ SKILL = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 import schema  # noqa: E402
-import sources  # noqa: E402
 import with_pillow  # noqa: E402
 
-USAGE = "usage: build.py [<theme-dir>] <script.json> <out.html>"
+USAGE = "usage: build.py <theme-dir> <script.json> <out.html>"
 
 # The recorded MP4 width is record.py's OUT_W; the page stage width is engine/engine.js's W.
 RECORD_OUT_W = 1920
@@ -208,14 +207,10 @@ def script_json(value):
 
 
 def main(argv):
-    if len(argv) not in (2, 3):
+    if len(argv) != 3:
         print(USAGE, file=sys.stderr)
         return 2
-    if len(argv) == 2:
-        theme_dir = os.path.join(SKILL, "themes", "whiteboard")
-        script_path, out_path = argv
-    else:
-        theme_dir, script_path, out_path = argv
+    theme_dir, script_path, out_path = argv
     if not os.path.isdir(theme_dir):
         refuse([("theme", "%s is not a folder" % theme_dir)])
     theme = load_json(os.path.join(theme_dir, "theme.json"), "theme.json")
@@ -224,8 +219,6 @@ def main(argv):
     problems = schema.check(theme, script, theme_dir, script_dir)
     if problems:
         refuse(problems)
-    if sources.check(script, script_dir):
-        return 1
 
     pics = Pictures(bool(theme.get("pixelated")))
     images = theme.get("images", {})
@@ -240,7 +233,7 @@ def main(argv):
 
     built = {k: v for k, v in theme.items() if k not in ("images", "characters")}
     built.update(images=pics.images, aspect=pics.aspect, vbox=pics.vbox, anchors=pics.anchors, characters=characters)
-    play = {k: v for k, v in script.items() if k not in ("images", "source")}
+    play = {k: v for k, v in script.items() if k != "images"}
 
     ui = json.load(open(os.path.join(SKILL, "templates", "ui.json"), encoding="utf-8"))
     words = ui[script["lang"]]
@@ -249,13 +242,12 @@ def main(argv):
         "lang": script["lang"],
         "title": html_text(script["title"]),
         "lead": html_text(script.get("lead", "")),
-        "engine_css": open(os.path.join(SKILL, "engine", "engine.css"), encoding="utf-8").read()
-        + ("\n" + open(os.path.join(SKILL, "engine", "whiteboard.css"), encoding="utf-8").read() if theme.get("pen") else ""),
+        "engine_css": open(os.path.join(SKILL, "engine", "engine.css"), encoding="utf-8").read(),
         "fx_core": fx_core(script),
         "theme": script_json(built),
         "script": script_json(play),
         "ui": script_json(words),
-        "engine_js": open(os.path.join(SKILL, "engine", "whiteboard.js" if theme.get("pen") else "engine.js"), encoding="utf-8").read(),
+        "engine_js": open(os.path.join(SKILL, "engine", "engine.js"), encoding="utf-8").read(),
     }
     for key, value in words.items():
         fill["ui_" + key] = html_text(value)
@@ -269,7 +261,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (3, 4):
+    if len(sys.argv) != 4:
         print(USAGE, file=sys.stderr)
         sys.exit(2)
     with_pillow.ensure(__file__)

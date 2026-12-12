@@ -34,7 +34,6 @@ JA_ALLOWED=(
   plugins/motion-explainer/skills/motion-explainer/templates/ui.json
   plugins/mechanism-explainer/skills/mechanism-explainer/templates/ui.json
   plugins/motion-explainer/examples/redelivery/script.json
-  plugins/motion-explainer/examples/library-lending/script.json
   plugins/account-cleanup/skills/account-cleanup/scripts/browser.mjs
   plugins/account-cleanup/skills/account-cleanup/scripts/connections-guide.sh
   plugins/account-cleanup/skills/account-cleanup/scripts/subscriptions-guide.sh
