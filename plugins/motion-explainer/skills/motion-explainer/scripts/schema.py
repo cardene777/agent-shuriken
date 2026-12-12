@@ -13,6 +13,9 @@ import json
 import os
 import re
 
+import board_plan
+import board_schema
+
 COLORS = ("ink", "sub", "line", "paper", "bg", "panel", "slotLine", "primary", "primary2", "primarySoft",
           "accent", "accent2", "accentSoft", "yellow", "yellowSoft", "ok", "okSoft", "edge")
 WORDS = ("don", "pon", "kachi", "shu", "zuza", "gogo")
@@ -28,7 +31,8 @@ FIELDS = {
     "theme.characters": ("default", "faces", "head", "scale"),
     "theme.images": ("file", "px", "crop", "group", "jpeg"),
     "theme.anchors": ("anchors",),
-    "script": ("lang", "title", "subtitle", "lead", "chapters", "source", "cast", "images", "objects", "scenes", "figures"),
+    "script": ("lang", "title", "subtitle", "lead", "chapters", "source", "cast", "images", "objects", "scenes", "figures",
+               "sheets", "icons", "avoidWords"),
     "script.cast": ("character", "label", "tone", "scale"),
     "script.images": ("file", "px", "quality"),
     "object.nodes": ("type", "title", "levels", "edges", "gap", "rowGap", "size"),
@@ -50,7 +54,7 @@ FIELDS = {
     "part.counter": ("type", "id", "hidden", "start", "total", "unit", "label", "look"),
     "part.image": ("type", "id", "hidden", "image", "states", "width", "height"),
     "part.field": ("type", "id", "hidden", "label", "placeholder"),
-    "scene": ("id", "chapter", "procedure", "pattern", "data", "lines", "cast", "objects", "layout", "floor", "zoom", "gap", "links", "beats"),
+    "scene": ("id", "chapter", "procedure", "pattern", "data", "lines", "board", "picture", "link", "cast", "objects", "layout", "floor", "zoom", "gap", "links", "beats"),
     "scene.link": ("id", "from", "to", "label", "tone", "dash", "hidden", "overlap"),
     "scene.cast": ("id", "side"),
     "beat": ("do", "wait", "hold", "fx", "fxAt"),
@@ -609,8 +613,13 @@ def check(theme, script, theme_dir, script_dir):
     if not isinstance(scenes, list) or not scenes:
         p.add("scenes", "must hold at least one scene")
         scenes = []
+    boards = board_plan.uses_boards(script)
+    if boards and theme.get("pen"):
+        board_schema.check(p, script)
+    elif boards:
+        p.add("scenes", "only the whiteboard theme draws on boards")
     for i, sc in enumerate(scenes):
-        if theme.get("pen") and isinstance(sc, dict) and "pattern" not in sc:
+        if theme.get("pen") and not boards and isinstance(sc, dict) and "pattern" not in sc:
             p.add("scenes[%d].pattern" % i, "must name a whiteboard pattern")
         s.scene(i, sc, set(cast), objects)
     figures = script.get("figures", [])

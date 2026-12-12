@@ -59,6 +59,12 @@ Choose the things on screen and the states each goes through, and the kind of ea
 
 Choose the pattern of every scene from the question that scene explains, so the explanation is easiest to follow. This choice is the center of the composition: do not choose patterns to meet a count, and do not limit how many scenes in a chapter use one pattern. Read [the whiteboard rules](references/whiteboard.md) before writing the script.
 
+When scenes should follow each other on one board, use boards: choose small or large sheets for the whole video before writing any scene, as [the board rules](references/whiteboard.md#boards) say.
+A small sheet holds one picture that says its point alone, and is wiped before the next.
+A large sheet holds two to four scenes that are parts of one larger picture; the camera moves between them, everything stays, and the sheet ends with its whole view.
+The script names only the sheet of each scene. `build.py` works out the camera, the eraser, and the page turn, so write no such step.
+When a scene puts a formula or a fixed number on the board, follow it with a `reason` scene that shows the result without it and with it on the same example, so the viewer sees why it is calculated that way.
+
 For every whiteboard scene, make the generation decisions in this order before building anything:
 
 1. Decide the scene's content: the one question it answers, the things it must show, and the one real sample line shown when it opens a document.
@@ -108,6 +114,7 @@ Draw each thing the theme does not hold as SVG files in that direction, one file
 Then write the script as JSON, as [the script format](references/script.md) describes; [the theme format](references/theme.md) describes a theme folder.
 Name the material files in the script's top-level `source` list. `build.py` refuses every date, amount, counted value, or marked person's name used on the board or in a caption when the source files do not contain it. A script without `source` builds with a warning, so add the field before treating the example as checked.
 [`examples/`](../../examples/) holds a script in English with one cast member and one in Japanese with two, each with its own pictures, and `rank-fusion`, a script in English whose chapters are questions and whose first chapter goes from one running example through how it works and the name after its meaning to the source and how a product uses it.
+[`examples/library-boards/`](../../examples/library-boards/) holds scripts drawn on boards: `small-sheets`, `large-sheet`, `limit-reason` for a fixed number and its reason, and the pair `layout-kept` and `layout-broken`, which shows the same scenes with the layout rules kept and broken.
 
 - Keep every line to one short sentence in a speech bubble, and every label to the name of a thing, such as `Cache` or `Parcel`, never a sentence.
 - Give each `say` the face that fits the change: in `themes/pixel`, `explain` for a plain step, `surprised` for a problem or a miss, `cheer` for a result, `wait` while listening, `think` for a question, `trouble` for a failure, `agree` for a check that passes, and `present` for showing a thing on screen.
@@ -148,6 +155,15 @@ S=<folder>/scripts; python3 "$S/capture.py" scene <page.html> <number-or-id> <ou
 ```
 
 `record.py --scene` and `capture.py scene` use the same range computed from the embedded script in a few seconds, without starting a browser for the calculation. An unknown number or id is refused by name. The capture command saves only that scene every 500 ms and its last drawn frame.
+
+For a page drawn on boards, save a still of every held view and show all of them to the user:
+
+```bash
+S=<folder>/scripts; python3 "$S/whiteboard.py" <page.html>
+S=<folder>/scripts; python3 "$S/capture.py" views <page.html> <out-folder>
+```
+
+Look at each still yourself first, for a crowded part, a lopsided picture, and words cut at an edge. Do not export a video before the user has seen every still.
 
 Export the whole video only once, after every scene is approved. Never export the whole video for each change.
 

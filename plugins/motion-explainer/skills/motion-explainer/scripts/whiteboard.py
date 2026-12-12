@@ -11,6 +11,8 @@ of circles, diamonds, rounded boxes, and robot pictures. A label may cross only 
 only when the label lies at least 8 px inside that card. Findings are grouped by scene and show the first
 and last seconds they were visible.
 
+A page whose scenes are drawn on boards goes through board_check.py instead, which numbers the scenes from 1.
+
 It uses only the Python standard library and the browser browser.py finds, opens a throwaway browser
 profile, connects to nothing, and removes the profile.
 """
@@ -25,6 +27,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import board_check  # noqa: E402
 import browser  # noqa: E402
 import record  # noqa: E402
 
@@ -226,6 +229,9 @@ def check(page, exe, work):
         client.open("file://" + copy)
         for _ in range(5):
             client.evaluate("__advance(0)")
+        if client.evaluate("Boolean(window.MX && MX.boardState)"):
+            found, page_errors = board_check.check(client, client.evaluate("window.MX_SCRIPT"))
+            return report(["scene %d  %s  %.1f s" % (scene + 1, text, at / 1000) for scene, text, at in found], page_errors)
         end = client.evaluate("MX.END")
         starts = client.evaluate("MX.SCENE_T")
         if not isinstance(end, (int, float)) or not isinstance(starts, list):
@@ -244,14 +250,18 @@ def check(page, exe, work):
         return 1
     finally:
         client.close()
-    for (scene, finding), times in sorted(findings.items()):
-        print("scene %d  %s  %.1f-%.1f s (%d samples)" %
-              (scene, finding, times[0] / 1000, times[-1] / 1000, len(times)))
-    print("findings: %d" % len(findings))
+    return report(["scene %d  %s  %.1f-%.1f s (%d samples)" % (scene, finding, times[0] / 1000, times[-1] / 1000, len(times))
+                   for (scene, finding), times in sorted(findings.items())], page_errors)
+
+
+def report(lines, page_errors):
+    for line in lines:
+        print(line)
+    print("findings: %d" % len(lines))
     for error in page_errors:
         print("page error: %s" % error)
     print("page errors: %s" % (len(page_errors) or "none"))
-    return 1 if findings or page_errors else 0
+    return 1 if lines or page_errors else 0
 
 
 def main(argv):

@@ -407,3 +407,5 @@ check "sceneLayout refuses more than three top-level groups" scene_layout_refuse
 check "one scene exports alone from its range in the script" one_scene_exports_alone_from_its_range_in_the_script
 check "build refuses an example the source does not hold" build_refuses_an_example_the_source_does_not_hold
 check "a script without a source only warns" a_script_without_a_source_only_warns
+
+source "$SCRIPT_DIR/board-checks.sh"
