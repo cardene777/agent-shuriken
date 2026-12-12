@@ -62,7 +62,7 @@ Choose the pattern of every scene from the question that scene explains, so the 
 When scenes should follow each other on one board, use boards: choose small or large sheets for the whole video before writing any scene, as [the board rules](references/whiteboard.md#boards) say.
 A small sheet holds one picture that says its point alone, and is wiped before the next.
 A large sheet holds two to four scenes that are parts of one larger picture; the camera moves between them, everything stays, and the sheet ends with its whole view.
-The script names only the sheet of each scene. `build.py` works out the camera, the eraser, and the page turn, so write no such step.
+The script names only the sheet of each scene. The build works out the camera, the eraser, and the page turn, so write no such step.
 When a scene puts a formula or a fixed number on the board, follow it with a `reason` scene that shows the result without it and with it on the same example, so the viewer sees why it is calculated that way.
 
 For every whiteboard scene, make the generation decisions in this order before building anything:

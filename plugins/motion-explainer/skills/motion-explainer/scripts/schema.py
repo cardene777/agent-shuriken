@@ -12,9 +12,13 @@ are usable. Uses only the Python standard library.
 import json
 import os
 import re
+import sys
 
-import board_plan
-import board_schema
+# Read on its own, as the tests do, this file still finds the modules beside it.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import board_plan  # noqa: E402
+import board_schema  # noqa: E402
 
 COLORS = ("ink", "sub", "line", "paper", "bg", "panel", "slotLine", "primary", "primary2", "primarySoft",
           "accent", "accent2", "accentSoft", "yellow", "yellowSoft", "ok", "okSoft", "edge")
