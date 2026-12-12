@@ -2,7 +2,17 @@
 # folder, counters, and final exit status.
 
 build_library() {
-  build "$WHITEBOARD" "$LIBRARY_SCRIPT" "$WORK/library-lending.html"
+  [ -s "$WORK/library-lending.html" ] || build "$WHITEBOARD" "$LIBRARY_SCRIPT" "$WORK/library-lending.html"
+}
+
+# Plays the library sample through the whiteboard check once; the checks that need its result share it.
+library_check() {
+  build_library || return 1
+  if [ ! -f "$WORK/library.status" ]; then
+    python3 "$WHITEBOARD_CHECK" "$WORK/library-lending.html" > "$WORK/library.check" 2>&1
+    printf '%s' "$?" > "$WORK/library.status"
+  fi
+  [ "$(cat "$WORK/library.status")" = 0 ] || { why="the library sample failed: $(head -3 "$WORK/library.check" | tr '\n' ' ')"; return 1; }
 }
 
 whiteboard_variant() { # whiteboard_variant <name> <Python body using script>
@@ -32,12 +42,8 @@ the_whiteboard_draws_each_thing_stroke_by_stroke_with_the_marker_tip() {
 }
 
 no_text_of_the_previous_scene_is_left_after_the_eraser_wipes_the_board() {
-  build_library || return 1
-  python3 "$WHITEBOARD_CHECK" "$WORK/library-lending.html" > "$WORK/erase.check" 2>&1 || {
-    why="whiteboard check failed: $(head -3 "$WORK/erase.check" | tr '\n' ' ')"
-    return 1
-  }
-  ! grep -q "previous scene remains" "$WORK/erase.check" || { why="the checker found writing from the previous scene"; return 1; }
+  library_check || return 1
+  ! grep -q "earlier scene remains" "$WORK/library.check" || { why="the checker found writing from the previous scene"; return 1; }
   grep -q "wb-eraser" "$SKILL_DIR/engine/whiteboard.js" || { why="the engine has no eraser"; return 1; }
 }
 
@@ -242,9 +248,9 @@ PY
 
 the_whiteboard_check_finds_a_pattern_that_breaks_its_shape() {
   local name expected
-  whiteboard_variant broken-branch 'script["scenes"][11]["data"]["diamond"] = False' || return 1
-  whiteboard_variant broken-balance 'script["scenes"][15]["data"]["heavyOffset"] = -24' || return 1
-  whiteboard_variant broken-dialogue 'script["scenes"][14].update(pattern="dialogue", data={"left":{"text":"\u5229\u7528\u8005"},"right":{"text":"\u8cb8\u3057\u51fa\u3057\u306e\u4fc2"},"tailLength":60,"lines":[{"from":"left","text":"\u4e88\u7d04\u3092\u78ba\u304b\u3081\u308b"}]})' || return 1
+  whiteboard_variant broken-branch 'script["scenes"][11]["data"]["diamond"] = False; script["scenes"] = [script["scenes"][11]]' || return 1
+  whiteboard_variant broken-balance 'script["scenes"][15]["data"]["heavyOffset"] = -24; script["scenes"] = [script["scenes"][15]]' || return 1
+  whiteboard_variant broken-dialogue 'script["scenes"][14].update(pattern="dialogue", data={"left":{"text":"\u5229\u7528\u8005"},"right":{"text":"\u8cb8\u3057\u51fa\u3057\u306e\u4fc2"},"tailLength":60,"lines":[{"from":"left","text":"\u4e88\u7d04\u3092\u78ba\u304b\u3081\u308b"}]}); script["scenes"] = [script["scenes"][14]]' || return 1
   for name in broken-branch broken-balance broken-dialogue; do
     python3 "$BUILD" "$WHITEBOARD" "$WORK/$name/script.json" "$WORK/$name/page.html" > "$WORK/$name/build.out" 2>&1 || { why="$(head -2 "$WORK/$name/build.out")"; return 1; }
     python3 "$WHITEBOARD_CHECK" "$WORK/$name/page.html" > "$WORK/$name/check.out" 2>&1 && { why="$name passed"; return 1; }
@@ -252,21 +258,20 @@ the_whiteboard_check_finds_a_pattern_that_breaks_its_shape() {
   grep -q "diamond question" "$WORK/broken-branch/check.out" || { why="branch fault was not named"; return 1; }
   grep -q "heavier pan is not lower" "$WORK/broken-balance/check.out" || { why="balance fault was not named"; return 1; }
   grep -q "longer than 40 px" "$WORK/broken-dialogue/check.out" || { why="dialogue fault was not named"; return 1; }
-  build_library || return 1
-  python3 "$WHITEBOARD_CHECK" "$WORK/library-lending.html" > "$WORK/shape-clean.out" 2>&1 || { why="the clean sample failed: $(head -2 "$WORK/shape-clean.out" | tr '\n' ' ')"; return 1; }
+  library_check || return 1
 }
 
 the_whiteboard_check_finds_text_over_text_or_a_line_on_any_frame() {
-  whiteboard_variant broken-overlap 'script["scenes"][8]["data"]["forceOverlap"] = "overlap"' || return 1
+  whiteboard_variant broken-overlap 'script["scenes"][8]["data"]["forceOverlap"] = "overlap"; script["scenes"] = [script["scenes"][8]]' || return 1
   python3 "$BUILD" "$WHITEBOARD" "$WORK/broken-overlap/script.json" "$WORK/broken-overlap/page.html" > "$WORK/broken-overlap/build.out" 2>&1 || return 1
   python3 "$WHITEBOARD_CHECK" "$WORK/broken-overlap/page.html" > "$WORK/broken-overlap/check.out" 2>&1 && { why="the overlapping label passed"; return 1; }
   grep -Eq "text .* x (text|line)" "$WORK/broken-overlap/check.out" || { why="the overlap was not named"; return 1; }
 }
 
 the_whiteboard_check_measures_lines_against_the_real_shapes() {
-  whiteboard_variant connector-diamond 'script["scenes"][11]["data"]["connectorFault"] = "diamond-corner"' || return 1
-  whiteboard_variant connector-edge 'script["scenes"][11]["data"]["connectorFault"] = "box-edge"' || return 1
-  whiteboard_variant connector-circle 'script["scenes"][2]["data"]["connectorFault"] = "unrelated-circle"' || return 1
+  whiteboard_variant connector-diamond 'script["scenes"][11]["data"]["connectorFault"] = "diamond-corner"; script["scenes"] = [script["scenes"][11]]' || return 1
+  whiteboard_variant connector-edge 'script["scenes"][11]["data"]["connectorFault"] = "box-edge"; script["scenes"] = [script["scenes"][11]]' || return 1
+  whiteboard_variant connector-circle 'script["scenes"][2]["data"]["connectorFault"] = "unrelated-circle"; script["scenes"] = [script["scenes"][2]]' || return 1
   local name
   for name in connector-diamond connector-edge connector-circle; do
     python3 "$BUILD" "$WHITEBOARD" "$WORK/$name/script.json" "$WORK/$name/page.html" > "$WORK/$name/build.out" 2>&1 || { why="$(head -2 "$WORK/$name/build.out")"; return 1; }
@@ -275,13 +280,11 @@ the_whiteboard_check_measures_lines_against_the_real_shapes() {
   grep -q "ends more than 16 px from the real edge" "$WORK/connector-diamond/check.out" || { why="the diamond edge fault was not named"; return 1; }
   grep -q "within 6 px along shape .* edge for more than 40 px" "$WORK/connector-edge/check.out" || { why="the box edge fault was not named"; return 1; }
   grep -q "crosses unrelated circle" "$WORK/connector-circle/check.out" || { why="the unrelated circle fault was not named"; return 1; }
-  build_library || return 1
-  python3 "$WHITEBOARD_CHECK" "$WORK/library-lending.html" > "$WORK/connectors-clean.out" 2>&1 || { why="the clean sample failed: $(head -3 "$WORK/connectors-clean.out" | tr '\n' ' ')"; return 1; }
+  library_check || return 1
 }
 
 the_library_lending_sample_passes_the_whiteboard_check() {
-  build_library || return 1
-  python3 "$WHITEBOARD_CHECK" "$WORK/library-lending.html" > "$WORK/library.check" 2>&1 || { why="$(head -3 "$WORK/library.check" | tr '\n' ' ')"; return 1; }
+  library_check || return 1
   grep -q '^findings: 0$' "$WORK/library.check" || { why="the check did not report zero findings"; return 1; }
   python3 "$PLAY" "$WORK/library-lending.html" > "$WORK/library.play" 2>&1 || { why="$(head -3 "$WORK/library.play" | tr '\n' ' ')"; return 1; }
   grep -q '^findings: 0$' "$WORK/library.play" || { why="play did not report zero findings"; return 1; }
