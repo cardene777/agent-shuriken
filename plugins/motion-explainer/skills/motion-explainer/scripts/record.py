@@ -169,6 +169,8 @@ class Browser:
         self.send("Page.navigate", {"url": url})
         deadline = time.monotonic() + 60
         while not self.evaluate("document.readyState === 'complete' && !!window.MX && typeof window.__advance === 'function'"):
+            if self.evaluate("document.readyState === 'complete' && !window.MX && (window.__errors || []).length > 0"):
+                raise RuntimeError("the page did not start: %s" % self.evaluate("window.__errors[0]"))
             if time.monotonic() > deadline:
                 raise RuntimeError("the page did not start; is it a page built by build.py?")
             time.sleep(0.05)

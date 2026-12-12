@@ -258,8 +258,9 @@ const pictures = {
       x += w + gap;
       return center;
     });
-    const middle = data.heading ? 560 : 490;
-    const pitch = three ? 250 : 330;
+    // Two ways leave from the height of a row of steps, so a link from such a row runs straight.
+    const middle = three ? (data.heading ? 560 : 490) : bodyY([from], data.heading ? BODY_Y : 490) + 20;
+    const pitch = three ? 250 : 290;
     const first = place(ctx, 'from', from, centers[0], middle);
     const seconds = to.map((m, i) => place(ctx, 'to-' + i, m, centers[1],
       middle + (i - (to.length - 1) / 2) * pitch - (m.h - m.body.h) / 2));
@@ -274,20 +275,20 @@ const pictures = {
   // The same questions asked of two sides.
   compare(ctx, data) {
     heading(ctx, data.heading);
-    const top = data.heading ? 300 : 180;
+    const top = data.heading ? 270 : 180;
     item(ctx, 'divider', 'divider', () => {
       let d = '';
-      for (let y = top - 30; y < 890; y += 38) d += `M${CENTER + ctx.origin.x} ${y + ctx.origin.y} v18 `;
+      for (let y = top - 30; y < 850; y += 38) d += `M${CENTER + ctx.origin.x} ${y + ctx.origin.y} v18 `;
       pen(ctx, 'divider', d, 'line', 6);
     });
     for (const [side, x, color] of [['left', 500, 'teal'], ['right', 1420, 'vermilion']]) {
       const part = data[side];
       item(ctx, 'title', side + '-title', () => write(ctx, side + '-title', part.title, x, top, BODY, color));
       const list = part.things.map(thing => measure(thing, part.things.length > 1 ? 120 : ROW_ICON));
-      const free = 900 - top - 80;
+      const free = 870 - top - 60;
       const height = list.reduce((sum, m) => sum + m.h, 0);
       const gap = Math.min(80, (free - height) / Math.max(1, list.length));
-      let y = top + 80 + (free - height - gap * (list.length - 1)) / 2;
+      let y = top + 60 + (free - height - gap * (list.length - 1)) / 2;
       list.forEach((m, i) => {
         place(ctx, `${side}-${i}`, m, x, y + m.body.h / 2, color);
         y += m.h + gap;
@@ -360,11 +361,13 @@ const viewOf = (x, y, w) => ({ x, y, w, h: w * 9 / 16 });
 function wholeView(boxes) {
   const all = grow(around(boxes), MARGIN * 2);
   const w = Math.max(VIEW.w, Math.min(SHEET.w, Math.max(all.w, all.h * VIEW.w / READ_H)));
-  return viewOf(all.x + all.w / 2 - w / 2, all.y + all.h / 2 - w * READ_H / VIEW.w / 2, w);
+  // The caption leaves a little room above itself, so the top edge gets the larger share.
+  return viewOf(all.x + all.w / 2 - w / 2, all.y + all.h / 2 - w * READ_H / VIEW.w / 2 - 20, w);
 }
 
-// Finds right-angled ways between two things that pass no text and no icon, the shortest first.
-function routes(from, to, solids) {
+// Finds right-angled ways between two things that pass no text and no icon, the shortest first. `goRound` also
+// tries the ways that go around a heading, which take more bends and are needed only when no other way is free.
+function routes(from, to, solids, goRound = false) {
   const doors = thing => {
     const b = thing.body;
     const whole = thing.whole;
@@ -377,11 +380,16 @@ function routes(from, to, solids) {
   for (const a of doors(from)) {
     for (const b of doors(to)) {
       const ways = [];
-      if (a.dx && b.dx) for (const x of gutters) ways.push([a, { x, y: a.y }, { x, y: b.y }, b]);
+      if (goRound) {
+        for (const x of gutters) for (const y of gutters) {
+          if (a.dy && b.dx) ways.push([a, { x: a.x, y }, { x, y }, { x, y: b.y }, b]);
+          else if (a.dx && b.dy) ways.push([a, { x, y: a.y }, { x, y }, { x: b.x, y }, b]);
+        }
+      } else if (a.dx && b.dx) for (const x of gutters) ways.push([a, { x, y: a.y }, { x, y: b.y }, b]);
       else if (a.dy && b.dy) for (const y of gutters) ways.push([a, { x: a.x, y }, { x: b.x, y }, b]);
       else if (a.dx) ways.push([a, { x: b.x, y: a.y }, b]);
       else ways.push([a, { x: a.x, y: b.y }, b]);
-      if (a.dx && b.dx && Math.abs(a.y - b.y) < 24) ways.push([a, { x: b.x, y: a.y }]);
+      if (!goRound && a.dx && b.dx && Math.abs(a.y - b.y) < 24) ways.push([a, { x: b.x, y: a.y }]);
       for (const raw of ways) {
         const points = raw.filter((p, i) => !i || Math.hypot(p.x - raw[i - 1].x, p.y - raw[i - 1].y) > 2).map(({ x, y }) => ({ x, y }));
         if (points.length < 2) continue;
@@ -421,15 +429,15 @@ function labelSpot(points, size, solids) {
   return null;
 }
 // The smallest view that holds the new part, the thing it links to, and the label, and cuts no text and no icon.
-function linkView(need, solids) {
+function linkView(need, solids, edge = MARGIN) {
   const bare = around(need);
-  const least = Math.max(VIEW.w * 1.1, bare.w / (1 - MARGIN * 2 / VIEW.w), bare.h * VIEW.w / (READ_H - MARGIN * 2));
+  const least = Math.max(VIEW.w * 1.1, bare.w / (1 - edge * 2 / VIEW.w), bare.h * VIEW.w / (READ_H - edge * 2));
   const shares = [];
   for (let i = 0; i <= 12; i++) for (let k = 0; k <= 12; k++) shares.push([i / 12, k / 12]);
   shares.sort((p, q) => Math.hypot(p[0] - 0.5, p[1] - 0.5) - Math.hypot(q[0] - 0.5, q[1] - 0.5));
   for (let w = least; w <= 3560; w += 40) {
     const read = w * READ_H / VIEW.w;
-    const margin = MARGIN * w / VIEW.w;
+    const margin = edge * w / VIEW.w;
     const must = grow(bare, margin);
     for (const [i, k] of shares) {
       const view = viewOf(must.x - (w - must.w) * i, must.y - (read - must.h) * k, w);
@@ -454,10 +462,12 @@ function drawLink(ctx, scene, before, others) {
   const solids = [...before.flatMap(d => d.solids), ...ctx.solids];
   const taken = [...solids, ...before.flatMap(d => d.lines), ...ctx.strokes, ...others(area)];
   const size = words(scene.link.text, BODY);
-  for (const points of routes(source, target, taken)) {
+  for (const goRound of [false, true]) for (const points of routes(source, target, taken, goRound)) {
     const spot = labelSpot(points, size, taken);
     const tip = points[points.length - 1];
-    const view = spot && linkView([around(ctx.solids), source.whole, spot.box, { x: tip.x, y: tip.y, w: 1, h: 1 }], [...solids, spot.box]);
+    const need = spot && [around(ctx.solids), source.whole, spot.box, { x: tip.x, y: tip.y, w: 1, h: 1 }];
+    // Two tall parts above each other leave little room, so a narrower edge is tried before the next way.
+    const view = spot && (linkView(need, [...solids, spot.box]) || linkView(need, [...solids, spot.box], NEAR * 1.25));
     if (!view) continue;
     ctx.linkMarks = [];
     ctx.parent = ctx.group;
@@ -466,7 +476,7 @@ function drawLink(ctx, scene, before, others) {
       write(ctx, 'link-label', scene.link.text, spot.x - ctx.origin.x, spot.y - ctx.origin.y, BODY, 'vermilion'));
     return view;
   }
-  throw new Error(`board ${area} -> ${scene.board.area}: no clear way for the link; link things nearer to the edge the two parts share`);
+  throw new Error(`board ${area} -> ${scene.board.area}: no clear way for the link. Link things nearer to the edge the two parts share, or draw fewer things in these parts`);
 }
 let sheet = [];
 scenes.forEach((scene, index) => {

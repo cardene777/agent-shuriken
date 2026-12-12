@@ -176,7 +176,11 @@ for scene in (1, 2):
     assert label not in text_of(pulled) and label in text_of(joined)
     assert [i["id"] for i in joined["items"] if i["scene"] == scene and i not in pulled["items"]]
     assert not board_check.view_findings(joined), board_check.view_findings(joined)
-'
+' || return 1
+  # The way to a thing under a title and a heading goes around both.
+  board_variant around large-sheet 'script["sheets"]["ledger"]["arrangement"] = "rows"; scenes.pop(2); scenes[1].update(picture="compare", data={"heading": "\u672c\u3092\u63a2\u3059", "left": {"title": "\u540d\u524d\u3067\u63a2\u3059", "things": [{"id": "due", "icon": "index", "text": "\u7d22\u5f15"}, {"icon": "shelf", "text": "\u68da"}]}, "right": {"title": "\u6b69\u3044\u3066\u63a2\u3059", "things": [{"icon": "group", "text": "\u4eba"}, {"icon": "shelf", "text": "\u9806"}]}})' || return 1
+  build "$WHITEBOARD" "$WORK/around/script.json" "$WORK/around/page.html" || return 1
+  python3 "$WHITEBOARD_CHECK" "$WORK/around/page.html" > "$WORK/around.check" 2>&1 || { why="a link around a heading: $(head -3 "$WORK/around.check" | tr '\n' ' ')"; return 1; }
 }
 
 the_whole_view_is_held_and_the_page_turns() {
