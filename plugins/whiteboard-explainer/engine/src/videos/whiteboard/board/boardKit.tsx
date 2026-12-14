@@ -10,7 +10,7 @@ import {BoardWipe} from './BoardWipe';
 import {PageTurn} from './PageTurn';
 import {boardTimelineState, type BoardSlide, type BoardTimeline} from './timeline';
 
-export const BOARD = {width: 7680, height: 4860} as const;
+export const BOARD = {width: 3840, height: 2160} as const;
 export const colors = {
   ink: '#24343a',
   teal: '#167f8c',

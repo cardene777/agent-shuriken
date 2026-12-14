@@ -6,20 +6,134 @@
       "title": "Read the catalog",
       "scenes": [
         {
-          "id": "copy-the-number",
-          "title": "Copy the call number",
-          "captions": [
+          "id": "search-catalog",
+          "title": "Search the catalog",
+          "cards": [
             {
-              "text": "Open the book record in the catalog.",
-              "label": "Catalog record",
-              "icon": "search"
+              "icon": "person",
+              "title": "Find a book",
+              "lines": [
+                "Where is it?",
+                "Use the catalog"
+              ],
+              "style": "question"
             },
             {
-              "text": "Write down the complete call number.",
-              "label": "QA 76.73 .P98",
-              "icon": "tag"
+              "icon": "search",
+              "title": "Search fields",
+              "lines": [
+                "Title",
+                "Author"
+              ],
+              "style": "document"
             }
-          ]
+          ],
+          "captions": [
+            {
+              "text": "Search by title or author.",
+              "label": "Where is it?",
+              "icon": "person"
+            }
+          ],
+          "summary": "Search"
+        },
+        {
+          "id": "copy-the-number",
+          "title": "Copy the call number",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "Book record",
+              "lines": [
+                "Algorithms",
+                "Stacks"
+              ],
+              "style": "document"
+            },
+            {
+              "icon": "tag",
+              "title": "Call number",
+              "lines": [
+                "QA 76.73",
+                ".P98"
+              ],
+              "style": "yes"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Read the call number in the book record.",
+              "label": "Algorithms",
+              "icon": "paper"
+            }
+          ],
+          "summary": "Copy"
+        },
+        {
+          "id": "class-letters",
+          "title": "Read the letters",
+          "cards": [
+            {
+              "icon": "book",
+              "title": "Class Q",
+              "lines": [
+                "Science",
+                "Subject area"
+              ]
+            },
+            {
+              "icon": "table",
+              "title": "Subclass QA",
+              "lines": [
+                "Mathematics",
+                "Computer science"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "The letters place the book in its subject.",
+              "label": "Science",
+              "icon": "book"
+            }
+          ],
+          "summary": "Letters"
+        },
+        {
+          "id": "class-number",
+          "title": "Read the number",
+          "cards": [
+            {
+              "icon": "index",
+              "title": "Class number",
+              "lines": [
+                "76.73",
+                "Compare decimals"
+              ]
+            },
+            {
+              "icon": "shelf",
+              "title": "Neighbors",
+              "lines": [
+                "76.6 before 76.73",
+                "76.8 after 76.73"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "Use the number after the letters to narrow it.",
+              "label": "76.73",
+              "icon": "index"
+            },
+            {
+              "text": "Read the whole call number from left to right.",
+              "label": "Whole sheet",
+              "icon": "table",
+              "view": "whole"
+            }
+          ],
+          "summary": "Number"
         }
       ]
     },
@@ -28,20 +142,136 @@
       "title": "Walk the shelves",
       "scenes": [
         {
-          "id": "match-the-spine",
-          "title": "Match the label on the spine",
-          "captions": [
+          "id": "cutter",
+          "title": "Read the cutter",
+          "cards": [
             {
-              "text": "Find the range that includes QA 76.",
-              "label": "QA 70 through QA 80",
-              "icon": "shelf"
+              "icon": "tag",
+              "title": "Cutter",
+              "lines": [
+                ".P98",
+                "Letter, digits"
+              ]
             },
             {
-              "text": "Match the full number on the spine.",
-              "label": "QA 76.73 .P98",
+              "icon": "index",
+              "title": "Near it",
+              "lines": [
+                ".P95 before .P98",
+                ".P99 after .P98"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "The cutter sorts books within a class.",
+              "label": ".P98",
+              "icon": "tag"
+            }
+          ],
+          "summary": "Cutter"
+        },
+        {
+          "id": "shelf-ranges",
+          "title": "Choose a shelf range",
+          "cards": [
+            {
+              "icon": "shelf",
+              "title": "Earlier shelf",
+              "lines": [
+                "QA 1 to QA 69",
+                "Too early"
+              ],
+              "style": "no"
+            },
+            {
+              "icon": "shelf",
+              "title": "Correct shelf",
+              "lines": [
+                "QA 70 to QA 80",
+                "In range"
+              ],
+              "style": "yes"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Follow the range that contains QA 76.73.",
+              "label": "QA 1 to QA 69",
+              "icon": "shelf"
+            }
+          ],
+          "summary": "Range"
+        },
+        {
+          "id": "match-the-spine",
+          "title": "Read the spine",
+          "cards": [
+            {
+              "icon": "book",
+              "title": "Spine label",
+              "lines": [
+                "QA 76.73",
+                ".P98"
+              ],
+              "style": "document"
+            },
+            {
+              "icon": "tag",
+              "title": "Check parts",
+              "lines": [
+                "QA 76.73  matches",
+                ".P98  matches"
+              ],
+              "style": "yes"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Match the class and cutter on the spine.",
+              "label": "QA 76.73",
               "icon": "book"
             }
-          ]
+          ],
+          "summary": "Spine"
+        },
+        {
+          "id": "check-the-copy",
+          "title": "Verify your copy",
+          "cards": [
+            {
+              "icon": "person",
+              "title": "Same book?",
+              "lines": [
+                "Check the title",
+                "Check the edition"
+              ],
+              "style": "question"
+            },
+            {
+              "icon": "paper",
+              "title": "Catalog match",
+              "lines": [
+                "Algorithms",
+                "Third edition"
+              ],
+              "style": "document"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Check the title and edition before borrowing.",
+              "label": "Check the title",
+              "icon": "person"
+            },
+            {
+              "text": "Use the catalog, then the shelf and spine.",
+              "label": "Whole sheet",
+              "icon": "table",
+              "view": "whole"
+            }
+          ],
+          "summary": "Verify"
         }
       ]
     }

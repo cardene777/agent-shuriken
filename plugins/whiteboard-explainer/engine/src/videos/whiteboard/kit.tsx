@@ -336,8 +336,8 @@ export function PenIcon({name, size, p = 1, color = ink}: Timed & {name: IconNam
 export function speechOutline(w: number, h: number) {
   const x = w / 2;
   const y = h / 2;
-  return `M${x} ${y - 21} Q${x} ${y - 3} ${x - 18} ${y - 3} H${-x + 66}
-    L${-x + 24} ${y} l8 -3 H${-x + 16} Q${-x} ${y - 3} ${-x} ${y - 21}
+  return `M${x} ${y - 21} Q${x} ${y - 3} ${x - 18} ${y - 3} H${-x + 107}
+    L${-x + 50} ${y + 28} L${-x + 62} ${y - 3} H${-x + 16} Q${-x} ${y - 3} ${-x} ${y - 21}
     V${-y + 16} Q${-x} ${-y} ${-x + 16} ${-y}
     Q0 ${-y - 3} ${x - 16} ${-y} Q${x} ${-y} ${x} ${-y + 16} V${y - 21}Z`;
 }

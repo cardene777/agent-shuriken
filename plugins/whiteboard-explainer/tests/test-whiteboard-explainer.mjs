@@ -63,7 +63,7 @@ try {
   });
   await check('scaffold-to-scene-list', async () => {
     await setup(fresh);
-    run('npm', ['install', '--prefer-offline', '--no-audit', '--no-fund'], fresh);
+    run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts'], fresh);
     command(fresh, 'typecheck');
     await review(fresh);
   });
@@ -72,7 +72,16 @@ try {
     const story = await json(path.join(example, 'story.json'));
     assert.match(story.title, /call number/i);
     assert.ok(story.chapters.length >= 2, 'the example needs two chapters to exercise filtering');
+    assert.ok(story.chapters.flatMap(chapter => chapter.scenes).length >= 8, 'the library example needs eight scenes');
     await symlink(path.join(fresh, 'node_modules'), path.join(example, 'node_modules'), 'dir');
+    const boards = JSON.parse(run('node', ['-e', "console.log(JSON.stringify(require('./scripts/board-model.cjs').boards.map(board => board.timeline.steps)))"], example));
+    for (const steps of boards) {
+      const holds = steps.filter(step => step.type === 'hold');
+      assert.ok(new Set(holds.map(step => step.cameraTo.x + ',' + step.cameraTo.y)).size >= 4,
+        'the camera should travel between the four parts of the sheet');
+      assert.deepEqual(holds.at(-1).cameraTo, {x: 0, y: 0, width: 3840, height: 2160});
+      assert.ok(holds.at(-1).seconds >= 4, 'the full sheet needs at least four seconds on screen');
+    }
     await review(example);
     if (process.env.WHITEBOARD_EXAMPLE_OUTPUT) {
       await cp(path.join(example, 'out', 'review'), path.resolve(process.env.WHITEBOARD_EXAMPLE_OUTPUT), {
@@ -116,12 +125,13 @@ try {
       for (const scene of chapter.scenes) {
         assert.ok(html.includes(scene.title), `missing scene title ${scene.title}`);
         for (const caption of scene.captions) {
-          const figures = [...html.matchAll(/<figure>\s*<img[^>]+src="([^"]+)"[^>]*>\s*<figcaption>([^<]*)<\/figcaption>/g)];
+          const figures = [...html.matchAll(/<figure>\s*<a href="([^"]+)"[^>]*><img[^>]+src="\1"[^>]*><\/a>\s*<figcaption>([^<]*)<\/figcaption>/g)];
           const figure = figures.find((entry) => entry[2] === caption.text);
           assert.ok(figure, `missing still and caption for ${caption.text}`);
           assert.match(figure[1], /^stills\/[a-z0-9-]+\.png$/);
           const bytes = await readFile(path.join(copied, figure[1]));
           assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
+          assert.equal(bytes.readUInt32BE(16), 1920);
         }
       }
     }

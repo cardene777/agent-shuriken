@@ -7,14 +7,28 @@ const story = project.readStory();
 const icons = JSON.parse(readFileSync(new URL('../src/videos/whiteboard/board/icon-strokes.json', import.meta.url)));
 const out = new URL('../out/', import.meta.url);
 mkdirSync(out, {recursive: true});
-const html = template.page({...story, kind: 'storyboard', sceneBody: scene => scene.captions.map(caption => {
-  if (!Object.hasOwn(icons, caption.icon)) throw new Error('Unknown board icon: ' + caption.icon);
-  const strokes = icons[caption.icon].map(path => '<path d="' + template.escape(path) + '"/>').join('');
-  const symbol = '<svg width="76" height="76" viewBox="-55 -55 110 110" aria-hidden="true" ' +
+function symbol(name) {
+  if (!Object.hasOwn(icons, name)) throw new Error('Unknown board icon: ' + name);
+  const strokes = icons[name].map(path => '<path d="' + template.escape(path) + '"/>').join('');
+  return '<svg width="56" height="56" viewBox="-55 -55 110 110" aria-hidden="true" ' +
     'fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">' +
     strokes + '</svg>';
-  return '<figure><div class="board-plan">' + symbol + '<p>' + template.escape(caption.label) +
-    '</p></div><figcaption>' + template.escape(caption.text) + '</figcaption></figure>';
+}
+
+const html = template.page({...story, kind: 'storyboard', sceneBody: (scene, chapter) => scene.captions.map(caption => {
+  let drawing;
+  if (caption.view === 'whole') {
+    drawing = '<ol class="plan-overview">' + chapter.scenes.map(part =>
+      '<li>' + template.escape(part.summary ?? part.title) + '</li>').join('') + '</ol>';
+  } else if (scene.cards) {
+    drawing = '<div class="plan-pair">' + scene.cards.map(card => '<div>' +
+      symbol(card.icon) + '<b>' + template.escape(card.title) + '</b>' +
+      card.lines.map(line => '<p>' + template.escape(line) + '</p>').join('') + '</div>').join('') + '</div>';
+  } else {
+    drawing = symbol(caption.icon) + '<p>' + template.escape(caption.label) + '</p>';
+  }
+  return '<figure><div class="board-plan">' + drawing +
+    '</div><figcaption>' + template.escape(caption.text) + '</figcaption></figure>';
 }).join('')});
 writeFileSync(fileURLToPath(new URL('storyboard.html', out)), html);
 console.log('Wrote out/storyboard.html');

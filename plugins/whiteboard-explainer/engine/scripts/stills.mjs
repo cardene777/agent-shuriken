@@ -9,14 +9,17 @@ import {withRenderer} from './render-project.mjs';
 
 const story = storyModel.readStory();
 const scenes = story.chapters.flatMap(chapter => chapter.scenes);
-const hashes = fingerprints.sceneHashes(scenes);
+const hashes = fingerprints.sceneHashes(story.chapters);
 const dir = fileURLToPath(new URL('../out/review/stills/', import.meta.url));
 await mkdir(dir, {recursive: true});
 await withRenderer(async (renderer) => {
+  const compositions = new Map();
   for (const scene of scenes) {
-    const composition = await selectComposition({...renderer, id: scene.id});
+    const {id} = boardModel.sceneBoard(scene.id);
+    if (!compositions.has(id)) compositions.set(id, await selectComposition({...renderer, id}));
+    const composition = compositions.get(id);
     for (const {id, frame} of boardModel.reviewFrames(scene)) {
-      await renderStill({...renderer, composition, frame, imageFormat: 'png', scale: 0.5,
+      await renderStill({...renderer, composition, frame, imageFormat: 'png',
         output: join(dir, id + '.png')});
     }
   }

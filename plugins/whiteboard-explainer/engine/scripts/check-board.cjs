@@ -244,8 +244,8 @@ function checkSlide(chapter, slide, frame, hold, timeline, ink, final = true) {
       const bodyBottom = Math.max(...bodyBoxes.map(bottom));
       if (bodyBottom > 880) report(chapter, slide, 'content', 'Content reaches the caption area', bodyBottom - 880);
       const bodyCenter = (bodyTop + bodyBottom) / 2;
-      if (!linkView && bodyCenter > 605) report(chapter, slide, 'content', 'Body is too low', Math.round(bodyCenter - 570));
-      if (!linkView && final && bodyCenter < 535) report(chapter, slide, 'content', 'Body is too high', Math.round(570 - bodyCenter));
+      if (!wholeView && !linkView && bodyCenter > 605) report(chapter, slide, 'content', 'Body is too low', Math.round(bodyCenter - 570));
+      if (!wholeView && !linkView && final && bodyCenter < 535) report(chapter, slide, 'content', 'Body is too high', Math.round(570 - bodyCenter));
     }
   }
 

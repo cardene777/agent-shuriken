@@ -9,7 +9,7 @@
 ```bash
 node scaffold.mjs "/path/to/new-explainer" --example library
 cd "/path/to/new-explainer"
-npm install
+pnpm install --ignore-scripts
 npm run storyboard
 npm run check:boards
 npm run stills
@@ -25,7 +25,7 @@ npm run scene-list
 
 ## 必要な道具と扱うデータ
 
-描画には、Node.js 20以降、React、TypeScript、Remotionが必要です。依存の導入はnpmの配布元へ接続します。初回の描画時には、RemotionがChromiumや描画用の実行ファイルを取得する場合があります。使えるブラウザが手元にあれば、`WHITEBOARD_CHROME`に実行ファイルの場所を設定できます。
+描画には、Node.js 20以降、pnpm、React、TypeScript、Remotionが必要です。依存の導入はnpmの配布元へ接続します。初回の描画時には、RemotionがChromiumや描画用の実行ファイルを取得する場合があります。使えるブラウザが手元にあれば、`WHITEBOARD_CHROME`に実行ファイルの場所を設定できます。
 
 準備の命令は、新しいフォルダへプラグインのファイルをコピーします。作成の命令は、`story.json`と手元の描画コードを読みます。絵コンテ、確認用のページと静止画、指定して作った動画は`out/`に書き出します。題材や出力は外部へ送りません。ブラウザと確認ページは手元のフォントを使えます。
 

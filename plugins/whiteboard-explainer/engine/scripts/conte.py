@@ -20,12 +20,13 @@ def main():
                   if args.scene == scene["id"]), None)
     if scene is None:
         parser.error("No scene has that ID")
-    if any(caption["icon"] not in icons for caption in scene["captions"]):
+    if any(item["icon"] not in icons for item in scene["captions"] + scene.get("cards", [])):
         parser.error("The scene contains an unknown icon")
     out = root / "out" / "storyboard-panels" / args.scene
     out.mkdir(parents=True, exist_ok=True)
     for index, caption in enumerate(scene["captions"], start=1):
-        (out / f"panel-{index}.svg").write_text(panel(scene["title"], caption, icons[caption["icon"]]))
+        drawing = panel(scene["title"], caption, icons[caption["icon"]], scene.get("cards"), icons)
+        (out / f"panel-{index}.svg").write_text(drawing)
     print(f"Wrote {len(scene['captions'])} panels to out/storyboard-panels/{args.scene}")
 
 

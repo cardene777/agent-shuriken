@@ -19,8 +19,12 @@ for (const extension of ['.ts', '.tsx']) {
 const {boards} = require('../src/boards');
 const {boardTimelineState} = require('../src/videos/whiteboard/board/timeline');
 
+function sceneBoard(sceneId) {
+  return boards.find(board => Object.hasOwn(board.byScene, sceneId));
+}
+
 function reviewFrames(scene) {
-  const {timeline} = boards.find(({id}) => id === scene.id);
+  const {timeline} = sceneBoard(scene.id);
   return scene.captions.map((_, index) => {
     const id = captionId(scene, index);
     const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === id);
@@ -28,4 +32,12 @@ function reviewFrames(scene) {
   });
 }
 
-module.exports = {boards, boardTimelineState, reviewFrames};
+function sceneRange(sceneId) {
+  const board = sceneBoard(sceneId);
+  const ids = board.byScene[sceneId];
+  const first = board.timeline.slides.find(slide => slide.id === ids[0]);
+  const last = board.timeline.slides.find(slide => slide.id === ids.at(-1));
+  return {compositionId: board.id, frameRange: [first.start, last.end - 1]};
+}
+
+module.exports = {boards, boardTimelineState, reviewFrames, sceneRange, sceneBoard};

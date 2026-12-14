@@ -12,7 +12,7 @@ function page({title, kind, chapters, sceneBody}) {
   const panels = chapters.map(chapter => '<section data-chapter="' + escape(chapter.id) + '">' +
     '<h2>' + escape(chapter.title) + '</h2>' + chapter.scenes.map(scene =>
       '<article><h3>' + escape(scene.title) + '</h3><div class="cards">' +
-      sceneBody(scene) + '</div></article>').join('') + '</section>').join('\n');
+      sceneBody(scene, chapter) + '</div></article>').join('') + '</section>').join('\n');
 
   return '<!doctype html>\n' +
     '<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -28,6 +28,8 @@ function page({title, kind, chapters, sceneBody}) {
     '.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}' +
     'figure{overflow:hidden;background:#fff;border:1px solid #cedbd4;border-radius:12px}img{width:100%;height:auto;display:block}' +
     'figcaption{padding:12px 16px}.board-plan{padding:18px;text-align:center;background:#f6fbf7;border-bottom:1px solid #cedbd4;color:#167f8c}' +
+    '.plan-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.plan-pair div{border:1px solid currentColor;border-radius:9px;padding:8px}' +
+    '.plan-pair b{display:block}.plan-overview{margin:0 auto;max-width:max-content;text-align:left}' +
     '</style><body><header><b data-label="' + kind + '">' + labels.en[kind] + '</b><h1>' + escape(title) + '</h1>' +
     '<div class="controls"><label><span data-label="filter">' + labels.en.filter + '</span>' +
     '<select id="chapter"><option data-label="all" value="all">' + labels.en.all + '</option>' + options + '</select></label>' +
