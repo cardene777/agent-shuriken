@@ -13,6 +13,7 @@ export type Mark = Area & {
   row?: string;
   column?: string;
   boxSeries?: {id: string; axis: 'row' | 'column'};
+  sourceCard?: boolean;
   sourceTimeline?: 'paper' | 'implementation';
   stackRow?: {column: string; row: string};
   sideAttachment?: true;

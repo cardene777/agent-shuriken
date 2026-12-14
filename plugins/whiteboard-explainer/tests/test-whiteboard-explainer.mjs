@@ -226,9 +226,9 @@ try {
     });
   });
   await check('check-board-keeps-papers-on-one-timeline-with-equal-widths', () => {
-    const {papers, labels, axis, ticks, sixPapers, sixCamera, camera} = JSON.parse(run('node', ['-e', `
+    const {papers, labels, axis, ticks, sixPapers, sixCamera, camera, namesOnCards} = JSON.parse(run('node', ['-e', `
       const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
-      const {sourceTimeline, sourceView} = require('./src/videos/whiteboard/board/sourceCards.ts');
+      const {sourceCards, sourceTimeline, sourceView} = require('./src/videos/whiteboard/board/sourceCards.ts');
       const {chapters: [, {sources}]} = require('./story.json');
       const strokes = ink['rule-sources-timeline'];
       const marks = strokes.flatMap(({mark}) => mark ? [mark] : []);
@@ -243,23 +243,40 @@ try {
         sixPapers: six.flatMap(({mark}) => mark?.kind === 'enclosure' && mark.sourceTimeline === 'paper' ? [mark] : []),
         sixCamera: sourceView(six),
         camera: sourceView(strokes),
+        namesOnCards: sourceCards('cards', sources.slice(0, 4), 'ja').map(({mark}) => mark)
+          .filter(mark => /-title(?:-2)?$/.test(mark.id)),
       }));
     `], example));
     assert.equal(papers.length, 4);
-    assert.ok(papers.every(({y, w}) => y === papers[0].y && w === papers[0].w));
+    assert.ok(papers.every(({y, w, h}) => y === papers[0].y && w === papers[0].w && h === papers[0].h));
     assert.deepEqual(papers.map(({id}) => id.split('-').at(-1)), ['hearst', 'dipre', 'snowball', 'roller']);
     assert.ok(papers.every(({x}, i) => i === 0 || x > papers[i - 1].x));
     assert.equal(axis.length, 1);
     const [, start, axisY, end] = axis[0].match(/^M([-\d.]+) ([-\d.]+)H([-\d.]+)$/).map(Number);
     assert.ok(start < papers[0].x && end > papers.at(-1).x && axisY > papers[0].y + papers[0].h / 2);
     assert.equal(ticks.length, papers.length);
-    papers.forEach(({id, x, y, h}, i) => {
+    papers.forEach(({id, x, y, w, h}, i) => {
       assert.ok(ticks[i].startsWith(`M${x} `));
       const lines = labels.filter(mark => mark.parents.includes(id));
-      assert.deepEqual(lines.map(mark => mark.id.split('-').at(-1)), ['title', 'detail', 'metadata']);
+      const names = lines.slice(0, -2);
+      assert.deepEqual(lines.slice(-2).map(mark => mark.id.split('-').at(-1)), ['detail', 'metadata']);
+      assert.equal(names.length, id.endsWith('-roller') ? 2 : 1);
+      assert.ok(lines.every(line => line.w < w));
       assert.ok(lines.every(line => Math.abs(line.y - y) + line.h / 2 < h / 2));
     });
-    assert.deepEqual(labels.filter(mark => mark.id.endsWith('-tag')).map(mark => mark.text), ['\u8ad6\u6587', '\u5b9f\u88c5']);
+    const timelineNames = labels.filter(mark => /-title(?:-2)?$/.test(mark.id)
+      && papers.some(({id}) => mark.parents.includes(id)));
+    assert.deepEqual(timelineNames.map(({text}) => text),
+      ['Hearst patterns', 'DIPRE', 'Snowball', 'Hearst Patterns', 'Revisited']);
+    assert.ok(timelineNames.every(({textSize}) => textSize === 56));
+    assert.deepEqual(namesOnCards.map(({text, textSize}) => [text, textSize]),
+      timelineNames.map(({text, textSize}) => [text, textSize]));
+    const [paperTag, implementationTag] = labels.filter(mark => mark.id.endsWith('-tag'));
+    assert.deepEqual([paperTag.text, implementationTag.text], ['\u8ad6\u6587', '\u5b9f\u88c5']);
+    const heading = labels.find(mark => mark.id.endsWith('-heading'));
+    assert.equal(heading.text, '\u3053\u306e\u7ae0\u306e\u8ad6\u6587\u3068\u5b9f\u88c5');
+    assert.ok(heading.y + heading.h / 2 < paperTag.y - paperTag.h / 2);
+    assert.ok(Math.abs(heading.x - (camera.x + camera.width / 2)) < 1);
     assert.equal(sixPapers.length, 6);
     assert.ok(sixPapers.every(({y, w}) => y === sixPapers[0].y && w === sixPapers[0].w));
     assert.match(sixPapers[0].id, /extra-1990$/);
@@ -374,7 +391,7 @@ try {
       const signs = strokes => strokes.flatMap(stroke => stroke.mark?.iconName ?? [])
         .filter(name => ['check', 'cross'].includes(name));
       const paperCredits = (strokes, prefix) => strokes.flatMap(({mark}) =>
-        mark?.id.startsWith(prefix) && /-(title|detail|metadata)$/.test(mark.id) ? [mark.text] : []);
+        mark?.id.startsWith(prefix) && /-(title(?:-2)?|detail|metadata)$/.test(mark.id) ? [mark.text] : []);
       console.log(JSON.stringify({
         frames: timeline.slides.map(slide => slide.end - slide.start),
         motions: timeline.steps.filter(step => step.slideId.startsWith('one-rule-one-phrasing-') &&
@@ -408,7 +425,7 @@ try {
     assert.deepEqual(summaryMarks, ['check', 'check', 'cross', 'cross']);
     const expectedCards = [
       ['\u5b9f\u88c5', 'spaCy Matcher', 'DependencyMatcher'],
-      ['\u8ad6\u6587 COLING 1992', 'Hearst patterns', 'Hearst', '\u8ad6\u6587 ACL 2018', 'Hearst Patterns Revisited', 'Roller et al.'],
+      ['\u8ad6\u6587 COLING 1992', 'Hearst patterns', 'Hearst', '\u8ad6\u6587 ACL 2018', 'Hearst Patterns', 'Revisited', 'Roller et al.'],
       ['\u8ad6\u6587 WebDB 1998', 'DIPRE', 'Brin', '\u8ad6\u6587 ACM DL 2000', 'Snowball', 'Agichtein & Gravano'],
       ['\u5b9f\u88c5', 'spaCy Matcher', 'DependencyMatcher'],
     ];
@@ -420,7 +437,7 @@ try {
     }));
     assert.deepEqual(timelineCredits, [
       'Hearst patterns', 'Hearst', 'COLING 1992', 'DIPRE', 'Brin', 'WebDB 1998',
-      'Snowball', 'Agichtein & Gravano', 'ACM DL 2000', 'Hearst Patterns Revisited', 'Roller et al.', 'ACL 2018',
+      'Snowball', 'Agichtein & Gravano', 'ACM DL 2000', 'Hearst Patterns', 'Revisited', 'Roller et al.', 'ACL 2018',
     ]);
   });
   await check('scene-list-keeps-previously-rendered-chapters', async () => {

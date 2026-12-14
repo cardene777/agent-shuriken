@@ -834,7 +834,7 @@ const ruleSceneSlides = ruleScenes.map(([scene, steps, revealAt]) => {
   };
 });
 const timelineId = sourcesScene.id + '-timeline';
-sourceInk[timelineId] = sourceTimeline(timelineId, ruleSources, 'ja');
+sourceInk[timelineId] = sourceTimeline(timelineId, ruleSources, 'ja', undefined, undefined, sourcesScene.title);
 ruleSceneSlides.push({
   id: sourcesScene.id,
   slides: [{

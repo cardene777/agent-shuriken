@@ -18,3 +18,4 @@
 - Use a fixed scene-list handout with a sticky table of contents, numbered headings, one-sentence points, and a still viewer with caption times.
 - Bold the scene list filter labels and give both dropdown arrows room inside their controls.
 - Keep chapter-end papers on one timeline with equal card widths and show each venue and year inside its card.
+- Restore the source timeline heading and wrap long card names at the same type size as short names.

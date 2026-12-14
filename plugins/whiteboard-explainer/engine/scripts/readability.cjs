@@ -89,7 +89,7 @@ function pictureChecks(texts, enclosures, report, icons = []) {
       if (row) row.push(mark);
       else rows.push([mark]);
     }
-    const maxLines = box.sourceTimeline ? 3 : limits.linesPerBox;
+    const maxLines = box.sourceTimeline ? 4 : box.sourceCard ? 3 : limits.linesPerBox;
     if (rows.length > maxLines) report(id, `Box exceeds ${maxLines} lines`, rows.length, ' lines');
     const longestRow = Math.max(...rows.map(row => row.reduce((sum, mark) => sum + mark.linePixels, 0)));
     const textLeft = Math.min(...marks.map(left));

@@ -21,85 +21,123 @@ const tags = {
 };
 type Language = keyof typeof tags;
 const colorFor = (source: Source) => source.kind === 'paper' ? '#5147ba' : colors.teal;
+const nameSize = 56;
+const nameWidth = 480;
+const lineGap = 64;
 
 function timelineTag(id: string, kind: Source['kind'], lang: Language, x: number, y: number, color: string) {
-  const stroke = label(id, tags[lang][kind], x, y - 173, 46, color);
+  const stroke = label(id, tags[lang][kind], x, y, 46, color);
   stroke.mark!.sourceTimeline = kind;
   return stroke;
 }
 
-function sourceRow(id: string, sources: readonly Source[], lang: Language, x: number, y: number, timeline = false) {
-  if (!sources.length) return [];
+function wrapName(name: string): string[] {
+  if (writingWidth(name, nameSize) <= nameWidth) return [name];
+
+  // Prefer a word boundary. For names without spaces, split between graphemes.
+  const words = name.trim().split(/\s+/u);
+  const units = words.length > 1 ? words : Array.from(new Intl.Segmenter().segment(name), ({segment}) => segment);
+  const separator = words.length > 1 ? ' ' : '';
+  let best = [name];
+  let narrowest = Infinity;
+  for (let split = 1; split < units.length; split++) {
+    const lines = [units.slice(0, split).join(separator), units.slice(split).join(separator)];
+    const widest = Math.max(writingWidth(lines[0], nameSize), writingWidth(lines[1], nameSize));
+    if (widest < narrowest) {
+      best = lines;
+      narrowest = widest;
+    }
+  }
+  return best;
+}
+
+function sourceRow(id: string, sources: readonly Source[], lang: Language, x: number, timeline = false) {
   const cards = sources.map(source => {
     const date = source.kind === 'paper' ? `${source.venue} ${source.year}` : source.year;
     return {
-      name: timeline ? source.timelineName ?? source.name : source.name,
+      name: wrapName(timeline ? source.timelineName ?? source.name : source.name),
       detail: source.kind === 'paper' ? source.authors : source.detail,
       metadata: timeline ? String(date ?? '') : [tags[lang][source.kind], date].filter(Boolean).join(' '),
     };
   });
   const small = timeline ? 46 : 44;
   const fitSize = (text: string, size: number) => timeline
-    ? Math.min(size, 480 / writingWidth(text, 1))
+    ? Math.min(size, nameWidth / writingWidth(text, 1))
     : size;
   const series = boxSeries(id, 'row', cards.map(({name, detail, metadata}) => Math.max(
-    boxWidth([name], fitSize(name, 56)),
+    boxWidth(name, nameSize),
     boxWidth([detail ?? ''], fitSize(detail ?? '', small)),
     boxWidth([metadata], fitSize(metadata, small)),
   )), x, timeline ? 48 : 64);
-  return cards.flatMap(({name, detail, metadata}, index) => {
+  const height = (timeline ? 232 : 194) + (cards.some(({name}) => name.length > 1) ? 76 : 0);
+  const draw = (y: number) => cards.flatMap(({name, detail, metadata}, index) => {
     const cardId = id + '-' + sources[index].id;
     const center = series.positions[index];
     const color = colorFor(sources[index]);
-    const frame = series.frame(index, cardId, y, timeline ? 232 : 194, color);
+    const frame = series.frame(index, cardId, y, height, color);
+    frame.mark!.sourceCard = true;
+    const nameLines = name.map((text, i) => ({
+      text, suffix: i === 0 ? 'title' : 'title-' + (i + 1), size: nameSize, color: colors.ink,
+    }));
     if (timeline) {
       frame.mark!.sourceTimeline = sources[index].kind;
       const lines = [
-        {text: name, suffix: 'title', size: 56, color: colors.ink},
-        {text: detail, suffix: 'detail', size: small, color},
-        {text: metadata, suffix: 'metadata', size: small, color},
+        ...nameLines,
+        {text: detail, suffix: 'detail', size: fitSize(detail ?? '', small), color},
+        {text: metadata, suffix: 'metadata', size: fitSize(metadata, small), color},
       ].filter((line): line is typeof line & {text: string} => Boolean(line.text));
       return [frame, ...lines.map((line, i) => label(
-        cardId + '-' + line.suffix, line.text, center, y + (i - (lines.length - 1) / 2) * 60,
-        fitSize(line.text, line.size), line.color, [cardId],
+        cardId + '-' + line.suffix, line.text, center, y + (i - (lines.length - 1) / 2) * lineGap,
+        line.size, line.color, [cardId],
       ))];
     }
+    const lines = nameLines.length + Number(Boolean(detail));
+    const lineY = (index: number) => y + (index - (lines - 1) / 2) * lineGap;
     return [
       frame,
-      ...(metadata ? [label(cardId + '-metadata', metadata, center, y - 155, small, color)] : []),
-      label(cardId + '-title', name, center, y - (detail ? 34 : 0), 56, colors.ink, [cardId]),
-      ...(detail ? [label(cardId + '-detail', detail, center, y + 32, small, color, [cardId])] : []),
+      ...(metadata ? [label(cardId + '-metadata', metadata, center, y - height / 2 - 58, small, color)] : []),
+      ...nameLines.map((line, i) => label(
+        cardId + '-' + line.suffix, line.text, center, lineY(i), nameSize, colors.ink, [cardId],
+      )),
+      ...(detail ? [label(cardId + '-detail', detail, center, lineY(name.length), small, color, [cardId])] : []),
     ];
   });
+  return {height, draw};
 }
 
 export function sourceCards(id: string, sources: readonly Source[], lang: Language, x = 960, y = 520) {
-  return sourceRow(id, sources, lang, x, y);
+  return sourceRow(id, sources, lang, x).draw(y);
 }
 
-export function sourceTimeline(id: string, sources: readonly Source[], lang: Language, x = 960, y = 488) {
+export function sourceTimeline(id: string, sources: readonly Source[], lang: Language, x = 960, y = 488, title?: string) {
   const byYear = (a: Source, b: Source) => (a.year ?? Infinity) - (b.year ?? Infinity);
   const papers = sources.filter(source => source.kind === 'paper').sort(byYear);
   const implementations = sources.filter(source => source.kind === 'implementation').sort(byYear);
-  const rowOffset = papers.length && implementations.length ? 185 : 0;
+  const paperLayout = sourceRow(id + '-papers', papers, lang, x, true);
+  const implementationLayout = sourceRow(id + '-implementations', implementations, lang, x, true);
+  const rowOffset = papers.length && implementations.length
+    ? (paperLayout.height + implementationLayout.height) / 4 + 69 : 0;
   const paperY = y - rowOffset;
   const implementationY = y + rowOffset;
-  const paperRow = sourceRow(id + '-papers', papers, lang, x, paperY, true);
+  const paperTagY = paperY - paperLayout.height / 2 - 57;
+  const implementationTagY = implementationY - implementationLayout.height / 2 - 57;
+  const paperRow = paperLayout.draw(paperY);
   const cards = paperRow.flatMap(({mark}) => mark?.kind === 'enclosure' ? [mark] : []);
   const first = cards[0];
   const last = cards.at(-1);
-  const axisY = paperY + 154;
+  const axisY = paperY + paperLayout.height / 2 + 38;
   const accent = '#5147ba';
   return [
+    ...(title ? [label(id + '-heading', title, x, (papers.length ? paperTagY : implementationTagY) - 112, 68, colors.ink)] : []),
     ...(first && last ? [
-      timelineTag(id + '-paper-tag', 'paper', lang, x, paperY, accent),
+      timelineTag(id + '-paper-tag', 'paper', lang, x, paperTagY, accent),
       ...paperRow,
       pen(id + '-axis', `M${first.x - first.w / 4} ${axisY}H${last.x + last.w / 4}`, accent, 4),
       ...cards.map(card => pen(card.id + '-tick', `M${card.x} ${axisY - 10}v20`, accent, 5)),
     ] : []),
     ...(implementations.length ? [
-      timelineTag(id + '-implementation-tag', 'implementation', lang, x, implementationY, colors.teal),
-      ...sourceRow(id + '-implementations', implementations, lang, x, implementationY, true),
+      timelineTag(id + '-implementation-tag', 'implementation', lang, x, implementationTagY, colors.teal),
+      ...implementationLayout.draw(implementationY),
     ] : []),
   ];
 }
