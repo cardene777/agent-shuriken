@@ -19,6 +19,7 @@ function readStory() {
   };
 
   text(story.title, 'Story title');
+  if (story.lang !== undefined && !['en', 'ja'].includes(story.lang)) throw new Error('Unknown story language');
   group(story.chapters, 'Chapters');
   for (const chapter of story.chapters) {
     uniqueId(chapter.id);
@@ -29,14 +30,29 @@ function readStory() {
       uniqueId(scene.id);
       text(scene.title, 'Scene title');
       if (scene.cards !== undefined) {
-        if (!Array.isArray(scene.cards) || scene.cards.length !== 2) throw new Error('A scene needs two cards');
+        if (!Array.isArray(scene.cards) || ![2, 3].includes(scene.cards.length)) throw new Error('A scene needs two or three cards');
         for (const card of scene.cards) {
           text(card.title, 'Card title');
           text(card.icon, 'Card icon');
           group(card.lines, 'Card lines');
-          if (card.lines.length > 2) throw new Error('A card supports up to two lines');
+          if (card.lines.length > 3) throw new Error('A card supports up to three lines');
           card.lines.forEach(line => text(line, 'Card line'));
           if (card.style && !['document', 'question', 'yes', 'no'].includes(card.style)) throw new Error('Unknown card style');
+        }
+      }
+      if (scene.links !== undefined && (!scene.cards || !Array.isArray(scene.links) ||
+          ![0, scene.cards.length - 1].includes(scene.links.length) ||
+          scene.links.some(link => typeof link !== 'string'))) {
+        throw new Error('Provide one link per card gap, or an empty list for unlinked cards');
+      }
+      if (scene.table !== undefined) {
+        if (scene.cards || !Array.isArray(scene.table) || ![2, 3].includes(scene.table.length)) {
+          throw new Error('A comparison table needs two or three columns and replaces cards');
+        }
+        for (const [index, column] of scene.table.entries()) {
+          if (index !== 0 || column.heading !== '') text(column.heading, 'Table heading');
+          if (!Array.isArray(column.rows) || column.rows.length !== 4) throw new Error('A comparison column needs four rows');
+          column.rows.forEach(row => text(row, 'Table row'));
         }
       }
       group(scene.captions, 'Captions in ' + scene.id);

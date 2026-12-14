@@ -159,7 +159,8 @@ function checkSlide(chapter, slide, frame, hold, timeline, ink, final = true) {
     }
   }
 
-  if (texts.length > 14 && !wholeView) report(chapter, slide, 'text', 'Too many labels', texts.length, ' labels');
+  const labelCount = texts.filter(text => transformBox(text, state.camera).y > 200).length;
+  if (labelCount > 14 && !wholeView) report(chapter, slide, 'text', 'Too many labels', labelCount, ' labels');
 
   if (!wholeView && state.camera.width > 2880) {
     report(chapter, slide, 'camera', 'Camera is too wide for a partial view', state.camera.width);

@@ -7,7 +7,8 @@ const labels = {
   ja: {review: '\u5834\u9762\u4e00\u89a7', storyboard: '\u7d75\u30b3\u30f3\u30c6', filter: '\u7ae0', all: '\u5168\u7ae0', language: '\u8a00\u8a9e'},
 };
 
-function page({title, kind, chapters, sceneBody}) {
+function page({title, kind, chapters, sceneBody, lang = 'en'}) {
+  const ui = labels[lang];
   const options = chapters.map(chapter => '<option value="' + escape(chapter.id) + '">' + escape(chapter.title) + '</option>').join('');
   const panels = chapters.map(chapter => '<section data-chapter="' + escape(chapter.id) + '">' +
     '<h2>' + escape(chapter.title) + '</h2>' + chapter.scenes.map(scene =>
@@ -15,8 +16,8 @@ function page({title, kind, chapters, sceneBody}) {
       sceneBody(scene, chapter) + '</div></article>').join('') + '</section>').join('\n');
 
   return '<!doctype html>\n' +
-    '<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>' + escape(title) + ' | ' + labels.en[kind] + '</title>' +
+    '<html lang="' + lang + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>' + escape(title) + ' — ' + ui[kind] + '</title>' +
     '<style>' +
     ':root{color:#24343a;background:#edf3ef;font:16px/1.55 system-ui,sans-serif}' +
     'body{max-width:1260px;margin:auto;padding:clamp(18px,4vw,54px)}' +
@@ -30,11 +31,12 @@ function page({title, kind, chapters, sceneBody}) {
     'figcaption{padding:12px 16px}.board-plan{padding:18px;text-align:center;background:#f6fbf7;border-bottom:1px solid #cedbd4;color:#167f8c}' +
     '.plan-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.plan-pair div{border:1px solid currentColor;border-radius:9px;padding:8px}' +
     '.plan-pair b{display:block}.plan-overview{margin:0 auto;max-width:max-content;text-align:left}' +
-    '</style><body><header><b data-label="' + kind + '">' + labels.en[kind] + '</b><h1>' + escape(title) + '</h1>' +
-    '<div class="controls"><label><span data-label="filter">' + labels.en.filter + '</span>' +
-    '<select id="chapter"><option data-label="all" value="all">' + labels.en.all + '</option>' + options + '</select></label>' +
-    '<label><span data-label="language">' + labels.en.language + '</span>' +
-    '<select id="language"><option value="en">English</option><option value="ja">&#26085;&#26412;&#35486;</option></select></label></div></header>' +
+    '</style><body><header><b data-label="' + kind + '">' + ui[kind] + '</b><h1>' + escape(title) + '</h1>' +
+    '<div class="controls"><label><span data-label="filter">' + ui.filter + '</span>' +
+    '<select id="chapter"><option data-label="all" value="all">' + ui.all + '</option>' + options + '</select></label>' +
+    '<label><span data-label="language">' + ui.language + '</span>' +
+    '<select id="language"><option value="en"' + (lang === 'en' ? ' selected' : '') + '>English</option>' +
+    '<option value="ja"' + (lang === 'ja' ? ' selected' : '') + '>&#26085;&#26412;&#35486;</option></select></label></div></header>' +
     '<main>' + panels + '</main><script>' +
     'const labels = ' + JSON.stringify(labels) + ';\n' +
     'const chapter = document.getElementById("chapter");\n' +

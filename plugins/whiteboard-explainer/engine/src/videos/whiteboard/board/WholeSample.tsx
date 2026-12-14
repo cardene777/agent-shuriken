@@ -5,7 +5,7 @@ import {PageTurn} from './PageTurn';
 import {bigHeading, partSlide, SMALL, wholeSlide} from './boardParts';
 import {iconStrokes} from './icons';
 import {boardTimelineState, createBoardTimeline, type BoardSlide} from './timeline';
-import {enclosure, icon, label, leftLabel, pen, portedEdge, type Stroke} from '../part1/chapterCore';
+import {enclosure, icon, label, pen, portedEdge, type Stroke} from '../part1/chapterCore';
 
 type IconName = keyof typeof iconStrokes;
 export type Card = {
@@ -19,6 +19,8 @@ export type Scene = {
   title: string;
   summary?: string;
   cards?: Card[];
+  links?: string[];
+  table?: {heading: string; rows: string[]}[];
   captions: {text: string; label: string; icon: string; view?: 'whole'}[];
 };
 
@@ -34,24 +36,49 @@ const panels = [
 const captionId = (scene: Scene, i: number) => scene.id + '-caption-' + (i + 1);
 const cardId = (scene: Scene, side: number) => scene.id + '-card-' + side;
 
-function card(id: string, x: number, y: number, {icon: name, title, lines, style}: Card, index: number): Stroke[] {
+function card(id: string, x: number, y: number, {icon: name, title, lines, style}: Card, index: number, compact: boolean): Stroke[] {
   if (!Object.hasOwn(iconStrokes, name)) throw new Error('Unknown board icon: ' + name);
   const color = style === 'no' ? colors.vermilion : index === 0 ? colors.teal : violet;
   const strokes = [
-    enclosure(id, x, y, 648, 450, color, [], style === 'question'),
-    icon(id + '-icon', name as IconName, x - 219, y - 106, 90, color, [id]),
-    leftLabel(id + '-title', title, x - 150, y - 106, 58, colors.ink, [id, id + '-icon']),
-    pen(id + '-divider', 'M' + (x - 265) + ' ' + (y - 43) + 'h530', colors.pale, 5),
+    enclosure(id, x, y, compact ? 422 : 648, 450, color, [], style === 'question'),
+    icon(id + '-icon', name as IconName, x, y - 156, 72, color, [id]),
+    label(id + '-title', title, x, y - 70, 56, colors.ink, [id, id + '-icon']),
+    pen(id + '-divider', compact ? `M${x - 176} ${y - 34}h352` : `M${x - 265} ${y - 34}h530`, colors.pale, 5),
     ...lines.map((line, lineIndex) =>
-      label(id + '-line-' + lineIndex, line, x, y + 64 + (lineIndex - (lines.length - 1) / 2) * 80,
+      label(id + '-line-' + lineIndex, line, x, y + 71 + (lineIndex - (lines.length - 1) / 2) * 66,
         56, lineIndex === 0 ? color : colors.ink, [id, id + '-result'])),
   ];
   if (style === 'yes' || style === 'no') {
-    strokes.push(icon(id + '-result', style === 'yes' ? 'check' : 'cross', x + 235, y + 173, 68, color, [id]));
+    strokes.push(icon(id + '-result', style === 'yes' ? 'check' : 'cross', x + (compact ? 155 : 235),
+      y + 164, 62, color, [id]));
   }
   if (style === 'document') {
-    const d = 'M' + (x + 252) + ' ' + (y - 224) + 'l70 68h-70z';
+    const d = 'M' + (x + (compact ? 139 : 252)) + ' ' + (y - 224) + 'l70 68h-70z';
     strokes.push(pen(id + '-fold', d, color, 6));
+  }
+  return strokes;
+}
+
+function comparisonTable(id: string, x: number, y: number, columns: NonNullable<Scene['table']>): Stroke[] {
+  const tableId = id + '-table';
+  const left = x + 160;
+  const top = y + 274;
+  const width = 1600;
+  const rowHeight = 100;
+  const height = rowHeight * (columns[0].rows.length + 1);
+  const columnWidth = width / columns.length;
+  const strokes = [enclosure(tableId, left + width / 2, top + height / 2, width, height, violet)];
+  for (const [column, {heading, rows}] of columns.entries()) {
+    const start = left + column * columnWidth;
+    if (column) strokes.push(pen(`${id}-column-${column}`, `M${start} ${top}v${height}`, colors.pale, 5));
+    for (const [row, value] of [heading, ...rows].entries()) {
+      if (row && column === 0) {
+        strokes.push(pen(`${id}-row-${row}`, `M${left} ${top + row * rowHeight}h${width}`, colors.pale, 5));
+      }
+      const inset = row === 0 ? 8 : row === rows.length ? -8 : 0;
+      if (value) strokes.push(label(`${id}-cell-${column}-${row}`, value, start + columnWidth / 2,
+        top + (row + .5) * rowHeight + inset, 56, row === 0 || column === 0 ? colors.teal : colors.ink, [tableId]));
+    }
   }
   return strokes;
 }
@@ -69,13 +96,22 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
     const drawingId = scene.id + '-panel';
     const linkId = scene.id + '-link';
     const bodyY = y + 538;
-    const reverse = index >= 2;
-    const [fromX, toX] = reverse ? [1420, 500] : [500, 1420];
-    ink[drawingId] = [bigHeading(drawingId + '-heading', scene.title, x + 960, y + 170),
-      ...card(cardId(scene, 0), x + fromX, bodyY, cards[0], 0),
-      ...card(cardId(scene, 1), x + toX, bodyY, cards[1], 1)];
-    ink[linkId] = [portedEdge(linkId + '-arrow', cardId(scene, 0), reverse ? 'left' : 'right', .5,
-      cardId(scene, 1), reverse ? 'right' : 'left', .5, colors.teal)];
+    const compact = cards.length === 3;
+    const reverse = index >= 2 && scene.links === undefined && !compact;
+    const positions = compact ? [375, 960, 1545] : reverse ? [1420, 500] : [500, 1420];
+    const links = scene.table ? [] : scene.links ?? (compact ? [] : ['']);
+    ink[drawingId] = [
+      bigHeading(drawingId + '-heading', scene.title, x + 960, y + 170),
+      ...(scene.table ? comparisonTable(drawingId, x, y, scene.table) : cards.flatMap(
+        (entry, cardIndex) => card(cardId(scene, cardIndex), x + positions[cardIndex], bodyY, entry, cardIndex, compact),
+      )),
+    ];
+    ink[linkId] = links.flatMap((text, linkIndex) => [
+      portedEdge(linkId + '-arrow-' + linkIndex, cardId(scene, linkIndex), reverse ? 'left' : 'right', .5,
+        cardId(scene, linkIndex + 1), reverse ? 'right' : 'left', .5, colors.teal),
+      ...(text ? [label(linkId + '-text-' + linkIndex, text,
+        x + (positions[linkIndex] + positions[linkIndex + 1]) / 2, bodyY - 96, 56, colors.teal)] : []),
+    ]);
     byScene[scene.id] = [];
     for (const [i, caption] of scene.captions.entries()) {
       const frameId = captionId(scene, i);
@@ -89,7 +125,7 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
             1250 + stepIndex * 450, 1000, 56, colors.ink, [strip + '-frame'],
           )),
         ];
-        if (scenes.length === 4) {
+        if (scenes.length === 4 && scenes.every(step => !step.table && step.links === undefined && step.cards?.length !== 3)) {
           ink[strip].push(
             portedEdge(strip + '-across', cardId(scenes[0], 1), 'right', .5, cardId(scenes[1], 0), 'left', .5, violet),
             portedEdge(strip + '-down', cardId(scenes[1], 1), 'bottom', .5, cardId(scenes[2], 0), 'top', .5, violet),
@@ -99,8 +135,16 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
         const overview = wholeSlide(frameId, caption.text, 0, 0);
         slides.push({...overview, steps: [overview.steps[0], {type: 'draw', ids: [strip], seconds: 1.9}, overview.steps[1]]});
       } else if (i === 0) {
-        slides.push(partSlide(frameId, caption.text, [drawingId], 2.8, [x, y, 1920],
-          [x - 28, y - 15.75, 1976], linkId));
+        if (links.length) {
+          slides.push(partSlide(frameId, caption.text, [drawingId], 2.8, [x, y, 1920],
+            [x - 28, y - 15.75, 1976], linkId));
+        } else {
+          slides.push({id: frameId, caption: caption.text, steps: [
+            {type: 'camera', to: {x, y, width: 1920, height: 1080}, seconds: 1.4},
+            {type: 'draw', ids: [drawingId], seconds: 2.8},
+            {type: 'hold', seconds: 3},
+          ]});
+        }
       } else {
         slides.push({id: frameId, caption: caption.text, steps: [{type: 'hold', seconds: 2.5}]});
       }

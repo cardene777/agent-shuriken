@@ -70,10 +70,15 @@ try {
   await check('knowledge-graph-example', async () => {
     await setup(example, '--example', 'knowledge-graph');
     const story = await json(path.join(example, 'story.json'));
-    assert.match(story.title, /knowledge graph/i);
+    assert.equal(story.lang, 'ja');
     assert.deepEqual(story.chapters.map(chapter => chapter.id),
-      ['rules-and-patterns', 'language-models', 'schema-options', 'community-reports', 'side-by-side']);
+      ['what-is-a-graph', 'rules-and-patterns', 'language-models', 'schema-options', 'community-reports', 'side-by-side']);
     assert.ok(story.chapters.flatMap(chapter => chapter.scenes).length >= 12, 'the example needs at least twelve scenes');
+    for (const {text} of story.chapters.flatMap(chapter => chapter.scenes.flatMap(scene => scene.captions))) {
+      assert.ok(Array.from(text).length <= 48);
+      assert.match(text, /^[^\u3002]+\u3002$/u);
+      assert.doesNotMatch(text, /[\u30fb:\uff1a|]/u);
+    }
     assert.match(await readFile(path.join(example, 'notes.md'), 'utf8'), /https:\/\//);
     assert.deepEqual((await readdir(path.join(example, 'documents'))).sort(),
       ['event-plan.txt', 'seed-table.txt', 'signs.txt']);
