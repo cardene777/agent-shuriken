@@ -1,7 +1,11 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
 const {boardTimelineState, boards} = require('./board-model.cjs');
 const {pictureChecks, framingChecks} = require('./readability.cjs');
-const chapters = boards.map(({id, timeline, ink}) => ({number: id, timeline, ink}));
+const chapters = boards.map(({id, timeline, ink}) => {
+  const declaredMarks = new Map(Object.values(ink).flat()
+    .flatMap(({mark}) => mark ? [[mark.id, mark]] : []));
+  return {number: id, timeline, ink, declaredMarks};
+});
 const forbiddenCharacters = ['|'];
 const problems = new Set();
 const report = (chapter, slide, id, what, value = 0, unit = 'px') => {
@@ -88,6 +92,22 @@ function visibleInFrame(box, camera) {
   return right(screen) > 0 && left(screen) < 1920 && bottom(screen) > 0 && top(screen) < 1080;
 }
 
+function checkEnclosureContents(marks, declaredMarks, report) {
+  const visibleEnclosures = new Set(marks.filter(mark => mark.kind === 'enclosure').map(mark => mark.id));
+  for (const mark of marks) {
+    if (!['text', 'icon'].includes(mark.kind) || !mark.parents?.length) continue;
+    const knownParents = mark.parents.map(id => declaredMarks.get(id)).filter(Boolean);
+    if (!knownParents.length) {
+      report(mark.id, 'Content references an undeclared parent: ' + mark.parents.join(', '));
+    }
+    for (const parent of knownParents) {
+      if (parent.kind === 'enclosure' && !parent.virtual && !visibleEnclosures.has(parent.id)) {
+        report(mark.id, 'Content is visible without its enclosure: ' + parent.id);
+      }
+    }
+  }
+}
+
 function segmentIntersectsBox(a, b, box) {
   const samples = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4));
   for (let index = 0; index <= samples; index++) {
@@ -148,7 +168,7 @@ function badTerms(text) {
   return [...forbiddenCharacters].filter(term => text.includes(term));
 }
 
-function checkSlide(chapter, slide, frame, timeline, ink) {
+function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, frame) {
   const state = boardTimelineState(timeline, frame);
   const geometry = state.drawings.flatMap(({id, progress}) => (ink[id] ?? []).map(stroke => ({
     stroke, geometry: drawingGeometry(stroke, progress),
@@ -163,6 +183,7 @@ function checkSlide(chapter, slide, frame, timeline, ink) {
   const enclosures = marks.filter(mark => mark.kind === 'enclosure');
   const reportFrame = (id, what, value, unit) => report(chapter, slide, id, what, value, unit);
   if (!visible.length) reportFrame('content', 'Caption frame has no visible content');
+  checkEnclosureContents(marks, declaredMarks, reportFrame);
   pictureChecks(texts, enclosures, reportFrame);
   const lineItems = visible.filter(item => item.geometry.pointSets);
 
@@ -260,15 +281,17 @@ function checkSlide(chapter, slide, frame, timeline, ink) {
   }
 }
 
-function checkBetweenHolds({number, timeline, ink}) {
+function checkBetweenHolds({number, timeline, ink, declaredMarks}) {
   const reported = new Set();
   for (const step of timeline.steps) {
-    if (!['draw', 'replace', 'camera'].includes(step.type)) continue;
+    if (!['draw', 'replace', 'camera', 'erase'].includes(step.type)) continue;
     const moving = step.type === 'replace' && step.animate;
+    const erasing = step.type === 'erase';
     const next = timeline.steps.find(later => later.start === step.end);
-    if (step.type !== 'camera' && !moving && next?.type === 'hold') continue;
-    const firstFrame = step.type === 'camera' || moving ? step.start : step.end - 1;
-    for (let frame = firstFrame; frame < step.end; frame++) {
+    if (step.type !== 'camera' && !moving && !erasing && next?.type === 'hold') continue;
+    const firstFrame = erasing ? step.end : step.type === 'camera' || moving ? step.start : step.end - 1;
+    const lastFrame = erasing ? step.end : step.end - 1;
+    for (let frame = firstFrame; frame <= lastFrame; frame++) {
       // Use complete stroke footprints during drawing. A single pen tip does
       // not describe the layout readers will see as each mark is revealed.
       const {camera, drawings} = boardTimelineState(timeline, frame);
@@ -281,6 +304,8 @@ function checkBetweenHolds({number, timeline, ink}) {
         reported.add(key);
         report(number, step.slideId, id, what + ' during ' + step.type, value, unit);
       };
+      checkEnclosureContents(marks, declaredMarks, reportFrame);
+      if (erasing) continue;
       if (!moving) pictureChecks(marks.filter(mark => mark.kind === 'text'),
         marks.filter(mark => mark.kind === 'enclosure'), reportFrame);
       framingChecks(visible.map(({box}) => transformBox(box, camera)), reportFrame);
@@ -296,7 +321,7 @@ for (const chapter of chapters) {
       continue;
     }
     for (const hold of holds) {
-      checkSlide(chapter.number, slide.id, hold.end - 1, chapter.timeline, chapter.ink);
+      checkSlide(chapter, slide.id, hold.end - 1);
     }
     const captionLength = Array.from(slide.caption).length;
     if (captionLength > 48) report(chapter.number, slide.id, 'caption', 'Caption is too long', captionLength, ' characters');

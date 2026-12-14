@@ -5,3 +5,4 @@
 - Add two whiteboard skills, a standalone drawing engine, and an offline scene list with caption stills.
 - Check board text density and framing, and add scene and chapter filters to the still and review exports.
 - Show three Japanese teaching sentences becoming a knowledge graph, with both names visibly joining in the Marie Curie node and a dated prize link.
+- Fade each document card as a unit, center the resulting graph above the caption, and flag text or icons left behind by a disappearing enclosure.

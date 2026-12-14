@@ -120,6 +120,26 @@ try {
       });
     }
   });
+  await check('check-board-rejects-content-after-its-card-exits', () => {
+    const leaveContentBehind = `
+      const [{ink}] = require('./scripts/board-model.cjs').boards;
+      const lineId = 'highlight-document-3-line-0';
+      const leavingLine = ink.merge.find(stroke => stroke.id === lineId);
+      const originalDraw = leavingLine.draw;
+      leavingLine.draw = p => p < 1 ? originalDraw(Math.min(p, .7)) : null;
+      leavingLine.markAt = p => p < 1 ? leavingLine.mark : undefined;
+      ink.graph.push(...ink.highlighted.filter(stroke =>
+        [lineId, 'highlight-document-3-paper'].includes(stroke.id)));
+      require('./scripts/check-board.cjs');
+    `;
+    assert.throws(() => run('node', ['-e', leaveContentBehind], example), error => {
+      assert.equal(error.status, 1);
+      assert.match(error.stderr, /caption-3 highlight-document-3-line-0 Content is visible without its enclosure: highlight-document-3 during replace/);
+      assert.match(error.stderr, /caption-4 highlight-document-3-line-0 Content is visible without its enclosure: highlight-document-3/);
+      assert.match(error.stderr, /caption-4 highlight-document-3-paper Content is visible without its enclosure: highlight-document-3/);
+      return true;
+    });
+  });
   await check('portable-scene-list', async () => {
     const exported = path.join(example, 'out/review');
     assert.ok(await exists(path.join(exported, 'index.html')), 'no scene list to copy');
