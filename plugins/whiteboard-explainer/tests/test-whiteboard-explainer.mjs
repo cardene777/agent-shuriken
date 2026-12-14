@@ -98,7 +98,7 @@ try {
     await setup(example, '--example', 'knowledge-graph');
     const story = await json(path.join(example, 'story.json'));
     assert.equal(story.lang, 'ja');
-    assert.deepEqual(story.chapters.map(chapter => chapter.id), ['what-is-a-graph']);
+    assert.deepEqual(story.chapters.map(chapter => chapter.id), ['what-is-a-graph', 'extract-with-rules']);
     const [chapter] = story.chapters;
     assert.deepEqual(chapter.scenes.map(scene => scene.id), [
       'documents-to-graph', 'graph-answers-across-documents', 'four-stages', 'methods-per-stage',
@@ -228,7 +228,8 @@ try {
         this.change = listener;
       },
     };
-    const panels = story.chapters.map(({id}) => ({dataset: {chapter: id}, hidden: false}));
+    const chapters = story.chapters.slice(0, 1);
+    const panels = chapters.map(({id}) => ({dataset: {chapter: id}, hidden: false}));
     const script = html.match(/<script>([\s\S]+)<\/script>/)?.[1];
     assert.ok(script, 'the offline filter script is missing');
     vm.runInNewContext(script, {
@@ -244,7 +245,7 @@ try {
     chapterSelect.value = 'all';
     chapterSelect.change();
     assert.ok(panels.every(({hidden}) => !hidden));
-    for (const chapter of story.chapters) {
+    for (const chapter of chapters) {
       for (const scene of chapter.scenes) {
         assert.ok(html.includes(scene.title), `missing scene title ${scene.title}`);
         for (const caption of scene.captions) {
@@ -258,6 +259,37 @@ try {
         }
       }
     }
+  });
+  await check('one-rule-one-phrasing', async () => {
+    const sceneId = 'one-rule-one-phrasing';
+    const {chapters} = await json(path.join(example, 'story.json'));
+    const [, chapter] = chapters;
+    assert.deepEqual(chapter.scenes.map(scene => scene.id), [sceneId]);
+    const {frames, motions, edges, statuses, rules} = JSON.parse(run('node', ['-e', `
+      const {boardTimelineState, boards: [, {timeline, ink}]} = require('./scripts/board-model.cjs');
+      const stills = timeline.slides.map(slide =>
+        boardTimelineState(timeline, slide.end - 1).drawings.flatMap(({id}) => ink[id]));
+      console.log(JSON.stringify({
+        frames: timeline.slides.map(slide => slide.end - slide.start),
+        motions: timeline.steps.filter(step => step.type === 'replace' && step.animate &&
+          step.ids.some(id => ink[id].some(stroke => stroke.markAt))).length,
+        edges: stills.map(strokes => strokes.filter(stroke => stroke.route).length),
+        statuses: stills.map(strokes => strokes.flatMap(stroke => stroke.mark?.iconName ?? [])
+          .filter(name => ['check', 'cross'].includes(name))),
+        rules: stills.map(strokes => strokes.filter(stroke => stroke.mark?.id.endsWith('-pattern')).length),
+      }));
+    `], example));
+    assert.ok(frames.every(length => length <= 4 * 30), 'caption changes should be at most four seconds apart');
+    assert.equal(motions, 3, 'the rule cards should slide into place');
+    assert.deepEqual(edges, [0, 0, 1, 0, 1, 2]);
+    assert.deepEqual(statuses, [[], ['check'], ['check'], ['cross'], ['check'], ['check', 'check']]);
+    assert.deepEqual(rules, [1, 1, 1, 1, 2, 2]);
+    command(example, 'stills', '--scene', sceneId);
+    command(example, 'scene-list', '--scene', sceneId);
+    const html = await readFile(path.join(example, 'out/review/index.html'), 'utf8');
+    assert.equal([...html.matchAll(/<figure>/g)].length, frames.length);
+    assert.ok(html.includes(chapter.title));
+    assert.ok(!html.includes(chapters[0].scenes[0].title));
   });
   await check('render-on-request', async () => {
     assert.ok(await exists(path.join(example, 'out/review/index.html')), 'preview commands did not complete');

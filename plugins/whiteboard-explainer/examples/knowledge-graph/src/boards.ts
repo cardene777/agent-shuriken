@@ -61,20 +61,21 @@ const documentSeries = boxSeries('source-documents', 'column', documentWidths, d
 const documentCard = iconBoxLayout(documentLines[0], documentX, textSize, paperSize, documentSeries.width);
 
 function sourceLine(id: string, text: string, y: number, parent: string, highlighted: boolean,
-  center: number, highlights = terms): Stroke {
-  const stroke = label(id, text, center, y, textSize, colors.ink, [parent]);
+  center: number, highlights = terms, size = textSize): Stroke {
+  const stroke = label(id, text, center, y, size, colors.ink, [parent]);
   if (!highlighted) return stroke;
   stroke.draw = () => {
     const pieces = text.split(new RegExp('(' + highlights.map(term => term.text).join('|') + ')', 'u'));
-    let x = center - writingWidth(text, textSize) / 2;
+    let x = center - writingWidth(text, size) / 2;
     return createElement(Fragment, null, ...pieces.filter(Boolean).map((piece, index) => {
-      const w = writingWidth(piece, textSize);
+      const w = writingWidth(piece, size);
       const term = highlights.find(item => item.text === piece);
       const left = x;
       x += w;
       return createElement(Fragment, {key: index},
-        term && createElement('rect', {x: left, y: y - 25, width: w, height: 53, rx: 9, fill: term.color, opacity: .15}),
-        createElement(Label, {x: left + w / 2, y, fontSize: textSize, fontWeight: 690,
+        term && createElement('rect', {x: left, y: y - 25 * size / textSize, width: w, height: 53 * size / textSize, rx: 9,
+          fill: term.color, opacity: .15}),
+        createElement(Label, {x: left + w / 2, y, fontSize: size, fontWeight: 690,
           fill: term?.color ?? colors.ink, textLength: w, lengthAdjust: 'spacingAndGlyphs'}, piece));
     }));
   };
@@ -180,7 +181,7 @@ function graphNodes(merging: boolean): Stroke[] {
   return [...departingCards, ...result, aliasLabel];
 }
 
-const [chapter] = story.chapters;
+const [chapter, ruleChapter] = story.chapters;
 const [construction, search, stages, methods] = chapter.scenes;
 const read = documents('read');
 const highlighted = documents('highlight');
@@ -446,7 +447,7 @@ const sceneSlides = sceneSteps.map(([scene, steps]) => ({
   })),
 }));
 
-export const boards = [{
+const graphChapter = {
   id: chapter.id,
   title: chapter.title,
   ink: {
@@ -461,4 +462,169 @@ export const boards = [{
   },
   byScene: Object.fromEntries(sceneSlides.map(({id, slides}) => [id, slides.map(slide => slide.id)])),
   timeline: createBoardTimeline(sceneSlides.flatMap(({slides}) => slides), FPS, constructionView),
+};
+
+const [ruleScene] = ruleChapter.scenes;
+const boardMiddle = 488;
+const ruleSize = 48;
+const ruleHeight = 108;
+const ruleGap = 48;
+const ruleSlots = [{text: '〈人〉', color: people}, {text: '〈物〉', color: colors.teal}];
+const ruleTexts = [
+  '〈人〉は…〈物〉を' + relations.radioactivity,
+  '〈人〉は〈物〉を' + relations.radium,
+];
+const ruleWidths = ruleTexts.map(text => boxWidth([text], ruleSize));
+const ruleDocumentHeight = 164;
+const documentNameSize = 44;
+const nameWidth = writingWidth('文書1', documentNameSize);
+const statusSize = 64;
+const nameExtension = nameWidth + ruleGap;
+const statusExtension = statusSize + ruleGap;
+const docWithNameX = documentX + nameExtension / 2;
+const docWithStatusX = documentX + (nameExtension - statusExtension) / 2;
+
+function ruleCard(id: string, index: number, y: number, series: ReturnType<typeof boxSeries>,
+  rejected = false): Stroke[] {
+  const highlights = rejected ? [...ruleSlots, {text: relations.radioactivity, color: colors.vermilion}] : ruleSlots;
+  return [
+    series.frame(index, id, y, ruleHeight, violet),
+    sourceLine(id + '-pattern', ruleTexts[index], y, id, true, series.positions[index], highlights, ruleSize),
+  ];
+}
+
+function slideRule(strokes: Stroke[], distance = -138) {
+  const offset = (p: number) => (1 - p) * distance;
+  return strokes.map(stroke => ({
+    ...stroke,
+    draw: (p: number) => createElement('g', {transform: 'translate(' + offset(p) + ' 0)'}, stroke.draw(1)),
+    markAt: (p: number) => ({...stroke.mark!, x: stroke.mark!.x + offset(p)}),
+  }));
+}
+
+function ruleDocument(id: string, index: number, x: number, y: number, highlights: typeof terms = [],
+  status?: 'check' | 'cross'): Stroke[] {
+  const series = boxSeries('rule-documents', 'column', documentWidths, x);
+  const {w, iconX, lineX} = iconBoxLayout(documentLines[index], x, textSize, paperSize, series.width);
+  return [
+    series.frame(index, id, y, ruleDocumentHeight, documentColor),
+    label(id + '-name', '文書' + (index + 1), x - w / 2 - ruleGap - nameWidth / 2, y, documentNameSize, documentColor),
+    icon(id + '-paper', 'paper', iconX, y, paperSize, documentColor, [id]),
+    ...documentLines[index].map((text, row) =>
+      sourceLine(id + '-line-' + row, text, y + (row - .5) * 60, id, highlights.length > 0, lineX, highlights)),
+    ...(status ? [icon(id + '-status', status, x + w / 2 + ruleGap + statusSize / 2, y, statusSize,
+      status === 'check' ? colors.teal : colors.vermilion)] : []),
+  ];
+}
+
+const extractionExamples = [
+  {document: 0, person: names.marie, thing: names.radioactivity, verb: relations.radioactivity},
+  {document: 2, person: names.pierre, thing: names.radium, verb: relations.radium},
+];
+const extractionPeople = extractionExamples.map(({person}) => boxWidth([person], nameSize));
+const extractionThings = extractionExamples.map(({thing}) => boxWidth([thing], nameSize));
+const extractionGap = 216;
+const edgeHeight = 110;
+
+function extractedEdge(id: string, index: number, x: number, y: number): Stroke[] {
+  const {person, thing, verb} = extractionExamples[index];
+  const [personX, thingX] = rowCenters([Math.max(...extractionPeople), Math.max(...extractionThings)],
+    x - statusExtension / 2, extractionGap);
+  const personSeries = boxSeries('extracted-people', 'column', extractionPeople, personX);
+  const thingSeries = boxSeries('extracted-things', 'column', extractionThings, thingX);
+  const from = id + '-person';
+  const to = id + '-thing';
+  const personFrame = personSeries.frame(index, from, y, edgeHeight, people);
+  const thingFrame = thingSeries.frame(index, to, y, edgeHeight, colors.teal);
+  const edge = portedEdge(id + '-edge', from, 'right', .5, to, 'left', .5, colors.teal);
+  const verbX = (edge.route!.ports.from.point.x + edge.route!.ports.to.point.x) / 2;
+  return [
+    personFrame, label(from + '-name', person, personX, y, nameSize, people, [from]),
+    thingFrame, label(to + '-name', thing, thingX, y, nameSize, colors.teal, [to]),
+    edge, label(id + '-relation', verb, verbX, y - 48, 36, colors.teal, [], undefined, undefined, 'annotation'),
+    icon(id + '-check', 'check', thingX + thingSeries.width / 2 + ruleGap + statusSize / 2, y, statusSize, colors.teal),
+  ];
+}
+
+const introductionHeight = ruleHeight + (ruleDocumentHeight + ruleGap) * documentLines.length;
+const ruleColumn = (x: number) => boxSeries('extraction-rules', 'column', ruleWidths, x);
+const rulePair = boxSeries('extraction-rules', 'row', ruleWidths, documentX, ruleGap);
+const introductionTop = boardMiddle - introductionHeight / 2;
+const introductionRuleY = introductionTop + ruleHeight / 2;
+const firstDocumentY = introductionTop + ruleHeight + ruleGap + ruleDocumentHeight / 2;
+const introduction = [
+  ...ruleCard('introduction-rule', 0, introductionRuleY, ruleColumn(docWithNameX)),
+  ...documentLines.flatMap((_, i) => ruleDocument('introduction-document-' + i, i,
+    docWithNameX, firstDocumentY + i * (ruleDocumentHeight + ruleGap))),
+];
+const ruleView = fitBoardCamera(marks(introduction), 100, 67);
+const ruleY = boardMiddle - (ruleDocumentHeight + ruleGap) / 2;
+const testedDocumentY = boardMiddle + (ruleHeight + ruleGap) / 2;
+const researchMatch = terms.filter(({text}) => [names.marie, names.radioactivity].includes(text));
+const discoveryMatch = terms.filter(({text}) => [names.pierre, names.radium].includes(text));
+
+function compareDocument(id: string, index: number, y: number, highlights: typeof terms,
+  status?: 'check' | 'cross') {
+  const x = status ? docWithStatusX : docWithNameX;
+  const plain = ruleDocument(id + '-before', index, x, y);
+  return ruleDocument(id, index, x, y, highlights, status)
+    .map((stroke, i) => ({...stroke, draw: (p: number) => p < .8 ? plain[i]?.draw(1) : stroke.draw(1)}));
+}
+
+const researchScan = slideRule(ruleCard('scan-research-rule', 0, ruleY, ruleColumn(docWithStatusX)));
+const researchDocument = compareDocument('test-research', 0, testedDocumentY, researchMatch, 'check');
+const rejectedScan = slideRule(ruleCard('rejected-rule', 0, ruleY, ruleColumn(docWithStatusX), true));
+const rejectedDocument = compareDocument('test-discovery', 2, testedDocumentY,
+  [{text: relations.radium, color: colors.vermilion}], 'cross');
+
+const resultOffset = (edgeHeight + ruleGap) / 2;
+const resultRuleY = ruleY - resultOffset;
+const resultDocumentY = testedDocumentY - resultOffset;
+const resultEdgeY = resultDocumentY + (ruleDocumentHeight + edgeHeight) / 2 + ruleGap;
+const researchResult = [
+  ...ruleCard('result-research-rule', 0, resultRuleY, ruleColumn(docWithNameX)),
+  ...ruleDocument('result-research-document', 0, docWithNameX, resultDocumentY, researchMatch),
+];
+const priorRule = ruleCard('prior-research-rule', 0, resultRuleY, rulePair);
+const discoveryRule = slideRule(ruleCard('result-discovery-rule', 1, resultRuleY, rulePair), 60);
+const discoveryResult = compareDocument('result-discovery-document', 2, resultDocumentY, discoveryMatch);
+const researchEdge = extractedEdge('research-result', 0, documentX, resultEdgeY);
+const discoveryEdge = extractedEdge('discovery-result', 1, documentX, resultEdgeY);
+const recapPairHeight = ruleHeight + ruleGap + edgeHeight;
+const recapTop = boardMiddle - recapPairHeight - 36;
+const recap = extractionExamples.flatMap((_, index) => {
+  const top = recapTop + index * (recapPairHeight + 72);
+  return [
+    ...ruleCard('recap-rule-' + index, index, top + ruleHeight / 2, ruleColumn(documentX)),
+    ...extractedEdge('recap-result-' + index, index, documentX, top + ruleHeight + ruleGap + edgeHeight / 2),
+  ];
+});
+const scan = (ids: string[], seconds = .65): BoardSlide['steps'][number] =>
+  ({type: 'replace', ids, seconds, animate: true});
+const keepInk = (strokes: Stroke[]) => strokes.map(stroke => ({...stroke, draw: () => stroke.draw(1)}));
+const afterScan = (strokes: Stroke[]) => strokes.map(stroke => ({
+  ...stroke, draw: (p: number) => stroke.draw(Math.max(0, p * 2 - 1)),
+}));
+const ruleSteps: BoardSlide['steps'][] = [
+  [cut(['introduction']), hold()],
+  [scan(['researchScan', 'researchDocument']), hold(3)],
+  [scan(['researchResult', 'researchEdge']), hold(3)],
+  [scan(['rejectedScan', 'rejectedDocument']), hold(3)],
+  [scan(['priorRule', 'discoveryRule', 'discoveryResult', 'discoveryEdge'], 1.15), hold(2.8)],
+  [cut(['recap']), hold(3.9)],
+];
+const ruleSlides = ruleScene.captions.map(({text}, index) => ({
+  id: ruleScene.id + '-caption-' + (index + 1), caption: text, steps: ruleSteps[index],
+}));
+
+export const boards = [graphChapter, {
+  id: ruleChapter.id,
+  title: ruleChapter.title,
+  ink: {
+    introduction, researchScan, researchDocument, researchResult: keepInk(researchResult), researchEdge,
+    rejectedScan, rejectedDocument, priorRule: keepInk(priorRule), discoveryRule, discoveryResult,
+    discoveryEdge: afterScan(discoveryEdge), recap,
+  },
+  byScene: {[ruleScene.id]: ruleSlides.map(({id}) => id)},
+  timeline: createBoardTimeline(ruleSlides, FPS, ruleView),
 }];
