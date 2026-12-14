@@ -4496,6 +4496,34 @@ check "SKILL.md casts the guide as the narrator and names the eight faces" skill
 check "SKILL.md keeps lines to one sentence and labels to names" skill_md_keeps_lines_to_one_sentence_and_labels_to_names
 check "no absolute path to another repository or a home folder" no_absolute_path_to_another_repository_or_a_home_folder
 check "the rank-fusion example builds with the default theme" the_rank_fusion_example_builds_with_the_default_theme
+check_scene_list() {
+  local mode="$1"
+  if [ "$mode" = skill ]; then
+    python3 "$SKILL_DIR/tests/check-scene-list.py" skill "$SKILL_DIR/SKILL.md"
+    return
+  fi
+  if [ ! -s "$WORK/scene-list/index.html" ]; then
+    if [ ! -s "$WORK/list-source.html" ]; then
+      if [ ! -d "$WORK/scene-list-source" ]; then
+        cp -R "$(dirname "$RANK_SCRIPT")" "$WORK/scene-list-source" || return 1
+        python3 "$SKILL_DIR/tests/check-scene-list.py" fixture "$WORK/scene-list-source/script.json" || return 1
+      fi
+      build "$PIXEL" "$WORK/scene-list-source/script.json" "$WORK/list-source.html" || return 1
+    fi
+    python3 "$SKILL_DIR/scripts/scene_list.py" "$WORK/list-source.html" "$WORK/scene-list" || return 1
+  fi
+  python3 "$SKILL_DIR/tests/check-scene-list.py" "$mode" "$WORK/scene-list/index.html"
+}
+
+scene_list_captions() { check_scene_list captions; }
+scene_list_chapters() { check_scene_list chapters; }
+scene_list_offline() { check_scene_list offline; }
+scene_list_skill() { check_scene_list skill; }
+
+check "scene list exports a still and caption for every line" scene_list_captions
+check "scene list switches chapters and follows the color scheme" scene_list_chapters
+check "scene list opens offline from a copied folder" scene_list_offline
+check "SKILL.md shows the scene list step before MP4 export" scene_list_skill
 check "the rank-fusion example plays without an overlap" the_rank_fusion_example_plays_without_an_overlap
 check "the rank-fusion example teaches its first chapter in order" the_rank_fusion_example_teaches_its_first_chapter_in_order
 check "the rank-fusion example names the method after its meaning" the_rank_fusion_example_names_the_method_after_its_meaning

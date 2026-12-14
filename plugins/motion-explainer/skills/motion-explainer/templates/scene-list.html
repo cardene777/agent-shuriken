@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>$title</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --background: #f6f7fb;
+    --surface: #fff;
+    --ink: #202333;
+    --line: #d7dbe5;
+    --accent: #4937ad;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #161822;
+      --surface: #222534;
+      --ink: #f1f2f8;
+      --line: #45495d;
+      --accent: #c3b9ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--background); color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+  header, main { width: min(100% - 2rem, 72rem); margin: auto; }
+  header { padding-block: 2rem 1.5rem; border-bottom: 1px solid var(--line); }
+  h1, h2, h3 { line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+  h1 { font-size: clamp(1.7rem, 4vw, 2.65rem); }
+  h2 { font-size: clamp(1.25rem, 3vw, 1.7rem); }
+  h3 { font-size: 1.1rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: end; margin-top: 1.2rem; }
+  label { display: grid; gap: .3rem; font-weight: 650; min-width: 0; }
+  select, button { max-width: 100%; border: 1px solid var(--line); border-radius: .55rem; padding: .55rem .65rem;
+                   background: var(--surface); color: var(--ink); font: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  main { padding-block: 1.5rem 3rem; }
+  article { margin-top: 1.4rem; }
+  .stills { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+            gap: .9rem; margin-top: .65rem; }
+  figure { margin: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: .85rem; }
+  img { display: block; width: 100%; height: auto; }
+  figcaption { padding: .8rem 1rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+  figcaption:empty { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>$title</h1>
+  <div class="controls">
+    <label><span data-ui="chapter">Chapter</span>
+      <select id="chapter">
+        $options
+      </select>
+    </label>
+    <button type="button" id="language" lang="ja" data-ui="language">&#26085;&#26412;&#35486;</button>
+  </div>
+</header>
+<main>
+$sections
+</main>
+<script>
+  const chapter = document.querySelector('#chapter');
+  const sections = document.querySelectorAll('main > section');
+  const language = document.querySelector('#language');
+  const words = {
+    en: { chapter: 'Chapter', scene: 'Scene ', untitled: 'Untitled chapter', language: '\u65e5\u672c\u8a9e' },
+    ja: { chapter: '\u7ae0', scene: '\u5834\u9762 ', untitled: '\u984c\u540d\u306a\u3057', language: 'English' }
+  };
+  chapter.addEventListener('change', () => {
+    sections.forEach(section => { section.hidden = section.id !== 'chapter-' + chapter.value; });
+  });
+  language.addEventListener('click', () => {
+    const lang = document.documentElement.lang === 'en' ? 'ja' : 'en';
+    document.documentElement.lang = lang;
+    language.lang = lang === 'en' ? 'ja' : 'en';
+    for (const node of document.querySelectorAll('[data-ui]')) {
+      node.textContent = words[lang][node.dataset.ui] + (node.dataset.number || '');
+    }
+  });
+</script>
+</body>
+</html>

@@ -44,7 +44,8 @@ In GitHub Copilot CLI, write `/motion-explainer` in your request, and in Gemini 
 2. The agent chooses each scene's whiteboard pattern from the question it answers and writes its labels and captions. When another theme is named, it draws that theme's things and writes its cast
 3. For a changed scene, the agent first shows one HTML sample. After approval it exports only that scene at half scale with `record.py --scene` and `capture.py scene`; it checks the whole page only once at the end
 4. The agent checks every line and label, and looks at the page at a desktop width and a phone width before you open it
-5. When you want a video file, the agent writes the page as a 1920x1080 MP4 with `record.py`, showing the stage without the bar and the play button
+5. The agent runs `scene_list.py <page.html> <new-or-empty-folder>` to write `index.html` and `stills/`. Open the list to choose a chapter and read one line under each still. Copy the whole folder to share it offline
+6. When you want a video file, the agent writes the page as a 1920x1080 MP4 with `record.py`, showing the stage without the bar and the play button
 
 A scene in the script looks like this.
 
@@ -98,7 +99,7 @@ The seven characters in `skills/motion-explainer/themes/pixel/faces/` were drawn
 |---|---|
 | Python 3 | Always |
 | `uv` | To build and capture. `build.py` and `capture.py` start again through `uv run --with Pillow==13.0.0`, which fetches Pillow into uv's cache for one run; without `uv`, they write nothing and say how to install it |
-| A Chromium-based browser | To check, capture, and play frames and write an MP4. `whiteboard.py`, `capture.py`, `play.py`, and `record.py` use Google Chrome, Chromium, Microsoft Edge, Brave, or Playwright's headless shell already on the machine |
+| A Chromium-based browser | To check, capture, and play frames and write a scene list or MP4. `whiteboard.py`, `capture.py`, `play.py`, `scene_list.py`, and `record.py` use Google Chrome, Chromium, Microsoft Edge, Brave, or Playwright's headless shell already on the machine |
 | ffmpeg | To write an MP4. `record.py` uses the ffmpeg on `PATH`, or the one `MOTION_EXPLAINER_FFMPEG` names, on macOS and Linux; without it, it writes nothing and says how to install it |
 
 Nothing is installed into the machine's Python.
@@ -109,6 +110,7 @@ Nothing is installed into the machine's Python.
 - It runs `uv` to fetch Pillow for one run, and, to check a whiteboard, capture, or write an MP4, a headless browser with a throwaway profile it removes afterwards, and ffmpeg to encode the MP4
 - It writes the script, the pictures, the page, the captured frames, and the MP4 only where you name, or next to the material
 - The page loads nothing from the network and keeps only the light or dark choice in your browser
+- For the scene list, `scene_list.py` reads the built page and its embedded script, captures stills in a headless browser with a throwaway profile, and writes the HTML and PNGs to the chosen folder. The list opens offline and follows the browser's color scheme
 - It sends nothing anywhere except the download of Pillow by `uv`
 
 ## License

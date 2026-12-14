@@ -201,7 +201,16 @@ Open the page in a browser view the agent has, at a desktop width and at a phone
 Play it once, seek with the time bar, pause and play again, change the speed, use the keys, switch between light and dark, and read the line under the video at the phone width.
 Show the user the page, or give the path to open, and change it as the user asks; a new or removed thing goes back to step 1.
 
-## 7. Write the MP4
+## 7. Export the scene list
+
+```bash
+S=<folder>/scripts; python3 "$S/scene_list.py" <page.html> <scene-list-folder>
+```
+
+Use a new or empty folder. Open its `index.html`, choose a chapter, and read each line below its still.
+The list follows the browser's light or dark setting. Share the whole folder, including `stills/`, to open it offline.
+
+## 8. Write the MP4
 
 When the user wants a video file to post or send, write the page as an MP4.
 

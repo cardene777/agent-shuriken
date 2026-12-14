@@ -51,7 +51,8 @@ GitHub Copilot CLIでは依頼文に`/motion-explainer`と書き、Gemini CLIで
 2. エージェントが各場面の問いに合うホワイトボードの型を選び、名前と字幕を書きます。別のテーマが指定された時は、そのテーマの物を描いて登場人物を書きます
 3. 場面を変えた時は、エージェントが初めにその場面だけのHTMLを見せます。同意後は`record.py --scene`と`capture.py scene`でその場面だけを半分の大きさで書き出し、全体は最後に1回だけ確かめます
 4. エージェントが全ての台詞と名前を確かめ、デスクトップの幅と電話の幅でページを見てからあなたに渡します
-5. 動画のファイルが欲しい時は、エージェントが`record.py`でページを1920×1080のMP4に書き出します。MP4には工程のバーと再生のボタンを入れず、舞台だけを映します
+5. エージェントが`scene_list.py <page.html> <new-or-empty-folder>`で`index.html`と`stills/`を書き出します。一覧で章を選ぶと、各静止画の下に台詞が1行ずつ出ます。オフラインで共有する時は、フォルダーごとコピーします
+6. 動画のファイルが欲しい時は、エージェントが`record.py`でページを1920×1080のMP4に書き出します。MP4には工程のバーと再生のボタンを入れず、舞台だけを映します
 
 台本の場面は次の形です。
 
@@ -115,7 +116,7 @@ GitHub Copilot CLIでは依頼文に`/motion-explainer`と書き、Gemini CLIで
 |---|---|
 | Python 3 | 常に |
 | `uv` | 組み立てる時と撮る時。`build.py`と`capture.py`は`uv run --with Pillow==13.0.0`で起動し直し、1回の実行の間だけPillowをuvのキャッシュに取ってきます。`uv`が無いと何も書かず、入れ方を示します |
-| Chromium系のブラウザー | 検査、撮る時、再生して確かめる時、MP4に書き出す時。`whiteboard.py`と`capture.py`と`play.py`と`record.py`は、このPCに既にあるGoogle Chrome、Chromium、Microsoft Edge、Brave、Playwrightのヘッドレスのシェルのどれかを使います |
+| Chromium系のブラウザー | 検査、撮影、再生、場面一覧やMP4の書き出しに使います。`whiteboard.py`、`capture.py`、`play.py`、`scene_list.py`、`record.py`は、このPCにあるGoogle Chrome、Chromium、Microsoft Edge、Brave、Playwrightのヘッドレスシェルのいずれかを使います |
 | ffmpeg | MP4に書き出す時。`record.py`はmacOSとLinuxで、`PATH`にあるffmpegか`MOTION_EXPLAINER_FFMPEG`が指すffmpegを使います。無いと何も書かず、入れ方を示します |
 
 このPCのPythonには何もインストールしません。
@@ -126,6 +127,7 @@ GitHub Copilot CLIでは依頼文に`/motion-explainer`と書き、Gemini CLIで
 - Pillowを1回の実行の間だけ取ってくるために`uv`を動かし、ホワイトボードの検査、撮影、MP4の作成では使い捨てのプロファイルでヘッドレスのブラウザーを動かして、後でプロファイルを消します。MP4はffmpegで作ります
 - 台本と絵とページと撮った画像とMP4は、あなたが指定した場所か、資料の隣にだけ書きます
 - ページはネットワークから何も読み込まず、明るい表示と暗い表示の選択だけをブラウザに保ちます
+- `scene_list.py`は組み立て済みのページと埋め込まれた台本を読み、使い捨てのプロファイルを使うヘッドレスブラウザーで静止画を撮ります。指定したフォルダーにHTMLとPNGを書き出します。一覧はオフラインで開けて、ブラウザーの明暗設定に従います
 - `uv`がPillowを取ってくる以外は、どこにも何も送りません
 
 ## ライセンス
