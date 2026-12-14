@@ -4,10 +4,11 @@ export type CameraRect = {x: number; y: number; width: number; height: number};
 
 export type CameraStep = {type: 'camera'; to: CameraRect; seconds: number};
 export type DrawStep = {type: 'draw'; ids: readonly string[]; seconds: number};
+export type ReplaceStep = {type: 'replace'; ids: readonly string[]; seconds: number; animate?: boolean};
 export type HoldStep = {type: 'hold'; seconds: number};
 export type EraseStep = {type: 'erase'; seconds: number; ids?: readonly string[]};
 export type TurnStep = {type: 'turn'; to: CameraRect; seconds: number};
-export type BoardStep = CameraStep | DrawStep | HoldStep | EraseStep | TurnStep;
+export type BoardStep = CameraStep | DrawStep | ReplaceStep | HoldStep | EraseStep | TurnStep;
 
 export type BoardSlide = {
   id: string;
@@ -30,7 +31,7 @@ export type BoardTimeline = {
   slides: readonly (BoardSlide & {start: number; end: number})[];
 };
 
-export type DrawProgress = {id: string; progress: number};
+export type DrawProgress = {id: string; progress: number; together?: boolean};
 export type PartialEraseProgress = {ids: readonly string[]; progress: number};
 
 const clamp = (value: number) => Math.max(0, Math.min(value, 1));
@@ -99,13 +100,21 @@ export function boardTimelineState(timeline: BoardTimeline, frame: number) {
     width: interpolate(cameraProgress, [0, 1], [active.cameraFrom.width, active.cameraTo.width]),
     height: interpolate(cameraProgress, [0, 1], [active.cameraFrom.height, active.cameraTo.height]),
   };
-  const drawings = new Map<string, number>();
+  const drawings = new Map<string, DrawProgress>();
   let eraseProgress = 0;
   let partialErase: PartialEraseProgress | undefined;
   for (const step of timeline.steps) {
     if (step.start > frame) break;
     if (step.type === 'turn') {
       drawings.clear();
+      continue;
+    }
+    if (step.type === 'replace') {
+      drawings.clear();
+      const progress = step.animate
+        ? Easing.inOut(Easing.cubic)(clamp((frame - step.start) / Math.max(1, step.end - step.start - 1)))
+        : 1;
+      for (const id of step.ids) drawings.set(id, {id, progress, together: true});
       continue;
     }
     if (step.type === 'erase') {
@@ -128,14 +137,14 @@ export function boardTimelineState(timeline: BoardTimeline, frame: number) {
     const each = (step.end - step.start) / step.ids.length;
     for (const [index, id] of step.ids.entries()) {
       const progress = clamp((frame - step.start - each * index) / Math.max(1, each - 1));
-      if (progress > 0) drawings.set(id, progress);
+      if (progress > 0) drawings.set(id, {id, progress});
     }
   }
   return {
     camera,
     caption: active.type === 'turn' ? '' : active.caption,
     turn: active.type === 'turn' ? {from: active.start - 1, progress: activeProgress} : undefined,
-    drawings: [...drawings].map(([id, progress]) => ({id, progress})),
+    drawings: [...drawings.values()],
     eraseProgress,
     partialErase,
   };

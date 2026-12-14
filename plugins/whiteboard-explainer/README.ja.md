@@ -16,7 +16,9 @@ npm run stills
 npm run scene-list
 ```
 
-`out/review/index.html`を開きます。静止画と一緒に渡すには、`out/review`フォルダを丸ごとコピーします。題材を自分で書く時は`--example knowledge-graph`を外します。全8章の日本語の見本では、キュリー夫妻について書かれた同じ3つの短文を使い、ナレッジグラフの構築方法を比べます。[出典一覧](examples/knowledge-graph/notes.md)を参照できます。
+`out/review/index.html`を開きます。静止画と一緒に渡すには、`out/review`フォルダを丸ごとコピーします。題材を自分で書く時は`--example knowledge-graph`を外します。日本語の見本では、キュリー夫妻について書かれた3つの短文がグラフになる様子を1場面で描きます。[出典一覧](examples/knowledge-graph/notes.md)を参照できます。
+
+場面や章だけを確認するには、`npm run stills`と`npm run scene-list`の両方に`-- --scene <scene-id>`か`-- --chapter <chapter-id>`を渡します。
 
 ## スキル
 

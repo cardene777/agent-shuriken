@@ -72,7 +72,8 @@ export const chapterTag = (
 
 export type DrawStroke = Stroke & {progress: number};
 
-export function drawInOrder(strokes: readonly Stroke[], progress: number): DrawStroke[] {
+export function drawInOrder(strokes: readonly Stroke[], progress: number, together = false): DrawStroke[] {
+  if (together) return strokes.map(stroke => ({...stroke, progress}));
   const total = strokes.reduce((sum, stroke) => sum + stroke.weight, 0);
   let cursor = 0;
   return strokes.flatMap(stroke => {
@@ -134,10 +135,10 @@ type BoardProps = {
 
 function BoardAt({timeline, inkById, showWholeCaption, frame, part = 'all'}: BoardProps & {frame: number; part?: 'all' | 'sheet'}) {
   const state = boardTimelineState(timeline, frame);
-  const drawn = state.drawings.map(({id, progress}) => ({
+  const drawn = state.drawings.map(({id, progress, together}) => ({
     id,
     strokes: inkById[id] ?? [],
-    node: <g key={id}>{drawInOrder(inkById[id] ?? [], progress)
+    node: <g key={id}>{drawInOrder(inkById[id] ?? [], progress, together)
       .map(stroke => <DrawStroke key={`${id}-${stroke.id}`} {...stroke}/>)}</g>,
   }));
   const eraseAll = state.eraseProgress > 0;

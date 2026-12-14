@@ -1,126 +1,167 @@
+import {createElement, Fragment} from 'react';
 import story from '../story.json';
-import {bigHeading, box, SMALL, wholeSlide} from './videos/whiteboard/board/boardParts';
+import {Label} from './videos/styles-v2/frame';
+import {SMALL} from './videos/whiteboard/board/boardParts';
 import {colors} from './videos/whiteboard/board/boardKit';
+import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, type BoardSlide} from './videos/whiteboard/board/timeline';
-import {enclosure, icon, label, pen, portedEdge, type Stroke} from './videos/whiteboard/part1/chapterCore';
-import {writingWidth, type IconName} from './videos/whiteboard/kit';
-import {FPS, type Scene} from './videos/whiteboard/board/WholeSample';
+import {Writing, writingWidth} from './videos/whiteboard/kit';
+import {enclosure, icon, label, portedEdge, portedElbowEdge, type Stroke} from './videos/whiteboard/part1/chapterCore';
 
 export {FPS};
 
-const violet = '#5b52e0';
-const palette = {teal: colors.teal, violet, red: colors.vermilion, gold: colors.gold};
-type Tone = keyof typeof palette;
-type Block = {
-  at: [x: number, y: number, width: number, height: number];
-  lines: string[];
-  tone?: Tone;
-  symbol?: IconName;
-  grid?: boolean;
-  spacing?: number;
+const violet = '#5147ba';
+const documentY = [266, 488, 710];
+const textSize = 46;
+const lineGap = 63;
+const lineX = 1000;
+const {documentLines: firstPages, documentThreeContinuation: thirdContinuation,
+  documentThreeOverlap: overlap, terms: names, relations} = story.example;
+const nodes = {
+  marie: {text: names.marie, color: colors.teal, x: 440, y: 389, w: 500, h: 186},
+  prize: {text: names.prize, color: violet, x: 1480, y: 254, w: 500, h: 110},
+  radioactivity: {text: names.radioactivity, color: colors.teal, x: 1480, y: 389, w: 466, h: 110},
+  university: {text: names.university, color: colors.teal, x: 1480, y: 524, w: 466, h: 110},
+  researchers: {text: names.researchers, color: colors.gold, x: 440, y: 716, w: 438, h: 110},
+  radium: {text: names.radium, color: colors.gold, x: 1480, y: 716, w: 466, h: 110},
 };
-type Arrow = {
-  from: number;
-  to: number;
-  y: number;
-  text?: string;
-  labelGap?: number;
-};
-type Drawing = {blocks: Block[]; arrows?: Arrow[]};
-type Part = Scene & {drawing: Drawing};
+const terms = [
+  ...Object.values(nodes).map(({text, color}) => ({text, color})),
+  {text: names.alias, color: nodes.marie.color},
+];
+export const sourceSentences = [
+  ...firstPages.slice(0, 2).map(lines => lines.join('')),
+  firstPages[2].join('') + thirdContinuation.join('').slice(overlap.length),
+];
 
-const views = [{x: 0, y: 0}, {x: 1920, y: 0}, {x: 1920, y: 980}, {x: 0, y: 980}];
-const bodySize = 56;
-const lineSpacing = 70;
-
-function drawBlock(id: string, block: Block, dx: number, dy: number): Stroke[] {
-  const [x, y, width, height] = block.at;
-  const color = palette[block.tone ?? 'teal'];
-  const spacing = block.spacing ?? lineSpacing;
-  const lines = block.lines.map((text, index) => [text, index === 0 ? color : colors.ink] as const);
-  if (!block.symbol) {
-    const frame = box(id, dx + x, dy + y, width, height, color, lines, {size: bodySize, gap: spacing / bodySize});
-    if (!block.grid) return frame;
-    const left = dx + x - width / 2;
-    const firstDivider = dy + y - (lines.length - 2) * spacing / 2;
-    return [frame[0], ...lines.slice(1).map((_, i) =>
-      pen(id + '-grid-' + i, `M${left} ${firstDivider + i * spacing}h${width}`, colors.pale, 3)),
-    ...frame.slice(1)];
-  }
-  const center = dx + x;
-  const top = dy + y - (lines.length - 1) * spacing / 2;
-  const titleWidth = writingWidth(lines[0][0], bodySize);
-  const symbolId = id + '-symbol';
-  return [
-    enclosure(id, center, dy + y, width, height, color),
-    icon(symbolId, block.symbol, center - titleWidth / 2 - 32, top, 48, color, [id]),
-    ...lines.map(([text, ink], index) =>
-      label(id + '-line-' + index, text, center + (index === 0 ? 36 : 0), top + index * spacing,
-        bodySize, ink, [id, symbolId])),
-  ];
+function sourceLine(id: string, text: string, y: number, parent: string, highlighted: boolean): Stroke {
+  const stroke = label(id, text, lineX, y, textSize, colors.ink, [parent]);
+  if (!highlighted) return stroke;
+  stroke.draw = () => {
+    const pieces = text.split(new RegExp('(' + terms.map(term => term.text).join('|') + ')', 'u'));
+    let x = lineX - writingWidth(text, textSize) / 2;
+    return createElement(Fragment, null, ...pieces.filter(Boolean).map((piece, index) => {
+      const w = writingWidth(piece, textSize);
+      const term = terms.find(item => item.text === piece);
+      const left = x;
+      x += w;
+      return createElement(Fragment, {key: index},
+        term && createElement('rect', {x: left, y: y - 25, width: w, height: 53, rx: 9, fill: term.color, opacity: .15}),
+        createElement(Label, {x: left + w / 2, y, fontSize: textSize, fontWeight: 690,
+          fill: term?.color ?? colors.ink, textLength: w, lengthAdjust: 'spacingAndGlyphs'}, piece));
+    }));
+  };
+  return stroke;
 }
 
-function drawLinks(id: string, drawing: Drawing, dx: number, dy: number): Stroke[] {
-  return (drawing.arrows ?? []).flatMap(({from, to, y, text, labelGap = 57}, index) => {
-    const [leftX, leftY, leftWidth, leftHeight] = drawing.blocks[from].at;
-    const [rightX, rightY, rightWidth, rightHeight] = drawing.blocks[to].at;
-    const start = (y - leftY) / leftHeight + .5;
-    const end = (y - rightY) / rightHeight + .5;
-    const route = id + '-arrow-' + index;
-    const middle = (leftX + leftWidth / 2 + rightX - rightWidth / 2) / 2;
+function documents(stage: 'read' | 'highlight'): Stroke[] {
+  return firstPages.flatMap((first, i) => {
+    const highlighted = stage === 'highlight';
+    const lines = highlighted && i === 2 ? thirdContinuation : first;
+    const id = stage + '-document-' + (i + 1);
+    const y = documentY[i];
     return [
-      portedEdge(route, id + '-block-' + from, 'right', start, id + '-block-' + to, 'left', end, violet),
-      ...(text ? [label(route + '-label', text, dx + middle, dy + y - labelGap, bodySize, violet)] : []),
+      enclosure(id, 960, y, 1020, 170, colors.teal),
+      icon(id + '-paper', 'paper', 560, y, 62, colors.teal, [id]),
+      ...lines.map((text, row) =>
+        sourceLine(id + '-line-' + row, text, y + (row - .5) * lineGap, id, highlighted)),
     ];
   });
 }
 
-function chapterSheet(id: string, title: string, scenes: Part[]) {
-  const ink: Record<string, Stroke[]> = {};
-  const slides: BoardSlide[] = [];
-  const byScene: Record<string, string[]> = {};
-  for (const [index, scene] of scenes.entries()) {
-    const {x, y} = views[index];
-    const panel = scene.id + '-panel';
-    const links = scene.id + '-links';
-    ink[panel] = [
-      bigHeading(panel + '-heading', scene.title, x + 960, y + 170),
-      ...scene.drawing.blocks.flatMap((block, i) => drawBlock(scene.id + '-block-' + i, block, x, y)),
-    ];
-    ink[links] = drawLinks(scene.id, scene.drawing, x, y);
-    byScene[scene.id] = scene.captions.map((caption, i) => {
-      const frameId = scene.id + '-caption-' + (i + 1);
-      if (caption.view === 'whole') {
-        const strip = id + '-overview';
-        ink[strip] = [
-          enclosure(strip, 1920, 925, 3264, 126, colors.gold),
-          label(strip + '-label', scenes.map(part => part.summary).join('　／　'),
-            1920, 925, 64, colors.ink, [strip]),
-        ];
-        const overview = wholeSlide(frameId, caption.text, 0, 0);
-        slides.push({...overview, steps: [
-          overview.steps[0], {type: 'draw', ids: [strip], seconds: 1.6}, overview.steps[1],
-        ]});
-      } else if (i === 0) {
-        const detail = {...SMALL, x, y};
-        const connection = {x: x - 40, y: y - 22.5, width: 2000, height: 1125};
-        slides.push({id: frameId, caption: caption.text, steps: [
-          {type: 'camera', to: detail, seconds: 1.3},
-          {type: 'draw', ids: [panel], seconds: 3.2},
-          ...(ink[links].length ? [
-            {type: 'camera', to: connection, seconds: .8},
-            {type: 'draw', ids: [links], seconds: 1.5},
-          ] as const : []),
-          {type: 'hold', seconds: 4.5},
-        ]});
-      } else {
-        slides.push({id: frameId, caption: caption.text, steps: [{type: 'hold', seconds: 3.5}]});
+function termOrigins() {
+  const origins = new Map<string, {x: number; y: number}>();
+  [...firstPages.slice(0, 2), thirdContinuation].forEach((lines, document) => {
+    lines.forEach((line, row) => {
+      for (const {text} of terms) {
+        const offset = line.indexOf(text);
+        if (offset === -1) continue;
+        const prefix = line.slice(0, offset);
+        const x = lineX - writingWidth(line, textSize) / 2 + writingWidth(prefix, textSize)
+          + writingWidth(text, textSize) / 2;
+        origins.set(text, {x, y: documentY[document] + (row - .5) * lineGap});
       }
-      return frameId;
     });
-  }
-  return {id, title, ink, byScene, timeline: createBoardTimeline(slides, FPS, SMALL)};
+  });
+  return origins;
 }
 
-export const boards = story.chapters.map(chapter =>
-  chapterSheet(chapter.id, chapter.title, chapter.scenes as Part[]));
+function movingTerm(id: string, text: string, from: {x: number; y: number}, x: number, y: number,
+  color: string, parent: string): Stroke {
+  const stroke = label(id, text, x, y, 54, color, [parent]);
+  const position = (p: number) => ({
+    x: from.x + (x - from.x) * p,
+    y: from.y + (y - from.y) * p,
+    size: textSize + (54 - textSize) * p,
+  });
+  stroke.draw = p => createElement(Writing, {...position(p), color, children: text});
+  stroke.markAt = p => {
+    const {x, y, size} = position(p);
+    return {...stroke.mark!, x, y, w: writingWidth(text, size) + 4, h: size * 1.08};
+  };
+  return stroke;
+}
+
+function graphNodes(): Stroke[] {
+  const origins = termOrigins();
+  const result = Object.entries(nodes).flatMap(([id, node]) => {
+    const {x, y, w, h, color, text} = node;
+    const frame = enclosure(id, x, y, w, h, color);
+    const outline = frame.draw;
+    frame.draw = p => createElement('g', {opacity: Math.max(0, (p - .55) / .45)}, outline(1));
+    frame.markAt = p => p > .55 ? frame.mark : undefined;
+    return [
+      frame,
+      movingTerm(id + '-name', text, origins.get(text)!, x, id === 'marie' ? y - 32 : y, color, id),
+    ];
+  });
+  const alias = names.alias;
+  const previousFrames = documentY.map((y, i) => {
+    const frame = enclosure('departing-document-' + i, 960, y, 1020, 170, colors.teal);
+    const outline = frame.draw;
+    frame.draw = p => p >= .75 ? null : createElement('g', {opacity: 1 - p / .75}, outline(1));
+    frame.markAt = p => p < .75 ? frame.mark : undefined;
+    return frame;
+  });
+  return [...previousFrames, ...result, movingTerm('marie-alias', alias, origins.get(alias)!,
+    nodes.marie.x, nodes.marie.y + 32, nodes.marie.color, 'marie')];
+}
+
+const [chapter] = story.chapters;
+const [scene] = chapter.scenes;
+const read = documents('read');
+const highlighted = documents('highlight');
+const graph = graphNodes();
+const connections = [
+  {from: 'marie', to: 'prize', side: 'top', text: relations.prize, color: violet},
+  {from: 'marie', to: 'radioactivity', side: 'right', text: relations.radioactivity, color: colors.teal},
+  {from: 'marie', to: 'university', side: 'bottom', text: relations.university, color: colors.teal},
+  {from: 'researchers', to: 'radium', side: 'right', text: relations.radium, color: colors.gold},
+] as const;
+const arrows = connections.flatMap(({from, to, side, text, color}) => {
+  const id = 'to-' + to;
+  const arrow = side === 'right'
+    ? portedEdge(id, from, side, .5, to, 'left', .5, color)
+    : portedElbowEdge(id, from, side, .5, to, 'left', .5, 'vertical-first', color);
+  return [arrow, label(id + '-relation', text, 935, nodes[to].y - 44, 44, color, [], undefined, undefined, 'annotation')];
+});
+
+const stages: BoardSlide['steps'][] = [
+  [{type: 'replace', ids: ['read'], seconds: 1 / FPS}, {type: 'hold', seconds: 3.4}],
+  [{type: 'replace', ids: ['highlighted'], seconds: 1 / FPS}, {type: 'hold', seconds: 3.4}],
+  [{type: 'replace', ids: ['graph'], seconds: 1.15, animate: true}, {type: 'hold', seconds: 2.5}],
+  [{type: 'draw', ids: ['arrows'], seconds: 1.7}, {type: 'hold', seconds: 4}],
+];
+const slides = scene.captions.map(({text}, index) => ({
+  id: scene.id + '-caption-' + (index + 1),
+  caption: text,
+  steps: stages[index],
+}));
+
+export const boards = [{
+  id: chapter.id,
+  title: chapter.title,
+  ink: {read, highlighted, graph, arrows},
+  byScene: {[scene.id]: slides.map(slide => slide.id)},
+  timeline: createBoardTimeline(slides, FPS, SMALL),
+}];

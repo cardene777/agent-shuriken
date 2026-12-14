@@ -41,6 +41,7 @@ export type Stroke = {
   weight: number;
   draw: (p: number) => ReactNode;
   mark?: Mark;
+  markAt?: (p: number) => Mark | undefined;
   route?: Route;
   path?: {d: string; width: number; arrow?: boolean};
 };

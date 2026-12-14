@@ -101,7 +101,7 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
     const positions = compact ? [375, 960, 1545] : reverse ? [1420, 500] : [500, 1420];
     const links = scene.table ? [] : scene.links ?? (compact ? [] : ['']);
     ink[drawingId] = [
-      bigHeading(drawingId + '-heading', scene.title, x + 960, y + 170),
+      bigHeading(drawingId + '-heading', scene.title, x + 960, y + 210),
       ...(scene.table ? comparisonTable(drawingId, x, y, scene.table) : cards.flatMap(
         (entry, cardIndex) => card(cardId(scene, cardIndex), x + positions[cardIndex], bodyY, entry, cardIndex, compact),
       )),
@@ -163,7 +163,7 @@ export function wholeSampleDuration(sheets: readonly Sheet[]) {
 function SheetDrawing({sheet, frame}: {sheet: Sheet; frame: number}) {
   const state = boardTimelineState(sheet.timeline, frame);
   return <AbsoluteFill><BoardStage board={SHEET} camera={state.camera} caption={state.caption} part="sheet">
-    {state.drawings.map(({id, progress}) => <g key={id}>{drawInOrder(sheet.ink[id] ?? [], progress)
+    {state.drawings.map(({id, progress, together}) => <g key={id}>{drawInOrder(sheet.ink[id] ?? [], progress, together)
       .map(stroke => <DrawStroke key={stroke.id} {...stroke}/>)}</g>)}
   </BoardStage></AbsoluteFill>;
 }

@@ -1,10 +1,12 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
 const {boardTimelineState, boards} = require('./board-model.cjs');
+const {pictureChecks, framingChecks} = require('./readability.cjs');
 const chapters = boards.map(({id, timeline, ink}) => ({number: id, timeline, ink}));
 const forbiddenCharacters = ['|'];
 const problems = new Set();
 const report = (chapter, slide, id, what, value = 0, unit = 'px') => {
-  const problem = `Chapter ${chapter} ${slide} ${id} ${what} ${Math.round(value)}${unit}`;
+  const detail = value ? ` (${Number(value.toFixed(1))}${unit})` : '';
+  const problem = `Chapter ${chapter} ${slide} ${id} ${what}${detail}`;
   problems.add(problem);
 };
 
@@ -58,6 +60,18 @@ function strokeGeometry(stroke) {
   };
 }
 
+const geometryByStroke = new WeakMap();
+function cachedGeometry(stroke) {
+  if (!geometryByStroke.has(stroke)) geometryByStroke.set(stroke, strokeGeometry(stroke));
+  return geometryByStroke.get(stroke);
+}
+
+function drawingGeometry(stroke, progress) {
+  if (!stroke.markAt) return cachedGeometry(stroke);
+  const mark = stroke.markAt(progress);
+  return mark ? {box: mark, mark} : {virtual: true};
+}
+
 function transformBox(box, camera) {
   const scale = 1920 / camera.width;
   return {
@@ -67,6 +81,11 @@ function transformBox(box, camera) {
     w: box.w * scale,
     h: box.h * scale,
   };
+}
+
+function visibleInFrame(box, camera) {
+  const screen = transformBox(box, camera);
+  return right(screen) > 0 && left(screen) < 1920 && bottom(screen) > 0 && top(screen) < 1080;
 }
 
 function segmentIntersectsBox(a, b, box) {
@@ -129,26 +148,26 @@ function badTerms(text) {
   return [...forbiddenCharacters].filter(term => text.includes(term));
 }
 
-function checkSlide(chapter, slide, frame, hold, timeline, ink, final = true) {
-  if (hold.seconds <= 1.5) return;
+function checkSlide(chapter, slide, frame, timeline, ink) {
   const state = boardTimelineState(timeline, frame);
-  const strokes = state.drawings.flatMap(({id}) =>
-    (ink[id] ?? []).map(stroke => ({drawingId: id, stroke})));
-  const geometry = strokes.map(({drawingId, stroke}) => ({drawingId, stroke, geometry: strokeGeometry(stroke)}));
+  const geometry = state.drawings.flatMap(({id, progress}) => (ink[id] ?? []).map(stroke => ({
+    stroke, geometry: drawingGeometry(stroke, progress),
+  })));
   for (const {stroke, geometry: item} of geometry) {
     if (!item) report(chapter, slide, stroke.id, 'Cannot determine dimensions');
   }
-  const visible = geometry.filter(item => item.geometry?.box).filter(({geometry: item}) => {
-    const box = transformBox(item.box, state.camera);
-    return right(box) > 0 && left(box) < 1920 && bottom(box) > 0 && top(box) < 1080;
-  });
+  const visible = geometry.filter(item => item.geometry?.box && visibleInFrame(item.geometry.box, state.camera));
   const marks = visible.map(item => item.geometry.mark).filter(Boolean);
   const texts = marks.filter(mark => mark.kind === 'text');
   const icons = marks.filter(mark => mark.kind === 'icon');
   const enclosures = marks.filter(mark => mark.kind === 'enclosure');
+  const reportFrame = (id, what, value, unit) => report(chapter, slide, id, what, value, unit);
+  if (!visible.length) reportFrame('content', 'Caption frame has no visible content');
+  pictureChecks(texts, enclosures, reportFrame);
   const lineItems = visible.filter(item => item.geometry.pointSets);
 
   const wholeView = state.camera.width > 2880 && visible.length === geometry.filter(item => item.geometry?.box).length;
+  if (texts.length > 14 && !wholeView) reportFrame('content', 'Frame exceeds 14 labels', texts.length, ' labels');
   for (const text of texts) {
     const screenSize = (text.textSize ?? 0) * 1920 / state.camera.width;
     if (screenSize < (wholeView ? 28 : 30)) report(chapter, slide, text.id, 'Text is too small at this zoom', screenSize);
@@ -158,9 +177,6 @@ function checkSlide(chapter, slide, frame, hold, timeline, ink, final = true) {
         text.textRole === 'annotation' ? 'Annotation is too small' : 'Body text is too small', text.textSize ?? 0);
     }
   }
-
-  const labelCount = texts.filter(text => transformBox(text, state.camera).y > 200).length;
-  if (labelCount > 14 && !wholeView) report(chapter, slide, 'text', 'Too many labels', labelCount, ' labels');
 
   if (!wholeView && state.camera.width > 2880) {
     report(chapter, slide, 'camera', 'Camera is too wide for a partial view', state.camera.width);
@@ -226,12 +242,10 @@ function checkSlide(chapter, slide, frame, hold, timeline, ink, final = true) {
     if (['text', 'icon'].includes(item.geometry.mark?.kind) && !inside(box)) report(chapter, slide, item.stroke.id, 'Mark is cropped');
   }
   const screenBoxes = boxes.filter(({item, box}) => ['text', 'icon'].includes(item.geometry.mark?.kind) || inside(box)).map(({box}) => box);
+  framingChecks(boxes.map(({box}) => box), reportFrame);
   if (screenBoxes.length) {
     const contentLeft = Math.min(...screenBoxes.map(left));
     const contentRight = Math.max(...screenBoxes.map(right));
-    const center = (contentLeft + contentRight) / 2;
-    if (Math.abs(center - 960) > (boxes.some(({box}) => !inside(box)) ? 180 : 60)) report(chapter, slide, 'content', 'Content is off center', Math.abs(center - 960));
-    const bodyBoxes = screenBoxes.filter(box => (top(box) + bottom(box)) / 2 > 200);
     const contentTop = Math.min(...screenBoxes.map(top));
     const linkView = boxes.some(({box}) => !inside(box));
     const side = linkView ? 30 : 80;
@@ -239,19 +253,38 @@ function checkSlide(chapter, slide, frame, hold, timeline, ink, final = true) {
     if (contentLeft < side) report(chapter, slide, 'content', 'Content is too close to the left edge', side - contentLeft);
     if (contentRight > 1920 - side) report(chapter, slide, 'content', 'Content is too close to the right edge', contentRight - 1920 + side);
     if (contentTop < upper) report(chapter, slide, 'content', 'Content is too close to the top edge', upper - contentTop);
-    const isChapterOpening = slide.endsWith('-0');
-    if (bodyBoxes.length && !isChapterOpening) {
-      const bodyTop = Math.min(...bodyBoxes.map(top));
-      const bodyBottom = Math.max(...bodyBoxes.map(bottom));
-      if (bodyBottom > 880) report(chapter, slide, 'content', 'Content reaches the caption area', bodyBottom - 880);
-      const bodyCenter = (bodyTop + bodyBottom) / 2;
-      if (!wholeView && !linkView && bodyCenter > 605) report(chapter, slide, 'content', 'Body is too low', Math.round(bodyCenter - 570));
-      if (!wholeView && !linkView && final && bodyCenter < 535) report(chapter, slide, 'content', 'Body is too high', Math.round(570 - bodyCenter));
-    }
   }
 
   for (const text of texts) {
     for (const term of badTerms(text.text ?? '')) report(chapter, slide, text.id, `Unsupported text delimiter ${term}`);
+  }
+}
+
+function checkBetweenHolds({number, timeline, ink}) {
+  const reported = new Set();
+  for (const step of timeline.steps) {
+    if (!['draw', 'replace', 'camera'].includes(step.type)) continue;
+    const moving = step.type === 'replace' && step.animate;
+    const next = timeline.steps.find(later => later.start === step.end);
+    if (step.type !== 'camera' && !moving && next?.type === 'hold') continue;
+    const firstFrame = step.type === 'camera' || moving ? step.start : step.end - 1;
+    for (let frame = firstFrame; frame < step.end; frame++) {
+      // Use complete stroke footprints during drawing. A single pen tip does
+      // not describe the layout readers will see as each mark is revealed.
+      const {camera, drawings} = boardTimelineState(timeline, frame);
+      const visible = drawings.flatMap(({id, progress}) => (ink[id] ?? []).map(stroke => drawingGeometry(stroke, progress)))
+        .filter(item => item?.box && visibleInFrame(item.box, camera));
+      const marks = visible.flatMap(item => item.mark ?? []);
+      const reportFrame = (id, what, value, unit) => {
+        const key = JSON.stringify([step.slideId, id, what]);
+        if (reported.has(key)) return;
+        reported.add(key);
+        report(number, step.slideId, id, what + ' during ' + step.type, value, unit);
+      };
+      if (!moving) pictureChecks(marks.filter(mark => mark.kind === 'text'),
+        marks.filter(mark => mark.kind === 'enclosure'), reportFrame);
+      framingChecks(visible.map(({box}) => transformBox(box, camera)), reportFrame);
+    }
   }
 }
 
@@ -262,15 +295,14 @@ for (const chapter of chapters) {
       report(chapter.number, slide.id, 'slide', 'No hold frame');
       continue;
     }
-    const slideSteps = chapter.timeline.steps.filter(step => step.slideId === slide.id);
-    const ends = ['erase', 'turn'].includes(slideSteps.at(-1)?.type) || slide === chapter.timeline.slides.at(-1);
     for (const hold of holds) {
-      checkSlide(chapter.number, slide.id, hold.end - 1, hold, chapter.timeline, chapter.ink, ends && hold === holds.at(-1));
+      checkSlide(chapter.number, slide.id, hold.end - 1, chapter.timeline, chapter.ink);
     }
     const captionLength = Array.from(slide.caption).length;
     if (captionLength > 48) report(chapter.number, slide.id, 'caption', 'Caption is too long', captionLength, ' characters');
     for (const term of badTerms(slide.caption)) report(chapter.number, slide.id, 'caption', `Unsupported text delimiter ${term}`);
   }
+  checkBetweenHolds(chapter);
 }
 
 const strokeBox = stroke => {
@@ -309,7 +341,8 @@ for (const chapter of chapters) {
       && !holds.some(({start, state}) => start >= slide.end
         && state.drawings.some(drawing => drawing.id === id) && inView(id, state.camera)));
     const next = timeline.steps.find(step => step.start >= slide.end);
-    const erasedNext = next?.type === 'turn' ? left : next?.type === 'erase' ? next.ids ?? left : [];
+    const erasedNext = next?.type === 'turn' || next?.type === 'replace'
+      ? left : next?.type === 'erase' ? next.ids ?? left : [];
     if (left.some(id => !erasedNext.includes(id))) report(chapter.number, slide.id, 'slide', 'Camera leaves obsolete marks behind');
   }
   for (const step of timeline.steps.filter(item => item.type === 'draw')) {
@@ -354,6 +387,7 @@ for (const chapter of chapters) {
 
 if (problems.size) {
   for (const problem of problems) console.error(problem);
+  console.error(problems.size + ' board violations');
   process.exitCode = 1;
 } else {
   const slides = chapters.reduce((sum, chapter) => sum + chapter.timeline.slides.length, 0);

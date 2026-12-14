@@ -8,9 +8,11 @@ description: Build a hand-drawn whiteboard explainer with a storyboard, a captio
 Talk to the user in the language they write in.
 
 1. Agree on what the viewer should understand or be able to do. Group the steps under chapter titles and give each scene a short name.
-2. From this skill, go up two directories to find `scaffold.mjs`. Run `node /path/to/scaffold.mjs "/path/to/new-explainer"`. To compare knowledge graph methods on public sample documents, add `--example knowledge-graph`.
+2. From this skill, go up two directories to find `scaffold.mjs`. Run `node /path/to/scaffold.mjs "/path/to/new-explainer"`. Add `--example knowledge-graph` for a scene that turns three public teaching sentences into a graph.
 3. In the new project, edit `story.json`. Give each caption one spoken line, a short label to draw, and an icon from `src/videos/whiteboard/board/icons.ts`. Run `npm run storyboard`. Show `out/storyboard.html` and settle the scene order before drawing.
-4. Run `pnpm install --ignore-scripts` from the project folder. The default board puts up to four scene diagrams on each sheet. Edit `src/boards.ts` for a custom board that needs a different composition. Follow the [board rules](../../docs/board-rules.md).
-5. Run `npm run check:boards`, then `npm run stills` and `npm run scene-list`. Open `out/review/index.html` for review. Copy the whole review folder when sharing it.
-6. Use the [review skill](../whiteboard-review/SKILL.md) to check the storyboard and drawings. After a fix, run the check and exports again.
+4. Run `pnpm install --ignore-scripts` from the project folder. Build one scene. Use shapes, nodes, arrows, highlights, and movement to show the mechanism on one connected sheet. Put explanations and first-use definitions in the captions. Draw only the example's source words, names, or short values. Follow the [board rules](../../docs/board-rules.md).
+5. Run `npm run check:boards`, then `npm run stills -- --scene <scene-id>` and `npm run scene-list -- --scene <scene-id>`. Apply the [review skill](../whiteboard-review/SKILL.md) and show `out/review/index.html` to the owner. Wait for approval of that scene before drawing the rest of its chapter.
+6. After scene approval, draw the rest of that chapter and show it using `--chapter <chapter-id>` on both export commands. Wait for approval of the chapter before drawing other chapters. Run the commands again after changes. Copy the whole review folder to share the page with its stills.
 7. Write a video only when the user asks for one. Run `npm run render -- --scene <scene-id>` from the project. It produces one MP4 under `out/video/`.
+
+Give each box at most two lines. Keep each line within 14 full-width units and each heading within 16. Use at most six text-bearing boxes and 96 full-width text units in a frame. Replace label-and-value rows and slash-separated strips with marks that show the relationship. Center the content in the area above the caption bar within 4% of its width and 5% of its height. Fill at least 45% of the width and 40% of the height.

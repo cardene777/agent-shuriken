@@ -16,7 +16,9 @@ npm run stills
 npm run scene-list
 ```
 
-Open `out/review/index.html`. Copy the whole `out/review` folder to share the page with its stills. Omit `--example knowledge-graph` to start with a blank-topic outline. The eight-chapter Japanese example compares knowledge graph construction methods using the same three short documents about the Curies. See the [source notes](examples/knowledge-graph/notes.md).
+Open `out/review/index.html`. Copy the whole `out/review` folder to share the page with its stills. Omit `--example knowledge-graph` to start with a blank-topic outline. The Japanese example shows how one scene turns three short documents about the Curies into a graph. See the [source notes](examples/knowledge-graph/notes.md).
+
+Pass `-- --scene <scene-id>` or `-- --chapter <chapter-id>` to both `npm run stills` and `npm run scene-list` to review part of the project.
 
 ## Skills
 

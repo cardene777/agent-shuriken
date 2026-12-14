@@ -72,4 +72,19 @@ function readStory() {
 }
 
 const captionId = (scene, index) => scene.id + '-caption-' + (index + 1);
-module.exports = {readStory, captionId};
+
+function selectStory(story, args, command) {
+  if (!args.length) return story;
+  const [option, id] = args;
+  if (args.length !== 2 || !id || !['--chapter', '--scene'].includes(option)) {
+    throw new Error('Usage: npm run ' + command + ' [-- --chapter <chapter-id> | -- --scene <scene-id>]');
+  }
+  const chapters = option === '--chapter'
+    ? story.chapters.filter(chapter => chapter.id === id)
+    : story.chapters.map(chapter => ({...chapter, scenes: chapter.scenes.filter(scene => scene.id === id)}))
+      .filter(chapter => chapter.scenes.length);
+  if (!chapters.length) throw new Error('Unknown ' + option.slice(2) + ': ' + id);
+  return {...story, chapters};
+}
+
+module.exports = {readStory, captionId, selectStory};

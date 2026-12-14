@@ -8,9 +8,11 @@ Plan a large sheet as one 3840 × 2160 drawing. Begin with a 1920 × 1080 view. 
 
 ## Lay out the marks
 
-Keep the heading in the top band. Center the main drawing between the heading and captions. Leave space between groups and avoid crossing a label with a stroke. Use short labels, draw arrows from the edge of their source to the edge of their destination, and leave the caption band clear.
+Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 5% of its height from the center. Use at least 45% of the width and 40% of the height. Leave space between groups and keep strokes clear of labels.
 
-Give arrows at least 120 px of shaft. Use horizontal, vertical, or right-angle routes between center ports. Leave at least 48 px between unrelated marks and at least 24 px between a label and its enclosing frame. Use the overview strip to tie the parts together once they have all been drawn.
+Show relationships with arrows, shapes, and movement. Give arrows at least 120 px of shaft. Use horizontal, vertical, or right-angle routes between ports. Leave at least 48 px between unrelated marks and at least 24 px between a label and its enclosing frame.
+
+Use the caption for explanations. Limit each box to two lines, each line to 14 full-width units, and each heading to 16. A frame can show six text-bearing boxes and 96 full-width text units. The checker counts a printable ASCII character as 0.57 units. Draw label-and-value relationships and alternatives with marks instead of spacing or slashes.
 
 ## Review the drawings
 

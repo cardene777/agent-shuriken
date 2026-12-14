@@ -1,0 +1,95 @@
+const limits = {
+  line: 14,
+  title: 16,
+  linesPerBox: 2,
+  boxesPerFrame: 6,
+  textPerFrame: 96,
+  centerX: .04,
+  centerY: .05,
+  width: .45,
+  height: .40,
+};
+
+const width = 1920;
+const boardBottom = 976;
+const left = box => box.x - box.w / 2;
+const right = box => box.x + box.w / 2;
+const top = box => box.y - box.h / 2;
+const bottom = box => box.y + box.h / 2;
+const contains = (outer, inner) => left(outer) <= left(inner) && right(outer) >= right(inner)
+  && top(outer) <= top(inner) && bottom(outer) >= bottom(inner);
+
+// Use the drawing engine's advance for printable ASCII. Accents that combine
+// with a base character do not add width.
+const textWidth = text => Array.from(text.normalize('NFC')).reduce((total, char) =>
+  total + (/\p{Mark}/u.test(char) ? 0 : /^[\x20-\x7e]$/.test(char) ? .57 : 1), 0);
+
+function pictureChecks(texts, enclosures, report) {
+  let total = 0;
+  const boxTexts = new Map();
+  for (const mark of texts) {
+    const lines = (mark.text ?? '').split(/\r?\n/u);
+    const title = mark.textRole === 'title' || /(?:^|[-_])(?:heading|title)(?:$|[-_])/u.test(mark.id);
+    const limit = title ? limits.title : limits.line;
+    for (const line of lines) {
+      const length = textWidth(line);
+      total += length;
+      if (length > limit) report(mark.id, title ? 'Title exceeds 16 full-width units' : 'Line exceeds 14 full-width units', length, ' units');
+      if (/\S(?:[\t\u3000]| {2,})+\S/u.test(line)) report(mark.id, 'Free-text label/value row');
+      if (/\S\s*[／]\s*\S|\S\s+\/\s*\S|\S\s*\/\s+\S|\S+\/\S+\/\S+/u.test(line)) {
+        report(mark.id, 'Slash-separated strip');
+      }
+    }
+    if (lines.length > limits.linesPerBox) report(mark.id, 'Text block exceeds 2 lines', lines.length, ' lines');
+
+    // Assign text to the innermost box by geometry, including labels whose
+    // author did not declare a parent. Outer boxes still inherit line limits
+    // only for text directly inside them.
+    const box = enclosures.filter(candidate => contains(candidate, mark))
+      .sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    if (!box) continue;
+    if (!boxTexts.has(box.id)) boxTexts.set(box.id, []);
+    boxTexts.get(box.id).push(...lines.map((line, index) => ({
+      ...mark, y: mark.y + index * (mark.textSize ?? mark.h), width: textWidth(line), limit,
+    })));
+  }
+  for (const [id, marks] of boxTexts) {
+    const rows = [];
+    for (const mark of marks.sort((a, b) => a.y - b.y)) {
+      const row = rows.find(([first]) => Math.abs(first.y - mark.y) <= Math.min(first.h, mark.h) * .28);
+      if (row) row.push(mark);
+      else rows.push([mark]);
+    }
+    if (rows.length > limits.linesPerBox) report(id, 'Box exceeds 2 lines', rows.length, ' lines');
+    for (const row of rows.filter(row => row.length > 1)) {
+      const length = row.reduce((sum, mark) => sum + mark.width, 0);
+      const limit = Math.min(...row.map(mark => mark.limit));
+      if (length > limit) report(id, `Combined line exceeds ${limit} full-width units`, length, ' units');
+      const ordered = row.sort((a, b) => a.x - b.x);
+      if (ordered.some((mark, index) => index > 0 && left(mark) - right(ordered[index - 1]) > mark.h * .65)) {
+        report(id, 'Free-text label/value row');
+      }
+    }
+  }
+  if (boxTexts.size > limits.boxesPerFrame) report('content', 'Frame exceeds 6 text-bearing boxes', boxTexts.size, ' boxes');
+  if (total > limits.textPerFrame) report('content', 'Frame exceeds 96 full-width text units', total, ' units');
+}
+
+function framingChecks(boxes, report) {
+  if (!boxes.length) return;
+  const x1 = Math.min(...boxes.map(left));
+  const x2 = Math.max(...boxes.map(right));
+  const y1 = Math.min(...boxes.map(top));
+  const y2 = Math.max(...boxes.map(bottom));
+  const dx = Math.abs((x1 + x2 - width) / 2);
+  const dy = Math.abs((y1 + y2 - boardBottom) / 2);
+  if (dx > width * limits.centerX) report('content', 'Content is off center horizontally', dx, 'px');
+  if (dy > boardBottom * limits.centerY) report('content', 'Content is off center vertically', dy, 'px');
+  const widthShare = (x2 - x1) / width;
+  const heightShare = (y2 - y1) / boardBottom;
+  if (widthShare < limits.width) report('content', 'Content covers less than 45% of board width', widthShare * 100, '%');
+  if (heightShare < limits.height) report('content', 'Content covers less than 40% of board height', heightShare * 100, '%');
+  if (y2 > boardBottom - 42) report('content', 'Content is too close to the caption', y2 - boardBottom + 42, 'px');
+}
+
+module.exports = {pictureChecks, framingChecks};
