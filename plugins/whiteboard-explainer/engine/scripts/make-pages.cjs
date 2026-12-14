@@ -1,6 +1,6 @@
-const {existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync} = require('node:fs');
+const {existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync} = require('node:fs');
 const {join} = require('node:path');
-const {readStory, captionId, selectStory} = require('./story.cjs');
+const {readStory, captionId, selectStory, chapterVideoName} = require('./story.cjs');
 const {escape} = require('./make-page.cjs');
 const {sceneHashes} = require('./scene-hashes.cjs');
 const {FPS, sceneBoard} = require('./board-model.cjs');
@@ -10,6 +10,10 @@ const stillsDir = join(folder, 'stills');
 const manifest = join(stillsDir, 'scene-hashes.json');
 const stillPath = (scene, index) => 'stills/' + captionId(scene, index) + '.png';
 const hasStills = scene => scene.captions.every((_, index) => existsSync(join(folder, stillPath(scene, index))));
+const chapterVideo = (story, index) => {
+  const src = '../video/' + chapterVideoName(story, index);
+  return statSync(join(folder, src), {throwIfNoEntry: false})?.isFile() ? src : '';
+};
 
 const labels = {
   en: {review: 'Scene list', chapter: 'Chapter', all: 'All chapters', language: 'Language',
@@ -52,10 +56,10 @@ function readManifest() {
 
 function writeSceneList(story) {
   const chapters = story.chapters.map((chapter, i) => ({
-    ...chapter, number: i + 1,
+    ...chapter, number: i + 1, video: chapterVideo(story, i),
     scenes: chapter.scenes.map((scene, j) => ({...scene, number: (i + 1) + '-' + (j + 1)})).filter(hasStills),
-  })).filter(chapter => chapter.scenes.length);
-  if (!chapters.length) throw new Error('Run npm run stills first.');
+  })).filter(chapter => chapter.scenes.length || chapter.video);
+  if (!chapters.length) throw new Error('Render stills or a chapter video before building the scene list.');
   const lang = story.lang ?? 'en';
   const ui = labels[lang];
   const sentence = value => escape(lang === 'ja' && !value.trimEnd().endsWith('\u3002')
@@ -63,6 +67,8 @@ function writeSceneList(story) {
   const point = value => value ? '<p class="point">' + sentence(value) + '</p>' : '';
   const chapterNumber = number => lang === 'ja' ? '\u7b2c' + number + '\u7ae0' : 'Chapter ' + number;
   const numbered = (number, title) => '<span class="number">' + number + '</span> ' + heading(title);
+  const chapterPlayer = chapter => chapter.video ? '<video controls preload="metadata" width="1920" height="1080" aria-label="' +
+    escape(chapter.title) + '" src="' + chapter.video + '"></video>' : '';
   const options = chapters.map(({id, number, title}) =>
     '<option value="' + id + '">' + number + ' ' + heading(title) + '</option>').join('');
   const contents = chapters.map(({id, number, title, scenes}) =>
@@ -90,7 +96,7 @@ function writeSceneList(story) {
   };
   const panels = chapters.map(chapter => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '">' +
     '<h2>' + numbered(chapterNumber(chapter.number), chapter.title) + '</h2>' + point(chapter.point) +
-    sourceLinks(chapter.sources) + chapter.scenes.map(scenePanel).join('') + '</section>').join('\n');
+    chapterPlayer(chapter) + sourceLinks(chapter.sources) + chapter.scenes.map(scenePanel).join('') + '</section>').join('\n');
   const slots = {...ui, lang, title: heading(story.title), point: point(story.point), options, contents, panels,
     labels: JSON.stringify(labels), englishSelected: lang === 'en' ? ' selected' : '', japaneseSelected: lang === 'ja' ? ' selected' : ''};
   const html = template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
@@ -102,7 +108,12 @@ if (require.main === module) {
   const story = readStory();
   const args = process.argv.slice(2);
   const selected = selectStory(story, args, 'scene-list');
-  if (!existsSync(folder)) throw new Error('Run npm run stills first.');
+  if (!existsSync(folder)) {
+    if (args.length || !story.chapters.some((_, i) => chapterVideo(story, i))) {
+      throw new Error('Render stills or a chapter video before building the scene list.');
+    }
+    mkdirSync(folder, {recursive: true});
+  }
   withReviewLock(() => {
     // Keep accepting a selector as a freshness check. It never limits the page.
     if (args.length) {

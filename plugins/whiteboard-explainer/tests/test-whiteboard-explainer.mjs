@@ -500,6 +500,27 @@ try {
     const video = await readFile(path.join(example, 'out/video', names[0]));
     assert.equal(video.subarray(4, 8).toString(), 'ftyp');
   });
+  await check('chapter-video-in-scene-list', async () => {
+    const story = await json(path.join(fresh, 'story.json'));
+    const [first, second] = story.chapters;
+    const index = path.join(fresh, 'out/review/index.html');
+    assert.doesNotMatch(await readFile(index, 'utf8'), /<video\b/);
+    second.point = 'See the whole chapter.';
+    second.scenes.push({...second.scenes[0], id: 'last-scene', title: 'Final action'});
+    await writeFile(path.join(fresh, 'story.json'), JSON.stringify(story));
+
+    command(fresh, 'render', '--chapter', second.id);
+    const videoDir = path.join(fresh, 'out/video');
+    assert.deepEqual(await readdir(videoDir), ['ch2.mp4']);
+    const video = await readFile(path.join(videoDir, 'ch2.mp4'));
+    assert.equal(video.subarray(4, 8).toString(), 'ftyp');
+
+    command(fresh, 'scene-list');
+    const html = await readFile(index, 'utf8');
+    checkChapterFilter(html, [first, {...second, scenes: []}]);
+    assert.equal([...html.matchAll(/<video\b/g)].length, 1);
+    assert.match(html, /<section data-chapter="another-chapter"[^>]*><h2>.*?<\/h2><p class="point">See the whole chapter\.<\/p><video controls [^>]*src="\.\.\/video\/ch2\.mp4"><\/video>/);
+  });
   await check('privacy-check-detects-blocked-words', async () => {
     assert.ok(await exists(audit), 'the privacy audit command is missing');
     await mkdir(fixture);

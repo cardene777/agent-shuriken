@@ -129,4 +129,10 @@ function selectStory(story, args, command) {
   return {...story, chapters};
 }
 
-module.exports = {readStory, captionId, selectStory};
+function chapterVideoName(story, index) {
+  const basename = 'ch' + (index + 1);
+  const usedByScene = story.chapters.some(chapter => chapter.scenes.some(scene => scene.id === basename));
+  return basename + (usedByScene ? '.chapter' : '') + '.mp4';
+}
+
+module.exports = {readStory, captionId, selectStory, chapterVideoName};
