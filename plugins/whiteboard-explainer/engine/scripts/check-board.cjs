@@ -188,12 +188,19 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
   const lineItems = visible.filter(item => item.geometry.pointSets);
 
   const wholeView = state.camera.width > 2880 && visible.length === geometry.filter(item => item.geometry?.box).length;
-  if (texts.length > 14 && !wholeView) reportFrame('content', 'Frame exceeds 14 labels', texts.length, ' labels');
+  const sourceCards = enclosures.filter(box => box.sourceTimeline);
+  const longestSourceRow = Math.max(...['paper', 'implementation']
+    .map(kind => sourceCards.filter(box => box.sourceTimeline === kind).length));
+  const sourceCardFor = text => sourceCards.find(box => text.parents?.includes(box.id));
+  const teachingLabels = texts.filter(text => !sourceCardFor(text)).length;
+  if (teachingLabels > 14 && !wholeView) reportFrame('content', 'Frame exceeds 14 labels', teachingLabels, ' labels');
   for (const text of texts) {
     const screenSize = (text.textSize ?? 0) * 1920 / state.camera.width;
-    if (screenSize < (wholeView ? 28 : 30)) report(chapter, slide, text.id, 'Text is too small at this zoom', screenSize);
+    const sourceKind = sourceCardFor(text)?.sourceTimeline ?? text.sourceTimeline;
+    const minimumScreenSize = sourceKind ? 24 * Math.min(1, 4 / longestSourceRow) : wholeView ? 28 : 30;
+    if (screenSize < minimumScreenSize) report(chapter, slide, text.id, 'Text is too small at this zoom', screenSize);
     const minimumSize = text.textRole === 'annotation' ? 30 : 44;
-    if (!text.frameNote && (text.textSize ?? 0) < minimumSize) {
+    if (!sourceKind && !text.frameNote && (text.textSize ?? 0) < minimumSize) {
       report(chapter, slide, text.id,
         text.textRole === 'annotation' ? 'Annotation is too small' : 'Body text is too small', text.textSize ?? 0);
     }

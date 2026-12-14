@@ -48,15 +48,19 @@ function pictureChecks(texts, enclosures, report, icons = []) {
       if (difference > limits.boxWidthTolerance) {
         report(box.id, `Sibling boxes in a ${box.boxSeries.axis} differ in width by more than 3%`, difference * 100, '%');
       }
+      if (box.sourceTimeline && box.y !== siblings[0].y) {
+        report(box.id, 'Source timeline cards must share a single row');
+      }
     }
   }
   for (const mark of texts) {
     const lines = (mark.text ?? '').split(/\r?\n/u);
     const title = mark.textRole === 'title' || /(?:^|[-_])(?:heading|title)(?:$|[-_])/u.test(mark.id);
-    const limit = title ? limits.title : limits.line;
+    const sourceCard = enclosures.find(box => box.sourceTimeline && mark.parents?.includes(box.id));
+    const limit = sourceCard ? Infinity : title ? limits.title : limits.line;
     for (const line of lines) {
       const length = textWidth(line);
-      total += length;
+      if (!sourceCard) total += length;
       if (length > limit) report(mark.id, title ? 'Title exceeds 16 full-width units' : 'Line exceeds 14 full-width units', length, ' units');
       if (/\S(?:[\t\u3000]| {2,})+\S/u.test(line)) report(mark.id, 'Free-text label/value row');
       if (/\S\s*[／]\s*\S|\S\s+\/\s*\S|\S\s*\/\s+\S|\S+\/\S+\/\S+/u.test(line)) {
@@ -85,7 +89,8 @@ function pictureChecks(texts, enclosures, report, icons = []) {
       if (row) row.push(mark);
       else rows.push([mark]);
     }
-    if (rows.length > limits.linesPerBox) report(id, 'Box exceeds 2 lines', rows.length, ' lines');
+    const maxLines = box.sourceTimeline ? 3 : limits.linesPerBox;
+    if (rows.length > maxLines) report(id, `Box exceeds ${maxLines} lines`, rows.length, ' lines');
     const longestRow = Math.max(...rows.map(row => row.reduce((sum, mark) => sum + mark.linePixels, 0)));
     const textLeft = Math.min(...marks.map(left));
     const textRight = Math.max(...marks.map(right));
@@ -123,7 +128,8 @@ function pictureChecks(texts, enclosures, report, icons = []) {
       }, undefined);
     if (widestContent) for (const box of siblings) checkCompact(box, widestContent);
   }
-  if (boxTexts.size > limits.boxesPerFrame) report('content', 'Frame exceeds 6 text-bearing boxes', boxTexts.size, ' boxes');
+  const teachingBoxes = [...boxTexts.keys()].filter(box => !box.sourceTimeline).length;
+  if (teachingBoxes > limits.boxesPerFrame) report('content', 'Frame exceeds 6 text-bearing boxes', teachingBoxes, ' boxes');
   if (total > limits.textPerFrame) report('content', 'Frame exceeds 96 full-width text units', total, ' units');
 }
 

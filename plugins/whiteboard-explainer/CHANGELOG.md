@@ -17,3 +17,4 @@
 - Show what a method does before introducing its source and pinning the credit. Include authors on paper cards, in the chapter-end timeline, and in the scene list links.
 - Use a fixed scene-list handout with a sticky table of contents, numbered headings, one-sentence points, and a still viewer with caption times.
 - Bold the scene list filter labels and give both dropdown arrows room inside their controls.
+- Keep chapter-end papers on one timeline with equal card widths and show each venue and year inside its card.

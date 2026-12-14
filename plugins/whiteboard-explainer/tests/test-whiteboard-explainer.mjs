@@ -225,6 +225,47 @@ try {
       return true;
     });
   });
+  await check('check-board-keeps-papers-on-one-timeline-with-equal-widths', () => {
+    const {papers, labels, axis, ticks, sixPapers, sixCamera, camera} = JSON.parse(run('node', ['-e', `
+      const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
+      const {sourceTimeline, sourceView} = require('./src/videos/whiteboard/board/sourceCards.ts');
+      const {chapters: [, {sources}]} = require('./story.json');
+      const strokes = ink['rule-sources-timeline'];
+      const marks = strokes.flatMap(({mark}) => mark ? [mark] : []);
+      const papers = marks.filter(mark => mark.kind === 'enclosure' && mark.sourceTimeline === 'paper');
+      const labels = marks.filter(mark => mark.kind === 'text');
+      const extra = [1990, 2020].map(year => ({...sources[0], id: 'extra-' + year, year}));
+      const six = sourceTimeline('six', [...sources, ...extra].reverse(), 'ja');
+      console.log(JSON.stringify({
+        papers, labels,
+        axis: strokes.filter(stroke => stroke.id.endsWith('-axis')).map(stroke => stroke.path.d),
+        ticks: strokes.filter(stroke => stroke.id.endsWith('-tick')).map(stroke => stroke.path.d),
+        sixPapers: six.flatMap(({mark}) => mark?.kind === 'enclosure' && mark.sourceTimeline === 'paper' ? [mark] : []),
+        sixCamera: sourceView(six),
+        camera: sourceView(strokes),
+      }));
+    `], example));
+    assert.equal(papers.length, 4);
+    assert.ok(papers.every(({y, w}) => y === papers[0].y && w === papers[0].w));
+    assert.deepEqual(papers.map(({id}) => id.split('-').at(-1)), ['hearst', 'dipre', 'snowball', 'roller']);
+    assert.ok(papers.every(({x}, i) => i === 0 || x > papers[i - 1].x));
+    assert.equal(axis.length, 1);
+    const [, start, axisY, end] = axis[0].match(/^M([-\d.]+) ([-\d.]+)H([-\d.]+)$/).map(Number);
+    assert.ok(start < papers[0].x && end > papers.at(-1).x && axisY > papers[0].y + papers[0].h / 2);
+    assert.equal(ticks.length, papers.length);
+    papers.forEach(({id, x, y, h}, i) => {
+      assert.ok(ticks[i].startsWith(`M${x} `));
+      const lines = labels.filter(mark => mark.parents.includes(id));
+      assert.deepEqual(lines.map(mark => mark.id.split('-').at(-1)), ['title', 'detail', 'metadata']);
+      assert.ok(lines.every(line => Math.abs(line.y - y) + line.h / 2 < h / 2));
+    });
+    assert.deepEqual(labels.filter(mark => mark.id.endsWith('-tag')).map(mark => mark.text), ['\u8ad6\u6587', '\u5b9f\u88c5']);
+    assert.equal(sixPapers.length, 6);
+    assert.ok(sixPapers.every(({y, w}) => y === sixPapers[0].y && w === sixPapers[0].w));
+    assert.match(sixPapers[0].id, /extra-1990$/);
+    assert.match(sixPapers.at(-1).id, /extra-2020$/);
+    assert.ok(sixCamera.width > camera.width);
+  });
   await check('check-board-rejects-the-original-offset-stacks', () => {
     const originalOffsets = `
       const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
@@ -378,8 +419,8 @@ try {
       assert.deepEqual(pins, index > revealAt[i] ? expectedCredits[i] : []);
     }));
     assert.deepEqual(timelineCredits, [
-      'COLING 1992', 'Hearst patterns', 'Hearst', 'WebDB 1998', 'DIPRE', 'Brin',
-      'ACM DL 2000', 'Snowball', 'Agichtein & Gravano', 'ACL 2018', 'Hearst Patterns Revisited', 'Roller et al.',
+      'Hearst patterns', 'Hearst', 'COLING 1992', 'DIPRE', 'Brin', 'WebDB 1998',
+      'Snowball', 'Agichtein & Gravano', 'ACM DL 2000', 'Hearst Patterns Revisited', 'Roller et al.', 'ACL 2018',
     ]);
   });
   await check('scene-list-keeps-previously-rendered-chapters', async () => {
