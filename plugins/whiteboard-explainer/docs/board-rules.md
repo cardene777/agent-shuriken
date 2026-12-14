@@ -25,4 +25,6 @@ Use the caption for explanations. Limit each box to two lines, each line to 14 f
 
 ## Review the drawings
 
+Open each scene with the idea in the running example. After the viewer sees what it does, introduce its paper or implementation with a caption that refers to the action or result just shown. Show the corner credit on the method drawing from that point on. Use the source notes for paper names, authors, venues, and years on scene cards, in the chapter timeline, and in the scene list links.
+
 Check the storyboard for missing steps. Use a still from the end of each hold to check legibility and continuity. Fix the board and rebuild the stills and scene list before rendering any requested scene.

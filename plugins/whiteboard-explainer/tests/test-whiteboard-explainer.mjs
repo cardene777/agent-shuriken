@@ -241,7 +241,7 @@ try {
     assert.throws(() => run('node', ['-e', originalOffsets], example), error => {
       assert.equal(error.status, 1);
       assert.match(error.stderr, /rules-miss-caption-3 separate-name-0\+separate-document-2 Stacked rows differ/);
-      assert.match(error.stderr, /bootstrapping-caption-4 bootstrap-learned\+bootstrap-words Stacked rows differ/);
+      assert.match(error.stderr, /bootstrapping-caption-3 bootstrap-learned\+bootstrap-words Stacked rows differ/);
       return true;
     });
   });
@@ -318,18 +318,22 @@ try {
     const {chapters} = await json(path.join(example, 'story.json'));
     const [, chapter] = chapters;
     assert.deepEqual(chapter.scenes.map(scene => scene.id), [sceneId, 'hearst-pattern', 'bootstrapping', 'rules-miss', 'rule-sources']);
-    const {frames, motions, edges, statuses, rules, centerline, typeLink, loopRoutes, summaryMarks, openers, credits, timelineYears} = JSON.parse(run('node', ['-e', `
+    const {frames, motions, edges, statuses, rules, centerline, typeLink, loopRoutes, summaryMarks,
+      sceneCredits, timelineCredits} = JSON.parse(run('node', ['-e', `
       const {boardTimelineState, boards: [, {timeline, ink, byScene}]} = require('./scripts/board-model.cjs');
       const stills = Object.fromEntries(timeline.slides.map(slide => [slide.id,
         boardTimelineState(timeline, slide.end - 1).drawings.flatMap(({id}) => ink[id])]));
-      const opening = byScene['one-rule-one-phrasing'].slice(1).map(id => stills[id]);
-      const leadSlide = timeline.slides[1];
+      const opening = byScene['one-rule-one-phrasing'].map(id => stills[id])
+        .filter(strokes => strokes.some(({mark}) => mark?.id.endsWith('-pattern')));
+      const leadSlide = timeline.slides[0];
       const {camera} = boardTimelineState(timeline, leadSlide.end - 1);
       const leadFrames = opening[0].filter(({mark}) => mark?.kind === 'enclosure');
       const last = scene => stills[byScene[scene].at(-1)];
       const routes = scene => last(scene).flatMap(({route}) => route ? [[route.from, route.to]] : []);
       const signs = strokes => strokes.flatMap(stroke => stroke.mark?.iconName ?? [])
         .filter(name => ['check', 'cross'].includes(name));
+      const paperCredits = (strokes, prefix) => strokes.flatMap(({mark}) =>
+        mark?.id.startsWith(prefix) && /-(title|detail|metadata)$/.test(mark.id) ? [mark.text] : []);
       console.log(JSON.stringify({
         frames: timeline.slides.map(slide => slide.end - slide.start),
         motions: timeline.steps.filter(step => step.slideId.startsWith('one-rule-one-phrasing-') &&
@@ -342,12 +346,11 @@ try {
         typeLink: routes('hearst-pattern'),
         loopRoutes: routes('bootstrapping'),
         summaryMarks: signs(last('rules-miss')),
-        openers: Object.values(byScene).slice(0, -1).map(([first]) =>
-          stills[first].filter(({mark}) => mark?.id.endsWith('-metadata')).map(({mark}) => mark.text)),
-        credits: Object.values(byScene).slice(0, -1).map(([, ...details]) => details.map(id =>
-          stills[id].filter(({mark}) => mark?.frameNote).map(({mark}) => mark.text))),
-        timelineYears: last('rule-sources').filter(({mark}) => mark?.id.endsWith('-detail') && /[0-9]{4}$/.test(mark.text))
-          .sort((a, b) => a.mark.x - b.mark.x).map(({mark}) => Number(mark.text.slice(-4))),
+        sceneCredits: Object.entries(byScene).slice(0, -1).map(([scene, ids]) => ids.map(id => ({
+          card: paperCredits(stills[id], scene + '-sources-'),
+          pins: stills[id].filter(({mark}) => mark?.frameNote).map(({mark}) => mark.text),
+        }))),
+        timelineCredits: paperCredits(last('rule-sources'), 'rule-sources-timeline-papers-'),
       }));
     `], example));
     assert.ok(frames.every(length => length <= 4 * 30), 'caption changes should be at most four seconds apart');
@@ -362,11 +365,22 @@ try {
       ['bootstrap-loop-rule', 'bootstrap-loop-pair'], ['bootstrap-loop-pair', 'bootstrap-loop-rule'],
     ]);
     assert.deepEqual(summaryMarks, ['check', 'check', 'cross', 'cross']);
-    assert.deepEqual(openers.map(labels => labels.map(label => label.match(/[0-9]{4}$/)?.[0] ?? null)),
-      [[null], ['1992', '2018'], ['1998', '2000'], [null]]);
+    const expectedCards = [
+      ['\u5b9f\u88c5', 'spaCy Matcher', 'DependencyMatcher'],
+      ['\u8ad6\u6587 COLING 1992', 'Hearst patterns', 'Hearst', '\u8ad6\u6587 ACL 2018', 'Hearst Patterns Revisited', 'Roller et al.'],
+      ['\u8ad6\u6587 WebDB 1998', 'DIPRE', 'Brin', '\u8ad6\u6587 ACM DL 2000', 'Snowball', 'Agichtein & Gravano'],
+      ['\u5b9f\u88c5', 'spaCy Matcher', 'DependencyMatcher'],
+    ];
     const expectedCredits = [['spaCy Matcher'], ['Hearst 1992', 'Roller et al. 2018'], ['DIPRE 1998', 'Snowball 2000'], ['spaCy Matcher']];
-    credits.forEach((scene, i) => scene.forEach(frame => assert.deepEqual(frame, expectedCredits[i])));
-    assert.deepEqual(timelineYears, [1992, 1998, 2000, 2018]);
+    const revealAt = [3, 2, 4, 1];
+    sceneCredits.forEach((scene, i) => scene.forEach(({card, pins}, index) => {
+      assert.deepEqual(card, index === revealAt[i] ? expectedCards[i] : []);
+      assert.deepEqual(pins, index > revealAt[i] ? expectedCredits[i] : []);
+    }));
+    assert.deepEqual(timelineCredits, [
+      'COLING 1992', 'Hearst patterns', 'Hearst', 'WebDB 1998', 'DIPRE', 'Brin',
+      'ACM DL 2000', 'Snowball', 'Agichtein & Gravano', 'ACL 2018', 'Hearst Patterns Revisited', 'Roller et al.',
+    ]);
   });
   await check('scene-list-keeps-previously-rendered-chapters', async () => {
     const {chapters} = await json(path.join(example, 'story.json'));
@@ -384,6 +398,10 @@ try {
     checkChapterFilter(html, chapters);
     assert.deepEqual([...html.matchAll(/href="(https?:[^"]+)"/g)].map(([, url]) => url),
       second.sources.map(source => source.url));
+    for (const source of second.sources.filter(({kind}) => kind === 'paper')) {
+      const credit = [source.name, source.authors, source.venue, source.year].join(' ').replaceAll('&', '&amp;');
+      assert.ok(html.includes(credit), 'missing paper credit in the scene list: ' + source.name);
+    }
     assert.deepEqual(await timestamps(), before);
     command(example, 'scene-list', '--chapter', second.id);
     assert.equal(await readFile(index, 'utf8'), html);

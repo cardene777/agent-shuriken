@@ -159,7 +159,7 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[], sou
   const summary = scenes.at(-1);
   if (summary?.sourceSummary) {
     const drawing = summary.id + '-timeline';
-    const strokes = sourceTimeline(drawing, summary.title, sources, lang);
+    const strokes = sourceTimeline(drawing, sources, lang);
     ink[drawing] = strokes;
     byScene[summary.id] = summary.captions.map((caption, index) => {
       const id = captionId(summary, index);

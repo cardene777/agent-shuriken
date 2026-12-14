@@ -617,7 +617,7 @@ const ruleSteps: BoardSlide['steps'][] = [
   [cut(['introduction']), hold()],
   [scan(['researchScan', 'researchDocument']), hold(3)],
   [scan(['researchResult', 'researchEdge']), hold(3)],
-  [scan(['rejectedScan', 'rejectedDocument']), hold(3)],
+  [scan(['rejectedScan', 'rejectedDocument']), hold(2.95)],
   [scan(['priorRule', 'discoveryRule', 'discoveryResult', 'discoveryEdge'], 1.15), hold(2.8)],
   [cut(['recap']), hold(3.9)],
 ];
@@ -743,7 +743,7 @@ const bootstrapSteps: BoardSlide['steps'][] = [
   [turnSheet(chapterView(1400)), cut(['seedDocument']), hold(3.45)],
   [scan(['sourceWords', 'learnedRule']), hold(3.25)],
   [scan(['appliedRule', 'newPair']), hold(3.25)],
-  [scan(['loopCards', 'loopArrows']), hold(3.25)],
+  [scan(['loopCards', 'loopArrows']), hold(2.95)],
 ];
 
 const [missRuleY, missDocumentY] = cardRows([ruleHeight, ruleDocumentHeight]);
@@ -798,27 +798,34 @@ const missesSteps: BoardSlide['steps'][] = [
 ];
 
 const ruleScenes = [
-  [ruleScene, ruleSteps], [hearstScene, hearstSteps], [bootstrapScene, bootstrapSteps], [missesScene, missesSteps],
+  [ruleScene, ruleSteps, 3],
+  [hearstScene, hearstSteps, 2],
+  [bootstrapScene, bootstrapSteps, 4],
+  [missesScene, missesSteps, 1],
 ] as const;
 const ruleSources = ruleChapter.sources! as Source[];
 const sourceInk: Record<string, Stroke[]> = {};
-const ruleSceneSlides = ruleScenes.map(([scene, steps]) => {
+const ruleSceneSlides = ruleScenes.map(([scene, steps, revealAt]) => {
   if (!('sources' in scene) || !scene.sources?.length) throw new Error('Missing sources for ' + scene.id);
   const sources = scene.sources.map(id => ruleSources.find(source => source.id === id)!);
-  const opener = scene.id + '-sources';
-  sourceInk[opener] = sourceCards(opener, sources, 'ja');
+  const card = scene.id + '-sources';
+  sourceInk[card] = sourceCards(card, sources, 'ja');
   let view = ruleView;
-  const withCredits = steps.map((sequence, index) => {
-    const pin = scene.id + '-credit-' + index;
+  const captionSteps = steps.flatMap((sequence, index) => {
     const move = sequence.find(step => step.type === 'turn');
     if (move) view = move.to;
+    if (index < revealAt) return [index === 0 && !move ? [turnSheet(view), ...sequence] : sequence];
+
+    const pin = scene.id + '-credit-' + index;
     sourceInk[pin] = pinnedSources(pin, sources, view);
+    const credited = sequence.map(step => step.type === 'replace' ? {...step, ids: [...step.ids, pin]} : step);
+    if (index > revealAt) return [credited];
+
     return [
-      ...(index === 0 && !move ? [turnSheet(view)] : []),
-      ...sequence.map(step => step.type === 'replace' ? {...step, ids: [...step.ids, pin]} : step),
+      [turnSheet(sourceView(sourceInk[card])), cut([card]), hold(3.4)],
+      move ? credited : [turnSheet(view), ...credited],
     ];
   });
-  const captionSteps = [[turnSheet(sourceView(sourceInk[opener])), cut([opener]), hold(3.4)], ...withCredits];
   return {
     id: scene.id,
     slides: scene.captions.map(({text}, index) => ({
@@ -827,7 +834,7 @@ const ruleSceneSlides = ruleScenes.map(([scene, steps]) => {
   };
 });
 const timelineId = sourcesScene.id + '-timeline';
-sourceInk[timelineId] = sourceTimeline(timelineId, sourcesScene.title, ruleSources, 'ja');
+sourceInk[timelineId] = sourceTimeline(timelineId, ruleSources, 'ja');
 ruleSceneSlides.push({
   id: sourcesScene.id,
   slides: [{

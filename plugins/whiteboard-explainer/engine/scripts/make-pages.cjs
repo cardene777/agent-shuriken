@@ -70,7 +70,8 @@ function writeSceneList(story) {
     '</a><ol>' + scenes.map(scene => '<li><a href="#scene-' + scene.id + '" data-scope="scene">' +
       scene.number + ' ' + heading(scene.title) + '</a></li>').join('') + '</ol></li>').join('');
   const sourceLinks = sources => sources?.length ? '<ul class="sources">' + sources.map(source => {
-    const details = [source.name, source.detail, source.venue, source.year].filter(Boolean).join(' ');
+    const credit = source.kind === 'paper' ? source.authors : source.detail;
+    const details = [source.name, credit, source.venue, source.year].filter(Boolean).join(' ');
     return '<li><a href="' + escape(source.url) + '"><span class="source-kind" data-label="' + source.kind + '">' +
       ui[source.kind] + '</span> ' + escape(details) + '</a></li>';
   }).join('') + '</ul>' : '';

@@ -103,7 +103,7 @@
         {"id": "hearst", "kind": "paper", "name": "Hearst patterns", "shortName": "Hearst", "authors": "Hearst", "venue": "COLING", "year": 1992, "url": "https://aclanthology.org/C92-2082/"},
         {"id": "dipre", "kind": "paper", "name": "DIPRE", "authors": "Brin", "venue": "WebDB", "year": 1998, "url": "https://research.google/pubs/extracting-patterns-and-relations-from-the-world-wide-web/"},
         {"id": "snowball", "kind": "paper", "name": "Snowball", "authors": "Agichtein & Gravano", "venue": "ACM DL", "year": 2000, "url": "https://doi.org/10.1145/336597.336644"},
-        {"id": "roller", "kind": "paper", "name": "Hearst Patterns Revisited", "shortName": "Roller et al.", "timelineName": "Hearst Revisited", "authors": "Roller et al.", "venue": "ACL", "year": 2018, "url": "https://aclanthology.org/P18-2057/"},
+        {"id": "roller", "kind": "paper", "name": "Hearst Patterns Revisited", "shortName": "Roller et al.", "authors": "Roller et al.", "venue": "ACL", "year": 2018, "url": "https://aclanthology.org/P18-2057/"},
         {"id": "spacy", "kind": "implementation", "name": "spaCy Matcher", "detail": "DependencyMatcher", "url": "https://spacy.io/usage/rule-based-matching"}
       ],
       "scenes": [
@@ -113,10 +113,10 @@
           "point": "研究と発見の言い回しを別々の規則にすると、それぞれの関係を拾えます。",
           "sources": ["spacy"],
           "captions": [
-            {"text": "spaCyには、語の並びや係り受けの型を見つける実装があります。", "label": "規則による照合の実装", "icon": "table"},
             {"text": "規則とは、文から名前を拾うために人が書いた文の型です。", "label": "人が書く文の型", "icon": "table"},
             {"text": "文書1では、間に言葉があっても、人と物の名前が枠に入ります。", "label": "人と物の枠が埋まる", "icon": "search"},
             {"text": "型に合う人と物だけを拾い、「研究した」の矢印で結びます。", "label": "研究した", "icon": "graph"},
+            {"text": "今のように文に型を当てる処理は、spaCyのMatcherで実際に試せます。", "label": "規則による照合の実装", "icon": "table"},
             {"text": "文書3の「発見した」は「研究した」に合わず、矢印は出ません。", "label": "研究したに合わない", "icon": "cross"},
             {"text": "「発見した」の型を足すと、文書3からも矢印が出ます。", "label": "発見した", "icon": "check"},
             {"text": "規則は決めた言い回しを正確に拾うので、言い回しが増えるたびに書き足します。", "label": "言い回しごとに規則を足す", "icon": "table"}
@@ -128,10 +128,10 @@
           "point": "「のような」という文の型を使い、ラジウムが元素の一種だと読み取ります。",
           "sources": ["hearst", "roller"],
           "captions": [
-            {"text": "ハーストが1992年に示した型を、ローラーらは2018年に検証しました。", "label": "型を示した論文と追試", "icon": "paper"},
-            {"text": "ハーストは、「何が何の一種か」を見つける文の型を1992年に示しました。", "label": "種類を見つける型", "icon": "table"},
+            {"text": "「例のような種類」という文の型で、何が何の一種かを見つけます。", "label": "種類を見つける型", "icon": "table"},
             {"text": "「のような」を手がかりに、例のラジウムと種類の元素を拾います。", "label": "例と種類を拾う", "icon": "search"},
-            {"text": "2018年には、大量の文で型を数える方法が、語の分布を使う方法を上回る場合が示されました。", "label": "種類の矢印を引く", "icon": "graph"}
+            {"text": "例と種類を拾うこの考え方をハーストが1992年に示し、ローラーらが2018年に検証しました。", "label": "型を示した論文と追試", "icon": "paper"},
+            {"text": "拾った語を結ぶと、ラジウムが元素の一種だと表せます。", "label": "種類の矢印を引く", "icon": "graph"}
           ]
         },
         {
@@ -140,11 +140,11 @@
           "point": "既知の組が出てくる文から規則を作り、その規則を新しい組の発見に使います。",
           "sources": ["dipre", "snowball"],
           "captions": [
-            {"text": "ブリンのDIPREとアギチタインらのSnowballは、種から関係を集めます。", "label": "種から関係を集めた論文", "icon": "paper"},
-            {"text": "ブートストラップは、少数の既知の組を種に、規則と組を交互に増やす方法です。", "label": "既知の組を種にする", "icon": "tag"},
+            {"text": "まず、ピエール・キュリーとラジウムという既知の組を、規則を作る種にします。", "label": "既知の組を種にする", "icon": "tag"},
             {"text": "種の二つの名前が両方出てくる文を探すと、文書3が見つかります。", "label": "二つの名前を探す", "icon": "search"},
             {"text": "名前の間や直後の言葉を抜き出し、名前を置き換えて自動で規則を作ります。", "label": "文から規則を作る", "icon": "table"},
             {"text": "できた規則を別の文に当てると、マリー・キュリーとポロニウムの組が増えます。", "label": "別の文から組を取る", "icon": "check"},
+            {"text": "種から規則と組を増やすこのブートストラップを、DIPREとSnowballの論文が示しました。", "label": "種から関係を集めた論文", "icon": "paper"},
             {"text": "新しい組を次の種にする繰り返しでは、誤った規則も増えることがあります。", "label": "新しい組を次の種に", "icon": "graph"}
           ]
         },
@@ -154,8 +154,8 @@
           "point": "規則にない言い回しでは関係が漏れ、別名で登場する同じ人は別項目に残ります。",
           "sources": ["spacy"],
           "captions": [
-            {"text": "spaCyのように型で照合する方法では、拾える言い回しが規則で決まります。", "label": "型で照合する実装", "icon": "table"},
             {"text": "文書2の「受けた」は「研究した」にも「発見した」にも合わず、受賞を拾えません。", "label": "受賞を拾えない", "icon": "cross"},
+            {"text": "今の例と同じように、spaCyで型を当てると、どの言い回しを拾えるかは規則で決まります。", "label": "型で照合する実装", "icon": "table"},
             {"text": "同じ人を指す二つの名前も、規則で拾っただけでは別々の項目のままです。", "label": "二つの名前が残る", "icon": "person"},
             {"text": "型に合う情報は正確にほぼ費用なしで拾えますが、別の言い回しには規則が要ります。", "label": "規則の長所と限界", "icon": "table"}
           ]
@@ -166,7 +166,7 @@
           "point": "型を使う研究、型を育てる研究、手元で型を試す実装を見返せます。",
           "sourceSummary": true,
           "captions": [
-            {"text": "上段は出版年順の論文、下段は語の並びや係り受けを照合するspaCyの実装です。", "label": "この章の論文と実装", "icon": "paper"}
+            {"text": "上から出版年順に論文を振り返り、最後に型を手元で試す実装を示します。", "label": "この章の論文と実装", "icon": "paper"}
           ]
         }
       ]

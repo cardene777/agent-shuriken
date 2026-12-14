@@ -28,8 +28,8 @@ function sourceRow(id: string, sources: readonly Source[], lang: Language, x: nu
     const date = source.kind === 'paper' ? `${source.venue} ${source.year}` : source.year;
     return {
       name: timeline ? source.timelineName ?? source.name : source.name,
-      detail: source.kind === 'paper' ? timeline ? String(date) : source.authors : source.detail,
-      metadata: timeline ? '' : [tags[lang][source.kind], date].filter(Boolean).join(' '),
+      detail: source.kind === 'paper' ? source.authors : source.detail,
+      metadata: [timeline ? '' : tags[lang][source.kind], date].filter(Boolean).join(' '),
     };
   });
   const size = 56;
@@ -53,34 +53,29 @@ export function sourceCards(id: string, sources: readonly Source[], lang: Langua
   return sourceRow(id, sources, lang, x, y);
 }
 
-export function sourceTimeline(
-  id: string, title: string, sources: readonly Source[], lang: Language, x = 960, y = 488,
-) {
+export function sourceTimeline(id: string, sources: readonly Source[], lang: Language, x = 960, y = 488) {
   const byYear = (a: Source, b: Source) => (a.year ?? Infinity) - (b.year ?? Infinity);
   const papers = sources.filter(source => source.kind === 'paper').sort(byYear);
   const implementations = sources.filter(source => source.kind === 'implementation').sort(byYear);
-  const twoRows = papers.length && implementations.length;
-  const paperY = y + (twoRows ? -65 : 120);
-  const implementationY = y + (twoRows ? 340 : 120);
-  const paperRow = sourceRow(id + '-papers', papers, lang, x, paperY, true);
-  const implementationRow = sourceRow(id + '-implementations', implementations, lang, x, implementationY, true);
-  const paperCards = paperRow.flatMap(({mark}) => mark?.kind === 'enclosure' ? [mark] : []);
-  const axisY = y + (twoRows ? 86 : 271);
-  const first = paperCards[0];
-  const last = paperCards.at(-1);
-  const axis = first && last && first !== last ? [
-    pen(id + '-axis', `M${first.x} ${axisY}H${last.x}`, '#5147ba', 4),
-    ...paperCards.map(card => pen(card.id + '-tick', `M${card.x} ${axisY - 10}v20`, '#5147ba', 5)),
-  ] : [];
-  return [
-    label(id + '-heading', title, x, y - (twoRows ? 365 : 180), 68, colors.ink),
-    ...(papers.length ? [label(id + '-paper-tag', tags[lang].paper, x, paperY - 154, 46, colorFor(papers[0]))] : []),
-    ...paperRow, ...axis,
-    ...(implementations.length ? [
-      label(id + '-implementation-tag', tags[lang].implementation, x, implementationY - 154, 46, colors.teal),
-    ] : []),
-    ...implementationRow,
-  ];
+  const paperRows = Array.from({length: Math.ceil(papers.length / 2)}, (_, i) => papers.slice(i * 2, i * 2 + 2));
+  const rowGap = 352;
+  const top = y - (paperRows.length + Number(implementations.length > 0) - 1) * rowGap / 2;
+  const paperMarks = paperRows.flatMap((papersInRow, i) => {
+    const rowId = id + '-papers-' + i;
+    const rowY = top + i * rowGap;
+    const row = sourceRow(rowId, papersInRow, lang, x, rowY, true);
+    const cards = row.flatMap(({mark}) => mark?.kind === 'enclosure' ? [mark] : []);
+    if (cards.length < 2) return row;
+
+    const axisY = rowY + 145;
+    return [
+      ...row,
+      pen(rowId + '-axis', `M${cards[0].x} ${axisY}H${cards[1].x}`, '#5147ba', 4),
+      ...cards.map(card => pen(card.id + '-tick', `M${card.x} ${axisY - 10}v20`, '#5147ba', 5)),
+    ];
+  });
+  return [...paperMarks, ...sourceRow(id + '-implementations', implementations, lang, x,
+    top + paperRows.length * rowGap, true)];
 }
 
 export function sourceView(strokes: readonly Stroke[]) {

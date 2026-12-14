@@ -10,10 +10,10 @@ A dash marks an arXiv identifier or official repository that was unavailable or 
 
 | Method | Publication | arXiv | Official implementation or reference |
 | --- | --- | --- | --- |
-| Hearst patterns | [Automatic Acquisition of Hyponyms from Large Text Corpora](https://aclanthology.org/C92-2082/), COLING 1992 | — | — |
-| DIPRE | [Extracting Patterns and Relations from the World Wide Web](https://research.google/pubs/extracting-patterns-and-relations-from-the-world-wide-web/), WebDB 1998 | — | — |
-| Snowball | [Snowball: Extracting Relations from Large Plain-Text Collections](https://doi.org/10.1145/336597.336644), ACM Digital Libraries 2000 | — | — |
-| Hearst Patterns Revisited | [Hearst Patterns Revisited: Automatic Hypernym Detection from Large Text Corpora](https://aclanthology.org/P18-2057/), ACL 2018 | — | — |
+| Hearst patterns | Hearst. [Automatic Acquisition of Hyponyms from Large Text Corpora](https://aclanthology.org/C92-2082/), COLING 1992 | — | — |
+| DIPRE | Brin. [Extracting Patterns and Relations from the World Wide Web](https://research.google/pubs/extracting-patterns-and-relations-from-the-world-wide-web/), WebDB 1998 | — | — |
+| Snowball | Agichtein & Gravano. [Snowball: Extracting Relations from Large Plain-Text Collections](https://doi.org/10.1145/336597.336644), ACM Digital Libraries (ACM DL) 2000 | — | — |
+| Hearst Patterns Revisited | Roller et al. [Hearst Patterns Revisited: Automatic Hypernym Detection from Large Text Corpora](https://aclanthology.org/P18-2057/), ACL 2018 | — | — |
 | spaCy Matcher and DependencyMatcher | [Rule-based matching documentation](https://spacy.io/usage/rule-based-matching) | — | [explosion/spaCy](https://github.com/explosion/spaCy) |
 
 ## Open information extraction and distant supervision
