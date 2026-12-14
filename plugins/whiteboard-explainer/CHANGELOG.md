@@ -8,3 +8,4 @@
 - Fade each document card as a unit, center the resulting graph above the caption, and flag text or icons left behind by a disappearing enclosure.
 - Complete the knowledge graph example chapter with a cross-document query, four illustrated stages, and method previews.
 - Keep each stage's method tags visible through the recap, center the chapter's whiteboard layouts above the caption, and clarify the document query diagram.
+- Fit starter cards and the knowledge graph chapter to their content, and check for wide boxes and long connecting arrows.

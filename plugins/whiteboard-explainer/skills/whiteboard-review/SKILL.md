@@ -18,3 +18,4 @@ Talk to the user in the language they write in.
 - Terms at first use. Check that the caption or narration explains each unfamiliar term where it first appears.
 - Picture over text. Check that the mechanism is visible in the shapes, marks, arrows, and movement. Read the caption for the explanation.
 - Centered content. Check the margins to the left and right and above and below the drawing, using the area above the caption bar. Flag a drawing that leaves half the sheet empty.
+- Stretched sideways. Flag boxes with excess room around short text and columns joined by long arrows. Check that camera zoom or larger type makes the compact group fill the frame.

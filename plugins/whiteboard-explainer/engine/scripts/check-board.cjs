@@ -1,6 +1,6 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
 const {boardTimelineState, boards} = require('./board-model.cjs');
-const {pictureChecks, framingChecks} = require('./readability.cjs');
+const {pictureChecks, framingChecks, arrowChecks} = require('./readability.cjs');
 const chapters = boards.map(({id, timeline, ink}) => {
   const declaredMarks = new Map(Object.values(ink).flat()
     .flatMap(({mark}) => mark ? [[mark.id, mark]] : []));
@@ -9,7 +9,7 @@ const chapters = boards.map(({id, timeline, ink}) => {
 const forbiddenCharacters = ['|'];
 const problems = new Set();
 const report = (chapter, slide, id, what, value = 0, unit = 'px') => {
-  const detail = value ? ` (${Number(value.toFixed(1))}${unit})` : '';
+  const detail = value ? ` (${Number(value.toFixed(unit === '×' ? 2 : 1))}${unit})` : '';
   const problem = `Chapter ${chapter} ${slide} ${id} ${what}${detail}`;
   problems.add(problem);
 };
@@ -184,7 +184,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
   const reportFrame = (id, what, value, unit) => report(chapter, slide, id, what, value, unit);
   if (!visible.length) reportFrame('content', 'Caption frame has no visible content');
   checkEnclosureContents(marks, declaredMarks, reportFrame);
-  pictureChecks(texts, enclosures, reportFrame);
+  pictureChecks(texts, enclosures, reportFrame, icons);
   const lineItems = visible.filter(item => item.geometry.pointSets);
 
   const wholeView = state.camera.width > 2880 && visible.length === geometry.filter(item => item.geometry?.box).length;
@@ -241,13 +241,14 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
     }
   }
 
+  const marksById = new Map(marks.map(mark => [mark.id, mark]));
   for (const {stroke, geometry: item} of lineItems.filter(item => item.stroke.route)) {
     const points = item.pointSets[0];
     const length = points.slice(1).reduce((sum, point, index) => sum
       + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0);
     if (length < 120) report(chapter, slide, stroke.id, 'Arrow shaft is too short', length);
 
-    const marksById = new Map(marks.map(mark => [mark.id, mark]));
+    arrowChecks(stroke.route, length, declaredMarks, reportFrame);
     const endpointIds = relatedEndpointIds(stroke.route, marksById);
     for (const enclosure of enclosures) {
       if (endpointIds.has(enclosure.id)) continue;
@@ -307,7 +308,7 @@ function checkBetweenHolds({number, timeline, ink, declaredMarks}) {
       checkEnclosureContents(marks, declaredMarks, reportFrame);
       if (erasing) continue;
       if (!moving) pictureChecks(marks.filter(mark => mark.kind === 'text'),
-        marks.filter(mark => mark.kind === 'enclosure'), reportFrame);
+        marks.filter(mark => mark.kind === 'enclosure'), reportFrame, marks.filter(mark => mark.kind === 'icon'));
       framingChecks(visible.map(({box}) => transformBox(box, camera)), reportFrame);
     }
   }

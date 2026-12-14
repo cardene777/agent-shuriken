@@ -1,7 +1,7 @@
 import {
   enclosure, icon, label, leftLabel, pen, portedEdge, type Stroke,
 } from '../part1/chapterCore';
-import type {IconName} from '../kit';
+import {writingWidth, type Area, type IconName} from '../kit';
 import {colors} from './boardKit';
 import type {BoardSlide, BoardStep} from './timeline';
 
@@ -10,16 +10,55 @@ export const heading = (id: string, text: string): Stroke[] => [label(`${id}-tex
 export const bigHeading = (id: string, text: string, x: number, y: number) => label(id, text, x, y, 84, colors.gold);
 
 type Line = string | readonly [text: string, color: string, size?: number];
+
+export function boxWidth(lines: readonly string[], size: number, accessoryWidth = 0) {
+  return Math.max(...lines.map(line => writingWidth(line, size))) + 64 + accessoryWidth;
+}
+
+export function iconBoxLayout(lines: readonly string[], x: number, size: number, iconSize: number, width?: number) {
+  const gap = 50;
+  const w = width ?? boxWidth(lines, size, iconSize + gap);
+  return {w, iconX: x - (w - iconSize) / 2 + 32, lineX: x + (iconSize + gap) / 2};
+}
+
+export function compactGap(boxWidth: number, ratio = .42) {
+  return Math.max(48, Math.min(220, boxWidth * ratio));
+}
+
+export function rowCenters(widths: readonly number[], center: number, gap = compactGap(Math.min(...widths))) {
+  const rowWidth = widths.reduce((sum, width) => sum + width, 0) + gap * (widths.length - 1);
+  let left = center - rowWidth / 2;
+  return widths.map(width => {
+    const x = left + width / 2;
+    left += width + gap;
+    return x;
+  });
+}
+
+export function fitBoardCamera(marks: readonly Area[], side = 100, inset = 88) {
+  const left = Math.min(...marks.map(mark => mark.x - mark.w / 2));
+  const right = Math.max(...marks.map(mark => mark.x + mark.w / 2));
+  const top = Math.min(...marks.map(mark => mark.y - mark.h / 2));
+  const bottom = Math.max(...marks.map(mark => mark.y + mark.h / 2));
+  const width = Math.max(
+    (right - left) * SMALL.width / (SMALL.width - 2 * side),
+    (bottom - top) * SMALL.width / (976 - 2 * inset),
+  );
+  return {x: (left + right - width) / 2, y: (top + bottom) / 2 - 488 * width / SMALL.width,
+    width, height: width * SMALL.height / SMALL.width};
+}
+
 export function box(
-  id: string, x: number, y: number, w: number, h: number, color: string, lines: readonly Line[],
+  id: string, x: number, y: number, w: number | undefined, h: number, color: string, lines: readonly Line[],
   {size = 48, parents = [], bubble = false, gap = 1.5}: {size?: number; parents?: string[]; bubble?: boolean; gap?: number} = {},
 ): Stroke[] {
   const rows = lines.map(line => typeof line === 'string'
     ? {text: line, color: colors.ink as string, size} : {text: line[0], color: line[1], size: line[2] ?? size});
   const total = rows.reduce((sum, row) => sum + row.size * gap, 0);
   let top = y - total / 2;
+  const width = w ?? Math.max(...rows.map(row => boxWidth([row.text], row.size)));
   return [
-    enclosure(id, x, y, w, h, color, parents, bubble),
+    enclosure(id, x, y, width, h, color, parents, bubble),
     ...rows.map((row, index) => {
       const center = top + row.size * gap / 2;
       top += row.size * gap;
@@ -28,13 +67,17 @@ export function box(
   ];
 }
 export const item = (
-  id: string, name: IconName, text: string, x: number, y: number, w: number,
+  id: string, name: IconName, text: string, x: number, y: number, width?: number,
   color: string = colors.teal, size = 56, parents: string[] = [],
-): Stroke[] => [
-  enclosure(id, x, y, w, size * 2.6, color, parents),
-  icon(`${id}-icon`, name, x - w / 2 + size * 1.4, y, size * 1.5, color, [id, ...parents]),
-  label(`${id}-text`, text, x + size * .9, y, size, colors.ink, [id, `${id}-icon`, ...parents]),
-];
+): Stroke[] => {
+  const iconSize = size * 1.5;
+  const {w, iconX, lineX} = iconBoxLayout([text], x, size, iconSize, width);
+  return [
+    enclosure(id, x, y, w, size * 2.6, color, parents),
+    icon(`${id}-icon`, name, iconX, y, iconSize, color, [id, ...parents]),
+    label(`${id}-text`, text, lineX, y, size, colors.ink, [id, `${id}-icon`, ...parents]),
+  ];
+};
 export const listRow = (
   id: string, name: IconName, text: string, value: string, x: number, y: number, color: string,
 ): Stroke[] => [

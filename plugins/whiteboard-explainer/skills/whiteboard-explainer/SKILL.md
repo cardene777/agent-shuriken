@@ -15,4 +15,9 @@ Talk to the user in the language they write in.
 6. After scene approval, draw the rest of that chapter and show it using `--chapter <chapter-id>` on both export commands. Wait for approval of the chapter before drawing other chapters. Run the commands again after changes. Copy the whole review folder to share the page with its stills.
 7. Write a video only when the user asks for one. Run `npm run render -- --scene <scene-id>` from the project. It produces one MP4 under `out/video/`.
 
-Give each box at most two lines. Keep each line within 14 full-width units and each heading within 16. Use at most six text-bearing boxes and 96 full-width text units in a frame. Replace label-and-value rows and slash-separated strips with marks that show the relationship. Center the content in the area above the caption bar within 4% of its width and 3% of its height. Fill at least 45% of the width and 40% of the height.
+Give each box at most two lines. Keep each line within 14 full-width units and each heading within 16. Use at most six text-bearing boxes and 96 full-width text units in a frame. Replace label-and-value rows and slash-separated strips with marks that show the relationship. Center the content in the area above the caption bar within 4% of its width and 3% of its height.
+
+Fill at least 60% of either board dimension by zooming in on the group or enlarging the type. Keep the gaps short as you scale. Fit each box to its text and padding. Keep arrows between boxes at or below 1.15 times the wider box.
+
+- Good still. Three stacked document cards hug their lines, and the camera makes the centered stack fill most of the board height.
+- Bad still. Two distant columns of equally wide boxes give a three-character name excessive room and make arrows span blank board.

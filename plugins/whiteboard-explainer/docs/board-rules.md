@@ -8,9 +8,14 @@ Plan a large sheet as one 3840 × 2160 drawing. Begin with a 1920 × 1080 view. 
 
 ## Lay out the marks
 
-Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 3% of its height from the center. Use at least 45% of the width and 40% of the height. Leave space between groups and keep strokes clear of labels.
+Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 3% of its height from the center. Fill at least 60% of either dimension by zooming in on the group or enlarging the type. Keep the gaps short as you scale. Leave space between groups and keep strokes clear of labels.
 
-Show relationships with arrows, shapes, and movement. Give arrows at least 120 px of shaft. Use horizontal, vertical, or right-angle routes between ports. Leave at least 48 px between unrelated marks and at least 24 px between a label and its enclosing frame.
+Show relationships with arrows, shapes, and movement. Keep an arrow's shaft at least 120 px long and at most 1.15 times the wider box it connects. Measure the full shaft, including bends. Use horizontal, vertical, or right-angle routes between ports. Leave at least 48 px between unrelated marks and at least 24 px between a label and its enclosing frame.
+
+Fit boxes to their text. A text-bearing box can use up to 1.5 times its widest text row plus 64 px of horizontal padding. A side icon beside the text adds its own width and 32 px to that allowance.
+
+- Good still. Three stacked document cards hug their lines, and the camera makes the centered stack fill most of the board height.
+- Bad still. Two distant columns of equally wide boxes give a three-character name excessive room and make arrows span blank board.
 
 Use the caption for explanations. Limit each box to two lines, each line to 14 full-width units, and each heading to 16. A frame can show six text-bearing boxes and 96 full-width text units. The checker counts a printable ASCII character as 0.57 units. Draw label-and-value relationships and alternatives with marks instead of spacing or slashes.
 

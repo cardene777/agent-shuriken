@@ -6,8 +6,11 @@ const limits = {
   textPerFrame: 96,
   centerX: .04,
   centerY: .03,
-  width: .45,
-  height: .40,
+  frameShare: .60,
+  boxTextRatio: 1.5,
+  boxPadding: 64,
+  iconGap: 32,
+  arrowBoxRatio: 1.15,
 };
 
 const width = 1920;
@@ -24,7 +27,7 @@ const contains = (outer, inner) => left(outer) <= left(inner) && right(outer) >=
 const textWidth = text => Array.from(text.normalize('NFC')).reduce((total, char) =>
   total + (/\p{Mark}/u.test(char) ? 0 : /^[\x20-\x7e]$/.test(char) ? .57 : 1), 0);
 
-function pictureChecks(texts, enclosures, report) {
+function pictureChecks(texts, enclosures, report, icons = []) {
   let total = 0;
   const boxTexts = new Map();
   for (const mark of texts) {
@@ -48,12 +51,14 @@ function pictureChecks(texts, enclosures, report) {
     const box = enclosures.filter(candidate => contains(candidate, mark))
       .sort((a, b) => a.w * a.h - b.w * b.h)[0];
     if (!box) continue;
-    if (!boxTexts.has(box.id)) boxTexts.set(box.id, []);
-    boxTexts.get(box.id).push(...lines.map((line, index) => ({
+    if (!boxTexts.has(box)) boxTexts.set(box, []);
+    boxTexts.get(box).push(...lines.map((line, index) => ({
       ...mark, y: mark.y + index * (mark.textSize ?? mark.h), width: textWidth(line), limit,
+      linePixels: mark.textSize === undefined ? mark.w : textWidth(line) * mark.textSize,
     })));
   }
-  for (const [id, marks] of boxTexts) {
+  for (const [box, marks] of boxTexts) {
+    const {id} = box;
     const rows = [];
     for (const mark of marks.sort((a, b) => a.y - b.y)) {
       const row = rows.find(([first]) => Math.abs(first.y - mark.y) <= Math.min(first.h, mark.h) * .28);
@@ -61,6 +66,19 @@ function pictureChecks(texts, enclosures, report) {
       else rows.push([mark]);
     }
     if (rows.length > limits.linesPerBox) report(id, 'Box exceeds 2 lines', rows.length, ' lines');
+    const longestRow = Math.max(...rows.map(row => row.reduce((sum, mark) => sum + mark.linePixels, 0)));
+    const textLeft = Math.min(...marks.map(left));
+    const textRight = Math.max(...marks.map(right));
+    const textTop = Math.min(...marks.map(top));
+    const textBottom = Math.max(...marks.map(bottom));
+    const iconWidth = icons.filter(icon => icon.parents?.includes(id) && contains(box, icon)
+      && (right(icon) <= textLeft || left(icon) >= textRight)
+      && top(icon) < textBottom && bottom(icon) > textTop)
+      .reduce((sum, icon) => sum + icon.w + limits.iconGap, 0);
+    const boxRatio = (box.w - limits.boxPadding - iconWidth) / longestRow;
+    if (longestRow > 0 && boxRatio > limits.boxTextRatio) {
+      report(id, 'Box exceeds 1.5 times its text width plus padding', boxRatio, '×');
+    }
     for (const row of rows.filter(row => row.length > 1)) {
       const length = row.reduce((sum, mark) => sum + mark.width, 0);
       const limit = Math.min(...row.map(mark => mark.limit));
@@ -75,21 +93,34 @@ function pictureChecks(texts, enclosures, report) {
   if (total > limits.textPerFrame) report('content', 'Frame exceeds 96 full-width text units', total, ' units');
 }
 
-function framingChecks(boxes, report) {
-  if (!boxes.length) return;
+function frameBounds(boxes) {
   const x1 = Math.min(...boxes.map(left));
   const x2 = Math.max(...boxes.map(right));
   const y1 = Math.min(...boxes.map(top));
   const y2 = Math.max(...boxes.map(bottom));
+  return {x1, x2, y1, y2, widthShare: (x2 - x1) / width, heightShare: (y2 - y1) / boardBottom};
+}
+
+function framingChecks(boxes, report) {
+  if (!boxes.length) return;
+  const {x1, x2, y1, y2, widthShare, heightShare} = frameBounds(boxes);
   const dx = Math.abs((x1 + x2 - width) / 2);
   const dy = Math.abs((y1 + y2 - boardBottom) / 2);
   if (dx > width * limits.centerX) report('content', 'Content is off center horizontally', dx, 'px');
   if (dy > boardBottom * limits.centerY) report('content', 'Content is off center vertically', dy, 'px');
-  const widthShare = (x2 - x1) / width;
-  const heightShare = (y2 - y1) / boardBottom;
-  if (widthShare < limits.width) report('content', 'Content covers less than 45% of board width', widthShare * 100, '%');
-  if (heightShare < limits.height) report('content', 'Content covers less than 40% of board height', heightShare * 100, '%');
+  const frameShare = Math.max(widthShare, heightShare);
+  if (frameShare < limits.frameShare) report('content', 'Content covers less than 60% of either board dimension', frameShare * 100, '%');
   if (y2 > boardBottom - 42) report('content', 'Content is too close to the caption', y2 - boardBottom + 42, 'px');
 }
 
-module.exports = {pictureChecks, framingChecks};
+function arrowChecks(route, length, marksById, report) {
+  const from = marksById.get(route.from);
+  const to = marksById.get(route.to);
+  if (from?.kind !== 'enclosure' || to?.kind !== 'enclosure' || from.virtual || to.virtual) return;
+  const ratio = length / Math.max(from.w, to.w);
+  if (ratio > limits.arrowBoxRatio) {
+    report(route.id, 'Arrow exceeds 1.15 times the wider endpoint box', ratio, '×');
+  }
+}
+
+module.exports = {pictureChecks, framingChecks, arrowChecks};

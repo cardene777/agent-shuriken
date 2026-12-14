@@ -2,9 +2,9 @@ import {createElement, Fragment} from 'react';
 import {getLength, getPointAtLength} from '@remotion/paths';
 import story from '../story.json';
 import {Label} from './videos/styles-v2/frame';
-import {SMALL} from './videos/whiteboard/board/boardParts';
+import {boxWidth, compactGap, fitBoardCamera, iconBoxLayout, rowCenters} from './videos/whiteboard/board/boardParts';
 import {colors} from './videos/whiteboard/board/boardKit';
-import {FPS, SHEET} from './videos/whiteboard/board/WholeSample';
+import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, type BoardSlide, type CameraRect} from './videos/whiteboard/board/timeline';
 import {Writing, writingWidth} from './videos/whiteboard/kit';
 import {enclosure, icon, label, pen, portedEdge, portedElbowEdge, type Stroke} from './videos/whiteboard/part1/chapterCore';
@@ -14,26 +14,34 @@ export {FPS};
 const violet = '#5147ba';
 const people = '#996621';
 const documentColor = '#617579';
-const documentY = [266, 488, 710];
+const documentY = [263, 488, 713];
 const documentX = 960;
-const paperX = 560;
-const documentWidth = 1020;
-const documentHeight = 170;
+const documentHeight = 176;
 const textSize = 46;
 const lineGap = 63;
-const lineX = 1000;
 const nameSize = 48;
 const mergeOffset = 57;
 const nodeArrival = .65;
 const cardExit = .75;
 const {documentLines, terms: names, relations} = story.example;
+const leftWidths = [boxWidth([names.marie, '（' + names.alias + '）'], nameSize), boxWidth([names.pierre], nameSize)];
+const rightWidth = boxWidth([names.prize], nameSize);
+const leftWidth = Math.max(...leftWidths);
+const [peopleColumn, topicColumn] = rowCenters([leftWidth, rightWidth], documentX, compactGap(rightWidth, .46));
+const peopleRight = peopleColumn + leftWidth / 2;
+const topicLeft = topicColumn - rightWidth / 2;
+function node(text: string, color: string, y: number, column: 'people' | 'topic', width = boxWidth([text], nameSize),
+  h = 110) {
+  const x = column === 'people' ? peopleRight - width / 2 : topicLeft + width / 2;
+  return {text, color, x, y, w: width, h};
+}
 const nodes = {
-  marie: {text: names.marie, color: people, x: 535, y: 402, w: 510, h: 218},
-  prize: {text: names.prize, color: violet, x: 1385, y: 232, w: 500, h: 110},
-  radioactivity: {text: names.radioactivity, color: colors.teal, x: 1385, y: 402, w: 460, h: 110},
-  university: {text: names.university, color: colors.teal, x: 1385, y: 572, w: 460, h: 110},
-  pierre: {text: names.pierre, color: people, x: 535, y: 743, w: 530, h: 110},
-  radium: {text: names.radium, color: colors.teal, x: 1385, y: 743, w: 460, h: 110},
+  marie: node(names.marie, people, 402, 'people', leftWidths[0], 218),
+  prize: node(names.prize, violet, 232, 'topic'),
+  radioactivity: node(names.radioactivity, colors.teal, 402, 'topic'),
+  university: node(names.university, colors.teal, 572, 'topic'),
+  pierre: node(names.pierre, people, 743, 'people'),
+  radium: node(names.radium, colors.teal, 743, 'topic'),
 };
 const terms = [
   ...Object.values(nodes).map(({text, color}) => ({text, color})),
@@ -45,12 +53,11 @@ function lineY(y: number, row: number) {
   return y + (row - .5) * lineGap;
 }
 
-function documentFrame(id: string, y: number) {
-  return enclosure(id, documentX, y, documentWidth, documentHeight, documentColor);
-}
+const paperSize = 62;
+const documentCards = documentLines.map(lines => iconBoxLayout(lines, documentX, textSize, paperSize));
 
 function sourceLine(id: string, text: string, y: number, parent: string, highlighted: boolean,
-  highlights = terms, center = lineX): Stroke {
+  center: number, highlights = terms): Stroke {
   const stroke = label(id, text, center, y, textSize, colors.ink, [parent]);
   if (!highlighted) return stroke;
   stroke.draw = () => {
@@ -75,11 +82,12 @@ function documents(stage: 'read' | 'highlight'): Stroke[] {
     const highlighted = stage === 'highlight';
     const id = stage + '-document-' + (i + 1);
     const y = documentY[i];
+    const {w, iconX, lineX} = documentCards[i];
     return [
-      documentFrame(id, y),
-      icon(id + '-paper', 'paper', paperX, y, 62, documentColor, [id]),
+      enclosure(id, documentX, y, w, documentHeight, documentColor),
+      icon(id + '-paper', 'paper', iconX, y, paperSize, documentColor, [id]),
       ...lines.map((text, row) =>
-        sourceLine(id + '-line-' + row, text, lineY(y, row), id, highlighted)),
+        sourceLine(id + '-line-' + row, text, lineY(y, row), id, highlighted, lineX)),
     ];
   });
 }
@@ -92,7 +100,7 @@ function termOrigins() {
         const offset = line.indexOf(text);
         if (offset === -1) continue;
         const prefix = line.slice(0, offset);
-        const x = lineX - writingWidth(line, textSize) / 2 + writingWidth(prefix, textSize)
+        const x = documentCards[document].lineX - writingWidth(line, textSize) / 2 + writingWidth(prefix, textSize)
           + writingWidth(text, textSize) / 2;
         origins.set(text, {x, y: lineY(documentY[document], row)});
       }
@@ -185,9 +193,15 @@ const arrows = connections.flatMap(({from, to, side, text, color}) => {
   const arrow = side === 'right'
     ? portedEdge(id, from, side, .5, to, 'left', .5, color)
     : portedElbowEdge(id, from, side, .84, to, 'left', .5, 'vertical-first', color);
-  const x = (arrow.route!.ports.from.point.x + arrow.route!.ports.to.point.x) / 2;
-  return [arrow, label(id + '-relation', text, x, nodes[to].y - 44, 39, color, [], undefined, undefined, 'annotation')];
+  const size = 36;
+  const mid = (arrow.route!.ports.from.point.x + arrow.route!.ports.to.point.x) / 2;
+  const x = Math.min(mid, topicLeft - writingWidth(text, size) / 2 - 28);
+  const labelOffset = to === 'university' ? 37 : 53;
+  return [arrow, label(id + '-relation', text, x, nodes[to].y - labelOffset, size, color, [], undefined, undefined, 'annotation')];
 });
+
+const marks = (strokes: readonly Stroke[]) => strokes.flatMap(({mark}) => mark ? [mark] : []);
+const constructionView = fitBoardCamera([...marks(read), ...marks(graph), ...marks(arrows)], 100, 77);
 
 const constructionSteps: BoardSlide['steps'][] = [
   [{type: 'replace', ids: ['read'], seconds: 1 / FPS}, {type: 'hold', seconds: 3.4}],
@@ -209,17 +223,22 @@ function filledFrame(stroke: Stroke, color: string, opacity = .12): Stroke {
 
 const questionY = 185;
 const questionHeight = 176;
-const resultX = 960;
-const resultWidth = 1150;
+const resultX = documentX + 54;
 const resultHeight = 154;
 const resultGap = 48;
 const firstResultY = questionY + questionHeight / 2 + resultGap + resultHeight / 2;
+const questionLines = ['1903年に受賞した人は、', 'どこで研究した？'];
+const questionSize = 56;
+const searchSize = 82;
+const questionCard = iconBoxLayout(questionLines, documentX, questionSize, searchSize);
 const question = [
-  enclosure('question', resultX, questionY, resultWidth, questionHeight, violet),
-  icon('question-icon', 'search', 500, questionY, 82, violet, ['question']),
-  label('question-first', '1903年に受賞した人は、', 1000, questionY - 31, 56, violet, ['question']),
-  label('question-last', 'どこで研究した？', 1000, questionY + 31, 56, violet, ['question']),
+  enclosure('question', documentX, questionY, questionCard.w, questionHeight, violet),
+  icon('question-icon', 'search', questionCard.iconX, questionY, searchSize, violet, ['question']),
+  ...questionLines.map((text, row) => label('question-line-' + row, text, questionCard.lineX,
+    questionY + (row - .5) * 62, questionSize, violet, ['question'])),
 ];
+const resultCards = documentLines.map(lines => iconBoxLayout(lines, resultX, textSize, paperSize));
+const resultLeft = resultX - Math.max(...resultCards.map(card => card.w)) / 2;
 
 function searchResults(state: 'question' | 'match' | 'blocked'): Stroke[] {
   return [...question, ...documentLines.flatMap((lines, i) => {
@@ -228,16 +247,17 @@ function searchResults(state: 'question' | 'match' | 'blocked'): Stroke[] {
     const matched = i === 1 && state !== 'question';
     const blocked = i === 0 && state === 'blocked';
     const color = matched ? violet : blocked ? colors.teal : documentColor;
-    const frame = enclosure(id, resultX, y, resultWidth, resultHeight, color);
+    const {w, iconX, lineX} = resultCards[i];
+    const frame = enclosure(id, resultX, y, w, resultHeight, color);
     const highlights = matched ? [{text: '1903年', color}, {text: 'ノーベル物理学賞を受けた', color}]
       : [{text: names.university, color}];
     return [
       matched || blocked ? filledFrame(frame, color, .065) : frame,
-      label(id + '-name', '文書' + (i + 1), 302, y, 44, color),
-      icon(id + '-paper', 'paper', 510, y, 59, color, [id]),
+      label(id + '-name', '文書' + (i + 1), resultLeft - 94, y, 44, color),
+      icon(id + '-paper', 'paper', iconX, y, paperSize, color, [id]),
       ...lines.map((text, row) =>
-        sourceLine(id + '-line-' + row, text, y + (row ? 28 : -28), id, matched || blocked, highlights, 1010)),
-      ...(blocked ? [icon('keyword-stop', 'cross', resultX + resultWidth / 2 + 45, y, 64, colors.vermilion)] : []),
+        sourceLine(id + '-line-' + row, text, y + (row ? 28 : -28), id, matched || blocked, lineX, highlights)),
+      ...(blocked ? [icon('keyword-stop', 'cross', resultX + w / 2 + 52, y, 64, colors.vermilion)] : []),
     ];
   })];
 }
@@ -273,53 +293,61 @@ function traceRelation(id: typeof queryEdges[number], color: string, reverse = f
   }};
 }
 
-const graphFocus = {x: 80, y: 42, width: 1760, height: 990};
-const wholeSheet = {x: 0, y: 0, ...SHEET};
+const graphFocus = fitBoardCamera(marks([...graph, ...arrows]), 100, 93);
+const keywordQuestion = searchResults('question');
+const keywordMatch = searchResults('match');
+const keywordBlocked = searchResults('blocked');
+const keywordView = fitBoardCamera(marks(keywordBlocked), 100, 104);
 const cut = (ids: string[]): BoardSlide['steps'][number] => ({type: 'replace', ids, seconds: 1 / FPS});
 const draw = (id: string, seconds: number): BoardSlide['steps'][number] => ({type: 'draw', ids: [id], seconds});
 const hold = (seconds = 3.2): BoardSlide['steps'][number] => ({type: 'hold', seconds});
 const camera = (to: CameraRect, seconds: number): BoardSlide['steps'][number] => ({type: 'camera', to, seconds});
 const erase = (...ids: string[]): BoardSlide['steps'][number] => ({type: 'erase', ids, seconds: .38});
 const searchSteps: BoardSlide['steps'][] = [
-  [erase('graph', 'arrows'), cut(['keywordQuestion']), hold()],
+  [erase('graph', 'arrows'), camera(keywordView, 1 / FPS), cut(['keywordQuestion']), hold()],
   [cut(['keywordMatch']), hold()],
   [cut(['keywordBlocked']), hold()],
-  [erase('keywordBlocked'), cut(['queryGraph', 'awardStart']), camera(graphFocus, .65), draw('awardTrace', .9), hold(2.8)],
+  [erase('keywordBlocked'), camera(graphFocus, .65), cut(['queryGraph', 'awardStart']), draw('awardTrace', .9), hold(2.8)],
   [draw('researchTrace', .9), hold(3)],
   [hold(3.6)],
 ];
 
-const stageCards = [
-  {id: 'extract', name: '抜き出す', icon: 'scissors', x: 600, color: documentColor},
-  {id: 'schema', name: '型に合わせる', icon: 'table', x: 1480, color: violet},
-  {id: 'merge-names', name: '名寄せ', icon: 'tag', x: 2360, color: people},
-  {id: 'search-graph', name: '検索に使う', icon: 'search', x: 3240, color: colors.teal},
+const stageSpecs = [
+  {id: 'extract', name: '抜き出す', icon: 'scissors', width: 630, color: documentColor},
+  {id: 'schema', name: '型に合わせる', icon: 'table', width: 650, color: violet},
+  {id: 'merge-names', name: '名寄せ', icon: 'tag', width: boxWidth([names.marie], 70) + 52, color: people},
+  {id: 'search-graph', name: '検索に使う', icon: 'search', width: 620, color: colors.teal},
 ] as const;
-
-const stageFrames = stageCards.map(({id, name, icon: symbol, color, x}) => [
-  enclosure(id, x, 960, 770, 720, color),
-  label(id + '-heading', name, x, 510, 94, color),
-  icon(id + '-icon', symbol, x, 749, 138, color, [id]),
+const stageWidths = stageSpecs.map(({width}) => width);
+const stageCenters = rowCenters(stageWidths, 1920, compactGap(Math.min(...stageWidths), .09));
+const stageCards = stageSpecs.map((card, index) => ({...card, x: stageCenters[index]}));
+const [extractX, schemaX, namesX, searchX] = stageCenters;
+const stageFrames = stageCards.map(({id, name, icon: symbol, color, x, width}) => [
+  enclosure(id, x, 960, width, 682, color),
+  label(id + '-heading', name, x, 543, 94, color),
+  icon(id + '-icon', symbol, x, 734, 138, color, [id]),
 ]);
 
 const extractionPicture = [
-  enclosure('mini-source', 600, 950, 552, 154, documentColor, ['extract']),
-  pen('mini-source-lines', 'M374 922h81 M616 922h195 M374 976h182 M604 976h207', documentColor, 17, .65),
-  pen('mini-source-highlight', 'M480 922h108', colors.teal, 29, .5),
-  pen('mini-extract-trail', 'M600 1054v60 m-18 -18 18 18 18 -18', colors.teal, 11),
-  filledFrame(enclosure('mini-paris', 600, 1203, 340, 124, colors.teal, ['extract']), colors.teal),
-  label('mini-paris-name', names.university, 600, 1203, 67, colors.teal, ['mini-paris', 'extract']),
+  enclosure('mini-source', extractX, 934, 510, 154, documentColor, ['extract']),
+  pen('mini-source-lines', `M${extractX - 216} 907h81 m150 0h197 M${extractX - 216} 961h173 m55 0h200`,
+    documentColor, 17, .65),
+  pen('mini-source-highlight', `M${extractX - 111} 907h103`, colors.teal, 29, .5),
+  pen('mini-extract-trail', `M${extractX} 1035v54 m-18 -18 18 18 18 -18`, colors.teal, 11),
+  filledFrame(enclosure('mini-paris', extractX, 1185, boxWidth([names.university], 67), 124,
+    colors.teal, ['extract']), colors.teal),
+  label('mini-paris-name', names.university, extractX, 1185, 67, colors.teal, ['mini-paris', 'extract']),
 ];
 
 const schemaPicture: Stroke[] = [
-  {text: '人', x: 1255, color: people},
-  {text: '物', x: 1480, color: colors.teal},
-  {text: '賞', x: 1705, color: violet},
+  {text: '人', x: schemaX - 194, color: people},
+  {text: '物', x: schemaX, color: colors.teal},
+  {text: '賞', x: schemaX + 194, color: violet},
 ].flatMap(({text, x, color}, index) => {
   const id = 'mini-slot-' + index;
   const chip = filledFrame(enclosure(id + '-chip', x, 1053, 123, 84, color, ['schema', id]), color, .28);
   return [
-    enclosure(id, x, 1084, 184, 316, color, ['schema']),
+    enclosure(id, x, 1073, boxWidth([text], 68) + 24, 304, color, ['schema']),
     pen(id + '-guide', 'M' + x + ' 857v52 m-15 -16 15 16 15 -16', color, 9, .7),
     {...chip, draw(p: number) {
       return createElement('g', {transform: 'translate(0 ' + (-116 * (1 - p)) + ')'},
@@ -330,29 +358,31 @@ const schemaPicture: Stroke[] = [
 });
 
 const namesPicture = [
-  filledFrame(enclosure('mini-name-marie', 2360, 931, 665, 129, people, ['merge-names']), people),
-  label('mini-name-marie-text', names.marie, 2360, 931, 70, people, ['mini-name-marie', 'merge-names']),
-  pen('mini-equals', 'M2327 1036h66 M2327 1064h66', people, 12),
-  filledFrame(enclosure('mini-name-alias', 2360, 1166, 665, 129, people, ['merge-names']), people),
-  label('mini-name-alias-text', names.alias, 2360, 1166, 70, people, ['mini-name-alias', 'merge-names']),
+  ...[{id: 'mini-name-marie', text: names.marie, y: 930}, {id: 'mini-name-alias', text: names.alias, y: 1166}]
+    .flatMap(({id, text, y}) => [
+      filledFrame(enclosure(id, namesX, y, boxWidth([text], 70), 129, people, ['merge-names']), people),
+      label(id + '-text', text, namesX, y, 70, people, [id, 'merge-names']),
+    ]),
+  pen('mini-equals', `M${namesX - 33} 1036h66 M${namesX - 33} 1064h66`, people, 12),
 ];
 
+const prizeX = searchX + 128;
+const personX = searchX - 128;
 const pathPicture = [
-  filledFrame(enclosure('mini-path-prize', 3420, 906, 244, 142, violet, ['search-graph']), violet),
-  filledFrame(enclosure('mini-path-marie', 3050, 1054, 244, 142, people, ['search-graph']), people),
-  filledFrame(enclosure('mini-path-paris', 3420, 1202, 244, 142, colors.teal, ['search-graph']), colors.teal),
+  filledFrame(enclosure('mini-path-prize', prizeX, 890, 196, 128, violet, ['search-graph']), violet),
+  filledFrame(enclosure('mini-path-marie', personX, 1038, 196, 128, people, ['search-graph']), people),
+  filledFrame(enclosure('mini-path-paris', prizeX, 1186, 196, 128, colors.teal, ['search-graph']), colors.teal),
   portedElbowEdge('mini-path-award', 'mini-path-marie', 'top', .55, 'mini-path-prize', 'left', .5, 'vertical-first', violet),
   portedElbowEdge('mini-path-university', 'mini-path-marie', 'bottom', .55, 'mini-path-paris', 'left', .5, 'vertical-first', colors.teal),
-  pen('mini-path-medal', 'M3389 870l18 27 M3451 870l-18 27 M3420 896a20 20 0 1 1 0 40a20 20 0 1 1 0 -40', violet, 8),
-  icon('mini-path-person-icon', 'person', 3050, 1054, 76, people, ['mini-path-marie']),
-  icon('mini-path-check', 'check', 3420, 1202, 94, colors.teal, ['mini-path-paris']),
+  icon('mini-path-trophy', 'trophy', prizeX, 890, 96, violet, ['mini-path-prize']),
+  icon('mini-path-person-icon', 'person', personX, 1038, 76, people, ['mini-path-marie']),
+  icon('mini-path-check', 'check', prizeX, 1186, 94, colors.teal, ['mini-path-paris']),
 ];
 
 const stagePictures = [extractionPicture, schemaPicture, namesPicture, pathPicture];
 const stageRow = stageFrames.flat();
 const stageInk = Object.fromEntries(stagePictures.map((picture, i) => ['picture-' + i, picture]));
-const stageView = {...wholeSheet, y: -84};
-const methodsView = {...wholeSheet, y: 53};
+const stageView = fitBoardCamera(marks(stageRow));
 const stageSteps: BoardSlide['steps'][] = [
   [erase('queryGraph', 'awardStart', 'awardTrace', 'researchTrace'), camera(stageView, .48),
     cut(['stageRow']), draw('picture-0', .85), hold(3)],
@@ -372,7 +402,7 @@ const methodInk = Object.fromEntries(stageCards.map(({color, x}, stage) => {
   const tags = methodNames[stage].flatMap((names, row) => {
     const size = 65;
     const y = 1418 + row * 138;
-    const gap = 56;
+    const gap = 50;
     const widths = names.map(name => writingWidth(name, size) + 36);
     let left = x - (widths.reduce((total, w) => total + w, 0) + gap * (names.length - 1)) / 2;
     return names.map((name, index) => {
@@ -387,6 +417,7 @@ const methodInk = Object.fromEntries(stageCards.map(({color, x}, stage) => {
   });
   return ['method-tags-' + stage, tags];
 }));
+const methodsView = fitBoardCamera(marks([...stageRow, ...Object.values(methodInk).flat()]));
 
 const methodSteps: BoardSlide['steps'][] = stageCards.map((_, i) => [
   // Reframe at the scene boundary to make room for both rows of tags.
@@ -414,16 +445,14 @@ export const boards = [{
   title: chapter.title,
   ink: {
     read, highlighted, merge, graph, arrows,
-    keywordQuestion: searchResults('question'),
-    keywordMatch: searchResults('match'),
-    keywordBlocked: searchResults('blocked'),
+    keywordQuestion, keywordMatch, keywordBlocked,
     queryGraph,
     awardStart: [nodeHighlight('prize')],
     awardTrace: [traceRelation('to-prize', violet, true), nodeHighlight('marie')],
     researchTrace: [traceRelation('to-university', colors.teal), nodeHighlight('university'),
-      pen('answer-check', 'M1525 573l15 15 31 -34', colors.teal, 8)],
+      pen('answer-check', `M${nodes.university.x + nodes.university.w / 2 + 25} 573l15 15 31 -34`, colors.teal, 8)],
     stageRow, ...stageInk, ...methodInk,
   },
   byScene: Object.fromEntries(sceneSlides.map(({id, slides}) => [id, slides.map(slide => slide.id)])),
-  timeline: createBoardTimeline(sceneSlides.flatMap(({slides}) => slides), FPS, SMALL),
+  timeline: createBoardTimeline(sceneSlides.flatMap(({slides}) => slides), FPS, constructionView),
 }];

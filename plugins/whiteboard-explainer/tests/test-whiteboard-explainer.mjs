@@ -75,6 +75,16 @@ try {
     story.chapters.push({...chapter, id: 'another-chapter', title: 'Last part',
       scenes: [{...scene, id: 'another-scene', title: 'Last action'}]});
     await writeFile(storyFile, JSON.stringify(story));
+    const {widths, gap, cameraWidth} = JSON.parse(run('node', ['-e', `
+      const {boards: [{timeline, ink}]} = require('./scripts/board-model.cjs');
+      const cards = ink['first-scene-panel'].filter(({mark}) => mark?.kind === 'enclosure').map(({mark}) => mark);
+      const [left, right] = cards;
+      console.log(JSON.stringify({widths: cards.map(card => card.w), gap: right.x - left.x - (left.w + right.w) / 2,
+        cameraWidth: timeline.steps.find(step => step.type === 'hold').cameraTo.width}));
+    `], fresh));
+    assert.notEqual(widths[0], widths[1], 'starter cards should fit their own label lengths');
+    assert.ok(gap < Math.min(...widths) / 2, 'starter cards should stay together');
+    assert.ok(cameraWidth < 1920, 'starter camera should zoom to the content');
     await review(fresh, '--scene', scene.id);
     const out = path.join(fresh, 'out/review');
     assert.deepEqual((await readdir(path.join(out, 'stills'))).sort(), ['first-scene-caption-1.png', 'scene-hashes.json']);
@@ -115,8 +125,8 @@ try {
     const [timeline] = JSON.parse(run('node', ['-e', "console.log(JSON.stringify(require('./scripts/board-model.cjs').boards.map(board => board.timeline.steps)))"], example));
     assert.ok(timeline.some(step => step.type === 'replace' && step.animate), 'terms should move together');
     assert.ok(timeline.every(step => step.caption), 'captions should be continuous');
-    assert.ok(timeline.some(step => step.type === 'camera' && step.cameraTo.width === 3840),
-      'the camera should show the entire four-stage sheet');
+    const stageView = timeline.find(step => step.type === 'hold' && step.slideId === 'four-stages-caption-4').cameraTo;
+    assert.ok(stageView.width > 1920 && stageView.width < 3840, 'the camera should fit the compact stage row');
     assert.ok(timeline.every(step => step.end - step.start <= 4 * 30),
       'a captioned drawing or hold should move on within four seconds');
     const visibleTags = JSON.parse(run('node', ['-e', `

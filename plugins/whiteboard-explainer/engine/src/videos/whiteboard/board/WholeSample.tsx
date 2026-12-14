@@ -2,7 +2,7 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {colors, drawInOrder, DrawStroke} from './boardKit';
 import {BoardStage} from './BoardStage';
 import {PageTurn} from './PageTurn';
-import {bigHeading, partSlide, SMALL, wholeSlide} from './boardParts';
+import {bigHeading, boxWidth, compactGap, fitBoardCamera, rowCenters, SMALL, wholeSlide} from './boardParts';
 import {iconStrokes} from './icons';
 import {boardTimelineState, createBoardTimeline, type BoardSlide} from './timeline';
 import {enclosure, icon, label, pen, portedEdge, type Stroke} from '../part1/chapterCore';
@@ -36,24 +36,25 @@ const panels = [
 const captionId = (scene: Scene, i: number) => scene.id + '-caption-' + (i + 1);
 const cardId = (scene: Scene, side: number) => scene.id + '-card-' + side;
 
-function card(id: string, x: number, y: number, {icon: name, title, lines, style}: Card, index: number, compact: boolean): Stroke[] {
+function card(id: string, x: number, y: number, width: number, {icon: name, title, lines, style}: Card,
+  index: number): Stroke[] {
   if (!Object.hasOwn(iconStrokes, name)) throw new Error('Unknown board icon: ' + name);
   const color = style === 'no' ? colors.vermilion : index === 0 ? colors.teal : violet;
   const strokes = [
-    enclosure(id, x, y, compact ? 422 : 648, 450, color, [], style === 'question'),
+    enclosure(id, x, y, width, 432, color, [], style === 'question'),
     icon(id + '-icon', name as IconName, x, y - 156, 72, color, [id]),
     label(id + '-title', title, x, y - 70, 56, colors.ink, [id, id + '-icon']),
-    pen(id + '-divider', compact ? `M${x - 176} ${y - 34}h352` : `M${x - 265} ${y - 34}h530`, colors.pale, 5),
+    pen(id + '-divider', `M${x - width / 2 + 32} ${y - 34}h${width - 64}`, colors.pale, 5),
     ...lines.map((line, lineIndex) =>
       label(id + '-line-' + lineIndex, line, x, y + 71 + (lineIndex - (lines.length - 1) / 2) * 66,
         56, lineIndex === 0 ? color : colors.ink, [id, id + '-result'])),
   ];
   if (style === 'yes' || style === 'no') {
-    strokes.push(icon(id + '-result', style === 'yes' ? 'check' : 'cross', x + (compact ? 155 : 235),
+    strokes.push(icon(id + '-result', style === 'yes' ? 'check' : 'cross', x + width / 2 - 50,
       y + 164, 62, color, [id]));
   }
   if (style === 'document') {
-    const d = 'M' + (x + (compact ? 139 : 252)) + ' ' + (y - 224) + 'l70 68h-70z';
+    const d = 'M' + (x + width / 2 - 72) + ' ' + (y - 216) + 'l70 68h-70z';
     strokes.push(pen(id + '-fold', d, color, 6));
   }
   return strokes;
@@ -98,12 +99,14 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
     const bodyY = y + 538;
     const compact = cards.length === 3;
     const reverse = index >= 2 && scene.links === undefined && !compact;
-    const positions = compact ? [375, 960, 1545] : reverse ? [1420, 500] : [500, 1420];
+    const widths = cards.map(({title, lines}) => boxWidth([title, ...lines], 56));
     const links = scene.table ? [] : scene.links ?? (compact ? [] : ['']);
+    const gap = Math.max(links.length ? 154 : 0, compactGap(Math.min(...widths)));
+    const positions = reverse ? rowCenters([...widths].reverse(), 960, gap).reverse() : rowCenters(widths, 960, gap);
     ink[drawingId] = [
       bigHeading(drawingId + '-heading', scene.title, x + 960, y + 210),
       ...(scene.table ? comparisonTable(drawingId, x, y, scene.table) : cards.flatMap(
-        (entry, cardIndex) => card(cardId(scene, cardIndex), x + positions[cardIndex], bodyY, entry, cardIndex, compact),
+        (entry, cardIndex) => card(cardId(scene, cardIndex), x + positions[cardIndex], bodyY, widths[cardIndex], entry, cardIndex),
       )),
     ];
     ink[linkId] = links.flatMap((text, linkIndex) => [
@@ -135,16 +138,13 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
         const overview = wholeSlide(frameId, caption.text, 0, 0);
         slides.push({...overview, steps: [overview.steps[0], {type: 'draw', ids: [strip], seconds: 1.9}, overview.steps[1]]});
       } else if (i === 0) {
-        if (links.length) {
-          slides.push(partSlide(frameId, caption.text, [drawingId], 2.8, [x, y, 1920],
-            [x - 28, y - 15.75, 1976], linkId));
-        } else {
-          slides.push({id: frameId, caption: caption.text, steps: [
-            {type: 'camera', to: {x, y, width: 1920, height: 1080}, seconds: 1.4},
-            {type: 'draw', ids: [drawingId], seconds: 2.8},
-            {type: 'hold', seconds: 3},
-          ]});
-        }
+        const marks = [...ink[drawingId], ...ink[linkId]].flatMap(({mark}) => mark ? [mark] : []);
+        slides.push({id: frameId, caption: caption.text, steps: [
+          {type: 'camera', to: fitBoardCamera(marks), seconds: 1.4},
+          {type: 'draw', ids: [drawingId], seconds: 2.8},
+          ...(links.length ? [{type: 'draw' as const, ids: [linkId], seconds: 1.35}] : []),
+          {type: 'hold', seconds: 3},
+        ]});
       } else {
         slides.push({id: frameId, caption: caption.text, steps: [{type: 'hold', seconds: 2.5}]});
       }

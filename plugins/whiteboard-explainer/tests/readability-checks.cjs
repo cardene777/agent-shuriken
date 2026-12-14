@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {pictureChecks, framingChecks} = require('../engine/scripts/readability.cjs');
+const {pictureChecks, framingChecks, arrowChecks} = require('../engine/scripts/readability.cjs');
 const {selectStory} = require('../engine/scripts/story.cjs');
 
 function checkReadability() {
@@ -7,14 +7,14 @@ function checkReadability() {
   const text = (id, value, x, y, w = 210) => ({...box(id, x, y, w, 48), text: value});
   const issues = [];
   const report = (_id, issue) => issues.push(issue);
-  const panels = [box('query', 520, 500, 810, 420), box('meaning', 1400, 500, 780, 420)];
+  const panels = [box('query', 520, 500, 600, 420), box('meaning', 1400, 500, 524, 420)];
   const wide = '\u3042';
   const exampleText = [
     text('title', 'Semantic search', 960, 265),
     text('question', 'When does it open?', 520, 422),
     text('document', 'Museum opens at 9', 520, 561, 550),
-    text('term', 'Opening time', 1180, 433),
-    text('match', 'Semantic search', 1490, 577),
+    text('term', 'Opening time', 1400, 433, 310),
+    text('match', 'Semantic search', 1400, 577, 330),
   ];
   pictureChecks(exampleText, panels, report);
   framingChecks([...panels, ...exampleText], report);
@@ -34,7 +34,37 @@ function checkReadability() {
   issues.length = 0;
   framingChecks([box('corner', 428, 220, 500, 260)], report);
   assert.deepEqual(issues, ['Content is off center horizontally', 'Content is off center vertically',
-    'Content covers less than 45% of board width', 'Content covers less than 40% of board height']);
+    'Content covers less than 60% of either board dimension']);
+
+  issues.length = 0;
+  framingChecks([box('wide', 960, 488, 1152, 280)], report);
+  framingChecks([box('tall', 960, 488, 600, 586)], report);
+  assert.deepEqual(issues, []);
+
+  const shortText = {...text('short-text', wide.repeat(3), 960, 488, 148), textSize: 48};
+  const compactBox = box('compact', 960, 488, 280, 110);
+  const stretchedBox = {...compactBox, w: 281};
+  pictureChecks([shortText], [compactBox], report);
+  assert.deepEqual(issues, []);
+  pictureChecks([shortText], [stretchedBox], report);
+  assert.deepEqual(issues.splice(0), ['Box exceeds 1.5 times its text width plus padding']);
+  const inlineIcon = {...box('icon', 820, 488, 60, 60), parents: [compactBox.id]};
+  const iconBox = {...compactBox, x: 910, w: 372};
+  pictureChecks([shortText], [iconBox], report, [inlineIcon]);
+  assert.deepEqual(issues, []);
+  pictureChecks([shortText], [iconBox], report, [{...inlineIcon, y: 575}]);
+  assert.deepEqual(issues.splice(0), ['Box exceeds 1.5 times its text width plus padding']);
+
+  const from = {...compactBox, kind: 'enclosure'};
+  const to = {...box('end', 1300, 488, 200, 110), kind: 'enclosure'};
+  const endpoints = new Map([[from.id, from], [to.id, to]]);
+  const route = {id: 'bridge', from: from.id, to: to.id};
+  arrowChecks(route, compactBox.w * 1.15, endpoints, report);
+  assert.deepEqual(issues, []);
+  arrowChecks(route, compactBox.w * 1.16, endpoints, report);
+  assert.deepEqual(issues.splice(0), ['Arrow exceeds 1.15 times the wider endpoint box']);
+  arrowChecks({...route, to: 'no-box'}, 400, endpoints, report);
+  assert.deepEqual(issues, []);
 
   issues.length = 0;
   pictureChecks([text('line', wide.repeat(14), 960, 350),
@@ -58,7 +88,7 @@ function checkSelection() {
 
 if (require.main === module) {
   checkReadability();
-  console.log('ok: picture-first text, frame bounds, and width thresholds');
+  console.log('ok: picture-first text, compact boxes and arrows, and frame bounds');
   checkSelection();
   console.log('ok: scene and chapter selection');
 }
