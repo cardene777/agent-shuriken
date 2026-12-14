@@ -207,21 +207,28 @@ function filledFrame(stroke: Stroke, color: string, opacity = .12): Stroke {
     stroke.draw(p))};
 }
 
+const questionY = 185;
+const questionHeight = 176;
+const resultX = 960;
+const resultWidth = 1150;
+const resultHeight = 154;
+const resultGap = 48;
+const firstResultY = questionY + questionHeight / 2 + resultGap + resultHeight / 2;
 const question = [
-  enclosure('question', 960, 153, 1150, 176, violet),
-  icon('question-icon', 'search', 500, 153, 82, violet, ['question']),
-  label('question-first', '1903年に受賞した人は、', 1000, 122, 56, violet, ['question']),
-  label('question-last', 'どこで研究した？', 1000, 184, 56, violet, ['question']),
+  enclosure('question', resultX, questionY, resultWidth, questionHeight, violet),
+  icon('question-icon', 'search', 500, questionY, 82, violet, ['question']),
+  label('question-first', '1903年に受賞した人は、', 1000, questionY - 31, 56, violet, ['question']),
+  label('question-last', 'どこで研究した？', 1000, questionY + 31, 56, violet, ['question']),
 ];
 
 function searchResults(state: 'question' | 'match' | 'blocked'): Stroke[] {
   return [...question, ...documentLines.flatMap((lines, i) => {
     const id = 'search-document-' + (i + 1);
-    const y = 371 + i * 202;
+    const y = firstResultY + i * (resultHeight + resultGap);
     const matched = i === 1 && state !== 'question';
     const blocked = i === 0 && state === 'blocked';
     const color = matched ? violet : blocked ? colors.teal : documentColor;
-    const frame = enclosure(id, 960, y, 1150, 154, color);
+    const frame = enclosure(id, resultX, y, resultWidth, resultHeight, color);
     const highlights = matched ? [{text: '1903年', color}, {text: 'ノーベル物理学賞を受けた', color}]
       : [{text: names.university, color}];
     return [
@@ -230,7 +237,7 @@ function searchResults(state: 'question' | 'match' | 'blocked'): Stroke[] {
       icon(id + '-paper', 'paper', 510, y, 59, color, [id]),
       ...lines.map((text, row) =>
         sourceLine(id + '-line-' + row, text, y + (row ? 28 : -28), id, matched || blocked, highlights, 1010)),
-      ...(blocked ? [icon('keyword-stop', 'cross', 1635, y, 82, colors.vermilion)] : []),
+      ...(blocked ? [icon('keyword-stop', 'cross', resultX + resultWidth / 2 + 45, y, 64, colors.vermilion)] : []),
     ];
   })];
 }
@@ -259,9 +266,9 @@ function traceRelation(id: typeof queryEdges[number], color: string, reverse = f
   const length = getLength(d);
   const stroke = pen(id + '-trace', d, color, 25, .38);
   return {...stroke, draw(p) {
-    const point = getPointAtLength(d, length * p);
+    const point = p > 0 && p < .99 ? getPointAtLength(d, length * p) : null;
     return createElement(Fragment, null, stroke.draw(p),
-      p > 0 && p < .99 && createElement('circle', {cx: point.x, cy: point.y, r: 14,
+      point && createElement('circle', {cx: point.x, cy: point.y, r: 14,
         fill: color, stroke: '#fffffc', strokeWidth: 3}));
   }};
 }
@@ -279,7 +286,7 @@ const searchSteps: BoardSlide['steps'][] = [
   [cut(['keywordBlocked']), hold()],
   [erase('keywordBlocked'), cut(['queryGraph', 'awardStart']), camera(graphFocus, .65), draw('awardTrace', .9), hold(2.8)],
   [draw('researchTrace', .9), hold(3)],
-  [draw('aliasBridge', .65), hold(3.6)],
+  [hold(3.6)],
 ];
 
 const stageCards = [
@@ -344,8 +351,10 @@ const pathPicture = [
 const stagePictures = [extractionPicture, schemaPicture, namesPicture, pathPicture];
 const stageRow = stageFrames.flat();
 const stageInk = Object.fromEntries(stagePictures.map((picture, i) => ['picture-' + i, picture]));
+const stageView = {...wholeSheet, y: -84};
+const methodsView = {...wholeSheet, y: 53};
 const stageSteps: BoardSlide['steps'][] = [
-  [erase('queryGraph', 'awardStart', 'awardTrace', 'researchTrace', 'aliasBridge'), camera(wholeSheet, .48),
+  [erase('queryGraph', 'awardStart', 'awardTrace', 'researchTrace'), camera(stageView, .48),
     cut(['stageRow']), draw('picture-0', .85), hold(3)],
   [draw('picture-1', 1.2), hold(3)],
   [draw('picture-2', .85), hold(3)],
@@ -353,39 +362,38 @@ const stageSteps: BoardSlide['steps'][] = [
 ];
 
 const methodNames = [
-  ['規則', 'Open IE', '学習モデル'],
-  ['型を先に決める', '型を先に決めない'],
-  ['Fellegi–Sunter', 'Ditto'],
-  ['GraphRAG', 'HippoRAG'],
+  [['規則', 'Open IE'], ['学習モデル', 'LLM']],
+  [['型を先に決める'], ['決めない']],
+  [['Fellegi–Sunter'], ['Ditto']],
+  [['GraphRAG'], ['HippoRAG']],
 ];
 
-const completeStages = [...stageRow, ...stagePictures.flat()];
-const methodInk = Object.fromEntries(stageCards.map(({color, x, name: stageName}, stage) => {
-  const header = 'method-' + stage + '-active';
-  const halfTitle = writingWidth(stageName, 94) / 2 + 12;
-  const tags = methodNames[stage].flatMap((name, index) => {
-    const split = stage === 0 && index < 2;
-    const cx = split ? x + (index === 0 ? -190 : 190) : x;
-    const cy = 1418 + (stage === 0 ? Number(index === 2) : index) * 147;
-    const id = 'method-' + stage + '-tag-' + index;
-    const half = writingWidth(name, 65) / 2 + 14;
-    return [
-      pen(id + '-underline', 'M' + (cx - half) + ' ' + (cy + 43) + 'h' + (2 * half), color, 15, .55),
-      label(id + '-name', name, cx, cy, 65, color),
-    ];
+const methodInk = Object.fromEntries(stageCards.map(({color, x}, stage) => {
+  const tags = methodNames[stage].flatMap((names, row) => {
+    const size = 65;
+    const y = 1418 + row * 138;
+    const gap = 56;
+    const widths = names.map(name => writingWidth(name, size) + 36);
+    let left = x - (widths.reduce((total, w) => total + w, 0) + gap * (names.length - 1)) / 2;
+    return names.map((name, index) => {
+      const w = widths[index];
+      const stroke = label('method-' + stage + '-tag-' + row + '-' + index, name, left + w / 2, y, size, color);
+      const box = {x: left, y: y - 43, width: w, height: 86, rx: 30};
+      left += w + gap;
+      return {...stroke, mark: {...stroke.mark!, w, h: box.height}, draw: (p: number) =>
+        createElement(Fragment, null,
+          createElement('rect', {...box, fill: color, opacity: p * .13}), stroke.draw(p))};
+    });
   });
-  return ['method-tags-' + stage, [
-    pen(header, 'M' + (x - halfTitle) + ' 572h' + (halfTitle * 2), color, 14, .6),
-    ...tags,
-  ]];
+  return ['method-tags-' + stage, tags];
 }));
 
 const methodSteps: BoardSlide['steps'][] = stageCards.map((_, i) => [
-  i === 0 ? cut(['completeStages']) : erase('method-tags-' + (i - 1)),
-  camera({x: 10 + i * 15, y: 22, width: 3776, height: 2124}, .55),
+  // Reframe at the scene boundary to make room for both rows of tags.
+  ...(i === 0 ? [camera(methodsView, 1 / FPS)] : []),
   draw('method-tags-' + i, .65), hold(3.4),
 ]);
-methodSteps.push([erase('method-tags-3'), camera(wholeSheet, .6), hold(4)]);
+methodSteps.push([hold(4)]);
 
 const sceneSteps = [
   [construction, constructionSteps],
@@ -414,8 +422,7 @@ export const boards = [{
     awardTrace: [traceRelation('to-prize', violet, true), nodeHighlight('marie')],
     researchTrace: [traceRelation('to-university', colors.teal), nodeHighlight('university'),
       pen('answer-check', 'M1525 573l15 15 31 -34', colors.teal, 8)],
-    aliasBridge: [pen('alias-bridge', 'M325 366h-17v68h17', people, 6)],
-    stageRow, ...stageInk, ...methodInk, completeStages,
+    stageRow, ...stageInk, ...methodInk,
   },
   byScene: Object.fromEntries(sceneSlides.map(({id, slides}) => [id, slides.map(slide => slide.id)])),
   timeline: createBoardTimeline(sceneSlides.flatMap(({slides}) => slides), FPS, SMALL),

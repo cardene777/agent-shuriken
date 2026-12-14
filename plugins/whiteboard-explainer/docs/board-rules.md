@@ -8,7 +8,7 @@ Plan a large sheet as one 3840 × 2160 drawing. Begin with a 1920 × 1080 view. 
 
 ## Lay out the marks
 
-Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 5% of its height from the center. Use at least 45% of the width and 40% of the height. Leave space between groups and keep strokes clear of labels.
+Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 3% of its height from the center. Use at least 45% of the width and 40% of the height. Leave space between groups and keep strokes clear of labels.
 
 Show relationships with arrows, shapes, and movement. Give arrows at least 120 px of shaft. Use horizontal, vertical, or right-angle routes between ports. Leave at least 48 px between unrelated marks and at least 24 px between a label and its enclosing frame.
 

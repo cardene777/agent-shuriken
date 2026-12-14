@@ -5,7 +5,7 @@ const limits = {
   boxesPerFrame: 6,
   textPerFrame: 96,
   centerX: .04,
-  centerY: .05,
+  centerY: .03,
   width: .45,
   height: .40,
 };

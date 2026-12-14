@@ -119,12 +119,33 @@ try {
       'the camera should show the entire four-stage sheet');
     assert.ok(timeline.every(step => step.end - step.start <= 4 * 30),
       'a captioned drawing or hold should move on within four seconds');
+    const visibleTags = JSON.parse(run('node', ['-e', `
+      const {boardTimelineState, boards: [{timeline, ink}]} = require('./scripts/board-model.cjs');
+      const holds = timeline.steps.filter(step => step.type === 'hold' && step.slideId.startsWith('methods-per-stage-'));
+      console.log(JSON.stringify(holds.map(({end}) => boardTimelineState(timeline, end - 1).drawings
+        .filter(({id, progress}) => id.startsWith('method-tags-') && progress === 1)
+        .map(({id}) => ink[id].length))));
+    `], example));
+    assert.deepEqual(visibleTags, [[4], [4, 2], [4, 2, 2], [4, 2, 2, 2], [4, 2, 2, 2]]);
     await review(example, '--chapter', chapter.id);
     if (process.env.WHITEBOARD_EXAMPLE_OUTPUT) {
       await cp(path.join(example, 'out', 'review'), path.resolve(process.env.WHITEBOARD_EXAMPLE_OUTPUT), {
         recursive: true,
       });
     }
+  });
+  await check('check-board-rejects-the-original-four-stage-framing', () => {
+    const originalStageCamera = `
+      const [{timeline}] = require('./scripts/board-model.cjs').boards;
+      const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === 'four-stages-caption-4');
+      hold.cameraTo = hold.cameraFrom = {...hold.cameraTo, y: 0};
+      require('./scripts/check-board.cjs');
+    `;
+    assert.throws(() => run('node', ['-e', originalStageCamera], example), error => {
+      assert.equal(error.status, 1);
+      assert.match(error.stderr, /four-stages-caption-4 content Content is off center vertically/);
+      return true;
+    });
   });
   await check('check-board-rejects-content-after-its-card-exits', () => {
     const leaveContentBehind = `
