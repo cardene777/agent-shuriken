@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
-import {access, cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile} from 'node:fs/promises';
+import {access, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -34,9 +34,47 @@ const review = async (folder, ...selection) => {
   command(folder, 'storyboard');
   command(folder, 'check:boards');
   command(folder, 'stills', ...selection);
+  assert.ok(await exists(path.join(folder, 'out/review/index.html')), 'stills did not write the scene list');
   command(folder, 'scene-list', ...selection);
-  assert.ok(await exists(path.join(folder, 'out/review/index.html')), 'scene list is missing');
 };
+
+function checkChapterFilter(html, chapters) {
+  const dropdown = html.match(/<select id="chapter">([\s\S]*?)<\/select>/)?.[1];
+  assert.ok(dropdown, 'chapter dropdown is missing');
+  const options = [...dropdown.matchAll(/<option[^>]*value="([^"]+)">/g)].map(([, id]) => id);
+  assert.deepEqual(options, ['all', ...chapters.map(({id}) => id)]);
+  const panels = [...html.matchAll(/<section data-chapter="([^"]+)">([\s\S]*?)<\/section>/g)]
+    .map(([, id, contents]) => ({
+      dataset: {chapter: id},
+      hidden: false,
+      titles: [...contents.matchAll(/<h3>([^<]+)<\/h3>/g)].map(([, title]) => title),
+    }));
+  assert.deepEqual(panels.map(({dataset}) => dataset.chapter), options.slice(1));
+  const chapterSelect = {
+    value: 'all',
+    addEventListener(event, listener) {
+      assert.equal(event, 'change');
+      this.change = listener;
+    },
+  };
+  const script = html.match(/<script>([\s\S]+)<\/script>/)?.[1];
+  assert.ok(script, 'the offline filter script is missing');
+  vm.runInNewContext(script, {
+    document: {
+      getElementById: id => id === 'chapter' ? chapterSelect : {addEventListener() {}},
+      querySelectorAll: () => panels,
+    },
+  });
+  const titles = chapter => chapter.scenes.map(({title}) => title);
+  for (const chapter of chapters) {
+    chapterSelect.value = chapter.id;
+    chapterSelect.change();
+    assert.deepEqual(panels.filter(panel => !panel.hidden).flatMap(panel => panel.titles), titles(chapter));
+  }
+  chapterSelect.value = 'all';
+  chapterSelect.change();
+  assert.deepEqual(panels.filter(panel => !panel.hidden).flatMap(panel => panel.titles), chapters.flatMap(titles));
+}
 const results = [];
 async function check(name, test) {
   try {
@@ -89,7 +127,9 @@ try {
     const out = path.join(fresh, 'out/review');
     assert.deepEqual((await readdir(path.join(out, 'stills'))).sort(), ['first-scene-caption-1.png', 'scene-hashes.json']);
     assert.doesNotMatch(await readFile(path.join(out, 'index.html'), 'utf8'), /Last action/);
-    assert.throws(() => command(fresh, 'scene-list'), /Stills are outdated for another-scene/);
+    command(fresh, 'scene-list');
+    checkChapterFilter(await readFile(path.join(out, 'index.html'), 'utf8'), [chapter]);
+    assert.throws(() => command(fresh, 'scene-list', '--chapter', 'another-chapter'), /missing or outdated for another-scene/);
     assert.throws(() => command(fresh, 'scene-list', '--chapter', 'missing'), /Unknown chapter: missing/);
   });
   await check('picture-first-and-frame-bounds', checkReadability);
@@ -161,11 +201,6 @@ try {
     `], example));
     assert.deepEqual(visibleTags, [[4], [4, 2], [4, 2, 2], [4, 2, 2, 2], [4, 2, 2, 2]]);
     await review(example, '--chapter', chapter.id);
-    if (process.env.WHITEBOARD_EXAMPLE_OUTPUT) {
-      await cp(path.join(example, 'out', 'review'), path.resolve(process.env.WHITEBOARD_EXAMPLE_OUTPUT), {
-        recursive: true,
-      });
-    }
   });
   await check('check-board-rejects-an-uneven-document-column', () => {
     const unevenColumn = `
@@ -250,32 +285,9 @@ try {
     await cp(exported, copied, {recursive: true});
     const html = await readFile(path.join(copied, 'index.html'), 'utf8');
     const story = await json(path.join(example, 'story.json'));
-    assert.match(html, /<select\b[^>]*id="chapter"/);
     assert.doesNotMatch(html, /(?:src|href)="(?:https?:|\/)/);
-    const chapterSelect = {
-      value: 'all',
-      addEventListener(event, listener) {
-        assert.equal(event, 'change');
-        this.change = listener;
-      },
-    };
     const chapters = story.chapters.slice(0, 1);
-    const panels = chapters.map(({id}) => ({dataset: {chapter: id}, hidden: false}));
-    const script = html.match(/<script>([\s\S]+)<\/script>/)?.[1];
-    assert.ok(script, 'the offline filter script is missing');
-    vm.runInNewContext(script, {
-      document: {
-        getElementById: (id) => id === 'chapter' ? chapterSelect : {addEventListener() {}},
-        querySelectorAll: () => panels,
-      },
-    });
-    assert.equal(typeof chapterSelect.change, 'function');
-    chapterSelect.value = story.chapters[0].id;
-    chapterSelect.change();
-    assert.deepEqual(panels.map(({hidden}) => hidden), [false]);
-    chapterSelect.value = 'all';
-    chapterSelect.change();
-    assert.ok(panels.every(({hidden}) => !hidden));
+    checkChapterFilter(html, chapters);
     for (const chapter of chapters) {
       for (const scene of chapter.scenes) {
         assert.ok(html.includes(scene.title), `missing scene title ${scene.title}`);
@@ -334,12 +346,27 @@ try {
       ['bootstrap-loop-rule', 'bootstrap-loop-pair'], ['bootstrap-loop-pair', 'bootstrap-loop-rule'],
     ]);
     assert.deepEqual(summaryMarks, ['check', 'check', 'cross', 'cross']);
-    command(example, 'stills', '--chapter', chapter.id);
-    command(example, 'scene-list', '--chapter', chapter.id);
-    const html = await readFile(path.join(example, 'out/review/index.html'), 'utf8');
-    assert.equal([...html.matchAll(/<figure>/g)].length, frames.length);
-    assert.ok(html.includes(chapter.title));
-    assert.ok(!html.includes(chapters[0].scenes[0].title));
+  });
+  await check('scene-list-keeps-previously-rendered-chapters', async () => {
+    const {chapters} = await json(path.join(example, 'story.json'));
+    const [first, second] = chapters;
+    const out = path.join(example, 'out/review');
+    const index = path.join(out, 'index.html');
+    checkChapterFilter(await readFile(index, 'utf8'), [first]);
+    const firstFiles = first.scenes.flatMap(scene => scene.captions.map((_, i) =>
+      path.join(out, 'stills', scene.id + '-caption-' + (i + 1) + '.png')));
+    const timestamps = async () => Promise.all(firstFiles.map(async file => (await stat(file)).mtimeMs));
+    const before = await timestamps();
+    command(example, 'stills', '--chapter', second.id);
+    const html = await readFile(index, 'utf8');
+    assert.match(html, /<option data-label="all" value="all">\u5168\u7ae0<\/option>/);
+    checkChapterFilter(html, chapters);
+    assert.deepEqual(await timestamps(), before);
+    command(example, 'scene-list', '--chapter', second.id);
+    assert.equal(await readFile(index, 'utf8'), html);
+    if (process.env.WHITEBOARD_EXAMPLE_OUTPUT) {
+      await cp(out, path.resolve(process.env.WHITEBOARD_EXAMPLE_OUTPUT), {recursive: true});
+    }
   });
   await check('render-on-request', async () => {
     assert.ok(await exists(path.join(example, 'out/review/index.html')), 'preview commands did not complete');

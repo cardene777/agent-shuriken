@@ -14,7 +14,7 @@ The model uses the pen strokes, camera, hold, wipe, and page turn primitives und
 |---|---|---|
 | `npm run storyboard` | Story | Offline storyboard at `out/storyboard.html` |
 | `npm run check:boards` | Story, timeline and stroke geometry | Diagnostics on the terminal |
-| `npm run stills` | Story, timeline, drawing code | One PNG per caption under `out/review/stills/` |
+| `npm run stills` | Story, timeline, drawing code, existing stills | One PNG per selected caption under `out/review/stills/` and the shared `out/review/index.html` |
 | `npm run scene-list` | Story and matching PNG paths | `out/review/index.html` |
 | `npm run render -- --scene rule-pattern` | Story, timeline, drawing code | `out/video/rule-pattern.mp4` |
 

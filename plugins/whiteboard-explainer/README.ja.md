@@ -13,12 +13,13 @@ pnpm install --ignore-scripts
 npm run storyboard
 npm run check:boards
 npm run stills
-npm run scene-list
 ```
 
 `out/review/index.html`を開きます。静止画と一緒に渡すには、`out/review`フォルダを丸ごとコピーします。題材を自分で書く時は`--example knowledge-graph`を外します。日本語の見本では、キュリー夫妻について書かれた3つの短文からグラフを作り、文書をまたぐ問いに答えます。グラフを作って使うまでの4段と、それぞれの手法も描きます。[出典一覧](examples/knowledge-graph/notes.md)を参照できます。
 
-場面や章だけを確認するには、`npm run stills`と`npm run scene-list`の両方に`-- --scene <scene-id>`か`-- --chapter <chapter-id>`を渡します。
+場面や章を指定して描画するには、`npm run stills`に`-- --scene <scene-id>`か`-- --chapter <chapter-id>`を渡します。
+同じ確認ページに描画済みの場面が残り、ドロップダウンで章を切り替えられます。
+既存の静止画からページを作り直すには`npm run scene-list`を実行します。
 
 ## スキル
 

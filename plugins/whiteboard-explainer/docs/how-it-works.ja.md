@@ -14,7 +14,7 @@
 |---|---|---|
 | `npm run storyboard` | 構成 | オフラインで読める`out/storyboard.html` |
 | `npm run check:boards` | 構成、時間と線の座標 | 端末に診断結果 |
-| `npm run stills` | 構成、時間、描画コード | `out/review/stills/`に字幕ごとの画像 |
+| `npm run stills` | 構成、時間、描画コード、既存の静止画 | `out/review/stills/`に対象の字幕ごとの画像と、共通の`out/review/index.html` |
 | `npm run scene-list` | 構成と画像の場所 | `out/review/index.html` |
 | `npm run render -- --scene rule-pattern` | 構成、時間、描画コード | `out/video/rule-pattern.mp4` |
 
