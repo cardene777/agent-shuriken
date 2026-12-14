@@ -1,0 +1,25 @@
+# 仕組み
+
+## プロジェクトのファイル
+
+準備の命令は、新しいフォルダに描画の仕組みと`story.json`を置きます。小文字から始まる重複のない識別子を章と場面に付けます。場面には字幕が一つ以上あり、それぞれが読み上げる文、板に書く短い言葉、`src/videos/whiteboard/board/icons.ts`の図標を持ちます。
+
+板のモデルが字幕を時間付きの描画手順にします。`src/videos/whiteboard/`にある線、カメラ、停止、消去、めくりを使います。独自の配置やカメラ移動が必要な場面は`src/boards.ts`を編集します。
+
+## 出力
+
+| 命令 | 読むもの | 書くもの |
+|---|---|---|
+| `npm run storyboard` | 構成 | オフラインで読める`out/storyboard.html` |
+| `npm run check:boards` | 構成、時間と線の座標 | 端末に診断結果 |
+| `npm run stills` | 構成、時間、描画コード | `out/review/stills/`に字幕ごとの画像 |
+| `npm run scene-list` | 構成と画像の場所 | `out/review/index.html` |
+| `npm run render -- --scene copy-the-number` | 構成、時間、描画コード | `out/video/copy-the-number.mp4` |
+
+静止画と動画の命令は手元で描画用のファイルをまとめ、同じ端末のChromiumを動かします。初回はRemotionがブラウザや描画用の実行ファイルを取得する場合があります。確認用のページは、画像への相対リンクとページ内の章選択を使います。サーバーや依存の導入や通信をせずに開けます。
+
+`python3 scripts/conte.py copy-the-number`で、編集できる絵コンテの画像を場面ごとに書き出せます。`python3 scripts/subset-font.py /path/to/font.ttf`は、WOFF2に対応した既存のFontToolsを使い、手元のフォントから話に出る字を`out/story-font.woff2`へ書き出します。既定の板は端末のフォントを使います。
+
+## 非公開語の確認
+
+プラグインのフォルダで`python3 tools/privacy-audit.py . /path/to/blocked-words.txt`を実行します。調べるフォルダの外に、探す語を一行に一つずつ置きます。命令は大文字小文字を区別せずファイル名と中身を読み、見つかった語を表示せず件数を知らせます。

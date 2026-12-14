@@ -1,0 +1,360 @@
+const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
+const {boardTimelineState, boards} = require('./board-model.cjs');
+const chapters = boards.map(({id, timeline, ink}) => ({number: id, timeline, ink}));
+const forbiddenCharacters = ['|'];
+const problems = new Set();
+const report = (chapter, slide, id, what, value = 0, unit = 'px') => {
+  const problem = `Chapter ${chapter} ${slide} ${id} ${what} ${Math.round(value)}${unit}`;
+  problems.add(problem);
+};
+
+const left = box => box.x - box.w / 2;
+const right = box => box.x + box.w / 2;
+const top = box => box.y - box.h / 2;
+const bottom = box => box.y + box.h / 2;
+const intersects = (a, b) => left(a) < right(b) && right(a) > left(b) && top(a) < bottom(b) && bottom(a) > top(b);
+const contains = (outer, inner) => left(inner) >= left(outer) && right(inner) <= right(outer)
+  && top(inner) >= top(outer) && bottom(inner) <= bottom(outer);
+const boxDistance = (a, b) => Math.hypot(
+  Math.max(0, left(a) - right(b), left(b) - right(a)),
+  Math.max(0, top(a) - bottom(b), top(b) - bottom(a)),
+);
+const sameParent = (a, b) => (a.parents ?? []).some(parent => (b.parents ?? []).includes(parent));
+const isParentPair = (a, b) => (a.parents ?? []).includes(b.id) || (b.parents ?? []).includes(a.id);
+const isIconNamePair = (a, b) => (a.kind === 'icon' && b.kind === 'text' && b.parents?.includes(a.id))
+  || (b.kind === 'icon' && a.kind === 'text' && a.parents?.includes(b.id));
+
+function pathPoints(d) {
+  const length = getLength(d);
+  const count = Math.max(1, Math.ceil(length / 6));
+  return Array.from({length: count + 1}, (_, index) => getPointAtLength(d, length * index / count)).filter(Boolean);
+}
+
+function pathPointSets(d) {
+  return getSubpaths(d).map(pathPoints);
+}
+
+function strokeGeometry(stroke) {
+  if (stroke.mark?.virtual) return {virtual: true};
+  if (stroke.mark && !stroke.mark.virtual) return {box: stroke.mark, mark: stroke.mark};
+  const pointSets = stroke.route ? [stroke.route.arrow.centerline]
+    : (stroke.path ? pathPointSets(stroke.path.d) : undefined);
+  const points = pointSets?.flat();
+  if (!points?.length) return undefined;
+  const xs = points.map(point => point.x);
+  const ys = points.map(point => point.y);
+  return {
+    box: {
+      id: stroke.id,
+      x: (Math.min(...xs) + Math.max(...xs)) / 2,
+      y: (Math.min(...ys) + Math.max(...ys)) / 2,
+      w: Math.max(1, Math.max(...xs) - Math.min(...xs)),
+      h: Math.max(1, Math.max(...ys) - Math.min(...ys)),
+      kind: stroke.route ? 'arrow' : 'line',
+      parents: [],
+    },
+    points,
+    pointSets,
+  };
+}
+
+function transformBox(box, camera) {
+  const scale = 1920 / camera.width;
+  return {
+    ...box,
+    x: (box.x - camera.x) * scale,
+    y: (box.y - camera.y) * scale,
+    w: box.w * scale,
+    h: box.h * scale,
+  };
+}
+
+function segmentIntersectsBox(a, b, box) {
+  const samples = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4));
+  for (let index = 0; index <= samples; index++) {
+    const x = a.x + (b.x - a.x) * index / samples;
+    const y = a.y + (b.y - a.y) * index / samples;
+    if (x >= left(box) && x <= right(box) && y >= top(box) && y <= bottom(box)) return true;
+  }
+  return false;
+}
+
+function segmentIntersectsBoxBorder(a, b, box) {
+  const cross = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  const onSegment = (p, q, r) => q.x >= Math.min(p.x, r.x) - 0.01
+    && q.x <= Math.max(p.x, r.x) + 0.01
+    && q.y >= Math.min(p.y, r.y) - 0.01
+    && q.y <= Math.max(p.y, r.y) + 0.01;
+  const segmentsIntersect = (p1, q1, p2, q2) => {
+    const d1 = cross(p1, q1, p2);
+    const d2 = cross(p1, q1, q2);
+    const d3 = cross(p2, q2, p1);
+    const d4 = cross(p2, q2, q1);
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0))
+      && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+    return (Math.abs(d1) < 0.01 && onSegment(p1, p2, q1))
+      || (Math.abs(d2) < 0.01 && onSegment(p1, q2, q1))
+      || (Math.abs(d3) < 0.01 && onSegment(p2, p1, q2))
+      || (Math.abs(d4) < 0.01 && onSegment(p2, q1, q2));
+  };
+  const corners = [
+    {x: left(box), y: top(box)},
+    {x: right(box), y: top(box)},
+    {x: right(box), y: bottom(box)},
+    {x: left(box), y: bottom(box)},
+  ];
+  return corners.some((corner, index) => segmentsIntersect(
+    a,
+    b,
+    corner,
+    corners[(index + 1) % corners.length],
+  ));
+}
+
+function relatedEndpointIds(route, marksById) {
+  const related = new Set([route.from, route.to]);
+  const addParents = id => {
+    for (const parent of marksById.get(id)?.parents ?? []) {
+      if (related.has(parent)) continue;
+      related.add(parent);
+      addParents(parent);
+    }
+  };
+  addParents(route.from);
+  addParents(route.to);
+  return related;
+}
+
+function badTerms(text) {
+  return [...forbiddenCharacters].filter(term => text.includes(term));
+}
+
+function checkSlide(chapter, slide, frame, hold, timeline, ink, final = true) {
+  if (hold.seconds <= 1.5) return;
+  const state = boardTimelineState(timeline, frame);
+  const strokes = state.drawings.flatMap(({id}) =>
+    (ink[id] ?? []).map(stroke => ({drawingId: id, stroke})));
+  const geometry = strokes.map(({drawingId, stroke}) => ({drawingId, stroke, geometry: strokeGeometry(stroke)}));
+  for (const {stroke, geometry: item} of geometry) {
+    if (!item) report(chapter, slide, stroke.id, 'Cannot determine dimensions');
+  }
+  const visible = geometry.filter(item => item.geometry?.box).filter(({geometry: item}) => {
+    const box = transformBox(item.box, state.camera);
+    return right(box) > 0 && left(box) < 1920 && bottom(box) > 0 && top(box) < 1080;
+  });
+  const marks = visible.map(item => item.geometry.mark).filter(Boolean);
+  const texts = marks.filter(mark => mark.kind === 'text');
+  const icons = marks.filter(mark => mark.kind === 'icon');
+  const enclosures = marks.filter(mark => mark.kind === 'enclosure');
+  const lineItems = visible.filter(item => item.geometry.pointSets);
+
+  const wholeView = state.camera.width > 2880 && visible.length === geometry.filter(item => item.geometry?.box).length;
+  for (const text of texts) {
+    const screenSize = (text.textSize ?? 0) * 1920 / state.camera.width;
+    if (screenSize < (wholeView ? 28 : 30)) report(chapter, slide, text.id, 'Text is too small at this zoom', screenSize);
+    const minimumSize = text.textRole === 'annotation' ? 30 : 44;
+    if ((text.textSize ?? 0) < minimumSize) {
+      report(chapter, slide, text.id,
+        text.textRole === 'annotation' ? 'Annotation is too small' : 'Body text is too small', text.textSize ?? 0);
+    }
+  }
+
+  if (texts.length > 14 && !wholeView) report(chapter, slide, 'text', 'Too many labels', texts.length, ' labels');
+
+  if (!wholeView && state.camera.width > 2880) {
+    report(chapter, slide, 'camera', 'Camera is too wide for a partial view', state.camera.width);
+  }
+
+  for (let index = 0; index < texts.length; index++) {
+    for (const other of texts.slice(index + 1)) {
+      if (intersects(texts[index], other)) report(chapter, slide, `${texts[index].id}+${other.id}`, 'Labels overlap');
+    }
+    for (const icon of icons) {
+      if (intersects(texts[index], icon)) report(chapter, slide, `${texts[index].id}+${icon.id}`, 'Label overlaps an icon');
+    }
+    for (const enclosure of enclosures) {
+      const text = texts[index];
+      if (!contains(enclosure, text)) {
+        if (intersects(text, enclosure)) report(chapter, slide, `${text.id}+${enclosure.id}`, 'Label crosses its frame');
+        continue;
+      }
+      const margin = Math.min(left(text) - left(enclosure), right(enclosure) - right(text),
+        top(text) - top(enclosure), bottom(enclosure) - bottom(text));
+      if (margin < 24 && (text.parents ?? []).includes(enclosure.id)) {
+        report(chapter, slide, `${text.id}+${enclosure.id}`, 'Label is too close to its frame', margin);
+      }
+    }
+    for (const {stroke, geometry: item} of lineItems) {
+      const crosses = item.pointSets.some(points => points.slice(1).some((point, pointIndex) =>
+        segmentIntersectsBox(points[pointIndex], point, texts[index])));
+      if (crosses) report(chapter, slide, `${texts[index].id}+${stroke.id}`,
+        stroke.route ? 'Arrow crosses a label' : 'Stroke crosses a label');
+    }
+  }
+
+  for (let index = 0; index < marks.length; index++) {
+    for (const b of marks.slice(index + 1)) {
+      const a = marks[index];
+      if (isParentPair(a, b) || isIconNamePair(a, b) || (a.group && a.group === b.group)) continue;
+      if (a.kind === 'enclosure' || b.kind === 'enclosure') continue;
+      if (a.kind === 'text' && b.kind === 'text' && sameParent(a, b)) continue;
+      const distance = boxDistance(a, b);
+      if (distance < 48) report(chapter, slide, `${a.id}+${b.id}`, 'Marks are too close', distance);
+    }
+  }
+
+  for (const {stroke, geometry: item} of lineItems.filter(item => item.stroke.route)) {
+    const points = item.pointSets[0];
+    const length = points.slice(1).reduce((sum, point, index) => sum
+      + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0);
+    if (length < 120) report(chapter, slide, stroke.id, 'Arrow shaft is too short', length);
+
+    const marksById = new Map(marks.map(mark => [mark.id, mark]));
+    const endpointIds = relatedEndpointIds(stroke.route, marksById);
+    for (const enclosure of enclosures) {
+      if (endpointIds.has(enclosure.id)) continue;
+      const crosses = points.slice(1).some((point, index) =>
+        segmentIntersectsBoxBorder(points[index], point, enclosure));
+      if (crosses) report(chapter, slide, `${stroke.id}+${enclosure.id}`, 'Arrow crosses an unrelated frame');
+    }
+  }
+
+  const inside = box => left(box) >= 0 && right(box) <= 1920 && top(box) >= 0 && bottom(box) <= 1080;
+  const boxes = visible.map(item => ({item, box: transformBox(item.geometry.box, state.camera)}));
+  for (const {item, box} of boxes) {
+    if (['text', 'icon'].includes(item.geometry.mark?.kind) && !inside(box)) report(chapter, slide, item.stroke.id, 'Mark is cropped');
+  }
+  const screenBoxes = boxes.filter(({item, box}) => ['text', 'icon'].includes(item.geometry.mark?.kind) || inside(box)).map(({box}) => box);
+  if (screenBoxes.length) {
+    const contentLeft = Math.min(...screenBoxes.map(left));
+    const contentRight = Math.max(...screenBoxes.map(right));
+    const center = (contentLeft + contentRight) / 2;
+    if (Math.abs(center - 960) > (boxes.some(({box}) => !inside(box)) ? 180 : 60)) report(chapter, slide, 'content', 'Content is off center', Math.abs(center - 960));
+    const bodyBoxes = screenBoxes.filter(box => (top(box) + bottom(box)) / 2 > 200);
+    const contentTop = Math.min(...screenBoxes.map(top));
+    const linkView = boxes.some(({box}) => !inside(box));
+    const side = linkView ? 30 : 80;
+    const upper = linkView ? 30 : 60;
+    if (contentLeft < side) report(chapter, slide, 'content', 'Content is too close to the left edge', side - contentLeft);
+    if (contentRight > 1920 - side) report(chapter, slide, 'content', 'Content is too close to the right edge', contentRight - 1920 + side);
+    if (contentTop < upper) report(chapter, slide, 'content', 'Content is too close to the top edge', upper - contentTop);
+    const isChapterOpening = slide.endsWith('-0');
+    if (bodyBoxes.length && !isChapterOpening) {
+      const bodyTop = Math.min(...bodyBoxes.map(top));
+      const bodyBottom = Math.max(...bodyBoxes.map(bottom));
+      if (bodyBottom > 880) report(chapter, slide, 'content', 'Content reaches the caption area', bodyBottom - 880);
+      const bodyCenter = (bodyTop + bodyBottom) / 2;
+      if (!linkView && bodyCenter > 605) report(chapter, slide, 'content', 'Body is too low', Math.round(bodyCenter - 570));
+      if (!linkView && final && bodyCenter < 535) report(chapter, slide, 'content', 'Body is too high', Math.round(570 - bodyCenter));
+    }
+  }
+
+  for (const text of texts) {
+    for (const term of badTerms(text.text ?? '')) report(chapter, slide, text.id, `Unsupported text delimiter ${term}`);
+  }
+}
+
+for (const chapter of chapters) {
+  for (const slide of chapter.timeline.slides) {
+    const holds = chapter.timeline.steps.filter(step => step.slideId === slide.id && step.type === 'hold');
+    if (!holds.length) {
+      report(chapter.number, slide.id, 'slide', 'No hold frame');
+      continue;
+    }
+    const slideSteps = chapter.timeline.steps.filter(step => step.slideId === slide.id);
+    const ends = ['erase', 'turn'].includes(slideSteps.at(-1)?.type) || slide === chapter.timeline.slides.at(-1);
+    for (const hold of holds) {
+      checkSlide(chapter.number, slide.id, hold.end - 1, hold, chapter.timeline, chapter.ink, ends && hold === holds.at(-1));
+    }
+    const captionLength = Array.from(slide.caption).length;
+    if (captionLength > 48) report(chapter.number, slide.id, 'caption', 'Caption is too long', captionLength, ' characters');
+    for (const term of badTerms(slide.caption)) report(chapter.number, slide.id, 'caption', `Unsupported text delimiter ${term}`);
+  }
+}
+
+const strokeBox = stroke => {
+  if (stroke.mark && !stroke.mark.virtual) {
+    const {x, y, w, h} = stroke.mark;
+    return [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+  }
+  const points = stroke.route?.arrow.centerline;
+  if (!points) return null;
+  const xs = points.map(point => point.x);
+  const ys = points.map(point => point.y);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
+for (const chapter of chapters) {
+  const {timeline, ink} = chapter;
+  const inView = (id, camera) => (ink[id] ?? []).some(stroke => {
+    const box = strokeBox(stroke);
+    return box && box[2] > camera.x && box[0] < camera.x + camera.width
+      && box[3] > camera.y && box[1] < camera.y + camera.height;
+  });
+  const holds = timeline.steps.filter(step => step.type === 'hold')
+    .map(step => ({start: step.start, state: boardTimelineState(timeline, step.end - 1)}));
+  for (const step of timeline.steps.filter(item => item.type === 'erase' && item.ids?.length)) {
+    const {camera, drawings} = boardTimelineState(timeline, step.end);
+    for (const {id} of drawings) {
+      const shownLater = holds.some(({start, state}) => start >= step.end
+        && state.drawings.some(drawing => drawing.id === id) && inView(id, state.camera));
+      if (inView(id, camera) && !shownLater) report(chapter.number, step.slideId, id, 'Obsolete marks remain after erasing');
+    }
+    if (!step.ids.some(id => inView(id, camera))) report(chapter.number, step.slideId, 'erase', 'Erasure happens outside the camera');
+  }
+  for (const [index, slide] of timeline.slides.entries()) {
+    if (index === timeline.slides.length - 1) continue;
+    const {camera, drawings} = boardTimelineState(timeline, slide.end);
+    const left = drawings.map(drawing => drawing.id).filter(id => inView(id, camera)
+      && !holds.some(({start, state}) => start >= slide.end
+        && state.drawings.some(drawing => drawing.id === id) && inView(id, state.camera)));
+    const next = timeline.steps.find(step => step.start >= slide.end);
+    const erasedNext = next?.type === 'turn' ? left : next?.type === 'erase' ? next.ids ?? left : [];
+    if (left.some(id => !erasedNext.includes(id))) report(chapter.number, slide.id, 'slide', 'Camera leaves obsolete marks behind');
+  }
+  for (const step of timeline.steps.filter(item => item.type === 'draw')) {
+    const {camera, drawings} = boardTimelineState(timeline, step.end - 1);
+    for (const {id} of drawings) for (const stroke of ink[id] ?? []) {
+      if (!['text', 'icon'].includes(stroke.mark?.kind)) continue;
+      const box = strokeBox(stroke);
+      const apart = box[2] <= camera.x || box[0] >= camera.x + camera.width
+        || box[3] <= camera.y || box[1] >= camera.y + camera.height;
+      const whole = box[0] >= camera.x && box[2] <= camera.x + camera.width
+        && box[1] >= camera.y && box[3] <= camera.y + camera.height;
+      if (!apart && !whole) report(chapter.number, step.slideId, stroke.id, 'A mark is clipped during drawing');
+    }
+  }
+  for (const [index, step] of timeline.steps.entries()) {
+    if (step.type === 'erase' && !step.ids?.length) {
+      const next = timeline.steps.slice(index + 1).find(item => item.type === 'draw');
+      const {x, y, width} = step.cameraTo;
+      if (next && (next.cameraTo.x !== x || next.cameraTo.y !== y || next.cameraTo.width !== width)) {
+        report(chapter.number, next.slideId, 'camera', 'Camera moves after the sheet is wiped');
+      }
+    }
+    if (step.type === 'turn') {
+      const {camera, drawings} = boardTimelineState(timeline, step.start - 1);
+      const hidden = drawings.some(({id}) => (ink[id] ?? []).some(stroke => {
+        const box = strokeBox(stroke);
+        return box && (box[0] < camera.x || box[2] > camera.x + camera.width
+          || box[1] < camera.y || box[3] > camera.y + camera.height);
+      }));
+      if (hidden) report(chapter.number, step.slideId, 'turn', 'Sheet turns before all marks are visible');
+    }
+  }
+  for (const [id, strokes] of Object.entries(ink)) {
+    for (const stroke of strokes) {
+      const text = stroke.text ?? '';
+      if (/heading|title|opening/.test(`${id} ${stroke.id}`) && /[\u3001\u3002]/.test(text)) {
+        report(chapter.number, '-', stroke.id, 'Heading contains sentence punctuation');
+      }
+    }
+  }
+}
+
+if (problems.size) {
+  for (const problem of problems) console.error(problem);
+  process.exitCode = 1;
+} else {
+  const slides = chapters.reduce((sum, chapter) => sum + chapter.timeline.slides.length, 0);
+  console.log('Board checks passed for ' + slides + ' caption frames');
+}

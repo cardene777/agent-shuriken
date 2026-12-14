@@ -1,0 +1,22 @@
+{
+  "title": "A new whiteboard explainer",
+  "chapters": [
+    {
+      "id": "first-chapter",
+      "title": "Introduction",
+      "scenes": [
+        {
+          "id": "first-scene",
+          "title": "Main idea",
+          "captions": [
+            {
+              "text": "Describe the action you want to teach.",
+              "label": "First action",
+              "icon": "paper"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

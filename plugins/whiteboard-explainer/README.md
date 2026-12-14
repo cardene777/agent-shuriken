@@ -1,0 +1,32 @@
+# Whiteboard Explainer
+
+Build a storyboard, draw an animated whiteboard, and review it as an offline scene list. Run a separate command when you want an MP4 for a scene.
+
+## Quick start
+
+From the installed plugin directory, run:
+
+```bash
+node scaffold.mjs "/path/to/new-explainer" --example library
+cd "/path/to/new-explainer"
+npm install
+npm run storyboard
+npm run check:boards
+npm run stills
+npm run scene-list
+```
+
+Open `out/review/index.html`. Copy the whole `out/review` folder to share the page with its stills. Omit `--example library` to start with a blank-topic outline.
+
+## Skills
+
+- [Whiteboard Explainer](skills/whiteboard-explainer/SKILL.md) plans the story, builds the boards, and writes the review page.
+- [Whiteboard Review](skills/whiteboard-review/SKILL.md) checks the outline and each caption still.
+
+## Requirements and data
+
+The engine uses Node.js 20 or later, React, TypeScript, and Remotion. The local dependency install contacts the npm registry. Remotion may download a compatible Chromium browser and render binaries on first use. Set `WHITEBOARD_CHROME` to a compatible local browser executable if one is already available.
+
+The scaffold copies only plugin files into a new directory. Project commands read `story.json` and the local drawing code. They write the storyboard, review page, stills, and any explicitly requested video under `out/`. The commands do not upload the project or send it to a service. The browser and review pages can use local system fonts.
+
+See [how it works](docs/how-it-works.md) and the [board rules](docs/board-rules.md).

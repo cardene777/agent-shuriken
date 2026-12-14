@@ -1,0 +1,49 @@
+{
+  "title": "Find a library book by its call number",
+  "chapters": [
+    {
+      "id": "read-the-catalog",
+      "title": "Read the catalog",
+      "scenes": [
+        {
+          "id": "copy-the-number",
+          "title": "Copy the call number",
+          "captions": [
+            {
+              "text": "Open the book record in the catalog.",
+              "label": "Catalog record",
+              "icon": "search"
+            },
+            {
+              "text": "Write down the complete call number.",
+              "label": "QA 76.73 .P98",
+              "icon": "tag"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "walk-the-shelves",
+      "title": "Walk the shelves",
+      "scenes": [
+        {
+          "id": "match-the-spine",
+          "title": "Match the label on the spine",
+          "captions": [
+            {
+              "text": "Find the range that includes QA 76.",
+              "label": "QA 70 through QA 80",
+              "icon": "shelf"
+            },
+            {
+              "text": "Match the full number on the spine.",
+              "label": "QA 76.73 .P98",
+              "icon": "book"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

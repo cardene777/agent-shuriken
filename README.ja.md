@@ -65,6 +65,7 @@
 | [sync-anthropic-docs](plugins/sync-anthropic-docs) | AnthropicのClaude Codeの変更履歴、Claude CodeとAPIの文書、ブログの変更を追い、頼まれない限り変更や起票をせず、エージェントの指示を直す場所と内容を報告します | Claude Codeでは`/sync-anthropic-docs:sync-anthropic-docs`を実行し、Codexでは`$`を入力して**Sync Anthropic Docs**を選びます。Anthropicの公開文書が変わったか尋ねても始まります | [0.1.0](plugins/sync-anthropic-docs/CHANGELOG.md) |
 | [t3-session-check](plugins/t3-session-check) | 最近のT3 Codeのスレッドが一覧から消えた理由や、セッションが止まった理由を、手元の出来事のデータベースと対応するproviderの終了値から調べ、何も変えずに説明します | Claude Codeでは`/t3-session-check:t3-session-check`を実行し、Codexでは`$`を入力して**T3 Session Check**を選びます。T3 Codeのスレッドが消えた理由や止まった理由を尋ねても始まります | [0.1.0](plugins/t3-session-check/CHANGELOG.md) |
 | [techdebt](plugins/techdebt) | ファイルごとの変更の回数に、大きさ、古いTODOのコメント、テストの有無、長い関数、重複を合わせて直す価値の高いファイルに順位を付け、上位のファイルを説明します | Claude Codeでは`/techdebt:techdebt`を実行し、Codexでは`$`を入力して**Tech Debt**を選びます。技術的負債について尋ねても始まります | [0.4.0](plugins/techdebt/CHANGELOG.md) |
+| [whiteboard-explainer](plugins/whiteboard-explainer) | 手描きの解説を作り、字幕ごとの静止画をオフラインの場面一覧で確認できます | Claude Codeでは`/whiteboard-explainer:whiteboard-explainer`と`/whiteboard-explainer:whiteboard-review`、Codexでは**Whiteboard Explainer**と**Whiteboard Review**を選びます | [0.1.0](plugins/whiteboard-explainer/CHANGELOG.md) |
 
 各プラグインのREADMEに、何をするか、何を読んで何を送るか、何が必要かを書いています。
 

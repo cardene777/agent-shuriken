@@ -209,6 +209,11 @@
       "name": "techdebt",
       "source": "./plugins/techdebt",
       "description": "Rank the files most worth fixing by combining how often they change with their size, old TODO comments, missing tests, long functions, and duplication, without downloading anything"
+    },
+    {
+      "name": "whiteboard-explainer",
+      "source": "./plugins/whiteboard-explainer",
+      "description": "Plan, draw, and review hand-drawn whiteboard explainers with an offline scene list and optional per-scene video rendering"
     }
   ]
 }

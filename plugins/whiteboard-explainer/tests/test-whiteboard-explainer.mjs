@@ -63,7 +63,8 @@ try {
   });
   await check('scaffold-to-scene-list', async () => {
     await setup(fresh);
-    run('npm', ['install', '--no-audit', '--no-fund'], fresh);
+    run('npm', ['install', '--prefer-offline', '--no-audit', '--no-fund'], fresh);
+    command(fresh, 'typecheck');
     await review(fresh);
   });
   await check('library-example', async () => {
@@ -73,6 +74,11 @@ try {
     assert.ok(story.chapters.length >= 2, 'the example needs two chapters to exercise filtering');
     await symlink(path.join(fresh, 'node_modules'), path.join(example, 'node_modules'), 'dir');
     await review(example);
+    if (process.env.WHITEBOARD_EXAMPLE_OUTPUT) {
+      await cp(path.join(example, 'out', 'review'), path.resolve(process.env.WHITEBOARD_EXAMPLE_OUTPUT), {
+        recursive: true,
+      });
+    }
   });
   await check('portable-scene-list', async () => {
     const exported = path.join(example, 'out/review');
@@ -95,7 +101,7 @@ try {
     assert.ok(script, 'the offline filter script is missing');
     vm.runInNewContext(script, {
       document: {
-        getElementById: () => chapterSelect,
+        getElementById: (id) => id === 'chapter' ? chapterSelect : {addEventListener() {}},
         querySelectorAll: () => panels,
       },
     });

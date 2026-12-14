@@ -9,6 +9,8 @@ Versions follow semantic versioning, as [Releasing](docs/releasing.md) describes
 
 ### Added
 
+- The whiteboard-explainer plugin, which builds a hand-drawn explainer with an offline scene list and renders individual scenes on request
+
 - The sync-anthropic-docs plugin, which tracks Anthropic's public Claude Code changelog, Claude Code and API documentation, and blog, then reports exact agent instruction updates without changing or filing anything unless asked
 - The launchd-status plugin, which shows whether each launchd job on a Mac ran, how it ended, and when it runs next, read-only from its plist, launchd status, and logs
 - The t3-session-check plugin, which explains why recent T3 Code threads left the list or their sessions stopped, read-only from the local event database and matching provider exit records

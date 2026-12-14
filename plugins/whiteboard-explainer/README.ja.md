@@ -1,0 +1,32 @@
+# ホワイトボード解説
+
+絵コンテを作り、板に描く動きを付け、場面一覧で静止画を確認できます。動画が必要な場面は専用の命令で書き出します。
+
+## まず使う
+
+インストールしたプラグインのフォルダで実行します。
+
+```bash
+node scaffold.mjs "/path/to/new-explainer" --example library
+cd "/path/to/new-explainer"
+npm install
+npm run storyboard
+npm run check:boards
+npm run stills
+npm run scene-list
+```
+
+`out/review/index.html`を開きます。静止画と一緒に渡すには、`out/review`フォルダを丸ごとコピーします。題材を自分で書く時は`--example library`を外します。
+
+## スキル
+
+- [ホワイトボード解説](skills/whiteboard-explainer/SKILL.md)は、話の順と板を作り、確認用のページを書き出します。
+- [ホワイトボード確認](skills/whiteboard-review/SKILL.md)は、構成と字幕ごとの静止画を調べます。
+
+## 必要な道具と扱うデータ
+
+描画には、Node.js 20以降、React、TypeScript、Remotionが必要です。依存の導入はnpmの配布元へ接続します。初回の描画時には、RemotionがChromiumや描画用の実行ファイルを取得する場合があります。使えるブラウザが手元にあれば、`WHITEBOARD_CHROME`に実行ファイルの場所を設定できます。
+
+準備の命令は、新しいフォルダへプラグインのファイルをコピーします。作成の命令は、`story.json`と手元の描画コードを読みます。絵コンテ、確認用のページと静止画、指定して作った動画は`out/`に書き出します。題材や出力は外部へ送りません。ブラウザと確認ページは手元のフォントを使えます。
+
+[仕組み](docs/how-it-works.ja.md)と[板の決まり](docs/board-rules.ja.md)も参照できます。

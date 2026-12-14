@@ -1,0 +1,161 @@
+import {Easing, interpolate} from 'remotion';
+
+export type CameraRect = {x: number; y: number; width: number; height: number};
+
+export type CameraStep = {type: 'camera'; to: CameraRect; seconds: number};
+export type DrawStep = {type: 'draw'; ids: readonly string[]; seconds: number};
+export type HoldStep = {type: 'hold'; seconds: number};
+export type EraseStep = {type: 'erase'; seconds: number; ids?: readonly string[]};
+export type TurnStep = {type: 'turn'; to: CameraRect; seconds: number};
+export type BoardStep = CameraStep | DrawStep | HoldStep | EraseStep | TurnStep;
+
+export type BoardSlide = {
+  id: string;
+  caption: string;
+  steps: readonly BoardStep[];
+};
+
+type TimedStep = BoardStep & {
+  slideId: string;
+  caption: string;
+  start: number;
+  end: number;
+  cameraFrom: CameraRect;
+  cameraTo: CameraRect;
+};
+
+export type BoardTimeline = {
+  duration: number;
+  steps: readonly TimedStep[];
+  slides: readonly (BoardSlide & {start: number; end: number})[];
+};
+
+export type DrawProgress = {id: string; progress: number};
+export type PartialEraseProgress = {ids: readonly string[]; progress: number};
+
+const clamp = (value: number) => Math.max(0, Math.min(value, 1));
+
+function assertCamera(camera: CameraRect) {
+  if (Math.abs(camera.width / camera.height - 16 / 9) > 0.0001) {
+    throw new Error(`Board camera must be 16:9: ${camera.width}x${camera.height}`);
+  }
+}
+
+export function createBoardTimeline(
+  slides: readonly BoardSlide[],
+  fps: number,
+  initialCamera: CameraRect,
+): BoardTimeline {
+  assertCamera(initialCamera);
+  let cursor = 0;
+  let camera = initialCamera;
+  const timedSteps: TimedStep[] = [];
+  const timedSlides: (BoardSlide & {start: number; end: number})[] = [];
+
+  for (const slide of slides) {
+    const start = cursor;
+    const finalStep = slide.steps.at(-1);
+    const precedingStep = slide.steps.at(-2);
+    const endsWithReadTime = finalStep?.type === 'hold' && finalStep.seconds >= 2.5;
+    const endsWithErase = finalStep?.type === 'erase'
+      && precedingStep?.type === 'hold' && precedingStep.seconds >= 2.5;
+    if (!endsWithReadTime && !endsWithErase) {
+      throw new Error(`Board slide ${slide.id} must end with a hold of at least 2.5 seconds, or erase after one`);
+    }
+    for (const step of slide.steps) {
+      const frames = Math.max(1, Math.round(step.seconds * fps));
+      const cameraTo = step.type === 'camera' || step.type === 'turn' ? step.to : camera;
+      assertCamera(cameraTo);
+      timedSteps.push({
+        ...step,
+        slideId: slide.id,
+        caption: slide.caption,
+        start: cursor,
+        end: cursor + frames,
+        cameraFrom: camera,
+        cameraTo,
+      });
+      cursor += frames;
+      camera = cameraTo;
+    }
+    timedSlides.push({...slide, start, end: cursor});
+  }
+  return {duration: cursor, steps: timedSteps, slides: timedSlides};
+}
+
+export function boardTimelineState(timeline: BoardTimeline, frame: number) {
+  const active = timeline.steps.find(step => frame < step.end) ?? timeline.steps.at(-1)!;
+  const activeProgress = clamp((frame - active.start) / Math.max(1, active.end - active.start - 1));
+  const cameraProgress = active.type === 'camera'
+    ? interpolate(activeProgress, [0, 1], [0, 1], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+      easing: Easing.inOut(Easing.cubic),
+    })
+    : 1;
+  const camera = {
+    x: interpolate(cameraProgress, [0, 1], [active.cameraFrom.x, active.cameraTo.x]),
+    y: interpolate(cameraProgress, [0, 1], [active.cameraFrom.y, active.cameraTo.y]),
+    width: interpolate(cameraProgress, [0, 1], [active.cameraFrom.width, active.cameraTo.width]),
+    height: interpolate(cameraProgress, [0, 1], [active.cameraFrom.height, active.cameraTo.height]),
+  };
+  const drawings = new Map<string, number>();
+  let eraseProgress = 0;
+  let partialErase: PartialEraseProgress | undefined;
+  for (const step of timeline.steps) {
+    if (step.start > frame) break;
+    if (step.type === 'turn') {
+      drawings.clear();
+      continue;
+    }
+    if (step.type === 'erase') {
+      const progress = clamp((frame - step.start) / Math.max(1, step.end - step.start - 1));
+      if (step.ids?.length) {
+        if (frame >= step.end) {
+          for (const id of step.ids) drawings.delete(id);
+        } else {
+          partialErase = {ids: step.ids, progress};
+        }
+      } else if (frame >= step.end) {
+        drawings.clear();
+        eraseProgress = 0;
+      } else {
+        eraseProgress = progress;
+      }
+      continue;
+    }
+    if (step.type !== 'draw') continue;
+    const each = (step.end - step.start) / step.ids.length;
+    for (const [index, id] of step.ids.entries()) {
+      const progress = clamp((frame - step.start - each * index) / Math.max(1, each - 1));
+      if (progress > 0) drawings.set(id, progress);
+    }
+  }
+  return {
+    camera,
+    caption: active.type === 'turn' ? '' : active.caption,
+    turn: active.type === 'turn' ? {from: active.start - 1, progress: activeProgress} : undefined,
+    drawings: [...drawings].map(([id, progress]) => ({id, progress})),
+    eraseProgress,
+    partialErase,
+  };
+}
+
+export function stepEndFrame(timeline: BoardTimeline, slideId: string, occurrence = 0) {
+  const steps = timeline.steps.filter(step => step.slideId === slideId && step.type === 'draw');
+  const step = steps[occurrence];
+  if (!step) throw new Error(`Missing draw step ${slideId} occurrence ${occurrence}`);
+  return step.end - 1;
+}
+
+export function stepTypeEndFrame(
+  timeline: BoardTimeline,
+  slideId: string,
+  type: BoardStep['type'],
+  occurrence = 0,
+) {
+  const steps = timeline.steps.filter(step => step.slideId === slideId && step.type === type);
+  const step = steps[occurrence];
+  if (!step) throw new Error(`Missing ${type} step ${slideId} occurrence ${occurrence}`);
+  return step.end - 1;
+}
