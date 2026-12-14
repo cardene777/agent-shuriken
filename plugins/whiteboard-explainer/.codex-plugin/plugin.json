@@ -24,7 +24,7 @@
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
-      "Make a whiteboard explainer about how to find a library book by call number."
+      "Make a whiteboard explainer comparing ways to build a knowledge graph."
     ],
     "composerIcon": "./assets/icon.svg",
     "logo": "./assets/icon.svg"

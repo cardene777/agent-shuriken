@@ -16,11 +16,11 @@
 | `npm run check:boards` | 構成、時間と線の座標 | 端末に診断結果 |
 | `npm run stills` | 構成、時間、描画コード | `out/review/stills/`に字幕ごとの画像 |
 | `npm run scene-list` | 構成と画像の場所 | `out/review/index.html` |
-| `npm run render -- --scene copy-the-number` | 構成、時間、描画コード | `out/video/copy-the-number.mp4` |
+| `npm run render -- --scene rule-pattern` | 構成、時間、描画コード | `out/video/rule-pattern.mp4` |
 
 静止画と動画の命令は手元で描画用のファイルをまとめ、同じ端末のChromiumを動かします。初回はRemotionがブラウザや描画用の実行ファイルを取得する場合があります。確認用のページは、画像への相対リンクとページ内の章選択を使います。サーバーや依存の導入や通信をせずに開けます。
 
-`python3 scripts/conte.py copy-the-number`で、編集できる絵コンテの画像を場面ごとに書き出せます。`python3 scripts/subset-font.py /path/to/font.ttf`は、WOFF2に対応した既存のFontToolsを使い、手元のフォントから話に出る字を`out/story-font.woff2`へ書き出します。既定の板は端末のフォントを使います。
+`python3 scripts/conte.py rule-pattern`で、編集できる絵コンテの画像を場面ごとに書き出せます。`python3 scripts/subset-font.py /path/to/font.ttf`は、WOFF2に対応した既存のFontToolsを使い、手元のフォントから話に出る字を`out/story-font.woff2`へ書き出します。既定の板は端末のフォントを使います。
 
 ## 非公開語の確認
 

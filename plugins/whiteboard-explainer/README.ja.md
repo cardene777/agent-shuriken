@@ -7,7 +7,7 @@
 インストールしたプラグインのフォルダで実行します。
 
 ```bash
-node scaffold.mjs "/path/to/new-explainer" --example library
+node scaffold.mjs "/path/to/new-explainer" --example knowledge-graph
 cd "/path/to/new-explainer"
 pnpm install --ignore-scripts
 npm run storyboard
@@ -16,7 +16,7 @@ npm run stills
 npm run scene-list
 ```
 
-`out/review/index.html`を開きます。静止画と一緒に渡すには、`out/review`フォルダを丸ごとコピーします。題材を自分で書く時は`--example library`を外します。
+`out/review/index.html`を開きます。静止画と一緒に渡すには、`out/review`フォルダを丸ごとコピーします。題材を自分で書く時は`--example knowledge-graph`を外します。見本では、同じ庭の会議メモと計画書を使って知識グラフを作る方法を比べます。[出典のメモ](examples/knowledge-graph/notes.md)を参照できます。
 
 ## スキル
 

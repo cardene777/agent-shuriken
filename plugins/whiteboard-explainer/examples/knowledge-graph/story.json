@@ -1,0 +1,691 @@
+{
+  "title": "Comparing methods for building a knowledge graph",
+  "chapters": [
+    {
+      "id": "rules-and-patterns",
+      "title": "Rules and patterns",
+      "scenes": [
+        {
+          "id": "from-notes",
+          "title": "A graph from garden notes",
+          "summary": "Notes",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "Garden notes",
+              "lines": [
+                "Seed table",
+                "Tool stand"
+              ],
+              "style": "document"
+            },
+            {
+              "icon": "graph",
+              "title": "Graph parts",
+              "lines": [
+                "Node = a thing",
+                "Edge = a link"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "A knowledge graph links things in the notes.",
+              "label": "Node = a thing",
+              "icon": "graph"
+            }
+          ]
+        },
+        {
+          "id": "rule-pattern",
+          "title": "Find a wording pattern",
+          "summary": "Pattern",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "Seed note",
+              "lines": [
+                "Mara Chen leads",
+                "the seed table"
+              ],
+              "style": "document"
+            },
+            {
+              "icon": "tag",
+              "title": "Rule",
+              "lines": [
+                "X leads Y",
+                "Keep both slots"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "A pattern is wording with slots to fill.",
+              "label": "X leads Y",
+              "icon": "tag"
+            }
+          ]
+        },
+        {
+          "id": "rule-output",
+          "title": "Extract the link",
+          "summary": "Match",
+          "cards": [
+            {
+              "icon": "search",
+              "title": "Matched words",
+              "lines": [
+                "X = Mara Chen",
+                "Y = seed table"
+              ]
+            },
+            {
+              "icon": "graph",
+              "title": "Graph edge",
+              "lines": [
+                "Mara Chen",
+                "LEADS seed table"
+              ],
+              "style": "yes"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Extraction turns text into nodes and edges.",
+              "label": "Mara Chen",
+              "icon": "graph"
+            }
+          ]
+        },
+        {
+          "id": "rule-limit",
+          "title": "When the wording changes",
+          "summary": "Limit",
+          "cards": [
+            {
+              "icon": "graph",
+              "title": "Exact match",
+              "lines": [
+                "Mara leads",
+                "Keep the link"
+              ],
+              "style": "yes"
+            },
+            {
+              "icon": "paper",
+              "title": "Other wording",
+              "lines": [
+                "Will print signs",
+                "No LEADS match"
+              ],
+              "style": "no"
+            }
+          ],
+          "captions": [
+            {
+              "text": "A rule misses wording it does not cover.",
+              "label": "Will print signs",
+              "icon": "paper"
+            },
+            {
+              "text": "Rules expose the wording behind each link.",
+              "label": "Whole sheet",
+              "icon": "table",
+              "view": "whole"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "language-models",
+      "title": "Language-model extraction",
+      "scenes": [
+        {
+          "id": "define-llm",
+          "title": "Ask a language model",
+          "summary": "Model",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "Same notes",
+              "lines": [
+                "Seed and sign",
+                "Read the prose"
+              ],
+              "style": "document"
+            },
+            {
+              "icon": "robot",
+              "title": "Ask the model",
+              "lines": [
+                "Find the things",
+                "Describe the links"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "LLM means large language model.",
+              "label": "Find the things",
+              "icon": "robot"
+            }
+          ]
+        },
+        {
+          "id": "find-entities",
+          "title": "Name entities and relations",
+          "summary": "Extract",
+          "cards": [
+            {
+              "icon": "person",
+              "title": "Entity",
+              "lines": [
+                "Mara Chen",
+                "Seed table"
+              ]
+            },
+            {
+              "icon": "graph",
+              "title": "Relation",
+              "lines": [
+                "Mara prints signs",
+                "Signs guide guests"
+              ],
+              "style": "yes"
+            }
+          ],
+          "captions": [
+            {
+              "text": "An entity is a thing. A relation links things.",
+              "label": "Mara prints signs",
+              "icon": "graph"
+            }
+          ]
+        },
+        {
+          "id": "resolve-identity",
+          "title": "Resolve aliases",
+          "summary": "Resolve",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "Two spellings",
+              "lines": [
+                "Mara Chen",
+                "M. Chen"
+              ],
+              "style": "document"
+            },
+            {
+              "icon": "person",
+              "title": "One person",
+              "lines": [
+                "Both are Mara",
+                "Sign note confirms"
+              ],
+              "style": "yes"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Entity resolution links names for one thing.",
+              "label": "Both are Mara",
+              "icon": "person"
+            }
+          ]
+        },
+        {
+          "id": "model-limit",
+          "title": "Check the text behind a link",
+          "summary": "Check",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "In the note",
+              "lines": [
+                "Mara prints signs",
+                "Keep this relation"
+              ],
+              "style": "yes"
+            },
+            {
+              "icon": "paper",
+              "title": "Not in note",
+              "lines": [
+                "Mara buys trays",
+                "Drop this relation"
+              ],
+              "style": "no"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Read the note to verify a proposed link.",
+              "label": "Mara buys trays",
+              "icon": "paper"
+            },
+            {
+              "text": "Models can read varied wording. Check evidence.",
+              "label": "Whole sheet",
+              "icon": "table",
+              "view": "whole"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "schema-options",
+      "title": "Schema-first and schema-free",
+      "scenes": [
+        {
+          "id": "define-schema",
+          "title": "Decide which types belong",
+          "summary": "Types",
+          "cards": [
+            {
+              "icon": "table",
+              "title": "Node types",
+              "lines": [
+                "Person",
+                "Station"
+              ]
+            },
+            {
+              "icon": "graph",
+              "title": "Edge types",
+              "lines": [
+                "LEADS",
+                "GUIDES_TO"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "A schema lists node and edge types.",
+              "label": "LEADS",
+              "icon": "graph"
+            }
+          ]
+        },
+        {
+          "id": "schema-first",
+          "title": "Schema-first guides extraction",
+          "summary": "Fixed",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "Seed note",
+              "lines": [
+                "Mara Chen leads",
+                "the seed table"
+              ],
+              "style": "document"
+            },
+            {
+              "icon": "graph",
+              "title": "Allowed link",
+              "lines": [
+                "Person LEADS",
+                "Station"
+              ],
+              "style": "yes"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Schema-first sets the types before reading.",
+              "label": "Person LEADS",
+              "icon": "graph"
+            }
+          ]
+        },
+        {
+          "id": "schema-free",
+          "title": "Schema-free types",
+          "summary": "Open",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "Same plan",
+              "lines": [
+                "Signs guide guests",
+                "to the seed table"
+              ],
+              "style": "document"
+            },
+            {
+              "icon": "graph",
+              "title": "Possible link",
+              "lines": [
+                "Sign POINTS_TO",
+                "Seed table"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "Schema-free uses no preset type list.",
+              "label": "Sign POINTS_TO",
+              "icon": "graph"
+            }
+          ]
+        },
+        {
+          "id": "schema-limit",
+          "title": "Compare consistency and range",
+          "summary": "Trade-off",
+          "cards": [
+            {
+              "icon": "lock",
+              "title": "Fixed types",
+              "lines": [
+                "Consistent names",
+                "Add missing types"
+              ],
+              "style": "yes"
+            },
+            {
+              "icon": "table",
+              "title": "Open types",
+              "lines": [
+                "New links appear",
+                "Align names later"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "Fixed types align labels. Open types vary.",
+              "label": "New links appear",
+              "icon": "table"
+            },
+            {
+              "text": "A type list guides what the graph can express.",
+              "label": "Whole sheet",
+              "icon": "table",
+              "view": "whole"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "community-reports",
+      "title": "GraphRAG community reports",
+      "scenes": [
+        {
+          "id": "define-graphrag",
+          "title": "Retrieve using a graph",
+          "summary": "GraphRAG",
+          "cards": [
+            {
+              "icon": "person",
+              "title": "Question",
+              "lines": [
+                "What are the",
+                "setup tasks?"
+              ],
+              "style": "question"
+            },
+            {
+              "icon": "graph",
+              "title": "GraphRAG",
+              "lines": [
+                "Find graph context",
+                "Use it to answer"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "RAG gives found text to a model to answer.",
+              "label": "Find graph context",
+              "icon": "graph"
+            }
+          ]
+        },
+        {
+          "id": "find-communities",
+          "title": "Group connected nodes",
+          "summary": "Group",
+          "cards": [
+            {
+              "icon": "graph",
+              "title": "Seed group",
+              "lines": [
+                "Seed table, trays",
+                "Signs"
+              ]
+            },
+            {
+              "icon": "graph",
+              "title": "Tool group",
+              "lines": [
+                "Tool stand",
+                "Gloves"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "A community is a group of linked nodes.",
+              "label": "Tool stand",
+              "icon": "graph"
+            }
+          ]
+        },
+        {
+          "id": "summarize-communities",
+          "title": "Group reports",
+          "summary": "Report",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "Seed report",
+              "lines": [
+                "Set out trays",
+                "Print signs"
+              ],
+              "style": "document"
+            },
+            {
+              "icon": "paper",
+              "title": "Tool report",
+              "lines": [
+                "Set up tool stand",
+                "Bring gloves"
+              ],
+              "style": "document"
+            }
+          ],
+          "captions": [
+            {
+              "text": "A community report summarizes one group.",
+              "label": "Set up tool stand",
+              "icon": "paper"
+            }
+          ]
+        },
+        {
+          "id": "community-limit",
+          "title": "Use summaries to answer",
+          "summary": "Trade-off",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "Themes",
+              "lines": [
+                "Compare reports",
+                "Seed and tool work"
+              ],
+              "style": "yes"
+            },
+            {
+              "icon": "search",
+              "title": "Exact fact",
+              "lines": [
+                "Who prints signs?",
+                "Read the sign note"
+              ],
+              "style": "no"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Reports give themes. Details need the notes.",
+              "label": "Who prints signs?",
+              "icon": "search"
+            },
+            {
+              "text": "Build reports ahead for questions about themes.",
+              "label": "Whole sheet",
+              "icon": "table",
+              "view": "whole"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "side-by-side",
+      "title": "Compare the methods",
+      "scenes": [
+        {
+          "id": "compare-rules",
+          "title": "Rules for repeatable wording",
+          "summary": "Rules",
+          "cards": [
+            {
+              "icon": "search",
+              "title": "Keep",
+              "lines": [
+                "Fixed LEADS rule",
+                "Trace to a phrase"
+              ],
+              "style": "yes"
+            },
+            {
+              "icon": "paper",
+              "title": "Trade-off",
+              "lines": [
+                "Paraphrases vary",
+                "Add another rule"
+              ],
+              "style": "no"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Use a rule when the same wording recurs.",
+              "label": "Paraphrases vary",
+              "icon": "paper"
+            }
+          ]
+        },
+        {
+          "id": "compare-model",
+          "title": "Models for varied prose",
+          "summary": "Model",
+          "cards": [
+            {
+              "icon": "robot",
+              "title": "Keep",
+              "lines": [
+                "Mara prints signs",
+                "Resolve M. Chen"
+              ],
+              "style": "yes"
+            },
+            {
+              "icon": "paper",
+              "title": "Trade-off",
+              "lines": [
+                "Verify each link",
+                "Against the note"
+              ],
+              "style": "no"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Use a model for prose and check each link.",
+              "label": "Verify each link",
+              "icon": "paper"
+            }
+          ]
+        },
+        {
+          "id": "compare-schema",
+          "title": "Choose type timing",
+          "summary": "Schema",
+          "cards": [
+            {
+              "icon": "lock",
+              "title": "Schema-first",
+              "lines": [
+                "Use agreed types",
+                "Revise as needed"
+              ]
+            },
+            {
+              "icon": "table",
+              "title": "Schema-free",
+              "lines": [
+                "Find new links",
+                "Align types later"
+              ]
+            }
+          ],
+          "captions": [
+            {
+              "text": "Fix types early or reconcile them later.",
+              "label": "Find possible links",
+              "icon": "table"
+            }
+          ]
+        },
+        {
+          "id": "compare-reports",
+          "title": "Reports for broad questions",
+          "summary": "Reports",
+          "cards": [
+            {
+              "icon": "paper",
+              "title": "Keep",
+              "lines": [
+                "Seed and tool",
+                "Setup themes"
+              ],
+              "style": "yes"
+            },
+            {
+              "icon": "search",
+              "title": "Trade-off",
+              "lines": [
+                "Make reports first",
+                "Open exact notes"
+              ],
+              "style": "no"
+            }
+          ],
+          "captions": [
+            {
+              "text": "Use reports for themes and notes for detail.",
+              "label": "Build reports first",
+              "icon": "search"
+            },
+            {
+              "text": "Choose by the output your question needs.",
+              "label": "Whole sheet",
+              "icon": "table",
+              "view": "whole"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

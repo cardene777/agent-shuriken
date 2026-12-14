@@ -16,11 +16,11 @@ The model uses the pen strokes, camera, hold, wipe, and page turn primitives und
 | `npm run check:boards` | Story, timeline and stroke geometry | Diagnostics on the terminal |
 | `npm run stills` | Story, timeline, drawing code | One PNG per caption under `out/review/stills/` |
 | `npm run scene-list` | Story and matching PNG paths | `out/review/index.html` |
-| `npm run render -- --scene copy-the-number` | Story, timeline, drawing code | `out/video/copy-the-number.mp4` |
+| `npm run render -- --scene rule-pattern` | Story, timeline, drawing code | `out/video/rule-pattern.mp4` |
 
 The still and video commands bundle locally and run a Chromium browser on the same machine. The first run can download the browser or render binaries via Remotion. Preview HTML uses relative image links and an inline chapter filter. It needs no server, package install, or network connection.
 
-`python3 scripts/conte.py copy-the-number` writes editable SVG storyboard panels for that scene. `python3 scripts/subset-font.py /path/to/font.ttf` uses an existing FontTools installation with WOFF2 support to write a subset of a local font to `out/story-font.woff2`. The default board uses system fonts.
+`python3 scripts/conte.py rule-pattern` writes editable SVG storyboard panels for that scene. `python3 scripts/subset-font.py /path/to/font.ttf` uses an existing FontTools installation with WOFF2 support to write a subset of a local font to `out/story-font.woff2`. The default board uses system fonts.
 
 ## Privacy audit
 

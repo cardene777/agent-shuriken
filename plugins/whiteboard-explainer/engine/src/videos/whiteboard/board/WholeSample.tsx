@@ -85,7 +85,7 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
         ink[strip] = [
           enclosure(strip + '-frame', 1920, 1000, 1840, 143, violet),
           ...scenes.map((step, stepIndex) => label(
-            strip + '-step-' + stepIndex, (stepIndex + 1) + '  ' + (step.summary ?? step.title.split(' ')[0]),
+            strip + '-step-' + stepIndex, step.summary ?? step.title.split(' ')[0],
             1250 + stepIndex * 450, 1000, 56, colors.ink, [strip + '-frame'],
           )),
         ];

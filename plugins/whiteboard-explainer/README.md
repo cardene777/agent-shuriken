@@ -7,7 +7,7 @@ Build a storyboard, draw an animated whiteboard, and review it as an offline sce
 From the installed plugin directory, run:
 
 ```bash
-node scaffold.mjs "/path/to/new-explainer" --example library
+node scaffold.mjs "/path/to/new-explainer" --example knowledge-graph
 cd "/path/to/new-explainer"
 pnpm install --ignore-scripts
 npm run storyboard
@@ -16,7 +16,7 @@ npm run stills
 npm run scene-list
 ```
 
-Open `out/review/index.html`. Copy the whole `out/review` folder to share the page with its stills. Omit `--example library` to start with a blank-topic outline.
+Open `out/review/index.html`. Copy the whole `out/review` folder to share the page with its stills. Omit `--example knowledge-graph` to start with a blank-topic outline. The example compares knowledge graph methods using the same garden notes and plan. See the [source notes](examples/knowledge-graph/notes.md).
 
 ## Skills
 

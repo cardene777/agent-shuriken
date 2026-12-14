@@ -10,7 +10,7 @@ const plugin = fileURLToPath(new URL('../', import.meta.url));
 const repo = path.resolve(plugin, '../..');
 const scratch = await mkdtemp(path.join(tmpdir(), 'whiteboard-test-'));
 const installed = path.join(scratch, 'installed');
-const example = path.join(scratch, 'library');
+const example = path.join(scratch, 'knowledge-graph');
 const fresh = path.join(scratch, 'new explainer');
 const fixture = path.join(scratch, 'privacy-fixture');
 const audit = path.join(installed, 'tools/privacy-audit.py');
@@ -67,12 +67,16 @@ try {
     command(fresh, 'typecheck');
     await review(fresh);
   });
-  await check('library-example', async () => {
-    await setup(example, '--example', 'library');
+  await check('knowledge-graph-example', async () => {
+    await setup(example, '--example', 'knowledge-graph');
     const story = await json(path.join(example, 'story.json'));
-    assert.match(story.title, /call number/i);
-    assert.ok(story.chapters.length >= 2, 'the example needs two chapters to exercise filtering');
-    assert.ok(story.chapters.flatMap(chapter => chapter.scenes).length >= 8, 'the library example needs eight scenes');
+    assert.match(story.title, /knowledge graph/i);
+    assert.deepEqual(story.chapters.map(chapter => chapter.id),
+      ['rules-and-patterns', 'language-models', 'schema-options', 'community-reports', 'side-by-side']);
+    assert.ok(story.chapters.flatMap(chapter => chapter.scenes).length >= 12, 'the example needs at least twelve scenes');
+    assert.match(await readFile(path.join(example, 'notes.md'), 'utf8'), /https:\/\//);
+    assert.deepEqual((await readdir(path.join(example, 'documents'))).sort(),
+      ['event-plan.txt', 'seed-table.txt', 'signs.txt']);
     await symlink(path.join(fresh, 'node_modules'), path.join(example, 'node_modules'), 'dir');
     const boards = JSON.parse(run('node', ['-e', "console.log(JSON.stringify(require('./scripts/board-model.cjs').boards.map(board => board.timeline.steps)))"], example));
     for (const steps of boards) {
