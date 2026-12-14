@@ -18,5 +18,5 @@ Talk to the user in the language they write in.
 - Terms at first use. Check that the caption or narration explains each unfamiliar term where it first appears.
 - Picture over text. Check that the mechanism is visible in the shapes, marks, arrows, and movement. Read the caption for the explanation.
 - Centered content. Check the margins to the left and right and above and below the drawing, using the area above the caption bar. Flag a drawing that leaves half the sheet empty.
-- Even rows and columns. Check that boxes of the same role share the width of the widest text in the group, and that their edges or centers and outside labels line up. Check that text beside an icon is centered in the remaining space.
+- Even rows and columns. Check that boxes of the same role share the width of the widest text in the group. Vertically stacked rows share a horizontal center within 1% of the frame width. Side labels hang outside the column and are excluded from its center. Check that card text is centered between the icon and the right edge of the card.
 - Stretched sideways. Flag boxes with excess room beyond the widest text in their group and columns joined by long arrows. Check that camera zoom or larger type makes the compact group fill the frame.

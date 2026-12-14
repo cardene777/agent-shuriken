@@ -1,5 +1,5 @@
 import {
-  enclosure, icon, label, leftLabel, pen, portedEdge, type Stroke,
+  enclosure, icon, label, leftLabel, pen, portedEdge, type Mark, type Stroke,
 } from '../part1/chapterCore';
 import {writingWidth, type Area, type IconName} from '../kit';
 import {colors} from './boardKit';
@@ -17,11 +17,11 @@ export function boxWidth(lines: readonly string[], size: number, accessoryWidth 
 }
 
 export function iconBoxLayout(lines: readonly string[], x: number, size: number, iconSize: number, width?: number) {
-  const gap = 50;
-  const w = width ?? boxWidth(lines, size, iconSize + gap);
+  const textClearance = 50;
+  const w = width ?? boxWidth(lines, size, iconSize + 2 * textClearance - boxPadding);
   const left = x - w / 2 + boxPadding;
-  const right = x + w / 2 - boxPadding;
-  const textLeft = left + iconSize + gap;
+  const right = x + w / 2;
+  const textLeft = left + iconSize;
   return {w, iconX: left + iconSize / 2, lineX: (textLeft + right) / 2};
 }
 
@@ -54,16 +54,42 @@ export function boxSeries(id: string, axis: 'row' | 'column', widths: readonly n
   };
 }
 
-export function fitBoardCamera(marks: readonly Area[], side = 100, inset = 88) {
-  const left = Math.min(...marks.map(mark => mark.x - mark.w / 2));
-  const right = Math.max(...marks.map(mark => mark.x + mark.w / 2));
+export function sideAttachment(stroke: Stroke): Stroke {
+  if (stroke.mark) stroke.mark.sideAttachment = true;
+  return stroke;
+}
+
+export function sideLabel(
+  id: string, text: string, card: Area, gap: number, size: number, color: string,
+) {
+  const x = card.x - card.w / 2 - gap - writingWidth(text, size) / 2;
+  return sideAttachment(label(id, text, x, card.y, size, color, [], undefined, undefined, 'annotation'));
+}
+
+// Register one logical row, which can be a single card or several marks side by side.
+export function stackRow(column: string, strokes: Stroke[], first: string, ...rest: string[]) {
+  const members = new Set([first, ...rest]);
+  for (const {mark} of strokes) {
+    if (mark && members.has(mark.id)) mark.stackRow = {column, row: first};
+  }
+  return strokes;
+}
+
+export function fitBoardCamera(marks: readonly (Area & Pick<Mark, 'sideAttachment'>)[], side = 100, inset = 88) {
+  const main = marks.filter(mark => !mark.sideAttachment);
+  const left = Math.min(...(main.length ? main : marks).map(mark => mark.x - mark.w / 2));
+  const right = Math.max(...(main.length ? main : marks).map(mark => mark.x + mark.w / 2));
+  const center = (left + right) / 2;
+  const attachments = marks.filter(mark => mark.sideAttachment);
+  const attachmentReach = Math.max(0, ...attachments.map(mark => Math.abs(mark.x - center) + mark.w / 2));
   const top = Math.min(...marks.map(mark => mark.y - mark.h / 2));
   const bottom = Math.max(...marks.map(mark => mark.y + mark.h / 2));
   const width = Math.max(
     (right - left) * SMALL.width / (SMALL.width - 2 * side),
     (bottom - top) * SMALL.width / (976 - 2 * inset),
+    attachmentReach * SMALL.width / (SMALL.width / 2 - side),
   );
-  return {x: (left + right - width) / 2, y: (top + bottom) / 2 - 488 * width / SMALL.width,
+  return {x: center - width / 2, y: (top + bottom) / 2 - 488 * width / SMALL.width,
     width, height: width * SMALL.height / SMALL.width};
 }
 

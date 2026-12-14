@@ -1,6 +1,6 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
 const {boardTimelineState, boards} = require('./board-model.cjs');
-const {pictureChecks, framingChecks, arrowChecks} = require('./readability.cjs');
+const {pictureChecks, framingChecks, arrowChecks, stackChecks} = require('./readability.cjs');
 const chapters = boards.map(({id, timeline, ink}) => {
   const declaredMarks = new Map(Object.values(ink).flat()
     .flatMap(({mark}) => mark ? [[mark.id, mark]] : []));
@@ -265,6 +265,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
   }
   const screenBoxes = boxes.filter(({item, box}) => ['text', 'icon'].includes(item.geometry.mark?.kind) || inside(box)).map(({box}) => box);
   framingChecks(boxes.map(({box}) => box), reportFrame);
+  stackChecks(marks.map(mark => transformBox(mark, state.camera)), reportFrame);
   if (screenBoxes.length) {
     const contentLeft = Math.min(...screenBoxes.map(left));
     const contentRight = Math.max(...screenBoxes.map(right));

@@ -12,9 +12,11 @@ Center the drawing, including the heading, in the area above the caption. Keep i
 
 Show relationships with arrows, shapes, and movement. Keep an arrow's shaft at least 120 px long and at most 1.15 times the wider box it connects. Measure the full shaft, including bends. Use horizontal, vertical, or right-angle routes between ports. Leave at least 48 px between unrelated marks and at least 24 px between a label and its enclosing frame.
 
-Fit boxes to their text. Boxes of the same role in a column or row share a width sized to the group's widest text. Use `boxSeries` to size and align them on a common center line. Keep outside labels aligned with their boxes, and center text in the space beside a side icon.
+Fit boxes to their text. Boxes of the same role in a column or row share a width sized to the group's widest text. Use `boxSeries` to size and align them on a common center line. Use `stackRow` when a column mixes cards, headings, or rows of several nodes. Use `sideLabel` to hang labels beside a card. The column and camera stay centered on the main drawing, with room for labels outside it. Use `iconBoxLayout` to center card text between the icon's right edge and the right edge of the box.
 
 The checker flags width differences greater than 3% of the widest sibling in a series. A text-bearing box can use up to 1.5 times its group's widest text row plus 64 px of horizontal padding. A side icon beside the text adds its own width and 32 px to that allowance.
+
+The checker flags a horizontal difference greater than 1% of frame width between stacked rows at the current zoom. It uses the midpoint of each row's bounds and excludes side labels and status icons defined as side attachments.
 
 - Good still. Three stacked document cards fit the longest line in the stack, and the camera makes the aligned cards fill most of the board height.
 - Bad still. The cards step in and out at both edges, and their labels sit at different distances from the cards.

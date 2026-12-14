@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {pictureChecks, framingChecks, arrowChecks} = require('../engine/scripts/readability.cjs');
+const {pictureChecks, framingChecks, arrowChecks, stackChecks} = require('../engine/scripts/readability.cjs');
 const {selectStory} = require('../engine/scripts/story.cjs');
 
 function checkReadability() {
@@ -40,6 +40,21 @@ function checkReadability() {
   framingChecks([box('wide', 960, 488, 1152, 280)], report);
   framingChecks([box('tall', 960, 488, 600, 586)], report);
   assert.deepEqual(issues, []);
+
+  const stackRow = (column, row, mark) => ({...mark, stackRow: {column, row}});
+  const stack = [
+    stackRow('steps', 'card', box('card', 960, 300, 720, 100)),
+    {...stackRow('steps', 'card', box('side-label', 490, 300, 120, 44)), sideAttachment: true},
+    stackRow('steps', 'pair', box('left-node', 740, 500, 240, 100)),
+    stackRow('steps', 'pair', box('right-node', 1180, 500, 240, 100)),
+    stackRow('other-column', 'card', box('other-card', 1480, 620, 240, 100)),
+  ];
+  stackChecks(stack, report);
+  assert.deepEqual(issues, []);
+  stackChecks([{...stack[0], x: 979}, ...stack.slice(1)], report);
+  assert.deepEqual(issues, []);
+  stackChecks([{...stack[0], x: 980}, ...stack.slice(1)], report);
+  assert.deepEqual(issues.splice(0), ['Stacked rows differ in horizontal center by more than 1% of the frame']);
 
   const shortText = {...text('short-text', wide.repeat(3), 960, 488, 148), textSize: 48};
   const compactBox = box('compact', 960, 488, 280, 110);

@@ -12,3 +12,4 @@
 - Align sibling boxes and size each row or column to its widest content, with a board check for uneven widths.
 - Show how a sentence pattern extracts a research edge, misses a discovery sentence, and needs a second pattern for that wording.
 - Complete the rules chapter with Hearst patterns, a bootstrapping loop, and the limits of matching by wording alone. Center the opening cards independently of their document labels.
+- Keep side labels outside the column, center card text beside icons, and flag stacked rows whose centers differ by more than 1% of the frame.

@@ -9,6 +9,7 @@ const limits = {
   frameShare: .60,
   boxTextRatio: 1.5,
   boxWidthTolerance: .03,
+  stackCenterTolerance: .01,
   boxPadding: 64,
   iconGap: 32,
   arrowBoxRatio: 1.15,
@@ -134,10 +135,39 @@ function frameBounds(boxes) {
   return {x1, x2, y1, y2, widthShare: (x2 - x1) / width, heightShare: (y2 - y1) / boardBottom};
 }
 
+function stackChecks(marks, report) {
+  const stacks = new Map();
+  for (const mark of marks) {
+    if (mark.sideAttachment) continue;
+    const membership = mark.stackRow ?? (mark.boxSeries?.axis === 'column'
+      ? {column: mark.boxSeries.id, row: mark.id} : undefined);
+    if (!membership) continue;
+    const {column, row} = membership;
+    if (!stacks.has(column)) stacks.set(column, new Map());
+    const rows = stacks.get(column);
+    if (!rows.has(row)) rows.set(row, []);
+    rows.get(row).push(mark);
+  }
+  for (const rows of stacks.values()) {
+    const centers = [...rows].map(([id, members]) => {
+      const {x1, x2} = frameBounds(members);
+      return {id, x: (x1 + x2) / 2};
+    }).sort((a, b) => a.x - b.x);
+    const leftmost = centers[0];
+    const rightmost = centers.at(-1);
+    const distance = rightmost.x - leftmost.x;
+    if (distance > width * limits.stackCenterTolerance) {
+      report(`${leftmost.id}+${rightmost.id}`, 'Stacked rows differ in horizontal center by more than 1% of the frame', distance);
+    }
+  }
+}
+
 function framingChecks(boxes, report) {
   if (!boxes.length) return;
   const {x1, x2, y1, y2, widthShare, heightShare} = frameBounds(boxes);
-  const dx = Math.abs((x1 + x2 - width) / 2);
+  const main = boxes.filter(box => !box.sideAttachment);
+  const horizontal = main.length ? frameBounds(main) : {x1, x2};
+  const dx = Math.abs((horizontal.x1 + horizontal.x2 - width) / 2);
   const dy = Math.abs((y1 + y2 - boardBottom) / 2);
   if (dx > width * limits.centerX) report('content', 'Content is off center horizontally', dx, 'px');
   if (dy > boardBottom * limits.centerY) report('content', 'Content is off center vertically', dy, 'px');
@@ -156,4 +186,4 @@ function arrowChecks(route, length, marksById, report) {
   }
 }
 
-module.exports = {pictureChecks, framingChecks, arrowChecks};
+module.exports = {pictureChecks, framingChecks, arrowChecks, stackChecks};

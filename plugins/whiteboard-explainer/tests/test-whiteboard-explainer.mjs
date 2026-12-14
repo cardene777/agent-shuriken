@@ -122,26 +122,27 @@ try {
     const sentences = JSON.parse(run('node', ['-e', "require('./scripts/board-model.cjs'); console.log(JSON.stringify(require('./src/boards').sourceSentences))"], example));
     const documents = await Promise.all([1, 2, 3].map(number => readFile(path.join(example, 'documents', `document-${number}.txt`), 'utf8')));
     assert.deepEqual(sentences, documents.map(document => document.trim()));
-    const geometry = JSON.parse(run('node', ['-e', `
+    const {question, documents: geometry} = JSON.parse(run('node', ['-e', `
       const [{ink}] = require('./scripts/board-model.cjs').boards;
       const marks = Object.fromEntries(ink.keywordBlocked.filter(stroke => stroke.mark)
         .map(stroke => [stroke.id, stroke.mark]));
-      console.log(JSON.stringify([1, 2, 3].map(index => {
+      const documents = [1, 2, 3].map(index => {
         const id = 'search-document-' + index;
         return [marks[id], marks[id + '-name'], marks[id + '-paper'], marks[id + '-line-0'], marks[id + '-line-1']];
-      })));
+      });
+      console.log(JSON.stringify({question: marks.question, documents}));
     `], example));
     const [[firstCard, firstName, firstIcon]] = geometry;
     for (const [card, name, icon, ...lines] of geometry) {
       assert.equal(card.w, firstCard.w);
-      assert.equal(card.x, firstCard.x);
+      assert.equal(card.x, question.x);
       assert.equal(name.x, firstName.x);
       assert.equal(name.y, card.y);
       assert.equal(icon.x, firstIcon.x);
       for (const line of lines) {
-        const iconSide = icon.x + icon.w / 2 + 50;
-        const rightInset = card.x + card.w / 2 - 32;
-        assert.ok(Math.abs(line.x - (iconSide + rightInset) / 2) < 1);
+        const iconRight = icon.x + icon.w / 2;
+        const cardRight = card.x + card.w / 2;
+        assert.ok(Math.abs(line.x - (iconRight + cardRight) / 2) < 1);
       }
     }
     const [timeline] = JSON.parse(run('node', ['-e', "console.log(JSON.stringify(require('./scripts/board-model.cjs').boards.map(board => board.timeline.steps)))"], example));
@@ -178,6 +179,36 @@ try {
       assert.match(String(error.stderr), /read-document-3 Sibling boxes in a column differ in width by more than 3%/);
       return true;
     });
+  });
+  await check('check-board-rejects-the-original-offset-stacks', () => {
+    const originalOffsets = `
+      const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
+      const {writingWidth} = require('./src/videos/whiteboard/kit.tsx');
+      const offset = (writingWidth('\u6587\u66f81', 44) + 48) / 2;
+      for (const [strokes, prefix] of [
+        [ink.separateNames, 'separate-document-'],
+        [ink.sourceWords, 'bootstrap-words'],
+      ]) {
+        for (const {mark} of strokes) if (mark?.id.startsWith(prefix)) mark.x += offset;
+      }
+      require('./scripts/check-board.cjs');
+    `;
+    assert.throws(() => run('node', ['-e', originalOffsets], example), error => {
+      assert.equal(error.status, 1);
+      assert.match(error.stderr, /rules-miss-caption-2 separate-name-0\+separate-document-2 Stacked rows differ/);
+      assert.match(error.stderr, /bootstrapping-caption-3 bootstrap-learned\+bootstrap-words Stacked rows differ/);
+      return true;
+    });
+  });
+  await check('icon-card-text-uses-the-center-of-the-space-beside-the-icon', () => {
+    const gaps = JSON.parse(run('node', ['-e', `
+      const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
+      const [frame, , icon, ...lines] = ink.sourceWords.map(({mark}) => mark);
+      const center = (icon.x + icon.w / 2 + frame.x + frame.w / 2) / 2;
+      console.log(JSON.stringify(lines.map(line => line.x - center)));
+    `], example));
+    assert.equal(gaps.length, 2);
+    assert.ok(gaps.every(gap => Math.abs(gap) <= 1));
   });
   await check('check-board-rejects-the-original-four-stage-framing', () => {
     const originalStageCamera = `

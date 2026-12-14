@@ -2,7 +2,9 @@ import {createElement, Fragment} from 'react';
 import {getLength, getPointAtLength} from '@remotion/paths';
 import story from '../story.json';
 import {Label} from './videos/styles-v2/frame';
-import {box, boxSeries, boxWidth, compactGap, fitBoardCamera, iconBoxLayout, rowCenters} from './videos/whiteboard/board/boardParts';
+import {
+  box, boxSeries, boxWidth, compactGap, fitBoardCamera, iconBoxLayout, rowCenters, sideAttachment, sideLabel, stackRow,
+} from './videos/whiteboard/board/boardParts';
 import {colors} from './videos/whiteboard/board/boardKit';
 import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, type BoardSlide, type CameraRect} from './videos/whiteboard/board/timeline';
@@ -228,7 +230,7 @@ function filledFrame(stroke: Stroke, color: string, opacity = .12): Stroke {
 
 const questionY = 185;
 const questionHeight = 176;
-const resultX = documentX + 54;
+const resultX = documentX;
 const resultHeight = 154;
 const resultGap = 48;
 const firstResultY = questionY + questionHeight / 2 + resultGap + resultHeight / 2;
@@ -236,15 +238,14 @@ const questionLines = ['1903年に受賞した人は、', 'どこで研究した
 const questionSize = 56;
 const searchSize = 82;
 const questionCard = iconBoxLayout(questionLines, documentX, questionSize, searchSize);
-const question = [
+const question = stackRow('search-results', [
   enclosure('question', documentX, questionY, questionCard.w, questionHeight, violet),
   icon('question-icon', 'search', questionCard.iconX, questionY, searchSize, violet, ['question']),
   ...questionLines.map((text, row) => label('question-line-' + row, text, questionCard.lineX,
     questionY + (row - .5) * 62, questionSize, violet, ['question'])),
-];
+], 'question');
 const resultSeries = boxSeries('search-results', 'column', documentWidths, resultX);
 const resultCard = iconBoxLayout(documentLines[0], resultX, textSize, paperSize, resultSeries.width);
-const resultLeft = resultX - resultCard.w / 2;
 
 function searchResults(state: 'question' | 'match' | 'blocked'): Stroke[] {
   return [...question, ...documentLines.flatMap((lines, i) => {
@@ -259,11 +260,12 @@ function searchResults(state: 'question' | 'match' | 'blocked'): Stroke[] {
       : [{text: names.university, color}];
     return [
       matched || blocked ? filledFrame(frame, color, .065) : frame,
-      label(id + '-name', '文書' + (i + 1), resultLeft - 94, y, 44, color),
+      sideLabel(id + '-name', '文書' + (i + 1), frame.mark!, 38, 44, color),
       icon(id + '-paper', 'paper', iconX, y, paperSize, color, [id]),
       ...lines.map((text, row) =>
         sourceLine(id + '-line-' + row, text, y + (row ? 28 : -28), id, matched || blocked, lineX, highlights)),
-      ...(blocked ? [icon('keyword-stop', 'cross', resultX + w / 2 + 52, y, 64, colors.vermilion)] : []),
+      ...(blocked ? [sideAttachment(icon('keyword-stop', 'cross',
+        resultX + w / 2 + 52, y, 64, colors.vermilion))] : []),
     ];
   })];
 }
@@ -477,12 +479,9 @@ const ruleTexts = [
 const ruleWidths = ruleTexts.map(text => boxWidth([text], ruleSize));
 const ruleDocumentHeight = 164;
 const documentNameSize = 44;
-const nameWidth = writingWidth('文書1', documentNameSize);
 const statusSize = 64;
-const nameExtension = nameWidth + ruleGap;
-const statusExtension = statusSize + ruleGap;
-const docWithNameX = documentX + nameExtension / 2;
-const docWithStatusX = documentX + (nameExtension - statusExtension) / 2;
+const chapterRow = (strokes: Stroke[], first: string, ...rest: string[]) =>
+  stackRow('rule-extraction', strokes, first, ...rest);
 
 function ruleCard(id: string, index: number, y: number, series: ReturnType<typeof boxSeries>,
   rejected = false): Stroke[] {
@@ -502,24 +501,23 @@ function slideRule(strokes: Stroke[], distance = -138) {
   }));
 }
 
-function ruleDocument(id: string, index: number, x: number, y: number, highlights: typeof terms = [],
+function ruleDocument(id: string, index: number, y: number, highlights: typeof terms = [],
   status?: 'check' | 'cross', tag: 'normal' | 'compact' | 'hidden' = 'normal'): Stroke[] {
-  const series = boxSeries('rule-documents', 'column', documentWidths, x);
-  const {w, iconX, lineX} = iconBoxLayout(documentLines[index], x, textSize, paperSize, series.width);
+  const x = documentX;
+  const {w, iconX, lineX} = documentCard;
+  const frame = documentSeries.frame(index, id, y, ruleDocumentHeight, documentColor);
   const name = '文書' + (index + 1);
   const tagSize = tag === 'compact' ? 40 : documentNameSize;
   const tagGap = tag === 'compact' ? 25 : ruleGap;
-  return [
-    series.frame(index, id, y, ruleDocumentHeight, documentColor),
-    ...(tag === 'hidden' ? [] : [label(id + '-name', name,
-      x - w / 2 - tagGap - writingWidth(name, tagSize) / 2, y, tagSize, documentColor,
-      [], undefined, undefined, 'annotation')]),
+  return chapterRow([
+    frame,
+    ...(tag === 'hidden' ? [] : [sideLabel(id + '-name', name, frame.mark!, tagGap, tagSize, documentColor)]),
     icon(id + '-paper', 'paper', iconX, y, paperSize, documentColor, [id]),
     ...documentLines[index].map((text, row) =>
       sourceLine(id + '-line-' + row, text, y + (row - .5) * 60, id, highlights.length > 0, lineX, highlights)),
-    ...(status ? [icon(id + '-status', status, x + w / 2 + ruleGap + statusSize / 2, y, statusSize,
-      status === 'check' ? colors.teal : colors.vermilion)] : []),
-  ];
+    ...(status ? [sideAttachment(icon(id + '-status', status, x + w / 2 + ruleGap + statusSize / 2, y, statusSize,
+      status === 'check' ? colors.teal : colors.vermilion))] : []),
+  ], id);
 }
 
 const extractionExamples = [
@@ -534,7 +532,7 @@ const edgeHeight = 110;
 function extractedEdge(id: string, index: number, x: number, y: number): Stroke[] {
   const {person, thing, verb} = extractionExamples[index];
   const [personX, thingX] = rowCenters([Math.max(...extractionPeople), Math.max(...extractionThings)],
-    x - statusExtension / 2, extractionGap);
+    x, extractionGap);
   const personSeries = boxSeries('extracted-people', 'column', extractionPeople, personX);
   const thingSeries = boxSeries('extracted-things', 'column', extractionThings, thingX);
   const from = id + '-person';
@@ -543,27 +541,30 @@ function extractedEdge(id: string, index: number, x: number, y: number): Stroke[
   const thingFrame = thingSeries.frame(index, to, y, edgeHeight, colors.teal);
   const edge = portedEdge(id + '-edge', from, 'right', .5, to, 'left', .5, colors.teal);
   const verbX = (edge.route!.ports.from.point.x + edge.route!.ports.to.point.x) / 2;
-  return [
+  return chapterRow([
     personFrame, label(from + '-name', person, personX, y, nameSize, people, [from]),
     thingFrame, label(to + '-name', thing, thingX, y, nameSize, colors.teal, [to]),
     edge, label(id + '-relation', verb, verbX, y - 48, 36, colors.teal, [], undefined, undefined, 'annotation'),
-    icon(id + '-check', 'check', thingX + thingSeries.width / 2 + ruleGap + statusSize / 2, y, statusSize, colors.teal),
-  ];
+    sideAttachment(icon(id + '-check', 'check', thingX + thingSeries.width / 2 + ruleGap + statusSize / 2, y, statusSize, colors.teal)),
+  ], from, to);
 }
 
 const introductionHeight = ruleHeight + (ruleDocumentHeight + ruleGap) * documentLines.length;
-const ruleColumn = (x: number) => boxSeries('extraction-rules', 'column', ruleWidths, x);
+const ruleColumn = boxSeries('extraction-rules', 'column', ruleWidths, documentX);
 const rulePair = boxSeries('extraction-rules', 'row', ruleWidths, documentX, ruleGap);
+const singleRule = (id: string, index: number, y: number, rejected = false) =>
+  chapterRow(ruleCard(id, index, y, ruleColumn, rejected), id);
+const pairedRule = (id: string, index: number, y: number, first: string, second: string) =>
+  chapterRow(ruleCard(id, index, y, rulePair), first, second);
 const introductionTop = boardMiddle - introductionHeight / 2;
 const introductionRuleY = introductionTop + ruleHeight / 2;
 const firstDocumentY = introductionTop + ruleHeight + ruleGap + ruleDocumentHeight / 2;
 const introduction = [
-  ...ruleCard('introduction-rule', 0, introductionRuleY, ruleColumn(documentX)),
+  ...singleRule('introduction-rule', 0, introductionRuleY),
   ...documentLines.flatMap((_, i) => ruleDocument('introduction-document-' + i, i,
-    documentX, firstDocumentY + i * (ruleDocumentHeight + ruleGap), [], undefined, 'compact')),
+    firstDocumentY + i * (ruleDocumentHeight + ruleGap), [], undefined, 'compact')),
 ];
-// The name tags sit outside the cards. Use the cards as the horizontal axis.
-const ruleView = fitBoardCamera(marks(introduction).filter(mark => !mark.id.endsWith('-name')), 100, 67);
+const ruleView = fitBoardCamera(marks(introduction), 100, 67);
 const ruleY = boardMiddle - (ruleDocumentHeight + ruleGap) / 2;
 const testedDocumentY = boardMiddle + (ruleHeight + ruleGap) / 2;
 const researchMatch = terms.filter(({text}) => [names.marie, names.radioactivity].includes(text));
@@ -571,15 +572,14 @@ const discoveryMatch = terms.filter(({text}) => [names.pierre, names.radium].inc
 
 function compareDocument(id: string, index: number, y: number, highlights: typeof terms,
   status?: 'check' | 'cross') {
-  const x = status ? docWithStatusX : docWithNameX;
-  const plain = ruleDocument(id + '-before', index, x, y);
-  return ruleDocument(id, index, x, y, highlights, status)
+  const plain = ruleDocument(id + '-before', index, y);
+  return ruleDocument(id, index, y, highlights, status)
     .map((stroke, i) => ({...stroke, draw: (p: number) => p < .8 ? plain[i]?.draw(1) : stroke.draw(1)}));
 }
 
-const researchScan = slideRule(ruleCard('scan-research-rule', 0, ruleY, ruleColumn(docWithStatusX)));
+const researchScan = slideRule(singleRule('scan-research-rule', 0, ruleY));
 const researchDocument = compareDocument('test-research', 0, testedDocumentY, researchMatch, 'check');
-const rejectedScan = slideRule(ruleCard('rejected-rule', 0, ruleY, ruleColumn(docWithStatusX), true));
+const rejectedScan = slideRule(singleRule('rejected-rule', 0, ruleY, true));
 const rejectedDocument = compareDocument('test-discovery', 2, testedDocumentY,
   [{text: relations.radium, color: colors.vermilion}], 'cross');
 
@@ -588,11 +588,12 @@ const resultRuleY = ruleY - resultOffset;
 const resultDocumentY = testedDocumentY - resultOffset;
 const resultEdgeY = resultDocumentY + (ruleDocumentHeight + edgeHeight) / 2 + ruleGap;
 const researchResult = [
-  ...ruleCard('result-research-rule', 0, resultRuleY, ruleColumn(docWithNameX)),
-  ...ruleDocument('result-research-document', 0, docWithNameX, resultDocumentY, researchMatch),
+  ...singleRule('result-research-rule', 0, resultRuleY),
+  ...ruleDocument('result-research-document', 0, resultDocumentY, researchMatch),
 ];
-const priorRule = ruleCard('prior-research-rule', 0, resultRuleY, rulePair);
-const discoveryRule = slideRule(ruleCard('result-discovery-rule', 1, resultRuleY, rulePair), 60);
+const priorRule = pairedRule('prior-research-rule', 0, resultRuleY, 'prior-research-rule', 'result-discovery-rule');
+const discoveryRule = slideRule(pairedRule('result-discovery-rule', 1, resultRuleY,
+  'prior-research-rule', 'result-discovery-rule'), 60);
 const discoveryResult = compareDocument('result-discovery-document', 2, resultDocumentY, discoveryMatch);
 const researchEdge = extractedEdge('research-result', 0, documentX, resultEdgeY);
 const discoveryEdge = extractedEdge('discovery-result', 1, documentX, resultEdgeY);
@@ -601,7 +602,7 @@ const recapTop = boardMiddle - recapPairHeight - 36;
 const recap = extractionExamples.flatMap((_, index) => {
   const top = recapTop + index * (recapPairHeight + 72);
   return [
-    ...ruleCard('recap-rule-' + index, index, top + ruleHeight / 2, ruleColumn(documentX)),
+    ...singleRule('recap-rule-' + index, index, top + ruleHeight / 2),
     ...extractedEdge('recap-result-' + index, index, documentX, top + ruleHeight + ruleGap + edgeHeight / 2),
   ];
 });
@@ -637,24 +638,22 @@ function chapterView(width: number): CameraRect {
 const turnSheet = (to: CameraRect): BoardSlide['steps'][number] => ({type: 'turn', to, seconds: .36});
 
 function exampleDocument(id: string, lines: string[], y: number, highlights: typeof terms = []): Stroke[] {
-  const tag = '例文';
-  const tagWidth = writingWidth(tag, documentNameSize);
-  const x = documentX + (tagWidth + ruleGap) / 2;
-  const {w, iconX, lineX} = iconBoxLayout(lines, x, textSize, paperSize);
-  return [
-    enclosure(id, x, y, w, ruleDocumentHeight, documentColor),
-    label(id + '-name', tag, x - w / 2 - ruleGap - tagWidth / 2, y, documentNameSize, documentColor),
+  const {w, iconX, lineX} = iconBoxLayout(lines, documentX, textSize, paperSize);
+  const frame = enclosure(id, documentX, y, w, ruleDocumentHeight, documentColor);
+  return chapterRow([
+    frame,
+    sideLabel(id + '-name', '例文', frame.mark!, ruleGap, documentNameSize, documentColor),
     icon(id + '-paper', 'paper', iconX, y, paperSize, documentColor, [id]),
     ...lines.map((text, i) =>
       sourceLine(id + '-line-' + i, text, y + (i - .5) * 60, id, highlights.length > 0, lineX, highlights)),
-  ];
+  ], id);
 }
 
 function patternCard(id: string, text: string, y: number, highlights: typeof terms): Stroke[] {
-  return [
+  return chapterRow([
     enclosure(id, documentX, y, boxWidth([text], ruleSize), ruleHeight, violet),
     sourceLine(id + '-pattern', text, y, id, true, documentX, highlights, ruleSize),
-  ];
+  ], id);
 }
 
 const hearstSlots = [{text: '〈例〉', color: colors.teal}, {text: '〈種類〉', color: violet}];
@@ -667,11 +666,11 @@ const [hearstFinalTitleY, hearstFinalPatternY, hearstFinalDocumentY, hearstEdgeY
   cardRows([63, ruleHeight, ruleDocumentHeight, edgeHeight]);
 
 function hearstReading(id: string, titleY: number, patternY: number, docY: number, match: boolean) {
-  return [
+  return chapterRow([
     label(id + '-title', 'Hearst (1992)', documentX, titleY, hearstTitleSize, violet),
     ...patternCard(id + '-rule', '〈例〉のような〈種類〉', patternY, hearstSlots),
     ...exampleDocument(id + '-example', hearstLines, docY, match ? hearstMatches : []),
-  ];
+  ], id + '-title');
 }
 
 const hearstOpening = hearstReading('hearst-opening', hearstTitleY, hearstPatternY, hearstDocumentY, false);
@@ -680,14 +679,14 @@ const hearstResult = hearstReading('hearst-result', hearstFinalTitleY, hearstFin
 const typeSeries = boxSeries('hearst-nodes', 'row',
   hearstMatches.map(({text}) => boxWidth([text], nameSize)), documentX, 154);
 const [radiumX, categoryX] = typeSeries.positions;
-const typeLink = [
+const typeLink = chapterRow([
   typeSeries.frame(0, 'hearst-radium', hearstEdgeY, edgeHeight, colors.teal),
   label('hearst-radium-name', names.radium, radiumX, hearstEdgeY, nameSize, colors.teal, ['hearst-radium']),
   typeSeries.frame(1, 'hearst-category', hearstEdgeY, edgeHeight, violet),
   label('hearst-category-name', category, categoryX, hearstEdgeY, nameSize, violet, ['hearst-category']),
   portedEdge('hearst-type-link', 'hearst-radium', 'right', .5, 'hearst-category', 'left', .5, violet),
   label('hearst-type-label', '種類', documentX, hearstEdgeY - 48, 36, violet, [], undefined, undefined, 'annotation'),
-];
+], 'hearst-radium', 'hearst-category');
 const hearstSteps: BoardSlide['steps'][] = [
   [turnSheet(chapterView(1335)), cut(['hearstOpening']), hold(3.4)],
   [cut(['hearstMatch']), hold(3.7)],
@@ -706,22 +705,22 @@ const pairWidths = [boxWidth([names.pierre, names.radium], nameSize), boxWidth([
 
 function seedCard(id: string, y: number, example: boolean): Stroke[] {
   const lines = example ? [names.marie, polonium] : [names.pierre, names.radium];
-  return box(id, documentX, y, Math.max(...pairWidths), pairHeight, people,
-    [[lines[0], people], [lines[1], colors.teal]], {size: nameSize, gap: 1.25});
+  return chapterRow(box(id, documentX, y, Math.max(...pairWidths), pairHeight, people,
+    [[lines[0], people], [lines[1], colors.teal]], {size: nameSize, gap: 1.25}), id);
 }
 
-const seedStart = [
+const seedStart = chapterRow([
   ...bootstrapTitles.map((title, i) => label('bootstrap-title-' + i, title, methodXs[i], methodY, methodSize, violet)),
   ...seedCard('bootstrap-seed', seedY, false),
-];
+], 'bootstrap-title-0', 'bootstrap-title-1');
 const [findSeedY, findDocumentY] = cardRows([pairHeight, ruleDocumentHeight]);
 const seedDocument = [
   ...seedCard('bootstrap-search-seed', findSeedY, false),
-  ...ruleDocument('bootstrap-source', 2, docWithNameX, findDocumentY, discoveryMatch),
+  ...ruleDocument('bootstrap-source', 2, findDocumentY, discoveryMatch),
 ];
 const [learnDocumentY, learnRuleY] = cardRows([ruleDocumentHeight, ruleHeight]);
 const ruleWords = [{text: 'は', color: violet}, {text: 'を発見した', color: violet}];
-const sourceWords = ruleDocument('bootstrap-words', 2, docWithNameX, learnDocumentY, [...discoveryMatch, ...ruleWords]);
+const sourceWords = ruleDocument('bootstrap-words', 2, learnDocumentY, [...discoveryMatch, ...ruleWords]);
 const learnedRule = patternCard('bootstrap-learned', ruleTexts[1], learnRuleY, [...ruleSlots, ...ruleWords]);
 const [applyRuleY, applyDocumentY, applyPairY] = cardRows([ruleHeight, ruleDocumentHeight, pairHeight]);
 const appliedRule = [
@@ -758,16 +757,16 @@ const bootstrapSteps: BoardSlide['steps'][] = [
 const [missRuleY, ...missDocumentYs] = cardRows([ruleHeight, ...documentLines.map(() => ruleDocumentHeight)]);
 const awardMiss = [{text: '受けた', color: colors.vermilion}];
 const missedAward = [
-  ...ruleTexts.flatMap((_, i) => ruleCard('miss-rule-' + i, i, missRuleY, rulePair)),
-  ...documentLines.flatMap((_, i) => ruleDocument('miss-document-' + i, i, docWithStatusX,
+  ...ruleTexts.flatMap((_, i) => pairedRule('miss-rule-' + i, i, missRuleY, 'miss-rule-0', 'miss-rule-1')),
+  ...documentLines.flatMap((_, i) => ruleDocument('miss-document-' + i, i,
     missDocumentYs[i], i === 1 ? awardMiss : [], i === 1 ? 'cross' : undefined, i === 1 ? 'normal' : 'hidden')),
 ];
 const [aliasFirstY, aliasSecondY, aliasNodeY] = cardRows([ruleDocumentHeight, ruleDocumentHeight, edgeHeight]);
 const aliasSeries = boxSeries('separate-names', 'row',
   [names.alias, names.marie].map(name => boxWidth([name], nameSize)), documentX, 160);
-const separateNames = [
-  ...ruleDocument('separate-document-1', 0, docWithNameX, aliasFirstY, [{text: names.marie, color: people}]),
-  ...ruleDocument('separate-document-2', 1, docWithNameX, aliasSecondY, [{text: names.alias, color: people}]),
+const separateNames = chapterRow([
+  ...ruleDocument('separate-document-1', 0, aliasFirstY, [{text: names.marie, color: people}]),
+  ...ruleDocument('separate-document-2', 1, aliasSecondY, [{text: names.alias, color: people}]),
   ...[names.alias, names.marie].flatMap((name, i) => {
     const id = 'separate-name-' + i;
     return [
@@ -776,7 +775,7 @@ const separateNames = [
     ];
   }),
   label('separate-names-sign', '≠', documentX, aliasNodeY, 56, colors.vermilion),
-];
+], 'separate-name-0', 'separate-name-1');
 
 const summaryRows = [
   {status: 'check', color: colors.teal, labels: ['正確', '費用ほぼ0']},
