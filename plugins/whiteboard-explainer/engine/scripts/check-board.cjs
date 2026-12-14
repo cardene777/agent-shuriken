@@ -193,7 +193,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
     const screenSize = (text.textSize ?? 0) * 1920 / state.camera.width;
     if (screenSize < (wholeView ? 28 : 30)) report(chapter, slide, text.id, 'Text is too small at this zoom', screenSize);
     const minimumSize = text.textRole === 'annotation' ? 30 : 44;
-    if ((text.textSize ?? 0) < minimumSize) {
+    if (!text.frameNote && (text.textSize ?? 0) < minimumSize) {
       report(chapter, slide, text.id,
         text.textRole === 'annotation' ? 'Annotation is too small' : 'Body text is too small', text.textSize ?? 0);
     }

@@ -43,11 +43,13 @@ function checkChapterFilter(html, chapters) {
   assert.ok(dropdown, 'chapter dropdown is missing');
   const options = [...dropdown.matchAll(/<option[^>]*value="([^"]+)">/g)].map(([, id]) => id);
   assert.deepEqual(options, ['all', ...chapters.map(({id}) => id)]);
-  const panels = [...html.matchAll(/<section data-chapter="([^"]+)">([\s\S]*?)<\/section>/g)]
+  const panels = [...html.matchAll(/<section data-chapter="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)]
     .map(([, id, contents]) => ({
       dataset: {chapter: id},
       hidden: false,
-      titles: [...contents.matchAll(/<h3>([^<]+)<\/h3>/g)].map(([, title]) => title),
+      titles: [...contents.matchAll(/<h3><span class="number">[^<]+<\/span> ([^<]+)<\/h3>/g)].map(([, title]) => title),
+      scrollIntoView() {},
+      closest() { return this; },
     }));
   assert.deepEqual(panels.map(({dataset}) => dataset.chapter), options.slice(1));
   const chapterSelect = {
@@ -59,11 +61,17 @@ function checkChapterFilter(html, chapters) {
   };
   const script = html.match(/<script>([\s\S]+)<\/script>/)?.[1];
   assert.ok(script, 'the offline filter script is missing');
+  const stub = {addEventListener() {}, querySelectorAll: () => [], querySelector() { return this; }};
+  const location = {hash: ''};
   vm.runInNewContext(script, {
     document: {
-      getElementById: id => id === 'chapter' ? chapterSelect : {addEventListener() {}},
+      querySelector: selector => selector === '#chapter' ? chapterSelect : stub,
+      getElementById: id => panels.find(panel => 'chapter-' + panel.dataset.chapter === id),
       querySelectorAll: () => panels,
     },
+    location,
+    history: {replaceState(_, __, hash) { location.hash = hash; }},
+    window: {addEventListener() {}, scrollTo() {}},
   });
   const titles = chapter => chapter.scenes.map(({title}) => title);
   for (const chapter of chapters) {
@@ -98,6 +106,8 @@ try {
       'engine/scripts/stills.mjs', 'engine/scripts/make-pages.cjs',
       'engine/scripts/render-scenes.mjs', 'engine/src/videos/whiteboard/kit.tsx',
       'engine/src/videos/whiteboard/board/boardParts.tsx',
+      'engine/src/videos/whiteboard/board/sourceCards.ts',
+      'engine/templates/scene-list.html',
     ]) {
       assert.ok(await exists(path.join(installed, file)), `installed package is missing ${file}`);
     }
@@ -230,8 +240,8 @@ try {
     `;
     assert.throws(() => run('node', ['-e', originalOffsets], example), error => {
       assert.equal(error.status, 1);
-      assert.match(error.stderr, /rules-miss-caption-2 separate-name-0\+separate-document-2 Stacked rows differ/);
-      assert.match(error.stderr, /bootstrapping-caption-3 bootstrap-learned\+bootstrap-words Stacked rows differ/);
+      assert.match(error.stderr, /rules-miss-caption-3 separate-name-0\+separate-document-2 Stacked rows differ/);
+      assert.match(error.stderr, /bootstrapping-caption-4 bootstrap-learned\+bootstrap-words Stacked rows differ/);
       return true;
     });
   });
@@ -292,7 +302,7 @@ try {
       for (const scene of chapter.scenes) {
         assert.ok(html.includes(scene.title), `missing scene title ${scene.title}`);
         for (const caption of scene.captions) {
-          const figures = [...html.matchAll(/<figure>\s*<a href="([^"]+)"[^>]*><img[^>]+src="\1"[^>]*><\/a>\s*<figcaption>([^<]*)<\/figcaption>/g)];
+          const figures = [...html.matchAll(/<figure>\s*<a href="([^"]+)"[^>]*><img[^>]+src="\1"[^>]*><\/a>\s*<figcaption><h4>\d+:\d{2}<\/h4><p>([^<]*)<\/p><\/figcaption>/g)];
           const figure = figures.find((entry) => entry[2] === caption.text);
           assert.ok(figure, `missing still and caption for ${caption.text}`);
           assert.match(figure[1], /^stills\/[a-z0-9-]+\.png$/);
@@ -307,13 +317,13 @@ try {
     const sceneId = 'one-rule-one-phrasing';
     const {chapters} = await json(path.join(example, 'story.json'));
     const [, chapter] = chapters;
-    assert.deepEqual(chapter.scenes.map(scene => scene.id), [sceneId, 'hearst-pattern', 'bootstrapping', 'rules-miss']);
-    const {frames, motions, edges, statuses, rules, centerline, typeLink, loopRoutes, summaryMarks} = JSON.parse(run('node', ['-e', `
+    assert.deepEqual(chapter.scenes.map(scene => scene.id), [sceneId, 'hearst-pattern', 'bootstrapping', 'rules-miss', 'rule-sources']);
+    const {frames, motions, edges, statuses, rules, centerline, typeLink, loopRoutes, summaryMarks, openers, credits, timelineYears} = JSON.parse(run('node', ['-e', `
       const {boardTimelineState, boards: [, {timeline, ink, byScene}]} = require('./scripts/board-model.cjs');
       const stills = Object.fromEntries(timeline.slides.map(slide => [slide.id,
         boardTimelineState(timeline, slide.end - 1).drawings.flatMap(({id}) => ink[id])]));
-      const opening = byScene['one-rule-one-phrasing'].map(id => stills[id]);
-      const leadSlide = timeline.slides[0];
+      const opening = byScene['one-rule-one-phrasing'].slice(1).map(id => stills[id]);
+      const leadSlide = timeline.slides[1];
       const {camera} = boardTimelineState(timeline, leadSlide.end - 1);
       const leadFrames = opening[0].filter(({mark}) => mark?.kind === 'enclosure');
       const last = scene => stills[byScene[scene].at(-1)];
@@ -332,6 +342,12 @@ try {
         typeLink: routes('hearst-pattern'),
         loopRoutes: routes('bootstrapping'),
         summaryMarks: signs(last('rules-miss')),
+        openers: Object.values(byScene).slice(0, -1).map(([first]) =>
+          stills[first].filter(({mark}) => mark?.id.endsWith('-metadata')).map(({mark}) => mark.text)),
+        credits: Object.values(byScene).slice(0, -1).map(([, ...details]) => details.map(id =>
+          stills[id].filter(({mark}) => mark?.frameNote).map(({mark}) => mark.text))),
+        timelineYears: last('rule-sources').filter(({mark}) => mark?.id.endsWith('-detail') && /[0-9]{4}$/.test(mark.text))
+          .sort((a, b) => a.mark.x - b.mark.x).map(({mark}) => Number(mark.text.slice(-4))),
       }));
     `], example));
     assert.ok(frames.every(length => length <= 4 * 30), 'caption changes should be at most four seconds apart');
@@ -346,6 +362,11 @@ try {
       ['bootstrap-loop-rule', 'bootstrap-loop-pair'], ['bootstrap-loop-pair', 'bootstrap-loop-rule'],
     ]);
     assert.deepEqual(summaryMarks, ['check', 'check', 'cross', 'cross']);
+    assert.deepEqual(openers.map(labels => labels.map(label => label.match(/[0-9]{4}$/)?.[0] ?? null)),
+      [[null], ['1992', '2018'], ['1998', '2000'], [null]]);
+    const expectedCredits = [['spaCy Matcher'], ['Hearst 1992', 'Roller et al. 2018'], ['DIPRE 1998', 'Snowball 2000'], ['spaCy Matcher']];
+    credits.forEach((scene, i) => scene.forEach(frame => assert.deepEqual(frame, expectedCredits[i])));
+    assert.deepEqual(timelineYears, [1992, 1998, 2000, 2018]);
   });
   await check('scene-list-keeps-previously-rendered-chapters', async () => {
     const {chapters} = await json(path.join(example, 'story.json'));
@@ -361,12 +382,36 @@ try {
     const html = await readFile(index, 'utf8');
     assert.match(html, /<option data-label="all" value="all">\u5168\u7ae0<\/option>/);
     checkChapterFilter(html, chapters);
+    assert.deepEqual([...html.matchAll(/href="(https?:[^"]+)"/g)].map(([, url]) => url),
+      second.sources.map(source => source.url));
     assert.deepEqual(await timestamps(), before);
     command(example, 'scene-list', '--chapter', second.id);
     assert.equal(await readFile(index, 'utf8'), html);
     if (process.env.WHITEBOARD_EXAMPLE_OUTPUT) {
       await cp(out, path.resolve(process.env.WHITEBOARD_EXAMPLE_OUTPUT), {recursive: true});
     }
+  });
+  await check('numbered-scene-list-handout', async () => {
+    const html = await readFile(path.join(example, 'out/review/index.html'), 'utf8');
+    const story = await json(path.join(example, 'story.json'));
+    const levels = [...html.matchAll(/<h([1-4])>([\s\S]*?)<\/h\1>/g)];
+    assert.deepEqual([...new Set(levels.map(([, level]) => level))], ['1', '2', '3', '4']);
+    assert.ok(levels.every(([, , heading]) => !/[\u3001\u3002]/u.test(heading)));
+    const numbering = level => levels.filter(([, n]) => n === level)
+      .map(([, , heading]) => heading.match(/<span class="number">([^<]+)<\/span>/)?.[1]);
+    assert.deepEqual(numbering('2'), story.chapters.map((_, i) => '\u7b2c' + (i + 1) + '\u7ae0'));
+    assert.deepEqual(numbering('3'), story.chapters.flatMap((chapter, i) =>
+      chapter.scenes.map((_, j) => (i + 1) + '-' + (j + 1))));
+    const sentences = [...html.matchAll(/<p(?: class="point")?>([^<]+)<\/p>/g)].map(([, value]) => value);
+    const scenes = story.chapters.flatMap(chapter => chapter.scenes);
+    assert.equal(sentences.length, 1 + story.chapters.length + scenes.length +
+      scenes.reduce((sum, scene) => sum + scene.captions.length, 0));
+    assert.ok(sentences.every(value => value.endsWith('\u3002')));
+    assert.ok(levels.filter(([, level]) => level === '4').every(([, , time]) => /^\d+:\d{2}$/.test(time)));
+    const columns = [...html.matchAll(/--columns:(\d+)/g)].map(([, count]) => Number(count));
+    assert.deepEqual(columns, [3, 2, 1]);
+    assert.match(html, /grid-template-columns:repeat\(var\(--columns\),minmax\(0,1fr\)\)/);
+    assert.match(html, /<dialog class="viewer"[\s\S]*id="previous"[\s\S]*id="next"/);
   });
   await check('render-on-request', async () => {
     assert.ok(await exists(path.join(example, 'out/review/index.html')), 'preview commands did not complete');

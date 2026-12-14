@@ -15,6 +15,21 @@ Talk to the user in the language they write in.
 6. After scene approval, draw the rest of that chapter and run `npm run stills -- --chapter <chapter-id>`. Each partial run keeps the other stills and refreshes the same page. Use the dropdown to switch among chapters with rendered scenes or show all of them. Wait for approval of the chapter before drawing other chapters. Run the same commands after changes and copy the whole `out/review/` folder to share the page with its stills.
 7. Write a video only when the user asks for one. Run `npm run render -- --scene <scene-id>` from the project. It produces one MP4 under `out/video/`.
 
+When a scene demonstrates a method, open with its paper or implementation card. Keep the method name and year in a corner while the method is on the board. Use the publication year or the documented implementation year where available.
+Record each chapter's references under `chapter.sources` in `story.json` and cite their IDs in `scene.sources`. Use the verified links from the project's source notes. Use `sourceCards` and `pinnedSources` from `src/videos/whiteboard/board/sourceCards.ts` in the drawing.
+End each chapter with a short “Papers and implementations in this chapter” scene. Set `sourceSummary: true` and draw the chapter's references with `sourceTimeline`. Arrange papers by year above the implementation row. The scene list reads the same chapter references to show links.
+
+Use the scene list in `engine/templates/scene-list.html` as the review handout. Keep its contents sidebar, chapter dropdown, and language switch. Preserve the chapter and scene numbers from their positions in `story.json`, including on partial exports.
+
+| Heading | Content immediately beneath it |
+| --- | --- |
+| Page title | The explainer's one-sentence `point`. |
+| Numbered chapter | The chapter's one-sentence `point`, followed by its linked references. |
+| Numbered scene | The scene's one-sentence `point`, followed by its stills. |
+| Still start time | The full caption. Use scene-relative time. |
+
+In Japanese, end points and captions with a Japanese full stop. Leave that mark and the Japanese comma out of headings. The stills use equal sizes, at most three columns, and open in a viewer with previous and next controls.
+
 Give each box at most two lines. Keep each line within 14 full-width units and each heading within 16. Use at most six text-bearing boxes and 96 full-width text units in a frame. Replace label-and-value rows and slash-separated strips with marks that show the relationship. Center the content in the area above the caption bar within 4% of its width and 3% of its height.
 
 Fill at least 60% of either board dimension by zooming in on the group or enlarging the type. Keep the gaps short as you scale. Use `boxSeries` for boxes of the same role in a row or column. They share the width of the widest text plus padding and line up along a common center line. Align outside labels with their boxes and center text in the space beside a side icon. Keep arrows between boxes at or below 1.15 times the wider box.

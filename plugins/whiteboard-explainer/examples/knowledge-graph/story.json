@@ -1,6 +1,7 @@
 {
   "lang": "ja",
   "title": "文書からナレッジグラフを作る",
+  "point": "同じ文書を使い、情報を抜き出してナレッジグラフにまとめる手法を比べます。",
   "example": {
     "documentLines": [
       ["マリー・キュリーは", "パリ大学で放射能を研究した。"],
@@ -27,10 +28,12 @@
     {
       "id": "what-is-a-graph",
       "title": "ナレッジグラフ構築の4段",
+      "point": "文書から拾った情報をつなぎ、文書をまたいで答えを探します。",
       "scenes": [
         {
           "id": "documents-to-graph",
           "title": "3つの文書からグラフができる",
+          "point": "人や物を項目にし、文書に書かれたつながりを矢印にします。",
           "captions": [
             {
               "text": "ナレッジグラフは、人や物を項目にし、そのつながりを矢印で表した図です。",
@@ -57,6 +60,7 @@
         {
           "id": "graph-answers-across-documents",
           "title": "文書をまたいで答えを探す",
+          "point": "別々の文書にある受賞の記録と研究先を、同じ人物をたどって結びます。",
           "captions": [
             {"text": "1903年に受賞した人の研究先を、まず文書の語で探します。", "label": "研究先を探す", "icon": "search"},
             {"text": "文書2に受賞の年はありますが、研究先は書かれていません。", "label": "文書2が当たる", "icon": "paper"},
@@ -69,6 +73,7 @@
         {
           "id": "four-stages",
           "title": "作って使うまでの4段",
+          "point": "名前を抜き出して型に合わせ、同じ人をまとめてから検索に使います。",
           "captions": [
             {"text": "文の中から、人や物や賞の名前を抜き出します。", "label": "抜き出す", "icon": "scissors"},
             {"text": "スキーマ（型）で、項目の種類と、どんな矢印で結ぶかを決めます。", "label": "型に合わせる", "icon": "table"},
@@ -79,6 +84,7 @@
         {
           "id": "methods-per-stage",
           "title": "4段で使う手法",
+          "point": "抜き出し、型、名寄せ、検索の各段で使う手法を見渡します。",
           "captions": [
             {"text": "規則、関係の型を先に決めないOpen IE、LLMなどの学習モデルで抜き出します。", "label": "抜き出す手法", "icon": "scissors"},
             {"text": "型は、先に決めておく方法と、抜き出した結果から作る方法があります。", "label": "型を決める手法", "icon": "table"},
@@ -92,11 +98,22 @@
     {
       "id": "extract-with-rules",
       "title": "規則で抜き出す",
+      "point": "文の言い回しを規則にして関係を拾い、拾える情報と漏れる情報を比べます。",
+      "sources": [
+        {"id": "hearst", "kind": "paper", "name": "Hearst patterns", "shortName": "Hearst", "authors": "Hearst", "venue": "COLING", "year": 1992, "url": "https://aclanthology.org/C92-2082/"},
+        {"id": "dipre", "kind": "paper", "name": "DIPRE", "authors": "Brin", "venue": "WebDB", "year": 1998, "url": "https://research.google/pubs/extracting-patterns-and-relations-from-the-world-wide-web/"},
+        {"id": "snowball", "kind": "paper", "name": "Snowball", "authors": "Agichtein & Gravano", "venue": "ACM DL", "year": 2000, "url": "https://doi.org/10.1145/336597.336644"},
+        {"id": "roller", "kind": "paper", "name": "Hearst Patterns Revisited", "shortName": "Roller et al.", "timelineName": "Hearst Revisited", "authors": "Roller et al.", "venue": "ACL", "year": 2018, "url": "https://aclanthology.org/P18-2057/"},
+        {"id": "spacy", "kind": "implementation", "name": "spaCy Matcher", "detail": "DependencyMatcher", "url": "https://spacy.io/usage/rule-based-matching"}
+      ],
       "scenes": [
         {
           "id": "one-rule-one-phrasing",
           "title": "言い回しごとに規則を書く",
+          "point": "研究と発見の言い回しを別々の規則にすると、それぞれの関係を拾えます。",
+          "sources": ["spacy"],
           "captions": [
+            {"text": "spaCyには、語の並びや係り受けの型を見つける実装があります。", "label": "規則による照合の実装", "icon": "table"},
             {"text": "規則とは、文から名前を拾うために人が書いた文の型です。", "label": "人が書く文の型", "icon": "table"},
             {"text": "文書1では、間に言葉があっても、人と物の名前が枠に入ります。", "label": "人と物の枠が埋まる", "icon": "search"},
             {"text": "型に合う人と物だけを拾い、「研究した」の矢印で結びます。", "label": "研究した", "icon": "graph"},
@@ -108,16 +125,22 @@
         {
           "id": "hearst-pattern",
           "title": "「種類」を見つける規則",
+          "point": "「のような」という文の型を使い、ラジウムが元素の一種だと読み取ります。",
+          "sources": ["hearst", "roller"],
           "captions": [
+            {"text": "ハーストが1992年に示した型を、ローラーらは2018年に検証しました。", "label": "型を示した論文と追試", "icon": "paper"},
             {"text": "ハーストは、「何が何の一種か」を見つける文の型を1992年に示しました。", "label": "種類を見つける型", "icon": "table"},
             {"text": "「のような」を手がかりに、例のラジウムと種類の元素を拾います。", "label": "例と種類を拾う", "icon": "search"},
-            {"text": "1992年に示されたこの型は、今も規則による情報抽出の基本です。", "label": "種類の矢印を引く", "icon": "graph"}
+            {"text": "2018年には、大量の文で型を数える方法が、語の分布を使う方法を上回る場合が示されました。", "label": "種類の矢印を引く", "icon": "graph"}
           ]
         },
         {
           "id": "bootstrapping",
           "title": "組から規則を育てる",
+          "point": "既知の組が出てくる文から規則を作り、その規則を新しい組の発見に使います。",
+          "sources": ["dipre", "snowball"],
           "captions": [
+            {"text": "ブリンのDIPREとアギチタインらのSnowballは、種から関係を集めます。", "label": "種から関係を集めた論文", "icon": "paper"},
             {"text": "ブートストラップは、少数の既知の組を種に、規則と組を交互に増やす方法です。", "label": "既知の組を種にする", "icon": "tag"},
             {"text": "種の二つの名前が両方出てくる文を探すと、文書3が見つかります。", "label": "二つの名前を探す", "icon": "search"},
             {"text": "名前の間や直後の言葉を抜き出し、名前を置き換えて自動で規則を作ります。", "label": "文から規則を作る", "icon": "table"},
@@ -128,10 +151,22 @@
         {
           "id": "rules-miss",
           "title": "規則だけでは拾えないもの",
+          "point": "規則にない言い回しでは関係が漏れ、別名で登場する同じ人は別項目に残ります。",
+          "sources": ["spacy"],
           "captions": [
+            {"text": "spaCyのように型で照合する方法では、拾える言い回しが規則で決まります。", "label": "型で照合する実装", "icon": "table"},
             {"text": "文書2の「受けた」は「研究した」にも「発見した」にも合わず、受賞を拾えません。", "label": "受賞を拾えない", "icon": "cross"},
             {"text": "同じ人を指す二つの名前も、規則で拾っただけでは別々の項目のままです。", "label": "二つの名前が残る", "icon": "person"},
             {"text": "型に合う情報は正確にほぼ費用なしで拾えますが、別の言い回しには規則が要ります。", "label": "規則の長所と限界", "icon": "table"}
+          ]
+        },
+        {
+          "id": "rule-sources",
+          "title": "この章の論文と実装",
+          "point": "型を使う研究、型を育てる研究、手元で型を試す実装を見返せます。",
+          "sourceSummary": true,
+          "captions": [
+            {"text": "上段は出版年順の論文、下段は語の並びや係り受けを照合するspaCyの実装です。", "label": "この章の論文と実装", "icon": "paper"}
           ]
         }
       ]

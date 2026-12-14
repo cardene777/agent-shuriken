@@ -15,6 +15,7 @@ export type Mark = Area & {
   boxSeries?: {id: string; axis: 'row' | 'column'};
   stackRow?: {column: string; row: string};
   sideAttachment?: true;
+  frameNote?: true;
   iconName?: IconName;
   text?: string;
   textSize?: number;

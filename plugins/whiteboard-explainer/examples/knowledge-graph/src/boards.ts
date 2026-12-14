@@ -6,6 +6,7 @@ import {
   box, boxSeries, boxWidth, compactGap, fitBoardCamera, iconBoxLayout, rowCenters, sideAttachment, sideLabel, stackRow,
 } from './videos/whiteboard/board/boardParts';
 import {colors} from './videos/whiteboard/board/boardKit';
+import {pinnedSources, sourceCards, sourceTimeline, sourceView, type Source} from './videos/whiteboard/board/sourceCards';
 import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, type BoardSlide, type CameraRect} from './videos/whiteboard/board/timeline';
 import {Writing, writingWidth} from './videos/whiteboard/kit';
@@ -466,7 +467,7 @@ const graphChapter = {
   timeline: createBoardTimeline(sceneSlides.flatMap(({slides}) => slides), FPS, constructionView),
 };
 
-const [ruleScene, hearstScene, bootstrapScene, missesScene] = ruleChapter.scenes;
+const [ruleScene, hearstScene, bootstrapScene, missesScene, sourcesScene] = ruleChapter.scenes;
 const boardMiddle = 488;
 const ruleSize = 48;
 const ruleHeight = 108;
@@ -660,22 +661,20 @@ const hearstSlots = [{text: '〈例〉', color: colors.teal}, {text: '〈種類�
 const category = '元素';
 const hearstMatches = [{text: names.radium, color: colors.teal}, {text: category, color: violet}];
 const hearstLines = ['ラジウムのような元素を', '発見した。'];
-const hearstTitleSize = 58;
-const [hearstTitleY, hearstPatternY, hearstDocumentY] = cardRows([63, ruleHeight, ruleDocumentHeight]);
-const [hearstFinalTitleY, hearstFinalPatternY, hearstFinalDocumentY, hearstEdgeY] =
-  cardRows([63, ruleHeight, ruleDocumentHeight, edgeHeight]);
+const [hearstPatternY, hearstDocumentY] = cardRows([ruleHeight, ruleDocumentHeight]);
+const [hearstFinalPatternY, hearstFinalDocumentY, hearstEdgeY] =
+  cardRows([ruleHeight, ruleDocumentHeight, edgeHeight]);
 
-function hearstReading(id: string, titleY: number, patternY: number, docY: number, match: boolean) {
-  return chapterRow([
-    label(id + '-title', 'Hearst (1992)', documentX, titleY, hearstTitleSize, violet),
+function hearstReading(id: string, patternY: number, docY: number, match: boolean) {
+  return [
     ...patternCard(id + '-rule', '〈例〉のような〈種類〉', patternY, hearstSlots),
     ...exampleDocument(id + '-example', hearstLines, docY, match ? hearstMatches : []),
-  ], id + '-title');
+  ];
 }
 
-const hearstOpening = hearstReading('hearst-opening', hearstTitleY, hearstPatternY, hearstDocumentY, false);
-const hearstMatch = hearstReading('hearst-match', hearstTitleY, hearstPatternY, hearstDocumentY, true);
-const hearstResult = hearstReading('hearst-result', hearstFinalTitleY, hearstFinalPatternY, hearstFinalDocumentY, true);
+const hearstOpening = hearstReading('hearst-opening', hearstPatternY, hearstDocumentY, false);
+const hearstMatch = hearstReading('hearst-match', hearstPatternY, hearstDocumentY, true);
+const hearstResult = hearstReading('hearst-result', hearstFinalPatternY, hearstFinalDocumentY, true);
 const typeSeries = boxSeries('hearst-nodes', 'row',
   hearstMatches.map(({text}) => boxWidth([text], nameSize)), documentX, 154);
 const [radiumX, categoryX] = typeSeries.positions;
@@ -688,19 +687,15 @@ const typeLink = chapterRow([
   label('hearst-type-label', '種類', documentX, hearstEdgeY - 48, 36, violet, [], undefined, undefined, 'annotation'),
 ], 'hearst-radium', 'hearst-category');
 const hearstSteps: BoardSlide['steps'][] = [
-  [turnSheet(chapterView(1335)), cut(['hearstOpening']), hold(3.4)],
+  [turnSheet(chapterView(1110)), cut(['hearstOpening']), hold(3.4)],
   [cut(['hearstMatch']), hold(3.7)],
-  [scan(['hearstResult', 'typeLink']), hold(3.25)],
+  [turnSheet(chapterView(1250)), scan(['hearstResult', 'typeLink']), hold(2.95)],
 ];
 
 const pairHeight = ruleDocumentHeight;
 const polonium = 'ポロニウム';
 const bootstrapExample = ['マリー・キュリーは', 'ポロニウムを発見した。'];
 const bootstrapMatches = [{text: names.marie, color: people}, {text: polonium, color: colors.teal}];
-const bootstrapTitles = ['DIPRE (1998)', 'Snowball (2000)'];
-const methodSize = 62;
-const methodXs = rowCenters(bootstrapTitles.map(title => writingWidth(title, methodSize)), documentX, 65);
-const [methodY, seedY] = cardRows([68, pairHeight]);
 const pairWidths = [boxWidth([names.pierre, names.radium], nameSize), boxWidth([names.marie, polonium], nameSize)];
 
 function seedCard(id: string, y: number, example: boolean): Stroke[] {
@@ -709,10 +704,7 @@ function seedCard(id: string, y: number, example: boolean): Stroke[] {
     [[lines[0], people], [lines[1], colors.teal]], {size: nameSize, gap: 1.25}), id);
 }
 
-const seedStart = chapterRow([
-  ...bootstrapTitles.map((title, i) => label('bootstrap-title-' + i, title, methodXs[i], methodY, methodSize, violet)),
-  ...seedCard('bootstrap-seed', seedY, false),
-], 'bootstrap-title-0', 'bootstrap-title-1');
+const seedStart = seedCard('bootstrap-seed', boardMiddle, false);
 const [findSeedY, findDocumentY] = cardRows([pairHeight, ruleDocumentHeight]);
 const seedDocument = [
   ...seedCard('bootstrap-search-seed', findSeedY, false),
@@ -747,19 +739,18 @@ const loopArrows = [
     loopRuleY + (ruleHeight + loopGap) / 2, 38, violet, [], undefined, undefined, 'annotation'),
 ];
 const bootstrapSteps: BoardSlide['steps'][] = [
-  [turnSheet(chapterView(1400)), cut(['seedStart']), hold(3.4)],
-  [cut(['seedDocument']), hold(3.7)],
+  [turnSheet(fitBoardCamera(marks(seedStart), 175)), cut(['seedStart']), hold(3.4)],
+  [turnSheet(chapterView(1400)), cut(['seedDocument']), hold(3.45)],
   [scan(['sourceWords', 'learnedRule']), hold(3.25)],
   [scan(['appliedRule', 'newPair']), hold(3.25)],
   [scan(['loopCards', 'loopArrows']), hold(3.25)],
 ];
 
-const [missRuleY, ...missDocumentYs] = cardRows([ruleHeight, ...documentLines.map(() => ruleDocumentHeight)]);
+const [missRuleY, missDocumentY] = cardRows([ruleHeight, ruleDocumentHeight]);
 const awardMiss = [{text: '受けた', color: colors.vermilion}];
 const missedAward = [
   ...ruleTexts.flatMap((_, i) => pairedRule('miss-rule-' + i, i, missRuleY, 'miss-rule-0', 'miss-rule-1')),
-  ...documentLines.flatMap((_, i) => ruleDocument('miss-document-' + i, i,
-    missDocumentYs[i], i === 1 ? awardMiss : [], i === 1 ? 'cross' : undefined, i === 1 ? 'normal' : 'hidden')),
+  ...ruleDocument('miss-document-1', 1, missDocumentY, awardMiss, 'cross'),
 ];
 const [aliasFirstY, aliasSecondY, aliasNodeY] = cardRows([ruleDocumentHeight, ruleDocumentHeight, edgeHeight]);
 const aliasSeries = boxSeries('separate-names', 'row',
@@ -801,7 +792,7 @@ const ruleSummary = summaryRows.flatMap(({status, color, labels}, row) =>
     ];
   }));
 const missesSteps: BoardSlide['steps'][] = [
-  [turnSheet(chapterView(1750)), cut(['missedAward']), hold(3.4)],
+  [turnSheet(fitBoardCamera(marks(missedAward), 120, 104)), cut(['missedAward']), hold(3.4)],
   [turnSheet(chapterView(1375)), cut(['separateNames']), hold(3.4)],
   [turnSheet(fitBoardCamera(marks(ruleSummary), 220)), cut(['ruleSummary']), hold(3.4)],
 ];
@@ -809,17 +800,47 @@ const missesSteps: BoardSlide['steps'][] = [
 const ruleScenes = [
   [ruleScene, ruleSteps], [hearstScene, hearstSteps], [bootstrapScene, bootstrapSteps], [missesScene, missesSteps],
 ] as const;
-const ruleSceneSlides = ruleScenes.map(([scene, steps]) => ({
-  id: scene.id,
-  slides: scene.captions.map(({text}, index) => ({
-    id: scene.id + '-caption-' + (index + 1), caption: text, steps: steps[index],
-  })),
-}));
+const ruleSources = ruleChapter.sources! as Source[];
+const sourceInk: Record<string, Stroke[]> = {};
+const ruleSceneSlides = ruleScenes.map(([scene, steps]) => {
+  if (!('sources' in scene) || !scene.sources?.length) throw new Error('Missing sources for ' + scene.id);
+  const sources = scene.sources.map(id => ruleSources.find(source => source.id === id)!);
+  const opener = scene.id + '-sources';
+  sourceInk[opener] = sourceCards(opener, sources, 'ja');
+  let view = ruleView;
+  const withCredits = steps.map((sequence, index) => {
+    const pin = scene.id + '-credit-' + index;
+    const move = sequence.find(step => step.type === 'turn');
+    if (move) view = move.to;
+    sourceInk[pin] = pinnedSources(pin, sources, view);
+    return [
+      ...(index === 0 && !move ? [turnSheet(view)] : []),
+      ...sequence.map(step => step.type === 'replace' ? {...step, ids: [...step.ids, pin]} : step),
+    ];
+  });
+  const captionSteps = [[turnSheet(sourceView(sourceInk[opener])), cut([opener]), hold(3.4)], ...withCredits];
+  return {
+    id: scene.id,
+    slides: scene.captions.map(({text}, index) => ({
+      id: scene.id + '-caption-' + (index + 1), caption: text, steps: captionSteps[index],
+    })),
+  };
+});
+const timelineId = sourcesScene.id + '-timeline';
+sourceInk[timelineId] = sourceTimeline(timelineId, sourcesScene.title, ruleSources, 'ja');
+ruleSceneSlides.push({
+  id: sourcesScene.id,
+  slides: [{
+    id: sourcesScene.id + '-caption-1', caption: sourcesScene.captions[0].text,
+    steps: [turnSheet(sourceView(sourceInk[timelineId])), cut([timelineId]), hold(3.6)],
+  }],
+});
 
 export const boards = [graphChapter, {
   id: ruleChapter.id,
   title: ruleChapter.title,
   ink: {
+    ...sourceInk,
     introduction, researchScan, researchDocument, researchResult: keepInk(researchResult), researchEdge,
     rejectedScan, rejectedDocument, priorRule: keepInk(priorRule), discoveryRule, discoveryResult,
     discoveryEdge: afterScan(discoveryEdge), recap,

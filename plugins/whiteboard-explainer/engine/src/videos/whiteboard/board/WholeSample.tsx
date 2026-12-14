@@ -4,6 +4,7 @@ import {BoardStage} from './BoardStage';
 import {PageTurn} from './PageTurn';
 import {bigHeading, boxSeries, boxWidth, compactGap, fitBoardCamera, SMALL, wholeSlide} from './boardParts';
 import {iconStrokes} from './icons';
+import {sourceTimeline, sourceView, type Source} from './sourceCards';
 import {boardTimelineState, createBoardTimeline, type BoardSlide} from './timeline';
 import {enclosure, icon, label, pen, portedEdge, type Stroke} from '../part1/chapterCore';
 
@@ -21,6 +22,7 @@ export type Scene = {
   cards?: Card[];
   links?: string[];
   table?: {heading: string; rows: string[]}[];
+  sourceSummary?: boolean;
   captions: {text: string; label: string; icon: string; view?: 'whole'}[];
 };
 
@@ -86,11 +88,12 @@ function comparisonTable(id: string, x: number, y: number, columns: NonNullable<
   return strokes;
 }
 
-export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
+export function createWholeSheet(id: string, title: string, scenes: Scene[], sources: Source[] = [], lang: 'en' | 'ja' = 'en') {
   const ink: Record<string, Stroke[]> = {};
   const slides: BoardSlide[] = [];
   const byScene: Record<string, string[]> = {};
-  for (const [index, scene] of scenes.entries()) {
+  const details = scenes.filter(scene => !scene.sourceSummary);
+  for (const [index, scene] of details.entries()) {
     const {x, y} = panels[index];
     const cards: Card[] = scene.cards ?? [
       {icon: 'person', title: 'Question', lines: [scene.title], style: 'question'},
@@ -126,12 +129,12 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
         const strip = id + '-overview';
         ink[strip] = [
           enclosure(strip + '-frame', 1920, 1000, 1840, 143, violet),
-          ...scenes.map((step, stepIndex) => label(
+          ...details.map((step, stepIndex) => label(
             strip + '-step-' + stepIndex, step.summary ?? step.title.split(' ')[0],
             1250 + stepIndex * 450, 1000, 56, colors.ink, [strip + '-frame'],
           )),
         ];
-        if (scenes.length === 4 && scenes.every(step => !step.table && step.links === undefined && step.cards?.length !== 3)) {
+        if (details.length === 4 && details.every(step => !step.table && step.links === undefined && step.cards?.length !== 3)) {
           ink[strip].push(
             portedEdge(strip + '-across', cardId(scenes[0], 1), 'right', .5, cardId(scenes[1], 0), 'left', .5, violet),
             portedEdge(strip + '-down', cardId(scenes[1], 1), 'bottom', .5, cardId(scenes[2], 0), 'top', .5, violet),
@@ -152,6 +155,22 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
         slides.push({id: frameId, caption: caption.text, steps: [{type: 'hold', seconds: 2.5}]});
       }
     }
+  }
+  const summary = scenes.at(-1);
+  if (summary?.sourceSummary) {
+    const drawing = summary.id + '-timeline';
+    const strokes = sourceTimeline(drawing, summary.title, sources, lang);
+    ink[drawing] = strokes;
+    byScene[summary.id] = summary.captions.map((caption, index) => {
+      const id = captionId(summary, index);
+      const steps: BoardSlide['steps'] = index === 0 ? [
+        {type: 'turn', to: sourceView(strokes), seconds: .36},
+        {type: 'replace', ids: [drawing], seconds: 1 / FPS},
+        {type: 'hold', seconds: 3.4},
+      ] : [{type: 'hold', seconds: 3.4}];
+      slides.push({id, caption: caption.text, steps});
+      return id;
+    });
   }
   return {id, title, ink, byScene, timeline: createBoardTimeline(slides, FPS, SMALL)};
 }

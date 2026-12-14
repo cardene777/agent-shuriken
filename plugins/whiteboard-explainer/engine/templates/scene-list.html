@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="{{lang}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} — {{review}}</title>
+<style>
+  :root{color:#24343a;background:#edf3ef;font:16px/1.55 system-ui,sans-serif;--accent:#16717c;--border:#c3d4cb}
+  *{box-sizing:border-box}
+  html{scroll-padding-top:1rem}
+  body{max-width:1440px;margin:auto;padding:clamp(16px,3vw,44px)}
+  header{border-block:6px solid var(--accent);border-bottom:1px solid var(--border);padding:24px 0}
+  h1,h2,h3,h4,p,figure{margin:0}
+  h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.12}
+  h2{font-size:1.65rem;line-height:1.28}
+  h3{font-size:1.27rem;line-height:1.35}
+  h4{font-size:.82rem;font-weight:650;font-variant-numeric:tabular-nums;color:var(--accent)}
+  .eyebrow,.number{color:var(--accent);font-weight:700}
+  .eyebrow{display:block;margin-bottom:8px}
+  .number{margin-right:.5em}
+  .point{margin-top:.48rem;max-width:68ch}
+  .controls{display:flex;gap:12px 18px;flex-wrap:wrap;margin-top:18px}
+  select,button{font:inherit;color:inherit;background:#fff;border:1px solid #94aaa0;border-radius:6px;padding:.35rem .65rem}
+  select{margin-left:.45rem;max-width:65vw}
+  button{cursor:pointer}
+  .layout{display:grid;grid-template-columns:minmax(180px,235px) minmax(0,1fr);gap:clamp(18px,3vw,40px);padding-top:24px}
+  .toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:#f6fbf7;border:1px solid var(--border);border-radius:12px;padding:12px}
+  .toc ol{list-style:none;margin:0;padding:0}
+  .toc ol ol{padding-left:10px;margin-bottom:7px}
+  .toc a{display:block;padding:.35rem .54rem;border-radius:6px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+  .toc a:hover,.toc a[aria-current]{background:#d7ebe6;color:#144f56}
+  .toc [data-scope="chapter"],.toc [data-scope="all"]{font-weight:700}
+  .toc [data-scope="scene"]{font-size:.88rem}
+  [hidden],.toc-toggle{display:none}
+  section+section{margin-top:34px;border-top:1px solid var(--border);padding-top:24px}
+  article{margin-top:24px}
+  .sources{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:12px 0}
+  .sources a{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.38em;color:#2d4751;background:#f6fbf7;border:1px solid var(--border);border-radius:8px;padding:.28rem .58rem;text-decoration:none;font-size:.88rem}
+  .sources a:hover{text-decoration:underline}
+  .source-kind{font-size:.8em;color:var(--accent);font-weight:700}
+  .stills{--columns:3;display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));justify-content:center;gap:14px;margin:12px auto 0;max-width:1050px}
+  figure{min-width:0;background:#fff;border:1px solid #cedbd4;border-radius:12px;overflow:hidden}
+  figure img,.viewer img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+  figcaption{padding:9px 12px;font-size:.9rem}
+  figcaption p{margin-top:.25rem}
+  .viewer{width:min(1150px,96vw);max-height:94vh;padding:14px;border:1px solid var(--border);border-radius:12px;background:#f6fbf7;color:inherit}
+  .viewer::backdrop{background:#18282bd9}
+  .viewer img{max-height:72vh;background:#e1ece5}
+  .viewer-controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin:10px 0 0}
+  .viewer-controls button:disabled{opacity:.5}
+  @media(max-width:1050px){.stills{--columns:2}}
+  @media(max-width:860px){
+    .layout{display:block;padding-top:14px}
+    .toc-toggle{display:inline-block;margin-bottom:12px}
+    .toc{display:none;position:relative;top:auto;max-height:60vh;margin-bottom:16px}
+    .toc[data-open]{display:block}
+  }
+  @media(max-width:540px){.stills{--columns:1}}
+</style>
+<body>
+<header>
+  <b class="eyebrow" data-label="review">{{review}}</b>
+  <h1>{{title}}</h1>
+  {{point}}
+  <div class="controls">
+    <label><span data-label="chapter">{{chapter}}</span><select id="chapter">
+      <option data-label="all" value="all">{{all}}</option>{{options}}
+    </select></label>
+    <label><span data-label="language">{{language}}</span><select id="language">
+      <option value="en"{{englishSelected}}>English</option><option value="ja"{{japaneseSelected}}>日本語</option>
+    </select></label>
+  </div>
+</header>
+<div class="layout">
+  <div>
+    <button type="button" id="toc-toggle" class="toc-toggle" aria-expanded="false" aria-controls="toc" data-label="toc">{{toc}}</button>
+    <nav id="toc" class="toc" aria-label="{{toc}}">
+      <a href="#" data-scope="all" data-chapter-id="all" data-label="all" aria-current="page">{{all}}</a>
+      <ol>{{contents}}</ol>
+    </nav>
+  </div>
+  <main>{{panels}}</main>
+</div>
+<dialog class="viewer" aria-labelledby="viewer-caption">
+  <img alt="">
+  <p id="viewer-caption" class="point"></p>
+  <div class="viewer-controls">
+    <button type="button" id="previous" data-label="previous">{{previous}}</button>
+    <button type="button" id="next" data-label="next">{{next}}</button>
+    <form method="dialog"><button data-label="close">{{close}}</button></form>
+  </div>
+</dialog>
+<script>
+  const labels = {{labels}};
+  const chapter = document.querySelector('#chapter');
+  const language = document.querySelector('#language');
+  const toc = document.querySelector('#toc');
+  const toggle = document.querySelector('#toc-toggle');
+  const sections = Array.from(document.querySelectorAll('section[data-chapter]'));
+
+  function highlight(id) {
+    for (const link of toc.querySelectorAll('[data-chapter-id]:not([data-scope="scene"])')) {
+      if (link.dataset.chapterId === id) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+  function show(id) {
+    chapter.value = id;
+    for (const section of sections) section.hidden = id !== 'all' && section.dataset.chapter !== id;
+    highlight(id);
+  }
+  function jump(hash) {
+    const target = document.getElementById(hash.slice(1));
+    const section = target?.closest('section[data-chapter]');
+    if (section) {
+      show(section.dataset.chapter);
+      target.scrollIntoView();
+    } else {
+      show('all');
+      window.scrollTo(0, 0);
+    }
+  }
+  chapter.addEventListener('change', () => {
+    history.replaceState(null, '', chapter.value === 'all' ? '#' : '#chapter-' + chapter.value);
+    jump(location.hash);
+  });
+  toc.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link) return;
+    event.preventDefault();
+    history.pushState(null, '', link.getAttribute('href'));
+    jump(location.hash);
+    toc.removeAttribute('data-open');
+    toggle.setAttribute('aria-expanded', 'false');
+  });
+  toggle.addEventListener('click', () => {
+    const open = toc.toggleAttribute('data-open');
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+  window.addEventListener('hashchange', () => jump(location.hash));
+  window.addEventListener('scroll', () => {
+    if (chapter.value !== 'all') return;
+    const current = sections.findLast(section => section.getBoundingClientRect().top <= 150);
+    highlight(current?.dataset.chapter ?? 'all');
+  }, {passive:true});
+  if (location.hash) jump(location.hash);
+  language.addEventListener('change', () => {
+    document.documentElement.lang = language.value;
+    for (const label of document.querySelectorAll('[data-label]')) {
+      label.textContent = labels[language.value][label.dataset.label];
+    }
+    toc.setAttribute('aria-label', labels[language.value].toc);
+  });
+
+  const viewer = document.querySelector('.viewer');
+  const image = viewer.querySelector('img');
+  const caption = viewer.querySelector('p');
+  const previous = viewer.querySelector('#previous');
+  const next = viewer.querySelector('#next');
+  let visibleStills = [];
+  let position = 0;
+  function openStill(index) {
+    const link = visibleStills[index];
+    if (!link) return;
+    position = index;
+    image.src = link.href;
+    image.alt = link.querySelector('img').alt;
+    caption.textContent = link.closest('figure').querySelector('figcaption').innerText;
+    previous.disabled = index === 0;
+    next.disabled = index === visibleStills.length - 1;
+    if (!viewer.open) viewer.showModal();
+  }
+  document.querySelector('main').addEventListener('click', event => {
+    const link = event.target.closest('a[data-still]');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || typeof viewer.showModal !== 'function') return;
+    event.preventDefault();
+    visibleStills = Array.from(document.querySelectorAll('section:not([hidden]) a[data-still]'));
+    openStill(visibleStills.indexOf(link));
+  });
+  previous.addEventListener('click', () => openStill(position - 1));
+  next.addEventListener('click', () => openStill(position + 1));
+  viewer.addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft') openStill(position - 1);
+    if (event.key === 'ArrowRight') openStill(position + 1);
+  });
+</script>
+</body>
+</html>

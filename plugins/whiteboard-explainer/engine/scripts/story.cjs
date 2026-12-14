@@ -19,16 +19,58 @@ function readStory() {
   };
 
   text(story.title, 'Story title');
+  if (story.point !== undefined) text(story.point, 'Story point');
   if (story.lang !== undefined && !['en', 'ja'].includes(story.lang)) throw new Error('Unknown story language');
   group(story.chapters, 'Chapters');
   for (const chapter of story.chapters) {
     uniqueId(chapter.id);
     text(chapter.title, 'Chapter title');
+    if (chapter.point !== undefined) text(chapter.point, 'Chapter point');
     group(chapter.scenes, 'Scenes in ' + chapter.id);
-    if (chapter.scenes.length > 4) throw new Error('A sheet supports up to four scenes');
+    const sources = new Set();
+    if (chapter.sources !== undefined) {
+      group(chapter.sources, 'Sources in ' + chapter.id);
+      for (const source of chapter.sources) {
+        text(source.id, 'Source ID');
+        if (sources.has(source.id)) throw new Error('Duplicate source: ' + source.id);
+        sources.add(source.id);
+        text(source.name, 'Source name');
+        text(source.url, 'Source link');
+        if (!/^https?:\/\/[^\s]+$/.test(source.url)) throw new Error('Source links must be HTTP or HTTPS URLs');
+        if (source.shortName !== undefined) text(source.shortName, 'Short source name');
+        if (source.timelineName !== undefined) text(source.timelineName, 'Timeline source name');
+        if (source.kind === 'paper') {
+          text(source.authors, 'Source authors');
+          text(source.venue, 'Source venue');
+          if (source.year === undefined) throw new Error('A paper needs a publication year');
+        } else if (source.kind === 'implementation') {
+          if (source.detail !== undefined) text(source.detail, 'Implementation detail');
+        } else {
+          throw new Error('Unknown source kind: ' + source.kind);
+        }
+        if (source.year !== undefined && (!Number.isInteger(source.year) || source.year < 1000 || source.year > 9999)) {
+          throw new Error('Use a four-digit source year');
+        }
+      }
+    }
+    const hasSummary = chapter.scenes.at(-1).sourceSummary === true;
+    if (hasSummary !== (sources.size > 0)) throw new Error('End each cited chapter with a source summary');
+    const detailScenes = chapter.scenes.length - Number(hasSummary);
+    if (detailScenes < 1 || detailScenes > 4) throw new Error('A sheet supports one to four detail scenes');
     for (const [sceneIndex, scene] of chapter.scenes.entries()) {
       uniqueId(scene.id);
       text(scene.title, 'Scene title');
+      if (scene.point !== undefined) text(scene.point, 'Scene point');
+      if (scene.sourceSummary !== undefined && !(hasSummary && sceneIndex === detailScenes)) {
+        throw new Error('The source summary must be the last scene');
+      }
+      if (scene.sources !== undefined) {
+        group(scene.sources, 'Scene sources');
+        if (scene.sourceSummary || new Set(scene.sources).size !== scene.sources.length ||
+            scene.sources.some(id => !sources.has(id))) {
+          throw new Error('Scene sources must be distinct IDs from the chapter sources');
+        }
+      }
       if (scene.cards !== undefined) {
         if (!Array.isArray(scene.cards) || ![2, 3].includes(scene.cards.length)) throw new Error('A scene needs two or three cards');
         for (const card of scene.cards) {
@@ -60,7 +102,7 @@ function readStory() {
         text(caption.text, 'Caption text');
         text(caption.label, 'Board label');
         text(caption.icon, 'Icon name');
-        const whole = sceneIndex === chapter.scenes.length - 1 && captionIndex > 0 &&
+        const whole = sceneIndex === detailScenes - 1 && captionIndex > 0 &&
           captionIndex === scene.captions.length - 1;
         if (caption.view && (!whole || caption.view !== 'whole')) {
           throw new Error('Place the whole-sheet view after the last detail caption in the chapter');

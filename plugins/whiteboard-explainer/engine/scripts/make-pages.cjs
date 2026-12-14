@@ -1,14 +1,29 @@
 const {existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync} = require('node:fs');
 const {join} = require('node:path');
 const {readStory, captionId, selectStory} = require('./story.cjs');
-const {escape, page} = require('./make-page.cjs');
+const {escape} = require('./make-page.cjs');
 const {sceneHashes} = require('./scene-hashes.cjs');
+const {FPS, sceneBoard} = require('./board-model.cjs');
 
 const folder = join(__dirname, '..', 'out', 'review');
 const stillsDir = join(folder, 'stills');
 const manifest = join(stillsDir, 'scene-hashes.json');
 const stillPath = (scene, index) => 'stills/' + captionId(scene, index) + '.png';
 const hasStills = scene => scene.captions.every((_, index) => existsSync(join(folder, stillPath(scene, index))));
+
+const labels = {
+  en: {review: 'Scene list', chapter: 'Chapter', all: 'All chapters', language: 'Language',
+    toc: 'Contents', paper: 'Paper', implementation: 'Implementation', previous: 'Previous', next: 'Next', close: 'Close'},
+  ja: {review: '\u5834\u9762\u4e00\u89a7', chapter: '\u7ae0', all: '\u5168\u7ae0', language: '\u8a00\u8a9e',
+    toc: '\u76ee\u6b21', paper: '\u8ad6\u6587', implementation: '\u5b9f\u88c5',
+    previous: '\u524d\u3078', next: '\u6b21\u3078', close: '\u9589\u3058\u308b'},
+};
+const template = readFileSync(join(__dirname, '..', 'templates', 'scene-list.html'), 'utf8');
+const heading = value => escape(value.replace(/[\u3001\u3002]/gu, ''));
+const timestamp = frame => {
+  const seconds = Math.floor(frame / FPS);
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+};
 
 function withReviewLock(publish) {
   const lock = join(folder, '.publishing');
@@ -36,17 +51,48 @@ function readManifest() {
 }
 
 function writeSceneList(story) {
-  const chapters = story.chapters.map(chapter => ({...chapter, scenes: chapter.scenes.filter(hasStills)}))
-    .filter(chapter => chapter.scenes.length);
+  const chapters = story.chapters.map((chapter, i) => ({
+    ...chapter, number: i + 1,
+    scenes: chapter.scenes.map((scene, j) => ({...scene, number: (i + 1) + '-' + (j + 1)})).filter(hasStills),
+  })).filter(chapter => chapter.scenes.length);
   if (!chapters.length) throw new Error('Run npm run stills first.');
-  const html = page({...story, chapters, kind: 'review', sceneBody: scene => scene.captions.map((caption, index) => {
-    const file = stillPath(scene, index);
-    const whole = caption.view === 'whole';
-    const alt = whole ? (story.lang === 'ja' ? '\u677f\u306e\u5168\u4f53' : 'Full sheet') : scene.title + ' — ' + caption.label;
-    return '<figure><a href="' + file + '"><img src="' + file + '" alt="' + escape(alt) +
-      '" width="1920" height="1080" loading="lazy"' + (whole ? ' data-whole' : '') + '></a>' +
-      '<figcaption>' + escape(caption.text) + '</figcaption></figure>';
-  }).join('')});
+  const lang = story.lang ?? 'en';
+  const ui = labels[lang];
+  const sentence = value => escape(lang === 'ja' && !value.trimEnd().endsWith('\u3002')
+    ? value.trimEnd().replace(/[.!?\uff01\uff1f]$/u, '') + '\u3002' : value);
+  const point = value => value ? '<p class="point">' + sentence(value) + '</p>' : '';
+  const chapterNumber = number => lang === 'ja' ? '\u7b2c' + number + '\u7ae0' : 'Chapter ' + number;
+  const numbered = (number, title) => '<span class="number">' + number + '</span> ' + heading(title);
+  const options = chapters.map(({id, number, title}) =>
+    '<option value="' + id + '">' + number + ' ' + heading(title) + '</option>').join('');
+  const contents = chapters.map(({id, number, title, scenes}) =>
+    '<li><a href="#chapter-' + id + '" data-chapter-id="' + id + '" data-scope="chapter">' + number + ' ' + heading(title) +
+    '</a><ol>' + scenes.map(scene => '<li><a href="#scene-' + scene.id + '" data-scope="scene">' +
+      scene.number + ' ' + heading(scene.title) + '</a></li>').join('') + '</ol></li>').join('');
+  const sourceLinks = sources => sources?.length ? '<ul class="sources">' + sources.map(source => {
+    const details = [source.name, source.detail, source.venue, source.year].filter(Boolean).join(' ');
+    return '<li><a href="' + escape(source.url) + '"><span class="source-kind" data-label="' + source.kind + '">' +
+      ui[source.kind] + '</span> ' + escape(details) + '</a></li>';
+  }).join('') + '</ul>' : '';
+  const scenePanel = scene => {
+    const {timeline} = sceneBoard(scene.id);
+    const starts = scene.captions.map((_, i) => timeline.slides.find(slide => slide.id === captionId(scene, i)).start);
+    const stills = scene.captions.map((caption, index) => {
+      const file = stillPath(scene, index);
+      const time = timestamp(starts[index] - starts[0]);
+      return '<figure><a href="' + file + '" data-still><img src="' + file + '" alt="' + heading(caption.label) +
+        '" width="1920" height="1080" loading="lazy"' + (caption.view === 'whole' ? ' data-whole' : '') +
+        '></a><figcaption><h4>' + time + '</h4><p>' + sentence(caption.text) + '</p></figcaption></figure>';
+    }).join('');
+    return '<article id="scene-' + scene.id + '"><h3>' + numbered(scene.number, scene.title) + '</h3>' +
+      point(scene.point) + '<div class="stills">' + stills + '</div></article>';
+  };
+  const panels = chapters.map(chapter => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '">' +
+    '<h2>' + numbered(chapterNumber(chapter.number), chapter.title) + '</h2>' + point(chapter.point) +
+    sourceLinks(chapter.sources) + chapter.scenes.map(scenePanel).join('') + '</section>').join('\n');
+  const slots = {...ui, lang, title: heading(story.title), point: point(story.point), options, contents, panels,
+    labels: JSON.stringify(labels), englishSelected: lang === 'en' ? ' selected' : '', japaneseSelected: lang === 'ja' ? ' selected' : ''};
+  const html = template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
   writeReviewFile(join(folder, 'index.html'), html);
   console.log('Wrote out/review/index.html');
 }

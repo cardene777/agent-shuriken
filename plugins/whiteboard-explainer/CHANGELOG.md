@@ -14,3 +14,5 @@
 - Complete the rules chapter with Hearst patterns, a bootstrapping loop, and the limits of matching by wording alone. Center the opening cards independently of their document labels.
 - Keep side labels outside the column, center card text beside icons, and flag stacked rows whose centers differ by more than 1% of the frame.
 - Update one shared scene list as each scene or chapter renders and keep the earlier chapters available in its dropdown.
+- Show method sources on cards at the start of scenes and in the corner during demonstrations. Add a chapter-end timeline and reference links to the scene list.
+- Use a fixed scene-list handout with a sticky table of contents, numbered headings, one-sentence points, and a still viewer with caption times.

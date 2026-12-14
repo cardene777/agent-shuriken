@@ -16,6 +16,8 @@ Talk to the user in the language they write in.
 - One big sheet. Follow one connected diagram across the scene. Flag a view that fits several unrelated mini-boards into one frame.
 - Breathing room around arrows. Check that arrows leave room around the marks they connect, and that their labels and arrowheads are easy to follow.
 - Terms at first use. Check that the caption or narration explains each unfamiliar term where it first appears.
+- Sources on the board. Check that each method starts with a paper or implementation card and keeps its name and documented year visible in a corner. Compare the spelling, authors, venue, and year with the source notes.
+- Chapter references. Check that the last scene arranges papers in year order and implementations on a separate row, and that the scene list links to those references under the chapter title.
 - Picture over text. Check that the mechanism is visible in the shapes, marks, arrows, and movement. Read the caption for the explanation.
 - Centered content. Check the margins to the left and right and above and below the drawing, using the area above the caption bar. Flag a drawing that leaves half the sheet empty.
 - Even rows and columns. Check that boxes of the same role share the width of the widest text in the group. Vertically stacked rows share a horizontal center within 1% of the frame width. Side labels hang outside the column and are excluded from its center. Check that card text is centered between the icon and the right edge of the card.

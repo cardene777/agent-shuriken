@@ -163,6 +163,7 @@ function stackChecks(marks, report) {
 }
 
 function framingChecks(boxes, report) {
+  boxes = boxes.filter(box => !box.frameNote);
   if (!boxes.length) return;
   const {x1, x2, y1, y2, widthShare, heightShare} = frameBounds(boxes);
   const main = boxes.filter(box => !box.sideAttachment);
