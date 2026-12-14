@@ -254,3 +254,8 @@
 | The per-scene patterns and the library lending sample keep passing | `bash plugins/motion-explainer/skills/motion-explainer/tests/test-motion-explainer.sh` check `"the original 17 patterns remain available"` passes | #852 |
 | A per-scene page still leaves no text of the previous scene after its wipe | `bash plugins/motion-explainer/skills/motion-explainer/tests/test-motion-explainer.sh` check `"no text of the previous scene is left after the eraser wipes the board"` passes | #852 |
 | A per-scene sample still passes the whiteboard check | `bash plugins/motion-explainer/skills/motion-explainer/tests/test-motion-explainer.sh` check `"the library lending sample passes the whiteboard check"` passes | #852 |
+| The export reads a built page and shows each scene title and one still per line in order, with the matching line under its still. | `"scene list exports a still and caption for every line"` passes | #859 |
+| The chapter dropdown shows only the scenes of the selected chapter and the list can be read in light and dark. | `"scene list switches chapters and follows the color scheme"` passes | #859 |
+| The list opens from a copied folder and loads its stills by relative paths without requesting anything from the network. | `"scene list opens offline from a copied folder"` passes | #859 |
+| The skill describes exporting the list before exporting the MP4. | `"SKILL.md shows the scene list step before MP4 export"` passes | #859 |
+| The rank-fusion example still builds with the default theme. | `"the rank-fusion example builds with the default theme"` passes | #859 |
