@@ -18,7 +18,7 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Whiteboard Explainer",
-    "shortDescription": "Hand-drawn explanations with offline review",
+    "shortDescription": "Hand-drawn whiteboard videos",
     "longDescription": "Plan, draw, and review hand-drawn whiteboard explainers with an offline scene list and optional per-scene video rendering",
     "developerName": "cardene777",
     "category": "Productivity",
