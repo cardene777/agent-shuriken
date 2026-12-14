@@ -5,21 +5,19 @@
     "documentLines": [
       ["マリー・キュリーは", "パリ大学で放射能を研究した。"],
       ["キュリー夫人は1903年に", "ノーベル物理学賞を受けた。"],
-      ["ピエール・キュリーの", "ような研究者は、"]
+      ["ピエール・キュリーは", "ラジウムを発見した。"]
     ],
-    "documentThreeContinuation": ["研究者は、ラジウムなどの", "元素を発見した。"],
-    "documentThreeOverlap": "研究者は、",
     "terms": {
       "marie": "マリー・キュリー",
       "alias": "キュリー夫人",
       "prize": "ノーベル物理学賞",
       "radioactivity": "放射能",
       "university": "パリ大学",
-      "researchers": "研究者",
+      "pierre": "ピエール・キュリー",
       "radium": "ラジウム"
     },
     "relations": {
-      "prize": "受賞",
+      "prize": "受賞（1903年）",
       "radioactivity": "研究した",
       "university": "研究先",
       "radium": "発見した"

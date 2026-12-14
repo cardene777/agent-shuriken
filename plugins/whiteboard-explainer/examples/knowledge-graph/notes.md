@@ -1,6 +1,6 @@
 # Source notes
 
-The same three teaching sentences run through all eight chapters. [Document 1](documents/document-1.txt) mentions research, [Document 2](documents/document-2.txt) mentions a prize, and [Document 3](documents/document-3.txt) contains wording for finding examples of researchers and elements.
+The scene builds a graph from three teaching sentences. [Document 1](documents/document-1.txt) mentions Marie Curie's research, [Document 2](documents/document-2.txt) records her 1903 Nobel Prize in Physics under the name Madame Curie, and [Document 3](documents/document-3.txt) says that Pierre Curie discovered radium.
 The Japanese triples, JSON, matching scores, communities, and comparative costs on the board are instructional examples. Their values do not come from running the models or benchmarking services.
 
 The publication year follows the cited venue when available. For papers introduced as preprints in the survey, the board uses the year of the cited preprint.

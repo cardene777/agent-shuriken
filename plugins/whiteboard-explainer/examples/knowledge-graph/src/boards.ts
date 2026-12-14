@@ -11,28 +11,42 @@ import {enclosure, icon, label, portedEdge, portedElbowEdge, type Stroke} from '
 export {FPS};
 
 const violet = '#5147ba';
+const people = '#996621';
+const documentColor = '#617579';
 const documentY = [266, 488, 710];
+const documentX = 960;
+const paperX = 560;
+const documentWidth = 1020;
+const documentHeight = 170;
 const textSize = 46;
 const lineGap = 63;
 const lineX = 1000;
-const {documentLines: firstPages, documentThreeContinuation: thirdContinuation,
-  documentThreeOverlap: overlap, terms: names, relations} = story.example;
+const graphSourceY = 842;
+const graphPaperX = 685;
+const nameSize = 48;
+const mergeOffset = 57;
+const {documentLines, terms: names, relations} = story.example;
 const nodes = {
-  marie: {text: names.marie, color: colors.teal, x: 440, y: 389, w: 500, h: 186},
-  prize: {text: names.prize, color: violet, x: 1480, y: 254, w: 500, h: 110},
-  radioactivity: {text: names.radioactivity, color: colors.teal, x: 1480, y: 389, w: 466, h: 110},
-  university: {text: names.university, color: colors.teal, x: 1480, y: 524, w: 466, h: 110},
-  researchers: {text: names.researchers, color: colors.gold, x: 440, y: 716, w: 438, h: 110},
-  radium: {text: names.radium, color: colors.gold, x: 1480, y: 716, w: 466, h: 110},
+  marie: {text: names.marie, color: people, x: 535, y: 329, w: 510, h: 218},
+  prize: {text: names.prize, color: violet, x: 1385, y: 159, w: 500, h: 110},
+  radioactivity: {text: names.radioactivity, color: colors.teal, x: 1385, y: 329, w: 460, h: 110},
+  university: {text: names.university, color: colors.teal, x: 1385, y: 499, w: 460, h: 110},
+  pierre: {text: names.pierre, color: people, x: 535, y: 670, w: 530, h: 110},
+  radium: {text: names.radium, color: colors.teal, x: 1385, y: 670, w: 460, h: 110},
 };
 const terms = [
   ...Object.values(nodes).map(({text, color}) => ({text, color})),
   {text: names.alias, color: nodes.marie.color},
 ];
-export const sourceSentences = [
-  ...firstPages.slice(0, 2).map(lines => lines.join('')),
-  firstPages[2].join('') + thirdContinuation.join('').slice(overlap.length),
-];
+export const sourceSentences = documentLines.map(lines => lines.join(''));
+
+function lineY(y: number, row: number) {
+  return y + (row - .5) * lineGap;
+}
+
+function documentFrame(id: string, y: number) {
+  return enclosure(id, documentX, y, documentWidth, documentHeight, documentColor);
+}
 
 function sourceLine(id: string, text: string, y: number, parent: string, highlighted: boolean): Stroke {
   const stroke = label(id, text, lineX, y, textSize, colors.ink, [parent]);
@@ -55,23 +69,22 @@ function sourceLine(id: string, text: string, y: number, parent: string, highlig
 }
 
 function documents(stage: 'read' | 'highlight'): Stroke[] {
-  return firstPages.flatMap((first, i) => {
+  return documentLines.flatMap((lines, i) => {
     const highlighted = stage === 'highlight';
-    const lines = highlighted && i === 2 ? thirdContinuation : first;
     const id = stage + '-document-' + (i + 1);
     const y = documentY[i];
     return [
-      enclosure(id, 960, y, 1020, 170, colors.teal),
-      icon(id + '-paper', 'paper', 560, y, 62, colors.teal, [id]),
+      documentFrame(id, y),
+      icon(id + '-paper', 'paper', paperX, y, 62, documentColor, [id]),
       ...lines.map((text, row) =>
-        sourceLine(id + '-line-' + row, text, y + (row - .5) * lineGap, id, highlighted)),
+        sourceLine(id + '-line-' + row, text, lineY(y, row), id, highlighted)),
     ];
   });
 }
 
 function termOrigins() {
   const origins = new Map<string, {x: number; y: number}>();
-  [...firstPages.slice(0, 2), thirdContinuation].forEach((lines, document) => {
+  documentLines.forEach((lines, document) => {
     lines.forEach((line, row) => {
       for (const {text} of terms) {
         const offset = line.indexOf(text);
@@ -79,22 +92,31 @@ function termOrigins() {
         const prefix = line.slice(0, offset);
         const x = lineX - writingWidth(line, textSize) / 2 + writingWidth(prefix, textSize)
           + writingWidth(text, textSize) / 2;
-        origins.set(text, {x, y: documentY[document] + (row - .5) * lineGap});
+        origins.set(text, {x, y: lineY(documentY[document], row)});
       }
     });
   });
   return origins;
 }
 
-function movingTerm(id: string, text: string, from: {x: number; y: number}, x: number, y: number,
+function movingTag(id: string, text: string, from: {x: number; y: number}, x: number, y: number,
   color: string, parent: string): Stroke {
-  const stroke = label(id, text, x, y, 54, color, [parent]);
+  const stroke = label(id, text, x, y, nameSize, color, [parent]);
   const position = (p: number) => ({
     x: from.x + (x - from.x) * p,
     y: from.y + (y - from.y) * p,
-    size: textSize + (54 - textSize) * p,
+    size: textSize + (nameSize - textSize) * p,
   });
-  stroke.draw = p => createElement(Writing, {...position(p), color, children: text});
+  stroke.draw = p => {
+    const point = position(p);
+    const w = writingWidth(text, point.size);
+    return createElement(Fragment, null,
+      createElement('rect', {
+        x: point.x - w / 2 - 6, y: point.y - point.size * .56,
+        width: w + 12, height: point.size * 1.12, rx: 9, fill: color, opacity: .15,
+      }),
+      createElement(Writing, {...point, color, children: text}));
+  };
   stroke.markAt = p => {
     const {x, y, size} = position(p);
     return {...stroke.mark!, x, y, w: writingWidth(text, size) + 4, h: size * 1.08};
@@ -102,55 +124,98 @@ function movingTerm(id: string, text: string, from: {x: number; y: number}, x: n
   return stroke;
 }
 
-function graphNodes(): Stroke[] {
+function retainedDocument(): Stroke[] {
+  const id = 'source-document-3';
+  const y = documentY[2];
+  const travel = graphSourceY - y;
+  const strokes = [
+    icon(id + '-paper', 'paper', paperX, y, 62, documentColor, [id]),
+    ...documentLines[2].map((text, row) =>
+      sourceLine(id + '-line-' + row, text, lineY(y, row), id, true)),
+  ];
+  return strokes.map(stroke => {
+    const mark = stroke.mark!;
+    const shift = mark.kind === 'icon' ? graphPaperX - paperX : 0;
+    return {
+      ...stroke,
+      mark: {...mark, x: mark.x + shift, y: mark.y + travel},
+      markAt: p => ({...mark, x: mark.x + shift * p, y: mark.y + travel * p}),
+      draw: p => createElement('g', {
+        transform: `translate(${shift * p} ${travel * p})`,
+      }, stroke.draw(1)),
+    };
+  });
+}
+
+function graphNodes(merging: boolean): Stroke[] {
   const origins = termOrigins();
+  const nameOffset = merging ? mergeOffset : 34;
+  const arrival = .65;
   const result = Object.entries(nodes).flatMap(([id, node]) => {
     const {x, y, w, h, color, text} = node;
     const frame = enclosure(id, x, y, w, h, color);
-    const outline = frame.draw;
-    frame.draw = p => createElement('g', {opacity: Math.max(0, (p - .55) / .45)}, outline(1));
-    frame.markAt = p => p > .55 ? frame.mark : undefined;
-    return [
-      frame,
-      movingTerm(id + '-name', text, origins.get(text)!, x, id === 'marie' ? y - 32 : y, color, id),
-    ];
+    const name = merging && id === 'marie'
+      ? movingTag(id + '-name', text, origins.get(text)!, x, y - nameOffset, color, id)
+      : label(id + '-name', text, x, id === 'marie' ? y - nameOffset : y, nameSize, color, [id]);
+    if (merging) {
+      const outline = frame.draw;
+      const opacity = (p: number) => Math.max(0, (p - arrival) / (1 - arrival));
+      frame.draw = p => createElement('g', {opacity: opacity(p)}, outline(1),
+        id === 'marie' && p >= .82 && createElement('path', {
+          d: `M${x - 10} ${y - 5}h20 M${x - 10} ${y + 5}h20`,
+          stroke: color, strokeWidth: 4, strokeLinecap: 'round',
+        }));
+      frame.markAt = p => p > arrival ? frame.mark : undefined;
+      if (id !== 'marie') {
+        const writing = name.draw;
+        name.draw = p => createElement('g', {opacity: opacity(p)}, writing(1));
+        name.markAt = p => p > arrival ? name.mark : undefined;
+      }
+    }
+    return [frame, name];
   });
-  const alias = names.alias;
-  const previousFrames = documentY.map((y, i) => {
-    const frame = enclosure('departing-document-' + i, 960, y, 1020, 170, colors.teal);
+  const previousFrames = merging ? documentY.map((y, i) => {
+    const frame = documentFrame('departing-document-' + i, y);
     const outline = frame.draw;
     frame.draw = p => p >= .75 ? null : createElement('g', {opacity: 1 - p / .75}, outline(1));
     frame.markAt = p => p < .75 ? frame.mark : undefined;
     return frame;
-  });
-  return [...previousFrames, ...result, movingTerm('marie-alias', alias, origins.get(alias)!,
-    nodes.marie.x, nodes.marie.y + 32, nodes.marie.color, 'marie')];
+  }) : [];
+  const {x, y, color} = nodes.marie;
+  const alias = merging ? names.alias : '（' + names.alias + '）';
+  const aliasLabel = merging
+    ? movingTag('marie-alias', alias, origins.get(names.alias)!, x, y + nameOffset, color, 'marie')
+    : label('marie-alias', alias, x, y + nameOffset, nameSize, color, ['marie']);
+  return [...previousFrames, ...retainedDocument(), ...result, aliasLabel];
 }
 
 const [chapter] = story.chapters;
 const [scene] = chapter.scenes;
 const read = documents('read');
 const highlighted = documents('highlight');
-const graph = graphNodes();
+const merge = graphNodes(true);
+const graph = graphNodes(false);
 const connections = [
   {from: 'marie', to: 'prize', side: 'top', text: relations.prize, color: violet},
   {from: 'marie', to: 'radioactivity', side: 'right', text: relations.radioactivity, color: colors.teal},
   {from: 'marie', to: 'university', side: 'bottom', text: relations.university, color: colors.teal},
-  {from: 'researchers', to: 'radium', side: 'right', text: relations.radium, color: colors.gold},
+  {from: 'pierre', to: 'radium', side: 'right', text: relations.radium, color: colors.teal},
 ] as const;
 const arrows = connections.flatMap(({from, to, side, text, color}) => {
   const id = 'to-' + to;
   const arrow = side === 'right'
     ? portedEdge(id, from, side, .5, to, 'left', .5, color)
-    : portedElbowEdge(id, from, side, .5, to, 'left', .5, 'vertical-first', color);
-  return [arrow, label(id + '-relation', text, 935, nodes[to].y - 44, 44, color, [], undefined, undefined, 'annotation')];
+    : portedElbowEdge(id, from, side, .84, to, 'left', .5, 'vertical-first', color);
+  const x = (arrow.route!.ports.from.point.x + arrow.route!.ports.to.point.x) / 2;
+  return [arrow, label(id + '-relation', text, x, nodes[to].y - 44, 39, color, [], undefined, undefined, 'annotation')];
 });
 
 const stages: BoardSlide['steps'][] = [
   [{type: 'replace', ids: ['read'], seconds: 1 / FPS}, {type: 'hold', seconds: 3.4}],
   [{type: 'replace', ids: ['highlighted'], seconds: 1 / FPS}, {type: 'hold', seconds: 3.4}],
-  [{type: 'replace', ids: ['graph'], seconds: 1.15, animate: true}, {type: 'hold', seconds: 2.5}],
-  [{type: 'draw', ids: ['arrows'], seconds: 1.7}, {type: 'hold', seconds: 4}],
+  [{type: 'replace', ids: ['merge'], seconds: 1.3, animate: true}, {type: 'hold', seconds: 2.5}],
+  [{type: 'replace', ids: ['graph'], seconds: 1 / FPS}, {type: 'draw', ids: ['arrows'], seconds: 1.3},
+    {type: 'hold', seconds: 2.6}],
 ];
 const slides = scene.captions.map(({text}, index) => ({
   id: scene.id + '-caption-' + (index + 1),
@@ -161,7 +226,7 @@ const slides = scene.captions.map(({text}, index) => ({
 export const boards = [{
   id: chapter.id,
   title: chapter.title,
-  ink: {read, highlighted, graph, arrows},
+  ink: {read, highlighted, merge, graph, arrows},
   byScene: {[scene.id]: slides.map(slide => slide.id)},
   timeline: createBoardTimeline(slides, FPS, SMALL),
 }];
