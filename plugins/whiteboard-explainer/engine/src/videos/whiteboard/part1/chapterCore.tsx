@@ -48,6 +48,9 @@ export type Stroke = {
   draw: (p: number) => ReactNode;
   mark?: Mark;
   markAt?: (p: number) => Mark | undefined;
+  opacityAt?: (p: number) => number;
+  progressAt?: (p: number) => number;
+  writeOn?: boolean;
   route?: Route;
   path?: {d: string; width: number; arrow?: boolean};
 };
@@ -83,6 +86,7 @@ export function label(
   return marked({
     id,
     weight: 1 + Array.from(text).length / 9,
+    writeOn: true,
     mark: {
       id,
       text,

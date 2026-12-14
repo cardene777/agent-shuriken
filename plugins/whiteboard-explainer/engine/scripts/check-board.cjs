@@ -317,7 +317,8 @@ function checkBetweenHolds({number, timeline, ink, declaredMarks}) {
       if (erasing) continue;
       if (!moving) pictureChecks(marks.filter(mark => mark.kind === 'text'),
         marks.filter(mark => mark.kind === 'enclosure'), reportFrame, marks.filter(mark => mark.kind === 'icon'));
-      framingChecks(visible.map(({box}) => transformBox(box, camera)), reportFrame);
+      framingChecks(visible.map(({box}) => transformBox(box, camera)), reportFrame,
+        {movingInk: moving && frame !== step.end - 1});
     }
   }
 }

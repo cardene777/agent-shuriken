@@ -168,7 +168,7 @@ function stackChecks(marks, report) {
   }
 }
 
-function framingChecks(boxes, report) {
+function framingChecks(boxes, report, {movingInk = false} = {}) {
   boxes = boxes.filter(box => !box.frameNote);
   if (!boxes.length) return;
   const {x1, x2, y1, y2, widthShare, heightShare} = frameBounds(boxes);
@@ -176,10 +176,12 @@ function framingChecks(boxes, report) {
   const horizontal = main.length ? frameBounds(main) : {x1, x2};
   const dx = Math.abs((horizontal.x1 + horizontal.x2 - width) / 2);
   const dy = Math.abs((y1 + y2 - boardBottom) / 2);
-  if (dx > width * limits.centerX) report('content', 'Content is off center horizontally', dx, 'px');
-  if (dy > boardBottom * limits.centerY) report('content', 'Content is off center vertically', dy, 'px');
+  if (!movingInk && dx > width * limits.centerX) report('content', 'Content is off center horizontally', dx, 'px');
+  if (!movingInk && dy > boardBottom * limits.centerY) report('content', 'Content is off center vertically', dy, 'px');
   const frameShare = Math.max(widthShare, heightShare);
-  if (frameShare < limits.frameShare) report('content', 'Content covers less than 60% of either board dimension', frameShare * 100, '%');
+  if (!movingInk && frameShare < limits.frameShare) {
+    report('content', 'Content covers less than 60% of either board dimension', frameShare * 100, '%');
+  }
   if (y2 > boardBottom - 42) report('content', 'Content is too close to the caption', y2 - boardBottom + 42, 'px');
 }
 

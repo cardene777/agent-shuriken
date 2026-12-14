@@ -14,9 +14,10 @@ The model uses the pen strokes, camera, hold, wipe, and page turn primitives und
 |---|---|---|
 | `npm run storyboard` | Story | Offline storyboard at `out/storyboard.html` |
 | `npm run check:boards` | Story, timeline and stroke geometry | Diagnostics on the terminal |
+| `npm run check:video` | Timeline and visible ink every 0.25 seconds | Caption and text overlap diagnostics on the terminal |
 | `npm run stills` | Story, timeline, drawing code, existing stills | One PNG per selected caption under `out/review/stills/` and the shared `out/review/index.html` |
 | `npm run scene-list` | Story and matching PNG paths | `out/review/index.html` |
-| `npm run render -- --scene rule-pattern` | Story, timeline, drawing code | `out/video/rule-pattern.mp4` |
+| `npm run render -- --scene rule-pattern` | Story, timeline, drawing code | `out/video/rule-pattern.mp4` after the video check passes |
 
 The still and video commands bundle locally and run a Chromium browser on the same machine. The first run can download the browser or render binaries via Remotion. Preview HTML uses relative image links and an inline chapter filter. It needs no server, package install, or network connection.
 

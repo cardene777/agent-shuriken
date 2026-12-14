@@ -64,7 +64,10 @@ export function createBoardTimeline(
       throw new Error(`Board slide ${slide.id} must end with a hold of at least 2.5 seconds, or erase after one`);
     }
     for (const step of slide.steps) {
-      const frames = Math.max(1, Math.round(step.seconds * fps));
+      const frames = Math.max(1, Math.min(
+        Math.round(step.seconds * fps),
+        step.type === 'erase' ? Math.floor(.5 * fps) : Infinity,
+      ));
       const cameraTo = step.type === 'camera' || step.type === 'turn' ? step.to : camera;
       assertCamera(cameraTo);
       timedSteps.push({
@@ -142,7 +145,7 @@ export function boardTimelineState(timeline: BoardTimeline, frame: number) {
   }
   return {
     camera,
-    caption: active.type === 'turn' ? '' : active.caption,
+    caption: active.type === 'turn' || active.type === 'erase' ? '' : active.caption,
     turn: active.type === 'turn' ? {from: active.start - 1, progress: activeProgress} : undefined,
     drawings: [...drawings.values()],
     eraseProgress,

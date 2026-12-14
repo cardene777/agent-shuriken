@@ -24,8 +24,8 @@ const textSize = 46;
 const lineGap = 63;
 const nameSize = 48;
 const mergeOffset = 57;
-const nodeArrival = .65;
-const cardExit = .75;
+const nodeArrival = .72;
+const cardExit = .32;
 const {documentLines, terms: names, relations} = story.example;
 const leftWidths = [boxWidth([names.marie, '（' + names.alias + '）'], nameSize), boxWidth([names.pierre], nameSize)];
 const rightWidths = [names.prize, names.radioactivity, names.university, names.radium]
@@ -67,6 +67,7 @@ function sourceLine(id: string, text: string, y: number, parent: string, highlig
   center: number, highlights = terms, size = textSize): Stroke {
   const stroke = label(id, text, center, y, size, colors.ink, [parent]);
   if (!highlighted) return stroke;
+  stroke.writeOn = false;
   stroke.draw = () => {
     const pieces = text.split(new RegExp('(' + highlights.map(term => term.text).join('|') + ')', 'u'));
     let x = center - writingWidth(text, size) / 2;
@@ -120,11 +121,16 @@ function termOrigins() {
 function movingTag(id: string, text: string, from: {x: number; y: number}, x: number, y: number,
   color: string, parent: string): Stroke {
   const stroke = label(id, text, x, y, nameSize, color, [parent]);
-  const position = (p: number) => ({
-    x: from.x + (x - from.x) * p,
-    y: from.y + (y - from.y) * p,
-    size: textSize + (nameSize - textSize) * p,
-  });
+  stroke.writeOn = false;
+  stroke.opacityAt = p => Math.min(1, Math.max(0, (p - cardExit) / .08));
+  const position = (p: number) => {
+    const travel = Math.max(0, (p - cardExit) / (1 - cardExit));
+    return {
+      x: from.x + (x - from.x) * travel,
+      y: from.y + (y - from.y) * travel,
+      size: textSize + (nameSize - textSize) * travel,
+    };
+  };
   stroke.draw = p => {
     const point = position(p);
     const w = writingWidth(text, point.size);
@@ -155,15 +161,16 @@ function graphNodes(merging: boolean): Stroke[] {
     if (merging) {
       const outline = frame.draw;
       const opacity = (p: number) => Math.max(0, (p - nodeArrival) / (1 - nodeArrival));
-      frame.draw = p => createElement('g', {opacity: opacity(p)}, outline(1),
+      frame.opacityAt = opacity;
+      frame.draw = p => createElement(Fragment, null, outline(1),
         id === 'marie' && p >= .82 && createElement('path', {
           d: `M${x - 10} ${y - 5}h20 M${x - 10} ${y + 5}h20`,
           stroke: color, strokeWidth: 4, strokeLinecap: 'round',
         }));
       frame.markAt = p => p > nodeArrival ? frame.mark : undefined;
       if (id !== 'marie') {
-        const writing = name.draw;
-        name.draw = p => createElement('g', {opacity: opacity(p)}, writing(1));
+        name.opacityAt = opacity;
+        name.progressAt = () => 1;
         name.markAt = p => p > nodeArrival ? name.mark : undefined;
       }
     }
@@ -171,9 +178,8 @@ function graphNodes(merging: boolean): Stroke[] {
   });
   const departingCards = merging ? documents('highlight').map(stroke => ({
     ...stroke,
-    draw: (p: number) => p < cardExit
-      ? createElement('g', {opacity: 1 - p / cardExit}, stroke.draw(1))
-      : null,
+    opacityAt: (p: number) => Math.max(0, 1 - p / cardExit),
+    progressAt: () => 1,
     markAt: (p: number) => p < cardExit ? stroke.mark : undefined,
   })) : [];
   const {x, y, color} = nodes.marie;
@@ -218,10 +224,6 @@ const constructionSteps: BoardSlide['steps'][] = [
   [{type: 'replace', ids: ['graph'], seconds: 1 / FPS}, {type: 'draw', ids: ['arrows'], seconds: 1.3},
     {type: 'hold', seconds: 2.6}],
 ];
-function opacity(stroke: Stroke, amount: number): Stroke {
-  return {...stroke, draw: p => createElement('g', {opacity: amount}, stroke.draw(p))};
-}
-
 function filledFrame(stroke: Stroke, color: string, opacity = .12): Stroke {
   const {x, y, w, h} = stroke.mark!;
   return {...stroke, draw: p => createElement(Fragment, null,
@@ -275,7 +277,7 @@ const queryNodes = ['prize', 'marie', 'university'] as const;
 const queryEdges = ['to-prize', 'to-university'] as const;
 const queryGraph = [...graph, ...arrows].map(stroke =>
   [...queryNodes, ...queryEdges].some(id => stroke.id === id || stroke.id.startsWith(id + '-'))
-    ? stroke : opacity(stroke, .46));
+    ? stroke : {...stroke, opacityAt: () => .46});
 
 function nodeHighlight(id: typeof queryNodes[number]) {
   const node = nodes[id];
@@ -497,6 +499,7 @@ function slideRule(strokes: Stroke[], distance = -138) {
   const offset = (p: number) => (1 - p) * distance;
   return strokes.map(stroke => ({
     ...stroke,
+    writeOn: false,
     draw: (p: number) => createElement('g', {transform: 'translate(' + offset(p) + ' 0)'}, stroke.draw(1)),
     markAt: (p: number) => ({...stroke.mark!, x: stroke.mark!.x + offset(p)}),
   }));
@@ -575,7 +578,11 @@ function compareDocument(id: string, index: number, y: number, highlights: typeo
   status?: 'check' | 'cross') {
   const plain = ruleDocument(id + '-before', index, y);
   return ruleDocument(id, index, y, highlights, status)
-    .map((stroke, i) => ({...stroke, draw: (p: number) => p < .8 ? plain[i]?.draw(1) : stroke.draw(1)}));
+    .map((stroke, i) => ({
+      ...stroke, writeOn: false,
+      opacityAt: (p: number) => p < .8 && !plain[i] ? 0 : 1,
+      draw: (p: number) => p < .8 ? plain[i]?.draw(1) : stroke.draw(1),
+    }));
 }
 
 const researchScan = slideRule(singleRule('scan-research-rule', 0, ruleY));
@@ -609,9 +616,9 @@ const recap = extractionExamples.flatMap((_, index) => {
 });
 const scan = (ids: string[], seconds = .65): BoardSlide['steps'][number] =>
   ({type: 'replace', ids, seconds, animate: true});
-const keepInk = (strokes: Stroke[]) => strokes.map(stroke => ({...stroke, draw: () => stroke.draw(1)}));
+const keepInk = (strokes: Stroke[]) => strokes.map(stroke => ({...stroke, progressAt: () => 1}));
 const afterScan = (strokes: Stroke[]) => strokes.map(stroke => ({
-  ...stroke, draw: (p: number) => stroke.draw(Math.max(0, p * 2 - 1)),
+  ...stroke, progressAt: (p: number) => Math.max(0, p * 2 - 1),
 }));
 const ruleSteps: BoardSlide['steps'][] = [
   [cut(['introduction']), hold()],

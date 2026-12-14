@@ -1,11 +1,12 @@
 import {AbsoluteFill, useCurrentFrame} from 'remotion';
-import {colors, drawInOrder, DrawStroke} from './boardKit';
+import {BoardAt, colors} from './boardKit';
+import {boardInkFrame} from './boardInk';
 import {BoardStage} from './BoardStage';
 import {PageTurn} from './PageTurn';
 import {bigHeading, boxSeries, boxWidth, compactGap, fitBoardCamera, SMALL, wholeSlide} from './boardParts';
 import {iconStrokes} from './icons';
 import {sourceTimeline, sourceView, type Source} from './sourceCards';
-import {boardTimelineState, createBoardTimeline, type BoardSlide} from './timeline';
+import {createBoardTimeline, type BoardSlide} from './timeline';
 import {enclosure, icon, label, pen, portedEdge, type Stroke} from '../part1/chapterCore';
 
 type IconName = keyof typeof iconStrokes;
@@ -183,11 +184,7 @@ export function wholeSampleDuration(sheets: readonly Sheet[]) {
 }
 
 function SheetDrawing({sheet, frame}: {sheet: Sheet; frame: number}) {
-  const state = boardTimelineState(sheet.timeline, frame);
-  return <AbsoluteFill><BoardStage board={SHEET} camera={state.camera} caption={state.caption} part="sheet">
-    {state.drawings.map(({id, progress, together}) => <g key={id}>{drawInOrder(sheet.ink[id] ?? [], progress, together)
-      .map(stroke => <DrawStroke key={stroke.id} {...stroke}/>)}</g>)}
-  </BoardStage></AbsoluteFill>;
+  return <AbsoluteFill><BoardAt timeline={sheet.timeline} inkById={sheet.ink} frame={frame} part="sheet"/></AbsoluteFill>;
 }
 
 export function WholeSample({sheets}: {sheets: readonly Sheet[]}) {
@@ -201,7 +198,7 @@ export function WholeSample({sheets}: {sheets: readonly Sheet[]}) {
   const sheet = sheets[index];
   const previous = local < 0 ? sheets[index - 1] : undefined;
   const sheetFrame = Math.max(0, local);
-  const state = boardTimelineState(sheet.timeline, sheetFrame);
+  const state = boardInkFrame(sheet.timeline, sheet.ink, sheetFrame);
   return <AbsoluteFill>
     <SheetDrawing sheet={sheet} frame={sheetFrame}/>
     {previous && <PageTurn p={(TURN + local + 1) / TURN}>

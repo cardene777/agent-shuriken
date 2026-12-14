@@ -168,7 +168,7 @@ export const smallSlide = (
     draw([title], 1.6),
     ...ids.map(([names, seconds]) => draw(names, seconds)),
     {type: 'hold', seconds: hold},
-    ...(keep ? [] : [{type: 'erase', seconds: 2.8} as const]),
+    ...(keep ? [] : [{type: 'erase', seconds: .5} as const]),
   ],
 });
 export const stayWith = (
@@ -177,7 +177,7 @@ export const stayWith = (
   id, caption,
   steps: [
     ...(ids.length ? [draw(ids, seconds)] : []), {type: 'hold', seconds: hold},
-    ...(keep ? [] : [{type: 'erase', seconds: 2.8} as const]),
+    ...(keep ? [] : [{type: 'erase', seconds: .5} as const]),
   ],
 });
 const view = (x: number, y: number, width: number) => ({x, y, width, height: width * 9 / 16});

@@ -18,6 +18,7 @@ for (const extension of ['.ts', '.tsx']) {
 
 const {boards, FPS} = require('../src/boards');
 const {boardTimelineState} = require('../src/videos/whiteboard/board/timeline');
+const {boardInkFrame} = require('../src/videos/whiteboard/board/boardInk');
 
 function sceneBoard(sceneId) {
   return boards.find(board => Object.hasOwn(board.byScene, sceneId));
@@ -40,4 +41,4 @@ function sceneRange(sceneId) {
   return {compositionId: board.id, frameRange: [first.start, last.end - 1]};
 }
 
-module.exports = {boards, FPS, boardTimelineState, reviewFrames, sceneRange, sceneBoard};
+module.exports = {boards, FPS, boardTimelineState, boardInkFrame, reviewFrames, sceneRange, sceneBoard};

@@ -15,6 +15,7 @@ Talk to the user in the language they write in.
 
 - One big sheet. Follow one connected diagram across the scene. Flag a view that fits several unrelated mini-boards into one frame.
 - Breathing room around arrows. Check that arrows leave room around the marks they connect, and that their labels and arrowheads are easy to follow.
+- Transitions. Run `npm run check:video` before reviewing motion. It samples the board every 0.25 seconds and flags a caption over empty ink or two text marks above 20% opacity that overlap by more than 20% of the smaller area. In the video, check that erases stay between captions and take at most 0.5 seconds.
 - Terms at first use. Check that the caption or narration explains each unfamiliar term where it first appears.
 - Sources on the board. Check that each scene opens on the idea in the running example. Flag a name, source card, or corner credit that appears before the viewer sees what the idea does. Check that the caption introducing the source refers to the action or result just shown. Check that the corner credit appears on the method drawing only after that introduction.
 - Chapter references. Check that the last scene arranges papers in year order and implementations on a separate row, and that the scene list links to those references under the chapter title. Compare the paper names, authors, venues, and years on scene cards, in the timeline, and in the scene list links with the source notes.

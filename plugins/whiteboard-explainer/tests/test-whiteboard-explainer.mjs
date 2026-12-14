@@ -19,6 +19,7 @@ const manifest = path.join(repo, '.claude-plugin/marketplace.json');
 const wordList = process.argv[2];
 const require = createRequire(import.meta.url);
 const {checkReadability, checkSelection} = require('./readability-checks.cjs');
+const {checkFrames, frameProblems} = require('../engine/scripts/check-video.cjs');
 
 const exists = async (file) => access(file).then(() => true, () => false);
 const json = async (file) => JSON.parse(await readFile(file, 'utf8'));
@@ -102,7 +103,7 @@ try {
     assert.ok((await json(manifest)).plugins.some((item) => item.name === 'whiteboard-explainer'), 'marketplace entry is missing');
     for (const file of [
       'skills/whiteboard-explainer/SKILL.md', 'skills/whiteboard-review/SKILL.md',
-      'scaffold.mjs', 'engine/scripts/storyboard.mjs', 'engine/scripts/check-board.cjs',
+      'scaffold.mjs', 'engine/scripts/storyboard.mjs', 'engine/scripts/check-board.cjs', 'engine/scripts/check-video.cjs',
       'engine/scripts/stills.mjs', 'engine/scripts/make-pages.cjs',
       'engine/scripts/render-scenes.mjs', 'engine/src/videos/whiteboard/kit.tsx',
       'engine/src/videos/whiteboard/board/boardParts.tsx',
@@ -144,6 +145,26 @@ try {
   });
   await check('picture-first-and-frame-bounds', checkReadability);
   await check('scene-and-chapter-selection', checkSelection);
+  await check('video-check-samples-intermediate-frames-and-applies-both-thresholds', () => {
+    const first = {id: 'outgoing', kind: 'text', opacity: .8, boxes: [{x: 20, y: 0, width: 20, height: 10}]};
+    const second = {id: 'incoming', kind: 'text', opacity: .3, boxes: [{x: 36, y: 0, width: 30, height: 10}]};
+    const shifted = {...second, boxes: [{...second.boxes[0], x: 35}]};
+    assert.deepEqual(frameProblems({caption: 'Line', visible: [first, second]}), []);
+    assert.deepEqual(frameProblems({caption: 'Line', visible: [first, {...shifted, opacity: .2}]}), []);
+    assert.deepEqual(frameProblems({caption: '', visible: []}), []);
+    const samples = [];
+    const result = checkFrames(frame => {
+      samples.push(frame);
+      const visible = frame === 10 ? [] : frame === 17 ? [first, shifted] : [first];
+      return {caption: 'Line', visible};
+    }, 30, [2, 19]);
+    assert.deepEqual(samples, [2, 10, 17, 19]);
+    assert.equal(result.sampled, 4);
+    assert.deepEqual(result.problems, [
+      '0.267s (frame 10): Caption is visible over an empty board',
+      '0.500s (frame 17): Text outgoing and incoming overlap by 25% of the smaller area',
+    ]);
+  });
   await check('knowledge-graph-example', async () => {
     await setup(example, '--example', 'knowledge-graph');
     const story = await json(path.join(example, 'story.json'));
@@ -346,6 +367,45 @@ try {
       return true;
     });
   });
+  await check('video-check-uses-board-ink-and-gates-captions-during-erases', () => {
+    const verifyBoard = `
+      const assert = require('node:assert/strict');
+      const {boards: [{id, timeline, ink}], FPS, boardInkFrame} = require('./scripts/board-model.cjs');
+      const {checkVideo, frameProblems} = require('./scripts/check-video.cjs');
+      const {createBoardTimeline} = require('./src/videos/whiteboard/board/timeline.ts');
+      const {label} = require('./src/videos/whiteboard/part1/chapterCore.tsx');
+      const erase = timeline.steps.find(step => step.type === 'erase');
+      const merge = timeline.steps.find(step => step.type === 'replace' && step.animate);
+      for (const step of [merge, erase]) {
+        for (let frame = step.start; frame < step.end; frame++) {
+          const board = boardInkFrame(timeline, ink, frame);
+          if (step === erase) assert.equal(board.caption, '');
+          assert.deepEqual(frameProblems(board), []);
+        }
+      }
+      const view = {x: 0, y: 0, width: 1920, height: 1080};
+      const fixture = createBoardTimeline([
+        {id: 'first', caption: 'Original', steps: [
+          {type: 'replace', ids: ['ink'], seconds: 1 / FPS},
+          {type: 'hold', seconds: 2.5}, {type: 'erase', seconds: 2.8},
+        ]},
+        {id: 'second', caption: 'Next', steps: [
+          {type: 'camera', to: view, seconds: .65},
+          {type: 'draw', ids: ['ink'], seconds: .5}, {type: 'hold', seconds: 2.5},
+        ]},
+      ], FPS, view);
+      const [wipe, camera, draw] = fixture.steps.slice(2);
+      const fixtureInk = {ink: [label('visible', 'Visible', 120, 120)]};
+      assert.equal(wipe.end - wipe.start, .5 * FPS);
+      assert.equal(boardInkFrame(fixture, fixtureInk, camera.start).caption, '');
+      assert.equal(boardInkFrame(fixture, fixtureInk, draw.start + 1).caption, 'Next');
+      const first = ink.read.find(stroke => stroke.mark?.kind === 'text');
+      ink.read.push({...first, id: 'overlapping-copy'});
+      assert.throws(() => checkVideo(id, [0, 1]), /overlap by 100%/);
+    `;
+    run('node', ['-e', verifyBoard], example);
+    assert.match(command(example, 'check:video'), /Video check passed for extract-with-rules/);
+  });
   await check('portable-scene-list', async () => {
     const exported = path.join(example, 'out/review');
     assert.ok(await exists(path.join(exported, 'index.html')), 'no scene list to copy');
@@ -494,7 +554,7 @@ try {
     assert.equal(await exists(path.join(example, 'out/video')), false, 'preview commands started a video render');
     const story = await json(path.join(example, 'story.json'));
     const scene = story.chapters[0].scenes[0].id;
-    command(example, 'render', '--scene', scene);
+    assert.match(command(example, 'render', '--scene', scene), /Video check passed/);
     const names = await readdir(path.join(example, 'out/video'));
     assert.deepEqual(names, [`${scene}.mp4`]);
     const video = await readFile(path.join(example, 'out/video', names[0]));

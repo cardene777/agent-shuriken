@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Keep captions off empty boards and out of erases, separate fading text from incoming labels, and check motion before rendering a video.
 - Add two whiteboard skills, a standalone drawing engine, and an offline scene list with caption stills.
 - Check board text density and framing, and add scene and chapter filters to the still and review exports.
 - Show three Japanese teaching sentences becoming a knowledge graph, with both names visibly joining in the Marie Curie node and a dated prize link.

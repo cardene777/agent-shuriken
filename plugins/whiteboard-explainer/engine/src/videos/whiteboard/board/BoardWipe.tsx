@@ -1,9 +1,10 @@
 import {useId, type ReactNode} from 'react';
 import {useCurrentFrame} from 'remotion';
 import {Eraser, type Area} from '../kit';
+import {wipeSweep} from './boardInk';
 import type {CameraRect} from './timeline';
 
-const ERASER = {w: 92, h: 190, pitch: 160} as const;
+const ERASER = {w: 92, h: 190} as const;
 
 export type WipeShake = 'scrub' | 'updown' | 'tilt';
 
@@ -24,30 +25,16 @@ export function BoardWipe({area, p, camera, shake = 'updown', children}: {
   if (p <= 0) return <>{children}</>;
   if (p >= 1) return null;
   const scale = camera.width / 1920;
-  const left = area.x - area.w / 2;
-  const top = area.y - area.h / 2;
-  const rows = Math.max(1, Math.ceil(area.h / (ERASER.pitch * scale) - .15));
-  const rowHeight = area.h / rows;
-  const sweepEnd = .9;
-  const sweep = clamp(p / sweepEnd) * rows;
-  const exit = clamp((p - sweepEnd) / .08);
-  const pass = Math.min(rows - 1, Math.floor(sweep));
-  const local = sweep - pass;
-  const lastPass = pass === rows - 1;
-  const across = lastPass ? local : clamp(local / .88);
-  const down = lastPass ? 0 : clamp((local - .88) / .12);
-  const reverse = pass % 2 === 1;
-  const edge = left + area.w * (reverse ? 1 - across : across);
-  const remaining = reverse ? edge - left : left + area.w - edge;
+  const {clips, edge, reverse, eraserY} = wipeSweep(area, p, camera);
+  const exit = clamp((p - .9) / .08);
   const move = shakeAt(shake, frame);
   const margin = Math.hypot(ERASER.w / 2 + 4, ERASER.h / 2 + 5) * scale;
   const exitX = reverse ? camera.x - margin : camera.x + camera.width + margin;
   const x = edge + (exitX - edge) * exit + move.x * scale * (1 - exit);
-  const y = top + (pass + .5 + down) * rowHeight + move.y * scale * (1 - exit);
+  const y = eraserY + move.y * scale * (1 - exit);
   return <>
     <defs><clipPath id={id}>
-      <rect x={reverse ? left : edge} y={top + pass * rowHeight} width={remaining} height={rowHeight}/>
-      <rect x={left} y={top + (pass + 1) * rowHeight} width={area.w} height={(rows - pass - 1) * rowHeight}/>
+      {clips.map(rect => <rect key={rect.y} {...rect}/>)}
     </clipPath></defs>
     <g clipPath={`url(#${id})`}>{children}</g>
     <g transform={`rotate(${move.angle * (1 - exit)} ${x} ${y}) translate(${x} ${y}) scale(${scale})`}>

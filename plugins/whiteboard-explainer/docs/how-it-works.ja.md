@@ -14,9 +14,10 @@
 |---|---|---|
 | `npm run storyboard` | 構成 | オフラインで読める`out/storyboard.html` |
 | `npm run check:boards` | 構成、時間と線の座標 | 端末に診断結果 |
+| `npm run check:video` | 0.25秒ごとの時間と板に見える描画 | 端末に字幕と文字の重なりの診断結果 |
 | `npm run stills` | 構成、時間、描画コード、既存の静止画 | `out/review/stills/`に対象の字幕ごとの画像と、共通の`out/review/index.html` |
 | `npm run scene-list` | 構成と画像の場所 | `out/review/index.html` |
-| `npm run render -- --scene rule-pattern` | 構成、時間、描画コード | `out/video/rule-pattern.mp4` |
+| `npm run render -- --scene rule-pattern` | 構成、時間、描画コード | 動画検査に通ったら`out/video/rule-pattern.mp4` |
 
 静止画と動画の命令は手元で描画用のファイルをまとめ、同じ端末のChromiumを動かします。初回はRemotionがブラウザや描画用の実行ファイルを取得する場合があります。確認用のページは、画像への相対リンクとページ内の章選択を使います。サーバーや依存の導入や通信をせずに開けます。
 
