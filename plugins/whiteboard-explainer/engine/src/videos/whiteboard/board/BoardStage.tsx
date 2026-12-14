@@ -42,6 +42,10 @@ export function BoardStage({board, camera, caption, showWholeCaption, part = 'al
   const id = useId();
   const scale = 1920 / camera.width;
   const matrix = `matrix(${scale} 0 0 ${scale} ${-camera.x * scale} ${-camera.y * scale})`;
+  const left = Math.min(-board.width, camera.x);
+  const top = Math.min(-board.height, camera.y);
+  const surface = {x: left, y: top, width: Math.max(board.width * 2, camera.x + camera.width) - left,
+    height: Math.max(board.height * 2, camera.y + camera.height) - top};
   if (part === 'frame') return <Stage background="transparent">
     <BoardFrame/>
     {caption && <CaptionBand caption={caption}/>}
@@ -59,10 +63,8 @@ export function BoardStage({board, camera, caption, showWholeCaption, part = 'al
     </defs>
     <g clipPath={`url(#${id}-viewport)`}>
       <g transform={matrix}>
-        <rect x={-board.width} y={-board.height} width={board.width * 3} height={board.height * 3}
-          fill={`url(#${id}-surface)`}/>
-        <rect x={-board.width} y={-board.height} width={board.width * 3} height={board.height * 3}
-          fill={`url(#${id}-grid)`}/>
+        <rect {...surface} fill={`url(#${id}-surface)`}/>
+        <rect {...surface} fill={`url(#${id}-grid)`}/>
         <path d={`M0 0H${board.width}L${board.width * .86} ${board.height / 3}H0Z`} fill="#fff" opacity=".2"/>
         {children}
       </g>

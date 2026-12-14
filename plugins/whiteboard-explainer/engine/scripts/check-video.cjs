@@ -39,11 +39,36 @@ function checkFrames(readFrame, fps, [start, end]) {
   return {problems, sampled: frames.size};
 }
 
+function checkInkEntries(timeline, ink, [start, end]) {
+  const {boardTimelineState, drawInOrder} = require('./board-model.cjs');
+  const problems = new Set();
+  let previous = new Set();
+  for (let frame = Math.max(0, start - 1); frame <= end; frame++) {
+    const {active, drawings} = boardTimelineState(timeline, frame);
+    const current = new Set();
+    for (const {id, progress, together, frames} of drawings) {
+      for (const stroke of drawInOrder(ink[id] ?? [], progress, together, frames)) {
+        if (stroke.mark?.virtual && stroke.weight <= 0) continue;
+        // Track ink even off camera so a pan over existing ink isn't an entrance.
+        const key = JSON.stringify([id, stroke.id]);
+        const draw = active.type === 'draw' && active.ids.includes(id);
+        if (frame >= start && !previous.has(key) && (!draw || stroke.progress >= 1)) {
+          problems.add(`${active.slideId} (frame ${frame}): ${stroke.id} enters without progressive drawing during ${active.type}`);
+        }
+        current.add(key);
+      }
+    }
+    previous = current;
+  }
+  return [...problems];
+}
+
 function checkVideo(compositionId, frameRange) {
   const {boards, FPS, boardInkFrame} = require('./board-model.cjs');
   const {timeline, ink} = boards.find(board => board.id === compositionId);
-  const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS,
-    frameRange ?? [0, timeline.duration - 1]);
+  const range = frameRange ?? [0, timeline.duration - 1];
+  const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS, range);
+  problems.push(...checkInkEntries(timeline, ink, range));
   if (problems.length) {
     throw new Error(`Video check failed for ${compositionId} (sampled ${sampled} frames):\n${problems.join('\n')}`);
   }
@@ -68,4 +93,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {checkFrames, checkVideo, frameProblems};
+module.exports = {checkFrames, checkInkEntries, checkVideo, frameProblems};

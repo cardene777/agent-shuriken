@@ -195,7 +195,7 @@ try {
     assert.deepEqual(sentences, documents.map(document => document.trim()));
     const {question, documents: geometry} = JSON.parse(run('node', ['-e', `
       const [{ink}] = require('./scripts/board-model.cjs').boards;
-      const marks = Object.fromEntries(ink.keywordBlocked.filter(stroke => stroke.mark)
+      const marks = Object.fromEntries(ink.keywordQuestion.filter(stroke => stroke.mark)
         .map(stroke => [stroke.id, stroke.mark]));
       const documents = [1, 2, 3].map(index => {
         const id = 'search-document-' + index;
@@ -217,12 +217,18 @@ try {
       }
     }
     const [timeline] = JSON.parse(run('node', ['-e', "console.log(JSON.stringify(require('./scripts/board-model.cjs').boards.map(board => board.timeline.steps)))"], example));
-    assert.ok(timeline.some(step => step.type === 'replace' && step.animate), 'terms should move together');
+    assert.ok(timeline.some(step => step.type === 'draw' && step.ids.includes('graph')));
+    assert.ok(timeline.some(step => step.type === 'camera' && step.cameraTo.x > step.cameraFrom.x));
+    assert.ok(timeline.every(step => step.type !== 'replace'), 'every entrance should draw new ink');
     assert.ok(timeline.every(step => step.caption), 'captions should be continuous');
     const stageView = timeline.find(step => step.type === 'hold' && step.slideId === 'four-stages-caption-4').cameraTo;
     assert.ok(stageView.width > 1920 && stageView.width < 3840, 'the camera should fit the compact stage row');
-    assert.ok(timeline.every(step => step.end - step.start <= 4 * 30),
-      'a captioned drawing or hold should move on within four seconds');
+    const slideEnds = new Map(timeline.map(step => [step.slideId, step.end]));
+    let start = 0;
+    for (const end of slideEnds.values()) {
+      assert.ok(end - start <= 4 * 30, 'caption changes should be at most four seconds apart');
+      start = end;
+    }
     const visibleTags = JSON.parse(run('node', ['-e', `
       const {boardTimelineState, boards: [{timeline, ink}]} = require('./scripts/board-model.cjs');
       const holds = timeline.steps.filter(step => step.type === 'hold' && step.slideId.startsWith('methods-per-stage-'));
@@ -250,6 +256,7 @@ try {
     const {papers, labels, axis, ticks, sixPapers, sixCamera, camera, namesOnCards} = JSON.parse(run('node', ['-e', `
       const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
       const {sourceCards, sourceTimeline, sourceView} = require('./src/videos/whiteboard/board/sourceCards.ts');
+      const {getLength, getPointAtLength} = require('@remotion/paths');
       const {chapters: [, {sources}]} = require('./story.json');
       const strokes = ink['rule-sources-timeline'];
       const marks = strokes.flatMap(({mark}) => mark ? [mark] : []);
@@ -259,8 +266,9 @@ try {
       const six = sourceTimeline('six', [...sources, ...extra].reverse(), 'ja');
       console.log(JSON.stringify({
         papers, labels,
-        axis: strokes.filter(stroke => stroke.id.endsWith('-axis')).map(stroke => stroke.path.d),
-        ticks: strokes.filter(stroke => stroke.id.endsWith('-tick')).map(stroke => stroke.path.d),
+        axis: strokes.filter(stroke => stroke.id.endsWith('-axis')).map(({path: {d}}) =>
+          [getPointAtLength(d, 0), getPointAtLength(d, getLength(d))]),
+        ticks: strokes.filter(stroke => stroke.id.endsWith('-tick')).map(({path: {d}}) => getPointAtLength(d, 0)),
         sixPapers: six.flatMap(({mark}) => mark?.kind === 'enclosure' && mark.sourceTimeline === 'paper' ? [mark] : []),
         sixCamera: sourceView(six),
         camera: sourceView(strokes),
@@ -273,11 +281,12 @@ try {
     assert.deepEqual(papers.map(({id}) => id.split('-').at(-1)), ['hearst', 'dipre', 'snowball', 'roller']);
     assert.ok(papers.every(({x}, i) => i === 0 || x > papers[i - 1].x));
     assert.equal(axis.length, 1);
-    const [, start, axisY, end] = axis[0].match(/^M([-\d.]+) ([-\d.]+)H([-\d.]+)$/).map(Number);
-    assert.ok(start < papers[0].x && end > papers.at(-1).x && axisY > papers[0].y + papers[0].h / 2);
+    const [[start, end]] = axis;
+    assert.equal(start.y, end.y);
+    assert.ok(start.x < papers[0].x && end.x > papers.at(-1).x && start.y > papers[0].y + papers[0].h / 2);
     assert.equal(ticks.length, papers.length);
     papers.forEach(({id, x, y, w, h}, i) => {
-      assert.ok(ticks[i].startsWith(`M${x} `));
+      assert.ok(Math.abs(ticks[i].x - x) < .01);
       const lines = labels.filter(mark => mark.parents.includes(id));
       const names = lines.slice(0, -2);
       assert.deepEqual(lines.slice(-2).map(mark => mark.id.split('-').at(-1)), ['detail', 'metadata']);
@@ -327,7 +336,8 @@ try {
   await check('icon-card-text-uses-the-center-of-the-space-beside-the-icon', () => {
     const gaps = JSON.parse(run('node', ['-e', `
       const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
-      const [frame, , icon, ...lines] = ink.sourceWords.map(({mark}) => mark);
+      const [frame, , icon, ...lines] = ink.sourceWords.filter(stroke => stroke.id.startsWith('bootstrap-words'))
+        .map(({mark}) => mark);
       const center = (icon.x + icon.w / 2 + frame.x + frame.w / 2) / 2;
       console.log(JSON.stringify(lines.map(line => line.x - center)));
     `], example));
@@ -350,20 +360,15 @@ try {
   await check('check-board-rejects-content-after-its-card-exits', () => {
     const leaveContentBehind = `
       const [{ink}] = require('./scripts/board-model.cjs').boards;
-      const lineId = 'highlight-document-3-line-0';
-      const leavingLine = ink.merge.find(stroke => stroke.id === lineId);
-      const originalDraw = leavingLine.draw;
-      leavingLine.draw = p => p < 1 ? originalDraw(Math.min(p, .7)) : null;
-      leavingLine.markAt = p => p < 1 ? leavingLine.mark : undefined;
-      ink.graph.push(...ink.highlighted.filter(stroke =>
-        [lineId, 'highlight-document-3-paper'].includes(stroke.id)));
+      const frameId = 'read-document-3';
+      ink.detachedFrame = ink.read.filter(stroke => stroke.id === frameId);
+      ink.read = ink.read.filter(stroke => stroke.id !== frameId);
       require('./scripts/check-board.cjs');
     `;
     assert.throws(() => run('node', ['-e', leaveContentBehind], example), error => {
       assert.equal(error.status, 1);
-      assert.match(error.stderr, /caption-3 highlight-document-3-line-0 Content is visible without its enclosure: highlight-document-3 during replace/);
-      assert.match(error.stderr, /caption-4 highlight-document-3-line-0 Content is visible without its enclosure: highlight-document-3/);
-      assert.match(error.stderr, /caption-4 highlight-document-3-paper Content is visible without its enclosure: highlight-document-3/);
+      assert.match(error.stderr, /caption-1 read-document-3-line-0 Content is visible without its enclosure: read-document-3/);
+      assert.match(error.stderr, /caption-1 read-document-3-paper Content is visible without its enclosure: read-document-3/);
       return true;
     });
   });
@@ -371,11 +376,11 @@ try {
     const verifyBoard = `
       const assert = require('node:assert/strict');
       const {boards: [{id, timeline, ink}], FPS, boardInkFrame} = require('./scripts/board-model.cjs');
-      const {checkVideo, frameProblems} = require('./scripts/check-video.cjs');
+      const {checkInkEntries, checkVideo, frameProblems} = require('./scripts/check-video.cjs');
       const {createBoardTimeline} = require('./src/videos/whiteboard/board/timeline.ts');
       const {label} = require('./src/videos/whiteboard/part1/chapterCore.tsx');
       const erase = timeline.steps.find(step => step.type === 'erase');
-      const merge = timeline.steps.find(step => step.type === 'replace' && step.animate);
+      const merge = timeline.steps.find(step => step.type === 'draw' && step.ids.includes('graph'));
       for (const step of [merge, erase]) {
         for (let frame = step.start; frame < step.end; frame++) {
           const board = boardInkFrame(timeline, ink, frame);
@@ -386,7 +391,7 @@ try {
       const view = {x: 0, y: 0, width: 1920, height: 1080};
       const fixture = createBoardTimeline([
         {id: 'first', caption: 'Original', steps: [
-          {type: 'replace', ids: ['ink'], seconds: 1 / FPS},
+          {type: 'draw', ids: ['ink'], seconds: .5},
           {type: 'hold', seconds: 2.5}, {type: 'erase', seconds: 2.8},
         ]},
         {id: 'second', caption: 'Next', steps: [
@@ -399,9 +404,22 @@ try {
       assert.equal(wipe.end - wipe.start, .5 * FPS);
       assert.equal(boardInkFrame(fixture, fixtureInk, camera.start).caption, '');
       assert.equal(boardInkFrame(fixture, fixtureInk, draw.start + 1).caption, 'Next');
+      assert.deepEqual(checkInkEntries(fixture, fixtureInk, [0, fixture.duration - 1]), []);
+      const instant = {...fixtureInk.ink[0], opacityAt: p => p > .8 ? 1 : 0, progressAt: () => 1};
+      assert.match(checkInkEntries(fixture, {ink: [instant]}, [0, fixture.duration - 1]).join(' '),
+        /visible enters without progressive drawing during draw/);
+      for (const animate of [false, true]) {
+        const replacement = createBoardTimeline([{id: 'swap', caption: 'Swap', steps: [
+          {type: 'replace', ids: ['ink'], seconds: .5, animate}, {type: 'hold', seconds: 2.5},
+        ]}], FPS, view);
+        assert.match(checkInkEntries(replacement, fixtureInk, [0, replacement.duration - 1]).join(' '),
+          /visible enters without progressive drawing during replace/);
+      }
       const first = ink.read.find(stroke => stroke.mark?.kind === 'text');
+      assert.ok(first);
+      const hold = timeline.steps.find(step => step.type === 'hold');
       ink.read.push({...first, id: 'overlapping-copy'});
-      assert.throws(() => checkVideo(id, [0, 1]), /overlap by 100%/);
+      assert.throws(() => checkVideo(id, [hold.start, hold.end - 1]), /overlap by 100%/);
     `;
     run('node', ['-e', verifyBoard], example);
     assert.match(command(example, 'check:video'), /Video check passed for extract-with-rules/);
@@ -436,15 +454,18 @@ try {
     const {chapters} = await json(path.join(example, 'story.json'));
     const [, chapter] = chapters;
     assert.deepEqual(chapter.scenes.map(scene => scene.id), [sceneId, 'hearst-pattern', 'bootstrapping', 'rules-miss', 'rule-sources']);
-    const {frames, motions, edges, statuses, rules, centerline, typeLink, loopRoutes, summaryMarks,
+    const {frames, pans, edges, statuses, rules, centerline, typeLink, loopRoutes, summaryMarks,
       sceneCredits, timelineCredits} = JSON.parse(run('node', ['-e', `
-      const {boardTimelineState, boards: [, {timeline, ink, byScene}]} = require('./scripts/board-model.cjs');
-      const stills = Object.fromEntries(timeline.slides.map(slide => [slide.id,
-        boardTimelineState(timeline, slide.end - 1).drawings.flatMap(({id}) => ink[id])]));
+      const {isPan, boardInkFrame, boards: [, {timeline, ink, byScene}]} = require('./scripts/board-model.cjs');
+      const stills = Object.fromEntries(timeline.slides.map(slide => {
+        const {drawings, visible} = boardInkFrame(timeline, ink, slide.end - 1);
+        const ids = new Set(visible.map(({id}) => id));
+        return [slide.id, drawings.flatMap(({strokes}) => strokes.filter(stroke => ids.has(stroke.id)))];
+      }));
       const opening = byScene['one-rule-one-phrasing'].map(id => stills[id])
         .filter(strokes => strokes.some(({mark}) => mark?.id.endsWith('-pattern')));
       const leadSlide = timeline.slides[0];
-      const {camera} = boardTimelineState(timeline, leadSlide.end - 1);
+      const {camera} = boardInkFrame(timeline, ink, leadSlide.end - 1);
       const leadFrames = opening[0].filter(({mark}) => mark?.kind === 'enclosure');
       const last = scene => stills[byScene[scene].at(-1)];
       const routes = scene => last(scene).flatMap(({route}) => route ? [[route.from, route.to]] : []);
@@ -454,9 +475,7 @@ try {
         mark?.id.startsWith(prefix) && /-(title(?:-2)?|detail|metadata)$/.test(mark.id) ? [mark.text] : []);
       console.log(JSON.stringify({
         frames: timeline.slides.map(slide => slide.end - slide.start),
-        motions: timeline.steps.filter(step => step.slideId.startsWith('one-rule-one-phrasing-') &&
-          step.type === 'replace' && step.animate &&
-          step.ids.some(id => ink[id].some(stroke => stroke.markAt))).length,
+        pans: timeline.steps.filter(isPan).length,
         edges: opening.map(strokes => strokes.filter(stroke => stroke.route).length),
         statuses: opening.map(signs),
         rules: opening.map(strokes => strokes.filter(stroke => stroke.mark?.id.endsWith('-pattern')).length),
@@ -474,7 +493,7 @@ try {
     assert.ok(frames.every(length => length <= 4 * 30), 'caption changes should be at most four seconds apart');
     assert.equal(centerline.length, 4, 'the opening board should have a rule and three document cards');
     assert.ok(centerline.every(x => Math.abs(x - 960) < 0.01), 'outside document names should not shift the card column');
-    assert.equal(motions, 3, 'the rule cards should slide into place');
+    assert.ok(pans >= 15, 'the camera should travel across the rule examples');
     assert.deepEqual(edges, [0, 0, 1, 0, 1, 2]);
     assert.deepEqual(statuses, [[], ['check'], ['check'], ['cross'], ['check'], ['check', 'check']]);
     assert.deepEqual(rules, [1, 1, 1, 1, 2, 2]);

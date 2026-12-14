@@ -1,6 +1,6 @@
 ---
 name: whiteboard-explainer
-description: Build a hand-drawn whiteboard explainer with a storyboard, a caption-by-caption scene list, and optional per-scene video.
+description: Build a hand-drawn whiteboard explainer with a storyboard, a caption-by-caption scene list, and optional per-scene or chapter video.
 ---
 
 # Whiteboard Explainer
@@ -13,8 +13,9 @@ Talk to the user in the language they write in.
 4. Run `pnpm install --ignore-scripts` from the project folder. Build one scene. Use shapes, nodes, arrows, highlights, and movement to show the mechanism on one connected sheet. Put explanations and first-use definitions in the captions. Draw only the example's source words, names, or short values. Follow the [board rules](../../docs/board-rules.md).
 5. Run `npm run check:boards`, then `npm run stills -- --scene <scene-id>`. Apply the [review skill](../whiteboard-review/SKILL.md) and show `.context/<explainer>/out/review/index.html` to the owner. Wait for approval of that scene before drawing the rest of its chapter.
 6. After scene approval, draw the rest of that chapter and run `npm run stills -- --chapter <chapter-id>`. Each partial run keeps the other stills and refreshes the same page. Use the dropdown to switch among chapters with rendered scenes or show all of them. Wait for approval of the chapter before drawing other chapters. Run the same commands after changes and copy the whole `out/review/` folder to share the page with its stills.
-7. Write a video only when the user asks for one. Run `npm run render -- --scene <scene-id>` or `npm run render -- --chapter <chapter-id>` from the project. The command samples the selected timeline every 0.25 seconds before it writes an MP4 under `out/video/`. Run `npm run check:video` to check the timeline without rendering.
+7. Write a video only when the user asks for one. Run `npm run render -- --scene <scene-id>` or `npm run render -- --chapter <chapter-id>` from the project. Before writing an MP4 under `out/video/`, the command checks every ink entrance and samples the selected timeline every 0.25 seconds for readability. Run `npm run check:video` to run those checks by themselves.
 
+Everything enters by being drawn. Schedule boxes, arrows, words, icons, and highlights with `draw` in the caption's reading order. Trace outlines, pull arrows from tail to head, and write words from left to right. Pan between drawings on the same sheet with `camera`. An existing highlighted word can move into a node whose outline is drawn. A `replace` step or an opacity change cannot introduce new ink.
 Finish fading or moving outgoing text before introducing text in the same space. Keep erases between captions and at or below 0.5 seconds. Start drawing the next board within 0.3 seconds of the scene change or wait to show its caption until its ink is visible.
 For custom animated strokes, put moving bounds in `markAt`, fades in `opacityAt`, and changes to pen progress in `progressAt` so rendering and the video check use the same state.
 

@@ -17,12 +17,28 @@ function intersect(a: Rect, b: Rect): Rect | undefined {
   if (width > 0 && height > 0) return {x, y, width, height};
 }
 
-export function drawInOrder(strokes: readonly Stroke[], progress: number, together = false): DrawStroke[] {
+export function drawInOrder(strokes: readonly Stroke[], progress: number, together = false, frames = 0): DrawStroke[] {
   const total = strokes.reduce((sum, stroke) => sum + stroke.weight, 0);
+  const count = strokes.filter(stroke => stroke.weight > 0).length;
+  // Reserve an in-progress frame for each stroke between the blank and completed frames.
+  const extra = frames - 2 - count;
+  const sample = Math.round(progress * (frames - 1)) - 1;
+  let used = 0;
   let cursor = 0;
   return strokes.flatMap(stroke => {
-    const scheduled = together ? progress : clamp((progress * total - cursor) / Math.max(.001, stroke.weight));
+    const before = cursor;
     cursor += stroke.weight;
+    let scheduled = progress;
+    if (!together) {
+      if (stroke.weight <= 0) return [];
+      if (extra >= 0) {
+        const start = used + Math.round(extra * before / total);
+        const end = ++used + Math.round(extra * cursor / total);
+        scheduled = clamp((sample - start + .5) / (end - start));
+      } else {
+        scheduled = clamp((progress * total - before) / stroke.weight);
+      }
+    }
     if (!together && scheduled === 0) return [];
     const opacity = stroke.opacityAt?.(scheduled) ?? 1;
     const paint = stroke.progressAt?.(scheduled) ?? scheduled;
@@ -91,9 +107,9 @@ function visibleStroke(stroke: DrawStroke, camera: CameraRect, clips: readonly R
 export function boardInkFrame(timeline: BoardTimeline, ink: Ink, frame: number) {
   const state = boardTimelineState(timeline, frame);
   const {camera, eraseProgress, partialErase} = state;
-  const drawings = state.drawings.map(({id, progress, together}) => ({
+  const drawings = state.drawings.map(({id, progress, together, frames}) => ({
     id,
-    strokes: drawInOrder(ink[id] ?? [], progress, together),
+    strokes: drawInOrder(ink[id] ?? [], progress, together, frames),
     erased: eraseProgress > 0 || (partialErase?.ids.includes(id) ?? false),
   }));
   const progress = eraseProgress || partialErase?.progress || 0;

@@ -166,8 +166,8 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[], sou
       const id = captionId(summary, index);
       const steps: BoardSlide['steps'] = index === 0 ? [
         {type: 'turn', to: sourceView(strokes), seconds: .36},
-        {type: 'replace', ids: [drawing], seconds: 1 / FPS},
-        {type: 'hold', seconds: 3.4},
+        {type: 'draw', ids: [drawing], seconds: 1.1},
+        {type: 'hold', seconds: 2.5},
       ] : [{type: 'hold', seconds: 3.4}];
       slides.push({id, caption: caption.text, steps});
       return id;

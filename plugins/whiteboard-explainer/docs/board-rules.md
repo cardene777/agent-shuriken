@@ -2,6 +2,8 @@
 
 ## Use the sheet
 
+Everything enters by being drawn. Use `draw` for each new mark in the order the caption describes it. Trace each box outline, draw each arrow from tail to head, and write each word left to right. Draw icons and highlights too. Use `camera` to show other parts of the sheet and erase only at scene ends. You can move a word that is already on the board into a node as you draw its box. A `replace` step or an opacity change cannot add new ink.
+
 Wipe a small sheet after the reader has seen the whole scene. On a large sheet, move the camera to the current drawing, then show the whole sheet before turning it. Erase a finished mark while the viewer can still see it.
 
 Plan a large sheet as one 3840 × 2160 drawing. Begin with a 1920 × 1080 view. After drawing a part, pull back to add its connection. Keep text and icons inside the frame. Use 56 px for body text and 84 px for headings so they stay legible when the camera shows the full sheet. Hold that view for at least four seconds, then turn the page.
@@ -28,3 +30,5 @@ Use the caption for explanations. Limit each box to two lines, each line to 14 f
 Open each scene with the idea in the running example. After the viewer sees what it does, introduce its paper or implementation with a caption that refers to the action or result just shown. Show the corner credit on the method drawing from that point on. Use the source notes for paper names, authors, venues, and years on scene cards, in the chapter timeline, and in the scene list links.
 
 Check the storyboard for missing steps. Use a still from the end of each hold to check legibility and continuity. Fix the board and rebuild the stills and scene list before rendering any requested scene.
+
+Run `npm run check:video` to check that ink first appears with partial pen progress in a `draw` step. Inspect frames during each entrance to confirm that custom strokes visibly follow the pen progress.

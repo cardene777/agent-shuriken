@@ -31,7 +31,7 @@ export type BoardTimeline = {
   slides: readonly (BoardSlide & {start: number; end: number})[];
 };
 
-export type DrawProgress = {id: string; progress: number; together?: boolean};
+export type DrawProgress = {id: string; progress: number; together?: boolean; frames?: number};
 export type PartialEraseProgress = {ids: readonly string[]; progress: number};
 
 const clamp = (value: number) => Math.max(0, Math.min(value, 1));
@@ -139,18 +139,32 @@ export function boardTimelineState(timeline: BoardTimeline, frame: number) {
     if (step.type !== 'draw') continue;
     const each = (step.end - step.start) / step.ids.length;
     for (const [index, id] of step.ids.entries()) {
-      const progress = clamp((frame - step.start - each * index) / Math.max(1, each - 1));
-      if (progress > 0) drawings.set(id, {id, progress});
+      const begin = step.start + Math.round(each * index);
+      const end = step.start + Math.round(each * (index + 1));
+      const frames = end - begin;
+      if (frames < 2 && frame >= end - 1) drawings.set(id, {id, progress: 1, frames});
+      if (frames < 2) continue;
+      const progress = clamp((frame - begin) / (frames - 1));
+      if (progress > 0) drawings.set(id, {id, progress, frames});
     }
   }
   return {
+    active,
     camera,
-    caption: active.type === 'turn' || active.type === 'erase' ? '' : active.caption,
+    caption: active.type === 'turn' || active.type === 'erase' || isPan(active) ? '' : active.caption,
     turn: active.type === 'turn' ? {from: active.start - 1, progress: activeProgress} : undefined,
     drawings: [...drawings.values()],
     eraseProgress,
     partialErase,
   };
+}
+
+// A camera can reframe the current drawing or travel to another part of the sheet.
+export function isPan(step: TimedStep) {
+  if (step.type !== 'camera') return false;
+  const {cameraFrom: from, cameraTo: to} = step;
+  return from.x + from.width <= to.x || to.x + to.width <= from.x
+    || from.y + from.height <= to.y || to.y + to.height <= from.y;
 }
 
 export function stepEndFrame(timeline: BoardTimeline, slideId: string, occurrence = 0) {

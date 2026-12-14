@@ -158,6 +158,6 @@ export function pinnedSources(id: string, sources: readonly Source[], camera: Ca
     const stroke = label(id + '-' + source.id, text, x, y, size, colorFor(source),
       [], id, undefined, 'annotation');
     stroke.mark!.frameNote = true;
-    return {...stroke, progressAt: () => 1};
+    return stroke;
   });
 }

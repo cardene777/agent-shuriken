@@ -1,5 +1,5 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
-const {boardTimelineState, boards} = require('./board-model.cjs');
+const {boardTimelineState, boards, isPan} = require('./board-model.cjs');
 const {pictureChecks, framingChecks, arrowChecks, stackChecks} = require('./readability.cjs');
 const chapters = boards.map(({id, timeline, ink}) => {
   const declaredMarks = new Map(Object.values(ink).flat()
@@ -171,7 +171,7 @@ function badTerms(text) {
 function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, frame) {
   const state = boardTimelineState(timeline, frame);
   const geometry = state.drawings.flatMap(({id, progress}) => (ink[id] ?? []).map(stroke => ({
-    stroke, geometry: drawingGeometry(stroke, progress),
+    id, stroke, geometry: drawingGeometry(stroke, progress),
   })));
   for (const {stroke, geometry: item} of geometry) {
     if (!item) report(chapter, slide, stroke.id, 'Cannot determine dimensions');
@@ -187,7 +187,9 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
   pictureChecks(texts, enclosures, reportFrame, icons);
   const lineItems = visible.filter(item => item.geometry.pointSets);
 
-  const wholeView = state.camera.width > 2880 && visible.length === geometry.filter(item => item.geometry?.box).length;
+  const visibleGroups = new Set(visible.map(({id}) => id));
+  const wholeView = state.camera.width > 2880 && visible.length === geometry
+    .filter(item => item.geometry?.box && visibleGroups.has(item.id)).length;
   const sourceCards = enclosures.filter(box => box.sourceTimeline);
   const longestSourceRow = Math.max(...['paper', 'implementation']
     .map(kind => sourceCards.filter(box => box.sourceTimeline === kind).length));
@@ -293,7 +295,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
 function checkBetweenHolds({number, timeline, ink, declaredMarks}) {
   const reported = new Set();
   for (const step of timeline.steps) {
-    if (!['draw', 'replace', 'camera', 'erase'].includes(step.type)) continue;
+    if (!['draw', 'replace', 'camera', 'erase'].includes(step.type) || isPan(step)) continue;
     const moving = step.type === 'replace' && step.animate;
     const erasing = step.type === 'erase';
     const next = timeline.steps.find(later => later.start === step.end);
@@ -376,7 +378,7 @@ for (const chapter of chapters) {
       && !holds.some(({start, state}) => start >= slide.end
         && state.drawings.some(drawing => drawing.id === id) && inView(id, state.camera)));
     const next = timeline.steps.find(step => step.start >= slide.end);
-    const erasedNext = next?.type === 'turn' || next?.type === 'replace'
+    const erasedNext = next?.type === 'turn' || next?.type === 'replace' || (next && isPan(next))
       ? left : next?.type === 'erase' ? next.ids ?? left : [];
     if (left.some(id => !erasedNext.includes(id))) report(chapter.number, slide.id, 'slide', 'Camera leaves obsolete marks behind');
   }
@@ -385,6 +387,7 @@ for (const chapter of chapters) {
     for (const {id} of drawings) for (const stroke of ink[id] ?? []) {
       if (!['text', 'icon'].includes(stroke.mark?.kind)) continue;
       const box = strokeBox(stroke);
+      if (!box) continue;
       const apart = box[2] <= camera.x || box[0] >= camera.x + camera.width
         || box[3] <= camera.y || box[1] >= camera.y + camera.height;
       const whole = box[0] >= camera.x && box[2] <= camera.x + camera.width
