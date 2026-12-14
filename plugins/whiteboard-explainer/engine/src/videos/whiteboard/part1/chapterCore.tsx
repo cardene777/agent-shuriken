@@ -12,6 +12,7 @@ export type Mark = Area & {
   group?: string;
   row?: string;
   column?: string;
+  boxSeries?: {id: string; axis: 'row' | 'column'};
   iconName?: IconName;
   text?: string;
   textSize?: number;

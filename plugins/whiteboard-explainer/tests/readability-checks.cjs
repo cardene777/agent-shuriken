@@ -55,6 +55,20 @@ function checkReadability() {
   pictureChecks([shortText], [iconBox], report, [{...inlineIcon, y: 575}]);
   assert.deepEqual(issues.splice(0), ['Box exceeds 1.5 times its text width plus padding']);
 
+  for (const axis of ['column', 'row']) {
+    const boxSeries = {id: 'siblings', axis};
+    const widest = {...box('wide', 500, 488, 300, 110), boxSeries};
+    const sibling = {...box('short', axis === 'row' ? 900 : 500, axis === 'column' ? 680 : 488, 291, 110), boxSeries};
+    const contents = [text('wide-word', 'Longest word', widest.x, widest.y, 236),
+      text('short-word', 'One', sibling.x, sibling.y, 76)];
+    pictureChecks(contents, [widest, sibling], report);
+    assert.deepEqual(issues, []);
+    pictureChecks(contents, [widest, {...sibling, w: 290}], report);
+    assert.deepEqual(issues.splice(0), [`Sibling boxes in a ${axis} differ in width by more than 3%`]);
+    pictureChecks(contents, [widest, {...sibling, boxSeries: undefined}], report);
+    assert.deepEqual(issues.splice(0), ['Box exceeds 1.5 times its text width plus padding']);
+  }
+
   const from = {...compactBox, kind: 'enclosure'};
   const to = {...box('end', 1300, 488, 200, 110), kind: 'enclosure'};
   const endpoints = new Map([[from.id, from], [to.id, to]]);

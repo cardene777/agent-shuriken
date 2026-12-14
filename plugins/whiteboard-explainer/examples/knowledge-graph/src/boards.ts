@@ -2,7 +2,7 @@ import {createElement, Fragment} from 'react';
 import {getLength, getPointAtLength} from '@remotion/paths';
 import story from '../story.json';
 import {Label} from './videos/styles-v2/frame';
-import {boxWidth, compactGap, fitBoardCamera, iconBoxLayout, rowCenters} from './videos/whiteboard/board/boardParts';
+import {boxSeries, boxWidth, compactGap, fitBoardCamera, iconBoxLayout, rowCenters} from './videos/whiteboard/board/boardParts';
 import {colors} from './videos/whiteboard/board/boardKit';
 import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, type BoardSlide, type CameraRect} from './videos/whiteboard/board/timeline';
@@ -25,23 +25,25 @@ const nodeArrival = .65;
 const cardExit = .75;
 const {documentLines, terms: names, relations} = story.example;
 const leftWidths = [boxWidth([names.marie, '（' + names.alias + '）'], nameSize), boxWidth([names.pierre], nameSize)];
-const rightWidth = boxWidth([names.prize], nameSize);
+const rightWidths = [names.prize, names.radioactivity, names.university, names.radium]
+  .map(text => boxWidth([text], nameSize));
 const leftWidth = Math.max(...leftWidths);
+const rightWidth = Math.max(...rightWidths);
 const [peopleColumn, topicColumn] = rowCenters([leftWidth, rightWidth], documentX, compactGap(rightWidth, .46));
-const peopleRight = peopleColumn + leftWidth / 2;
 const topicLeft = topicColumn - rightWidth / 2;
-function node(text: string, color: string, y: number, column: 'people' | 'topic', width = boxWidth([text], nameSize),
-  h = 110) {
-  const x = column === 'people' ? peopleRight - width / 2 : topicLeft + width / 2;
-  return {text, color, x, y, w: width, h};
+const peopleNodes = boxSeries('people-nodes', 'column', leftWidths, peopleColumn);
+const topicNodes = boxSeries('topic-nodes', 'column', rightWidths, topicColumn);
+function node(text: string, color: string, y: number, series: typeof peopleNodes, index: number, h = 110) {
+  return {text, color, x: series.positions[index], y, w: series.width, h,
+    frame: (id: string) => series.frame(index, id, y, h, color)};
 }
 const nodes = {
-  marie: node(names.marie, people, 402, 'people', leftWidths[0], 218),
-  prize: node(names.prize, violet, 232, 'topic'),
-  radioactivity: node(names.radioactivity, colors.teal, 402, 'topic'),
-  university: node(names.university, colors.teal, 572, 'topic'),
-  pierre: node(names.pierre, people, 743, 'people'),
-  radium: node(names.radium, colors.teal, 743, 'topic'),
+  marie: node(names.marie, people, 402, peopleNodes, 0, 218),
+  prize: node(names.prize, violet, 232, topicNodes, 0),
+  radioactivity: node(names.radioactivity, colors.teal, 402, topicNodes, 1),
+  university: node(names.university, colors.teal, 572, topicNodes, 2),
+  pierre: node(names.pierre, people, 743, peopleNodes, 1),
+  radium: node(names.radium, colors.teal, 743, topicNodes, 3),
 };
 const terms = [
   ...Object.values(nodes).map(({text, color}) => ({text, color})),
@@ -54,7 +56,9 @@ function lineY(y: number, row: number) {
 }
 
 const paperSize = 62;
-const documentCards = documentLines.map(lines => iconBoxLayout(lines, documentX, textSize, paperSize));
+const documentWidths = documentLines.map(lines => iconBoxLayout(lines, documentX, textSize, paperSize).w);
+const documentSeries = boxSeries('source-documents', 'column', documentWidths, documentX);
+const documentCard = iconBoxLayout(documentLines[0], documentX, textSize, paperSize, documentSeries.width);
 
 function sourceLine(id: string, text: string, y: number, parent: string, highlighted: boolean,
   center: number, highlights = terms): Stroke {
@@ -82,9 +86,9 @@ function documents(stage: 'read' | 'highlight'): Stroke[] {
     const highlighted = stage === 'highlight';
     const id = stage + '-document-' + (i + 1);
     const y = documentY[i];
-    const {w, iconX, lineX} = documentCards[i];
+    const {iconX, lineX} = documentCard;
     return [
-      enclosure(id, documentX, y, w, documentHeight, documentColor),
+      documentSeries.frame(i, id, y, documentHeight, documentColor),
       icon(id + '-paper', 'paper', iconX, y, paperSize, documentColor, [id]),
       ...lines.map((text, row) =>
         sourceLine(id + '-line-' + row, text, lineY(y, row), id, highlighted, lineX)),
@@ -100,7 +104,7 @@ function termOrigins() {
         const offset = line.indexOf(text);
         if (offset === -1) continue;
         const prefix = line.slice(0, offset);
-        const x = documentCards[document].lineX - writingWidth(line, textSize) / 2 + writingWidth(prefix, textSize)
+        const x = documentCard.lineX - writingWidth(line, textSize) / 2 + writingWidth(prefix, textSize)
           + writingWidth(text, textSize) / 2;
         origins.set(text, {x, y: lineY(documentY[document], row)});
       }
@@ -139,8 +143,8 @@ function graphNodes(merging: boolean): Stroke[] {
   const origins = termOrigins();
   const nameOffset = merging ? mergeOffset : 34;
   const result = Object.entries(nodes).flatMap(([id, node]) => {
-    const {x, y, w, h, color, text} = node;
-    const frame = enclosure(id, x, y, w, h, color);
+    const {x, y, color, text} = node;
+    const frame = node.frame(id);
     const name = merging && id === 'marie'
       ? movingTag(id + '-name', text, origins.get(text)!, x, y - nameOffset, color, id)
       : label(id + '-name', text, x, id === 'marie' ? y - nameOffset : y, nameSize, color, [id]);
@@ -237,8 +241,9 @@ const question = [
   ...questionLines.map((text, row) => label('question-line-' + row, text, questionCard.lineX,
     questionY + (row - .5) * 62, questionSize, violet, ['question'])),
 ];
-const resultCards = documentLines.map(lines => iconBoxLayout(lines, resultX, textSize, paperSize));
-const resultLeft = resultX - Math.max(...resultCards.map(card => card.w)) / 2;
+const resultSeries = boxSeries('search-results', 'column', documentWidths, resultX);
+const resultCard = iconBoxLayout(documentLines[0], resultX, textSize, paperSize, resultSeries.width);
+const resultLeft = resultX - resultCard.w / 2;
 
 function searchResults(state: 'question' | 'match' | 'blocked'): Stroke[] {
   return [...question, ...documentLines.flatMap((lines, i) => {
@@ -247,8 +252,8 @@ function searchResults(state: 'question' | 'match' | 'blocked'): Stroke[] {
     const matched = i === 1 && state !== 'question';
     const blocked = i === 0 && state === 'blocked';
     const color = matched ? violet : blocked ? colors.teal : documentColor;
-    const {w, iconX, lineX} = resultCards[i];
-    const frame = enclosure(id, resultX, y, w, resultHeight, color);
+    const {w, iconX, lineX} = resultCard;
+    const frame = resultSeries.frame(i, id, y, resultHeight, color);
     const highlights = matched ? [{text: '1903年', color}, {text: 'ノーベル物理学賞を受けた', color}]
       : [{text: names.university, color}];
     return [
@@ -319,11 +324,11 @@ const stageSpecs = [
   {id: 'search-graph', name: '検索に使う', icon: 'search', width: 620, color: colors.teal},
 ] as const;
 const stageWidths = stageSpecs.map(({width}) => width);
-const stageCenters = rowCenters(stageWidths, 1920, compactGap(Math.min(...stageWidths), .09));
-const stageCards = stageSpecs.map((card, index) => ({...card, x: stageCenters[index]}));
-const [extractX, schemaX, namesX, searchX] = stageCenters;
-const stageFrames = stageCards.map(({id, name, icon: symbol, color, x, width}) => [
-  enclosure(id, x, 960, width, 682, color),
+const stageSeries = boxSeries('stages', 'row', stageWidths, 1920, compactGap(Math.max(...stageWidths), .09));
+const stageCards = stageSpecs.map((card, index) => ({...card, x: stageSeries.positions[index]}));
+const [extractX, schemaX, namesX, searchX] = stageSeries.positions;
+const stageFrames = stageCards.map(({id, name, icon: symbol, color, x}, index) => [
+  stageSeries.frame(index, id, 960, 682, color),
   label(id + '-heading', name, x, 543, 94, color),
   icon(id + '-icon', symbol, x, 734, 138, color, [id]),
 ]);
@@ -357,10 +362,11 @@ const schemaPicture: Stroke[] = [
   ];
 });
 
+const miniNames = [{id: 'mini-name-marie', text: names.marie, y: 930}, {id: 'mini-name-alias', text: names.alias, y: 1166}];
+const miniNameSeries = boxSeries('mini-names', 'column', miniNames.map(({text}) => boxWidth([text], 70)), namesX);
 const namesPicture = [
-  ...[{id: 'mini-name-marie', text: names.marie, y: 930}, {id: 'mini-name-alias', text: names.alias, y: 1166}]
-    .flatMap(({id, text, y}) => [
-      filledFrame(enclosure(id, namesX, y, boxWidth([text], 70), 129, people, ['merge-names']), people),
+  ...miniNames.flatMap(({id, text, y}, index) => [
+      filledFrame(miniNameSeries.frame(index, id, y, 129, people, ['merge-names']), people),
       label(id + '-text', text, namesX, y, 70, people, [id, 'merge-names']),
     ]),
   pen('mini-equals', `M${namesX - 33} 1036h66 M${namesX - 33} 1064h66`, people, 12),

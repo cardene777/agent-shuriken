@@ -8,6 +8,7 @@ const limits = {
   centerY: .03,
   frameShare: .60,
   boxTextRatio: 1.5,
+  boxWidthTolerance: .03,
   boxPadding: 64,
   iconGap: 32,
   arrowBoxRatio: 1.15,
@@ -30,6 +31,24 @@ const textWidth = text => Array.from(text.normalize('NFC')).reduce((total, char)
 function pictureChecks(texts, enclosures, report, icons = []) {
   let total = 0;
   const boxTexts = new Map();
+  const boxContents = new Map();
+  const series = new Map();
+  for (const box of enclosures) {
+    if (!box.boxSeries) continue;
+    const {id, axis} = box.boxSeries;
+    const key = JSON.stringify([id, axis]);
+    if (!series.has(key)) series.set(key, []);
+    series.get(key).push(box);
+  }
+  for (const siblings of series.values()) {
+    const widest = Math.max(...siblings.map(box => box.w));
+    for (const box of siblings) {
+      const difference = (widest - box.w) / widest;
+      if (difference > limits.boxWidthTolerance) {
+        report(box.id, `Sibling boxes in a ${box.boxSeries.axis} differ in width by more than 3%`, difference * 100, '%');
+      }
+    }
+  }
   for (const mark of texts) {
     const lines = (mark.text ?? '').split(/\r?\n/u);
     const title = mark.textRole === 'title' || /(?:^|[-_])(?:heading|title)(?:$|[-_])/u.test(mark.id);
@@ -75,10 +94,7 @@ function pictureChecks(texts, enclosures, report, icons = []) {
       && (right(icon) <= textLeft || left(icon) >= textRight)
       && top(icon) < textBottom && bottom(icon) > textTop)
       .reduce((sum, icon) => sum + icon.w + limits.iconGap, 0);
-    const boxRatio = (box.w - limits.boxPadding - iconWidth) / longestRow;
-    if (longestRow > 0 && boxRatio > limits.boxTextRatio) {
-      report(id, 'Box exceeds 1.5 times its text width plus padding', boxRatio, '×');
-    }
+    if (longestRow > 0) boxContents.set(box, {longestRow, iconWidth});
     for (const row of rows.filter(row => row.length > 1)) {
       const length = row.reduce((sum, mark) => sum + mark.width, 0);
       const limit = Math.min(...row.map(mark => mark.limit));
@@ -88,6 +104,23 @@ function pictureChecks(texts, enclosures, report, icons = []) {
         report(id, 'Free-text label/value row');
       }
     }
+  }
+  const checkCompact = (box, content) => {
+    const ratio = (box.w - limits.boxPadding - content.iconWidth) / content.longestRow;
+    if (ratio > limits.boxTextRatio) {
+      report(box.id, 'Box exceeds 1.5 times its text width plus padding', ratio, '×');
+    }
+  };
+  for (const [box, content] of boxContents) {
+    if (!box.boxSeries) checkCompact(box, content);
+  }
+  for (const siblings of series.values()) {
+    const widestContent = siblings.map(box => boxContents.get(box)).filter(Boolean)
+      .reduce((widest, content) => {
+        const allowed = item => item.longestRow * limits.boxTextRatio + item.iconWidth;
+        return !widest || allowed(content) > allowed(widest) ? content : widest;
+      }, undefined);
+    if (widestContent) for (const box of siblings) checkCompact(box, widestContent);
   }
   if (boxTexts.size > limits.boxesPerFrame) report('content', 'Frame exceeds 6 text-bearing boxes', boxTexts.size, ' boxes');
   if (total > limits.textPerFrame) report('content', 'Frame exceeds 96 full-width text units', total, ' units');

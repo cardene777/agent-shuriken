@@ -12,10 +12,12 @@ Center the drawing, including the heading, in the area above the caption. Keep i
 
 Show relationships with arrows, shapes, and movement. Keep an arrow's shaft at least 120 px long and at most 1.15 times the wider box it connects. Measure the full shaft, including bends. Use horizontal, vertical, or right-angle routes between ports. Leave at least 48 px between unrelated marks and at least 24 px between a label and its enclosing frame.
 
-Fit boxes to their text. A text-bearing box can use up to 1.5 times its widest text row plus 64 px of horizontal padding. A side icon beside the text adds its own width and 32 px to that allowance.
+Fit boxes to their text. Boxes of the same role in a column or row share a width sized to the group's widest text. Use `boxSeries` to size and align them on a common center line. Keep outside labels aligned with their boxes, and center text in the space beside a side icon.
 
-- Good still. Three stacked document cards hug their lines, and the camera makes the centered stack fill most of the board height.
-- Bad still. Two distant columns of equally wide boxes give a three-character name excessive room and make arrows span blank board.
+The checker flags width differences greater than 3% of the widest sibling in a series. A text-bearing box can use up to 1.5 times its group's widest text row plus 64 px of horizontal padding. A side icon beside the text adds its own width and 32 px to that allowance.
+
+- Good still. Three stacked document cards fit the longest line in the stack, and the camera makes the aligned cards fill most of the board height.
+- Bad still. The cards step in and out at both edges, and their labels sit at different distances from the cards.
 
 Use the caption for explanations. Limit each box to two lines, each line to 14 full-width units, and each heading to 16. A frame can show six text-bearing boxes and 96 full-width text units. The checker counts a printable ASCII character as 0.57 units. Draw label-and-value relationships and alternatives with marks instead of spacing or slashes.
 

@@ -9,3 +9,4 @@
 - Complete the knowledge graph example chapter with a cross-document query, four illustrated stages, and method previews.
 - Keep each stage's method tags visible through the recap, center the chapter's whiteboard layouts above the caption, and clarify the document query diagram.
 - Fit starter cards and the knowledge graph chapter to their content, and check for wide boxes and long connecting arrows.
+- Align sibling boxes and size each row or column to its widest content, with a board check for uneven widths.

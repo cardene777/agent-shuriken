@@ -2,7 +2,7 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {colors, drawInOrder, DrawStroke} from './boardKit';
 import {BoardStage} from './BoardStage';
 import {PageTurn} from './PageTurn';
-import {bigHeading, boxWidth, compactGap, fitBoardCamera, rowCenters, SMALL, wholeSlide} from './boardParts';
+import {bigHeading, boxSeries, boxWidth, compactGap, fitBoardCamera, SMALL, wholeSlide} from './boardParts';
 import {iconStrokes} from './icons';
 import {boardTimelineState, createBoardTimeline, type BoardSlide} from './timeline';
 import {enclosure, icon, label, pen, portedEdge, type Stroke} from '../part1/chapterCore';
@@ -36,12 +36,14 @@ const panels = [
 const captionId = (scene: Scene, i: number) => scene.id + '-caption-' + (i + 1);
 const cardId = (scene: Scene, side: number) => scene.id + '-card-' + side;
 
-function card(id: string, x: number, y: number, width: number, {icon: name, title, lines, style}: Card,
-  index: number): Stroke[] {
+function card(id: string, y: number, {icon: name, title, lines, style}: Card,
+  index: number, series: ReturnType<typeof boxSeries>, position: number): Stroke[] {
   if (!Object.hasOwn(iconStrokes, name)) throw new Error('Unknown board icon: ' + name);
   const color = style === 'no' ? colors.vermilion : index === 0 ? colors.teal : violet;
+  const {width, positions} = series;
+  const x = positions[position];
   const strokes = [
-    enclosure(id, x, y, width, 432, color, [], style === 'question'),
+    series.frame(position, id, y, 432, color, [], style === 'question'),
     icon(id + '-icon', name as IconName, x, y - 156, 72, color, [id]),
     label(id + '-title', title, x, y - 70, 56, colors.ink, [id, id + '-icon']),
     pen(id + '-divider', `M${x - width / 2 + 32} ${y - 34}h${width - 64}`, colors.pale, 5),
@@ -101,19 +103,20 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[]) {
     const reverse = index >= 2 && scene.links === undefined && !compact;
     const widths = cards.map(({title, lines}) => boxWidth([title, ...lines], 56));
     const links = scene.table ? [] : scene.links ?? (compact ? [] : ['']);
-    const gap = Math.max(links.length ? 154 : 0, compactGap(Math.min(...widths)));
-    const positions = reverse ? rowCenters([...widths].reverse(), 960, gap).reverse() : rowCenters(widths, 960, gap);
+    const gap = Math.max(links.length ? 154 : 0, compactGap(Math.max(...widths)));
+    const series = boxSeries(drawingId, 'row', widths, x + 960, gap);
+    const slot = (index: number) => reverse ? cards.length - 1 - index : index;
     ink[drawingId] = [
       bigHeading(drawingId + '-heading', scene.title, x + 960, y + 210),
       ...(scene.table ? comparisonTable(drawingId, x, y, scene.table) : cards.flatMap(
-        (entry, cardIndex) => card(cardId(scene, cardIndex), x + positions[cardIndex], bodyY, widths[cardIndex], entry, cardIndex),
+        (entry, cardIndex) => card(cardId(scene, cardIndex), bodyY, entry, cardIndex, series, slot(cardIndex)),
       )),
     ];
     ink[linkId] = links.flatMap((text, linkIndex) => [
       portedEdge(linkId + '-arrow-' + linkIndex, cardId(scene, linkIndex), reverse ? 'left' : 'right', .5,
         cardId(scene, linkIndex + 1), reverse ? 'right' : 'left', .5, colors.teal),
       ...(text ? [label(linkId + '-text-' + linkIndex, text,
-        x + (positions[linkIndex] + positions[linkIndex + 1]) / 2, bodyY - 96, 56, colors.teal)] : []),
+        (series.positions[slot(linkIndex)] + series.positions[slot(linkIndex + 1)]) / 2, bodyY - 96, 56, colors.teal)] : []),
     ]);
     byScene[scene.id] = [];
     for (const [i, caption] of scene.captions.entries()) {

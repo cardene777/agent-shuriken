@@ -17,7 +17,7 @@ Talk to the user in the language they write in.
 
 Give each box at most two lines. Keep each line within 14 full-width units and each heading within 16. Use at most six text-bearing boxes and 96 full-width text units in a frame. Replace label-and-value rows and slash-separated strips with marks that show the relationship. Center the content in the area above the caption bar within 4% of its width and 3% of its height.
 
-Fill at least 60% of either board dimension by zooming in on the group or enlarging the type. Keep the gaps short as you scale. Fit each box to its text and padding. Keep arrows between boxes at or below 1.15 times the wider box.
+Fill at least 60% of either board dimension by zooming in on the group or enlarging the type. Keep the gaps short as you scale. Use `boxSeries` for boxes of the same role in a row or column. They share the width of the widest text plus padding and line up along a common center line. Align outside labels with their boxes and center text in the space beside a side icon. Keep arrows between boxes at or below 1.15 times the wider box.
 
-- Good still. Three stacked document cards hug their lines, and the camera makes the centered stack fill most of the board height.
-- Bad still. Two distant columns of equally wide boxes give a three-character name excessive room and make arrows span blank board.
+- Good still. Three evenly aligned document cards hug the longest line in the stack, and the camera makes the stack fill most of the board height.
+- Bad still. Three document cards step in and out at the edges, and their labels sit at different distances from the cards.

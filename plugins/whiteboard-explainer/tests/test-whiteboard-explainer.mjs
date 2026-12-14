@@ -82,7 +82,7 @@ try {
       console.log(JSON.stringify({widths: cards.map(card => card.w), gap: right.x - left.x - (left.w + right.w) / 2,
         cameraWidth: timeline.steps.find(step => step.type === 'hold').cameraTo.width}));
     `], fresh));
-    assert.notEqual(widths[0], widths[1], 'starter cards should fit their own label lengths');
+    assert.equal(widths[0], widths[1], 'starter cards should share the widest content width');
     assert.ok(gap < Math.min(...widths) / 2, 'starter cards should stay together');
     assert.ok(cameraWidth < 1920, 'starter camera should zoom to the content');
     await review(fresh, '--scene', scene.id);
@@ -122,6 +122,28 @@ try {
     const sentences = JSON.parse(run('node', ['-e', "require('./scripts/board-model.cjs'); console.log(JSON.stringify(require('./src/boards').sourceSentences))"], example));
     const documents = await Promise.all([1, 2, 3].map(number => readFile(path.join(example, 'documents', `document-${number}.txt`), 'utf8')));
     assert.deepEqual(sentences, documents.map(document => document.trim()));
+    const geometry = JSON.parse(run('node', ['-e', `
+      const [{ink}] = require('./scripts/board-model.cjs').boards;
+      const marks = Object.fromEntries(ink.keywordBlocked.filter(stroke => stroke.mark)
+        .map(stroke => [stroke.id, stroke.mark]));
+      console.log(JSON.stringify([1, 2, 3].map(index => {
+        const id = 'search-document-' + index;
+        return [marks[id], marks[id + '-name'], marks[id + '-paper'], marks[id + '-line-0'], marks[id + '-line-1']];
+      })));
+    `], example));
+    const [[firstCard, firstName, firstIcon]] = geometry;
+    for (const [card, name, icon, ...lines] of geometry) {
+      assert.equal(card.w, firstCard.w);
+      assert.equal(card.x, firstCard.x);
+      assert.equal(name.x, firstName.x);
+      assert.equal(name.y, card.y);
+      assert.equal(icon.x, firstIcon.x);
+      for (const line of lines) {
+        const iconSide = icon.x + icon.w / 2 + 50;
+        const rightInset = card.x + card.w / 2 - 32;
+        assert.ok(Math.abs(line.x - (iconSide + rightInset) / 2) < 1);
+      }
+    }
     const [timeline] = JSON.parse(run('node', ['-e', "console.log(JSON.stringify(require('./scripts/board-model.cjs').boards.map(board => board.timeline.steps)))"], example));
     assert.ok(timeline.some(step => step.type === 'replace' && step.animate), 'terms should move together');
     assert.ok(timeline.every(step => step.caption), 'captions should be continuous');
@@ -143,6 +165,19 @@ try {
         recursive: true,
       });
     }
+  });
+  await check('check-board-rejects-an-uneven-document-column', () => {
+    const unevenColumn = `
+      const [{ink}] = require('./scripts/board-model.cjs').boards;
+      const {mark} = ink.read.find(stroke => stroke.id === 'read-document-3');
+      mark.w *= .96;
+      require('./scripts/check-board.cjs');
+    `;
+    assert.throws(() => run('node', ['-e', unevenColumn], example), error => {
+      assert.equal(error.status, 1);
+      assert.match(String(error.stderr), /read-document-3 Sibling boxes in a column differ in width by more than 3%/);
+      return true;
+    });
   });
   await check('check-board-rejects-the-original-four-stage-framing', () => {
     const originalStageCamera = `

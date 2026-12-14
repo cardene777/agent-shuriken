@@ -10,15 +10,19 @@ export const heading = (id: string, text: string): Stroke[] => [label(`${id}-tex
 export const bigHeading = (id: string, text: string, x: number, y: number) => label(id, text, x, y, 84, colors.gold);
 
 type Line = string | readonly [text: string, color: string, size?: number];
+const boxPadding = 32;
 
 export function boxWidth(lines: readonly string[], size: number, accessoryWidth = 0) {
-  return Math.max(...lines.map(line => writingWidth(line, size))) + 64 + accessoryWidth;
+  return Math.max(...lines.map(line => writingWidth(line, size))) + 2 * boxPadding + accessoryWidth;
 }
 
 export function iconBoxLayout(lines: readonly string[], x: number, size: number, iconSize: number, width?: number) {
   const gap = 50;
   const w = width ?? boxWidth(lines, size, iconSize + gap);
-  return {w, iconX: x - (w - iconSize) / 2 + 32, lineX: x + (iconSize + gap) / 2};
+  const left = x - w / 2 + boxPadding;
+  const right = x + w / 2 - boxPadding;
+  const textLeft = left + iconSize + gap;
+  return {w, iconX: left + iconSize / 2, lineX: (textLeft + right) / 2};
 }
 
 export function compactGap(boxWidth: number, ratio = .42) {
@@ -33,6 +37,21 @@ export function rowCenters(widths: readonly number[], center: number, gap = comp
     left += width + gap;
     return x;
   });
+}
+
+export function boxSeries(id: string, axis: 'row' | 'column', widths: readonly number[], center: number, gap?: number) {
+  const width = Math.max(...widths);
+  const positions = axis === 'row'
+    ? rowCenters(widths.map(() => width), center, gap)
+    : widths.map(() => center);
+  return {
+    width, positions,
+    frame(index: number, boxId: string, y: number, h: number, color: string, parents: string[] = [], bubble = false) {
+      const stroke = enclosure(boxId, positions[index], y, width, h, color, parents, bubble);
+      if (stroke.mark) stroke.mark.boxSeries = {id, axis};
+      return stroke;
+    },
+  };
 }
 
 export function fitBoardCamera(marks: readonly Area[], side = 100, inset = 88) {
