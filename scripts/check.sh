@@ -659,14 +659,14 @@ check_ikkan_reached_checks() {
 }
 
 # A plugin test that reads a root file can break without a change to its own plugin, so the
-# reached checks pick it when a branch changes that file. The remotion-explainer test reads the
+# reached checks pick it when a branch changes that file. The mechanism-explainer test reads the
 # dependency line of AGENTS.md, and every test picked for AGENTS.md names that file.
 check_reached_root_file() {
   [ -f scripts/reached-checks.sh ] || { echo "scripts/reached-checks.sh is missing"; return 1; }
   local got f bad=0
   got="$(bash scripts/reached-checks.sh --list AGENTS.md)" || { echo "scripts/reached-checks.sh --list AGENTS.md failed"; return 1; }
-  printf '%s\n' "$got" | grep -qxF 'plugins/remotion-explainer/tests/test-remotion-explainer.sh' \
-    || { echo "--list AGENTS.md does not pick the remotion-explainer test"; bad=1; }
+  printf '%s\n' "$got" | grep -qxF 'plugins/mechanism-explainer/tests/test-mechanism-explainer.sh' \
+    || { echo "--list AGENTS.md does not pick the mechanism-explainer test"; bad=1; }
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     case "$f" in

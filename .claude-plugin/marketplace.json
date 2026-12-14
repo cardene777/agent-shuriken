@@ -156,11 +156,6 @@
       "description": "Make a product introduction deck: take screenshots of the real product, decide the structure from ten base slides, build the slides with the words kept apart from the layout, check the layout and the wording by machine, and render HTML, PDF, and PowerPoint"
     },
     {
-      "name": "remotion-explainer",
-      "source": "./plugins/remotion-explainer",
-      "description": "Make a Remotion explainer video whose pictures belong to its subject, through gates you approve: plan the motion with one subject carried from scene to scene and motions backed by videos you watched, make original PNG art and outlines that draw in, find built examples in a catalog of licensed Remotion sources, and check the frames by machine for connectors that end on their ports, a layout that keeps the safe area and the subtitle zone, and no flash where an element starts or ends"
-    },
-    {
       "name": "repo-progress",
       "source": "./plugins/repo-progress",
       "description": "See where every repository you work on stands in one table: worktrees, open issues and pull requests, uncommitted files, and which ones have stalled, without changing anything"
