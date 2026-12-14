@@ -20,6 +20,10 @@ const html = template.page({...story, kind: 'storyboard', sceneBody: (scene, cha
   if (caption.view === 'whole') {
     drawing = '<ol class="plan-overview">' + chapter.scenes.map(part =>
       '<li>' + template.escape(part.summary ?? part.title) + '</li>').join('') + '</ol>';
+  } else if (scene.drawing) {
+    drawing = '<div class="plan-pair">' + scene.drawing.blocks.map(block => '<div>' +
+      (block.symbol ? symbol(block.symbol) : '') + '<b>' + template.escape(block.lines[0]) + '</b>' +
+      block.lines.slice(1).map(line => '<p>' + template.escape(line) + '</p>').join('') + '</div>').join('') + '</div>';
   } else if (scene.table) {
     drawing = '<table style="width:100%"><thead><tr>' + scene.table.map(column =>
       '<th scope="col">' + template.escape(column.heading) + '</th>').join('') + '</tr></thead><tbody>' +

@@ -16,8 +16,10 @@ for (const [id, hash] of Object.entries(hashes)) {
 const html = page({...story, kind: 'review', sceneBody: scene => scene.captions.map((caption, index) => {
   const file = 'stills/' + captionId(scene, index) + '.png';
   if (!existsSync(join(folder, file))) throw new Error('Missing ' + file + '. Run npm run stills first.');
-  const alt = caption.view === 'whole' ? 'Full sheet' : scene.title + ' — ' + caption.label;
-  return '<figure><a href="' + file + '"><img src="' + file + '" alt="' + escape(alt) + '" width="1920" height="1080"></a>' +
+  const whole = caption.view === 'whole';
+  const alt = whole ? (story.lang === 'ja' ? '\u677f\u306e\u5168\u4f53' : 'Full sheet') : scene.title + ' — ' + caption.label;
+  return '<figure><a href="' + file + '"><img src="' + file + '" alt="' + escape(alt) +
+    '" width="1920" height="1080" loading="lazy"' + (whole ? ' data-whole' : '') + '></a>' +
     '<figcaption>' + escape(caption.text) + '</figcaption></figure>';
 }).join('')});
 writeFileSync(join(folder, 'index.html'), html);

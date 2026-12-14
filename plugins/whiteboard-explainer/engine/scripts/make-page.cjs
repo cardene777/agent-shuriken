@@ -28,6 +28,7 @@ function page({title, kind, chapters, sceneBody, lang = 'en'}) {
     'select{font:inherit;padding:.35rem .7rem;margin-left:.5rem;color:inherit;background:#fff;border:1px solid #94aaa0;border-radius:6px}' +
     '.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}' +
     'figure{overflow:hidden;background:#fff;border:1px solid #cedbd4;border-radius:12px}img{width:100%;height:auto;display:block}' +
+    'figure:has(img[data-whole]){grid-column:1/-1}' +
     'figcaption{padding:12px 16px}.board-plan{padding:18px;text-align:center;background:#f6fbf7;border-bottom:1px solid #cedbd4;color:#167f8c}' +
     '.plan-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.plan-pair div{border:1px solid currentColor;border-radius:9px;padding:8px}' +
     '.plan-pair b{display:block}.plan-overview{margin:0 auto;max-width:max-content;text-align:left}' +

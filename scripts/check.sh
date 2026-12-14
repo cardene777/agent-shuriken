@@ -35,9 +35,9 @@ JA_ALLOWED=(
   plugins/mechanism-explainer/skills/mechanism-explainer/templates/ui.json
   plugins/motion-explainer/examples/redelivery/script.json
   plugins/whiteboard-explainer/examples/knowledge-graph/story.json
-  plugins/whiteboard-explainer/examples/knowledge-graph/documents/seed-table.txt
-  plugins/whiteboard-explainer/examples/knowledge-graph/documents/event-plan.txt
-  plugins/whiteboard-explainer/examples/knowledge-graph/documents/signs.txt
+  plugins/whiteboard-explainer/examples/knowledge-graph/documents/document-1.txt
+  plugins/whiteboard-explainer/examples/knowledge-graph/documents/document-2.txt
+  plugins/whiteboard-explainer/examples/knowledge-graph/documents/document-3.txt
   plugins/motion-explainer/examples/library-lending/script.json
   plugins/motion-explainer/examples/library-boards/small-sheets.json
   plugins/motion-explainer/examples/library-boards/large-sheet.json

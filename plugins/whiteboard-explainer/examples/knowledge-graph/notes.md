@@ -1,31 +1,76 @@
 # Source notes
 
-## The running example
+The same three teaching sentences run through all eight chapters. [Document 1](documents/document-1.txt) mentions research, [Document 2](documents/document-2.txt) mentions a prize, and [Document 3](documents/document-3.txt) contains wording for finding examples of researchers and elements.
+The Japanese triples, JSON, matching scores, communities, and comparative costs on the board are instructional examples. Their values do not come from running the models or benchmarking services.
 
-The [meeting note](documents/seed-table.txt), [event plan](documents/event-plan.txt), and [chat message](documents/signs.txt) are fictional public teaching documents written for a seedling swap. All six chapters use those documents. The scenes show worked examples, not measured results.
-
-## From documents to a graph
-
-The [Neo4j Knowledge Graph Builder guide](https://neo4j.com/docs/neo4j-graphrag-python/current/user_guide_kg_builder.html) describes extracting entities and relationships as a graph. The diagram links a person to their assigned job using the meeting note, then links the job to its equipment using the plan. The plan mentions the job and trays but omits the person's name, which is why an exact name match alone does not find it.
+The publication year follows the cited venue when available. For papers introduced as preprints in the survey, the board uses the year of the cited preprint.
+A dash marks an arXiv identifier or official repository that was unavailable or inapplicable. A project or documentation link appears in that column when it is the primary reference.
 
 ## Rules and patterns
 
-[Hearst's paper on automatic acquisition of hyponyms](https://aclanthology.org/C92-2082/) describes recognizing a relationship from a recurring wording pattern. The example adapts that mechanism to a different relation: the Japanese wording for “X is in charge of Y” in the meeting note supplies both ends of an assignment link. “Leave the tool lending to Miyamoto” expresses an assignment with words outside that rule. [Hearst Patterns Revisited](https://aclanthology.org/P18-2057/) discusses the narrower evidence of predefined patterns.
+| Method | Publication | arXiv | Official implementation or reference |
+| --- | --- | --- | --- |
+| Hearst patterns | [Automatic Acquisition of Hyponyms from Large Text Corpora](https://aclanthology.org/C92-2082/), COLING 1992 | — | — |
+| DIPRE | [Extracting Patterns and Relations from the World Wide Web](https://research.google/pubs/extracting-patterns-and-relations-from-the-world-wide-web/), WebDB 1998 | — | — |
+| Snowball | [Snowball: Extracting Relations from Large Plain-Text Collections](https://doi.org/10.1145/336597.336644), ACM Digital Libraries 2000 | — | — |
+| Hearst Patterns Revisited | [Hearst Patterns Revisited: Automatic Hypernym Detection from Large Text Corpora](https://aclanthology.org/P18-2057/), ACL 2018 | — | — |
+| spaCy Matcher and DependencyMatcher | [Rule-based matching documentation](https://spacy.io/usage/rule-based-matching) | — | [explosion/spaCy](https://github.com/explosion/spaCy) |
 
-## Language-model extraction and entity resolution
+## Open information extraction and distant supervision
 
-The [Google Cloud glossary](https://docs.cloud.google.com/docs/ai-ml/generative-ai/glossary?hl=en) defines a large language model. The [Neo4j guide](https://neo4j.com/docs/neo4j-graphrag-python/current/user_guide_kg_builder.html) describes using one to propose entities and relationships, then resolving duplicates. The same meeting note supports the assignment for Miyamoto even though the wording differs. The [AWS Entity Resolution guide](https://docs.aws.amazon.com/entityresolution/latest/userguide/what-is-service.html) describes linking records across sources. Here the chat explicitly identifies Yui as Mori Yui. This is worked evidence, not the behavior of Neo4j's default exact-match resolver.
+| Method | Publication | arXiv | Official implementation or reference |
+| --- | --- | --- | --- |
+| TextRunner | [Open Information Extraction from the Web](https://ijcai.org/proceedings/2007/429), IJCAI 2007 | — | — |
+| ReVerb | [Identifying Relations for Open Information Extraction](https://aclanthology.org/D11-1142/), EMNLP 2011 | — | [knowitall/reverb](https://github.com/knowitall/reverb) |
+| Stanford OpenIE | [Leveraging Linguistic Structure For Open Domain Information Extraction](https://aclanthology.org/P15-1034/), ACL-IJCNLP 2015 | — | [stanfordnlp/CoreNLP](https://github.com/stanfordnlp/CoreNLP) |
+| Distant supervision | [Distant supervision for relation extraction without labeled data](https://aclanthology.org/P09-1113/), ACL-IJCNLP 2009 | — | — |
+| NELL | [Toward an Architecture for Never-Ending Language Learning](https://ojs.aaai.org/index.php/AAAI/article/view/7519), AAAI 2010, and [Never-Ending Learning](https://www.cs.cmu.edu/afs/cs/usr/mitchell/ftp/pubs/NELL_aaai15.pdf), AAAI 2015 | — | [Read the Web](https://rtw.ml.cmu.edu/rtw/) |
+| Knowledge Vault | [Knowledge Vault: A Web-Scale Approach to Probabilistic Knowledge Fusion](https://doi.org/10.1145/2623330.2623623), KDD 2014 | — | — |
+| DeepDive | [DeepDive: Declarative Knowledge Base Construction](https://pmc.ncbi.nlm.nih.gov/articles/PMC5361060/), Communications of the ACM 2017, and Incremental Knowledge Base Construction Using DeepDive, PVLDB 2015 | [1502.00731](https://arxiv.org/abs/1502.00731) (2015 paper) | [HazyResearch/deepdive](https://github.com/HazyResearch/deepdive) |
 
-The [NIST generative AI profile](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence) discusses confabulation and verification against sources. The purchase link is a hypothetical model error. The plan only says that trays are used at seedling reception, so it cannot establish who bought them.
+## Learned extraction models
 
-## Schema-first and schema-free
+| Method | Publication | arXiv | Official implementation or reference |
+| --- | --- | --- | --- |
+| REBEL | [REBEL: Relation Extraction By End-to-end Language generation](https://aclanthology.org/2021.findings-emnlp.204/), Findings of EMNLP 2021 | — | [Babelscape/rebel](https://github.com/Babelscape/rebel), [rebel-large model](https://huggingface.co/Babelscape/rebel-large) |
+| GLiNER | [GLiNER: Generalist Model for Named Entity Recognition using Bidirectional Transformer](https://aclanthology.org/2024.naacl-long.300/), NAACL 2024 | [2311.08526](https://arxiv.org/abs/2311.08526) | [urchade/GLiNER](https://github.com/urchade/GLiNER) |
 
-The [Neo4j schema guide](https://neo4j.com/docs/neo4j-graphrag-python/current/user_guide_kg_builder.html#guiding-the-extraction-with-a-graph-schema) describes defining permitted node and relationship types and extracting without a predefined or derived schema. The fixed example permits only Person, Task, and Person assigned to Task, so the plan's equipment relation falls outside it. The open example permits “uses” and illustrates a follow-up cleanup of two synonymous labels. That cleanup is a modeling choice in the example.
+## LLM extraction
 
-## GraphRAG community summaries
+| Method | Publication | arXiv | Official implementation or reference |
+| --- | --- | --- | --- |
+| SPIRES / OntoGPT | [Structured Prompt Interrogation and Recursive Extraction of Semantics (SPIRES): a method for populating knowledge bases using zero-shot learning](https://doi.org/10.1093/bioinformatics/btae104), Bioinformatics 2024 | — | [monarch-initiative/ontogpt](https://github.com/monarch-initiative/ontogpt) |
+| iText2KG | [iText2KG: Incremental Knowledge Graphs Construction Using Large Language Models](https://dblp.org/rec/conf/wise/LairgiMCBC24.html), WISE 2024 | [2409.03284](https://arxiv.org/abs/2409.03284) | [AuvaLab/itext2kg](https://github.com/AuvaLab/itext2kg) |
+| KGGen | KGGen: Extracting Knowledge Graphs from Plain Text with Language Models, NeurIPS 2025 | [2502.09956](https://arxiv.org/abs/2502.09956) | [stair-lab/kg-gen](https://github.com/stair-lab/kg-gen) |
+| LangChain LLMGraphTransformer | [Graph construction documentation](https://python.langchain.com/docs/how_to/graph_constructing/) | — | [langchain-ai/langchain-experimental](https://github.com/langchain-ai/langchain-experimental) |
+| LlamaIndex PropertyGraphIndex | [Property graph index documentation](https://docs.llamaindex.ai/en/stable/module_guides/indexing/lpg_index_guide/) | — | [run-llama/llama_index](https://github.com/run-llama/llama_index) |
+| Neo4j LLM Knowledge Graph Builder | [Neo4j Labs project](https://neo4j.com/labs/genai-ecosystem/llm-graph-builder/) | — | [neo4j-labs/llm-graph-builder](https://github.com/neo4j-labs/llm-graph-builder) |
 
-[Microsoft's GraphRAG indexing overview](https://microsoft.github.io/graphrag/index/overview/) and [indexing methods](https://microsoft.github.io/graphrag/index/methods/) describe extracting a graph, grouping related entities, and generating reports using each group's entities and relationships. The seedling reception and tool lending groups are illustrative groupings of links in the meeting note and plan, not algorithm output. [From Local to Global](https://www.microsoft.com/en-us/research/publication/from-local-to-global-a-graph-rag-approach-to-query-focused-summarization/) explains preparing community summaries during indexing and using them to answer broad questions. The example summaries omit tray placement. The chat supplies the exact location.
+## Entity resolution
 
-## Side by side
+| Method | Publication | arXiv | Official implementation or reference |
+| --- | --- | --- | --- |
+| Fellegi–Sunter | [A Theory for Record Linkage](https://doi.org/10.1080/01621459.1969.10501049), JASA 1969 | — | See Splink for an implementation |
+| Ditto | [Deep Entity Matching with Pre-Trained Language Models](https://doi.org/10.14778/3421424.3421431), PVLDB, volume 14 | [2004.00584](https://arxiv.org/abs/2004.00584) | [megagonlabs/ditto](https://github.com/megagonlabs/ditto) |
+| Splink | Project documentation | — | [moj-analytical-services/splink](https://github.com/moj-analytical-services/splink) |
+| dedupe | Project documentation | — | [dedupeio/dedupe](https://github.com/dedupeio/dedupe) |
+| AWS Entity Resolution | [AWS Entity Resolution documentation](https://docs.aws.amazon.com/entityresolution/) | — | Managed service |
 
-The table's effort entries are the operations illustrated above, not prices or relative runtime claims. Its risks are demonstrated omissions, unsupported links, or synonymous labels in this example. Its suggested uses follow from those outputs. Rules and language models extract relationships, a schema can guide extraction, and community summaries use an existing graph.
+## Graph-based retrieval
+
+| Method | Publication | arXiv | Official implementation or reference |
+| --- | --- | --- | --- |
+| GraphRAG | From Local to Global: A Graph RAG Approach to Query-Focused Summarization, 2024 preprint | [2404.16130](https://arxiv.org/abs/2404.16130) | [microsoft/graphrag](https://github.com/microsoft/graphrag) |
+| LazyGraphRAG | [LazyGraphRAG: Setting a new standard for quality and cost](https://www.microsoft.com/en-us/research/blog/lazygraphrag-setting-a-new-standard-for-quality-and-cost/), Microsoft Research, November 2024 | — | Microsoft Research project article |
+| LightRAG | [LightRAG: Simple and Fast Retrieval-Augmented Generation](https://aclanthology.org/2025.findings-emnlp.568/), Findings of EMNLP 2025 | [2410.05779](https://arxiv.org/abs/2410.05779) (2024 preprint) | [HKUDS/LightRAG](https://github.com/HKUDS/LightRAG) |
+| HippoRAG | HippoRAG: Neurobiologically Inspired Long-Term Memory for Large Language Models, NeurIPS 2024 | [2405.14831](https://arxiv.org/abs/2405.14831) | [OSU-NLP-Group/HippoRAG](https://github.com/OSU-NLP-Group/HippoRAG) |
+| HippoRAG 2 | From RAG to Memory: Non-Parametric Continual Learning for Large Language Models, ICML 2025 | [2502.14802](https://arxiv.org/abs/2502.14802) | [OSU-NLP-Group/HippoRAG](https://github.com/OSU-NLP-Group/HippoRAG) |
+| Zep / Graphiti | Zep: A Temporal Knowledge Graph Architecture for Agent Memory, 2025 preprint | [2501.13956](https://arxiv.org/abs/2501.13956) | [getzep/graphiti](https://github.com/getzep/graphiti) |
+
+## Surveys
+
+| Publication | Venue | arXiv | Official implementation or reference |
+| --- | --- | --- | --- |
+| A Comprehensive Survey on Automatic Knowledge Graph Construction | 2023 preprint | [2302.05019](https://arxiv.org/abs/2302.05019) | — |
+| Unifying Large Language Models and Knowledge Graphs: A Roadmap | IEEE TKDE 2024 | [2306.08302](https://arxiv.org/abs/2306.08302) | — |
+| LLM-empowered knowledge graph construction: A survey | 2025 preprint | [2510.20345](https://arxiv.org/abs/2510.20345) | — |

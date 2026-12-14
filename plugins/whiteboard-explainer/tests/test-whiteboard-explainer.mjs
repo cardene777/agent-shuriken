@@ -72,8 +72,9 @@ try {
     const story = await json(path.join(example, 'story.json'));
     assert.equal(story.lang, 'ja');
     assert.deepEqual(story.chapters.map(chapter => chapter.id),
-      ['what-is-a-graph', 'rules-and-patterns', 'language-models', 'schema-options', 'community-reports', 'side-by-side']);
-    assert.ok(story.chapters.flatMap(chapter => chapter.scenes).length >= 12, 'the example needs at least twelve scenes');
+      ['what-is-a-graph', 'rules-and-patterns', 'open-ie-and-distant-supervision', 'learned-extractors',
+        'llm-extraction', 'entity-resolution', 'search-with-graphs', 'side-by-side']);
+    assert.ok(story.chapters.every(chapter => chapter.scenes.length === 4));
     for (const {text} of story.chapters.flatMap(chapter => chapter.scenes.flatMap(scene => scene.captions))) {
       assert.ok(Array.from(text).length <= 48);
       assert.match(text, /^[^\u3002]+\u3002$/u);
@@ -81,8 +82,11 @@ try {
     }
     assert.match(await readFile(path.join(example, 'notes.md'), 'utf8'), /https:\/\//);
     assert.deepEqual((await readdir(path.join(example, 'documents'))).sort(),
-      ['event-plan.txt', 'seed-table.txt', 'signs.txt']);
+      ['document-1.txt', 'document-2.txt', 'document-3.txt']);
     await symlink(path.join(fresh, 'node_modules'), path.join(example, 'node_modules'), 'dir');
+    command(example, 'typecheck');
+    run('python3', ['scripts/conte.py', 'graph-communities'], example);
+    assert.ok(await exists(path.join(example, 'out/storyboard-panels/graph-communities/panel-1.svg')));
     const boards = JSON.parse(run('node', ['-e', "console.log(JSON.stringify(require('./scripts/board-model.cjs').boards.map(board => board.timeline.steps)))"], example));
     for (const steps of boards) {
       const holds = steps.filter(step => step.type === 'hold');

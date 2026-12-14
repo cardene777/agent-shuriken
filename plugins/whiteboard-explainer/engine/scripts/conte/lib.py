@@ -107,3 +107,50 @@ def panel(scene_title, caption, paths, cards=None, icon_index=None):
             + label(scene_title, 480, 72, color="#b8892a")
             + board
             + label(caption["text"], 480, 490, size=22) + '</svg>')
+
+
+def drawing_panel(chapter, scene, caption, icons):
+    """Sketch a composed panel or its full sheet in board coordinates."""
+    palette = {"teal": TEAL, "violet": VIO, "red": ROSE, "gold": GOLD}
+
+    def detail(part):
+        drawing = part["drawing"]
+        marks = [t(960, 170, part["title"], 84, GOLD)]
+        for block in drawing["blocks"]:
+            x, y, width, height = block["at"]
+            color = palette[block.get("tone", "teal")]
+            spacing = block.get("spacing", 70)
+            first = y - (len(block["lines"]) - 1) * spacing / 2
+            marks.append(box(x - width / 2, y - height / 2, width, height, color))
+            if "symbol" in block:
+                marks.append(f'<g transform="translate({x - width / 2 + 44} {first}) scale(.45)">'
+                             + icon(icons[block["symbol"]], 0, 0) + '</g>')
+            for index, line in enumerate(block["lines"]):
+                cy = first + index * spacing
+                if block.get("grid") and index:
+                    marks.append(f'<path d="M{x - width / 2} {cy - spacing / 2}h{width}" '
+                                 'stroke="#9aa0a6" stroke-width="3"/>')
+                marks.append(t(x, cy, line, 56, INK if index else color))
+        for edge in drawing.get("arrows", []):
+            fx, _, fw, _ = drawing["blocks"][edge["from"]]["at"]
+            tx, _, tw, _ = drawing["blocks"][edge["to"]]["at"]
+            start, end, y = fx + fw / 2, tx - tw / 2, edge["y"]
+            marks.append(arrow(start, y, end, y, color=VIO))
+            if edge.get("text"):
+                marks.append(t((start + end) / 2, y - edge.get("labelGap", 57), edge["text"], 56, VIO))
+        return "".join(marks)
+
+    if caption.get("view") == "whole":
+        positions = [(0, 0), (1920, 0), (1920, 980), (0, 980)]
+        parts = zip(chapter["scenes"], positions)
+        board = '<g transform="scale(.5)">' + "".join(
+            f'<g transform="translate({x} {y})">{detail(part)}</g>' for part, (x, y) in parts)
+        summary = "　／　".join(part["summary"] for part in chapter["scenes"])
+        board += box(288, 862, 3264, 126, GOLD) + t(1920, 925, summary, 64) + "</g>"
+    else:
+        board = detail(scene)
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" '
+            'role="img" font-family="system-ui, sans-serif">'
+            '<rect width="1920" height="1080" rx="24" fill="#f6fbf7"/>'
+            + board + box(60, 976, 1800, 64, INK, INK)
+            + t(960, 1008, caption["text"], 36, "#fffff9") + '</svg>')
