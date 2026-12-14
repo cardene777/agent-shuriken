@@ -90,7 +90,9 @@ try {
     assert.equal(story.lang, 'ja');
     assert.deepEqual(story.chapters.map(chapter => chapter.id), ['what-is-a-graph']);
     const [chapter] = story.chapters;
-    assert.deepEqual(chapter.scenes.map(scene => scene.id), ['documents-to-graph']);
+    assert.deepEqual(chapter.scenes.map(scene => scene.id), [
+      'documents-to-graph', 'graph-answers-across-documents', 'four-stages', 'methods-per-stage',
+    ]);
     const [scene] = chapter.scenes;
     assert.equal(scene.captions.length, 4);
     assert.match(scene.captions[0].text,
@@ -113,6 +115,10 @@ try {
     const [timeline] = JSON.parse(run('node', ['-e', "console.log(JSON.stringify(require('./scripts/board-model.cjs').boards.map(board => board.timeline.steps)))"], example));
     assert.ok(timeline.some(step => step.type === 'replace' && step.animate), 'terms should move together');
     assert.ok(timeline.every(step => step.caption), 'captions should be continuous');
+    assert.ok(timeline.some(step => step.type === 'camera' && step.cameraTo.width === 3840),
+      'the camera should show the entire four-stage sheet');
+    assert.ok(timeline.every(step => step.end - step.start <= 4 * 30),
+      'a captioned drawing or hold should move on within four seconds');
     await review(example, '--chapter', chapter.id);
     if (process.env.WHITEBOARD_EXAMPLE_OUTPUT) {
       await cp(path.join(example, 'out', 'review'), path.resolve(process.env.WHITEBOARD_EXAMPLE_OUTPUT), {
