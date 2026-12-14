@@ -260,32 +260,51 @@ try {
       }
     }
   });
-  await check('one-rule-one-phrasing', async () => {
+  await check('rule-extraction-chapter', async () => {
     const sceneId = 'one-rule-one-phrasing';
     const {chapters} = await json(path.join(example, 'story.json'));
     const [, chapter] = chapters;
-    assert.deepEqual(chapter.scenes.map(scene => scene.id), [sceneId]);
-    const {frames, motions, edges, statuses, rules} = JSON.parse(run('node', ['-e', `
-      const {boardTimelineState, boards: [, {timeline, ink}]} = require('./scripts/board-model.cjs');
-      const stills = timeline.slides.map(slide =>
-        boardTimelineState(timeline, slide.end - 1).drawings.flatMap(({id}) => ink[id]));
+    assert.deepEqual(chapter.scenes.map(scene => scene.id), [sceneId, 'hearst-pattern', 'bootstrapping', 'rules-miss']);
+    const {frames, motions, edges, statuses, rules, centerline, typeLink, loopRoutes, summaryMarks} = JSON.parse(run('node', ['-e', `
+      const {boardTimelineState, boards: [, {timeline, ink, byScene}]} = require('./scripts/board-model.cjs');
+      const stills = Object.fromEntries(timeline.slides.map(slide => [slide.id,
+        boardTimelineState(timeline, slide.end - 1).drawings.flatMap(({id}) => ink[id])]));
+      const opening = byScene['one-rule-one-phrasing'].map(id => stills[id]);
+      const leadSlide = timeline.slides[0];
+      const {camera} = boardTimelineState(timeline, leadSlide.end - 1);
+      const leadFrames = opening[0].filter(({mark}) => mark?.kind === 'enclosure');
+      const last = scene => stills[byScene[scene].at(-1)];
+      const routes = scene => last(scene).flatMap(({route}) => route ? [[route.from, route.to]] : []);
+      const signs = strokes => strokes.flatMap(stroke => stroke.mark?.iconName ?? [])
+        .filter(name => ['check', 'cross'].includes(name));
       console.log(JSON.stringify({
         frames: timeline.slides.map(slide => slide.end - slide.start),
-        motions: timeline.steps.filter(step => step.type === 'replace' && step.animate &&
+        motions: timeline.steps.filter(step => step.slideId.startsWith('one-rule-one-phrasing-') &&
+          step.type === 'replace' && step.animate &&
           step.ids.some(id => ink[id].some(stroke => stroke.markAt))).length,
-        edges: stills.map(strokes => strokes.filter(stroke => stroke.route).length),
-        statuses: stills.map(strokes => strokes.flatMap(stroke => stroke.mark?.iconName ?? [])
-          .filter(name => ['check', 'cross'].includes(name))),
-        rules: stills.map(strokes => strokes.filter(stroke => stroke.mark?.id.endsWith('-pattern')).length),
+        edges: opening.map(strokes => strokes.filter(stroke => stroke.route).length),
+        statuses: opening.map(signs),
+        rules: opening.map(strokes => strokes.filter(stroke => stroke.mark?.id.endsWith('-pattern')).length),
+        centerline: leadFrames.map(({mark}) => (mark.x - camera.x) * 1920 / camera.width),
+        typeLink: routes('hearst-pattern'),
+        loopRoutes: routes('bootstrapping'),
+        summaryMarks: signs(last('rules-miss')),
       }));
     `], example));
     assert.ok(frames.every(length => length <= 4 * 30), 'caption changes should be at most four seconds apart');
+    assert.equal(centerline.length, 4, 'the opening board should have a rule and three document cards');
+    assert.ok(centerline.every(x => Math.abs(x - 960) < 0.01), 'outside document names should not shift the card column');
     assert.equal(motions, 3, 'the rule cards should slide into place');
     assert.deepEqual(edges, [0, 0, 1, 0, 1, 2]);
     assert.deepEqual(statuses, [[], ['check'], ['check'], ['cross'], ['check'], ['check', 'check']]);
     assert.deepEqual(rules, [1, 1, 1, 1, 2, 2]);
-    command(example, 'stills', '--scene', sceneId);
-    command(example, 'scene-list', '--scene', sceneId);
+    assert.deepEqual(typeLink, [['hearst-radium', 'hearst-category']]);
+    assert.deepEqual(loopRoutes, [
+      ['bootstrap-loop-rule', 'bootstrap-loop-pair'], ['bootstrap-loop-pair', 'bootstrap-loop-rule'],
+    ]);
+    assert.deepEqual(summaryMarks, ['check', 'check', 'cross', 'cross']);
+    command(example, 'stills', '--chapter', chapter.id);
+    command(example, 'scene-list', '--chapter', chapter.id);
     const html = await readFile(path.join(example, 'out/review/index.html'), 'utf8');
     assert.equal([...html.matchAll(/<figure>/g)].length, frames.length);
     assert.ok(html.includes(chapter.title));

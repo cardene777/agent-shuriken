@@ -11,3 +11,4 @@
 - Fit starter cards and the knowledge graph chapter to their content, and check for wide boxes and long connecting arrows.
 - Align sibling boxes and size each row or column to its widest content, with a board check for uneven widths.
 - Show how a sentence pattern extracts a research edge, misses a discovery sentence, and needs a second pattern for that wording.
+- Complete the rules chapter with Hearst patterns, a bootstrapping loop, and the limits of matching by wording alone. Center the opening cards independently of their document labels.
