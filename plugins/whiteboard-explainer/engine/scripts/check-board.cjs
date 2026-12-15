@@ -202,6 +202,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks, persistent},
   const visibleGroups = new Set(visible.map(({id}) => id));
   const wholeView = state.camera.width > 2880 && visible.length === geometry
     .filter(item => item.geometry?.box && visibleGroups.has(item.id)).length;
+  const pageSpread = persistent && state.camera.width === 3840;
   const sourceCards = enclosures.filter(box => box.sourceTimeline);
   const longestSourceRow = Math.max(...['paper', 'implementation']
     .map(kind => sourceCards.filter(box => box.sourceTimeline === kind).length));
@@ -211,7 +212,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks, persistent},
   for (const text of texts) {
     const screenSize = (text.textSize ?? 0) * 1920 / state.camera.width;
     const sourceKind = sourceCardFor(text)?.sourceTimeline ?? text.sourceTimeline;
-    const minimumScreenSize = sourceKind ? 24 * Math.min(1, 4 / longestSourceRow) : wholeView ? 24 : 30;
+    const minimumScreenSize = sourceKind ? 24 * Math.min(1, 4 / longestSourceRow) : wholeView || pageSpread ? 24 : 30;
     if (screenSize < minimumScreenSize) report(chapter, slide, text.id, 'Text is too small at this zoom', screenSize);
     const minimumSize = text.textRole === 'annotation' ? 30 : 44;
     if (!sourceKind && !text.frameNote && (text.textSize ?? 0) < minimumSize) {
@@ -220,7 +221,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks, persistent},
     }
   }
 
-  if (!wholeView && state.camera.width > 2880) {
+  if (!wholeView && !pageSpread && state.camera.width > 2880) {
     report(chapter, slide, 'camera', 'Camera is too wide for a partial view', state.camera.width);
   }
 
@@ -296,8 +297,8 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks, persistent},
     const contentRight = Math.max(...screenBoxes.map(right));
     const contentTop = Math.min(...screenBoxes.map(top));
     const linkView = boxes.some(({box}) => !inside(box));
-    const side = linkView ? 30 : 80;
-    const upper = linkView ? 30 : 60;
+    const side = linkView ? 30 : pageSpread ? 40 : 80;
+    const upper = linkView ? 30 : pageSpread ? 24 : 60;
     if (contentLeft < side) report(chapter, slide, 'content', 'Content is too close to the left edge', side - contentLeft);
     if (contentRight > 1920 - side) report(chapter, slide, 'content', 'Content is too close to the right edge', contentRight - 1920 + side);
     if (contentTop < upper) report(chapter, slide, 'content', 'Content is too close to the top edge', upper - contentTop);

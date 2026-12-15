@@ -135,7 +135,9 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
           const followingSteps = original.slice(i + 1, finalHold);
           const remaining = followingSteps.reduce((sum, next, index) => sum + next.end - next.start +
             Number(next.type === 'draw' && followingSteps[index - 1]?.type === 'draw'), 0);
-          frames = Math.max(frames, desiredEnd - trailing - cursor - remaining);
+          const available = desiredEnd - trailing - cursor - remaining;
+          // Give a longer opening drawing up to a quarter second of the title hold.
+          frames = Math.max(frames - Math.floor(fps / 4), available);
         } else if (!step.minimum) {
           frames = 0;
         }

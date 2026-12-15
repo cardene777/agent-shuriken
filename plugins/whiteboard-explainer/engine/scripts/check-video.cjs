@@ -39,6 +39,19 @@ function checkFrames(readFrame, fps, [start, end]) {
   return {problems, sampled: frames.size};
 }
 
+function restingTextProblems({active, camera, visible}) {
+  if (active.type !== 'hold' || active.slideId.endsWith(':opening')) return [];
+  const spread = camera.width >= 3840;
+  return visible.flatMap(mark => {
+    if (mark.kind !== 'text' || !mark.complete) return [];
+    const minimum = spread ? 24 : {heading: 60, annotation: 34, body: 44}[mark.textRole ?? 'body'];
+    const size = mark.textSize * 1920 / camera.width;
+    return size < minimum - .01 ? [
+      `${active.slideId}: ${mark.id} is ${size.toFixed(1)}px in a resting view (minimum ${minimum}px)`,
+    ] : [];
+  });
+}
+
 function checkInkEntries(timeline, ink, [start, end]) {
   const {boardTimelineState, drawInOrder} = require('./board-model.cjs');
   const problems = new Set();
@@ -78,7 +91,7 @@ function checkBoardContent(timeline, ink, [start, end], material = [], itemNames
       const isMaterial = mark.material && materialLines.some(sentence => sentence.includes(mark.text));
       const text = mark.text.trim().normalize('NFC');
       const prefix = `${active.slideId}: ${mark.id} (${text})`;
-      if (names.has(text) || mark.sourceReference) continue;
+      if (names.has(text)) continue;
       if (!isMaterial && (/[\u3002\uff1f\uff01?!]$/u.test(text) || textWidth(text) > shortWordLimit)) {
         problems.add(`${prefix} must be a short board label (at most ${shortWordLimit} full-width units)`);
       }
@@ -210,6 +223,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   problems.push(...checkDrawSpeed(timeline, ink, FPS, range));
   const byId = new Map(cues.map(cue => [cue.id, cue]));
   let previousEnd = range[0];
+  const restingProblems = new Set();
   for (const line of lines) {
     const cue = byId.get(line.id);
     if (!cue) {
@@ -222,6 +236,9 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
     }
     for (let frame = cue.start; frame < cue.end; frame++) {
       const state = boardInkFrame(timeline, ink, frame);
+      if (chapter.persistentSheet) {
+        for (const problem of restingTextProblems(state)) restingProblems.add(problem);
+      }
       const parts = line.captionParts;
       const part = parts?.findLast((_, index) => !index ||
         cue.start + Math.round(narration[line.id].pointing?.['caption:' + index] * FPS) <= frame);
@@ -236,6 +253,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
     problems.push(...pointingProblems(timeline, ink, line, cue, narration[line.id]?.pointing, FPS));
     previousEnd = cue.end;
   }
+  problems.push(...restingProblems);
   if (problems.length) {
     throw new Error(`Video check failed for ${compositionId} (sampled ${sampled} frames):\n${problems.join('\n')}`);
   }

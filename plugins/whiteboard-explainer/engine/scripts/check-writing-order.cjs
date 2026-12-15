@@ -4,10 +4,13 @@ function checkWritingOrder(timeline, ink, fps, [start, end]) {
   const drawnGroups = new Set(timeline.steps.flatMap(step => step.type === 'draw' ? step.ids : []));
   const textByBox = new Map();
   for (const id of drawnGroups) {
-    for (const {mark, weight} of ink[id] ?? []) {
-      if (!weight || mark?.kind !== 'text' || mark.virtual || mark.kindTag || mark.transferredWord) continue;
+    const group = ink[id] ?? [];
+    for (const {mark, weight, liftedFrom} of group) {
+      if (!weight || mark?.kind !== 'text' || mark.virtual || mark.kindTag) continue;
       const parent = mark.nameOf ?? mark.parents.at(-1);
       if (!parent) continue;
+      // A word can be inserted into a previously finished, empty slot.
+      if (liftedFrom && !group.some(stroke => stroke.mark?.id === parent)) continue;
       if (!textByBox.has(parent)) textByBox.set(parent, new Set());
       textByBox.get(parent).add(mark.id);
     }

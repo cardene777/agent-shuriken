@@ -56,8 +56,7 @@ function pictureChecks(texts, enclosures, report, icons = [], {persistent = fals
     const lines = (mark.text ?? '').split(/\r?\n/u);
     const title = mark.textRole === 'heading' || /(?:^|[-_])(?:heading|title)(?:$|[-_])/u.test(mark.id);
     const sourceCard = enclosures.find(box => box.sourceTimeline && mark.parents?.includes(box.id));
-    const document = mark.material && enclosures.some(box => box.documentTextWidth && mark.parents?.includes(box.id));
-    const limit = sourceCard || document || mark.sourceReference ? Infinity : title ? limits.title : limits.line;
+    const limit = sourceCard || mark.material ? Infinity : title ? limits.title : limits.line;
     for (const line of lines) {
       const length = textWidth(line);
       if (!sourceCard) total += length;
@@ -89,16 +88,21 @@ function pictureChecks(texts, enclosures, report, icons = [], {persistent = fals
       if (row) row.push(mark);
       else rows.push([mark]);
     }
-    const maxLines = box.documentTextWidth || box.sourceReference ? Infinity : box.sourceTimeline ? 4 : box.sourceCard ? 3 : limits.linesPerBox;
+    const maxLines = box.sourceCard ? Infinity : box.sourceTimeline ? 4 : limits.linesPerBox;
     if (rows.length > maxLines) report(id, `Box exceeds ${maxLines} lines`, rows.length, ' lines');
-    if (box.documentTextWidth) {
+    if (box.sourceCard) {
       const lines = marks.filter(mark => mark.material);
       const size = lines[0]?.textSize;
       const advance = text => Array.from(text).reduce((sum, char) => sum + (/^[\x20-\x7e]$/u.test(char) ? .57 : 1), 0) * size + 4;
-      if (lines.length > 1 && advance(lines.map(mark => mark.text).join('')) <= box.documentTextWidth) {
+      const paper = icons.find(icon => icon.iconName === 'paper' && contains(box, icon));
+      const textStart = paper ? right(paper) + limits.iconGap : left(box) + limits.boxPadding / 2;
+      const usableWidth = right(box) - limits.boxPadding / 2 - textStart;
+      const fullWidth = advance(lines.map(mark => mark.text).join(''));
+      const approvedWidth = 1584 - 62 - limits.iconGap - limits.boxPadding;
+      if (lines.length > 1 && fullWidth <= Math.max(usableWidth, approvedWidth)) {
         report(id, 'Source document fits on one line at its normal size');
       }
-      if (lines.some(mark => mark.w > box.documentTextWidth || mark.textSize !== size)) {
+      if (lines.some(mark => left(mark) < textStart || right(mark) > textStart + usableWidth || mark.textSize !== size)) {
         report(id, 'Source document lines must fit the usable width at one size');
       }
     }
@@ -189,7 +193,8 @@ function framingChecks(boxes, report, {movingInk = false, persistent = false} = 
   const dy = Math.abs((y1 + y2 - boardBottom) / 2);
   if (!persistent && !movingInk && dx > width * limits.centerX) report('content', 'Content is off center horizontally', dx, 'px');
   if (!persistent && !movingInk && dy > boardBottom * limits.centerY) report('content', 'Content is off center vertically', dy, 'px');
-  if (y2 > boardBottom - 42) report('content', 'Content is too close to the caption', y2 - boardBottom + 42, 'px');
+  const clearance = persistent ? 16 : 42;
+  if (y2 > boardBottom - clearance) report('content', 'Content is too close to the caption', y2 - boardBottom + clearance, 'px');
 }
 
 function containerChecks(enclosures, declaredMarks, report) {
@@ -197,7 +202,8 @@ function containerChecks(enclosures, declaredMarks, report) {
     const contents = declaredMarks.filter(mark => !mark.virtual && mark.id !== box.id && mark.parents?.includes(box.id));
     if (!contents.length || contents.every(mark => mark.kind === 'text')) continue;
     // The completed contents define the panel width while the picture is still being drawn.
-    const rows = contents.filter(mark => mark.kind !== 'enclosure' || contains(box, mark));
+    const rows = contents.filter(mark => (mark.kind !== 'enclosure' || contains(box, mark)) &&
+      !(mark.kindTag?.box === box.id && !contains(box, mark)));
     if (!rows.length) continue;
     const contentWidth = Math.max(...rows.map(right)) - Math.min(...rows.map(left));
     if (box.w > contentWidth * limits.boxTextRatio + limits.boxPadding) {

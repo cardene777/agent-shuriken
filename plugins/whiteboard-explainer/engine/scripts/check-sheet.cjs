@@ -80,7 +80,6 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
       report(`${mark.id} is ${size.toFixed(1)}px on screen; ${role} must be ${minimum}${whole ? 'px or more' : '–' + maximum + 'px'}`);
     }
     const key = whole ? 'whole-' + role : role;
-    if (mark.sourceReference) continue;
     if (!roleSizes.has(key)) roleSizes.set(key, size);
     if (Math.abs(size - roleSizes.get(key)) > .01) report(`${mark.id} changes the on-screen size for ${role}`);
   }
@@ -109,7 +108,7 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
     }
     if (gaps.some(gap => gap < minimumBoxGap)) report(`${first.id} needs at least ${minimumBoxGap}px between boxes`);
   }
-  if (camera.width < 3840 && documents.length && !visible.some(mark => mark.kindBox || mark.templatePart)) {
+  if (camera.width < 3840 && documents.length && !visible.some(mark => mark.kindBox)) {
     const cards = documents.map(toScreen);
     const offset = (Math.min(...cards.map(left)) + Math.max(...cards.map(right))) / 2 - 960;
     if (Math.abs(offset) > 1920 * .04) report('Source documents are off center in the camera view');
@@ -120,7 +119,8 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
       report('Source documents are off center vertically above the caption');
     }
   }
-  if (camera.width === 3840 && documents.length === sourceCount && visible.some(mark => mark.kindTag)) {
+  if (camera.width === 3840 && documents.length === sourceCount && visible.length === marks.length &&
+      visible.some(mark => mark.kindBox) && visible.some(mark => mark.kindTag)) {
     const screenMarks = visible.map(toScreen);
     const center = (Math.min(...screenMarks.map(top)) + Math.max(...screenMarks.map(bottom))) / 2;
     if (Math.abs(center - boardBottom / 2) > boardBottom * .03) {
@@ -136,6 +136,34 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
     if (!directlyBelow.length || left(mark) < points[0].x + 4 || right(mark) > points.at(-1).x - 4 ||
         gap < 10 || gap > 32) {
       report(`${mark.id} must sit 10–32px directly above its own arrow`);
+    }
+  }
+
+  const boxes = visible.filter(mark => mark.kind === 'enclosure');
+  for (const [index, box] of boxes.entries()) {
+    for (const other of boxes.slice(index + 1)) {
+      if (box.parents.includes(other.id) || other.parents.includes(box.id)) continue;
+      const gap = Math.hypot(Math.max(0, left(box) - right(other), left(other) - right(box)),
+        Math.max(0, top(box) - bottom(other), top(other) - bottom(box)));
+      if (gap < minimumBoxGap) report(`Gap from ${box.id} to ${other.id} is below ${minimumBoxGap}px`);
+    }
+    const tag = visible.filter(mark => mark.kindTag?.box === box.id);
+    if (!tag.length) continue;
+    const [glyph, word] = tag;
+    const backing = strokes.find(stroke => stroke.id === glyph.id)?.tagBacking;
+    if (tag.length !== 2 || glyph.kind !== 'icon' || word.kind !== 'text' ||
+        !tag.every(part => close(part.y, top(box))) || right(word) > right(box) ||
+        right(box) - right(word) > 48 || right(glyph) > left(word) ||
+        !backing || left(backing) > left(glyph) || right(backing) < right(word) ||
+        top(backing) > top(box) - 4 || bottom(backing) < top(box) + 4) {
+      report(`Kind icon and word need to cover the top-right border of ${box.id}`);
+    }
+  }
+
+  for (const picture of visible.filter(mark => mark.iconName === 'robot')) {
+    // Check scale in the reading view, even when this hold shows two pages.
+    if (picture.h * 1920 / Math.min(camera.width, 2240) < 240) {
+      report(`${picture.id} is too small for a main picture (minimum 240px tall in the reading view)`);
     }
   }
 }
@@ -155,7 +183,7 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
   const sources = new Set(chapter.sourceDocuments ?? []);
   const sourceCards = new Set([
     ...[...sources].flatMap(id => (ink[id] ?? []).filter(stroke => stroke.mark?.sourceCard)),
-    ...Object.values(ink).flat().filter(stroke => stroke.mark?.documentTextWidth),
+    ...Object.values(ink).flat().filter(stroke => stroke.mark?.sourceCard),
   ].map(stroke => stroke.mark.id));
   const roleSizes = new Map();
   const seenSources = new Set();
@@ -184,14 +212,13 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
       for (const stroke of strokes) {
         const mark = stroke.mark;
         if (strokeIds.has(stroke.id) || existing.some(other => other.id === stroke.id ||
-            (mark?.text && !mark.kindTag && !mark.material && !mark.templatePart && !mark.transferredWord
-              && other.mark?.text === mark.text && !other.mark.kindTag && !other.mark.material
-              && !other.mark.templatePart && !other.mark.transferredWord))) {
+            (mark?.text && !mark.virtual && !other.mark?.virtual && other.mark?.text === mark.text &&
+              close(mark.x, other.mark.x) && close(mark.y, other.mark.y)))) {
           report(step, `Draws a second copy of ${stroke.id}`);
         }
         strokeIds.add(stroke.id);
         if (mark?.kind === 'enclosure' && !closed(stroke.outlinePath)) report(step, `Outline is incomplete for ${stroke.id}`);
-        if (!mark?.text || mark.material || mark.sourceReference || mark.templatePart || /^\d+$/.test(mark.text)) continue;
+        if (!mark?.text || mark.material || /^\d+$/.test(mark.text)) continue;
         if (![...lineText.values()].some(text => text.includes(mark.spokenAs ?? mark.text))
             && !material.flat().some(text => text.includes(mark.text))) {
           report(step, `Label ${mark.text} needs a matching spoken phrase`);
@@ -223,7 +250,7 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
           top(mark) >= camera.y && bottom(mark) <= camera.y + camera.height)) whole = true;
     const boxes = marks.filter(mark => mark.kindBox);
     const hasKinds = marks.some(mark => mark.kindTag);
-    for (const [index, box] of boxes.entries()) {
+    for (const box of boxes) {
       const names = marks.filter(mark => mark.nameOf === box.id);
       if (!names.length || names.some(name => !close(name.x, box.x)) ||
           !close((Math.min(...names.map(top)) + Math.max(...names.map(bottom))) / 2, box.y)) {
@@ -234,11 +261,6 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
           tag.some(part => !close(part.y, top(box))) || right(tag[1]) > right(box) ||
           right(box) - right(tag[1]) > 48 || right(tag[0]) > left(tag[1]))) {
         report(step, `Kind icon and word need to sit on the top-right border of ${box.id}`);
-      }
-      for (const other of boxes.slice(index + 1)) {
-        const gap = Math.hypot(Math.max(0, left(box) - right(other), left(other) - right(box)),
-          Math.max(0, top(box) - bottom(other), top(other) - bottom(box)));
-        if (gap < minimumBoxGap) report(step, `Gap from ${box.id} to ${other.id} is below ${minimumBoxGap}px`);
       }
     }
   }

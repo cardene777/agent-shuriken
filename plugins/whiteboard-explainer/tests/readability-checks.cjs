@@ -39,15 +39,16 @@ function checkReadability() {
   framingChecks([box('small-centered', 960, 488, 400, 120)], report);
   assert.deepEqual(issues, []);
 
-  const document = {...box('source-document', 900, 400, 1200, 220), documentTextWidth: 1024};
+  const document = {...box('source-document', 900, 400, 1200, 220), sourceCard: true};
   const documentLine = (id, value, y) => ({
     ...text(id, value, 900, y, value.length * 48 + 4),
     material: true, textSize: 48, parents: [document.id],
   });
   pictureChecks([documentLine('full', wide.repeat(20), 400)], [document], report);
   assert.deepEqual(issues, []);
+  const narrowDocument = {...document, w: 1070, documentTextWidth: 800};
   pictureChecks([documentLine('first', wide.repeat(10), 370), documentLine('second', wide.repeat(10), 430)],
-    [document], report);
+    [narrowDocument], report);
   assert.ok(issues.splice(0).includes('Source document fits on one line at its normal size'));
 
   issues.length = 0;

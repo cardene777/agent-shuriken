@@ -16,15 +16,11 @@ export type Mark = Area & {
   column?: string;
   boxSeries?: {id: string; axis: 'row' | 'column'};
   sourceCard?: boolean;
-  documentTextWidth?: number;
   kindBox?: true;
   nameOf?: string;
   kindTag?: {box: string; part: 'icon' | 'word'};
   spokenAs?: string;
   sourceTimeline?: 'paper' | 'implementation';
-  sourceReference?: true;
-  templatePart?: true;
-  transferredWord?: true;
   stackRow?: {column: string; row: string};
   sideAttachment?: true;
   frameNote?: true;
@@ -66,6 +62,8 @@ export type Stroke = {
   opacityAt?: (p: number) => number;
   progressAt?: (p: number) => number;
   writeOn?: boolean;
+  liftedFrom?: string;
+  tagBacking?: Area;
   route?: Route;
   path?: {d: string; width: number};
   tracesRoute?: {id: string; reverse: boolean};

@@ -102,8 +102,10 @@ export function kindTag(id: string, box: Area, symbol: IconName, word: string, c
   glyph.mark!.kindTag = {box: id, part: 'icon'};
   name.mark!.kindTag = {box: id, part: 'word'};
   const drawIcon = glyph.draw;
+  const backing = {x: x + w / 2, y, w, h: size * 1.04};
+  glyph.tagBacking = backing;
   glyph.draw = progress => createElement(Fragment, null,
-    createElement('rect', {x, y: y - size * .52, width: w, height: size * 1.04, rx: inset, fill: '#fcfdfa'}),
+    createElement('rect', {x, y: y - size * .52, width: backing.w, height: backing.h, rx: inset, fill: '#fcfdfa'}),
     drawIcon(progress));
   return [glyph, name];
 }
@@ -121,6 +123,7 @@ export function liftLabel(stroke: Stroke, source: Mark, color: string): Stroke {
   return {
     ...stroke,
     writeOn: false,
+    liftedFrom: source.id,
     inkLength: Math.min(980, distance * .30),
     markAt: p => p >= 1 ? mark : undefined,
     draw(p) {
