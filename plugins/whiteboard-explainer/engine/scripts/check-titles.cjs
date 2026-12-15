@@ -13,7 +13,7 @@ function checkTitles(board, story = readStory()) {
   const steps = timeline.steps.filter(step => step.slideId === opening.id);
   const hold = steps.find(step => step.type === 'hold');
   const draw = steps.find(step => step.type === 'draw' && step.ids.includes(opening.id));
-  const erase = steps.at(-1);
+  const erase = steps.find(step => step.type === 'erase' && step.ids?.includes(opening.id));
   if (!draw || !hold || draw.end > hold.start || erase?.type !== 'erase' ||
       !erase.ids?.includes(opening.id) || erase.end - erase.start > .5 * FPS) {
     problems.push('Missing or incomplete drawn title board: ' + opening.id);
@@ -22,6 +22,15 @@ function checkTitles(board, story = readStory()) {
   const frame = boardInkFrame(timeline, ink, hold.end - 1);
   const visible = new Set(frame.visible.filter(mark => mark.kind === 'text').map(mark => mark.id));
   const labels = (ink[opening.id] ?? []).filter(stroke => visible.has(stroke.id));
+  if (opening.documentSheet) {
+    const scale = 1920 / hold.cameraTo.width;
+    for (const [index, {mark}] of labels.entries()) {
+      const size = mark.textSize * scale;
+      if (index === 0 ? size < 44 || size > 54 : size < 60 || size > 68) {
+        problems.push('Opening text is outside its screen-size range: ' + mark.id);
+      }
+    }
+  }
   const actual = labels.map(stroke => stroke.mark.text);
   const lastTitle = labels.at(-1)?.mark;
   const underline = ink[opening.id]?.find(stroke => stroke.id === opening.id + '-underline')?.path;

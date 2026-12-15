@@ -36,7 +36,7 @@ function narrationLines(story, chapter, scene) {
   const number = story.chapters.findIndex(item => item.id === chapter.id) + 1;
   const {opening} = titleBoards(chapter, number, story.lang);
   return [{id: opening.id, text: opening.narration, caption: opening.caption, captionParts: opening.captionParts,
-    pointsTo: chapter.openingPointsTo, gap: .15}, ...lines];
+    pointsTo: chapter.openingPointsTo, gap: board.openingInk?.length ? 1 / 3 : .15}, ...lines];
 }
 
 function videoName(story, chapter, scene, voice) {

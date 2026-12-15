@@ -16,6 +16,7 @@ export type Mark = Area & {
   column?: string;
   boxSeries?: {id: string; axis: 'row' | 'column'};
   sourceCard?: boolean;
+  documentTextWidth?: number;
   kindBox?: true;
   nameOf?: string;
   kindTag?: {box: string; part: 'icon' | 'word'};
@@ -28,7 +29,7 @@ export type Mark = Area & {
   text?: string;
   material?: true;
   textSize?: number;
-  textRole?: 'body' | 'annotation';
+  textRole?: 'body' | 'annotation' | 'heading';
   textRotation?: number;
   textLeft?: number;
   routeLabel?: {routeId: string; axis: 'horizontal' | 'vertical'; lineGap: number; targetSegment?: boolean};
@@ -90,7 +91,7 @@ export function label(
   parents: string[] = [],
   group?: string,
   row?: string,
-  textRole: 'body' | 'annotation' = 'body',
+  textRole: Mark['textRole'] = 'body',
 ): Stroke {
   return marked({
     id,

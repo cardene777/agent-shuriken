@@ -11,7 +11,7 @@ export type DrawStep = {
   fixedPace?: boolean;
 };
 export type ReplaceStep = {type: 'replace'; ids: readonly string[]; seconds: number; animate?: boolean};
-export type HoldStep = {type: 'hold'; seconds: number};
+export type HoldStep = {type: 'hold'; seconds: number; minimum?: true};
 export type EraseStep = {type: 'erase'; seconds: number; ids?: readonly string[]};
 export type TurnStep = {type: 'turn'; to: CameraRect; seconds: number};
 export type BoardStep = CameraStep | DrawStep | ReplaceStep | HoldStep | EraseStep | TurnStep;
@@ -128,7 +128,7 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
             throw new Error(`${slide.id}: drawing exceeds the speech window by ${((cursor - desiredEnd + trailing) / fps).toFixed(2)}s`);
           }
           frames = Math.max(slide.keepFinalHold ? frames : 0, desiredEnd - trailing - cursor);
-        } else {
+        } else if (!step.minimum) {
           frames = 0;
         }
       }

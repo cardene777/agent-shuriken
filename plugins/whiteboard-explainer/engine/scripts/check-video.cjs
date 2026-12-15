@@ -66,7 +66,7 @@ function checkInkEntries(timeline, ink, [start, end]) {
 function checkBoardContent(timeline, ink, [start, end], material = [], itemNames = []) {
   const {boardInkFrame} = require('./board-model.cjs');
   const {textWidth} = require('./readability.cjs');
-  const materialLines = new Set(material.flat());
+  const materialLines = material.map(lines => lines.join(''));
   const problems = new Set();
   const shortWordLimit = 12;
   const names = new Set(itemNames.map(text => text.normalize('NFC')));
@@ -75,7 +75,7 @@ function checkBoardContent(timeline, ink, [start, end], material = [], itemNames
     const subtitle = caption.normalize('NFKC');
     for (const mark of visible) {
       if (!mark.text) continue;
-      const isMaterial = mark.material && materialLines.has(mark.text);
+      const isMaterial = mark.material && materialLines.some(sentence => sentence.includes(mark.text));
       const text = mark.text.trim().normalize('NFC');
       const prefix = `${active.slideId}: ${mark.id} (${text})`;
       if (names.has(text)) continue;
@@ -169,9 +169,15 @@ function pointingProblems(timeline, ink, line, cue, pointing = {}, fps = 30) {
       const drawn = state.drawings.find(group => group.id === id && !group.erased);
       const complete = drawn && ink[id]?.length && ink[id].every(stroke =>
         stroke.mark?.virtual || state.visible.some(mark => mark.groupId === id && mark.id === stroke.id && mark.complete));
+      const documentFrames = new Set(ink[id]?.filter(stroke => stroke.mark?.material)
+        .flatMap(stroke => stroke.mark.parents));
+      const documentComplete = [...documentFrames].every(parent =>
+        state.visible.some(mark => mark.id === parent && mark.kind === 'enclosure' && mark.complete) &&
+        Object.values(ink).flat().filter(stroke => stroke.mark?.kind === 'icon' && stroke.mark.parents.includes(parent))
+          .every(stroke => state.visible.some(mark => mark.id === stroke.id && mark.complete)));
       const announced = !pointer.draws || timeline.steps.some(step => step.type === 'draw' &&
         step.slideId === line.id && step.ids.includes(id) && step.start < cue.end && step.end > cue.start);
-      if (!complete || !announced) {
+      if (!complete || !documentComplete || !announced) {
         problems.push(`${line.id}: "${pointer.phrase}" points to ${id}, which is not fully drawn and visible ${pointer.draws ? 'by the end of the announced drawing' : 'when the pointing phrase is spoken'}`);
       }
     }

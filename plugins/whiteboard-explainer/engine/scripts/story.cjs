@@ -177,7 +177,7 @@ function checkExplanation(story) {
   const earlier = new Set(['question']);
   const unused = new Map();
   const introduced = new Set();
-  function linked(id, line, follows, {pointsTo = [], introduces = [], uses = []} = {}) {
+  function linked(id, line, follows, {pointsTo = [], introduces = [], uses = []} = {}, sources = []) {
     if (!relations.has(follows?.relation) || !earlier.has(follows?.line)) {
       throw new Error(id + ': follows must name an earlier line and a valid relation');
     }
@@ -202,6 +202,11 @@ function checkExplanation(story) {
           (pointer.draws !== undefined && pointer.draws !== true)) {
         throw new Error(id + ': each pointing phrase must name the ink it points to');
       }
+      const count = pointer.phrase.match(/\u3053\u306e([0-9]+)\u3064\u306e\u6587\u66f8/u)?.[1];
+      if (sources.length && count && (pointer.draws || pointer.ink.length !== Number(count) ||
+          pointer.ink.some(group => !sources.includes(group)))) {
+        throw new Error(id + ': counted document references must name each source and be visible at phrase onset');
+      }
     }
     for (const [phrase] of line.matchAll(pointingWords)) {
       if (!pointsTo.some(pointer => pointer.phrase.includes(phrase))) {
@@ -220,11 +225,11 @@ function checkExplanation(story) {
     }
     if (chapter.scenes[0].captions[0].narration) {
       linked(chapter.id + ':opening', chapter.openingNarration ?? chapter.title + ' ' + (chapter.point ?? ''),
-        chapter.openingFollows, {pointsTo: chapter.openingPointsTo});
+        chapter.openingFollows, {pointsTo: chapter.openingPointsTo}, chapter.sourceDocuments);
     }
     for (const scene of chapter.scenes) {
       scene.captions.forEach((caption, index) =>
-        linked(captionId(scene, index), caption.narration ?? caption.text, caption.follows, caption));
+        linked(captionId(scene, index), caption.narration ?? caption.text, caption.follows, caption, chapter.sourceDocuments));
     }
   }
   if (unused.size) throw new Error([...unused].map(([name, id]) => id + ': unused example item: ' + name).join('\n'));

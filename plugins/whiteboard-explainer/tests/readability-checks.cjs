@@ -33,8 +33,22 @@ function checkReadability() {
 
   issues.length = 0;
   framingChecks([box('corner', 428, 220, 500, 260)], report);
-  assert.deepEqual(issues, ['Content is off center horizontally', 'Content is off center vertically',
-    'Content covers less than 60% of either board dimension']);
+  assert.deepEqual(issues, ['Content is off center horizontally', 'Content is off center vertically']);
+
+  issues.length = 0;
+  framingChecks([box('small-centered', 960, 488, 400, 120)], report);
+  assert.deepEqual(issues, []);
+
+  const document = {...box('source-document', 900, 400, 1200, 220), documentTextWidth: 1024};
+  const documentLine = (id, value, y) => ({
+    ...text(id, value, 900, y, value.length * 48 + 4),
+    material: true, textSize: 48, parents: [document.id],
+  });
+  pictureChecks([documentLine('full', wide.repeat(20), 400)], [document], report);
+  assert.deepEqual(issues, []);
+  pictureChecks([documentLine('first', wide.repeat(10), 370), documentLine('second', wide.repeat(10), 430)],
+    [document], report);
+  assert.ok(issues.splice(0).includes('Source document fits on one line at its normal size'));
 
   issues.length = 0;
   framingChecks([box('wide', 960, 488, 1152, 280)], report);

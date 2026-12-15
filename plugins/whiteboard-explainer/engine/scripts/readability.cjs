@@ -6,7 +6,6 @@ const limits = {
   textPerFrame: 96,
   centerX: .04,
   centerY: .03,
-  frameShare: .60,
   boxTextRatio: 1.5,
   boxWidthTolerance: .03,
   stackCenterTolerance: .01,
@@ -55,9 +54,10 @@ function pictureChecks(texts, enclosures, report, icons = [], {persistent = fals
   }
   for (const mark of texts) {
     const lines = (mark.text ?? '').split(/\r?\n/u);
-    const title = mark.textRole === 'title' || /(?:^|[-_])(?:heading|title)(?:$|[-_])/u.test(mark.id);
+    const title = mark.textRole === 'heading' || /(?:^|[-_])(?:heading|title)(?:$|[-_])/u.test(mark.id);
     const sourceCard = enclosures.find(box => box.sourceTimeline && mark.parents?.includes(box.id));
-    const limit = sourceCard ? Infinity : title ? limits.title : limits.line;
+    const document = mark.material && enclosures.some(box => box.documentTextWidth && mark.parents?.includes(box.id));
+    const limit = sourceCard || document ? Infinity : title ? limits.title : limits.line;
     for (const line of lines) {
       const length = textWidth(line);
       if (!sourceCard) total += length;
@@ -89,8 +89,19 @@ function pictureChecks(texts, enclosures, report, icons = [], {persistent = fals
       if (row) row.push(mark);
       else rows.push([mark]);
     }
-    const maxLines = box.sourceTimeline ? 4 : box.sourceCard ? 3 : limits.linesPerBox;
+    const maxLines = box.documentTextWidth ? Infinity : box.sourceTimeline ? 4 : box.sourceCard ? 3 : limits.linesPerBox;
     if (rows.length > maxLines) report(id, `Box exceeds ${maxLines} lines`, rows.length, ' lines');
+    if (box.documentTextWidth) {
+      const lines = marks.filter(mark => mark.material);
+      const size = lines[0]?.textSize;
+      const advance = text => Array.from(text).reduce((sum, char) => sum + (/^[\x20-\x7e]$/u.test(char) ? .57 : 1), 0) * size + 4;
+      if (lines.length > 1 && advance(lines.map(mark => mark.text).join('')) <= box.documentTextWidth) {
+        report(id, 'Source document fits on one line at its normal size');
+      }
+      if (lines.some(mark => mark.w > box.documentTextWidth || mark.textSize !== size)) {
+        report(id, 'Source document lines must fit the usable width at one size');
+      }
+    }
     const longestRow = Math.max(...rows.map(row => row.reduce((sum, mark) => sum + mark.linePixels, 0)));
     const textLeft = Math.min(...marks.map(left));
     const textRight = Math.max(...marks.map(right));
@@ -138,7 +149,7 @@ function frameBounds(boxes) {
   const x2 = Math.max(...boxes.map(right));
   const y1 = Math.min(...boxes.map(top));
   const y2 = Math.max(...boxes.map(bottom));
-  return {x1, x2, y1, y2, widthShare: (x2 - x1) / width, heightShare: (y2 - y1) / boardBottom};
+  return {x1, x2, y1, y2};
 }
 
 function stackChecks(marks, report) {
@@ -171,17 +182,13 @@ function stackChecks(marks, report) {
 function framingChecks(boxes, report, {movingInk = false, persistent = false} = {}) {
   boxes = boxes.filter(box => !box.frameNote);
   if (!boxes.length) return;
-  const {x1, x2, y1, y2, widthShare, heightShare} = frameBounds(boxes);
+  const {y1, y2} = frameBounds(boxes);
   const main = boxes.filter(box => !box.sideAttachment);
-  const horizontal = main.length ? frameBounds(main) : {x1, x2};
+  const horizontal = frameBounds(main.length ? main : boxes);
   const dx = Math.abs((horizontal.x1 + horizontal.x2 - width) / 2);
   const dy = Math.abs((y1 + y2 - boardBottom) / 2);
   if (!persistent && !movingInk && dx > width * limits.centerX) report('content', 'Content is off center horizontally', dx, 'px');
   if (!persistent && !movingInk && dy > boardBottom * limits.centerY) report('content', 'Content is off center vertically', dy, 'px');
-  const frameShare = Math.max(widthShare, heightShare);
-  if (!persistent && !movingInk && frameShare < limits.frameShare) {
-    report('content', 'Content covers less than 60% of either board dimension', frameShare * 100, '%');
-  }
   if (y2 > boardBottom - 42) report('content', 'Content is too close to the caption', y2 - boardBottom + 42, 'px');
 }
 

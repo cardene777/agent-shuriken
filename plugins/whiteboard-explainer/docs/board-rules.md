@@ -8,11 +8,13 @@ Wipe a small sheet after the reader has seen the whole scene. On a large sheet, 
 
 Draw the chapter number and title from the scene list. Underline the title with at most 8% of its width extending past either edge. Put the chapter point in the opening caption and speak it with the number and title. Start the opening narration as the title pen starts. Erase the opening within 0.5 seconds. Keep numbered scene headings in the scene list and continue directly between the teaching drawings.
 
-Plan a large sheet as one 3840 × 2160 drawing. Begin with a 1920 × 1080 view. After drawing a part, pull back to add its connection. Keep text and icons inside the frame. Use 56 px for body text and 84 px for headings so they stay legible when the camera shows the full sheet. Leave this view on screen long enough to see how the parts relate.
+Plan a large sheet as one 3840 × 2160 drawing. After drawing a part, pull back to add its connection. Keep text and icons inside the frame. Leave the whole-sheet view on screen long enough to see how the parts relate.
 
 ## Lay out the marks
 
-Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 3% of its height from the center. Fill at least 60% of either dimension by zooming in on the group or enlarging the type. Keep the gaps short as you scale. Leave space between groups and keep strokes clear of labels.
+Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 3% of its height from the center. Leave empty space around the drawing and between groups. Keep strokes clear of labels.
+
+On a persistent source-document sheet, measure text at each resting 1920 × 1080 view. Use the same rendered size for each role across close views. Use 44–54 px for body and box text, 60–68 px for board headings, and 34–42 px for tags and arrow labels. Keep text at 24 px or more on the whole sheet. Use `boardHeading` to draw an underline that spans the text and extends up to 8% beyond each edge. Leave at least 1.5 times the gap between boxes between the underline and the first box.
 
 Show relationships with arrows, shapes, and movement. Keep an arrow's shaft at least 120 px long and at most 1.15 times the wider box it connects. Measure the full shaft, including bends. For a labeled arrow between columns, keep the horizontal gap within the label width plus 64 board pixels. Use horizontal, vertical, or right-angle routes between ports. Check that the shaft starts on the visible source edge and a full arrowhead touches and points into the target edge. Keep labels clear of neighboring arrows, and trace existing routes when highlighting a path. Leave at least 48 px between unrelated marks and at least 24 px between a label and its enclosing frame.
 
@@ -22,14 +24,14 @@ The checker flags width differences greater than 3% of the widest sibling in a s
 
 The checker flags a horizontal difference greater than 1% of frame width between stacked rows at the current zoom. It uses the midpoint of each row's bounds and excludes side labels and status icons defined as side attachments.
 
-- Good still. Three stacked document cards fit the longest line in the stack, and the camera makes the aligned cards fill most of the board height.
+- Good still. Three evenly spaced document cards have an icon on the left and one centered sentence each.
 - Bad still. The cards step in and out at both edges, and their labels sit at different distances from the cards.
 
 Use captions for sentences. Draw headings, names, arrow labels, and short tags of at most 12 full-width units. Keep labels of six or more characters out of the caption except for declared item names and phrases shared deliberately with the narration. Use the full names declared in `story.example.terms` where the example needs a longer name or the narration says that name. Put document lines that viewers need to inspect in `story.example.material` and set `mark.material` to `true` on the corresponding strokes. An isolated view can show six text-bearing boxes and 96 full-width text units. A persistent sheet preserves its spatial relationships in the wider view. The checker counts a printable ASCII character as 0.57 units. Draw label-and-value relationships and alternatives with marks instead of spacing or slashes.
 
 Use `kindTag` to place an icon and word on the top-right border of a graph box. Center the name inside the box on both axes. Leave at least 48 board pixels between graph boxes.
 
-Keep all marked source document lines verbatim. Assign them to `sourceDocuments` in the order declared in `story.example.material`. A lifted word travels from its highlighted source to its box while the original stays legible.
+Keep all marked source document lines verbatim. Assign them to `sourceDocuments` in the order declared in `story.example.material`. Use `sourceDocumentLayout` to reserve space for the left icon and center the sentence in the remaining usable width. Set the frame's `documentTextWidth` to that width. Wrap a sentence only when it exceeds that width at the normal size. A lifted word travels from its highlighted source to its box while the original stays legible.
 
 ## Review the drawings
 

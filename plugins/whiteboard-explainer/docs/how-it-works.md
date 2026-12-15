@@ -6,7 +6,7 @@ The scaffold copies the engine and creates `story.json` in a new directory. Ever
 
 Plan around one `question` and connect adjacent chapters through the same text in `flow.toNext` and `flow.fromPrevious`. Use `null` at the outer ends. In `follows` and `openingFollows`, give the earlier `line` ID and a `relation` of `answer`, `reason`, `consequence`, `contrast`, `next step`, or `example`. Use `question` for the first link, `<chapter-id>:opening` for an opening, and `<scene-id>-caption-1` for a scene's first line. Each example ID in `introduces` must occur in a later line's `uses`.
 
-For a phrase pointing to the board, add `pointsTo` with the literal `phrase` and its `ink` group IDs. A video check requires the target fully drawn and visible when the aligned phrase is spoken. Use `draws: true` only when the line announces drawing that target, which must finish by the end of the line.
+For a phrase pointing to the board, add `pointsTo` with the literal `phrase` and all of its `ink` group IDs. The video check requires every target fully drawn and visible at the first sound of the aligned phrase. For a counted reference to source documents, name one source group per document. Use `draws: true` only for an announcement of a drawing that finishes by the end of the line.
 
 The board model turns each chapter into a 3840 × 2160 sheet with up to four scenes. A scene can specify two cards, each with an icon, title, and up to two short lines. Card styles include a question bubble, a folded document, and a marked result. A final caption with `"view": "whole"` pulls back to show the whole sheet and its overview strip.
 

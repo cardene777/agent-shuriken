@@ -1,4 +1,4 @@
-const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
+const {getBoundingBox, getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
 const {captionId} = require('./story.cjs');
 const {boardBottom} = require('./readability.cjs');
 
@@ -60,7 +60,7 @@ function verbatimCaptionProblems(timeline, chapter, opening) {
   });
 }
 
-function checkRestingLayout(camera, marks, routes, sourceCount, report) {
+function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, report) {
   const boardRight = camera.x + camera.width;
   const boardEnd = camera.y + camera.height;
   const visible = marks.filter(mark => right(mark) > camera.x && left(mark) < boardRight &&
@@ -69,11 +69,50 @@ function checkRestingLayout(camera, marks, routes, sourceCount, report) {
   const toScreen = mark => ({...mark, x: (mark.x - camera.x) * scale, y: (mark.y - camera.y) * scale,
     w: mark.w * scale, h: mark.h * scale});
   const documents = visible.filter(mark => mark.sourceCard);
+  const whole = camera.width === 3840;
+  const ranges = {body: [44, 54], heading: [60, 68], annotation: [34, 42]};
+  for (const mark of visible.filter(mark => mark.kind === 'text')) {
+    const role = mark.textRole ?? 'body';
+    const size = mark.textSize * scale;
+    const [minimum, maximum] = whole ? [24, Infinity] : ranges[role];
+    if (size < minimum - .01 || size > maximum + .01) {
+      report(`${mark.id} is ${size.toFixed(1)}px on screen; ${role} must be ${minimum}${whole ? 'px or more' : '–' + maximum + 'px'}`);
+    }
+    const key = whole ? 'whole-' + role : role;
+    if (!roleSizes.has(key)) roleSizes.set(key, size);
+    if (Math.abs(size - roleSizes.get(key)) > .01) report(`${mark.id} changes the on-screen size for ${role}`);
+  }
+  const headings = visible.filter(mark => mark.textRole === 'heading');
+  for (const heading of headings) {
+    const underline = strokes.find(stroke => stroke.id === heading.id + '-underline')?.path;
+    const bounds = underline && getBoundingBox(underline.d);
+    const half = (heading.w - 4) / 2;
+    const overhangs = bounds && [heading.x - half - bounds.x1, bounds.x2 - heading.x - half]
+      .map(value => value + underline.width / 2);
+    if (!bounds || overhangs.some(value => value < 0 || value > half * .16) ||
+        bounds.y1 - underline.width / 2 <= bottom(heading)) {
+      report(`${heading.id} needs an underline below the text with at most 8% overhang on each side`);
+      continue;
+    }
+    const boxes = visible.filter(mark => mark.kind === 'enclosure' && top(mark) > heading.y &&
+      right(mark) > left(heading) && left(mark) < right(heading)).sort((a, b) => top(a) - top(b));
+    const first = boxes[0];
+    if (!first) continue;
+    const siblings = boxes.filter(mark => mark.boxSeries?.id && mark.boxSeries.id === first.boxSeries?.id &&
+      mark.boxSeries.axis === 'column');
+    const gaps = siblings.slice(1).map((mark, i) => top(mark) - bottom(siblings[i]));
+    const space = top(first) - bounds.y2 - underline.width / 2;
+    if (space < 1.5 * Math.max(minimumBoxGap, ...gaps)) {
+      report(`${heading.id} needs at least 1.5 times the box gap below its underline`);
+    }
+    if (gaps.some(gap => gap < minimumBoxGap)) report(`${first.id} needs at least ${minimumBoxGap}px between boxes`);
+  }
   if (camera.width < 3840 && documents.length && !visible.some(mark => mark.kindBox)) {
     const cards = documents.map(toScreen);
     const offset = (Math.min(...cards.map(left)) + Math.max(...cards.map(right))) / 2 - 960;
     if (Math.abs(offset) > 1920 * .04) report('Source documents are off center in the camera view');
-    const layout = visible.map(toScreen);
+    const layout = visible.filter(mark => mark.sourceCard || mark.textRole === 'heading' ||
+      documents.some(card => mark.parents?.includes(card.id))).map(toScreen);
     const center = (Math.min(...layout.map(top)) + Math.max(...layout.map(bottom))) / 2;
     if (Math.abs(center - boardBottom / 2) > boardBottom * .03) {
       report('Source documents are off center vertically above the caption');
@@ -86,7 +125,7 @@ function checkRestingLayout(camera, marks, routes, sourceCount, report) {
       report('Whole-sheet content is off center vertically in the camera view');
     }
   }
-  const byId = new Map(routes.map(route => [route.id, route]));
+  const byId = new Map(strokes.flatMap(stroke => stroke.route ? [[stroke.route.id, stroke.route]] : []));
   for (const mark of visible.filter(mark => mark.routeLabel?.targetSegment)) {
     const route = byId.get(mark.routeLabel.routeId);
     const points = route?.arrow.centerline;
@@ -113,14 +152,18 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
   const groups = new Map();
   const activeInk = () => [...groups.values()].flat();
   const sources = new Set(chapter.sourceDocuments ?? []);
-  const sourceCards = new Set([...sources].flatMap(id => (ink[id] ?? []).filter(stroke => stroke.mark?.sourceCard)
-    .map(stroke => stroke.mark.id)));
+  const sourceCards = new Set([
+    ...[...sources].flatMap(id => (ink[id] ?? []).filter(stroke => stroke.mark?.sourceCard)),
+    ...Object.values(ink).flat().filter(stroke => stroke.mark?.documentTextWidth),
+  ].map(stroke => stroke.mark.id));
+  const roleSizes = new Map();
   const seenSources = new Set();
   let whole = false;
   let started = false;
   const report = (step, message) => issues.push(`${step.slideId}: ${message}`);
   for (const step of timeline.steps) {
-    if (step.slideId.endsWith(':opening')) continue;
+    const title = step.slideId === chapter.id + ':opening';
+    if (title && (step.type !== 'draw' || step.ids.includes(step.slideId))) continue;
     if (step.type === 'turn' && started) report(step, 'The chapter uses more than one teaching sheet');
     started = true;
     if (step.type === 'replace') report(step, 'Sheet ink must be erased and drawn explicitly');
@@ -170,7 +213,7 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
     const marks = strokes.flatMap(stroke => stroke.mark?.virtual ? [] : stroke.mark ?? []);
     const camera = step.cameraTo;
     if (sourceCards.size) {
-      checkRestingLayout(camera, marks, strokes.flatMap(stroke => stroke.route ?? []), sourceCards.size,
+      checkRestingLayout(camera, marks, strokes, sourceCards.size, roleSizes,
         message => report(step, message));
     }
     if (step.end - step.start >= fps && camera.width === 3840 && camera.height === 2160 && sources.size === seenSources.size &&

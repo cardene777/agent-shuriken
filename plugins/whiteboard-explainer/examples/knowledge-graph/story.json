@@ -58,9 +58,9 @@
                   "phrase": "この3つの文書",
                   "ink": [
                     "read-1",
-                    "read-2"
-                  ],
-                  "draws": true
+                    "read-2",
+                    "read-3"
+                  ]
                 }
               ],
               "introduces": [

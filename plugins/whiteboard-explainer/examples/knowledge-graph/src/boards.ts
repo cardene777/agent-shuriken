@@ -2,7 +2,8 @@ import {createElement, Fragment} from 'react';
 import {getLength, getPointAtLength, translatePath} from '@remotion/paths';
 import story from '../story.json';
 import {
-  box, boxSeries, boxWidth, fitBoardCamera, iconBoxLayout, kindTag, liftLabel, rowCenters, sideAttachment, sideLabel, stackRow,
+  boardHeading, box, boxSeries, boxWidth, fitBoardCamera, iconBoxLayout, kindTag, liftLabel, rowCenters,
+  sideAttachment, sideLabel, sourceDocumentLayout, stackRow,
 } from './videos/whiteboard/board/boardParts';
 import {colors} from './videos/whiteboard/board/boardKit';
 import {pinnedSources, sourceCards, sourceTimeline, sourceView, type Source} from './videos/whiteboard/board/sourceCards';
@@ -21,20 +22,23 @@ const textSize = 46;
 const nameSize = 44;
 const {material, terms: names, relations} = story.example;
 const documentLines = material.slice(0, 3);
-const peopleColumn = 2000;
-const nameWidth = 800;
+const bodySize = 56;
+const headingSize = 75;
+const annotationSize = 49;
+const peopleColumn = 2476;
+const nameWidth = 564;
 const nodeHeight = 142;
-const targetLeft = 2800;
+const targetLeft = 3108;
 const topic = (w: number) => ({x: targetLeft + w / 2, w});
 const graphNodes = {
   alias: {text: names.alias, x: peopleColumn, y: 600, w: nameWidth, h: nodeHeight, color: people, kind: 'person', tag: '人'},
   marie: {text: names.marie, x: peopleColumn, y: 960, w: nameWidth, h: nodeHeight, color: people, kind: 'person', tag: '人'},
-  pierre: {text: names.pierre, x: peopleColumn, y: 1390, w: nameWidth, h: nodeHeight, color: people, kind: 'person', tag: '人'},
-  prize: {text: names.prize, ...topic(800), y: 600, h: nodeHeight, color: violet, kind: 'trophy', tag: '賞'},
-  radioactivity: {text: names.radioactivity, ...topic(358), y: 865, h: nodeHeight, color: documentColor, kind: 'topic', tag: '物'},
-  university: {text: names.university, ...topic(420), y: 1130, h: nodeHeight, color: colors.teal, kind: 'globe', tag: '場所'},
+  pierre: {text: names.pierre, x: peopleColumn, y: 1337, w: nameWidth, h: nodeHeight, color: people, kind: 'person', tag: '人'},
+  prize: {text: names.prize, ...topic(536), y: 600, h: nodeHeight, color: violet, kind: 'trophy', tag: '賞'},
+  radioactivity: {text: names.radioactivity, ...topic(306), y: 865, h: nodeHeight, color: documentColor, kind: 'topic', tag: '物'},
+  university: {text: names.university, ...topic(378), y: 1130, h: nodeHeight, color: colors.teal, kind: 'globe', tag: '場所'},
   merged: {text: names.marie, x: peopleColumn, y: 865, w: nameWidth, h: 204, color: people, kind: 'person', tag: '人'},
-  radium: {text: names.radium, ...topic(430), y: 1390, h: nodeHeight, color: documentColor, kind: 'topic', tag: '物'},
+  radium: {text: names.radium, ...topic(390), y: 1337, h: nodeHeight, color: documentColor, kind: 'topic', tag: '物'},
 } as const;
 const terms = [
   {text: names.marie, color: people}, {text: names.prize, color: violet},
@@ -94,23 +98,28 @@ function highlightWords(stroke: Stroke, highlights = terms): Stroke[] {
   });
 }
 
-const sheetDocumentX = 730;
-const documentY = [560, 799, 1038];
-const documentSize = 64;
-const documentLayout = iconBoxLayout(documentLines[0], sheetDocumentX, documentSize, 80,
-  Math.max(...documentLines.map(lines => iconBoxLayout(lines, sheetDocumentX, documentSize, 80).w)));
-const sheetDocumentSeries = boxSeries('chapter-documents', 'column', [documentLayout.w], sheetDocumentX);
-const documentsByNumber = documentLines.map((lines, i) => {
+const sheetDocumentX = 1020;
+const documentY = [655, 880, 1105];
+const sheetDocumentWidth = 1584;
+const documentIconSize = 62;
+const sheetDocumentSeries = boxSeries('chapter-documents', 'column', [sheetDocumentWidth], sheetDocumentX);
+const documentsByNumber = sourceSentences.map((sentence, i) => {
   const id = 'read-document-' + (i + 1);
   const y = documentY[i];
-  const frame = sheetDocumentSeries.frame(0, id, y, 212, documentColor);
+  const {lines, usableWidth, iconX, lineX} = sourceDocumentLayout(
+    sentence, sheetDocumentX, bodySize, documentIconSize, sheetDocumentWidth);
+  const lineGap = 72;
+  const frame = sheetDocumentSeries.frame(0, id, y, 124 + (lines.length - 1) * lineGap, documentColor);
   frame.mark!.sourceCard = true;
-  return [
-    frame,
-    icon(id + '-paper', 'paper', documentLayout.iconX, y, 80, documentColor, [id]),
-    ...lines.map((text, row) => sourceLine(id + '-line-' + row, text, y + (row - .5) * 78,
-      id, false, documentLayout.lineX, terms, documentSize)),
-  ];
+  frame.mark!.documentTextWidth = usableWidth;
+  const paper = icon(id + '-paper', 'paper', iconX, y, documentIconSize, documentColor, [id]);
+  const words = lines.map((text, row) => {
+    const stroke = sourceLine(id + '-line-' + row, text, y + (row - (lines.length - 1) / 2) * lineGap,
+      id, false, lineX, terms, bodySize);
+    stroke.mark!.material = true;
+    return stroke;
+  });
+  return {outline: [frame, paper], words};
 });
 
 const [chapter, ruleChapter] = story.chapters;
@@ -122,20 +131,20 @@ const node = (id: keyof typeof graphNodes, lift = false): Stroke[] => {
   const box = enclosure(id, x, y, w, h, color);
   box.mark!.kindBox = true;
   if (x === peopleColumn) box.mark!.boxSeries = {id: 'people', axis: 'column'};
-  const name = label(id + '-name', text, x, id === 'merged' ? y + 36 : y, 66, color, [id]);
+  const name = label(id + '-name', text, x, id === 'merged' ? y + 36 : y, bodySize, color, [id]);
   name.mark!.nameOf = id;
   if (id === 'merged') {
-    const alias = label('merged-alias', names.alias, x, y - 36, 66, color, [id]);
+    const alias = label('merged-alias', names.alias, x, y - 36, bodySize, color, [id]);
     alias.mark!.nameOf = id;
     return [box, alias, name];
   }
-  const source = documentsByNumber.flat().find(stroke => stroke.mark?.text?.includes(text))?.mark;
+  const source = documentsByNumber.flatMap(document => document.words).find(stroke => stroke.mark?.text?.includes(text))?.mark;
   return [box, lift && source ? liftLabel(name, source, color) : name];
 };
 
 const tags = (...ids: (keyof typeof graphNodes)[]) => ids.flatMap(id => {
   const {x, y, w, h, kind, color, tag} = graphNodes[id];
-  return kindTag(id, {x, y, w, h}, kind, tag, color, 56);
+  return kindTag(id, {x, y, w, h}, kind, tag, color, annotationSize);
 });
 
 const bendFraction = .10;
@@ -147,7 +156,7 @@ const relation = (id: string, from: keyof typeof graphNodes, to: keyof typeof gr
     portedElbowEdge(id, from, 'right', start, to, 'left', .5, 'horizontal-middle', target.color, bendFraction);
   const fromRight = source.x + source.w / 2;
   const bendX = fromRight + (targetLeft - fromRight) * bendFraction;
-  const size = 56;
+  const size = annotationSize;
   const gap = 18;
   const annotation = label(id + '-relation', word, (bendX + targetLeft) / 2,
     target.y - size * 1.08 / 2 - gap, size, target.color, [], undefined, undefined, 'annotation');
@@ -207,25 +216,25 @@ function traceRelation(stroke: Stroke, color: string, reverse = false): Stroke {
   }};
 }
 
-const questionLabel = label('research-question', 'どこで研究したか', sheetDocumentX, 400, 70, violet);
-const documentView: CameraRect = {x: sheetDocumentX - 870, y: 305, width: 1740, height: 1740 * 9 / 16};
-const openingDocumentView = {...documentView, y: 192};
-const graphView: CameraRect = {x: 1420, y: 300, width: 2400, height: 2400 * 9 / 16};
-const whole: CameraRect = {x: 0, y: -24, width: 3840, height: 2160};
-const markDocument = (i: number, words: string[]) => documentsByNumber[i].flatMap(stroke =>
+const question = boardHeading('research-question', 'どこで研究したか', sheetDocumentX, 370, headingSize, violet);
+const viewWidth = 2240;
+const documentView: CameraRect = {x: sheetDocumentX - viewWidth / 2, y: 180, width: viewWidth, height: viewWidth * 9 / 16};
+const graphView: CameraRect = {...documentView, x: 1850, y: 319};
+const whole: CameraRect = {x: 0, y: -104, width: 3840, height: 2160};
+const markDocument = (i: number, words: string[]) => documentsByNumber[i].words.flatMap(stroke =>
   highlightWords(stroke, words.map(word => ({text: word, color: terms.find(term => term.text === word)?.color ?? violet}))));
-const aliasLink = pen('same-person-link', `M202 ${documentY[0]}h-38V${documentY[1]}h38`, people, 7);
+const aliasLink = pen('same-person-link', `M215 ${documentY[0]}h-38V${documentY[1]}h38`, people, 7);
 const blocked = icon('broken-path', 'cross', peopleColumn, 780, 88, colors.vermilion);
 const stageWords = ['名前を抜き出す', '種類を付ける', '同じ人をまとめる', '図をたどる'];
-const stagePositions = [[730, 1500], [3210, 449], [1990, 420], [2080, 1195]];
+const stagePositions = [[1020, 1238], [3300, 426], [2476, 420], [2476, 1165]];
 const stageLabels = stageWords.map((word, i) => {
   const [x, y] = stagePositions[i];
-  const text = label('step-' + (i + 1), word, x, y, 70, violet);
-  const number = label(text.id + '-number', String(i + 1), x - text.mark!.w / 2 - 76, y, 76, violet);
+  const text = label('step-' + (i + 1), word, x, y, bodySize, violet);
+  const number = label(text.id + '-number', String(i + 1), x - text.mark!.w / 2 - 70, y, bodySize, violet);
   text.mark!.spokenAs = ['名前を抜き出し', '種類を付け', '同じ人をまとめ', '図をたどりました'][i];
   return [number, text];
 });
-questionLabel.mark!.spokenAs = 'どこで研究していたのでしょう';
+question[0].mark!.spokenAs = 'どこで研究していたのでしょう';
 
 const draw = (ids: string | string[], seconds: number, at?: string | readonly string[]): BoardSlide['steps'][number] =>
   ({type: 'draw', ids: typeof ids === 'string' ? [ids] : ids, seconds, at});
@@ -234,8 +243,8 @@ const camera = (to: CameraRect, seconds = 1.5): BoardSlide['steps'][number] => (
 const erase = (...ids: string[]): BoardSlide['steps'][number] => ({type: 'erase', ids, seconds: 1.1});
 const sceneSteps: [typeof questionScene, BoardSlide['steps'][]][] = [
   [questionScene, [
-    [draw(['question', 'read-1', 'read-2'], 6.2), hold()],
-    [draw('mark-award', .69, '1903年'), camera(documentView, 1), draw('read-3', 2.55), hold()],
+    [draw(['question', 'read-1', 'read-2', 'read-3'], 4), hold()],
+    [draw('mark-award', .69, '1903年'), hold()],
     [hold()],
     [draw('mark-research', .69, 'パリ大学'), hold()],
     [draw('same-person-link', .58, 'マリー・キュリー'), hold()],
@@ -274,8 +283,10 @@ const graphChapter = {
   id: chapter.id,
   title: chapter.title,
   ink: {
-    'read-1': documentsByNumber[0], 'read-2': documentsByNumber[1], 'read-3': documentsByNumber[2],
-    question: [questionLabel],
+    ...Object.fromEntries(documentsByNumber.flatMap(({outline, words}, i) => [
+      ['paper-' + (i + 1), outline], ['read-' + (i + 1), words],
+    ])),
+    question,
     'mark-award': markDocument(1, [names.alias, '1903年', names.prize]),
     'mark-research': markDocument(0, [names.marie, names.university]),
     'mark-extract': [...markDocument(0, [names.radioactivity]), ...markDocument(2, [names.pierre, names.radium])],
@@ -297,8 +308,9 @@ const graphChapter = {
     'broken-path': [blocked],
   },
   persistentSheet: true,
+  openingInk: ['paper-1', 'paper-2', 'paper-3'],
   byScene: Object.fromEntries(sceneSlides.map(({id, slides}) => [id, slides.map(slide => slide.id)])),
-  timeline: createBoardTimeline(sceneSlides.flatMap(({slides}) => slides), FPS, openingDocumentView),
+  timeline: createBoardTimeline(sceneSlides.flatMap(({slides}) => slides), FPS, documentView),
 };
 
 // Move panel ink on the same sheet. Keep the routes and bounds in sheet coordinates too.

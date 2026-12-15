@@ -5,9 +5,9 @@ import {createBoardTimeline, splitCaption, type BoardTimeline, type BoardSlide} 
 
 type Scene = {id: string; title: string; captions: {text: string; narration?: string}[]};
 type Chapter = {id: string; title: string; point?: string; openingNarration?: string;
-  verbatimCaptions?: boolean; scenes: Scene[]};
+  verbatimCaptions?: boolean; sourceDocuments?: string[]; scenes: Scene[]};
 type Sheet = {id: string; title: string; ink: Record<string, readonly Stroke[]>;
-  timeline: BoardTimeline; persistentSheet?: boolean; byScene: Record<string, string[]>};
+  timeline: BoardTimeline; persistentSheet?: boolean; openingInk?: string[]; byScene: Record<string, string[]>};
 
 export const headingText = (title: string) => title.replace(/[\u3001\u3002]/gu, '');
 export const chapterNumber = (number: number, lang?: string) =>
@@ -27,6 +27,7 @@ export function titleBoards(chapter: Chapter, number: number, lang?: string) {
     ? narration!.slice(spokenTitle.length).trim() || point : point;
   return {
     opening: {id: chapter.id + ':opening', number: heading, title: headingText(chapter.title), point, narration, caption,
+      documentSheet: Boolean(chapter.sourceDocuments?.length),
       captionParts: chapter.verbatimCaptions ? splitCaption(caption) : undefined},
 
   };
@@ -62,18 +63,19 @@ function wrap(text: string, limit: number) {
 
 export function titleLines(title: Title) {
   return [
-    {role: 'number', text: title.number, size: 76, color: teal},
-    ...wrap(title.title, 16).map(text => ({role: 'title', text, size: Math.max(94, Math.min(180, 450 / writingWidth(text, 1))), color: ink})),
+    {role: 'number', text: title.number, size: title.documentSheet ? 48 : 76, color: teal},
+    ...wrap(title.title, 16).map(text => ({role: 'title', text,
+      size: title.documentSheet ? 75 * 1920 / 2240 : Math.max(94, Math.min(180, 450 / writingWidth(text, 1))), color: ink})),
   ];
 }
 
-function drawTitle(title: Title, x: number): Stroke[] {
-  const lines = titleLines(title);
-  const lineGap = 50;
-  const underlineGap = 22;
+function drawTitle(title: Title, x: number, centerY = 488, scale = 1): Stroke[] {
+  const lines = titleLines(title).map(line => ({...line, size: line.size * scale}));
+  const lineGap = 50 * scale;
+  const underlineGap = 22 * scale;
   const height = lines.reduce((total, {size}) => total + size * 1.08, 0) +
     (lines.length - 1) * lineGap + underlineGap;
-  let top = 488 - height / 2;
+  let top = centerY - height / 2;
   const strokes = lines.map(({role, text, size, color}, index) => {
     const height = size * 1.08;
     const stroke = label(`${title.id}-${role}-${index}`, text, x, top + height / 2, size, color);
@@ -86,7 +88,8 @@ function drawTitle(title: Title, x: number): Stroke[] {
   const halfWidth = titleWidth * .54;
   const baseline = top - lineGap + underlineGap;
   strokes.push(pen(title.id + '-underline',
-    `M${x - halfWidth} ${baseline}q${halfWidth / 2} -10 ${halfWidth} 0t${halfWidth} 0`, gold, Math.min(8, titleWidth * .06)));
+    `M${x - halfWidth} ${baseline}q${halfWidth / 2} ${-10 * scale} ${halfWidth} 0t${halfWidth} 0`, gold,
+    Math.min(8 * scale, titleWidth * .06)));
   return strokes;
 }
 
@@ -94,29 +97,36 @@ export function withVideoTitles(sheet: Sheet, chapter: Chapter, number: number, 
   const {opening} = titleBoards(chapter, number, lang);
   const ink = {...sheet.ink};
   const timeline = sheet.timeline;
-  // Keep the title ink in its own camera view so it can be erased independently of the sheet.
-  const camera = {x: Math.min(...timeline.steps.map(step => step.cameraFrom.x)) - 2000, y: 0,
+  const firstCamera = timeline.steps[0].cameraFrom;
+  const openingInk = sheet.openingInk ?? [];
+  // When opening ink shares the reading area, erase only the title and start the cards in place.
+  const camera = openingInk.length ? firstCamera : {x: Math.min(...timeline.steps.map(step => step.cameraFrom.x)) - 2000, y: 0,
     width: 1920, height: 1080};
   const showOpening = (title: Title): BoardSlide => {
+    const scale = camera.width / 1920;
     const x = camera.x + camera.width / 2;
-    ink[title.id] = drawTitle(title, x);
+    ink[title.id] = drawTitle(title, x, camera.y + 488 * scale, scale);
     const labels = ink[title.id].flatMap(stroke => stroke.mark ?? []);
     const titleWidth = Math.max(...labels.map(label => label.w));
     const titleHeight = Math.max(...labels.map(label => label.y + label.h / 2)) -
       Math.min(...labels.map(label => label.y - label.h / 2)) + 26;
-    const width = Math.min(camera.width, Math.max(590, titleWidth / .64, titleHeight * 1920 / (976 * .77)));
-    const view = {x: x - width / 2, y: 488 * (1 - width / camera.width),
+    const width = title.documentSheet ? camera.width
+      : Math.min(camera.width, Math.max(590, titleWidth / .64, titleHeight * 1920 / (976 * .77)));
+    const view = {x: x - width / 2, y: camera.y + 488 * scale * (1 - width / camera.width),
       width, height: width * 9 / 16};
     return {id: title.id, caption: title.caption, captionParts: title.captionParts, steps: [
       {type: 'camera', to: view, seconds: 1 / fps},
       {type: 'draw', ids: [title.id], seconds: 1.2},
-      {type: 'hold', seconds: 2.5},
+      openingInk.length ? {type: 'hold', seconds: 1.65, minimum: true} : {type: 'hold', seconds: 2.5},
       {type: 'erase', ids: [title.id], seconds: .28},
+      ...openingInk.length ? [
+        {type: 'draw' as const, ids: openingInk, seconds: 5},
+        {type: 'hold' as const, seconds: 2.5},
+      ] : [],
     ]};
   };
-  const firstCamera = timeline.steps[0].cameraFrom;
   const [first, ...rest] = timeline.slides;
-  const slides = [showOpening(opening), {...first, steps: [
+  const slides = [showOpening(opening), openingInk.length ? first : {...first, steps: [
     {type: sheet.persistentSheet ? 'turn' as const : 'camera' as const, to: firstCamera,
       seconds: sheet.persistentSheet ? 1.1 : 1 / fps}, ...first.steps,
   ]}, ...rest];

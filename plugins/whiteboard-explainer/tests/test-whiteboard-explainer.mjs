@@ -194,11 +194,8 @@ try {
     assert.deepEqual(sentences, documents.map(document => document.trim()));
     const {question, documents: geometry} = JSON.parse(run('node', ['-e', `
       const [{ink}] = require('./scripts/board-model.cjs').boards;
-      const marks = Object.fromEntries([1, 2, 3].flatMap(index => ink['read-' + index]).filter(stroke => stroke.mark)
-        .map(stroke => [stroke.id, stroke.mark]));
       const documents = [1, 2, 3].map(index => {
-        const id = 'read-document-' + index;
-        return [marks[id], marks[id + '-paper'], marks[id + '-line-0'], marks[id + '-line-1']];
+        return [...ink['paper-' + index], ...ink['read-' + index]].map(stroke => stroke.mark);
       });
       console.log(JSON.stringify({question: ink.question[0].mark, documents}));
     `], example));
@@ -207,6 +204,7 @@ try {
       assert.equal(card.w, firstCard.w);
       assert.equal(card.x, question.x);
       assert.equal(icon.x, firstIcon.x);
+      assert.equal(lines.length, 1);
       for (const line of lines) {
         const iconRight = icon.x + icon.w / 2;
         const cardRight = card.x + card.w / 2;
@@ -243,7 +241,7 @@ try {
     run('node', ['-e', `
       const assert = require('node:assert/strict');
       const {readStory} = require('./scripts/story.cjs');
-      const {boards: [board], titleBoards, FPS} = require('./scripts/board-model.cjs');
+      const {videoBoards: [board], titleBoards, FPS} = require('./scripts/board-model.cjs');
       const {checkSheet} = require('./scripts/check-sheet.cjs');
       const story = readStory();
       const chapter = story.chapters[0];
@@ -252,7 +250,7 @@ try {
       assert.deepEqual(verify(board.timeline, board.ink), []);
       const ink = {...board.ink, 'read-1': board.ink['read-1'].slice(0, -1)};
       assert.ok(verify(board.timeline, ink).some(issue => issue.includes('must be drawn once and in full')));
-      ink['read-1'] = [{...board.ink['read-1'][0], outlinePath: 'M0 0H30'}, ...board.ink['read-1'].slice(1)];
+      ink['paper-1'] = [{...board.ink['paper-1'][0], outlinePath: 'M0 0H30'}, ...board.ink['paper-1'].slice(1)];
       assert.ok(verify(board.timeline, ink).some(issue => issue.includes('Outline is incomplete')));
       const read = board.timeline.steps.find(step => step.type === 'draw' && step.ids.includes('read-1'));
       const timeline = {...board.timeline, steps: board.timeline.steps.flatMap(step =>
@@ -265,7 +263,7 @@ try {
   await check('check-board-rejects-an-uneven-document-column', () => {
     const unevenColumn = `
       const [{ink}] = require('./scripts/board-model.cjs').boards;
-      const {mark} = ink['read-3'].find(stroke => stroke.id === 'read-document-3');
+      const {mark} = ink['paper-3'].find(stroke => stroke.id === 'read-document-3');
       mark.w *= .96;
       require('./scripts/check-board.cjs');
     `;
@@ -288,6 +286,12 @@ try {
     second.introduces.push('unused');
     assert.throws(() => checkExplanation(broken), /unused example item: unused/);
     second.introduces.pop();
+    const complete = structuredClone(first.pointsTo);
+    first.pointsTo[0].ink.pop();
+    assert.throws(() => checkExplanation(broken), /counted document references/);
+    first.pointsTo = complete;
+    first.pointsTo[0].draws = true;
+    assert.throws(() => checkExplanation(broken), /phrase onset/);
     delete first.pointsTo;
     assert.throws(() => checkExplanation(broken), /missing board target/);
     assert.doesNotThrow(() => checkExplanation(story));
@@ -432,10 +436,10 @@ try {
   });
   await check('check-board-rejects-content-after-its-card-exits', () => {
     const leaveContentBehind = `
-      const [{ink}] = require('./scripts/board-model.cjs').boards;
+      const [{ink}] = require('./scripts/board-model.cjs').videoBoards;
       const frameId = 'read-document-3';
-      ink.detachedFrame = ink['read-3'].filter(stroke => stroke.id === frameId);
-      ink['read-3'] = ink['read-3'].filter(stroke => stroke.id !== frameId);
+      ink.detachedFrame = ink['paper-3'].filter(stroke => stroke.id === frameId);
+      ink['paper-3'] = ink['paper-3'].filter(stroke => stroke.id !== frameId);
       require('./scripts/check-board.cjs');
     `;
     assert.throws(() => run('node', ['-e', leaveContentBehind], example), error => {
@@ -472,6 +476,21 @@ try {
       const {opening} = titleBoards(chapter, 1, story.lang);
       const verify = () => checkSheet(board.timeline, board.ink, chapter, story.example.material, FPS, opening);
       assert.deepEqual(verify(), []);
+      const {mark} = board.ink['read-3'][0];
+      const size = mark.textSize;
+      mark.textSize = size - 1;
+      assert.match(verify().join(' '), /read-document-3-line-0 changes the on-screen size for body/);
+      mark.textSize = size - 10;
+      assert.match(verify().join(' '), /body must be 44–54px/);
+      mark.textSize = size;
+      const {path} = board.ink.question[1];
+      const underline = path.d;
+      path.d = 'M0 430H1900';
+      assert.match(verify().join(' '), /needs an underline below the text/);
+      path.d = underline;
+      for (const stroke of board.ink['paper-1']) stroke.mark.y -= 32;
+      assert.match(verify().join(' '), /needs at least 1.5 times the box gap/);
+      for (const stroke of board.ink['paper-1']) stroke.mark.y += 32;
       for (const id of ['split-answer-caption-1', 'four-stages-caption-4']) {
         const hold = board.timeline.steps.find(step => step.type === 'hold' && step.slideId === id);
         hold.cameraTo = {...hold.cameraTo, x: hold.cameraTo.x - 160};

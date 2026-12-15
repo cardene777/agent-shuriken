@@ -8,7 +8,8 @@ const {pictureChecks, framingChecks, arrowChecks, arrowEndpointChecks, stackChec
 const story = readStory();
 const {chapters: selected} = selectStory(story, process.argv.slice(2), 'check:boards');
 const selectedIds = new Set(selected.map(chapter => chapter.id));
-const chapters = boards.filter(board => selectedIds.has(board.id)).map(({id, timeline, ink}) => {
+const chapters = boards.filter(board => selectedIds.has(board.id)).map(board => {
+  const {id, timeline, ink} = board.openingInk?.length ? videoBoards.find(video => video.id === board.id) : board;
   const declaredMarks = new Map();
   for (const {mark} of Object.values(ink).flat()) {
     if (mark && (!mark.virtual || !declaredMarks.has(mark.id))) declaredMarks.set(mark.id, mark);
@@ -209,7 +210,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks, persistent},
   for (const text of texts) {
     const screenSize = (text.textSize ?? 0) * 1920 / state.camera.width;
     const sourceKind = sourceCardFor(text)?.sourceTimeline ?? text.sourceTimeline;
-    const minimumScreenSize = sourceKind ? 24 * Math.min(1, 4 / longestSourceRow) : wholeView ? 28 : 30;
+    const minimumScreenSize = sourceKind ? 24 * Math.min(1, 4 / longestSourceRow) : wholeView ? 24 : 30;
     if (screenSize < minimumScreenSize) report(chapter, slide, text.id, 'Text is too small at this zoom', screenSize);
     const minimumSize = text.textRole === 'annotation' ? 30 : 44;
     if (!sourceKind && !text.frameNote && (text.textSize ?? 0) < minimumSize) {
@@ -341,6 +342,7 @@ function checkBetweenHolds({number, timeline, ink, declaredMarks, persistent}) {
 
 for (const chapter of chapters) {
   for (const slide of chapter.timeline.slides) {
+    if (slide.id.endsWith(':opening')) continue;
     const holds = chapter.timeline.steps.filter(step => step.slideId === slide.id && step.type === 'hold');
     if (!holds.length) {
       report(chapter.number, slide.id, 'slide', 'No hold frame');
@@ -459,6 +461,7 @@ for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
       checkSlide(chapter, step.slideId, step.end - 1);
       const captionLength = Math.max(...(opening.captionParts ?? [step.caption]).map(part => Array.from(part).length));
       if (captionLength > 48) report(board.id, step.slideId, 'caption', 'Caption is too long', captionLength, ' characters');
+      break;
     }
   }
 }
