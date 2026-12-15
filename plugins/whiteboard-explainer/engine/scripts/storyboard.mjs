@@ -38,7 +38,7 @@ const html = template.page({...story, kind: 'storyboard', sceneBody: (scene, cha
     drawing = symbol(caption.icon) + '<p>' + template.escape(caption.label) + '</p>';
   }
   return '<figure><div class="board-plan">' + drawing +
-    '</div><figcaption>' + template.escape(caption.text) + '</figcaption></figure>';
+    '</div><figcaption>' + template.escape(caption.narration ?? caption.text) + '</figcaption></figure>';
 }).join('')});
 writeFileSync(fileURLToPath(new URL('storyboard.html', out)), html);
 console.log('Wrote out/storyboard.html');

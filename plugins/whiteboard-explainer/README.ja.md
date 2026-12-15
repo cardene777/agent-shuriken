@@ -21,6 +21,10 @@ npm run stills
 同じ確認ページに描画済みの場面が残り、ドロップダウンで章を切り替えられます。
 既存の静止画からページを作り直すには`npm run scene-list`を実行します。
 
+日本語の音声を付けるには、uvとFFmpeg（ffprobeを含む）を導入し、手元でAivisSpeechを起動して、プロジェクト内で`npm run voice:setup`を実行します。
+`npm run render -- --chapter what-is-a-graph`で女性の声を書き出します。男性の声には`--voice male`を足します。
+両方を書き出して場面一覧を作り直すと、声を切り替えられます。
+
 ## スキル
 
 - [ホワイトボード解説](skills/whiteboard-explainer/SKILL.md)は、話の順と板を作り、確認用のページを書き出します。
@@ -31,5 +35,9 @@ npm run stills
 描画には、Node.js 20以降、pnpm、React、TypeScript、Remotionが必要です。依存の導入はnpmの配布元へ接続します。初回の描画時には、RemotionがChromiumや描画用の実行ファイルを取得する場合があります。使えるブラウザが手元にあれば、`WHITEBOARD_CHROME`に実行ファイルの場所を設定できます。
 
 準備の命令は、新しいフォルダへプラグインのファイルをコピーします。作成の命令は、`story.json`と手元の描画コードを読みます。絵コンテ、確認用のページと静止画、指定して作った動画は`out/`に書き出します。題材や出力は外部へ送りません。ブラウザと確認ページは手元のフォントを使えます。
+
+音声の準備は、GitHub、PyPI、Hugging Face、AivisHubからPythonのパッケージとモデルを取得し、手本の定型文を手元のAivisSpeechへ渡します。
+モデルと手本、検査済みの音声は`~/.local/share/whiteboard-explainer/voices`に保存します。保存先は`WHITEBOARD_VOICE_HOME`で変えられます。
+読み上げと文字起こしは手元で行います。
 
 [仕組み](docs/how-it-works.ja.md)と[板の決まり](docs/board-rules.ja.md)も参照できます。

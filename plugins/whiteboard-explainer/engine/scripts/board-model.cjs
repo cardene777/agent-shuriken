@@ -17,7 +17,7 @@ for (const extension of ['.ts', '.tsx']) {
 }
 
 const {boards, FPS} = require('../src/boards');
-const {boardTimelineState, isPan} = require('../src/videos/whiteboard/board/timeline');
+const {boardTimelineState, isPan, timeNarration} = require('../src/videos/whiteboard/board/timeline');
 const {boardInkFrame, drawInOrder} = require('../src/videos/whiteboard/board/boardInk');
 
 function sceneBoard(sceneId) {
@@ -33,12 +33,12 @@ function reviewFrames(scene) {
   });
 }
 
-function sceneRange(sceneId) {
+function sceneRange(sceneId, timeline = sceneBoard(sceneId).timeline) {
   const board = sceneBoard(sceneId);
   const ids = board.byScene[sceneId];
-  const first = board.timeline.slides.find(slide => slide.id === ids[0]);
-  const last = board.timeline.slides.find(slide => slide.id === ids.at(-1));
+  const first = timeline.slides.find(slide => slide.id === ids[0]);
+  const last = timeline.slides.find(slide => slide.id === ids.at(-1));
   return {compositionId: board.id, frameRange: [first.start, last.end - 1]};
 }
 
-module.exports = {boards, FPS, boardTimelineState, boardInkFrame, drawInOrder, isPan, reviewFrames, sceneRange, sceneBoard};
+module.exports = {boards, FPS, boardTimelineState, boardInkFrame, drawInOrder, isPan, reviewFrames, sceneRange, sceneBoard, timeNarration};

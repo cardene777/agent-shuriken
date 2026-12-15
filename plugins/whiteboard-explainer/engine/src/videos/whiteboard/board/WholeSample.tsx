@@ -24,7 +24,7 @@ export type Scene = {
   links?: string[];
   table?: {heading: string; rows: string[]}[];
   sourceSummary?: boolean;
-  captions: {text: string; label: string; icon: string; view?: 'whole'}[];
+  captions: {text: string; narration?: string; label: string; icon: string; view?: 'whole'}[];
 };
 
 export const SHEET = {width: 3840, height: 2160};
@@ -142,18 +142,18 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[], sou
             portedEdge(strip + '-back', cardId(scenes[2], 1), 'left', .5, cardId(scenes[3], 0), 'right', .5, violet),
           );
         }
-        const overview = wholeSlide(frameId, caption.text, 0, 0);
+        const overview = wholeSlide(frameId, caption.narration ?? caption.text, 0, 0);
         slides.push({...overview, steps: [overview.steps[0], {type: 'draw', ids: [strip], seconds: 1.9}, overview.steps[1]]});
       } else if (i === 0) {
         const marks = [...ink[drawingId], ...ink[linkId]].flatMap(({mark}) => mark ? [mark] : []);
-        slides.push({id: frameId, caption: caption.text, steps: [
+        slides.push({id: frameId, caption: caption.narration ?? caption.text, steps: [
           {type: 'camera', to: fitBoardCamera(marks), seconds: 1.4},
           {type: 'draw', ids: [drawingId], seconds: 2.8},
           ...(links.length ? [{type: 'draw' as const, ids: [linkId], seconds: 1.35}] : []),
           {type: 'hold', seconds: 3},
         ]});
       } else {
-        slides.push({id: frameId, caption: caption.text, steps: [{type: 'hold', seconds: 2.5}]});
+        slides.push({id: frameId, caption: caption.narration ?? caption.text, steps: [{type: 'hold', seconds: 2.5}]});
       }
     }
   }
@@ -169,7 +169,7 @@ export function createWholeSheet(id: string, title: string, scenes: Scene[], sou
         {type: 'draw', ids: [drawing], seconds: 1.1},
         {type: 'hold', seconds: 2.5},
       ] : [{type: 'hold', seconds: 3.4}];
-      slides.push({id, caption: caption.text, steps});
+      slides.push({id, caption: caption.narration ?? caption.text, steps});
       return id;
     });
   }

@@ -68,7 +68,7 @@ function checkChapterFilter(html, chapters) {
     document: {
       querySelector: selector => selector === '#chapter' ? chapterSelect : stub,
       getElementById: id => panels.find(panel => 'chapter-' + panel.dataset.chapter === id),
-      querySelectorAll: () => panels,
+      querySelectorAll: selector => selector === '[data-voice]' ? [] : panels,
     },
     location,
     history: {replaceState(_, __, hash) { location.hash = hash; }},
@@ -422,7 +422,7 @@ try {
       assert.throws(() => checkVideo(id, [hold.start, hold.end - 1]), /overlap by 100%/);
     `;
     run('node', ['-e', verifyBoard], example);
-    assert.match(command(example, 'check:video'), /Video check passed for extract-with-rules/);
+    assert.match(command(example, 'check:video', '--visual-only'), /Video check passed for extract-with-rules/);
   });
   await check('portable-scene-list', async () => {
     const exported = path.join(example, 'out/review');
@@ -439,7 +439,7 @@ try {
         assert.ok(html.includes(scene.title), `missing scene title ${scene.title}`);
         for (const caption of scene.captions) {
           const figures = [...html.matchAll(/<figure>\s*<a href="([^"]+)"[^>]*><img[^>]+src="\1"[^>]*><\/a>\s*<figcaption><h4>\d+:\d{2}<\/h4><p>([^<]*)<\/p><\/figcaption>/g)];
-          const figure = figures.find((entry) => entry[2] === caption.text);
+          const figure = figures.find((entry) => entry[2] === (caption.narration ?? caption.text));
           assert.ok(figure, `missing still and caption for ${caption.text}`);
           assert.match(figure[1], /^stills\/[a-z0-9-]+\.png$/);
           const bytes = await readFile(path.join(copied, figure[1]));
@@ -573,7 +573,23 @@ try {
     assert.equal(await exists(path.join(example, 'out/video')), false, 'preview commands started a video render');
     const story = await json(path.join(example, 'story.json'));
     const scene = story.chapters[0].scenes[0].id;
-    assert.match(command(example, 'render', '--scene', scene), /Video check passed/);
+    const storyFile = path.join(example, 'story.json');
+    const original = await readFile(storyFile);
+    assert.throws(() => execFileSync('npm', ['run', 'render', '--', '--scene', scene], {
+      cwd: example, encoding: 'utf8', env: {...process.env, WHITEBOARD_VOICE_HOME: path.join(scratch, 'missing-voice')},
+    }), /Voice setup missing/);
+    for (const chapter of story.chapters) {
+      for (const caption of chapter.scenes.flatMap(item => item.captions)) {
+        delete caption.narration;
+        delete caption.speechInput;
+      }
+    }
+    await writeFile(storyFile, JSON.stringify(story));
+    try {
+      assert.match(command(example, 'render', '--scene', scene), /Video check passed/);
+    } finally {
+      await writeFile(storyFile, original);
+    }
     const names = await readdir(path.join(example, 'out/video'));
     assert.deepEqual(names, [`${scene}.mp4`]);
     const video = await readFile(path.join(example, 'out/video', names[0]));
@@ -599,6 +615,12 @@ try {
     checkChapterFilter(html, [first, {...second, scenes: []}]);
     assert.equal([...html.matchAll(/<video\b/g)].length, 1);
     assert.match(html, /<section data-chapter="another-chapter"[^>]*><h2>.*?<\/h2><p class="point">See the whole chapter\.<\/p><video controls [^>]*src="\.\.\/video\/ch2\.mp4"><\/video>/);
+    await writeFile(path.join(videoDir, 'ch2-male.mp4'), video);
+    await writeFile(path.join(videoDir, 'ch2.mp4.narration.json'), JSON.stringify({cues: []}));
+    command(fresh, 'scene-list');
+    const withVoices = await readFile(index, 'utf8');
+    assert.match(withVoices, /data-voice><option value="\.\.\/video\/ch2\.mp4">\u5973\u6027<\/option><option value="\.\.\/video\/ch2-male\.mp4">\u7537\u6027/);
+    assert.match(withVoices, /<footer>[^<]*Irodori-TTS[^<]*AivisSpeech[^<]*ACML 1\.0/);
   });
   await check('privacy-check-detects-blocked-words', async () => {
     assert.ok(await exists(audit), 'the privacy audit command is missing');

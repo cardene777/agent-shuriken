@@ -106,7 +106,7 @@ def panel(scene_title, caption, paths, cards=None, icon_index=None):
             '<rect width="960" height="540" rx="14" fill="#f6fbf7"/>'
             + label(scene_title, 480, 72, color="#b8892a")
             + board
-            + label(caption["text"], 480, 490, size=22) + '</svg>')
+            + label(caption.get("narration", caption["text"]), 480, 490, size=22) + '</svg>')
 
 
 def drawing_panel(chapter, scene, caption, icons):
@@ -153,4 +153,4 @@ def drawing_panel(chapter, scene, caption, icons):
             'role="img" font-family="system-ui, sans-serif">'
             '<rect width="1920" height="1080" rx="24" fill="#f6fbf7"/>'
             + board + box(60, 976, 1800, 64, INK, INK)
-            + t(960, 1008, caption["text"], 36, "#fffff9") + '</svg>')
+            + t(960, 1008, caption.get("narration", caption["text"]), 36, "#fffff9") + '</svg>')

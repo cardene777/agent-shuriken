@@ -63,29 +63,81 @@ function checkInkEntries(timeline, ink, [start, end]) {
   return [...problems];
 }
 
-function checkVideo(compositionId, frameRange) {
-  const {boards, FPS, boardInkFrame} = require('./board-model.cjs');
-  const {timeline, ink} = boards.find(board => board.id === compositionId);
+function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
+  const {boards, FPS, boardInkFrame, timeNarration} = require('./board-model.cjs');
+  const {timeline: original, ink} = boards.find(board => board.id === compositionId);
+  const {timeline, cues} = timeNarration(original, narration, FPS);
   const range = frameRange ?? [0, timeline.duration - 1];
   const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS, range);
   problems.push(...checkInkEntries(timeline, ink, range));
+  const byId = new Map(cues.map(cue => [cue.id, cue]));
+  let previousEnd = range[0];
+  for (const line of lines) {
+    const cue = byId.get(line.id);
+    if (!cue) {
+      problems.push('Missing verified audio for ' + line.id);
+      continue;
+    }
+    if (cue.start < previousEnd) problems.push('Overlapping audio at ' + line.id);
+    if (cue.start < range[0] || cue.end > range[1] + 1 || cue.start >= cue.end) {
+      problems.push('Audio outside the selected video: ' + line.id);
+    }
+    for (let frame = cue.start; frame < cue.end; frame++) {
+      const state = boardInkFrame(timeline, ink, frame);
+      if (state.active.slideId !== line.id || state.caption !== line.text) {
+        problems.push('Audio outside its caption at frame ' + frame + ': ' + line.id);
+        break;
+      }
+    }
+    previousEnd = cue.end;
+  }
   if (problems.length) {
     throw new Error(`Video check failed for ${compositionId} (sampled ${sampled} frames):\n${problems.join('\n')}`);
   }
-  console.log(`Video check passed for ${compositionId} (${sampled} frames sampled every ${SAMPLE_SECONDS}s)`);
+  const audio = lines.length ? `, ${lines.length} verified audio cues` : '';
+  console.log(`Video check passed for ${compositionId} (${sampled} frames sampled every ${SAMPLE_SECONDS}s${audio})`);
 }
 
 if (require.main === module) {
+  const {readFileSync} = require('node:fs');
+  const {join} = require('node:path');
   const {readStory, selectStory} = require('./story.cjs');
-  const {sceneRange} = require('./board-model.cjs');
+  const {boards, FPS, sceneRange, timeNarration} = require('./board-model.cjs');
+  const {voiceOption, narrationLines, narrationTiming, videoName, sidecar, trackDuration} = require('./narration.cjs');
   const args = process.argv.slice(2);
   try {
-    const {chapters} = selectStory(readStory(), args, 'check:video');
-    if (args[0] === '--scene') {
-      const {compositionId, frameRange} = sceneRange(args[1]);
-      checkVideo(compositionId, frameRange);
-    } else {
-      for (const chapter of chapters) checkVideo(chapter.id);
+    const visualOnly = args.includes('--visual-only');
+    const {voice, selection} = voiceOption(args.filter(arg => arg !== '--visual-only'));
+    const story = readStory();
+    const {chapters} = selectStory(story, selection, 'check:video');
+    const scene = selection[0] === '--scene' ? chapters[0].scenes[0] : undefined;
+    for (const chapter of chapters) {
+      const original = boards.find(board => board.id === chapter.id).timeline;
+      const lines = visualOnly ? [] : narrationLines(chapter);
+      const file = join(__dirname, '..', 'out', 'video', videoName(story, chapter, scene, voice));
+      let timing = {};
+      if (lines.length) {
+        const reportFile = sidecar(file);
+        let report;
+        try {
+          report = JSON.parse(readFileSync(reportFile, 'utf8'));
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+          throw new Error('Missing narration report for ' + chapter.id + ' (' + voice + '). Render it first.');
+        }
+        if (report.voice !== voice) throw new Error('Narration report voice does not match ' + voice);
+        timing = narrationTiming(lines, report.clips);
+        const seconds = trackDuration(file);
+        const videoSeconds = trackDuration(file, 'v:0');
+        const {timeline} = timeNarration(original, timing, FPS);
+        const range = scene ? sceneRange(scene.id, timeline).frameRange : [0, timeline.duration - 1];
+        const duration = (range[1] - range[0] + 1) / FPS;
+        if (Math.abs(seconds - duration) > 1 / FPS || Math.abs(videoSeconds - duration) > 1 / FPS) {
+          throw new Error('Rendered streams do not match the verified timeline: ' + file);
+        }
+      }
+      const {timeline} = timeNarration(original, timing, FPS);
+      checkVideo(chapter.id, scene && sceneRange(scene.id, timeline).frameRange, timing, lines);
     }
   } catch (error) {
     console.error(error.message);

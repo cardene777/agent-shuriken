@@ -19,6 +19,8 @@ Open `out/review/index.html`. Copy the whole `out/review` folder to share the pa
 
 Pass `-- --scene <scene-id>` or `-- --chapter <chapter-id>` to `npm run stills` to render part of the project. The same review page keeps the scenes already rendered, and its dropdown switches among their chapters. Run `npm run scene-list` to rebuild the page from the existing stills.
 
+For Japanese narration, install uv and FFmpeg (including ffprobe), start AivisSpeech locally, and run `npm run voice:setup` in the project. Render with `npm run render -- --chapter what-is-a-graph` for the female voice or append `--voice male` for the male voice. Rebuild the scene list after both renders to enable its voice selector.
+
 ## Skills
 
 - [Whiteboard Explainer](skills/whiteboard-explainer/SKILL.md) plans the story, builds the boards, and writes the review page.
@@ -29,5 +31,7 @@ Pass `-- --scene <scene-id>` or `-- --chapter <chapter-id>` to `npm run stills` 
 The engine uses Node.js 20 or later, pnpm, React, TypeScript, and Remotion. The local dependency install contacts the npm registry. Remotion may download a compatible Chromium browser and render binaries on first use. Set `WHITEBOARD_CHROME` to a compatible local browser executable if one is already available.
 
 The scaffold copies only plugin files into a new directory. Project commands read `story.json` and the local drawing code. They write the storyboard, review page, stills, and any explicitly requested video under `out/`. The commands do not upload the project or send it to a service. The browser and review pages can use local system fonts.
+
+Voice setup downloads Python packages and model weights from GitHub, PyPI, Hugging Face, and AivisHub. It sends fixed reference sentences to AivisSpeech on loopback. Voice models, references and verified clips stay in `~/.local/share/whiteboard-explainer/voices` (override with `WHITEBOARD_VOICE_HOME`). Narration and transcription run locally.
 
 See [how it works](docs/how-it-works.md) and the [board rules](docs/board-rules.md).

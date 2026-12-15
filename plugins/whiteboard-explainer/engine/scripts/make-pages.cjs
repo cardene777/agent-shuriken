@@ -10,10 +10,13 @@ const stillsDir = join(folder, 'stills');
 const manifest = join(stillsDir, 'scene-hashes.json');
 const stillPath = (scene, index) => 'stills/' + captionId(scene, index) + '.png';
 const hasStills = scene => scene.captions.every((_, index) => existsSync(join(folder, stillPath(scene, index))));
-const chapterVideo = (story, index) => {
-  const src = '../video/' + chapterVideoName(story, index);
+const chapterVideo = (story, index, voice) => {
+  const src = '../video/' + chapterVideoName(story, index, voice);
   return statSync(join(folder, src), {throwIfNoEntry: false})?.isFile() ? src : '';
 };
+const voiceReport = src => src && existsSync(join(folder, src + '.narration.json'))
+  ? JSON.parse(readFileSync(join(folder, src + '.narration.json'), 'utf8')) : null;
+const voiceCredits = 'Irodori-TTS / AivisSpeech (\u51db\u97f3\u30a8\u30eb, \u7316\u3005\u535a\u58eb \u96d1\u8ac7\u30dc\u30a4\u30b9, ACML 1.0)';
 
 const labels = {
   en: {review: 'Scene list', chapter: 'Chapter', all: 'All chapters', language: 'Language',
@@ -57,8 +60,10 @@ function readManifest() {
 function writeSceneList(story) {
   const chapters = story.chapters.map((chapter, i) => ({
     ...chapter, number: i + 1, video: chapterVideo(story, i),
+    maleVideo: chapterVideo(story, i, 'male'),
     scenes: chapter.scenes.map((scene, j) => ({...scene, number: (i + 1) + '-' + (j + 1)})).filter(hasStills),
-  })).filter(chapter => chapter.scenes.length || chapter.video);
+  })).map(chapter => ({...chapter, report: voiceReport(chapter.video || chapter.maleVideo)}))
+    .filter(chapter => chapter.scenes.length || chapter.video || chapter.maleVideo);
   if (!chapters.length) throw new Error('Render stills or a chapter video before building the scene list.');
   const lang = story.lang ?? 'en';
   const ui = labels[lang];
@@ -67,8 +72,15 @@ function writeSceneList(story) {
   const point = value => value ? '<p class="point">' + sentence(value) + '</p>' : '';
   const chapterNumber = number => lang === 'ja' ? '\u7b2c' + number + '\u7ae0' : 'Chapter ' + number;
   const numbered = (number, title) => '<span class="number">' + number + '</span> ' + heading(title);
-  const chapterPlayer = chapter => chapter.video ? '<video controls preload="metadata" width="1920" height="1080" aria-label="' +
-    escape(chapter.title) + '" src="' + chapter.video + '"></video>' : '';
+  const chapterPlayer = chapter => {
+    const video = chapter.video || chapter.maleVideo;
+    if (!video) return '';
+    const picker = chapter.video && chapter.maleVideo
+      ? '<div class="voice-picker"><select aria-label="\u97f3\u58f0" data-voice><option value="' + chapter.video +
+        '">\u5973\u6027</option><option value="' + chapter.maleVideo + '">\u7537\u6027</option></select></div>' : '';
+    return '<video controls preload="metadata" width="1920" height="1080" aria-label="' +
+      escape(chapter.title) + '" src="' + video + '"></video>' + picker;
+  };
   const options = chapters.map(({id, number, title}) =>
     '<option value="' + id + '">' + number + ' ' + heading(title) + '</option>').join('');
   const contents = chapters.map(({id, number, title, scenes}) =>
@@ -81,23 +93,30 @@ function writeSceneList(story) {
     return '<li><a href="' + escape(source.url) + '"><span class="source-kind" data-label="' + source.kind + '">' +
       ui[source.kind] + '</span> ' + escape(details) + '</a></li>';
   }).join('') + '</ul>' : '';
-  const scenePanel = scene => {
+  const scenePanel = (scene, report) => {
     const {timeline} = sceneBoard(scene.id);
-    const starts = scene.captions.map((_, i) => timeline.slides.find(slide => slide.id === captionId(scene, i)).start);
+    const starts = scene.captions.map((_, i) => {
+      const id = captionId(scene, i);
+      return report?.cues.find(cue => cue.id === id)?.start ?? timeline.slides.find(slide => slide.id === id).start;
+    });
     const stills = scene.captions.map((caption, index) => {
       const file = stillPath(scene, index);
       const time = timestamp(starts[index] - starts[0]);
       return '<figure><a href="' + file + '" data-still><img src="' + file + '" alt="' + heading(caption.label) +
         '" width="1920" height="1080" loading="lazy"' + (caption.view === 'whole' ? ' data-whole' : '') +
-        '></a><figcaption><h4>' + time + '</h4><p>' + sentence(caption.text) + '</p></figcaption></figure>';
+        '></a><figcaption><h4>' + time + '</h4><p>' +
+        (caption.narration ? escape(caption.narration) : sentence(caption.text)) + '</p></figcaption></figure>';
     }).join('');
     return '<article id="scene-' + scene.id + '"><h3>' + numbered(scene.number, scene.title) + '</h3>' +
       point(scene.point) + '<div class="stills">' + stills + '</div></article>';
   };
   const panels = chapters.map(chapter => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '">' +
     '<h2>' + numbered(chapterNumber(chapter.number), chapter.title) + '</h2>' + point(chapter.point) +
-    chapterPlayer(chapter) + sourceLinks(chapter.sources) + chapter.scenes.map(scenePanel).join('') + '</section>').join('\n');
-  const slots = {...ui, lang, title: heading(story.title), point: point(story.point), options, contents, panels,
+    chapterPlayer(chapter) + sourceLinks(chapter.sources) +
+    chapter.scenes.map(scene => scenePanel(scene, chapter.report)).join('') + '</section>').join('\n');
+  const credits = chapters.some(chapter => chapter.report)
+    ? '<footer>' + (lang === 'ja' ? '\u97f3\u58f0' : 'Voice') + ' ' + voiceCredits + '</footer>' : '';
+  const slots = {...ui, lang, title: heading(story.title), point: point(story.point), options, contents, panels, credits,
     labels: JSON.stringify(labels), englishSelected: lang === 'en' ? ' selected' : '', japaneseSelected: lang === 'ja' ? ' selected' : ''};
   const html = template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
   writeReviewFile(join(folder, 'index.html'), html);
@@ -109,7 +128,7 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   const selected = selectStory(story, args, 'scene-list');
   if (!existsSync(folder)) {
-    if (args.length || !story.chapters.some((_, i) => chapterVideo(story, i))) {
+    if (args.length || !story.chapters.some((_, i) => chapterVideo(story, i) || chapterVideo(story, i, 'male'))) {
       throw new Error('Render stills or a chapter video before building the scene list.');
     }
     mkdirSync(folder, {recursive: true});

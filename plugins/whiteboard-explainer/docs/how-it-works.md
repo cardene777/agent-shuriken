@@ -23,6 +23,12 @@ The still and video commands bundle locally and run a Chromium browser on the sa
 
 `python3 scripts/conte.py rule-pattern` writes editable SVG storyboard panels for that scene. `python3 scripts/subset-font.py /path/to/font.ttf` uses an existing FontTools installation with WOFF2 support to write a subset of a local font to `out/story-font.woff2`. The default board uses system fonts.
 
+## Narration
+
+Set `narration` on every caption in a Japanese chapter. The video and scene list display this exact line. A caption may set `speechInput` to an equivalent spelling to help synthesis. Sudachi checks its reading before Irodori-TTS runs. Kotoba Whisper transcribes each clip on MPS where available, and Sudachi compares its reading with the caption. After four seeds without a match, rendering stops and reports the caption and mismatched words.
+
+Run `npm run voice:setup` once with local AivisSpeech running. Pass `--voice male` to `render` and `check:video` to select the male voice. The female voice is the default. `check:video -- --visual-only` checks drawings before audio exists. A narrated render always checks the audio. The timeline follows measured speech lengths, with short gaps between lines and scenes. The mix targets −16 LUFS and contains speech and silence.
+
 ## Privacy audit
 
 Run `python3 tools/privacy-audit.py . /path/to/blocked-words.txt` from the plugin root. Put one case-insensitive literal per line in a private file outside the folder under audit. The command scans packaged file names and contents and reports a count without showing the blocked terms.

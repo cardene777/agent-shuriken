@@ -23,6 +23,22 @@
 
 `python3 scripts/conte.py rule-pattern`で、編集できる絵コンテの画像を場面ごとに書き出せます。`python3 scripts/subset-font.py /path/to/font.ttf`は、WOFF2に対応した既存のFontToolsを使い、手元のフォントから話に出る字を`out/story-font.woff2`へ書き出します。既定の板は端末のフォントを使います。
 
+## 読み上げ
+
+日本語の章では、全字幕の`narration`に読み上げる文を書きます。
+動画と場面一覧にはそのまま表示します。
+合成が読み違える表記は、同じ読みになる別の表記を`speechInput`に書けます。
+合成前にSudachiで読みを照合し、合成後はKotoba Whisperで文字に戻して読みを照合します。使える端末では`MPS`で認識します。
+4回の合成で一致しなければ、字幕と聞き違えた語を示して動画の書き出しを止めます。
+
+手元でAivisSpeechを起動し、最初に一度`npm run voice:setup`を実行します。
+`render`と`check:video`に`--voice male`を渡すと男性の声を選べます。既定は女性です。
+`check:video -- --visual-only`で音声を用意する前の描画を調べられます。
+読み上げ付きの動画を書き出す時は、毎回音声も調べます。
+
+字幕と描画の長さは音声の実測値から決め、文と場面の切れ目に間を置きます。
+音量は約−16 LUFSにそろえ、音声と無音で構成します。
+
 ## 非公開語の確認
 
 プラグインのフォルダで`python3 tools/privacy-audit.py . /path/to/blocked-words.txt`を実行します。調べるフォルダの外に、探す語を一行に一つずつ置きます。命令は大文字小文字を区別せずファイル名と中身を読み、見つかった語を表示せず件数を知らせます。

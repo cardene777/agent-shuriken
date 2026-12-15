@@ -36,6 +36,8 @@
   [hidden],.toc-toggle{display:none}
   section+section{margin-top:34px;border-top:1px solid var(--border);padding-top:24px}
   section>video{display:block;width:100%;height:auto;aspect-ratio:16/9;margin-top:12px;border-radius:12px;background:#24343a}
+  .voice-picker{margin-top:8px;text-align:right}
+  footer{padding:12px;text-align:center;font-size:.9rem}
   article{margin-top:24px}
   .sources{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:12px 0}
   .sources a{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.38em;color:#2d4751;background:#f6fbf7;border:1px solid var(--border);border-radius:8px;padding:.28rem .58rem;text-decoration:none;font-size:.88rem}
@@ -84,6 +86,7 @@
   </div>
   <main>{{panels}}</main>
 </div>
+{{credits}}
 <dialog class="viewer" aria-labelledby="viewer-caption">
   <img alt="">
   <p id="viewer-caption" class="point"></p>
@@ -94,6 +97,15 @@
   </div>
 </dialog>
 <script>
+  document.querySelectorAll('[data-voice]').forEach(picker => {
+    picker.value = picker.options[0].value;
+    picker.addEventListener('change', () => {
+      const video = picker.closest('section').querySelector('video');
+      const wasPlaying = !video.paused;
+      video.src = picker.value;
+      if (wasPlaying) video.play().catch(() => {});
+    });
+  });
   const labels = {{labels}};
   const chapter = document.querySelector('#chapter');
   const language = document.querySelector('#language');

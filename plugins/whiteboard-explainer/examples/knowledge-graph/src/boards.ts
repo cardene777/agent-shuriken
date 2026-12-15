@@ -418,8 +418,8 @@ const sceneSteps = [
 ] as const;
 const sceneSlides = sceneSteps.map(([scene, steps]) => ({
   id: scene.id,
-  slides: scene.captions.map(({text}, i) => ({
-    id: scene.id + '-caption-' + (i + 1), caption: text,
+  slides: scene.captions.map(({text, narration}, i) => ({
+    id: scene.id + '-caption-' + (i + 1), caption: narration ?? text,
     steps: steps[i],
   })),
 }));
@@ -735,7 +735,7 @@ const boardPanel = (id: string, strokes: Stroke[], view = sourceView(strokes), d
   ({id, strokes, view, drawTime});
 
 function addRuleScene(scene: typeof ruleScene, parts: Panel[]) {
-  const slides = scene.captions.map(({text}, index) => {
+  const slides = scene.captions.map(({text, narration}, index) => {
     const part = parts[index];
     const location = panelView(part.view, panel);
     ruleInk[part.id] = place(part.strokes, panel);
@@ -744,7 +744,7 @@ function addRuleScene(scene: typeof ruleScene, parts: Panel[]) {
       draw(part.id, part.drawTime ?? 1.1), hold(),
     ];
     panel++;
-    return {id: scene.id + '-caption-' + (index + 1), caption: text, steps};
+    return {id: scene.id + '-caption-' + (index + 1), caption: narration ?? text, steps};
   });
   ruleSceneSlides.push({id: scene.id, slides});
 }

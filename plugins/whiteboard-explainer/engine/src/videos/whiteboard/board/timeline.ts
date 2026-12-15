@@ -31,6 +31,61 @@ export type BoardTimeline = {
   slides: readonly (BoardSlide & {start: number; end: number})[];
 };
 
+export type NarrationTiming = Readonly<Record<string, {text: string; seconds: number; gap: number}>>;
+
+export function timeNarration(timeline: BoardTimeline, narration: NarrationTiming, fps: number) {
+  const cues: {id: string; start: number; end: number}[] = [];
+  if (!Object.keys(narration).length) return {timeline, cues};
+  let cursor = 0;
+  const steps: TimedStep[] = [];
+  const prepared = timeline.slides.map(slide => {
+    const line = narration[slide.id];
+    const original = timeline.steps.filter(step => step.slideId === slide.id);
+    const durations = original.map(step => step.end - step.start);
+    const finalHold = original.map(step => step.type).lastIndexOf('hold');
+    const transition = original.map((step, i) => i < finalHold &&
+      (step.type === 'erase' || step.type === 'turn' || isPan(step))).lastIndexOf(true);
+    const draw = original.findIndex((step, i) => i > transition && step.type === 'draw');
+    const firstSpoken = draw < 0 ? finalHold : draw;
+    const lead = draw < 0 ? 0 : 1; // The first stroke appears after the draw's first frame.
+    const before = durations.slice(0, firstSpoken).reduce((sum, frames) => sum + frames, 0);
+    return {slide, line, original, durations, finalHold, draw, firstSpoken, lead, before};
+  });
+  const slides = prepared.map(({slide, line, original, durations, finalHold, draw, firstSpoken, lead, before}, i) => {
+    const start = cursor;
+    if (line) {
+      const soundFrames = Math.ceil(line.seconds * fps);
+      const gapFrames = Math.ceil(line.gap * fps);
+      const onBoard = durations.slice(firstSpoken, finalHold).reduce((sum, frames) => sum + frames, 0);
+      if (draw >= 0) {
+        let remaining = soundFrames + lead - onBoard;
+        const draws = original.slice(draw, finalHold).map((step, index) => ({step, index: draw + index}))
+          .filter(({step}) => step.type === 'draw');
+        for (const [i, {index}] of draws.entries()) {
+          const added = Math.max(0, Math.round(remaining / (draws.length - i)));
+          durations[index] += added;
+          remaining -= added;
+        }
+      }
+      const throughDrawing = durations.slice(firstSpoken, finalHold).reduce((sum, frames) => sum + frames, 0);
+      const trailing = durations.slice(finalHold + 1).reduce((sum, frames) => sum + frames, 0);
+      const next = prepared[i + 1];
+      const nextLead = next?.line ? next.before + next.lead : 0;
+      durations[finalHold] = Math.max(1, soundFrames + lead - throughDrawing,
+        soundFrames + lead + gapFrames - throughDrawing - trailing - nextLead);
+      const voiceStart = start + before + lead;
+      cues.push({id: slide.id, start: voiceStart, end: voiceStart + soundFrames});
+    }
+    const caption = line?.text ?? slide.caption;
+    for (const [i, step] of original.entries()) {
+      steps.push({...step, caption, start: cursor, end: cursor + durations[i]});
+      cursor += durations[i];
+    }
+    return {...slide, caption, start, end: cursor};
+  });
+  return {timeline: {steps, slides, duration: cursor}, cues};
+}
+
 export type DrawProgress = {id: string; progress: number; together?: boolean; frames?: number};
 export type PartialEraseProgress = {ids: readonly string[]; progress: number};
 

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Render Japanese narration in either of two voices with a reading gate, speech-driven captions, and a voice switch in the scene list.
 - Draw every new mark in both knowledge-graph chapters and reject ink that appears without a pen stroke before rendering.
 - Keep captions off empty boards and out of erases, separate fading text from incoming labels, and check motion before rendering a video.
 - Add two whiteboard skills, a standalone drawing engine, and an offline scene list with caption stills.

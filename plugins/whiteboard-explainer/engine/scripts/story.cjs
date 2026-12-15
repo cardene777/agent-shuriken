@@ -100,6 +100,11 @@ function readStory() {
       group(scene.captions, 'Captions in ' + scene.id);
       for (const [captionIndex, caption] of scene.captions.entries()) {
         text(caption.text, 'Caption text');
+        if (caption.narration !== undefined) text(caption.narration, 'Narration for ' + captionId(scene, captionIndex));
+        if (caption.speechInput !== undefined) {
+          if (!caption.narration) throw new Error('Speech input requires narration');
+          text(caption.speechInput, 'Speech input for ' + captionId(scene, captionIndex));
+        }
         text(caption.label, 'Board label');
         text(caption.icon, 'Icon name');
         const whole = sceneIndex === detailScenes - 1 && captionIndex > 0 &&
@@ -108,6 +113,11 @@ function readStory() {
           throw new Error('Place the whole-sheet view after the last detail caption in the chapter');
         }
       }
+    }
+    const voiced = chapter.scenes.flatMap(scene => scene.captions);
+    if (voiced.some(caption => caption.narration) &&
+        (story.lang !== 'ja' || voiced.some(caption => !caption.narration))) {
+      throw new Error('Japanese narration requires a line for every caption in ' + chapter.id);
     }
   }
   return story;
@@ -129,8 +139,8 @@ function selectStory(story, args, command) {
   return {...story, chapters};
 }
 
-function chapterVideoName(story, index) {
-  const basename = 'ch' + (index + 1);
+function chapterVideoName(story, index, voice = 'female') {
+  const basename = 'ch' + (index + 1) + (voice === 'male' ? '-male' : '');
   const usedByScene = story.chapters.some(chapter => chapter.scenes.some(scene => scene.id === basename));
   return basename + (usedByScene ? '.chapter' : '') + '.mp4';
 }

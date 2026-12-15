@@ -1,36 +1,79 @@
-import {mkdir, mkdtemp, rename, rm} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {renderMedia, selectComposition} from '@remotion/renderer';
 import storyModel from './story.cjs';
 import boardModel from './board-model.cjs';
 import videoCheck from './check-video.cjs';
+import narration from './narration.cjs';
 import {withRenderer} from './render-project.mjs';
 
-const [option, id, ...rest] = process.argv.slice(2);
-if (!['--scene', '--chapter'].includes(option) || !id || rest.length) {
-  console.error('Usage: npm run render -- --scene <scene-id> | --chapter <chapter-id>');
+const {voice, selection: args} = narration.voiceOption(process.argv.slice(2));
+if (!args.length) {
+  console.error('Usage: npm run render -- (--scene <scene-id> | --chapter <chapter-id>) [--voice female|male]');
   process.exit(2);
 }
+
+const script = name => fileURLToPath(new URL(name, import.meta.url));
 const story = storyModel.readStory();
-const [chapter] = storyModel.selectStory(story, [option, id], 'render').chapters;
-const isChapter = option === '--chapter';
-const name = isChapter
-  ? storyModel.chapterVideoName(story, story.chapters.findIndex(chapter => chapter.id === id))
-  : id + '.mp4';
-const selection = isChapter ? {compositionId: chapter.id} : boardModel.sceneRange(id);
-videoCheck.checkVideo(selection.compositionId, selection.frameRange);
-const dir = fileURLToPath(new URL('../out/video/', import.meta.url));
+const [chapter] = storyModel.selectStory(story, args, 'render').chapters;
+const scene = args[0] === '--scene' ? chapter.scenes[0] : undefined;
+const name = narration.videoName(story, chapter, scene, voice);
+const lines = narration.narrationLines(chapter);
+const {boards, FPS, sceneRange, timeNarration} = boardModel;
+const original = boards.find(board => board.id === chapter.id).timeline;
+const dir = script('../out/video/');
 await mkdir(dir, {recursive: true});
 const staging = await mkdtemp(join(dir, '.render-'));
+
 try {
-  const outputLocation = join(staging, name);
-  await withRenderer(async (renderer) => {
-    const composition = await selectComposition({...renderer, id: selection.compositionId});
-    await renderMedia({...renderer, composition, concurrency: 2, codec: 'h264', scale: isChapter ? 1 : 0.5,
-      muted: isChapter, frameRange: selection.frameRange, outputLocation});
+  const output = join(staging, name);
+  let timing = {};
+  let clips;
+  if (lines.length) {
+    const input = join(staging, 'lines.json');
+    const result = join(staging, 'clips.json');
+    await writeFile(input, JSON.stringify(lines));
+    const python = join(narration.voiceHome(), 'inference', 'bin', 'python');
+    try {
+      execFileSync(python, [script('./voice_render.py'), '--voice', voice, input, result], {
+        stdio: 'inherit',
+        env: {...process.env, PYTHONDONTWRITEBYTECODE: '1', HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'},
+      });
+    } catch (error) {
+      if (error.code === 'ENOENT') throw new Error('Voice setup missing. Run npm run voice:setup.');
+      throw error;
+    }
+    clips = JSON.parse(await readFile(result));
+    timing = narration.narrationTiming(lines, clips);
+  }
+  const {timeline, cues} = timeNarration(original, timing, FPS);
+  const frameRange = scene ? sceneRange(scene.id, timeline).frameRange : undefined;
+  videoCheck.checkVideo(chapter.id, frameRange, timing, lines);
+  const inputProps = {narration: timing};
+  const renderFile = lines.length ? join(staging, 'picture.mp4') : output;
+  await withRenderer(async renderer => {
+    const composition = await selectComposition({...renderer, id: chapter.id, inputProps});
+    await renderMedia({...renderer, composition, inputProps, concurrency: 2, codec: 'h264',
+      scale: scene ? 0.5 : 1, muted: true, frameRange, outputLocation: renderFile});
   });
-  await rename(outputLocation, join(dir, name));
+  if (lines.length) {
+    const [start, end] = frameRange ?? [0, timeline.duration - 1];
+    const mix = join(staging, 'mix.json');
+    const wav = join(staging, 'narration.wav');
+    await writeFile(mix, JSON.stringify({fps: FPS, frames: end - start + 1, cues: cues.map(cue => ({
+      id: cue.id, start: cue.start - start, file: clips[cue.id].file,
+    }))}));
+    execFileSync('python3', [script('./voice_mix.py'), mix, wav], {stdio: 'inherit'});
+    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', renderFile, '-i', wav,
+      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
+      '-ar', '48000', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', output], {stdio: 'inherit'});
+    const report = {voice, clips, cues, fps: FPS, duration: (end - start + 1) / FPS};
+    await writeFile(narration.sidecar(output), JSON.stringify(report, null, 2) + '\n');
+  }
+  await rename(output, join(dir, name));
+  if (lines.length) await rename(narration.sidecar(output), narration.sidecar(join(dir, name)));
 } finally {
   await rm(staging, {recursive: true, force: true});
 }
