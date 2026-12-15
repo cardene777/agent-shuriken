@@ -227,8 +227,8 @@ try {
       const merge = timeline.steps.find(step => step.type === 'erase' && step.ids.includes('alias'));
       assert.equal(merge.slideId, 'documents-to-graph-caption-4');
       assert.ok(held(merge.slideId).includes('graph') && !held(merge.slideId).includes('discovery'));
-      assert.ok(!merge.ids.includes('arrow-ends'));
-      assert.ok(held(merge.slideId).includes('arrow-ends'));
+      assert.ok(merge.ids.includes('arrows'));
+      assert.ok(!held(merge.slideId).includes('arrows'));
       const merged = held('documents-to-graph-caption-5');
       assert.ok(separate.includes('alias') && separate.includes('marie'));
       assert.ok(merged.includes('graph') && !merged.includes('alias') && !merged.includes('marie'));
@@ -496,8 +496,8 @@ try {
         hold.cameraTo = {...hold.cameraTo, x: hold.cameraTo.x - 160};
         assert.ok(verify().some(issue => issue === id + ': Source documents are off center in the camera view'));
       }
-      board.ink['arrow-ends'].find(stroke => stroke.id === 'to-radioactivity-relation').mark.y -= 90;
-      for (const id of ['documents-to-graph-caption-3', 'documents-to-graph-caption-5', 'four-stages-caption-2']) {
+      board.ink.arrows.find(stroke => stroke.id === 'to-radioactivity-relation').mark.y -= 90;
+      for (const id of ['documents-to-graph-caption-3', 'four-stages-caption-2']) {
         assert.ok(verify().some(issue => issue.startsWith(id + ': to-radioactivity-relation must sit')));
       }
     `], example);
@@ -674,7 +674,7 @@ try {
         const {route} = ink.graph.find(stroke => stroke.id === 'merged-to-' + name);
         assert.equal(issues(route), '');
         const {from, to} = route.ports;
-        const old = 'M' + from.point.x + ' ' + from.point.y + ' H' + to.point.x + ' V' + to.point.y;
+        const old = 'M' + from.point.x + ' ' + from.point.y + ' H' + (to.point.x - 120) + ' v40';
         const stub = arrowGeometry(old, marks.get(route.from).boundary, marks.get(route.to).boundary);
         assert.match(issues({...route, arrow: stub}), /shaft misses its source box edge/);
         assert.match(issues({...route, arrow: stub}), /tip misses its target box edge/);
@@ -684,6 +684,60 @@ try {
         assert.match(issues(route), /tip misses its target box edge/);
         marks.set(route.to, target);
       }
+    `], example);
+  });
+  await check('rejects the two Marie Curie stubs, reused tips, and interrupted pen movements', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {createElement} = require('react');
+      const {videoBoards: [board], FPS} = require('./scripts/board-model.cjs');
+      const {checkPen} = require('./scripts/check-pen.cjs');
+      const {pen} = require('./src/videos/whiteboard/part1/chapterCore');
+      const {PathArrow} = require('./src/videos/whiteboard/kit');
+      const {timeline, ink} = board;
+      const messages = (input = ink, steps = timeline.steps) =>
+        checkPen({...timeline, steps}, input, FPS).join(' ');
+      assert.equal(messages(), '');
+
+      // Reproduce the crop: both arrows leave Marie Curie, turn at right
+      // angles, stop at the same seam, and get their tips from another group.
+      const marie = ink.arrows.filter(stroke => stroke.route?.from === 'marie');
+      assert.equal(marie.length, 2);
+      const stubs = marie.map(stroke => {
+        const {from, to} = stroke.route.ports;
+        const {x, y} = from.point;
+        const d = 'M' + x + ' ' + y + ' h35 V' + to.point.y + ' h78';
+        return {...stroke, draw: p => createElement(PathArrow, {d, p})};
+      });
+      assert.match(messages({...ink, arrows: stubs}), /to-radioactivity: Arrow needs one continuous path/);
+      assert.match(messages({...ink, arrows: stubs}), /to-university: Arrow needs one continuous path/);
+      const corner = {...stubs[0], route: {...stubs[0].route, d: 'M2758 910 H2793 V865 H3108'}};
+      assert.match(messages({...ink, arrows: [corner]}), /smooth curve/);
+      assert.match(messages({...ink, arrows: [{...marie[0],
+        route: {...marie[0].route, inkPath: marie[0].route.inkPath + ' M3000 865 h100'}}]}), /one continuous path/);
+
+      const merge = timeline.steps.find(step => step.type === 'erase' && step.ids.includes('arrows'));
+      const first = timeline.steps.find(step => step.type === 'draw' && step.ids.includes('arrows'));
+      const [arrow, relation, ...others] = ink.arrows;
+      const tail = pen('kept-tip', 'M2873 600 H3108');
+      const withTip = {...ink, arrows: [arrow, ...others], tip: [tail, relation]};
+      const withTipSteps = timeline.steps.flatMap(step => step === first
+        ? [step, {...step, ids: ['tip'], start: step.end, end: step.end + 12}] : [step]);
+      assert.match(messages(withTip, withTipSteps), /Erasure leaves part of the arrow at to-prize-relation/);
+      const kept = timeline.steps.map(step => step === merge
+        ? {...step, ids: step.ids.filter(id => id !== 'arrows')} : step);
+      assert.match(messages(ink, kept), /Erasure leaves part of the arrow at to-university/);
+
+      const simultaneous = timeline.steps.map(step => step === first
+        ? {...step, type: 'replace', animate: true} : step);
+      assert.match(messages(ink, simultaneous), /More than one mark is being drawn at once/);
+      const paused = {...ink, arrows: [{...arrow, progressAt: p => p < 1 ? Math.min(.15, p) : 1}, relation, ...others]};
+      assert.match(messages(paused), /Pen pauses or leaves to-prize unfinished/);
+      const unfinished = {...ink, arrows: [{...arrow, progressAt: p => Math.min(.8, p)}, relation, ...others]};
+      assert.match(messages(unfinished), /Pen pauses or leaves to-prize unfinished/);
+      const [link] = ink['same-person-link'];
+      assert.match(messages({...ink, 'same-person-link': [{...link,
+        path: {...link.path, d: 'M215 655 h-40 M175 655 V880 h40'}}]}), /same-person-link needs one continuous path/);
     `], example);
   });
   await check('portable-scene-list', async () => {

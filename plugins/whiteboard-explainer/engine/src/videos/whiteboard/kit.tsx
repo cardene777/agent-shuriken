@@ -1,5 +1,5 @@
 import {iconStrokes} from './board/icons';
-import {getLength, getPointAtLength} from '@remotion/paths';
+import {getLength, getPointAtLength, getTangentAtLength} from '@remotion/paths';
 import {useId, type ReactNode} from 'react';
 import {Label, Stage} from '../styles-v2/frame';
 
@@ -151,7 +151,6 @@ export function penBoundary(d: string, origin: Point, width: number, scale = 1):
   };
 }
 
-export const arrowShaftPortion = .77;
 const headSide = 28;
 const headDepth = headSide * Math.sqrt(3) / 2;
 
@@ -188,8 +187,8 @@ export function arrowGeometry(d: string, from: Boundary, to: Boundary, gap?: 0) 
   const fromStart = gap === 0 ? samples : trimToGap(samples, from, 16);
   const centerline = gap === 0 ? fromStart : trimToGap([...fromStart].reverse(), to, 13).reverse();
   const tip = centerline.at(-1)!;
-  const before = backAlong(centerline, 30).point;
-  const direction = Math.atan2(tip.y - before.y, tip.x - before.x);
+  const tangent = getTangentAtLength(d, getLength(d) - 1e-6);
+  const direction = Math.atan2(tangent?.y ?? 0, tangent?.x ?? 1);
   const cos = Math.cos(direction);
   const sin = Math.sin(direction);
   const base = {x: tip.x - headDepth * cos, y: tip.y - headDepth * sin};
@@ -199,43 +198,23 @@ export function arrowGeometry(d: string, from: Boundary, to: Boundary, gap?: 0) 
   return {centerline, shaft: [...centerline.slice(0, join.index), join.point], tip, left, right, direction};
 }
 
-export function arrowheadPath({tip, left, right}: ReturnType<typeof arrowGeometry>) {
-  return `M${left.x} ${left.y} L${tip.x} ${tip.y} L${right.x} ${right.y} Z`;
+export function arrowStrokePath(shaft: string, {tip, left, right}: ReturnType<typeof arrowGeometry>) {
+  // Return to the tip along the first wing before drawing the second.
+  return `${shaft} L${left.x} ${left.y} L${tip.x} ${tip.y} L${right.x} ${right.y}`;
 }
 
-export function PathArrow({geometry, p = 1, color = ink, highlight = 0, highlightColor = vermilion}: Timed & {
-  geometry: ReturnType<typeof arrowGeometry>; highlight?: number; highlightColor?: string;
-}) {
-  const clip = useId();
+export function PathArrow({d, p = 1, color = ink, width = 7, opacity = 1}: Pen & {d: string}) {
   if (p <= 0) return null;
-  const {shaft, tip, left, right, direction} = geometry;
-  function paint(progress: number, brushColor: string) {
-    const headProgress = clamp((progress - arrowShaftPortion) / (1 - arrowShaftPortion));
-    const edge = mixPoint(left, tip, headProgress);
-    const otherEdge = mixPoint(right, tip, headProgress);
-    return <>
-      <Brush samples={shaft} p={clamp(progress / arrowShaftPortion)} color={brushColor} tip width={7}/>
-      {headProgress >= 1 && <path d={arrowheadPath(geometry)} fill={brushColor}/>}
-      {headProgress > 0 && headProgress < 1 && <>
-        <path d={`M${left.x} ${left.y} L${edge.x} ${edge.y} L${otherEdge.x} ${otherEdge.y} L${right.x} ${right.y}Z`} fill={brushColor}/>
-        <MarkerTip {...mixPoint(edge, otherEdge, .5)} color={brushColor} angle={direction * 180 / Math.PI - 135}/>
-      </>}
-    </>;
-  }
-  if (highlight >= 1) return paint(1, highlightColor);
-  if (highlight <= 0) return paint(p, color);
-  const shaftPosition = clamp(highlight / arrowShaftPortion) * (shaft.length - 1);
-  const index = Math.floor(shaftPosition);
-  const edge = highlight <= arrowShaftPortion
-    ? mixPoint(shaft[index], shaft[index + 1] ?? shaft[index], shaftPosition - index)
-    : mixPoint(mixPoint(left, right, .5), tip, (highlight - arrowShaftPortion) / (1 - arrowShaftPortion));
+  const length = getLength(d);
+  const distance = length * clamp(p);
+  const point = p < 1 ? getPointAtLength(d, distance) : null;
+  const tangent = point && getTangentAtLength(d, distance);
   return <>
-    <defs><clipPath id={clip}>
-      <rect x="0" y="-2000" width="4000" height="4000"
-        transform={`translate(${edge.x} ${edge.y}) rotate(${direction * 180 / Math.PI})`}/>
-    </clipPath></defs>
-    <g clipPath={`url(#${clip})`}>{paint(p, color)}</g>
-    {paint(highlight, highlightColor)}
+    <path data-arrow-ink="" d={d} fill="none" stroke={color} strokeWidth={width} opacity={opacity}
+      strokeLinecap="round" strokeLinejoin="round"
+      strokeDasharray={p < 1 ? `${distance} ${length}` : undefined}/>
+    {point && tangent && <MarkerTip {...point} color={color}
+      angle={Math.atan2(-tangent.y, -tangent.x) * 180 / Math.PI}/>}
   </>;
 }
 

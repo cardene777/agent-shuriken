@@ -245,7 +245,7 @@ function arrowChecks(route, length, marksById, report, labels = []) {
     report(route.id, 'Arrow exceeds 1.15 times the wider endpoint box', ratio, '×');
   }
   const labelWidth = Math.max(0, ...labels.filter(label => label.routeLabel?.routeId === route.id &&
-    label.routeLabel.axis === 'horizontal' && !label.routeLabel.targetSegment).map(label => label.w - 4));
+    label.routeLabel.axis === 'horizontal' && !label.routeLabel.abovePath).map(label => label.w - 4));
   if (labelWidth > 0) {
     const gap = Math.max(left(from) - right(to), left(to) - right(from));
     const maximum = Math.min(labelWidth + limits.boxPadding, Math.max(from.w, to.w) * limits.arrowBoxRatio);

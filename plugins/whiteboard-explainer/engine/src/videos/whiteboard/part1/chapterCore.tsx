@@ -3,7 +3,7 @@ import {iconStrokes} from '../board/icons';
 import {type ReactNode} from 'react';
 import {
   PathArrow, PenIcon, SpeechBubble, Trace, Writing,
-  arrowGeometry, boxBoundary, boxSidePort, iconBoundary, outline, speechOutline, writingWidth,
+  arrowGeometry, arrowStrokePath, boxBoundary, boxSidePort, iconBoundary, outline, speechOutline, writingWidth,
   gold, ink, teal, type Area, type BoxSide, type IconName, type Point,
 } from '../kit';
 
@@ -32,7 +32,7 @@ export type Mark = Area & {
   textRole?: 'body' | 'annotation' | 'heading';
   textRotation?: number;
   textLeft?: number;
-  routeLabel?: {routeId: string; axis: 'horizontal' | 'vertical'; lineGap: number; targetSegment?: boolean};
+  routeLabel?: {routeId: string; axis: 'horizontal' | 'vertical'; lineGap: number; abovePath?: boolean};
   boundary?: ReturnType<typeof boxBoundary>;
   virtual?: boolean;
   metric?: number;
@@ -41,6 +41,7 @@ export type Mark = Area & {
 export type Route = {
   id: string;
   d: string;
+  inkPath: string;
   from: string;
   to: string;
   arrow: ReturnType<typeof arrowGeometry>;
@@ -62,7 +63,8 @@ export type Stroke = {
   progressAt?: (p: number) => number;
   writeOn?: boolean;
   route?: Route;
-  path?: {d: string; width: number; arrow?: boolean};
+  path?: {d: string; width: number};
+  tracesRoute?: {id: string; reverse: boolean};
 };
 
 const marks = new Map<string, Mark>();
@@ -332,68 +334,28 @@ export function portedEdge(
   if (!fromMark || !toMark) throw new Error('Missing ported arrow endpoint ' + id);
   const fromPoint = boxSidePort(fromMark, fromSide, fromPosition);
   const toPoint = boxSidePort(toMark, toSide, toPosition);
-  if (fromPoint.x !== toPoint.x && fromPoint.y !== toPoint.y) {
-    throw new Error('Arrow must be horizontal or vertical ' + id);
+  const horizontal = ['left', 'right'].includes(fromSide) && ['left', 'right'].includes(toSide);
+  const {x, y} = fromPoint;
+  const {x: endX, y: endY} = toPoint;
+  let d = `M${x} ${y} L${endX} ${endY}`;
+  if (x !== endX && y !== endY) {
+    if (!horizontal) throw new Error('Non-level arrows require horizontal ports ' + id);
+    const span = endX - x;
+    d = `M${x} ${y} C${x + span * .12} ${y} ${x + span * .18} ${endY} ${endX} ${endY}`;
   }
-  const d = `M${fromPoint.x} ${fromPoint.y} L${toPoint.x} ${toPoint.y}`;
   const arrow = arrowGeometry(d, markBoundary(from), markBoundary(to), 0);
+  const inkPath = arrowStrokePath(d, arrow);
   return {
     id,
     weight: 1.45,
     route: {
-      id,
-      d,
-      from,
-      to,
-      arrow,
+      id, d, inkPath, from, to, arrow,
       ports: {
         from: {point: fromPoint, side: fromSide, position: fromPosition},
         to: {point: toPoint, side: toSide, position: toPosition},
       },
     },
-    draw: p => <PathArrow geometry={arrow} p={p} color={color}/>,
-  };
-}
-
-export function portedElbowEdge(
-  id: string,
-  from: string,
-  fromSide: BoxSide,
-  fromPosition: number,
-  to: string,
-  toSide: BoxSide,
-  toPosition: number,
-  bend: 'horizontal-first' | 'vertical-first' | 'horizontal-middle',
-  color = teal,
-  bendFraction = .5,
-): Stroke {
-  const fromMark = marks.get(from);
-  const toMark = marks.get(to);
-  if (!fromMark || !toMark) throw new Error('Missing elbow arrow endpoint ' + id);
-  const fromPoint = boxSidePort(fromMark, fromSide, fromPosition);
-  const toPoint = boxSidePort(toMark, toSide, toPosition);
-  const corner = bend === 'horizontal-first'
-    ? {x: toPoint.x, y: fromPoint.y}
-    : {x: fromPoint.x, y: toPoint.y};
-  const midX = fromPoint.x + (toPoint.x - fromPoint.x) * bendFraction;
-  const middle = bend === 'horizontal-middle' ? `H${midX} V${toPoint.y}` : `L${corner.x} ${corner.y}`;
-  const d = `M${fromPoint.x} ${fromPoint.y} ${middle} L${toPoint.x} ${toPoint.y}`;
-  const arrow = arrowGeometry(d, markBoundary(from), markBoundary(to), 0);
-  return {
-    id,
-    weight: 1.65,
-    route: {
-      id,
-      d,
-      from,
-      to,
-      arrow,
-      ports: {
-        from: {point: fromPoint, side: fromSide, position: fromPosition},
-        to: {point: toPoint, side: toSide, position: toPosition},
-      },
-    },
-    draw: p => <PathArrow geometry={arrow} p={p} color={color}/>,
+    draw: p => <PathArrow d={inkPath} p={p} color={color}/>,
   };
 }
 

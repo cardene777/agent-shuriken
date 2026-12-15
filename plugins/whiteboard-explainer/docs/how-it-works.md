@@ -12,6 +12,7 @@ The board model turns each chapter into a 3840 × 2160 sheet with up to four sce
 
 The model uses the pen strokes, camera, hold, wipe, and page turn primitives under `src/videos/whiteboard/`. The Remotion composition `whole-whiteboard` joins the sheets with a page turn. The render command takes its selected scene from the corresponding chapter timeline. Edit `src/boards.ts` when a scene needs a custom layout.
 
+For a persistent sheet, the pen check verifies a single path per continuous mark and checks every frame for an uninterrupted drawing. Put an arrow and its label in the same ink group. When erasing a box, erase the connected arrow groups and their highlights too.
 For a connected chapter, set `persistentSheet` in the story and board. Give `sourceDocuments` one drawing group per source document. The checks track the sheet's ink across camera moves, verify source lines and closed outlines, and inspect the centers, kind tags, and gaps of graph boxes. A chapter's `terms` can record each technical `word`, the caption `line` that introduces it, and an `explanation` quoted from before the word in that line.
 
 ## Outputs

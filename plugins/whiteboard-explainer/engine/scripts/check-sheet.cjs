@@ -1,6 +1,7 @@
 const {getBoundingBox, getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
 const {captionId} = require('./story.cjs');
 const {boardBottom} = require('./readability.cjs');
+const {checkPen} = require('./check-pen.cjs');
 
 const minimumBoxGap = 48;
 const left = mark => mark.x - mark.w / 2;
@@ -126,14 +127,12 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
     }
   }
   const byId = new Map(strokes.flatMap(stroke => stroke.route ? [[stroke.route.id, stroke.route]] : []));
-  for (const mark of visible.filter(mark => mark.routeLabel?.targetSegment)) {
+  for (const mark of visible.filter(mark => mark.routeLabel?.abovePath)) {
     const route = byId.get(mark.routeLabel.routeId);
-    const points = route?.arrow.centerline;
-    const tip = points?.at(-1);
-    let index = (points?.length ?? 1) - 1;
-    while (index > 0 && close(points[index - 1].y, tip.y)) index--;
-    const gap = tip && tip.y - bottom(mark);
-    if (!tip || index === points.length - 1 || left(mark) < points[index].x + 4 || right(mark) > tip.x - 4 ||
+    const points = route?.arrow.centerline ?? [];
+    const directlyBelow = points.filter(point => point.x >= left(mark) - 4 && point.x <= right(mark) + 4);
+    const gap = Math.min(...directlyBelow.map(point => point.y)) - bottom(mark);
+    if (!directlyBelow.length || left(mark) < points[0].x + 4 || right(mark) > points.at(-1).x - 4 ||
         gap < 10 || gap > 32) {
       report(`${mark.id} must sit 10–32px directly above its own arrow`);
     }
@@ -147,6 +146,7 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
     ]))]);
   const issues = checkTerms(chapter, lineText, opening ? `${opening.number}、${chapter.title}。` : '');
   if (!chapter.persistentSheet) return issues;
+  issues.push(...checkPen(timeline, ink, fps));
   const ids = [...lineText.keys()];
   const slideEnds = new Map(timeline.slides.map(slide => [slide.id, slide.end]));
   const groups = new Map();

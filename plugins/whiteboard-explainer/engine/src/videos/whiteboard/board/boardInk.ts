@@ -46,11 +46,7 @@ export function drawWork(stroke: Stroke) {
   const path = stroke.path?.d;
   const work = {
     characters: Array.from(stroke.writeOn ? stroke.mark?.text ?? '' : '').length,
-    pixels: stroke.inkLength ?? (path ? getLength(path) : stroke.route?.arrow.centerline
-      .slice(1).reduce((sum, point, i) => {
-        const before = stroke.route!.arrow.centerline[i];
-        return sum + Math.hypot(point.x - before.x, point.y - before.y);
-      }, 0) ?? 0),
+    pixels: stroke.inkLength ?? (path || stroke.route ? getLength(path ?? stroke.route!.inkPath) : 0),
   };
   drawWorkCache.set(stroke, work);
   return work;

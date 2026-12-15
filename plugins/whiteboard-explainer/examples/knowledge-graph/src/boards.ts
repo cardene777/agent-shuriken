@@ -1,5 +1,5 @@
 import {createElement, Fragment} from 'react';
-import {getLength, getPointAtLength, translatePath} from '@remotion/paths';
+import {reversePath, translatePath} from '@remotion/paths';
 import story from '../story.json';
 import {
   boardHeading, box, boxSeries, boxWidth, fitBoardCamera, iconBoxLayout, kindTag, liftLabel, rowCenters,
@@ -10,7 +10,7 @@ import {pinnedSources, sourceCards, sourceTimeline, sourceView, type Source} fro
 import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, splitCaption, type BoardSlide, type CameraRect} from './videos/whiteboard/board/timeline';
 import {MarkerTip, PathArrow, Writing, writingWidth, type Point} from './videos/whiteboard/kit';
-import {enclosure, icon, label, pen, portedEdge, portedElbowEdge, type Stroke} from './videos/whiteboard/part1/chapterCore';
+import {enclosure, icon, label, pen, portedEdge, type Stroke} from './videos/whiteboard/part1/chapterCore';
 
 export {FPS};
 
@@ -147,20 +147,21 @@ const tags = (...ids: (keyof typeof graphNodes)[]) => ids.flatMap(id => {
   return kindTag(id, {x, y, w, h}, kind, tag, color, annotationSize);
 });
 
-const bendFraction = .10;
 const relation = (id: string, from: keyof typeof graphNodes, to: keyof typeof graphNodes, word: string) => {
   const target = graphNodes[to];
   const source = graphNodes[from];
-  const start = target.y === source.y ? .5 : target.y < source.y ? .17 : .83;
-  const edge = target.y === source.y ? portedEdge(id, from, 'right', .5, to, 'left', .5, target.color) :
-    portedElbowEdge(id, from, 'right', start, to, 'left', .5, 'horizontal-middle', target.color, bendFraction);
-  const fromRight = source.x + source.w / 2;
-  const bendX = fromRight + (targetLeft - fromRight) * bendFraction;
+  const start = target.y === source.y ? .5 : target.y < source.y ? .17 : .92;
+  const edge = portedEdge(id, from, 'right', start, to, 'left', .5, target.color);
+  const x = (source.x + source.w / 2 + targetLeft) / 2 + 15;
   const size = annotationSize;
+  const width = writingWidth(word, size) + 4;
   const gap = 18;
-  const annotation = label(id + '-relation', word, (bendX + targetLeft) / 2,
-    target.y - size * 1.08 / 2 - gap, size, target.color, [], undefined, undefined, 'annotation');
-  annotation.mark!.routeLabel = {routeId: id, axis: 'horizontal', lineGap: gap, targetSegment: true};
+  const route = edge.route!;
+  const above = Math.min(...route.arrow.centerline.filter(point => Math.abs(point.x - x) <= width / 2 + 4)
+    .map(point => point.y));
+  const annotation = label(id + '-relation', word, x, above - size * 1.08 / 2 - gap,
+    size, target.color, [], undefined, undefined, 'annotation');
+  annotation.mark!.routeLabel = {routeId: id, axis: 'horizontal', lineGap: gap, abovePath: true};
   if (to === 'university') annotation.mark!.spokenAs = 'どこで研究していたのでしょう';
   return [edge, annotation];
 };
@@ -176,44 +177,14 @@ const discovery = relation('to-radium', 'pierre', 'radium', relations.radium);
 const mergedPrize = relation('merged-to-prize', 'merged', 'prize', '1903年');
 const mergedResearch = relation('merged-to-radioactivity', 'merged', 'radioactivity', '研究した');
 const mergedUniversity = relation('merged-to-university', 'merged', 'university', '研究した場所');
-// Keep the shared final segment and its label in place when the source port changes.
-const arrowJoint = targetLeft - 235;
-const changingShaft = (edge: Stroke, color: string): Stroke => {
-  const route = edge.route!;
-  const start = route.ports.from.point;
-  const end = route.ports.to.point;
-  const elbow = start.x + (end.x - start.x) * bendFraction;
-  const path = start.y === end.y ? `M${start.x} ${start.y}H${arrowJoint}` :
-    `M${start.x} ${start.y}H${elbow}V${end.y}H${arrowJoint}`;
-  const shaft = pen(edge.id, path, color);
-  return {...shaft, route: {...route, id: route.id.replace(/^merged-/, '')}, inkLength: getLength(path)};
-};
-const arrowColor = [violet, documentColor, colors.teal];
-const arrows = originalRelations.map(([edge], i) => changingShaft(edge, arrowColor[i]));
-const arrowEnds = originalRelations.flatMap(([edge, annotation], i) => {
-  const end = edge.route!.ports.to.point;
-  const path = `M${arrowJoint} ${end.y}H${end.x}`;
-  const full = edge.route!.arrow;
-  const joint = {x: arrowJoint, y: end.y};
-  const geometry = {...full, shaft: [joint, ...full.shaft.filter(point => point.x > arrowJoint)]};
-  const tail = pen(edge.id + '-end', path, arrowColor[i]);
-  tail.draw = p => createElement(PathArrow, {geometry, color: arrowColor[i], p});
-  return [tail, annotation];
-});
-const mergedArrows = [mergedPrize, mergedResearch, mergedUniversity]
-  .map(([edge], i) => changingShaft(edge, arrowColor[i]));
+const arrows = originalRelations.flat();
+const mergedArrows = [mergedPrize, mergedResearch, mergedUniversity].flat();
 const answerCheck = sideAttachment(icon('answer-check', 'check', targetLeft + 520, 1130, 86, colors.teal));
 function traceRelation(stroke: Stroke, color: string, reverse = false): Stroke {
-  const {centerline} = stroke.route!.arrow;
-  const points = reverse ? [...centerline].reverse() : centerline;
-  const d = 'M' + points.map(({x, y}) => x + ' ' + y).join(' L');
-  const length = getLength(d);
-  const trace = pen(stroke.id + '-trace', d, color, 22, .48);
-  return {...trace, draw(p) {
-    const point = p > 0 && p < .99 ? getPointAtLength(d, length * p) : null;
-    return createElement(Fragment, null, trace.draw(p),
-      point && createElement('circle', {cx: point.x, cy: point.y, r: 12, fill: color, stroke: '#fffffc', strokeWidth: 3}));
-  }};
+  const route = stroke.route!;
+  const d = reverse ? reversePath(route.inkPath) : route.inkPath;
+  return {...pen(stroke.id + '-trace', d, color, 22, .48), tracesRoute: {id: route.id, reverse},
+    draw: p => createElement(PathArrow, {d, p, color, width: 22, opacity: .48})};
 }
 
 const question = boardHeading('research-question', 'どこで研究したか', sheetDocumentX, 370, headingSize, violet);
@@ -223,7 +194,7 @@ const graphView: CameraRect = {...documentView, x: 1850, y: 319};
 const whole: CameraRect = {x: 0, y: -104, width: 3840, height: 2160};
 const markDocument = (i: number, words: string[]) => documentsByNumber[i].words.flatMap(stroke =>
   highlightWords(stroke, words.map(word => ({text: word, color: terms.find(term => term.text === word)?.color ?? violet}))));
-const aliasLink = pen('same-person-link', `M215 ${documentY[0]}h-38V${documentY[1]}h38`, people, 7);
+const aliasLink = pen('same-person-link', `M215 ${documentY[0]} C164 ${documentY[0]} 164 ${documentY[1]} 215 ${documentY[1]}`, people, 7);
 const blocked = icon('broken-path', 'cross', peopleColumn, 780, 88, colors.vermilion);
 const stageWords = ['名前を抜き出す', '種類を付ける', '同じ人をまとめる', '図をたどる'];
 const stagePositions = [[1020, 1238], [3300, 426], [2476, 420], [2476, 1165]];
@@ -236,8 +207,8 @@ const stageLabels = stageWords.map((word, i) => {
 });
 question[0].mark!.spokenAs = 'どこで研究していたのでしょう';
 
-const draw = (ids: string | string[], seconds: number, at?: string | readonly string[]): BoardSlide['steps'][number] =>
-  ({type: 'draw', ids: typeof ids === 'string' ? [ids] : ids, seconds, at});
+const draw = (ids: string | string[], seconds: number, at?: string | readonly string[], leadSeconds?: number): BoardSlide['steps'][number] =>
+  ({type: 'draw', ids: typeof ids === 'string' ? [ids] : ids, seconds, at, leadSeconds});
 const hold = (): BoardSlide['steps'][number] => ({type: 'hold', seconds: 2.5});
 const camera = (to: CameraRect, seconds = 1.5): BoardSlide['steps'][number] => ({type: 'camera', to, seconds});
 const erase = (...ids: string[]): BoardSlide['steps'][number] => ({type: 'erase', ids, seconds: 1.1});
@@ -252,10 +223,10 @@ const sceneSteps: [typeof questionScene, BoardSlide['steps'][]][] = [
   ]],
   [construction, [
     [draw(['alias', 'prize', 'marie', 'university'], 4.8, 'つなぐために'), hold()],
-    [draw(['radioactivity', 'pierre', 'radium'], 3.5), draw(['arrows', 'arrow-ends'], 1.3, '箱と箱'), hold()],
+    [draw(['radioactivity', 'pierre', 'radium'], 3.5), draw('arrows', 1.3, '箱と箱'), hold()],
     [camera(graphView, 1.35), draw(['separate-kinds-people', 'kind-pierre'], .5, '人、場所'),
       draw(['kind-place', 'kind-prize', 'kind-radioactivity', 'kind-radium'], 1.5), hold()],
-    [erase('alias', 'marie', 'arrows', 'separate-kinds-people'), draw('graph', 4.1, '同じ人'), hold()],
+    [erase('alias', 'marie', 'arrows', 'separate-kinds-people'), draw('graph', 4.1, '同じ人', .7), hold()],
     [draw('discovery', 1, 'ピエール・キュリー'), hold()],
     [hold()],
   ]],
@@ -295,7 +266,7 @@ const graphChapter = {
     'split-alias': node('alias'),
     'split-marie': node('marie'),
     graph: [...merged, ...tags('merged'), ...mergedArrows],
-    arrows, 'arrow-ends': arrowEnds, discovery,
+    arrows, discovery,
     'separate-kinds-people': tags('alias', 'marie'),
     'kind-pierre': tags('pierre'),
     'kind-place': tags('university'),
@@ -337,6 +308,7 @@ function place(strokes: Stroke[], panel: number, prefix = ''): Stroke[] {
       path: stroke.path && {...stroke.path, d: translatePath(stroke.path.d, dx, 0)},
       route: route && arrow && {
         ...route, id: id(route.id), from: id(route.from), to: id(route.to), d: translatePath(route.d, dx, 0),
+        inkPath: translatePath(route.inkPath, dx, 0),
         ports: {
           from: {...route.ports.from, point: point(route.ports.from.point)},
           to: {...route.ports.to, point: point(route.ports.to.point)},

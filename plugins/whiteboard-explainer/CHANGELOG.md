@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Draw each knowledge-graph arrow and its head in one pass, write its label next, and erase the complete group when the graph changes. Check for split, interrupted, and overlapping pen strokes.
+
 - Fit source sentences on one line when they fit at normal size, check type and heading gaps in the camera, and finish all three documents before chapter one points to them.
 
 - Match the first knowledge-graph chapter's captions to its narration, time long captions at spoken breaks, and check the document framing and relationship labels.

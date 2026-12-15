@@ -9,6 +9,7 @@ export type DrawStep = {
   seconds: number;
   at?: string | readonly string[];
   fixedPace?: boolean;
+  leadSeconds?: number;
 };
 export type ReplaceStep = {type: 'replace'; ids: readonly string[]; seconds: number; animate?: boolean};
 export type HoldStep = {type: 'hold'; seconds: number; minimum?: true};
@@ -116,7 +117,8 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
           throw new Error(`${slide.id}: missing phoneme alignment for "${cue}"`);
         }
         // Keep the earlier drawing visible until the new drawing is about to start.
-        const lead = transition ? step.end - step.start : 0;
+        const drawing = step.type === 'draw' ? step : following?.type === 'draw' ? following : undefined;
+        const lead = (transition ? step.end - step.start : 0) + Math.round((drawing?.leadSeconds ?? 0) * fps);
         append(wait, Math.max(0, voiceStart + Math.round(onset * fps) - lead - cursor));
       }
       if (line && step.type === 'draw' && previousDraw && steps.at(-1)?.type === 'draw') append(wait, 1);
