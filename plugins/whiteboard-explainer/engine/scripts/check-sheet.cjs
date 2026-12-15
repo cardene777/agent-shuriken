@@ -162,7 +162,7 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
 
   for (const picture of visible.filter(mark => mark.iconName === 'robot')) {
     // Check scale in the reading view, even when this hold shows two pages.
-    if (picture.h * 1920 / Math.min(camera.width, 2240) < 240) {
+    if (!(picture.iconInkHeight * 1920 / Math.min(camera.width, 2240) >= 240)) {
       report(`${picture.id} is too small for a main picture (minimum 240px tall in the reading view)`);
     }
   }

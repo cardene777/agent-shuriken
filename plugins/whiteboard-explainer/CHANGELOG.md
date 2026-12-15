@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Reuse chapter one's approved document and graph parts across chapters. Give chapter two separate pages for documents, patterns, the graph, and the learning cycle, and check the geometry of the finished ink.
+
 - Teach sentence patterns in chapter two of the knowledge-graph example with one sheet, word transfers, and citations beside the demonstrated methods. Check standalone Japanese *bun* acoustically before using the generated speech.
 
 - Write the opening question before its documents and finish each box before starting the next. Check heading order and unfinished boxes during board and video validation.

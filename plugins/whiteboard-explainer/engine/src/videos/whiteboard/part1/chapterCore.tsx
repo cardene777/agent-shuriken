@@ -1,4 +1,4 @@
-import {getLength} from '@remotion/paths';
+import {getBoundingBox, getLength} from '@remotion/paths';
 import {iconStrokes} from '../board/icons';
 import {type ReactNode} from 'react';
 import {
@@ -25,6 +25,7 @@ export type Mark = Area & {
   sideAttachment?: true;
   frameNote?: true;
   iconName?: IconName;
+  iconInkHeight?: number;
   text?: string;
   material?: true;
   textSize?: number;
@@ -150,10 +151,12 @@ export function icon(
   parents: string[] = [],
   group?: string,
 ): Stroke {
+  const paths = iconStrokes[name];
+  const {y1, y2} = getBoundingBox(paths.join(' '));
   return marked({
     id,
     weight: 1.6,
-    inkLength: iconStrokes[name].reduce((sum, path) => sum + getLength(path), 0) * size / 110,
+    inkLength: paths.reduce((sum, path) => sum + getLength(path), 0) * size / 110,
     mark: {
       id,
       x,
@@ -164,6 +167,7 @@ export function icon(
       parents,
       group,
       iconName: name,
+      iconInkHeight: (y2 - y1 + 6) * size / 110,
       boundary: iconBoundary(name, {x, y}, size),
     },
     draw: p => <g transform={`translate(${x} ${y})`}><PenIcon name={name} size={size} color={color} p={p}/></g>,

@@ -434,14 +434,35 @@ try {
       return true;
     });
   });
+  await check('check-board-rejects-overlapping-patterns-and-a-tiny-computer', () => {
+    const brokenBoard = `
+      const {videoBoards: [, {ink}]} = require('./scripts/board-model.cjs');
+      const {icon} = require('./src/videos/whiteboard/part1/chapterCore');
+      const template = ink['research-template'];
+      const [first, second] = template.filter(({mark}) => mark.kind === 'enclosure');
+      second.mark.x = first.mark.x + first.mark.w / 2 + second.mark.w / 2;
+      const tag = template.find(({mark}) => mark.kindTag?.part === 'word');
+      tag.mark.y += 30;
+      const computer = ink.computer[0].mark;
+      ink.computer[0] = icon(computer.id, 'robot', computer.x, computer.y, 76);
+      require('./scripts/check-board.cjs');
+    `;
+    assert.throws(() => run('node', ['-e', brokenBoard], example), error => {
+      assert.equal(error.status, 1);
+      assert.match(error.stderr, /Gap from research-template-slot-0 to research-template-slot-1/);
+      assert.match(error.stderr, /Kind icon and word need to cover the top-right border/);
+      assert.match(error.stderr, /read-computer is too small for a main picture/);
+      return true;
+    });
+  });
   await check('icon-card-text-uses-the-center-of-the-space-beside-the-icon', () => {
     const gaps = JSON.parse(run('node', ['-e', `
       const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
-      const [frame, icon, ...lines] = ink['other-doc-1'].map(({mark}) => mark);
-      const center = (icon.x + icon.w / 2 + frame.x + frame.w / 2) / 2;
+      const [frame, icon, ...lines] = ink['pattern-doc-1'].map(({mark}) => mark);
+      const center = (icon.x + icon.w / 2 + 32 + frame.x + frame.w / 2 - 32) / 2;
       console.log(JSON.stringify(lines.map(line => line.x - center)));
     `], example));
-    assert.equal(gaps.length, 2);
+    assert.equal(gaps.length, 1);
     assert.ok(gaps.every(gap => Math.abs(gap) <= 1));
   });
   await check('check-board-rejects-unbalanced-whole-sheet-framing', () => {
@@ -801,9 +822,10 @@ try {
       });
       console.log(JSON.stringify({
         states: Object.fromEntries(states),
-        loop: ink.loop.flatMap(({route}) => route ? [[route.from, route.to]] : []),
+        loop: ['pair-to-document', 'document-to-type', 'type-to-pair'].map(id => ink[id][0].id),
         researchNames: ink['research-graph'].filter(({mark}) => mark?.nameOf).map(({mark}) => mark.nameOf),
         awardNames: ink['award-graph'].filter(({mark}) => mark?.nameOf).map(({mark}) => mark.nameOf),
+        wrongPairs: ink['wrong-pairs'].map(({mark}) => mark.text),
       }));
     `], example));
     const groups = id => states.states[id].groups;
@@ -811,19 +833,24 @@ try {
     assert.ok(groups('fill-the-pattern-caption-1').includes('fill-research-2'));
     assert.ok(groups('fill-the-pattern-caption-3').includes('missed-ending'));
     assert.ok(!groups('fill-the-pattern-caption-3').includes('discovery-graph'));
-    assert.ok(groups('fill-the-pattern-caption-4').includes('discovery-graph'));
+    assert.ok(groups('fill-the-pattern-caption-4').includes('discovery-template'));
+    assert.ok(groups('fill-the-pattern-caption-5').includes('discovery-graph'));
     assert.ok(!groups('fill-the-pattern-caption-4').includes('hearst'));
     assert.ok(groups('fill-the-pattern-caption-5').includes('hearst'));
     assert.ok(groups('fill-the-pattern-caption-5').includes('spacy'));
     assert.ok(!groups('bootstrap-patterns-caption-5').includes('dipre'));
     assert.ok(groups('bootstrap-patterns-caption-6').includes('dipre'));
     assert.ok(groups('bootstrap-patterns-caption-6').includes('snowball'));
-    assert.ok(groups('bootstrap-patterns-caption-7').includes('wrong-pair-2'));
+    assert.ok(groups('bootstrap-patterns-caption-7').includes('wrong-pairs'));
+    assert.deepEqual(states.wrongPairs, [
+      '\u30d4\u30a8\u30fc\u30eb\u3068\u30dd\u30ed\u30cb\u30a6\u30e0',
+      '\u30de\u30ea\u30fc\u3068\u30e9\u30b8\u30a6\u30e0',
+    ]);
     assert.ok(!groups('bootstrap-patterns-caption-7').includes('award-graph'));
     assert.ok(groups('where-patterns-stop-caption-1').includes('award-graph'));
     assert.ok(!groups('where-patterns-stop-caption-4').includes('roller'));
     assert.equal(states.states['where-patterns-stop-caption-4'].width, 3840);
-    assert.deepEqual(states.loop, [['loop-pair', 'loop-pattern'], ['loop-pattern', 'loop-pair']]);
+    assert.deepEqual(states.loop, ['pair-to-document-arrow', 'document-to-type-arrow', 'type-to-pair-arrow']);
     assert.ok(states.researchNames.includes('marie'));
     assert.ok(states.awardNames.includes('alias'));
   });

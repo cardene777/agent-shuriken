@@ -31,7 +31,7 @@ Use captions for sentences. Draw headings, names, arrow labels, and short tags o
 
 Use `kindTag` to place an icon and word on the top-right border of a graph box. Center the name inside the box on both axes. Leave at least 48 board pixels between graph boxes.
 
-Keep all marked source document lines verbatim. Assign them to `sourceDocuments` in the order declared in `story.example.material`. Use `sourceDocumentLayout` to reserve space for the left icon and center the sentence in the remaining usable width. Set the frame's `documentTextWidth` to that width. Wrap a sentence only when it exceeds that width at the normal size. A lifted word travels from its highlighted source to its box while the original stays legible.
+Keep all marked source document lines verbatim. Assign them to `sourceDocuments` in the order declared in `story.example.material`. Use `sourceDocumentPage` to reserve space for the left icon and center the sentence. The check measures this space from the drawn outline and icon. Wrap a sentence only when it exceeds that width at the normal size. A lifted word travels from its highlighted source to its box while the original stays legible.
 
 ## Review the drawings
 
