@@ -171,9 +171,34 @@ def build(root, voice, lines, output):
     output.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def time_pointing(root, lines, clips):
+    table = load_readings()
+    recognizer = None
+    for line in lines:
+        pointers = [item["phrase"] for item in line.get("pointsTo") or [] if not item.get("draws")]
+        if not pointers:
+            continue
+        clip = clips[line["id"]]
+        _, expected = prepare(line["text"], table)
+        groups = [word_phones(word) for word in expected]
+        phones = [phone for group in groups for phone in group]
+        if " ".join(phones) != clip["trials"][-1]["expected"]:
+            raise ValueError(f'{line["id"]}: approved phonemes differ from the reading table')
+        if recognizer is None:
+            recognizer = PhonemeRecognizer(root / "phoneme-asr")
+        starts = recognizer.align(clip["file"], phones)
+        offsets = {}
+        for phrase in pointers:
+            start = line["text"].index(phrase)
+            index = sum(len(group) for word, group in zip(expected, groups) if word.end <= start)
+            offsets[phrase] = starts[index]
+        clip["pointing"] = offsets
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--voice", choices=VOICE, required=True)
+    parser.add_argument("--reuse-report", type=Path)
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
@@ -182,7 +207,22 @@ def main():
     os.environ.setdefault("HF_HOME", str(root / "hf"))
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
-    build(root, args.voice, json.loads(args.input.read_text()), args.output)
+    lines = json.loads(args.input.read_text())
+    if args.reuse_report:
+        report = json.loads(args.reuse_report.read_text())
+        if report["voice"] != args.voice:
+            raise ValueError("Approved report belongs to another voice")
+        clips = {line["id"]: report["clips"][line["id"]] for line in lines}
+        for line in lines:
+            clip = clips[line["id"]]
+            if (clip["text"] != line["text"] or file_digest(Path(clip["file"])) != clip["sha256"]
+                    or clip["trials"][-1]["status"] != "match"):
+                raise ValueError(f'{line["id"]}: approved clip did not pass verification')
+    else:
+        build(root, args.voice, lines, args.output)
+        clips = json.loads(args.output.read_text())
+    time_pointing(root, lines, clips)
+    args.output.write_text(json.dumps(clips, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

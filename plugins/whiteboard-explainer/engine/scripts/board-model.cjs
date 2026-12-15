@@ -30,7 +30,7 @@ function reviewFrames(scene) {
   const {timeline} = sceneBoard(scene.id);
   return scene.captions.map((_, index) => {
     const id = captionId(scene, index);
-    const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === id);
+    const hold = timeline.steps.findLast(step => step.type === 'hold' && step.slideId === id);
     return {id, frame: hold.end - 1};
   });
 }

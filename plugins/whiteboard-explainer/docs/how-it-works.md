@@ -6,7 +6,7 @@ The scaffold copies the engine and creates `story.json` in a new directory. Ever
 
 Plan around one `question` and connect adjacent chapters through the same text in `flow.toNext` and `flow.fromPrevious`. Use `null` at the outer ends. In `follows` and `openingFollows`, give the earlier `line` ID and a `relation` of `answer`, `reason`, `consequence`, `contrast`, `next step`, or `example`. Use `question` for the first link, `<chapter-id>:opening` for an opening, and `<scene-id>-caption-1` for a scene's first line. Each example ID in `introduces` must occur in a later line's `uses`.
 
-For a phrase pointing to the board, add `pointsTo` with the literal `phrase` and its `ink` group IDs. A video check requires the target fully drawn and visible at speech start. Use `draws: true` only when the line announces drawing that target, which must finish by the end of the line.
+For a phrase pointing to the board, add `pointsTo` with the literal `phrase` and its `ink` group IDs. A video check requires the target fully drawn and visible when the aligned phrase is spoken. Use `draws: true` only when the line announces drawing that target, which must finish by the end of the line.
 
 The board model turns each chapter into a 3840 × 2160 sheet with up to four scenes. A scene can specify two cards, each with an icon, title, and up to two short lines. Card styles include a question bubble, a folded document, and a marked result. A final caption with `"view": "whole"` pulls back to show the whole sheet and its overview strip.
 
@@ -35,9 +35,13 @@ Sudachi identifies word boundaries and ambiguous readings before synthesis. Rend
 
 The local HuBERT recognizer compares phonemes across the whole line, then across segments split at silences if needed. Rendering tries up to four seeds with the original spelling. When the same word shows a recurring phoneme substitution, the renderer tries that word in kana and checks the resulting clip again. To record a confirmed spelling, add it to `overrides` under the full affected line. This spelling can be selected for the retry after acoustic evidence. The report records each seed, `voiceInput`, expected and decoded phonemes, and which check passed. A remaining mismatch stops the render and names its line.
 
-Run `npm run voice:setup` once with local AivisSpeech running to download the pinned Irodori-TTS v5 Small model, codec, SilentCipher watermark, and HuBERT phoneme model. The default female voice uses three reference clips generated with Rinne Eru Normal. Use `--voice male` with `render` and `check:video` for the three Shoujou Hakase Chat references and the male narration style caption. The scene list credits Irodori-TTS (MIT), AivisSpeech, and the reference voices (ACML 1.0). The phoneme model is Apache 2.0. Follow the voice terms and distinguish the synthesized narration from official voice material.
+Run `npm run voice:setup` once with local AivisSpeech running to download the pinned Irodori-TTS v5 Small model, codec, SilentCipher watermark, and HuBERT phoneme model. The default female voice uses three reference clips generated with Rinne Eru Normal. Use `--voice male` with `render` and `check:video` for the three Shoujou Hakase Chat references and the male narration style caption. The scene list credits Irodori-TTS (MIT), AivisSpeech, and the reference voices (ACML 1.0). The phoneme model is Apache 2.0. Add `--reuse-audio` to rerender a voice using the verified clips in its existing narration report. Follow the voice terms and distinguish the synthesized narration from official voice material.
 
 Use `check:video -- --visual-only` to check drawings before audio exists. The timeline follows measured speech lengths and includes short gaps between lines and scenes. The mix targets −16 LUFS and contains speech and silence.
+
+The opening line starts as the chapter title is drawn. Each scene starts its first line during the numbered heading and keeps speaking into the drawing. The renderer records each voice's line bounds and aligns pointing phrases to phoneme onsets. The video check measures the encoded audio at −45 dBFS and allows 0.5 seconds of silence at the start or between lines and 0.8 seconds at scene changes.
+
+Regenerate the scene list after rendering each voice. Its local player preloads both versions and switches on the voice button or `V`, including in full screen. It keeps the line and fraction, playback state, speed, and volume. The browser remembers the choice for all chapters in the page. The default is the female voice.
 
 ## Privacy audit
 

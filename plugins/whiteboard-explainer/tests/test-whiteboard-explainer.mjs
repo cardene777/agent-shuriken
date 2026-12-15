@@ -68,7 +68,7 @@ function checkChapterFilter(html, chapters) {
     document: {
       querySelector: selector => selector === '#chapter' ? chapterSelect : stub,
       getElementById: id => panels.find(panel => 'chapter-' + panel.dataset.chapter === id),
-      querySelectorAll: selector => selector === '[data-voice]' ? [] : panels,
+      querySelectorAll: selector => selector === '[data-player]' ? [] : panels,
     },
     location,
     history: {replaceState(_, __, hash) { location.hash = hash; }},
@@ -222,15 +222,17 @@ try {
       const assert = require('node:assert/strict');
       const {boardTimelineState, boards: [{timeline}]} = require('./scripts/board-model.cjs');
       function held(line) {
-        const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === line);
+        const hold = timeline.steps.findLast(step => step.type === 'hold' && step.slideId === line);
         return boardTimelineState(timeline, hold.end - 1).drawings.map(({id}) => id);
       }
       const separate = held('documents-to-graph-caption-3');
-      assert.ok(held('documents-to-graph-caption-4').includes('join-names'));
+      const join = timeline.steps.find(step => step.type === 'draw' && step.ids.includes('join-names'));
+      assert.equal(join.slideId, 'documents-to-graph-caption-4');
+      assert.ok(held(join.slideId).includes('graph') && !held(join.slideId).includes('discovery'));
       const merged = held('documents-to-graph-caption-5');
-      assert.ok(separate.includes('alias-frame') && separate.includes('marie-frame'));
-      assert.ok(merged.includes('graph') && !merged.includes('alias-frame') && !merged.includes('marie-frame'));
-      assert.ok(separate.includes('arrows') && merged.includes('arrows'));
+      assert.ok(separate.includes('alias') && separate.includes('marie'));
+      assert.ok(merged.includes('graph') && !merged.includes('alias') && !merged.includes('marie'));
+      assert.ok(separate.includes('arrows') && !merged.includes('arrows') && merged.includes('discovery'));
       assert.ok(held('four-stages-caption-2').includes('broken-path'));
     `], example);
     await review(example, '--chapter', chapter.id);
@@ -278,18 +280,21 @@ try {
       const line = {id: 'definition', text: '\u3053\u306e\u56f3\u304c\u30ca\u30ec\u30c3\u30b8\u30b0\u30e9\u30d5\u3067\u3059\u3002',
         pointsTo: [{phrase: '\u3053\u306e\u56f3', ink: ['graph']}]};
       const ink = {documents: [label('documents', 'Documents', 140, 210)], graph: [label('graph', 'Graph', 140, 340)]};
-      function check(before, during, after) {
+      function check(before, during, after, seconds = 0) {
         const story = createBoardTimeline([
           {id: 'documents', caption: 'Documents', steps: [draw('documents'), ...before, hold]},
           {id: line.id, caption: line.text, steps: [...during, hold]},
           {id: 'after', caption: 'Answer', steps: [...after, hold]},
         ], FPS, view);
         const {timeline, cues} = timeNarration(story, {[line.id]: {...line, seconds: 2, gap: 0}}, FPS);
-        return pointingProblems(timeline, ink, line, cues[0]);
+        return pointingProblems(timeline, ink, line, cues[0], {[line.pointsTo[0].phrase]: seconds}, FPS);
       }
-      assert.match(check([], [], [draw('graph')]).join(' '), /graph.*when narration starts/);
-      assert.match(check([], [draw('graph')], []).join(' '), /graph.*when narration starts/);
+      assert.match(check([], [], [draw('graph')]).join(' '), /graph.*when the pointing phrase is spoken/);
+      assert.match(check([], [draw('graph')], []).join(' '), /graph.*when the pointing phrase is spoken/);
       assert.deepEqual(check([draw('graph')], [], []), []);
+      assert.match(check([], [draw('graph')], [], .15).join(' '), /graph.*when the pointing phrase is spoken/);
+      assert.deepEqual(check([], [draw('graph')], [], 1.1), []);
+      assert.match(check([], [], [draw('graph')], 1.1).join(' '), /graph.*when the pointing phrase is spoken/);
       line.pointsTo[0].draws = true;
       assert.deepEqual(check([], [draw('graph')], []), []);
       assert.match(check([draw('graph')], [], []).join(' '), /announced drawing/);
@@ -750,12 +755,17 @@ try {
     const html = await readFile(index, 'utf8');
     checkChapterFilter(html, [first, {...second, scenes: []}]);
     assert.equal([...html.matchAll(/<video\b/g)].length, 1);
-    assert.match(html, /<section data-chapter="another-chapter"[^>]*><h2>.*?<\/h2><p class="point">See the whole chapter\.<\/p><video controls [^>]*src="\.\.\/video\/ch2\.mp4"><\/video>/);
+    assert.match(html, /<section data-chapter="another-chapter"[^>]*><h2>.*?<\/h2><p class="point">See the whole chapter\.<\/p><div class="chapter-player"[^>]*><div class="video-stage"><video [^>]*src="\.\.\/video\/ch2\.mp4"><\/video>/);
     await writeFile(path.join(videoDir, 'ch2-male.mp4'), video);
-    await writeFile(path.join(videoDir, 'ch2.mp4.narration.json'), JSON.stringify({cues: []}));
+    assert.doesNotMatch(html, /<button[^>]+data-voice/);
+    for (const [name, end] of [['ch2.mp4', 60], ['ch2-male.mp4', 45]]) {
+      await writeFile(path.join(videoDir, name + '.narration.json'),
+        JSON.stringify({fps: 30, cues: [{id: 'caption-1', start: 0, end}]}));
+    }
     command(fresh, 'scene-list');
     const withVoices = await readFile(index, 'utf8');
-    assert.match(withVoices, /data-voice><option value="\.\.\/video\/ch2\.mp4">\u5973\u6027<\/option><option value="\.\.\/video\/ch2-male\.mp4">\u7537\u6027/);
+    assert.match(withVoices, /<button[^>]+data-voice aria-keyshortcuts="V"><span data-choice="female">\u5973\u6027<\/span><span data-choice="male">\u7537\u6027/);
+    assert.match(withVoices, /data-track="male" data-cues="[^"]*1.5[^"]*" src="\.\.\/video\/ch2-male\.mp4"/);
     assert.match(withVoices, /<footer>[^<]*Irodori-TTS[^<]*AivisSpeech[^<]*ACML 1\.0/);
   });
   await check('privacy-check-detects-blocked-words', async () => {

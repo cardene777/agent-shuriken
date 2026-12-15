@@ -22,6 +22,11 @@ function readStory() {
   if (story.point !== undefined) text(story.point, 'Story point');
   if (story.lang !== undefined && !['en', 'ja'].includes(story.lang)) throw new Error('Unknown story language');
   group(story.chapters, 'Chapters');
+  if (story.example?.terms !== undefined) {
+    const terms = story.example.terms;
+    if (!terms || typeof terms !== 'object' || Array.isArray(terms)) throw new Error('Example terms must be named items');
+    Object.values(terms).forEach(name => text(name, 'Example item name'));
+  }
   if (story.example?.material !== undefined) {
     group(story.example.material, 'Example material');
     for (const lines of story.example.material) {
@@ -138,7 +143,8 @@ function readStory() {
 const captionId = (scene, index) => scene.id + '-caption-' + (index + 1);
 
 const relations = new Set(['answer', 'reason', 'consequence', 'contrast', 'next step', 'example']);
-const pointingWords = /\u3053\u306e(?:[0-9]+\u3064\u306e)?(?:\u56f3|\u6587\u66f8|\u578b)|\u3053\u308c[\u304c\u3067]|\u305d\u3053\u304b\u3089|\u3053\u3053\u307e\u3067|\bthis (?:diagram|document|figure|board|box)\b/giu;
+// Temporal recaps refer to earlier events and do not identify a visible mark.
+const pointingWords = /\u3053\u306e(?:[0-9]+\u3064\u306e)?(?:\u56f3|\u6587\u66f8|\u578b)|\u3053\u308c[\u304c\u3067]|\u305d\u3053\u304b\u3089|\bthis (?:diagram|document|figure|board|box)\b/giu;
 const hasText = value => typeof value === 'string' && value.trim().length > 0;
 
 function checkExplanation(story) {

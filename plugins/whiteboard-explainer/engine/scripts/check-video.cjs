@@ -63,12 +63,13 @@ function checkInkEntries(timeline, ink, [start, end]) {
   return [...problems];
 }
 
-function checkBoardContent(timeline, ink, [start, end], material = []) {
+function checkBoardContent(timeline, ink, [start, end], material = [], itemNames = []) {
   const {boardInkFrame} = require('./board-model.cjs');
   const {textWidth} = require('./readability.cjs');
   const materialLines = new Set(material.flat());
   const problems = new Set();
   const shortWordLimit = 12;
+  const names = new Set(itemNames.map(text => text.normalize('NFC')));
   for (let frame = start; frame <= end; frame++) {
     const {active, caption, visible} = boardInkFrame(timeline, ink, frame);
     const subtitle = caption.normalize('NFKC');
@@ -77,6 +78,7 @@ function checkBoardContent(timeline, ink, [start, end], material = []) {
       const isMaterial = mark.material && materialLines.has(mark.text);
       const text = mark.text.trim().normalize('NFC');
       const prefix = `${active.slideId}: ${mark.id} (${text})`;
+      if (names.has(text)) continue;
       if (!isMaterial && (/[\u3002\uff1f\uff01?!]$/u.test(text) || textWidth(text) > shortWordLimit)) {
         problems.add(`${prefix} must be a short board label (at most ${shortWordLimit} full-width units)`);
       }
@@ -115,11 +117,17 @@ function checkDrawSpeed(timeline, ink, fps, [start, end]) {
   return problems;
 }
 
-function pointingProblems(timeline, ink, line, cue) {
+function pointingProblems(timeline, ink, line, cue, pointing = {}, fps = 30) {
   const {boardInkFrame} = require('./board-model.cjs');
   const problems = [];
   for (const pointer of line.pointsTo ?? []) {
-    const state = boardInkFrame(timeline, ink, pointer.draws ? cue.end - 1 : cue.start);
+    const seconds = pointing[pointer.phrase];
+    if (!pointer.draws && (!Number.isFinite(seconds) || seconds < 0 || cue.start + seconds * fps >= cue.end)) {
+      problems.push(`${line.id}: missing phoneme alignment for "${pointer.phrase}"`);
+      continue;
+    }
+    const frame = pointer.draws ? cue.end - 1 : cue.start + Math.floor(seconds * fps);
+    const state = boardInkFrame(timeline, ink, frame);
     for (const id of pointer.ink) {
       const drawn = state.drawings.find(group => group.id === id && !group.erased);
       const complete = drawn && ink[id]?.length && ink[id].every(stroke =>
@@ -127,7 +135,7 @@ function pointingProblems(timeline, ink, line, cue) {
       const announced = !pointer.draws || timeline.steps.some(step => step.type === 'draw' &&
         step.slideId === line.id && step.ids.includes(id) && step.start < cue.end && step.end > cue.start);
       if (!complete || !announced) {
-        problems.push(`${line.id}: "${pointer.phrase}" points to ${id}, which is not fully drawn and visible ${pointer.draws ? 'by the end of the announced drawing' : 'when narration starts'}`);
+        problems.push(`${line.id}: "${pointer.phrase}" points to ${id}, which is not fully drawn and visible ${pointer.draws ? 'by the end of the announced drawing' : 'when the pointing phrase is spoken'}`);
       }
     }
   }
@@ -135,7 +143,7 @@ function pointingProblems(timeline, ink, line, cue) {
 }
 
 function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
-  const {videoBoards, FPS, boardInkFrame, timeNarration} = require('./board-model.cjs');
+  const {videoBoards, FPS, boardInkFrame, isPan, timeNarration} = require('./board-model.cjs');
   const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
   const board = videoBoards.find(board => board.id === compositionId);
   const {timeline: original, ink} = board;
@@ -144,7 +152,8 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS, range);
   problems.push(...checkTitles(board), ...openingCaptionProblems(board));
   problems.push(...checkInkEntries(timeline, ink, range));
-  problems.push(...checkBoardContent(timeline, ink, range, require('./story.cjs').readStory().example?.material));
+  const example = require('./story.cjs').readStory().example;
+  problems.push(...checkBoardContent(timeline, ink, range, example?.material, Object.values(example?.terms ?? {})));
   problems.push(...checkDrawSpeed(timeline, ink, FPS, range));
   const byId = new Map(cues.map(cue => [cue.id, cue]));
   let previousEnd = range[0];
@@ -160,12 +169,14 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
     }
     for (let frame = cue.start; frame < cue.end; frame++) {
       const state = boardInkFrame(timeline, ink, frame);
-      if (state.active.slideId !== line.id || state.caption !== (line.caption ?? line.text)) {
+      if (state.active.slideId !== line.id || (state.visible.length && state.active.type !== 'erase' &&
+          state.active.type !== 'turn' && !isPan(state.active) &&
+          state.caption !== (line.caption ?? line.text))) {
         problems.push('Audio outside its caption at frame ' + frame + ': ' + line.id);
         break;
       }
     }
-    problems.push(...pointingProblems(timeline, ink, line, cue));
+    problems.push(...pointingProblems(timeline, ink, line, cue, narration[line.id]?.pointing, FPS));
     previousEnd = cue.end;
   }
   if (problems.length) {
@@ -173,6 +184,27 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   }
   const audio = lines.length ? `, ${lines.length} timed audio cues` : '';
   console.log(`Video check passed for ${compositionId} (${sampled} frames sampled every ${SAMPLE_SECONDS}s${audio})`);
+}
+
+function checkAudioSilence(file, lines, cues, fps) {
+  const {spawnSync} = require('node:child_process');
+  const result = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-i', file,
+    '-af', 'silencedetect=noise=-45dB:d=0.5', '-vn', '-f', 'null', '-'], {encoding: 'utf8'});
+  if (result.status !== 0) throw new Error(result.error?.message ?? result.stderr);
+  const intervals = [...result.stderr.matchAll(/silence_start: (\S+)[\s\S]*?silence_end: (\S+)/g)]
+    .map(([, start, end]) => ({start: Number(start), end: Number(end)}));
+  const problems = [];
+  for (const {start, end} of intervals) {
+    const duration = end - start;
+    if (start <= 1 / 48000 && duration > .5) problems.push(`Opening silence ${duration.toFixed(3)}s exceeds 0.5s`);
+    for (let i = 1; i < cues.length; i++) {
+      const boundary = (cues[i - 1].end + cues[i].start) / (2 * fps);
+      if (start > boundary || end < boundary) continue;
+      const limit = lines[i - 1].scene === lines[i].scene ? .5 : .8;
+      if (duration > limit) problems.push(`${lines[i].id}: silence ${duration.toFixed(3)}s exceeds ${limit}s (${start.toFixed(3)}–${end.toFixed(3)}s)`);
+    }
+  }
+  if (problems.length) throw new Error(problems.join('\n'));
 }
 
 if (require.main === module) {
@@ -215,12 +247,17 @@ if (require.main === module) {
         }
         const seconds = trackDuration(file);
         const videoSeconds = trackDuration(file, 'v:0');
-        const {timeline} = timeNarration(original, timing, FPS);
+        const {timeline, cues} = timeNarration(original, timing, FPS);
         const range = scene ? sceneRange(scene.id, timeline).frameRange : [0, timeline.duration - 1];
         const duration = (range[1] - range[0] + 1) / FPS;
         if (Math.abs(seconds - duration) > 1 / FPS || Math.abs(videoSeconds - duration) > 1 / FPS) {
           throw new Error('Rendered streams do not match the verified timeline: ' + file);
         }
+        const expectedCues = cues.map(cue => ({...cue, start: cue.start - range[0], end: cue.end - range[0]}));
+        if (report.fps !== FPS || JSON.stringify(report.cues) !== JSON.stringify(expectedCues)) {
+          throw new Error('Rendered cue report does not match the verified timeline: ' + file);
+        }
+        checkAudioSilence(file, lines, expectedCues, FPS);
       }
       const {timeline} = timeNarration(original, timing, FPS);
       checkVideo(chapter.id, scene && sceneRange(scene.id, timeline).frameRange, timing, lines);
@@ -231,4 +268,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {checkBoardContent, checkDrawSpeed, checkFrames, checkInkEntries, checkVideo, frameProblems, pointingProblems};
+module.exports = {checkAudioSilence, checkBoardContent, checkDrawSpeed, checkFrames, checkInkEntries, checkVideo, frameProblems, pointingProblems};

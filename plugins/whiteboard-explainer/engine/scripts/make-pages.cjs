@@ -23,10 +23,14 @@ const voiceCredits = {
 
 const labels = {
   en: {review: 'Scene list', chapter: 'Chapter', all: 'All chapters', language: 'Language',
-    toc: 'Contents', paper: 'Paper', implementation: 'Implementation', previous: 'Previous', next: 'Next', close: 'Close'},
+    toc: 'Contents', paper: 'Paper', implementation: 'Implementation', previous: 'Previous', next: 'Next', close: 'Close', play: 'Play', pause: 'Pause', seek: 'Position',
+    speed: 'Playback speed', volume: 'Volume', fullscreen: 'Full screen', exitFullscreen: 'Exit full screen'},
   ja: {review: '\u5834\u9762\u4e00\u89a7', chapter: '\u7ae0', all: '\u5168\u7ae0', language: '\u8a00\u8a9e',
     toc: '\u76ee\u6b21', paper: '\u8ad6\u6587', implementation: '\u5b9f\u88c5',
-    previous: '\u524d\u3078', next: '\u6b21\u3078', close: '\u9589\u3058\u308b'},
+    previous: '\u524d\u3078', next: '\u6b21\u3078', close: '\u9589\u3058\u308b',
+    play: '\u518d\u751f', pause: '\u4e00\u6642\u505c\u6b62', seek: '\u518d\u751f\u4f4d\u7f6e',
+    speed: '\u518d\u751f\u901f\u5ea6', volume: '\u97f3\u91cf',
+    fullscreen: '\u5168\u753b\u9762', exitFullscreen: '\u5168\u753b\u9762\u3092\u7d42\u4e86'},
 };
 const template = readFileSync(join(__dirname, '..', 'templates', 'scene-list.html'), 'utf8');
 const heading = value => escape(headingText(value));
@@ -65,7 +69,8 @@ function writeSceneList(story) {
     ...chapter, number: i + 1, video: chapterVideo(story, i),
     maleVideo: chapterVideo(story, i, 'male'),
     scenes: chapter.scenes.map((scene, j) => ({...scene, number: sceneNumber(i + 1, j + 1)})).filter(hasStills),
-  })).map(chapter => ({...chapter, report: voiceReport(chapter.video || chapter.maleVideo)}))
+  })).map(chapter => ({...chapter, report: voiceReport(chapter.video || chapter.maleVideo),
+    maleReport: chapter.video && voiceReport(chapter.maleVideo)}))
     .filter(chapter => chapter.scenes.length || chapter.video || chapter.maleVideo);
   if (!chapters.length) throw new Error('Render stills or a chapter video before building the scene list.');
   const lang = story.lang ?? 'en';
@@ -77,11 +82,28 @@ function writeSceneList(story) {
   const chapterPlayer = chapter => {
     const video = chapter.video || chapter.maleVideo;
     if (!video) return '';
-    const picker = chapter.video && chapter.maleVideo
-      ? '<div class="voice-picker"><select aria-label="\u97f3\u58f0" data-voice><option value="' + chapter.video +
-        '">\u5973\u6027</option><option value="' + chapter.maleVideo + '">\u7537\u6027</option></select></div>' : '';
-    return '<video controls preload="metadata" width="1920" height="1080" aria-label="' +
-      escape(chapter.title) + '" src="' + video + '"></video>' + picker;
+    const source = (src, voice, report) => {
+      const cues = report?.fps > 0 ? report.cues.map(({id, start, end}) =>
+        ({id, start: start / report.fps, end: end / report.fps})) : [];
+      return '<video playsinline preload="auto" width="1920" height="1080" aria-hidden="true" data-track="' + voice +
+        '" data-cues="' + escape(JSON.stringify(cues)) + '" src="' + escape(src) + '"></video>';
+    };
+    const button = (action, label, icon) => '<button type="button" data-' + action + ' aria-label="' +
+      ui[label] + '" title="' + ui[label] + '">' + icon + '</button>';
+    const hasBoth = chapter.video && chapter.maleVideo && chapter.report?.cues?.length && chapter.maleReport?.cues?.length;
+    const defaultVoice = chapter.video ? 'female' : 'male';
+    const voices = hasBoth ? source(chapter.maleVideo, 'male', chapter.maleReport) : '';
+    const picker = hasBoth ? '<button type="button" data-voice aria-keyshortcuts="V">' +
+      '<span data-choice="female">\u5973\u6027</span><span data-choice="male">\u7537\u6027</span></button>' : '';
+    return '<div class="chapter-player" tabindex="0" data-player="' + defaultVoice + '" aria-label="' +
+      escape(chapter.title) + '"><div class="video-stage">' + source(video, defaultVoice, chapter.report) + voices +
+      '</div><div class="playback">' + button('play', 'play', '&#9654;') +
+      '<input data-seek type="range" min="0" max="0" step="any" aria-label="' + ui.seek + '">' +
+      '<output data-position></output><select data-speed aria-label="' + ui.speed + '">' +
+      [.5, .75, 1, 1.25, 1.5, 2].map(speed => '<option' + (speed === 1 ? ' selected' : '') +
+        ' value="' + speed + '">' + speed + '×</option>').join('') +
+      '</select><input data-volume type="range" min="0" max="1" step=".01" value="1" aria-label="' + ui.volume +
+      '" title="' + ui.volume + '">' + picker + button('fullscreen', 'fullscreen', '&#x26F6;') + '</div></div>';
   };
   const options = chapters.map(({id, number, title}) =>
     '<option value="' + id + '">' + number + ' ' + heading(title) + '</option>').join('');

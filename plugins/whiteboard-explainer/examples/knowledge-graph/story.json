@@ -226,13 +226,13 @@
                 {
                   "phrase": "これで",
                   "ink": [
-                    "graph", "separate-nodes", "arrows", "separate-kinds"
+                    "graph", "separate-nodes", "discovery", "separate-kinds"
                   ]
                 },
                 {
                   "phrase": "この図",
                   "ink": [
-                    "graph", "separate-nodes", "arrows", "separate-kinds"
+                    "graph", "separate-nodes", "discovery", "separate-kinds"
                   ]
                 }
               ]
@@ -296,15 +296,7 @@
               "follows": {
                 "line": "graph-answers-across-documents-caption-2",
                 "relation": "consequence"
-              },
-              "pointsTo": [
-                {
-                  "phrase": "ここまで",
-                  "ink": [
-                    "seen-steps"
-                  ]
-                }
-              ]
+              }
             },
             {
               "text": "このうち名寄せをしなかったら、どうなるでしょう。2つの箱は離れたままで、パリ大学まで進めません。",

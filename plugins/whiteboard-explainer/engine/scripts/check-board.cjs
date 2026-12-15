@@ -436,7 +436,7 @@ let titleCount = 0;
 for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
   const range = [0, board.timeline.duration - 1];
   for (const problem of [
-    ...checkBoardContent(board.timeline, board.ink, range, story.example?.material),
+    ...checkBoardContent(board.timeline, board.ink, range, story.example?.material, Object.values(story.example?.terms ?? {})),
     ...checkDrawSpeed(board.timeline, board.ink, FPS, range),
   ]) problems.add('Chapter ' + board.id + ' ' + problem);
   for (const problem of [...checkTitles(board), ...openingCaptionProblems(board)]) problems.add(problem);

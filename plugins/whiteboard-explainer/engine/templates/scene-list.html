@@ -35,8 +35,20 @@
   .toc [data-scope="scene"]{font-size:.88rem}
   [hidden],.toc-toggle{display:none}
   section+section{margin-top:34px;border-top:1px solid var(--border);padding-top:24px}
-  section>video{display:block;width:100%;height:auto;aspect-ratio:16/9;margin-top:12px;border-radius:12px;background:#24343a}
-  .voice-picker{margin-top:8px;text-align:right}
+  .chapter-player{margin-top:12px;overflow:hidden;border-radius:12px;background:#24343a;color:#fff}
+  .video-stage{display:grid;aspect-ratio:16/9;background:#24343a;cursor:pointer}
+  .video-stage video{grid-area:1/1;display:block;width:100%;height:100%;min-height:0;object-fit:contain;opacity:0;pointer-events:none}
+  [data-player="female"] [data-track="female"],[data-player="male"] [data-track="male"]{opacity:1;z-index:1}
+  .playback{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px;position:relative;z-index:2}
+  .playback button,.playback select{background:#344b53;color:#fff;font-size:.9rem;margin:0;padding:.28rem .55rem}
+  .playback input{accent-color:#84d8cc}
+  [data-seek]{flex:1;min-width:90px}
+  [data-volume]{width:65px}
+  [data-position]{font-size:.82rem;font-variant-numeric:tabular-nums}
+  [data-voice] span{display:inline-block;padding:.12rem .36rem;border-radius:4px}
+  [data-player="female"] [data-choice="female"],[data-player="male"] [data-choice="male"]{background:#d9f2ee;color:#18333a}
+  .chapter-player:fullscreen{display:flex;flex-direction:column;justify-content:center;border-radius:0;margin:0;background:#10181b}
+  .chapter-player:fullscreen .video-stage{flex:1;min-height:0;aspect-ratio:auto;grid-template:100%/100%}
   footer{padding:12px;text-align:center;font-size:.9rem}
   article{margin-top:24px}
   .sources{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:12px 0}
@@ -97,16 +109,152 @@
   </div>
 </dialog>
 <script>
-  document.querySelectorAll('[data-voice]').forEach(picker => {
-    picker.value = picker.options[0].value;
-    picker.addEventListener('change', () => {
-      const video = picker.closest('section').querySelector('video');
-      const wasPlaying = !video.paused;
-      video.src = picker.value;
-      if (wasPlaying) video.play().catch(() => {});
-    });
-  });
   const labels = {{labels}};
+  const voiceKey = 'whiteboard-explainer.voice';
+  let preference = 'female';
+  try { if (localStorage.getItem(voiceKey) === 'male') preference = 'male'; } catch {}
+
+  function equivalentTime(from, to, time, oldDuration, newDuration) {
+    const interpolate = (value, start, end, fromStart, fromEnd) => {
+      const fraction = end > start ? Math.min(1, Math.max(0, (value - start) / (end - start))) : 0;
+      return fromStart + fraction * (fromEnd - fromStart);
+    };
+    let previous = {end: 0};
+    let previousTarget = {end: 0};
+    for (const cue of from) {
+      const target = to.find(item => item.id === cue.id);
+      if (!target) continue;
+      if (time < cue.start) return interpolate(time, previous.end, cue.start, previousTarget.end, target.start);
+      if (time < cue.end) return interpolate(time, cue.start, cue.end, target.start, target.end);
+      previous = cue;
+      previousTarget = target;
+    }
+    return interpolate(time, previous.end, oldDuration, previousTarget.end, newDuration);
+  }
+
+  const players = [];
+  for (const player of document.querySelectorAll('[data-player]')) {
+    const tracks = Object.fromEntries(Array.from(player.querySelectorAll('[data-track]'), video =>
+      [video.dataset.track, {video, cues: JSON.parse(video.dataset.cues)}]));
+    const picker = player.querySelector('[data-voice]');
+    if (tracks[preference]) player.dataset.player = preference;
+    const active = () => tracks[player.dataset.player];
+    const play = player.querySelector('[data-play]');
+    const fullscreen = player.querySelector('[data-fullscreen]');
+    const seek = player.querySelector('[data-seek]');
+    const speed = player.querySelector('[data-speed]');
+    const volume = player.querySelector('[data-volume]');
+    const position = player.querySelector('[data-position]');
+    let changing = false;
+    const time = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+    const opposite = () => player.dataset.player === 'female' ? 'male' : 'female';
+    const jp = {female: '\u5973\u6027', male: '\u7537\u6027'};
+    function update() {
+      const {video} = active();
+      const ui = labels[document.documentElement.lang];
+      const setLabel = (button, text) => {
+        button.title = text;
+        button.setAttribute('aria-label', text);
+      };
+      const duration = video.duration || 0;
+      play.textContent = video.paused ? '\u25b6' : '\u275a\u275a';
+      setLabel(play, video.paused ? ui.play : ui.pause);
+      setLabel(fullscreen, document.fullscreenElement === player ? ui.exitFullscreen : ui.fullscreen);
+      seek.setAttribute('aria-label', ui.seek);
+      speed.setAttribute('aria-label', ui.speed);
+      volume.setAttribute('aria-label', ui.volume);
+      volume.title = ui.volume;
+      seek.max = duration;
+      seek.value = video.currentTime;
+      speed.value = video.playbackRate;
+      volume.value = video.volume;
+      position.value = time(video.currentTime) + ' / ' + time(duration);
+      if (picker) setLabel(picker, jp[opposite()] + ' (V)');
+    }
+    function togglePlay() {
+      if (changing) return;
+      const {video} = active();
+      if (video.paused) video.play().catch(update);
+      else video.pause();
+    }
+    function waitFor(video, type) {
+      return new Promise((resolve, reject) => {
+        const finish = error => {
+          clearTimeout(timeout);
+          video.removeEventListener(type, done);
+          video.removeEventListener('error', fail);
+          if (error) reject(error);
+          else resolve();
+        };
+        const done = () => finish();
+        const fail = () => finish(new Error('Video failed to load'));
+        const timeout = setTimeout(fail, 5000);
+        video.addEventListener(type, done);
+        video.addEventListener('error', fail);
+      });
+    }
+    async function setVoice(voice) {
+      const from = active();
+      const to = tracks[voice];
+      if (!to || from === to || changing) return false;
+      changing = true;
+      const previous = from.video;
+      const next = to.video;
+      const wasPlaying = !previous.paused && !previous.ended;
+      const at = previous.currentTime;
+      previous.pause();
+      try {
+        if (!Number.isFinite(next.duration)) await waitFor(next, 'loadedmetadata');
+        const target = Number.isFinite(previous.duration) && at > 0
+          ? equivalentTime(from.cues, to.cues, at, previous.duration, next.duration) : 0;
+        next.playbackRate = previous.playbackRate;
+        next.volume = previous.volume;
+        next.muted = previous.muted;
+        if (Math.abs(next.currentTime - target) > .001) next.currentTime = target;
+        if (next.seeking) await waitFor(next, 'seeked');
+        if (next.readyState < 2) await waitFor(next, 'loadeddata');
+        player.dataset.player = voice;
+        if (wasPlaying) next.play().catch(update);
+      } catch {
+        if (wasPlaying) previous.play().catch(update);
+      } finally {
+        changing = false;
+        update();
+      }
+      return active() === to;
+    }
+    async function toggleVoice() {
+      const voice = opposite();
+      if (!picker || !(await setVoice(voice))) return;
+      preference = voice;
+      try { localStorage.setItem(voiceKey, voice); } catch {}
+      for (const other of players) if (other.setVoice !== setVoice) other.setVoice(voice);
+    }
+    play.addEventListener('click', togglePlay);
+    player.querySelector('.video-stage').addEventListener('click', togglePlay);
+    seek.addEventListener('input', () => { if (!changing) active().video.currentTime = Number(seek.value); });
+    speed.addEventListener('change', () => { active().video.playbackRate = Number(speed.value); });
+    volume.addEventListener('input', () => { active().video.volume = Number(volume.value); });
+    fullscreen.addEventListener('click', () => {
+      if (document.fullscreenElement === player) document.exitFullscreen().catch(update);
+      else player.requestFullscreen?.().catch(update);
+    });
+    picker?.addEventListener('click', toggleVoice);
+    player.addEventListener('keydown', event => {
+      if (event.key.toLowerCase() === 'v' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && picker) {
+        event.preventDefault();
+        toggleVoice();
+      }
+    });
+    for (const {video} of Object.values(tracks)) {
+      for (const event of ['loadedmetadata', 'timeupdate', 'play', 'pause', 'ended', 'seeked', 'ratechange', 'volumechange']) {
+        video.addEventListener(event, update);
+      }
+    }
+    document.addEventListener('fullscreenchange', update);
+    players.push({setVoice, update});
+    update();
+  }
   const chapter = document.querySelector('#chapter');
   const language = document.querySelector('#language');
   const toc = document.querySelector('#toc');
@@ -165,6 +313,7 @@
       label.textContent = labels[language.value][label.dataset.label];
     }
     toc.setAttribute('aria-label', labels[language.value].toc);
+    players.forEach(player => player.update());
   });
 
   const viewer = document.querySelector('.viewer');

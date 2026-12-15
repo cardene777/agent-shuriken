@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Start narration with the pen, check encoded pauses and pointing phrases, and switch voices in the offline player at the same point in a line. Redraw the knowledge-graph example with full names, one merged node, and four recap diagrams.
+
 - Answer the knowledge-graph example's opening question across four connected scenes, and check narration links and the timing of the ink each line points to.
 - Use Irodori-TTS v5 Small with the same reference voice across lines, and verify the spoken phonemes before publishing. Keep the caption's regular spelling and try kana only after repeated acoustic evidence of a misread word.
 - Fit title underlines, panels, and connected columns to their contents, check short board labels, and keep the pen moving at the same pace with or without narration.

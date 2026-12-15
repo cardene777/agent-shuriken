@@ -10,9 +10,11 @@ import titles from './check-titles.cjs';
 import narration from './narration.cjs';
 import {withRenderer} from './render-project.mjs';
 
-const {voice, selection: args} = narration.voiceOption(process.argv.slice(2));
+const options = process.argv.slice(2);
+const reuse = options.includes('--reuse-audio');
+const {voice, selection: args} = narration.voiceOption(options.filter(arg => arg !== '--reuse-audio'));
 if (!args.length) {
-  console.error('Usage: npm run render -- (--scene <scene-id> | --chapter <chapter-id>) [--voice female|male]');
+  console.error('Usage: npm run render -- (--scene <scene-id> | --chapter <chapter-id>) [--voice female|male] [--reuse-audio]');
   process.exit(2);
 }
 
@@ -38,7 +40,8 @@ try {
     await writeFile(input, JSON.stringify(lines));
     const python = join(narration.voiceHome(), 'inference', 'bin', 'python');
     try {
-      execFileSync(python, [script('./voice_render.py'), '--voice', voice, input, result], {
+      const approved = reuse ? ['--reuse-report', narration.sidecar(join(dir, name))] : [];
+      execFileSync(python, [script('./voice_render.py'), '--voice', voice, ...approved, input, result], {
         stdio: 'inherit',
         env: {...process.env, PYTHONDONTWRITEBYTECODE: '1', HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'},
       });
@@ -75,7 +78,9 @@ try {
     execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', renderFile, '-i', wav,
       '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', filters, '-t', String(duration),
       '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', output], {stdio: 'inherit'});
-    const report = {voice, clips, cues, fps: FPS, duration};
+    const localCues = cues.map(cue => ({...cue, start: cue.start - start, end: cue.end - start}));
+    videoCheck.checkAudioSilence(output, lines, localCues, FPS);
+    const report = {voice, clips, cues: localCues, fps: FPS, duration};
     await writeFile(narration.sidecar(output), JSON.stringify(report, null, 2) + '\n');
   }
   const destination = join(dir, name);

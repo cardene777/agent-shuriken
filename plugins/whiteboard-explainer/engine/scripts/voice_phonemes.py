@@ -114,21 +114,61 @@ class PhonemeRecognizer:
                                             providers=["CPUExecutionProvider"])
         self.inputs = self.session.get_inputs()
 
-    def decode(self, samples):
+    def scores(self, samples):
         padded = self.np.pad(samples, (2400, 2400))[None, :]
         inputs = {self.inputs[0].name: padded}
         if len(self.inputs) > 1:
             inputs[self.inputs[1].name] = self.np.ones_like(padded, dtype=self.np.int64)
-        ids = self.session.run(None, inputs)[0][0].argmax(-1)
+        return self.session.run(None, inputs)[0][0]
+
+    def decode(self, samples):
+        ids = self.scores(samples).argmax(-1)
         return [self.tokens[index] for index, _ in groupby(ids) if index != self.blank]
 
-    def recognize(self, path):
+    def samples(self, path):
         raw = subprocess.check_output([
             "ffmpeg", "-nostdin", "-v", "error", "-i", str(path),
             "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "-",
         ])
-        samples = self.np.frombuffer(raw, dtype="<f4")
+        return self.np.frombuffer(raw, dtype="<f4")
+
+    def recognize(self, path):
+        samples = self.samples(path)
         return self.decode(samples), samples
+
+    def align(self, path, expected):
+        """Find the best CTC path constrained to the verified phoneme sequence."""
+        np = self.np
+        logits = self.scores(self.samples(path))
+        token_ids = {}
+        for index, token in self.tokens.items():
+            for phone in canonical([token]):
+                token_ids.setdefault(phone, []).append(index)
+        columns = [logits[:, self.blank]]
+        for phone in expected:
+            columns += [logits[:, token_ids[phone]].max(axis=1), columns[0]]
+        scores = np.stack(columns, axis=1)
+        frames, states = scores.shape
+        skip = np.zeros(states, dtype=bool)
+        skip[3::2] = [a != b for a, b in zip(expected, expected[1:])]
+        back = np.zeros((frames, states), dtype=np.uint8)
+        previous = np.full(states, -np.inf)
+        previous[0] = 0
+        for frame, emission in enumerate(scores):
+            choices = np.stack((previous, np.r_[-np.inf, previous[:-1]],
+                                np.where(skip, np.r_[[-np.inf, -np.inf], previous[:-2]], -np.inf)))
+            back[frame] = choices.argmax(axis=0)
+            previous = choices.max(axis=0) + emission
+        state = states - 1 - int(previous[-2] > previous[-1])
+        if not np.isfinite(previous[state]):
+            raise ValueError("Verified phonemes could not be aligned to the audio")
+        starts = [0.0] * len(expected)
+        for frame in range(frames - 1, -1, -1):
+            if state % 2:
+                # The model advances by 320 samples, with a 400-sample receptive field.
+                starts[state // 2] = max(0.0, (frame * 320 + 200 - 2400) / SAMPLE_RATE)
+            state -= int(back[frame, state])
+        return starts
 
     def split(self, samples):
         block = 320

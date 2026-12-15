@@ -104,21 +104,21 @@ export function withVideoTitles(sheet: Sheet, chapter: Chapter, number: number, 
     const width = Math.min(camera.width, Math.max(590, titleWidth / .64, titleHeight * 1920 / (976 * .77)));
     const view = {x: x - width / 2, y: 488 * (1 - width / camera.width),
       width, height: width * 9 / 16};
-    return {id: title.id, caption: 'caption' in title ? title.caption : '', keepFinalHold: true, steps: [
+    return {id: title.id, caption: 'caption' in title ? title.caption : '', steps: [
       {type: 'camera', to: view, seconds: 1 / fps},
       {type: 'draw', ids: [title.id], seconds: 1.2},
       {type: 'hold', seconds: 2.5},
-      {type: 'erase', ids: [title.id], seconds: .5},
+      {type: 'erase', ids: [title.id], seconds: .28},
     ]};
   };
   const byScene = Object.fromEntries(chapter.scenes.map((scene, index) =>
     [scene.id, [scenes[index].id, ...sheet.byScene[scene.id]]]));
   const headings = new Map(chapter.scenes.map((scene, index) => [sheet.byScene[scene.id][0], scenes[index]]));
-  const slides = timeline.slides.flatMap(slide => {
+  const slides = timeline.slides.flatMap<BoardSlide>(slide => {
     const heading = headings.get(slide.id);
     if (!heading) return [slide];
     const original = timeline.steps.find(step => step.start === slide.start)!;
-    return [showTitle(heading), {...slide, steps: [
+    return [{...showTitle(heading), headingFor: slide.id}, {...slide, steps: [
       {type: 'camera' as const, to: original.cameraFrom, seconds: 1 / fps},
       ...slide.steps,
     ]}];
