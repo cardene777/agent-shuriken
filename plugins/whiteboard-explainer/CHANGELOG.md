@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Center complete teaching pages above the caption band and check resting views for large empty bands and clipped ink. Use generic icons for wrong pairs and standard Japanese software terms in chapter two.
+
 - Reuse chapter one's approved document and graph parts across chapters. Give chapter two separate pages for documents, patterns, the graph, and the learning cycle, and check the geometry of the finished ink.
 
 - Teach sentence patterns in chapter two of the knowledge-graph example with one sheet, word transfers, and citations beside the demonstrated methods. Check standalone Japanese *bun* acoustically before using the generated speech.

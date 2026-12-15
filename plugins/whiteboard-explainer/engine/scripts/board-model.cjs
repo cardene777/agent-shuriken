@@ -20,7 +20,7 @@ const {boards, FPS} = require('../src/boards');
 const {videoBoards} = require('../src/videoBoards');
 const {chapterNumber, headingText, sceneNumber, titleBoards, titleLines} = require('../src/videos/whiteboard/board/videoTitles');
 const {boardTimelineState, isPan, timeNarration} = require('../src/videos/whiteboard/board/timeline');
-const {boardInkFrame, drawInOrder} = require('../src/videos/whiteboard/board/boardInk');
+const {boardInkFrame, drawInOrder, inkBounds, inFocus, teachingViewport} = require('../src/videos/whiteboard/board/boardInk');
 
 function sceneBoard(sceneId) {
   return videoBoards.find(board => Object.hasOwn(board.byScene, sceneId));
@@ -44,4 +44,5 @@ function sceneRange(sceneId, timeline = sceneBoard(sceneId).timeline) {
 }
 
 module.exports = {boards, videoBoards, FPS, boardTimelineState, boardInkFrame, drawInOrder, isPan, reviewFrames,
-  sceneRange, sceneBoard, timeNarration, chapterNumber, headingText, sceneNumber, titleBoards, titleLines};
+  sceneRange, sceneBoard, timeNarration, chapterNumber, headingText, sceneNumber, titleBoards, titleLines,
+  inkBounds, inFocus, teachingViewport};

@@ -39,6 +39,18 @@ function checkFrames(readFrame, fps, [start, end]) {
   return {problems, sampled: frames.size};
 }
 
+function checkRestingViews(timeline, ink, fps, [start, end]) {
+  const {boardInkFrame} = require('./board-model.cjs');
+  const {restingInkProblems} = require('./check-sheet.cjs');
+  return timeline.steps.flatMap(step => {
+    if (step.type !== 'hold' || !step.cameraTo.focus || step.slideId.endsWith(':opening') ||
+        Math.min(step.end, end + 1) - Math.max(step.start, start) < fps / 2) return [];
+    const {drawings} = boardInkFrame(timeline, ink, Math.max(start, step.start));
+    return restingInkProblems(step.cameraTo, drawings.flatMap(drawing => drawing.strokes))
+      .map(problem => `${step.slideId} at ${(step.start / fps).toFixed(2)}s: ${problem}`);
+  });
+}
+
 function restingTextProblems({active, camera, visible}) {
   if (active.type !== 'hold' || active.slideId.endsWith(':opening')) return [];
   const spread = camera.width >= 3840;
@@ -207,6 +219,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   const {timeline, cues} = timeNarration(original, narration, FPS);
   const range = frameRange ?? [0, timeline.duration - 1];
   const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS, range);
+  problems.push(...checkRestingViews(timeline, ink, FPS, range));
   problems.push(...checkTitles(board), ...openingCaptionProblems(board));
   problems.push(...checkInkEntries(timeline, ink, range));
   problems.push(...require('./check-writing-order.cjs').checkWritingOrder(timeline, ink, FPS, range));

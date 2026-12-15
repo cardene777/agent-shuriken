@@ -546,6 +546,26 @@ try {
       }
     `], example);
   });
+  await check('page framing rejects empty bands and clipped ink in resting views', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {boardInkFrame, videoBoards} = require('./scripts/board-model.cjs');
+      const {restingInkProblems} = require('./scripts/check-sheet.cjs');
+      const board = videoBoards[1];
+      const hold = board.timeline.steps.findLast(step =>
+        step.type === 'hold' && step.slideId === 'fill-the-pattern-caption-4');
+      const frame = boardInkFrame(board.timeline, board.ink, hold.end - 1);
+      assert.ok(frame.visible.some(mark => mark.id === 'sentence-patterns'));
+      assert.ok(frame.visible.some(mark => mark.id === 'marie-name'));
+      assert.ok(!frame.visible.some(mark => mark.id === 'read-document-1-line-0'));
+      const strokes = frame.drawings.flatMap(drawing => drawing.strokes);
+      assert.deepEqual(restingInkProblems(hold.cameraTo, strokes), []);
+      assert.match(restingInkProblems({...hold.cameraTo, y: hold.cameraTo.y - 600}, strokes).join(' '),
+        /empty band over 38%/);
+      assert.match(restingInkProblems({...hold.cameraTo, x: hold.cameraTo.x + 1800}, strokes).join(' '),
+        /clips page ink/);
+    `], example);
+  });
   await check('video-check-uses-board-ink-and-gates-captions-during-erases', () => {
     const verifyBoard = `
       const assert = require('node:assert/strict');
@@ -825,7 +845,8 @@ try {
         loop: ['pair-to-document', 'document-to-type', 'type-to-pair'].map(id => ink[id][0].id),
         researchNames: ink['research-graph'].filter(({mark}) => mark?.nameOf).map(({mark}) => mark.nameOf),
         awardNames: ink['award-graph'].filter(({mark}) => mark?.nameOf).map(({mark}) => mark.nameOf),
-        wrongPairs: ink['wrong-pairs'].map(({mark}) => mark.text),
+        wrongPairIcons: ink['wrong-pairs'].filter(({mark}) => mark?.kind === 'icon').map(({id}) => id),
+        wrongPairText: ink['wrong-pairs'].flatMap(({mark}) => mark?.text ?? []),
       }));
     `], example));
     const groups = id => states.states[id].groups;
@@ -842,10 +863,9 @@ try {
     assert.ok(groups('bootstrap-patterns-caption-6').includes('dipre'));
     assert.ok(groups('bootstrap-patterns-caption-6').includes('snowball'));
     assert.ok(groups('bootstrap-patterns-caption-7').includes('wrong-pairs'));
-    assert.deepEqual(states.wrongPairs, [
-      '\u30d4\u30a8\u30fc\u30eb\u3068\u30dd\u30ed\u30cb\u30a6\u30e0',
-      '\u30de\u30ea\u30fc\u3068\u30e9\u30b8\u30a6\u30e0',
-    ]);
+    assert.deepEqual(states.wrongPairIcons, [0, 1].flatMap(index =>
+      ['person', 'thing', 'cross'].map(kind => 'wrong-pair-' + kind + '-' + index)));
+    assert.deepEqual(states.wrongPairText, []);
     assert.ok(!groups('bootstrap-patterns-caption-7').includes('award-graph'));
     assert.ok(groups('where-patterns-stop-caption-1').includes('award-graph'));
     assert.ok(!groups('where-patterns-stop-caption-4').includes('roller'));

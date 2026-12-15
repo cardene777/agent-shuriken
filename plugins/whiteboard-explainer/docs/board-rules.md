@@ -12,6 +12,8 @@ Plan a large sheet as one 3840 × 2160 drawing. After drawing a part, pull back 
 
 ## Lay out the marks
 
+Use `teachingView` to select complete pages on a sheet and `frameTeachingSlides` to center their ink above the caption band. Keep each empty band above or below the ink within 38% of that area. The board and video checks flag ink clipped at a settled camera position. When showing a deliberately wrong pair, draw generic person and object marks with a cross.
+
 Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 3% of its height from the center. Leave empty space around the drawing and between groups. Keep strokes clear of labels.
 
 On a persistent source-document sheet, measure text at each resting 1920 × 1080 view. Use the same rendered size for each role across close views. Use 44–54 px for body and box text, 60–68 px for board headings, and 34–42 px for tags and arrow labels. Keep text at 24 px or more on the whole sheet. Use `boardHeading` to draw an underline that spans the text and extends up to 8% beyond each edge. Leave at least 1.5 times the gap between boxes between the underline and the first box.

@@ -1,6 +1,13 @@
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 
+function japaneseSoftwareWording(value, field) {
+  const software = /(?:[A-Za-z][A-Za-z0-9.+# /–-]*\u3068\u3044\u3046|(?:\u30bd\u30d5\u30c8\u30a6\u30a7\u30a2|\u30a2\u30d7\u30ea|\u30e9\u30a4\u30d6\u30e9\u30ea|\u30b5\u30fc\u30d3\u30b9|\u30d7\u30ed\u30b0\u30e9\u30e0)(?:\u3068\u3044\u3046|\u306e))\u9053\u5177/u;
+  if (value && software.test(value)) {
+    throw new Error(field + ': Use tsūru (tool) or raiburari (library) for software');
+  }
+}
+
 function readStory() {
   const story = JSON.parse(readFileSync(join(__dirname, '..', 'story.json'), 'utf8'));
   const ids = new Set();
@@ -147,6 +154,11 @@ function readStory() {
           text(caption.speechInput, 'Speech input for ' + captionId(scene, captionIndex));
         }
         text(caption.label, 'Board label');
+        if (story.lang === 'ja') {
+          for (const value of [caption.text, caption.narration, caption.label]) {
+            japaneseSoftwareWording(value, captionId(scene, captionIndex));
+          }
+        }
         text(caption.icon, 'Icon name');
         const whole = sceneIndex === detailScenes - 1 && captionIndex > 0 &&
           captionIndex === scene.captions.length - 1;
@@ -163,6 +175,7 @@ function readStory() {
     if (chapter.openingNarration !== undefined) {
       if (!voiced[0].narration) throw new Error('Opening narration requires a narrated chapter');
       text(chapter.openingNarration, 'Opening narration for ' + chapter.id);
+      japaneseSoftwareWording(chapter.openingNarration, chapter.id + ':opening');
     }
   }
   checkExplanation(story);

@@ -4,6 +4,29 @@ const {boardBottom} = require('./readability.cjs');
 const {checkPen} = require('./check-pen.cjs');
 
 const minimumBoxGap = 48;
+
+function restingInkProblems(camera, strokes) {
+  if (!camera.focus) return [];
+  const {inkBounds, inFocus, teachingViewport} = require('./board-model.cjs');
+  const scale = teachingViewport.width / camera.width;
+  const boxes = strokes.flatMap(stroke => {
+    const box = inkBounds(stroke, 1);
+    if (!box || !inFocus(box, camera.focus)) return [];
+    return [{id: stroke.id, left: (box.x - camera.x) * scale, top: (box.y - camera.y) * scale,
+      right: (box.x + box.width - camera.x) * scale, bottom: (box.y + box.height - camera.y) * scale}];
+  });
+  if (!boxes.length) return ['Resting view has no ink'];
+  const {width, height} = teachingViewport;
+  const margins = [Math.min(...boxes.map(box => box.left)), width - Math.max(...boxes.map(box => box.right)),
+    Math.min(...boxes.map(box => box.top)), height - Math.max(...boxes.map(box => box.bottom))];
+  const [left, right, top, bottom] = margins;
+  const clipped = boxes.filter(box => box.left < 0 || box.right > width || box.top < 0 || box.bottom > height);
+  const problems = clipped.map(box => `Resting view clips page ink at ${box.id}`);
+  if (Math.abs(left - right) > width * .08) problems.push('Resting ink is off center horizontally');
+  if (Math.abs(top - bottom) > height * .06) problems.push('Resting ink is off center vertically above the caption');
+  if (Math.max(top, bottom) > height * .38) problems.push('Resting view has an empty band over 38% of the board height');
+  return problems;
+}
 const left = mark => mark.x - mark.w / 2;
 const right = mark => mark.x + mark.w / 2;
 const top = mark => mark.y - mark.h / 2;
@@ -108,7 +131,7 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
     }
     if (gaps.some(gap => gap < minimumBoxGap)) report(`${first.id} needs at least ${minimumBoxGap}px between boxes`);
   }
-  if (camera.width < 3840 && documents.length && !visible.some(mark => mark.kindBox)) {
+  if (!camera.focus && camera.width < 3840 && documents.length && !visible.some(mark => mark.kindBox)) {
     const cards = documents.map(toScreen);
     const offset = (Math.min(...cards.map(left)) + Math.max(...cards.map(right))) / 2 - 960;
     if (Math.abs(offset) > 1920 * .04) report('Source documents are off center in the camera view');
@@ -119,7 +142,7 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
       report('Source documents are off center vertically above the caption');
     }
   }
-  if (camera.width === 3840 && documents.length === sourceCount && visible.length === marks.length &&
+  if (!camera.focus && camera.width === 3840 && documents.length === sourceCount && visible.length === marks.length &&
       visible.some(mark => mark.kindBox) && visible.some(mark => mark.kindTag)) {
     const screenMarks = visible.map(toScreen);
     const center = (Math.min(...screenMarks.map(top)) + Math.max(...screenMarks.map(bottom))) / 2;
@@ -241,8 +264,11 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
     const strokes = activeInk();
     const marks = strokes.flatMap(stroke => stroke.mark?.virtual ? [] : stroke.mark ?? []);
     const camera = step.cameraTo;
+    for (const problem of restingInkProblems(camera, strokes)) report(step, problem);
     if (sourceCards.size) {
-      checkRestingLayout(camera, marks, strokes, sourceCards.size, roleSizes,
+      const inView = camera.focus ? marks.filter(mark =>
+        require('./board-model.cjs').inFocus({x: left(mark), y: top(mark), width: mark.w, height: mark.h}, camera.focus)) : marks;
+      checkRestingLayout(camera, inView, strokes, sourceCards.size, roleSizes,
         message => report(step, message));
     }
     if (step.end - step.start >= fps && camera.width === 3840 && camera.height === 2160 && sources.size === seenSources.size &&
@@ -269,4 +295,4 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
   return [...new Set(issues)];
 }
 
-module.exports = {checkSheet, verbatimCaptionProblems};
+module.exports = {checkSheet, restingInkProblems, verbatimCaptionProblems};

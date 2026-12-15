@@ -3,9 +3,10 @@ import {reversePath} from '@remotion/paths';
 import story from '../story.json';
 import {sideAttachment} from './videos/whiteboard/board/boardParts';
 import {
-  closeView, graphArrow, graphBox, graphBoxSize, jobLabel, liftedWord, pageCell, pageView, phraseRow, phraseSlot,
+  closeView, graphArrow, graphBox, graphBoxSize, jobLabel, liftedWord, pageCell, phraseRow, phraseSlot,
   sheetView, sourceDocumentPage, teachingArrow, teachingCard, teachingColors, teachingHeading, teachingLabel, type PhraseSlot,
 } from './videos/whiteboard/board/teachingParts';
+import {frameTeachingSlides, teachingView} from './videos/whiteboard/board/teachingCamera';
 import {colors} from './videos/whiteboard/board/boardKit';
 import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, splitCaption, type BoardSlide, type CameraRect} from './videos/whiteboard/board/timeline';
@@ -215,19 +216,18 @@ const B = pageCell(1, 0);
 const C = pageCell(1, 1);
 const D = pageCell(0, 1);
 const on = (cell: CameraRect, x: number, y: number) => ({x: cell.x + x, y: cell.y + y});
-const leftView = pageView(A);
-const patternView = closeView(on(B, -160, 18));
-const pairView = sheetView({x: 0, y: -926});
-const graphPairView = sheetView({x: 1900, y: 345});
-const awardTransferView = sheetView({x: 1900, y: 130});
-const resultView = closeView(on(C, -20, -95));
-const cycleView = closeView(on(D, -160, 30));
-const wholePattern = sheetView({x: 0, y: 101});
+const leftView = teachingView(A, 2240);
+const patternView = teachingView(B, 2240);
+const pairView = teachingView({...A, width: 3840}, 3840);
+const graphPairView = teachingView({...B, height: 2160}, 3840);
+const resultView = teachingView(C, 2240);
+const cycleView = teachingView(D, 2240);
+const wholePattern = teachingView({...A, width: 3840, height: 2160}, 3840);
 const other = '#52629b';
 const wrong = colors.vermilion;
 
 const chapterTwoDocuments = sourceDocumentPage('pattern-documents', '3つの文書', sourceSentences,
-  on(A, 960, 192), documentColor);
+  on(A, 960, 211), documentColor);
 put('documents-heading', chapterTwoDocuments.title);
 const ruleDocuments = chapterTwoDocuments.documents.map(({outline, words}, i) => {
   if (i === 1) {
@@ -374,11 +374,12 @@ put('type-to-pair', [teachingArrow('type-to-pair-arrow',
 const wrongTitle = teachingHeading('wrong-pattern-heading', '間違った型', on(D, 437, 845), wrong);
 const wrongRow = phraseRow('wrong-pattern', [person, 'と', subject], on(D, 1330, 865), 'incorrect');
 put('wrong-template', [...wrongTitle, ...after(wrongRow.ink, wrongTitle[1])]);
-const wrongPairs = ['ピエールとポロニウム', 'マリーとラジウム'].map((text, i) => {
-  const stroke = teachingLabel('wrong-pair-' + (i + 1), text, on(D, 415, 333 + i * 112), wrong);
-  stroke.mark!.spokenAs = '間違った組';
-  return stroke;
-});
+const wrongPairs = [355, 480].flatMap((y, i) => [
+  icon('wrong-pair-person-' + i, 'person', D.x + 252, D.y + y, 62, people),
+  pen('wrong-pair-link-' + i, `M${D.x + 297} ${D.y + y}h91`, wrong),
+  icon('wrong-pair-thing-' + i, 'topic', D.x + 433, D.y + y, 62, documentColor),
+  icon('wrong-pair-cross-' + i, 'cross', D.x + 550, D.y + y, 62, wrong),
+]);
 put('wrong-pairs', wrongPairs);
 put('wrong-pair-path', [teachingArrow('wrong-pair-arrow',
   `M819 ${y + 812} C550 ${y + 774} 327 ${y + 674} 394 ${y + 499}`, wrong)]);
@@ -389,13 +390,12 @@ function credit(id: string, lines: string[], at: Point) {
   return put(id, card);
 }
 const hearstCard = credit('hearst', ['ハースト 1992年', '論文'], on(B, 376, 279));
-const spacyCard = credit('spacy', ['spaCy', '道具'], on(B, 1470, 279));
+const spacyCard = credit('spacy', ['spaCy', 'ツール'], on(B, 1470, 279));
 const dipreCard = credit('dipre', ['DIPRE 1998年', '論文'], on(D, 982, 245));
 const snowballCard = credit('snowball', ['Snowball 2000年', '論文'], on(D, 1540, 245));
 
 const chapter2Steps: BoardSlide['steps'][] = [
-  [draw(['pattern-doc-2', 'pattern-doc-3'], 1), camera(pairView, 1),
-    draw(['document-stack', 'ten-thousand'], 1), hold()],
+  [camera(pairView, 1), draw(['pattern-doc-2', 'pattern-doc-3', 'document-stack', 'ten-thousand'], 1), hold()],
   [hold(), camera(patternView, 1), draw('computer', 1, 'コンピューターに任せます'),
     draw('computer-question', 1), hold()],
   [camera(pairView, 1), erase('document-stack', 'ten-thousand', 'computer', 'computer-question'),
@@ -421,7 +421,7 @@ const chapter2Steps: BoardSlide['steps'][] = [
   [erase('type-heading', 'learned-template', 'polonium-result', 'type-to-pair', 'document-to-type', 'pair-to-document'),
     draw(['wrong-template', 'wrong-pair-path', 'wrong-pairs'], 1), hold()],
 
-  [hold(), camera(pairView, 1), draw(['award-template', awardHighlights, ...awardFill], 2), camera(awardTransferView, 1),
+  [hold(), camera(pairView, 1), draw(['award-template', awardHighlights, ...awardFill], 2), camera(graphPairView, 1),
     draw('award-graph', 2), hold()],
   [erase(...awardFill), camera(resultView, 1), hold()],
   [draw('unknown-names', .5, '同じ人'), hold()],
@@ -436,15 +436,17 @@ const ruleScenes = ruleChapter.scenes.map(scene => ({
     steps: chapter2Steps[patternLine++],
   })),
 }));
+const patternOpening = ['documents-heading', 'pattern-doc-1', 'pattern-doc-2-outline'];
+const framedPattern = frameTeachingSlides(ruleScenes.flatMap(({slides}) => slides), patternInk, leftView, patternOpening);
 
 const patternChapter = {
   id: ruleChapter.id,
   title: ruleChapter.title,
   ink: patternInk,
   persistentSheet: true,
-  openingInk: ['documents-heading', 'pattern-doc-1', 'pattern-doc-2-outline'],
+  openingInk: patternOpening,
   byScene: Object.fromEntries(ruleScenes.map(({id, slides}) => [id, slides.map(slide => slide.id)])),
-  timeline: createBoardTimeline(ruleScenes.flatMap(({slides}) => slides), FPS, leftView),
+  timeline: createBoardTimeline(framedPattern.slides, FPS, framedPattern.initialCamera),
 };
 
 export const boards = [graphChapter, patternChapter];

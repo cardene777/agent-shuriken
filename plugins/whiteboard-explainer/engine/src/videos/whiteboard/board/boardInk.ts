@@ -1,10 +1,11 @@
 import {getBoundingBox, getLength} from '@remotion/paths';
 import type {Area} from '../kit';
 import type {Stroke} from '../part1/chapterCore';
-import {boardTimelineState, type BoardTimeline, type CameraRect, type BoardSlide} from './timeline';
+import {boardTimelineState, type BoardTimeline, type CameraRect, type BoardRect, type BoardSlide} from './timeline';
 
 export type DrawStroke = Stroke & {progress: number; scheduled: number; opacity: number};
-type Rect = {x: number; y: number; width: number; height: number};
+type Rect = BoardRect;
+export const teachingViewport = {width: 1920, height: 976};
 type Ink = Readonly<Record<string, readonly Stroke[]>>;
 const clamp = (value: number) => Math.max(0, Math.min(value, 1));
 const rectangle = ({x, y, w, h}: Area): Rect => ({x: x - w / 2, y: y - h / 2, width: w, height: h});
@@ -86,8 +87,10 @@ export function drawInOrder(strokes: readonly Stroke[], progress: number, togeth
 }
 
 const pathBoxes = new WeakMap<object, Rect>();
-function staticBox(stroke: Stroke): Rect | undefined {
-  if (stroke.mark) return stroke.mark.virtual ? undefined : rectangle(stroke.mark);
+export function inkBounds(stroke: Stroke, progress?: number, includeVirtual = false): Rect | undefined {
+  const moving = progress !== undefined && stroke.markAt;
+  const mark = moving ? moving(progress!) : stroke.mark;
+  if (mark || moving) return mark && (includeVirtual || !mark.virtual) ? rectangle(mark) : undefined;
   const path = stroke.path ?? stroke.route;
   if (!path) return undefined;
   if (!pathBoxes.has(path)) {
@@ -98,8 +101,15 @@ function staticBox(stroke: Stroke): Rect | undefined {
   return pathBoxes.get(path);
 }
 
+export function inFocus(box: Rect, focus?: Rect) {
+  if (!focus) return true;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  return x >= focus.x && x < focus.x + focus.width && y >= focus.y && y < focus.y + focus.height;
+}
+
 function wipeArea(strokes: readonly DrawStroke[], camera: CameraRect): Area | undefined {
-  const boxes = strokes.flatMap(stroke => staticBox(stroke) ?? []);
+  const boxes = strokes.flatMap(stroke => inkBounds(stroke) ?? []);
   if (!boxes.length) return undefined;
   const x = Math.min(...boxes.map(box => box.x)) - 44;
   const y = Math.min(...boxes.map(box => box.y)) - 44;
@@ -133,7 +143,7 @@ export function wipeSweep({x, y, w, h}: Area, progress: number, camera: CameraRe
 function visibleStroke(stroke: DrawStroke, camera: CameraRect, clips: readonly Rect[]) {
   const mark = stroke.markAt ? stroke.markAt(stroke.scheduled) : stroke.mark;
   if (mark?.virtual || (stroke.markAt && !mark)) return [];
-  const box = mark ? rectangle(mark) : staticBox(stroke);
+  const box = mark ? rectangle(mark) : inkBounds(stroke);
   if (!box) return [];
   if (stroke.writeOn) box.width *= stroke.progress;
   const onBoard = intersect(box, camera);
@@ -148,10 +158,18 @@ function visibleStroke(stroke: DrawStroke, camera: CameraRect, clips: readonly R
 
 export function boardInkFrame(timeline: BoardTimeline, ink: Ink, frame: number) {
   const state = boardTimelineState(timeline, frame);
-  const {camera, eraseProgress, partialErase} = state;
+  const {active, camera, cameraProgress, eraseProgress, partialErase} = state;
+  const {focus: from} = active.cameraFrom;
+  const {focus: to} = active.cameraTo;
+  const focusStrokes = (strokes: DrawStroke[]) => !from && !to ? strokes : strokes.flatMap(stroke => {
+    const box = inkBounds(stroke, stroke.scheduled, true);
+    if (!box) return [stroke];
+    const opacity = Number(inFocus(box, from)) * (1 - cameraProgress) + Number(inFocus(box, to)) * cameraProgress;
+    return opacity > 0 ? [{...stroke, opacity: stroke.opacity * opacity}] : [];
+  });
   const drawings = state.drawings.map(({id, progress, together, frames, fixedPace}) => ({
     id,
-    strokes: drawInOrder(ink[id] ?? [], progress, together, frames, fixedPace),
+    strokes: focusStrokes(drawInOrder(ink[id] ?? [], progress, together, frames, fixedPace)),
     erased: eraseProgress > 0 || (partialErase?.ids.includes(id) ?? false),
   }));
   const progress = eraseProgress || partialErase?.progress || 0;

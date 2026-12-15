@@ -1,6 +1,7 @@
 import {Easing, interpolate} from 'remotion';
 
-export type CameraRect = {x: number; y: number; width: number; height: number};
+export type BoardRect = {x: number; y: number; width: number; height: number};
+export type CameraRect = BoardRect & {focus?: BoardRect};
 
 export type CameraStep = {type: 'camera'; to: CameraRect; seconds: number};
 export type DrawStep = {
@@ -73,8 +74,11 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
     if (!stepsBySlide.has(step.slideId)) stepsBySlide.set(step.slideId, []);
     stepsBySlide.get(step.slideId)!.push(step);
   }
-  const voiceLead = (first: TimedStep) =>
-    (first.type === 'camera' || first.type === 'turn' ? Math.min(1, first.end - first.start) : 0) + 1;
+  const voiceLead = (first: TimedStep) => {
+    const reframe = first.type === 'camera' && first.cameraFrom.focus &&
+      first.cameraFrom.focus === first.cameraTo.focus;
+    return first.type === 'turn' || (first.type === 'camera' && !reframe) ? 2 : 1;
+  };
   const slides = timeline.slides.map((slide, index) => {
     const start = cursor;
     const line = narration[slide.id];
@@ -217,11 +221,12 @@ export function boardTimelineState(timeline: BoardTimeline, frame: number) {
       easing: Easing.inOut(Easing.cubic),
     })
     : 1;
-  const camera = {
+  const camera: CameraRect = {
     x: interpolate(cameraProgress, [0, 1], [active.cameraFrom.x, active.cameraTo.x]),
     y: interpolate(cameraProgress, [0, 1], [active.cameraFrom.y, active.cameraTo.y]),
     width: interpolate(cameraProgress, [0, 1], [active.cameraFrom.width, active.cameraTo.width]),
     height: interpolate(cameraProgress, [0, 1], [active.cameraFrom.height, active.cameraTo.height]),
+    focus: cameraProgress === 0 ? active.cameraFrom.focus : cameraProgress === 1 ? active.cameraTo.focus : undefined,
   };
   const drawings = new Map<string, DrawProgress>();
   let eraseProgress = 0;
@@ -271,6 +276,7 @@ export function boardTimelineState(timeline: BoardTimeline, frame: number) {
   return {
     active,
     camera,
+    cameraProgress,
     caption: frame < (active.captionFrom ?? 0) || active.type === 'turn' || active.type === 'erase' || isPan(active)
       ? '' : active.captionChanges?.filter(change => change.frame <= frame).at(-1)?.text ?? active.caption,
     turn: active.type === 'turn' ? {from: active.start - 1, progress: activeProgress} : undefined,

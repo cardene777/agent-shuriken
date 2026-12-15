@@ -34,6 +34,8 @@ The still and video commands bundle locally and run a Chromium browser on the sa
 
 ## Narration
 
+In Japanese, use *tsūru* for software and services and *raiburari* for libraries in captions, narration, board labels, and credits. Reserve *dōgu* for physical implements. The story check flags software names followed by *to iu dōgu*. See the [Japanese wording guidance](how-it-works.ja.md).
+
 Write natural Japanese with normal kanji in each caption's `narration`. The synthesizer uses that line. The video caption uses the caption's `text`. Follow the Japanese writing and speaking skills before drafting either one, then have a fresh reader identify unfamiliar words. Match board phrases to wording the narration says or explains. In the project's `scripts/voice-readings.json`, list unclear words and their replacements in `avoid`. Add a word or phrase and its intended kana to `expected`. A longer phrase takes precedence where context changes the pronunciation. Standalone *bun* is allowed when the phoneme check confirms *bun* in the audio. Keep its kanji in the first synthesis and retry in kana after a recurring misread. A clip that still reads *fumi* fails.
 
 Sudachi identifies word boundaries and ambiguous readings before synthesis. Rendering names the line and stops for avoided words or unresolved readings. The existing `speak` table is read as `expected` when opening an older project. Older `speechInput` values are ignored during synthesis.

@@ -1,5 +1,5 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
-const {boardTimelineState, boards, videoBoards, isPan, FPS, titleBoards} = require('./board-model.cjs');
+const {boardTimelineState, boards, videoBoards, inFocus, isPan, FPS, titleBoards} = require('./board-model.cjs');
 const {readStory, selectStory} = require('./story.cjs');
 const {checkBoardContent, checkDrawSpeed} = require('./check-video.cjs');
 const {checkWritingOrder} = require('./check-writing-order.cjs');
@@ -99,6 +99,7 @@ function transformBox(box, camera) {
 }
 
 function visibleInFrame(box, camera) {
+  if (!inFocus({x: left(box), y: top(box), width: box.w, height: box.h}, camera.focus)) return false;
   const screen = transformBox(box, camera);
   return right(screen) > 0 && left(screen) < 1920 && bottom(screen) > 0 && top(screen) < 1080;
 }
@@ -376,7 +377,8 @@ for (const chapter of chapters) {
   const inView = (id, camera) => (ink[id] ?? []).some(stroke => {
     const box = strokeBox(stroke);
     return box && box[2] > camera.x && box[0] < camera.x + camera.width
-      && box[3] > camera.y && box[1] < camera.y + camera.height;
+      && box[3] > camera.y && box[1] < camera.y + camera.height
+      && inFocus({x: box[0], y: box[1], width: box[2] - box[0], height: box[3] - box[1]}, camera.focus);
   });
   const holds = timeline.steps.filter(step => step.type === 'hold')
     .map(step => ({start: step.start, state: boardTimelineState(timeline, step.end - 1)}));
@@ -408,6 +410,7 @@ for (const chapter of chapters) {
       if (!['text', 'icon'].includes(stroke.mark?.kind)) continue;
       const box = strokeBox(stroke);
       if (!box) continue;
+      if (!inFocus({x: box[0], y: box[1], width: box[2] - box[0], height: box[3] - box[1]}, camera.focus)) continue;
       const apart = box[2] <= camera.x || box[0] >= camera.x + camera.width
         || box[3] <= camera.y || box[1] >= camera.y + camera.height;
       const whole = box[0] >= camera.x && box[2] <= camera.x + camera.width
