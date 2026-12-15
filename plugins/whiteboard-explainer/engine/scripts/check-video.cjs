@@ -186,9 +186,12 @@ if (require.main === module) {
         }
         if (report.voice !== voice) throw new Error('Narration report voice does not match ' + voice);
         timing = narrationTiming(lines, report.clips);
-        const listen = lines.filter(line => report.clips[line.id].acoustic?.status !== 'match');
-        if (listen.length) {
-          console.warn(`Kana recognition needs listening review (${voice}): ${listen.map(line => line.id).join(', ')}`);
+        const unverified = lines.filter(line => {
+          const verdict = report.clips[line.id].trials.at(-1);
+          return verdict.status !== 'match' || !['whole', 'split'].includes(verdict.method);
+        });
+        if (unverified.length) {
+          throw new Error(`Missing phoneme verification (${voice}): ${unverified.map(line => line.id).join(', ')}`);
         }
         const seconds = trackDuration(file);
         const videoSeconds = trackDuration(file, 'v:0');

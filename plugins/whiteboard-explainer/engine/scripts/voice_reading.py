@@ -17,6 +17,8 @@ KANJI = re.compile(r"[㐀-䶿一-龯々]")
 class Word:
     surface: str
     reading: str
+    start: int = 0
+    end: int = 0
 
 
 @lru_cache
@@ -58,7 +60,7 @@ def token_reading(token):
         reading = {"は": "ワ", "へ": "エ", "を": "オ"}.get(surface, reading)
     if not re.fullmatch(r"[ァ-ヺー]+", reading):
         raise ValueError(f"No kana reading for {surface!r}: {reading!r}")
-    return Word(surface, reading)
+    return Word(surface, reading, token.begin(), token.end())
 
 
 def words(text):
@@ -68,19 +70,39 @@ def words(text):
             if not punctuation(token.surface())]
 
 
+def ends_in_verb_u(surface):
+    if not surface.endswith("う"):
+        return False
+    tokens = tokenizer().tokenize(surface, SplitMode.C)
+    return tokens[-1].part_of_speech()[0] == "動詞"
+
+
 def load_readings(path=READINGS):
     table = json.loads(path.read_text(encoding="utf-8"))
-    if set(table) != {"avoid", "speak"}:
-        raise ValueError("Voice readings require avoid and speak maps")
-    for section, entries in table.items():
-        if not isinstance(entries, dict) or any(not key.strip() or
-                unicodedata.normalize("NFKC", key) != key or not isinstance(value, str) or not value.strip()
-                for key, value in entries.items()):
-            raise ValueError(f"Invalid voice-readings.json {section} entries")
-    for key, value in table["speak"].items():
-        if not re.fullmatch(r"[ァ-ヺー]+", katakana(value)):
-            raise ValueError(f"{key!r}: speak entries must contain only kana")
+    if set(table) == {"avoid", "speak"}:
+        # Existing projects used one table for both roles. Retain its expected readings.
+        table = {"avoid": table["avoid"], "expected": table["speak"], "overrides": {}}
+    if set(table) != {"avoid", "expected", "overrides"}:
+        raise ValueError("Voice readings require avoid, expected and overrides maps")
+    for section in ("avoid", "expected"):
+        validate_entries(table[section], section)
+    if not isinstance(table["overrides"], dict):
+        raise ValueError("Invalid voice-readings.json overrides")
+    for line, entries in table["overrides"].items():
+        if not line.strip():
+            raise ValueError("Reading overrides require the full narration line")
+        validate_entries(entries, "overrides")
     return table
+
+
+def validate_entries(entries, section):
+    if not isinstance(entries, dict) or any(
+        not key.strip() or not isinstance(value, str) or not value.strip()
+        for key, value in entries.items()
+    ):
+        raise ValueError(f"Invalid voice-readings.json {section} entries")
+    if section != "avoid" and any(not re.fullmatch(r"[ァ-ヺー]+", katakana(value)) for value in entries.values()):
+        raise ValueError(f"Voice {section} entries must contain only kana")
 
 
 @lru_cache(maxsize=1024)
@@ -96,11 +118,10 @@ def readings_for(surface, pos):
 
 def prepare(text, table):
     """Return the voice input and expected kana. Rules only match whole tokens."""
-    text = unicodedata.normalize("NFKC", text)
     tokens = list(tokenizer().tokenize(text, SplitMode.C))
     ends = {token.end(): index + 1 for index, token in enumerate(tokens)}
-    entries = sorted(table["speak"], key=len, reverse=True)
-    expected, parts = [], []
+    entries = sorted(table["expected"], key=len, reverse=True)
+    expected = []
     issues = [
         f"Avoid {key!r}; write {replacement!r}"
         for key, replacement in table["avoid"].items() for token in tokens
@@ -113,23 +134,20 @@ def prepare(text, table):
         surface = token.surface()
         match = next((key for key in entries if start + len(key) in ends and text.startswith(key, start)), None)
         if match:
-            kana = table["speak"][match]
-            parts.append(kana)
-            expected.append(Word(match, "".join(item.reading for item in words(kana))))
+            kana = table["expected"][match]
+            expected.append(Word(match, "".join(item.reading for item in words(kana)), start, start + len(match)))
             index = ends[start + len(match)]
             continue
         if not punctuation(surface):
             pos = token.part_of_speech()
             alternatives = readings_for(surface, pos) if KANJI.search(surface) else []
             if len(alternatives) > 1 and surface not in table["avoid"]:
-                issues.append(f"Ambiguous {surface!r} ({' / '.join(alternatives)}); add a speak entry")
+                issues.append(f"Ambiguous {surface!r} ({' / '.join(alternatives)}); add an expected entry")
             expected.append(token_reading(token))
-        parts.append(surface)
         index += 1
     if issues:
         raise ValueError("; ".join(dict.fromkeys(issues)))
-    speech = "".join(parts)
-    return speech, expected
+    return text, expected
 
 
 # Compare equivalent spellings of long vowels, including engine-expanded kana.
@@ -177,54 +195,6 @@ def compare(text, actual_words):
 
 
 def compare_words(expected_words, actual_words):
-    if not expected_words:
-        raise ValueError("Narration has no readings to check")
-    expected_raw = "".join(word.reading for word in expected_words)
-    actual_raw = "".join(word.reading for word in actual_words)
-    expected, actual = normalize(expected_raw), normalize(actual_raw)
-    if expected == actual:
-        return []
-
-    # Align the whole readings so an omitted mora cannot offset every later word.
-    costs = [list(range(len(actual) + 1))]
-    for i, char in enumerate(expected, 1):
-        row = [i]
-        for j, observed in enumerate(actual, 1):
-            row.append(min(
-                costs[i - 1][j - 1] + (char != observed),
-                costs[i - 1][j] + 1,
-                row[j - 1] + 1,
-            ))
-        costs.append(row)
-
-    word_at = [
-        index for index, word in enumerate(expected_words) for _ in word.reading
-    ]
-    spans = [[] for _ in expected_words]
-    changed = set()
-    i, j = len(expected), len(actual)
-    while i or j:
-        index = word_at[max(i - 1, 0)]
-        if i and j and costs[i][j] == costs[i - 1][j - 1] + (expected[i - 1] != actual[j - 1]):
-            spans[index].append(actual_raw[j - 1])
-            if expected[i - 1] != actual[j - 1]:
-                changed.add(index)
-            i -= 1
-            j -= 1
-        elif i and costs[i][j] == costs[i - 1][j] + 1:
-            changed.add(index)
-            i -= 1
-        else:
-            changed.add(index)
-            spans[index].append(actual_raw[j - 1])
-            j -= 1
-    return [
-        {"word": expected_words[index].surface, "expected": expected_words[index].reading,
-         "actual": "".join(reversed(spans[index]))}
-        for index in sorted(changed)
-        if expected_words[index].reading != "".join(reversed(spans[index]))
-    ]
-
-
-def check_transcript(text, transcript):
-    return compare(text, words(transcript))
+    expected = normalize("".join(word.reading for word in expected_words))
+    actual = normalize("".join(word.reading for word in actual_words))
+    return expected != actual

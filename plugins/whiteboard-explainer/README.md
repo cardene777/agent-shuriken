@@ -32,6 +32,6 @@ The engine uses Node.js 20 or later, pnpm, React, TypeScript, and Remotion. The 
 
 The scaffold copies only plugin files into a new directory. Project commands read `story.json` and the local drawing code. They write the storyboard, review page, stills, and any explicitly requested video under `out/`. The commands do not upload the project or send it to a service. The browser and review pages can use local system fonts.
 
-Voice setup downloads Python packages and model weights from GitHub, PyPI, Hugging Face, and AivisHub. It sends fixed reference sentences to AivisSpeech on loopback. Voice and recognition weights, references, and clips stay in `~/.local/share/whiteboard-explainer/voices` (override with `WHITEBOARD_VOICE_HOME`). Narration, text transcription, and kana recognition run locally. See [narration and reading rules](docs/how-it-works.md#narration).
+Voice setup downloads Python packages and model weights from GitHub, PyPI, Hugging Face, and AivisHub. It sends fixed reference sentences to AivisSpeech on loopback. Voice and recognition weights, references, and clips stay in `~/.local/share/whiteboard-explainer/voices` (override with `WHITEBOARD_VOICE_HOME`). Irodori-TTS v5 Small synthesis and HuBERT phoneme recognition run locally. See [narration and reading rules](docs/how-it-works.md#narration).
 
 See [how it works](docs/how-it-works.md) and the [board rules](docs/board-rules.md).

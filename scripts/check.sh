@@ -38,7 +38,7 @@ JA_ALLOWED=(
   plugins/whiteboard-explainer/examples/knowledge-graph/src/boards.ts
   plugins/whiteboard-explainer/engine/scripts/voice_reading.py
   plugins/whiteboard-explainer/engine/scripts/voice-readings.json
-  plugins/whiteboard-explainer/engine/scripts/voice_kana.py
+  plugins/whiteboard-explainer/engine/scripts/voice_phonemes.py
   plugins/whiteboard-explainer/tests/test-voice-readings.py
   plugins/whiteboard-explainer/engine/scripts/voice_render.py
   plugins/whiteboard-explainer/engine/scripts/voice_setup.py

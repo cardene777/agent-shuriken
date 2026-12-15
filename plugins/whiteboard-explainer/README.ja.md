@@ -38,7 +38,6 @@ npm run stills
 
 音声の準備は、GitHub、PyPI、Hugging Face、AivisHubからPythonのパッケージとモデルを取得し、手本の定型文を手元のAivisSpeechへ渡します。
 合成と認識のモデル、手本、音声は`~/.local/share/whiteboard-explainer/voices`に保存します。保存先は`WHITEBOARD_VOICE_HOME`で変えられます。
-合成、文字起こし、かな認識は手元で実行します。読みの追加方法は[読み上げ](docs/how-it-works.ja.md#読み上げ)を参照してください。
-読み上げと文字起こしは手元で行います。
+`Irodori-TTS v5 Small`による合成と`HuBERT`による音素認識は手元で実行します。読みの追加方法は[読み上げ](docs/how-it-works.ja.md#読み上げ)を参照してください。
 
 [仕組み](docs/how-it-works.ja.md)と[板の決まり](docs/board-rules.ja.md)も参照できます。

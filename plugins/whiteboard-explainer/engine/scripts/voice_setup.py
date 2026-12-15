@@ -10,8 +10,15 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
-SOURCE = "git+https://github.com/Aratako/Irodori-TTS@382205679ebc32295b7d1bfb329327d04c8f4eed"
-MODEL = "Aratako/Irodori-TTS-v4.1-Small"
+CODE_REVISION = "671c62b078acc6477662488d12da8e5814029e45"
+MODEL_REVISION = "4d96f8a7c51ae62c70b89ee34b735e521eb074c6"
+CODEC_REVISION = "47376ee24834d7a05a48ebabfe3cde29b3c5e214"
+ASSET_DIR = "v5-small"
+REF_DIR = "refs-v5"
+REFERENCE_FILES = ("1.wav", "3.wav", "4.wav")
+SOURCE = f"git+https://github.com/Aratako/Irodori-TTS@{CODE_REVISION}"
+DACVAE = "dacvae @ git+https://github.com/facebookresearch/dacvae@414c20785fc3a28373073ea8ef7a1316eeeaca6e"
+MODEL = "Aratako/Irodori-TTS-v5-Small"
 VOICES = {
     "female": (1388823424, "f5017410-fbb5-49e1-97cb-e785f42e15f5"),
     "male": (5306848, "70a875a9-feae-41e6-a586-8cf9e47c6c0b"),
@@ -36,9 +43,9 @@ def refs(root):
     from voice_reading import compare, engine_reading, Word
 
     for voice, (style, model) in VOICES.items():
-        folder = root / "refs" / voice
+        folder = root / REF_DIR / voice
         folder.mkdir(parents=True, exist_ok=True)
-        files = [folder / f"{index}.wav" for index in range(1, len(REFERENCES) + 1)]
+        files = [folder / name for name in REFERENCE_FILES]
         if all(file.is_file() for file in files):
             continue
         if model not in json.loads(aivis("/aivm_models")):
@@ -46,7 +53,9 @@ def refs(root):
             aivis("/aivm_models/install", data=urlencode({"url": url}).encode(),
                   content_type="application/x-www-form-urlencoded")
 
-        for text, file in zip(REFERENCES, files):
+        for text, file in zip(REFERENCES, files, strict=True):
+            if file.is_file():
+                continue
             query = {"speaker": style}
             for variant in dict.fromkeys((text, text.replace("次の話題", "つぎの話題"))):
                 settings = json.loads(aivis("/audio_query", {**query, "text": variant}, b""))
@@ -55,7 +64,7 @@ def refs(root):
                     break
             if mismatches:
                 raise ValueError(f"AivisSpeech reference for {voice}: {text}: {mismatches}")
-            settings.update(prePhonemeLength=0, postPhonemeLength=0, outputStereo=False, outputSamplingRate=48000)
+            settings.update(prePhonemeLength=0, postPhonemeLength=0, speedScale=1, intonationScale=1, tempoDynamicsScale=1, outputStereo=False, outputSamplingRate=44100)
             wav = aivis("/synthesis", query, json.dumps(settings).encode())
             with tempfile.NamedTemporaryFile(dir=folder, delete=False) as pending:
                 path = Path(pending.name)
@@ -69,24 +78,32 @@ def refs(root):
 
 def assets(root):
     from huggingface_hub import hf_hub_download, snapshot_download
-    from voice_kana import FILES, MODEL as KANA_MODEL, REVISION
+    from voice_phonemes import FILES, MODEL as PHONEME_MODEL, REVISION
 
     refs(root)
-    snapshot_download(MODEL, revision="2b28324dc263ed5e6638b3cf3dd94c82ead07b4b",
-                      allow_patterns=["model.safetensors", "tokenizer/*"], local_dir=root / "checkpoint")
-    codec = hf_hub_download("Aratako/Semantic-DACVAE-Japanese-32dim", "weights.pth",
-                            revision="47376ee24834d7a05a48ebabfe3cde29b3c5e214")
-    codec_link = root / "checkpoint/codec.pth"
-    if not codec_link.exists():
+    checkpoint = root / ASSET_DIR
+    weights = ("model.safetensors", "tokenizer/tokenizer.json", "tokenizer/tokenizer_config.json")
+    if not all((checkpoint / name).is_file() for name in weights):
+        snapshot_download(MODEL, revision=MODEL_REVISION, allow_patterns=weights, local_dir=checkpoint)
+    codec_link = checkpoint / "codec.pth"
+    if not codec_link.is_file():
+        codec = hf_hub_download("Aratako/Semantic-DACVAE-Japanese-32dim", "weights.pth",
+                                revision=CODEC_REVISION)
         codec_link.symlink_to(codec)
-    snapshot_download("kotoba-tech/kotoba-whisper-v2.0", revision="7eb575277d18909a4af8a24e3ae8cce2e99794ae",
-                      allow_patterns=["*.json", "merges.txt", "model.safetensors"], local_dir=root / "asr")
-    snapshot_download(KANA_MODEL, revision=REVISION, allow_patterns=FILES, local_dir=root / "kana-asr")
+    phonemes = root / "phoneme-asr"
+    if not all((phonemes / name).is_file() for name in FILES):
+        snapshot_download(PHONEME_MODEL, revision=REVISION, allow_patterns=FILES, local_dir=phonemes)
+    # SilentCipher's runtime looks up the default revision in the same local cache.
     snapshot_download("sony/silentcipher")
 
 
+def voice_home():
+    default = Path.home() / ".local/share/whiteboard-explainer/voices"
+    return Path(os.environ.get("WHITEBOARD_VOICE_HOME", default)).expanduser().resolve()
+
+
 def main():
-    root = Path(os.environ.get("WHITEBOARD_VOICE_HOME", Path.home() / ".local/share/whiteboard-explainer/voices")).expanduser().resolve()
+    root = voice_home()
     os.umask(0o077)
     if sys.argv[1:] == ["--assets"]:
         assets(root)
@@ -94,7 +111,7 @@ def main():
         return
     if sys.argv[1:]:
         raise ValueError("Usage: npm run voice:setup")
-    if not all(len(list((root / "refs" / voice).glob("*.wav"))) >= len(REFERENCES) for voice in VOICES):
+    if not all((root / REF_DIR / voice / name).is_file() for voice in VOICES for name in REFERENCE_FILES):
         try:
             aivis("/version")
         except URLError as error:
@@ -105,7 +122,8 @@ def main():
     if not python.is_file():
         subprocess.run(["uv", "venv", "--python", "3.12", str(venv)], check=True)
     subprocess.run(["uv", "pip", "install", "--python", str(python), SOURCE,
-                    "transformers==5.27.1", "sudachipy", "sudachidict-core"], check=True)
+                    DACVAE, "torch==2.10.0", "torchaudio==2.10.0", "onnxruntime==1.23.2",
+                    "sudachipy==0.7.0", "sudachidict-core==20261015"], check=True)
     env = {**os.environ, "HF_HOME": str(root / "hf"), "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1",
            "PYTHONDONTWRITEBYTECODE": "1"}
     subprocess.run([str(python), __file__, "--assets"], env=env, check=True)

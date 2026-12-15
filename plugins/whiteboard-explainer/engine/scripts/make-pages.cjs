@@ -16,7 +16,10 @@ const chapterVideo = (story, index, voice) => {
 };
 const voiceReport = src => src && existsSync(join(folder, src + '.narration.json'))
   ? JSON.parse(readFileSync(join(folder, src + '.narration.json'), 'utf8')) : null;
-const voiceCredits = 'Irodori-TTS / AivisSpeech (\u51db\u97f3\u30a8\u30eb, \u7316\u3005\u535a\u58eb \u96d1\u8ac7\u30dc\u30a4\u30b9, ACML 1.0)';
+const voiceCredits = {
+  en: 'Irodori-TTS (MIT). AivisSpeech references (ACML 1.0): Rinne Eru Normal and Shoujou Hakase Chat.',
+  ja: 'Irodori-TTS (MIT) / AivisSpeech \u53c2\u7167\u97f3\u58f0 (ACML 1.0) \u51db\u97f3\u30a8\u30eb \u30ce\u30fc\u30de\u30eb / \u7316\u3005\u535a\u58eb \u96d1\u8ac7\u30dc\u30a4\u30b9',
+};
 
 const labels = {
   en: {review: 'Scene list', chapter: 'Chapter', all: 'All chapters', language: 'Language',
@@ -114,7 +117,7 @@ function writeSceneList(story) {
     chapterPlayer(chapter) + sourceLinks(chapter.sources) +
     chapter.scenes.map(scene => scenePanel(scene, chapter.report)).join('') + '</section>').join('\n');
   const credits = chapters.some(chapter => chapter.report)
-    ? '<footer>' + (lang === 'ja' ? '\u97f3\u58f0' : 'Voice') + ' ' + voiceCredits + '</footer>' : '';
+    ? '<footer>' + voiceCredits[lang] + '</footer>' : '';
   const slots = {...ui, lang, title: heading(story.title), point: point(story.point), options, contents, panels, credits,
     labels: JSON.stringify(labels), englishSelected: lang === 'en' ? ' selected' : '', japaneseSelected: lang === 'ja' ? ' selected' : ''};
   const html = template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
