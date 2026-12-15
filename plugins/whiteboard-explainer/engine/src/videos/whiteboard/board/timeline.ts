@@ -15,6 +15,7 @@ export type BoardSlide = {
   caption: string;
   steps: readonly BoardStep[];
   keepFinalHold?: boolean;
+  narrateAfterDrawing?: boolean;
 };
 
 type TimedStep = BoardStep & {
@@ -47,8 +48,9 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
     const transition = original.map((step, i) => i < finalHold &&
       (step.type === 'erase' || step.type === 'turn' || isPan(step))).lastIndexOf(true);
     const draw = original.findIndex((step, i) => i > transition && step.type === 'draw');
-    const firstSpoken = draw < 0 ? finalHold : draw;
-    const lead = draw < 0 ? 0 : 1; // The first stroke appears after the draw's first frame.
+    const speakWhileDrawing = draw >= 0 && !slide.narrateAfterDrawing;
+    const firstSpoken = speakWhileDrawing ? draw : finalHold;
+    const lead = speakWhileDrawing ? 1 : 0; // The first stroke appears after the draw's first frame.
     const before = durations.slice(0, firstSpoken).reduce((sum, frames) => sum + frames, 0);
     return {slide, line, original, durations, finalHold, firstSpoken, lead, before};
   });
@@ -69,7 +71,8 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
     }
     const caption = line?.caption ?? line?.text ?? slide.caption;
     for (const [i, step] of original.entries()) {
-      steps.push({...step, caption, start: cursor, end: cursor + durations[i]});
+      steps.push({...step, caption: line && slide.narrateAfterDrawing && i < firstSpoken ? '' : caption,
+        start: cursor, end: cursor + durations[i]});
       cursor += durations[i];
     }
     return {...slide, caption, start, end: cursor};

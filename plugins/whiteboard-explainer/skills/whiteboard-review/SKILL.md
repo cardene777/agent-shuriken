@@ -7,9 +7,9 @@ description: Review a whiteboard explainer storyboard and its offline scene list
 
 Talk to the user in the language they write in.
 
-1. Read the project storyboard and compare it with the agreed outcome. Check whether the order and examples let the viewer reach that outcome. Flag claims that need evidence.
+1. Read the narration alone, from the opening to the last line, before looking at stills. Check that each line follows in meaning, the example answers the opening question, every introduced item returns, and each chapter takes up the previous handoff. Judge the wording independently of the recorded links. Flag claims that need evidence and lines that describe the pen without explaining the result.
 2. Run `npm run check:boards` in the project. Read each diagnostic with its scene and mark.
-3. Open `out/review/index.html`. Check every still against its caption, including changes inside a scene. Look for clipped marks, flat stretches, and camera moves that hide a step.
+3. Open `out/review/index.html`. Check every still against its caption. For video, compare the start and end frame of every spoken line with that line. Check that pointed-to ink is complete at the start unless the line announces its drawing. Look for clipped marks and camera moves that hide a step.
 4. Check the transitions between chapters. Point to the chapter, scene, and caption when reporting a change. Follow the [board rules](../../docs/board-rules.md).
 5. Run the check again and regenerate the stills and scene list after edits. Review the regenerated page before any video render the user requests.
 

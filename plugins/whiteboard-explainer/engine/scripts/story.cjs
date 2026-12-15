@@ -131,10 +131,76 @@ function readStory() {
       text(chapter.openingNarration, 'Opening narration for ' + chapter.id);
     }
   }
+  checkExplanation(story);
   return story;
 }
 
 const captionId = (scene, index) => scene.id + '-caption-' + (index + 1);
+
+const relations = new Set(['answer', 'reason', 'consequence', 'contrast', 'next step', 'example']);
+const pointingWords = /\u3053\u306e(?:[0-9]+\u3064\u306e)?(?:\u56f3|\u6587\u66f8|\u578b)|\u3053\u308c[\u304c\u3067]|\u305d\u3053\u304b\u3089|\u3053\u3053\u307e\u3067|\bthis (?:diagram|document|figure|board|box)\b/giu;
+const hasText = value => typeof value === 'string' && value.trim().length > 0;
+
+function checkExplanation(story) {
+  const planned = story.question !== undefined || story.chapters.some(chapter => chapter.flow || chapter.openingFollows ||
+    chapter.scenes.some(scene => scene.captions.some(line => line.follows || line.pointsTo || line.introduces || line.uses)));
+  if (!planned) return; // Projects scaffolded before explanation links remain readable.
+  if (!hasText(story.question)) throw new Error('Record the question the explainer answers');
+  const earlier = new Set(['question']);
+  const unused = new Map();
+  const introduced = new Set();
+  function linked(id, line, follows, {pointsTo = [], introduces = [], uses = []} = {}) {
+    if (!relations.has(follows?.relation) || !earlier.has(follows?.line)) {
+      throw new Error(id + ': follows must name an earlier line and a valid relation');
+    }
+    for (const names of [introduces, uses]) {
+      if (!Array.isArray(names) || names.some(name => !hasText(name)) || new Set(names).size !== names.length) {
+        throw new Error(id + ': example items must be distinct names');
+      }
+    }
+    for (const name of uses) {
+      if (!introduced.has(name)) throw new Error(id + ': example item used before introduction: ' + name);
+      unused.delete(name);
+    }
+    for (const name of introduces) {
+      if (introduced.has(name)) throw new Error(id + ': duplicate example item: ' + name);
+      introduced.add(name);
+      unused.set(name, id);
+    }
+    if (!Array.isArray(pointsTo)) throw new Error(id + ': pointsTo must be a list');
+    for (const pointer of pointsTo) {
+      if (!hasText(pointer?.phrase) || !line.includes(pointer.phrase) || !Array.isArray(pointer.ink) ||
+          !pointer.ink.length || pointer.ink.some(name => !hasText(name)) || new Set(pointer.ink).size !== pointer.ink.length ||
+          (pointer.draws !== undefined && pointer.draws !== true)) {
+        throw new Error(id + ': each pointing phrase must name the ink it points to');
+      }
+    }
+    for (const [phrase] of line.matchAll(pointingWords)) {
+      if (!pointsTo.some(pointer => pointer.phrase.includes(phrase))) {
+        throw new Error(id + ': missing board target for "' + phrase + '"');
+      }
+    }
+    earlier.add(id);
+  }
+
+  for (const [index, chapter] of story.chapters.entries()) {
+    const {fromPrevious, toNext} = chapter.flow ?? {};
+    if ((index === 0 ? fromPrevious !== null : !hasText(fromPrevious) ||
+        fromPrevious !== story.chapters[index - 1].flow.toNext) ||
+        (index === story.chapters.length - 1 ? toNext !== null : !hasText(toNext))) {
+      throw new Error(chapter.id + ': record what comes from the previous chapter and what goes to the next');
+    }
+    if (chapter.scenes[0].captions[0].narration) {
+      linked(chapter.id + ':opening', chapter.openingNarration ?? chapter.title + ' ' + (chapter.point ?? ''),
+        chapter.openingFollows, {pointsTo: chapter.openingPointsTo});
+    }
+    for (const scene of chapter.scenes) {
+      scene.captions.forEach((caption, index) =>
+        linked(captionId(scene, index), caption.narration ?? caption.text, caption.follows, caption));
+    }
+  }
+  if (unused.size) throw new Error([...unused].map(([name, id]) => id + ': unused example item: ' + name).join('\n'));
+}
 
 function selectStory(story, args, command) {
   if (!args.length) return story;
@@ -156,4 +222,4 @@ function chapterVideoName(story, index, voice = 'female') {
   return basename + (usedByScene ? '.chapter' : '') + '.mp4';
 }
 
-module.exports = {readStory, captionId, selectStory, chapterVideoName};
+module.exports = {readStory, captionId, checkExplanation, selectStory, chapterVideoName};

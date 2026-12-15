@@ -115,6 +115,25 @@ function checkDrawSpeed(timeline, ink, fps, [start, end]) {
   return problems;
 }
 
+function pointingProblems(timeline, ink, line, cue) {
+  const {boardInkFrame} = require('./board-model.cjs');
+  const problems = [];
+  for (const pointer of line.pointsTo ?? []) {
+    const state = boardInkFrame(timeline, ink, pointer.draws ? cue.end - 1 : cue.start);
+    for (const id of pointer.ink) {
+      const drawn = state.drawings.find(group => group.id === id && !group.erased);
+      const complete = drawn && ink[id]?.length && ink[id].every(stroke =>
+        stroke.mark?.virtual || state.visible.some(mark => mark.groupId === id && mark.id === stroke.id && mark.complete));
+      const announced = !pointer.draws || timeline.steps.some(step => step.type === 'draw' &&
+        step.slideId === line.id && step.ids.includes(id) && step.start < cue.end && step.end > cue.start);
+      if (!complete || !announced) {
+        problems.push(`${line.id}: "${pointer.phrase}" points to ${id}, which is not fully drawn and visible ${pointer.draws ? 'by the end of the announced drawing' : 'when narration starts'}`);
+      }
+    }
+  }
+  return problems;
+}
+
 function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   const {videoBoards, FPS, boardInkFrame, timeNarration} = require('./board-model.cjs');
   const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
@@ -146,6 +165,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
         break;
       }
     }
+    problems.push(...pointingProblems(timeline, ink, line, cue));
     previousEnd = cue.end;
   }
   if (problems.length) {
@@ -211,4 +231,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {checkBoardContent, checkDrawSpeed, checkFrames, checkInkEntries, checkVideo, frameProblems};
+module.exports = {checkBoardContent, checkDrawSpeed, checkFrames, checkInkEntries, checkVideo, frameProblems, pointingProblems};

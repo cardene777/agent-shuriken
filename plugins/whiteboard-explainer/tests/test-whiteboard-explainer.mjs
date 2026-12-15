@@ -172,15 +172,14 @@ try {
     assert.deepEqual(story.chapters.map(chapter => chapter.id), ['what-is-a-graph', 'extract-with-rules']);
     const [chapter] = story.chapters;
     assert.deepEqual(chapter.scenes.map(scene => scene.id), [
-      'documents-to-graph', 'graph-answers-across-documents', 'four-stages', 'methods-per-stage',
+      'split-answer', 'documents-to-graph', 'graph-answers-across-documents', 'four-stages',
     ]);
     const [scene] = chapter.scenes;
-    assert.equal(scene.captions.length, 4);
-    assert.match(scene.captions[0].text,
-      /^\u30ca\u30ec\u30c3\u30b8\u30b0\u30e9\u30d5\u306f\u3001.+\u77e2\u5370.+\u56f3\u3067\u3059\u3002$/u);
+    assert.equal(scene.captions.length, 6);
+    assert.match(scene.captions[0].text, /^1903/);
     for (const {text} of story.chapters.flatMap(chapter => chapter.scenes.flatMap(scene => scene.captions))) {
       assert.ok(Array.from(text).length <= 48);
-      assert.match(text, /^[^\u3002]+\u3002$/u);
+      assert.match(text, /\u3002$/u);
       assert.doesNotMatch(text, /[:\uff1a|]/u);
     }
     assert.match(await readFile(path.join(example, 'notes.md'), 'utf8'), /https:\/\//);
@@ -195,20 +194,18 @@ try {
     assert.deepEqual(sentences, documents.map(document => document.trim()));
     const {question, documents: geometry} = JSON.parse(run('node', ['-e', `
       const [{ink}] = require('./scripts/board-model.cjs').boards;
-      const marks = Object.fromEntries(ink.keywordQuestion.filter(stroke => stroke.mark)
+      const marks = Object.fromEntries([1, 2, 3].flatMap(index => ink['read-' + index]).filter(stroke => stroke.mark)
         .map(stroke => [stroke.id, stroke.mark]));
       const documents = [1, 2, 3].map(index => {
-        const id = 'search-document-' + index;
-        return [marks[id], marks[id + '-name'], marks[id + '-paper'], marks[id + '-line-0'], marks[id + '-line-1']];
+        const id = 'read-document-' + index;
+        return [marks[id], marks[id + '-paper'], marks[id + '-line-0'], marks[id + '-line-1']];
       });
-      console.log(JSON.stringify({question: marks.question, documents}));
+      console.log(JSON.stringify({question: ink.question[0].mark, documents}));
     `], example));
-    const [[firstCard, firstName, firstIcon]] = geometry;
-    for (const [card, name, icon, ...lines] of geometry) {
+    const [[firstCard, firstIcon]] = geometry;
+    for (const [card, icon, ...lines] of geometry) {
       assert.equal(card.w, firstCard.w);
       assert.equal(card.x, question.x);
-      assert.equal(name.x, firstName.x);
-      assert.equal(name.y, card.y);
       assert.equal(icon.x, firstIcon.x);
       for (const line of lines) {
         const iconRight = icon.x + icon.w / 2;
@@ -221,28 +218,27 @@ try {
     assert.ok(timeline.some(step => step.type === 'camera' && step.cameraTo.x > step.cameraFrom.x));
     assert.ok(timeline.every(step => step.type !== 'replace'), 'every entrance should draw new ink');
     assert.ok(timeline.every(step => step.caption), 'captions should be continuous');
-    const stageView = timeline.find(step => step.type === 'hold' && step.slideId === 'four-stages-caption-4').cameraTo;
-    assert.ok(stageView.width > 1920 && stageView.width < 3840, 'the camera should fit the compact stage row');
-    const slideEnds = new Map(timeline.map(step => [step.slideId, step.end]));
-    let start = 0;
-    for (const end of slideEnds.values()) {
-      assert.ok(end - start <= 4 * 30, 'caption changes should be at most four seconds apart');
-      start = end;
-    }
-    const visibleTags = JSON.parse(run('node', ['-e', `
-      const {boardTimelineState, boards: [{timeline, ink}]} = require('./scripts/board-model.cjs');
-      const holds = timeline.steps.filter(step => step.type === 'hold' && step.slideId.startsWith('methods-per-stage-'));
-      console.log(JSON.stringify(holds.map(({end}) => boardTimelineState(timeline, end - 1).drawings
-        .filter(({id, progress}) => id.startsWith('method-tags-') && progress === 1)
-        .map(({id}) => ink[id].length))));
-    `], example));
-    assert.deepEqual(visibleTags, [[4], [4, 2], [4, 2, 2], [4, 2, 2, 2], [4, 2, 2, 2]]);
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {boardTimelineState, boards: [{timeline}]} = require('./scripts/board-model.cjs');
+      function held(line) {
+        const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === line);
+        return boardTimelineState(timeline, hold.end - 1).drawings.map(({id}) => id);
+      }
+      const separate = held('documents-to-graph-caption-3');
+      assert.ok(held('documents-to-graph-caption-4').includes('join-names'));
+      const merged = held('documents-to-graph-caption-5');
+      assert.ok(separate.includes('alias-frame') && separate.includes('marie-frame'));
+      assert.ok(merged.includes('graph') && !merged.includes('alias-frame') && !merged.includes('marie-frame'));
+      assert.ok(separate.includes('arrows') && merged.includes('arrows'));
+      assert.ok(held('four-stages-caption-2').includes('broken-path'));
+    `], example);
     await review(example, '--chapter', chapter.id);
   });
   await check('check-board-rejects-an-uneven-document-column', () => {
     const unevenColumn = `
       const [{ink}] = require('./scripts/board-model.cjs').boards;
-      const {mark} = ink.read.find(stroke => stroke.id === 'read-document-3');
+      const {mark} = ink['read-3'].find(stroke => stroke.id === 'read-document-3');
       mark.w *= .96;
       require('./scripts/check-board.cjs');
     `;
@@ -251,6 +247,53 @@ try {
       assert.match(String(error.stderr), /read-document-3 Sibling boxes in a column differ in width by more than 3%/);
       return true;
     });
+  });
+  await check('explanation-links-reject-missing-later-and-unused-items', async () => {
+    const {checkExplanation} = require('../engine/scripts/story.cjs');
+    const story = await json(path.join(example, 'story.json'));
+    const broken = structuredClone(story);
+    const [first, second] = broken.chapters[0].scenes[0].captions;
+    delete first.follows;
+    assert.throws(() => checkExplanation(broken), /follows must name an earlier line/);
+    first.follows = {line: 'split-answer-caption-2', relation: 'answer'};
+    assert.throws(() => checkExplanation(broken), /follows must name an earlier line/);
+    first.follows = story.chapters[0].scenes[0].captions[0].follows;
+    second.introduces.push('unused');
+    assert.throws(() => checkExplanation(broken), /unused example item: unused/);
+    second.introduces.pop();
+    delete first.pointsTo;
+    assert.throws(() => checkExplanation(broken), /missing board target/);
+    assert.doesNotThrow(() => checkExplanation(story));
+  });
+  await check('video-check-rejects-calling-the-documents-a-graph', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {FPS, timeNarration} = require('./scripts/board-model.cjs');
+      const {createBoardTimeline} = require('./src/videos/whiteboard/board/timeline');
+      const {label} = require('./src/videos/whiteboard/part1/chapterCore');
+      const {pointingProblems} = require('./scripts/check-video.cjs');
+      const view = {x: 0, y: 0, width: 1920, height: 1080};
+      const draw = id => ({type: 'draw', ids: [id], seconds: .8});
+      const hold = {type: 'hold', seconds: 2.5};
+      const line = {id: 'definition', text: '\u3053\u306e\u56f3\u304c\u30ca\u30ec\u30c3\u30b8\u30b0\u30e9\u30d5\u3067\u3059\u3002',
+        pointsTo: [{phrase: '\u3053\u306e\u56f3', ink: ['graph']}]};
+      const ink = {documents: [label('documents', 'Documents', 140, 210)], graph: [label('graph', 'Graph', 140, 340)]};
+      function check(before, during, after) {
+        const story = createBoardTimeline([
+          {id: 'documents', caption: 'Documents', steps: [draw('documents'), ...before, hold]},
+          {id: line.id, caption: line.text, steps: [...during, hold]},
+          {id: 'after', caption: 'Answer', steps: [...after, hold]},
+        ], FPS, view);
+        const {timeline, cues} = timeNarration(story, {[line.id]: {...line, seconds: 2, gap: 0}}, FPS);
+        return pointingProblems(timeline, ink, line, cues[0]);
+      }
+      assert.match(check([], [], [draw('graph')]).join(' '), /graph.*when narration starts/);
+      assert.match(check([], [draw('graph')], []).join(' '), /graph.*when narration starts/);
+      assert.deepEqual(check([draw('graph')], [], []), []);
+      line.pointsTo[0].draws = true;
+      assert.deepEqual(check([], [draw('graph')], []), []);
+      assert.match(check([draw('graph')], [], []).join(' '), /announced drawing/);
+    `], example);
   });
   await check('check-board-keeps-papers-on-one-timeline-with-equal-widths', () => {
     const {papers, labels, axis, ticks, sixPapers, sixCamera, camera, namesOnCards} = JSON.parse(run('node', ['-e', `
@@ -347,13 +390,13 @@ try {
   await check('check-board-rejects-the-original-four-stage-framing', () => {
     const originalStageCamera = `
       const [{timeline}] = require('./scripts/board-model.cjs').boards;
-      const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === 'four-stages-caption-4');
+      const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === 'four-stages-caption-1');
       hold.cameraTo = hold.cameraFrom = {...hold.cameraTo, y: 0};
       require('./scripts/check-board.cjs');
     `;
     assert.throws(() => run('node', ['-e', originalStageCamera], example), error => {
       assert.equal(error.status, 1);
-      assert.match(error.stderr, /four-stages-caption-4 content Content is off center vertically/);
+      assert.match(error.stderr, /four-stages-caption-1 content Content is off center vertically/);
       return true;
     });
   });
@@ -361,8 +404,8 @@ try {
     const leaveContentBehind = `
       const [{ink}] = require('./scripts/board-model.cjs').boards;
       const frameId = 'read-document-3';
-      ink.detachedFrame = ink.read.filter(stroke => stroke.id === frameId);
-      ink.read = ink.read.filter(stroke => stroke.id !== frameId);
+      ink.detachedFrame = ink['read-3'].filter(stroke => stroke.id === frameId);
+      ink['read-3'] = ink['read-3'].filter(stroke => stroke.id !== frameId);
       require('./scripts/check-board.cjs');
     `;
     assert.throws(() => run('node', ['-e', leaveContentBehind], example), error => {
@@ -415,10 +458,10 @@ try {
         assert.match(checkInkEntries(replacement, fixtureInk, [0, replacement.duration - 1]).join(' '),
           /visible enters without progressive drawing during replace/);
       }
-      const first = ink.read.find(stroke => stroke.mark?.kind === 'text');
+      const first = ink['read-1'].find(stroke => stroke.mark?.kind === 'text');
       assert.ok(first);
-      const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === 'documents-to-graph-caption-1');
-      ink.read.push({...first, id: 'overlapping-copy'});
+      const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === 'split-answer-caption-1');
+      ink['read-1'].push({...first, id: 'overlapping-copy'});
       assert.throws(() => checkVideo(id, [hold.start, hold.end - 1]), /overlap by 100%/);
     `;
     run('node', ['-e', verifyBoard], example);
@@ -654,12 +697,19 @@ try {
       cwd: example, encoding: 'utf8', env: {...process.env, WHITEBOARD_VOICE_HOME: path.join(scratch, 'missing-voice')},
     }), /Voice setup missing/);
     for (const chapter of story.chapters) {
+      delete chapter.flow;
       delete chapter.openingNarration;
+      delete chapter.openingFollows;
       for (const caption of chapter.scenes.flatMap(item => item.captions)) {
         delete caption.narration;
         delete caption.speechInput;
+        delete caption.follows;
+        delete caption.introduces;
+        delete caption.uses;
+        delete caption.pointsTo;
       }
     }
+    delete story.question;
     await writeFile(storyFile, JSON.stringify(story));
     try {
       assert.match(command(example, 'render', '--scene', scene), /Video check passed/);

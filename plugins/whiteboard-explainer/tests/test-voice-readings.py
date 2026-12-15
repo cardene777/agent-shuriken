@@ -38,9 +38,9 @@ class ReadingsTest(unittest.TestCase):
 
     def test_example_captions_keep_their_written_spelling(self):
         chapter = json.loads((PLUGIN / "examples/knowledge-graph/story.json").read_text())["chapters"][0]
-        lines = [f'第1章、{chapter["title"]}。{chapter["point"]}']
+        lines = [chapter["openingNarration"]]
         lines.extend(caption["narration"] for scene in chapter["scenes"] for caption in scene["captions"])
-        self.assertEqual(len(lines), 20)
+        self.assertEqual(len(lines), 19)
         for line in lines:
             with self.subTest(line=line):
                 speech, expected = prepare(line, self.table)

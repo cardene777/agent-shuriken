@@ -121,7 +121,10 @@ function visibleStroke(stroke: DrawStroke, camera: CameraRect, clips: readonly R
   if (!onBoard) return [];
   const visible = clips.flatMap(clip => intersect(onBoard, clip) ?? []);
   if (!visible.length) return [];
-  return [{id: stroke.id, kind: mark?.kind, text: mark?.text, material: mark?.material, opacity: stroke.opacity, boxes: visible}];
+  const complete = stroke.progress >= 1 && visible.some(part =>
+    Math.abs(part.width - box.width) < 1e-6 && Math.abs(part.height - box.height) < 1e-6);
+  return [{id: stroke.id, kind: mark?.kind, text: mark?.text, material: mark?.material,
+    opacity: stroke.opacity, complete, boxes: visible}];
 }
 
 export function boardInkFrame(timeline: BoardTimeline, ink: Ink, frame: number) {
@@ -135,8 +138,9 @@ export function boardInkFrame(timeline: BoardTimeline, ink: Ink, frame: number) 
   const progress = eraseProgress || partialErase?.progress || 0;
   const area = progress > 0 ? wipeArea(drawings.filter(item => item.erased).flatMap(item => item.strokes), camera) : undefined;
   const clips = !area || progress >= 1 ? [] : wipeSweep(area, progress, camera).clips;
-  const visible = drawings.flatMap(({strokes, erased}) =>
-    strokes.flatMap(stroke => visibleStroke(stroke, camera, erased && progress > 0 ? clips : [camera])));
+  const visible = drawings.flatMap(({id, strokes, erased}) =>
+    strokes.flatMap(stroke => visibleStroke(stroke, camera, erased && progress > 0 ? clips : [camera])
+      .map(mark => ({...mark, groupId: id}))));
   return {...state, drawings, wipe: area ? {area, progress} : undefined, visible,
     caption: visible.length ? state.caption : ''};
 }

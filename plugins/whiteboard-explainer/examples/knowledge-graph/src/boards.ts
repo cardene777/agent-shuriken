@@ -2,7 +2,7 @@ import {createElement, Fragment} from 'react';
 import {getLength, getPointAtLength, translatePath} from '@remotion/paths';
 import story from '../story.json';
 import {
-  box, boxSeries, boxWidth, compactGap, fitBoardCamera, iconBoxLayout, rowCenters, sideAttachment, sideLabel, stackRow,
+  box, boxSeries, boxWidth, fitBoardCamera, iconBoxLayout, rowCenters, sideAttachment, sideLabel, stackRow,
 } from './videos/whiteboard/board/boardParts';
 import {colors} from './videos/whiteboard/board/boardKit';
 import {pinnedSources, sourceCards, sourceTimeline, sourceView, type Source} from './videos/whiteboard/board/sourceCards';
@@ -23,33 +23,26 @@ const textSize = 46;
 const lineGap = 63;
 const nameSize = 48;
 const {material: documentLines, terms: names, relations} = story.example;
-const leftWidths = [boxWidth([names.marie, '（' + names.alias + '）'], nameSize), boxWidth([names.pierre], nameSize)];
-const rightWidths = [names.prize, names.radioactivity, names.university, names.radium]
-  .map(text => boxWidth([text], nameSize));
-const leftWidth = Math.max(...leftWidths);
-const rightWidth = Math.max(...rightWidths);
-const relationshipLabels = ['1903年', relations.radioactivity, relations.university, relations.radium];
-const relationshipSize = 36;
-const relationshipGap = Math.max(...relationshipLabels.map(text => writingWidth(text, relationshipSize))) + 28;
-const [peopleColumn, topicColumn] = rowCenters([leftWidth, rightWidth], documentX, relationshipGap);
-const topicLeft = topicColumn - rightWidth / 2;
-const peopleNodes = boxSeries('people-nodes', 'column', leftWidths, peopleColumn);
-const topicNodes = boxSeries('topic-nodes', 'column', rightWidths, topicColumn);
-function node(text: string, color: string, y: number, series: typeof peopleNodes, index: number, h = 110) {
-  return {text, color, x: series.positions[index], y, w: series.width, h,
-    frame: (id: string) => series.frame(index, id, y, h, color)};
-}
-const nodes = {
-  marie: node(names.marie, people, 402, peopleNodes, 0, 218),
-  prize: node(names.prize, violet, 232, topicNodes, 0),
-  radioactivity: node(names.radioactivity, colors.teal, 402, topicNodes, 1),
-  university: node(names.university, colors.teal, 572, topicNodes, 2),
-  pierre: node(names.pierre, people, 743, peopleNodes, 1),
-  radium: node(names.radium, colors.teal, 743, topicNodes, 3),
-};
+const relationshipSize = 34;
+const peopleColumn = 690;
+const nameWidth = 224;
+const topicLeft = peopleColumn + nameWidth / 2 + 164;
+const topic = (w: number) => ({x: topicLeft + w / 2, w});
+const nodeHeight = 134;
+const graphNodes = {
+  alias: {text: '夫人', x: peopleColumn, y: 231, w: nameWidth, color: people, kind: 'person'},
+  marie: {text: 'マリー', x: peopleColumn, y: 486, w: nameWidth, color: people, kind: 'person'},
+  pierre: {text: 'ピエール', x: peopleColumn - 12, y: 748, w: nameWidth + 24, color: people, kind: 'person'},
+  prize: {text: '物理学賞', ...topic(260), y: 231, color: violet, kind: 'trophy'},
+  radioactivity: {text: '放射能', ...topic(224), y: 404, color: documentColor, kind: 'topic'},
+  university: {text: names.university, ...topic(260), y: 577, color: colors.teal, kind: 'globe'},
+  radium: {text: '', ...topic(134), y: 748, color: documentColor, kind: 'topic'},
+} as const;
 const terms = [
-  ...Object.values(nodes).map(({text, color}) => ({text, color})),
-  {text: names.alias, color: nodes.marie.color},
+  {text: names.marie, color: people}, {text: names.prize, color: violet},
+  {text: names.radioactivity, color: colors.teal}, {text: names.university, color: colors.teal},
+  {text: names.pierre, color: people}, {text: names.radium, color: colors.teal},
+  {text: names.alias, color: people},
 ];
 export const sourceSentences = documentLines.map(lines => lines.join(''));
 
@@ -120,41 +113,67 @@ function documents(): Stroke[] {
   });
 }
 
-const graph = Object.entries(nodes).flatMap(([id, {x, y, color, text, frame}]) => [
-  frame(id),
-  label(id + '-name', text, x, id === 'marie' ? y - 41 : y, nameSize, color, [id]),
-  ...(id === 'marie'
-    ? [pen('marie-equals', `M${x - 10} ${y - 3}h20 M${x - 10} ${y + 5}h20`, color, 4),
-      label('marie-alias', '（' + names.alias + '）', x, y + 41, nameSize, color, [id])]
-    : []),
-]);
-
 const [chapter, ruleChapter] = story.chapters;
-const [construction, search, stages, methods] = chapter.scenes;
+const [questionScene, construction, search, stages] = chapter.scenes;
 const read = documents();
-const highlighted = read.flatMap(stroke => highlightWords(stroke));
-const connections = [
-  {from: 'marie', to: 'prize', side: 'top', text: relationshipLabels[0], color: violet},
-  {from: 'marie', to: 'radioactivity', side: 'right', text: relations.radioactivity, color: colors.teal},
-  {from: 'marie', to: 'university', side: 'bottom', text: relations.university, color: colors.teal},
-  {from: 'pierre', to: 'radium', side: 'right', text: relations.radium, color: colors.teal},
-] as const;
-const arrows = connections.flatMap(({from, to, side, text, color}) => {
-  const id = 'to-' + to;
-  const arrow = side === 'right'
-    ? portedEdge(id, from, side, .5, to, 'left', .5, color)
-    : portedElbowEdge(id, from, side, .84, to, 'left', .5, 'vertical-first', color);
-  const size = relationshipSize;
-  const x = topicLeft - relationshipGap / 2;
-  const labelOffset = to === 'university' ? 37 : to === 'radium' ? 73 : 53;
-  const relation = label(id + '-relation', text, x, nodes[to].y - labelOffset, size, color, [], undefined, undefined, 'annotation');
-  relation.mark!.routeLabel = {routeId: id, axis: 'horizontal', lineGap: 16};
-  return [arrow, relation];
-});
-
+const documentsByNumber = documentLines.map((_, i) => read.filter(stroke => stroke.id.startsWith('read-document-' + (i + 1))));
 const marks = (strokes: readonly Stroke[]) => strokes.flatMap(({mark}) => mark ? [mark] : []);
-const documentView = fitBoardCamera(marks(read), 100, 77);
-const graphFocus = fitBoardCamera(marks([...graph, ...arrows]), 100, 93);
+
+const namesAndTopics = Object.entries(graphNodes).flatMap(([id, {text, x, y, w, color}]) => [
+  enclosure(id, x, y, w, nodeHeight, color),
+  ...(text ? [label(id + '-name', text, x, y, id === 'alias' ? 56 : nameSize, color,
+    id === 'alias' || id === 'marie' ? [] : [id])] :
+    [icon(id + '-element', 'topic', x, y, 62, color, [id])]),
+]);
+const nodeInk = (...ids: (keyof typeof graphNodes)[]) => namesAndTopics.filter(stroke =>
+  ids.some(id => stroke.id === id || stroke.id.startsWith(id + '-')));
+const mergeIds = ['alias', 'marie'] as const;
+const mergeCenter = (graphNodes.alias.y + graphNodes.marie.y) / 2;
+const mergedFrame = enclosure('marie-merged', peopleColumn, mergeCenter, nameWidth,
+  graphNodes.marie.y - graphNodes.alias.y + nodeHeight, people);
+const bridge = pen('join-name-frames',
+  [peopleColumn - nameWidth / 2, peopleColumn + nameWidth / 2].map(x =>
+    `M${x} ${graphNodes.alias.y + nodeHeight / 2 - 7}V${graphNodes.marie.y - nodeHeight / 2 + 7}`).join(' '),
+  people, 7);
+const equality = () => pen('same-name-mark',
+  `M${peopleColumn - 16} ${mergeCenter - 5}h32 m-32 12h32`, people, 5);
+const relation = (id: string, from: keyof typeof graphNodes, to: keyof typeof graphNodes, word: string) => {
+  const target = graphNodes[to];
+  const source = graphNodes[from];
+  const port = .5 + (target.y - source.y) / (2 * nodeHeight);
+  const start = Math.max(.23, Math.min(.77, port));
+  const edge = source.y === target.y ? portedEdge(id, from, 'right', .5, to, 'left', .5, target.color) :
+    portedElbowEdge(id, from, 'right', start, to, 'left', .5, 'horizontal-first', target.color);
+  const center = (source.x + source.w / 2 + target.x - target.w / 2) / 2;
+  const labelY = Math.min(source.y + (start - .5) * nodeHeight, target.y) - (to === 'radium' ? 77 : 49);
+  const name = label(id + '-relation', word, center, labelY,
+    relationshipSize, target.color, [], undefined, undefined, 'annotation');
+  name.mark!.routeLabel = {routeId: id, axis: 'horizontal', lineGap: 16};
+  return [edge, name];
+};
+const prizeEdge = relation('to-prize', 'alias', 'prize', '1903年');
+const researchEdge1 = relation('to-radioactivity', 'marie', 'radioactivity', '研究した');
+const universityEdge = relation('to-university', 'marie', 'university', relations.university);
+const discoveryEdge1 = relation('to-radium', 'pierre', 'radium', relations.radium);
+const arrows = [...prizeEdge, ...researchEdge1, ...universityEdge, ...discoveryEdge1];
+const radiumNameSize = 44;
+const radiumNameX = topicLeft + graphNodes.radium.w + 24 + writingWidth(names.radium, radiumNameSize) / 2;
+const kindMarks = Object.entries(graphNodes).map(([id, {x, y, w, kind, color}]) => {
+  const tag = id === 'radium' ? '元素' : id === 'radioactivity' ? '現象' : undefined;
+  const position = id === 'radium' ? radiumNameX : x + (kind === 'person' ? -1 : 1) * (w / 2 + (tag ? 73 : 53));
+  return sideAttachment(tag ? label(id + '-kind', tag, position, y + (id === 'radium' ? 29 : 0), 38,
+    color, [], id, undefined, 'annotation') :
+    icon(id + '-kind', kind, position, y, 42, color));
+});
+const radiumName = sideAttachment(label('radium-name', names.radium, radiumNameX, 725, radiumNameSize,
+  documentColor, [], 'radium'));
+const graphFocus = fitBoardCamera(marks([...namesAndTopics, ...kindMarks, radiumName]), 100, 77);
+const questionLabel = label('research-question', '受賞者の研究先', documentX, 131, 48, violet);
+const documentView = fitBoardCamera(marks([...read, questionLabel]), 100, 73);
+const markDocument = (i: number, words: string[]) => documentsByNumber[i].flatMap(stroke =>
+  highlightWords(stroke, words.map(word => ({text: word, color: terms.find(term => term.text === word)?.color ?? violet}))));
+const aliasLink = pen('same-person-link',
+  `M${documentX - documentSeries.width / 2} ${documentY[0]}h-50V${documentY[1]}h50`, people, 7);
 
 const draw = (ids: string | string[], seconds: number): BoardSlide['steps'][number] =>
   ({type: 'draw', ids: typeof ids === 'string' ? [ids] : ids, seconds});
@@ -197,260 +216,109 @@ function place(strokes: Stroke[], panel: number, prefix = ''): Stroke[] {
   });
 }
 
-const constructionSteps: BoardSlide['steps'][] = [
-  [draw('read', 1.4), hold(2.6)],
-  [draw('highlighted', 1), hold(3)],
-  [camera(panelView(graphFocus, 1)), draw('graph', 1.1), hold()],
-  [draw('arrows', 1.05), hold(2.55), erase('graph', 'arrows')],
-];
-function filledFrame(stroke: Stroke, color: string, opacity = .12): Stroke {
-  const {x, y, w, h} = stroke.mark!;
-  return {...stroke, draw: p => createElement(Fragment, null,
-    createElement('rect', {x: x - w / 2, y: y - h / 2, width: w * p, height: h, rx: 14, fill: color, opacity}),
-    stroke.draw(p))};
-}
-
-const questionY = 185;
-const questionHeight = 176;
-const resultX = documentX;
-const resultHeight = 154;
-const resultGap = 48;
-const firstResultY = questionY + questionHeight / 2 + resultGap + resultHeight / 2;
-const questionLines = ['受賞者の研究先'];
-const questionSize = 56;
-const searchSize = 82;
-const questionCard = iconBoxLayout(questionLines, documentX, questionSize, searchSize);
-const question = stackRow('search-results', [
-  enclosure('question', documentX, questionY, questionCard.w, questionHeight, violet),
-  icon('question-icon', 'search', questionCard.iconX, questionY, searchSize, violet, ['question']),
-  ...questionLines.map((text, row) => label('question-line-' + row, text, questionCard.lineX,
-    questionY + (row - (questionLines.length - 1) / 2) * 62, questionSize, violet, ['question'])),
-], 'question');
-const resultSeries = boxSeries('search-results', 'column', documentWidths, resultX);
-const resultCard = iconBoxLayout(documentLines[0], resultX, textSize, paperSize, resultSeries.width);
-
-function searchResults(state: 'question' | 'match' | 'blocked'): Stroke[] {
-  return [...question, ...documentLines.flatMap((lines, i) => {
-    const id = 'search-document-' + (i + 1);
-    const y = firstResultY + i * (resultHeight + resultGap);
-    const matched = i === 1 && state !== 'question';
-    const blocked = i === 0 && state === 'blocked';
-    const color = matched ? violet : blocked ? colors.teal : documentColor;
-    const {w, iconX, lineX} = resultCard;
-    const frame = resultSeries.frame(i, id, y, resultHeight, color);
-    const highlights = matched ? [{text: '1903年', color}, {text: 'ノーベル物理学賞を受けた', color}]
-      : [{text: names.university, color}];
-    return [
-      matched || blocked ? filledFrame(frame, color, .065) : frame,
-      sideLabel(id + '-name', '文書' + (i + 1), frame.mark!, 38, 44, color),
-      icon(id + '-paper', 'paper', iconX, y, paperSize, color, [id]),
-      ...lines.map((text, row) =>
-        sourceLine(id + '-line-' + row, text, y + (row ? 28 : -28), id, matched || blocked, lineX, highlights)),
-      ...(blocked ? [sideAttachment(icon('keyword-stop', 'cross',
-        resultX + w / 2 + 52, y, 64, colors.vermilion))] : []),
-    ];
-  })];
-}
-
-const queryNodes = ['prize', 'marie', 'university'] as const;
-const queryEdges = ['to-prize', 'to-university'] as const;
-const queryGraph = [...graph, ...arrows].map(stroke =>
-  [...queryNodes, ...queryEdges].some(id => stroke.id === id || stroke.id.startsWith(id + '-'))
-    ? stroke : {...stroke, opacityAt: () => .46});
-
-function nodeHighlight(id: typeof queryNodes[number]) {
-  const node = nodes[id];
-  return {
-    id: id + '-highlight', weight: 1, inkLength: node.w - 10,
-    markAt: () => undefined,
-    draw(p: number) {
-      return createElement('rect', {x: node.x - node.w / 2 + 5, y: node.y - node.h / 2 + 5,
-        width: (node.w - 10) * p, height: node.h - 10, rx: 10, fill: node.color, opacity: .15});
-    }};
-}
-
-function traceRelation(id: typeof queryEdges[number], color: string, reverse = false): Stroke {
-  const {centerline} = arrows.find(stroke => stroke.id === id)!.route!.arrow;
+const answerCheck = sideAttachment(icon('answer-check', 'check', 1380, 577, 62, colors.teal));
+const sharedNameTrace = pen('shared-name-trace',
+  `M${peopleColumn + nameWidth / 2} 231q-24 0 -24 24V501q0 21 24 21`, colors.teal, 13, .46);
+function traceRelation(stroke: Stroke, color: string, reverse = false): Stroke {
+  const {centerline} = stroke.route!.arrow;
   const points = reverse ? [...centerline].reverse() : centerline;
   const d = 'M' + points.map(({x, y}) => x + ' ' + y).join(' L');
   const length = getLength(d);
-  const stroke = pen(id + '-trace', d, color, 25, .38);
-  return {...stroke, draw(p) {
+  const trace = pen(stroke.id + '-trace', d, color, 22, .48);
+  return {...trace, draw(p) {
     const point = p > 0 && p < .99 ? getPointAtLength(d, length * p) : null;
-    return createElement(Fragment, null, stroke.draw(p),
-      point && createElement('circle', {cx: point.x, cy: point.y, r: 14,
-        fill: color, stroke: '#fffffc', strokeWidth: 3}));
+    return createElement(Fragment, null, trace.draw(p),
+      point && createElement('circle', {cx: point.x, cy: point.y, r: 12, fill: color, stroke: '#fffffc', strokeWidth: 3}));
   }};
 }
 
-const keywordQuestion = searchResults('question');
-const keywordMatch = searchResults('match');
-const keywordBlocked = searchResults('blocked');
-const keywordView = fitBoardCamera(marks(keywordBlocked), 100, 104);
-const keywordChanges = (after: Stroke[], card: number, highlights: typeof terms) => {
-  const prefix = 'search-document-' + card;
-  const decoration = after.filter(stroke => stroke.id.startsWith(prefix) && !stroke.id.includes('-line-'))
-    .map(stroke => ({...stroke, id: stroke.id + '-ink', mark: {...stroke.mark!, virtual: true}}));
-  const words = keywordQuestion.filter(stroke => stroke.id.startsWith(prefix + '-line-'))
-    .flatMap(stroke => highlightWords(stroke, highlights));
-  return [...decoration, ...words,
-    ...after.filter(stroke => stroke.id === 'keyword-stop' && card === 1)];
-};
-const searchSteps: BoardSlide['steps'][] = [
-  [camera(panelView(keywordView, 2)), draw('keywordQuestion', 1.1), hold()],
-  [draw('keywordMatch', .7), hold(3.3)],
-  [draw('blocked', .8), hold(3.2)],
-  [camera(panelView(graphFocus, 3), .3), draw('query', 1.2), hold()],
-  [draw('researchTrace', 1), hold(3)],
-  [hold(3.6), erase('query', 'researchTrace')],
+const summaries = ['抜き出す', '型合わせ', '名寄せ', '検索する'];
+const summaryXs1 = rowCenters(summaries.map(word => writingWidth(word, 46)), documentX, 94);
+const stageHeads = summaries.map((word, i) => label('step-' + i, word, summaryXs1[i], 336, 46, violet));
+const [extractX, kindX, mergeX, queryX] = summaryXs1;
+const stagePictures = [
+  icon('step-document', 'paper', extractX - 66, 469, 76, documentColor),
+  pen('step-extract-arrow', `M${extractX - 20} 469h43 m-13 -13 13 13 -13 13`, colors.teal, 7),
+  enclosure('step-extracted', extractX + 69, 469, 79, 65, colors.teal),
+  enclosure('step-typed', kindX, 469, 110, 78, people),
+  icon('step-type-person', 'person', kindX - 25, 469, 45, people, ['step-typed']),
+  pen('step-type-name', `M${kindX + 10} 469h38`, people, 7),
+  enclosure('step-merged', mergeX, 468, 158, 109, people),
+  pen('step-merged-names', `M${mergeX - 46} 447h92 M${mergeX - 46} 492h92`, people, 8),
+  pen('step-path', `M${queryX - 61} 443l61 39 62 -36`, colors.teal, 10),
+  icon('step-award', 'trophy', queryX - 69, 436, 43, violet),
+  icon('step-answer', 'check', queryX + 70, 436, 43, colors.teal),
 ];
+const stageBoard = [...stageHeads, ...stagePictures];
+const stageView = fitBoardCamera(marks(stageBoard), 100, 67);
+const brokenNodes = nodeInk('alias', 'marie', 'prize', 'university');
+const brokenEdges = [...prizeEdge, ...universityEdge];
+const blockedX = peopleColumn;
+const blockedY = mergeCenter;
+const blocked = icon('broken-path', 'cross', blockedX, blockedY, 60, colors.vermilion);
+const brokenView = fitBoardCamera(marks(brokenNodes), 100, 78);
 
-const stageSpecs = [
-  {id: 'extract', name: '抜き出す', icon: 'scissors', color: documentColor},
-  {id: 'schema', name: '型に合わせる', icon: 'table', color: violet},
-  {id: 'merge-names', name: '名寄せ', icon: 'tag', color: people},
-  {id: 'search-graph', name: '検索に使う', icon: 'search', color: colors.teal},
-] as const;
-const stageWidths = stageSpecs.map(({name}) => Math.max(434, boxWidth([name], 70)));
-const stageSeries = boxSeries('stages', 'row', stageWidths, 1920, 42);
-const stageCards = stageSpecs.map((card, index) => ({...card, x: stageSeries.positions[index]}));
-const [extractX, schemaX, namesX, searchX] = stageSeries.positions;
-const stageFrames = stageCards.map(({id, name, icon: symbol, color, x}, index) => [
-  stageSeries.frame(index, id, 960, 682, color),
-  label(id + '-heading', name, x, 548, 70, color),
-  icon(id + '-icon', symbol, x, 725, 176, color, [id]),
+const sceneSteps: [typeof questionScene, BoardSlide['steps'][]][] = [
+  [questionScene, [
+    [draw(['question', 'read-1', 'read-2', 'read-3'], 3.2), hold()],
+    [draw('mark-award', .69), hold()],
+    [hold()],
+    [draw('mark-research', .69), hold()],
+    [draw('same-person-link', .58), hold()],
+    [hold()],
+  ]],
+  [construction, [
+    [camera(panelView(graphFocus, 1)), draw(['separate-nodes', 'alias-frame', 'marie-frame'], 2.55), hold()],
+    [draw('arrows', 1.02), hold()],
+    [draw('separate-kinds', .92), hold()],
+    [draw('join-names', .65), hold()],
+    [erase('alias-frame', 'marie-frame', 'join-names'), draw('graph', .97), hold()],
+    [hold()],
+  ]],
+  [search, [
+    [draw('query-first', .72), hold()],
+    [draw('query-answer', .9), hold()],
+  ]],
+  [stages, [
+    [camera(panelView(stageView, 2)), draw('seen-steps', 1.7), hold()],
+    [camera(panelView(brokenView, 3)), draw('broken-graph', 1.6), draw('broken-path', .43), hold()],
+    [camera(panelView(stageView, 2)), hold()],
+    [camera(documentView), hold()],
+  ]],
+];
+const afterDrawing = new Set([
+  'split-answer-caption-1', 'documents-to-graph-caption-5', 'four-stages-caption-1', 'four-stages-caption-2',
 ]);
-
-const extractionPicture = [
-  enclosure('mini-source', extractX, 934, 396, 154, documentColor, ['extract']),
-  pen('mini-source-lines', `M${extractX - 174} 907h58 m114 0h174 M${extractX - 174} 961h130 m43 0h173`,
-    documentColor, 17, .65),
-  pen('mini-source-highlight', `M${extractX - 101} 907h88`, colors.teal, 29, .5),
-  pen('mini-extract-trail', `M${extractX} 1035v54 m-18 -18 18 18 18 -18`, colors.teal, 11),
-  filledFrame(enclosure('mini-paris', extractX, 1185, boxWidth([names.university], 67), 124,
-    colors.teal, ['extract']), colors.teal),
-  label('mini-paris-name', names.university, extractX, 1185, 67, colors.teal, ['mini-paris', 'extract']),
-];
-
-const schemaPicture: Stroke[] = [
-  {text: '人', x: schemaX - 144, color: people},
-  {text: '物', x: schemaX, color: colors.teal},
-  {text: '賞', x: schemaX + 144, color: violet},
-].flatMap(({text, x, color}, index) => {
-  const id = 'mini-slot-' + index;
-  const chip = filledFrame(enclosure(id + '-chip', x, 1053, 110, 84, color, ['schema', id]), color, .28);
-  return [
-    enclosure(id, x, 1073, boxWidth([text], 68), 304, color, ['schema']),
-    pen(id + '-guide', 'M' + x + ' 857v52 m-15 -16 15 16 15 -16', color, 9, .7),
-    chip,
-    label(id + '-label', text, x, 1161, 68, color, ['schema', id]),
-  ];
-});
-
-const miniNames = [{id: 'mini-name-marie', text: 'マリー', y: 930}, {id: 'mini-name-alias', text: 'キュリー夫人', y: 1166}];
-const miniNameSeries = boxSeries('mini-names', 'column', miniNames.map(({text}) => boxWidth([text], 58)), namesX);
-const namesPicture = [
-  ...miniNames.flatMap(({id, text, y}, index) => [
-      filledFrame(miniNameSeries.frame(index, id, y, 129, people, ['merge-names']), people),
-      label(id + '-text', text, namesX, y, 58, people, [id, 'merge-names']),
-    ]),
-  pen('mini-equals', `M${namesX - 33} 1036h66 M${namesX - 33} 1064h66`, people, 12),
-];
-
-const prizeX = searchX + 112;
-const personX = searchX - 112;
-const pathPicture = [
-  filledFrame(enclosure('mini-path-prize', prizeX, 908, 174, 128, violet, ['search-graph']), violet),
-  filledFrame(enclosure('mini-path-marie', personX, 1038, 174, 128, people, ['search-graph']), people),
-  filledFrame(enclosure('mini-path-paris', prizeX, 1186, 174, 128, colors.teal, ['search-graph']), colors.teal),
-  portedElbowEdge('mini-path-award', 'mini-path-marie', 'top', .55, 'mini-path-prize', 'left', .5, 'vertical-first', violet),
-  portedElbowEdge('mini-path-university', 'mini-path-marie', 'bottom', .55, 'mini-path-paris', 'left', .5, 'vertical-first', colors.teal),
-  icon('mini-path-trophy', 'trophy', prizeX, 908, 96, violet, ['mini-path-prize']),
-  icon('mini-path-person-icon', 'person', personX, 1038, 94, people, ['mini-path-marie']),
-  icon('mini-path-check', 'check', prizeX, 1186, 94, colors.teal, ['mini-path-paris']),
-];
-
-const stagePictures = [extractionPicture, schemaPicture, namesPicture, pathPicture];
-const stageRow = stageFrames.flat();
-const stageInk = Object.fromEntries(stagePictures.slice(1).map((picture, i) => ['picture-' + (i + 1), picture]));
-const stageView = fitBoardCamera(marks(stageRow), 180);
-const stageSteps: BoardSlide['steps'][] = [
-  [camera(panelView(stageView, 4)), draw('firstStage', 1.1), hold()],
-  [draw('picture-1', 1.2), hold(2.8)],
-  [draw('picture-2', .9), hold(3.1)],
-  [draw('picture-3', 1), hold(2.6), erase('firstStage', 'picture-1', 'picture-2', 'picture-3')],
-];
-
-const methodNames = [
-  [['規則', 'Open IE'], ['学習モデル', 'LLM']],
-  [['型を先に決める'], ['決めない']],
-  [['Fellegi–Sunter'], ['Ditto']],
-  [['GraphRAG'], ['HippoRAG']],
-];
-
-const methodHeaders = stageCards.flatMap(({id, name, icon: symbol, color, x}) => [
-  label(id + '-heading', name, x, 548, 70, color),
-  icon(id + '-icon', symbol, x, 725, 176, color),
-]);
-
-const methodInk = Object.fromEntries(stageCards.map(({color, x}, stage) => {
-  const tags = methodNames[stage].flatMap((names, row) => {
-    const size = 54;
-    const y = 958 + row * 138;
-    const gap = 48;
-    const widths = names.map(name => writingWidth(name, size) + 36);
-    let left = x - (widths.reduce((total, w) => total + w, 0) + gap * (names.length - 1)) / 2;
-    return names.map((name, index) => {
-      const w = widths[index];
-      const stroke = label('method-' + stage + '-tag-' + row + '-' + index, name, left + w / 2, y, size, color);
-      const box = {x: left, y: y - 43, width: w, height: 86, rx: 30};
-      left += w + gap;
-      return {...stroke, mark: {...stroke.mark!, w, h: box.height}, draw: (p: number) =>
-        createElement(Fragment, null,
-          createElement('rect', {...box, width: w * p, fill: color, opacity: .13}), stroke.draw(p))};
-    });
-  });
-  return ['method-tags-' + stage, tags];
-}));
-const methodsView = fitBoardCamera(marks([...methodHeaders, ...Object.values(methodInk).flat()]));
-
-const methodSteps: BoardSlide['steps'][] = [
-  [camera(panelView(methodsView, 4), 1 / FPS), draw(['methodHeaders', 'method-tags-0'], 1.4), hold(2.55)],
-  ...stageCards.slice(1).map((_, i) => [draw('method-tags-' + (i + 1), .65), hold(3.3)]),
-];
-methodSteps.push([hold(4)]);
-
-const sceneSteps = [
-  [construction, constructionSteps],
-  [search, searchSteps],
-  [stages, stageSteps],
-  [methods, methodSteps],
-] as const;
-const sceneSlides = sceneSteps.map(([scene, steps]) => ({
+const sceneSlides: {id: string; slides: BoardSlide[]}[] = sceneSteps.map(([scene, steps]) => ({
   id: scene.id,
-  slides: scene.captions.map(({text, narration}, i) => ({
-    id: scene.id + '-caption-' + (i + 1), caption: narration ?? text,
-    steps: steps[i],
-  })),
+  slides: scene.captions.map(({text, narration}, i) => {
+    const id = scene.id + '-caption-' + (i + 1);
+    return {id, caption: narration ?? text, steps: steps[i], narrateAfterDrawing: afterDrawing.has(id)};
+  }),
 }));
+const graph = [...nodeInk('pierre', 'prize', 'radioactivity', 'university', 'radium'),
+  ...nodeInk('alias', 'marie').filter(stroke => stroke.id.endsWith('-name'))];
 
 const graphChapter = {
   id: chapter.id,
   title: chapter.title,
   ink: {
-    read, highlighted,
-    graph: place(graph, 1), arrows: place(arrows, 1),
-    keywordQuestion: place(keywordQuestion, 2),
-    keywordMatch: place(keywordChanges(keywordMatch, 2,
-      [{text: '1903年', color: violet}, {text: 'ノーベル物理学賞を受けた', color: violet}]), 2),
-    blocked: place(keywordChanges(keywordBlocked, 1, [{text: names.university, color: colors.teal}]), 2),
-    query: place([...queryGraph, nodeHighlight('prize'), traceRelation('to-prize', violet, true),
-      nodeHighlight('marie')], 3, 'query-'),
-    researchTrace: place([traceRelation('to-university', colors.teal), nodeHighlight('university'),
-      pen('answer-check', `M${nodes.university.x + nodes.university.w / 2 + 25} 573l15 15 31 -34`, colors.teal, 8)], 3),
-    firstStage: place([...stageRow, ...extractionPicture], 4),
-    methodHeaders: place(methodHeaders, 4, 'methods-'),
-    ...Object.fromEntries(Object.entries({...stageInk, ...methodInk}).map(([id, strokes]) => [id, place(strokes, 4)])),
+    'read-1': documentsByNumber[0], 'read-2': documentsByNumber[1], 'read-3': documentsByNumber[2],
+    question: [questionLabel],
+    'mark-award': markDocument(1, [names.alias, '1903年', names.prize]),
+    'mark-research': markDocument(0, [names.marie, names.university]),
+    'same-person-link': [aliasLink],
+    'separate-nodes': place([...graph, radiumName], 1),
+    'alias-frame': place(nodeInk('alias').slice(0, 1), 1),
+    'marie-frame': place(nodeInk('marie').slice(0, 1), 1),
+    'join-names': place([bridge, equality()], 1, 'joining-'),
+    graph: place([mergedFrame, equality()], 1), arrows: place(arrows, 1),
+    'separate-kinds': place(kindMarks, 1),
+    'query-first': place([traceRelation(prizeEdge[0], violet, true)], 1),
+    'query-answer': place([sharedNameTrace, traceRelation(universityEdge[0], colors.teal), answerCheck], 1),
+    'seen-steps': place(stageBoard, 2),
+    'broken-graph': place([...brokenNodes, ...brokenEdges], 3, 'broken-'),
+    'broken-path': place([blocked], 3),
   },
   byScene: Object.fromEntries(sceneSlides.map(({id, slides}) => [id, slides.map(slide => slide.id)])),
   timeline: createBoardTimeline(sceneSlides.flatMap(({slides}) => slides), FPS, documentView),

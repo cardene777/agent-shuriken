@@ -19,14 +19,14 @@ function voiceOption(args) {
 
 function narrationLines(story, chapter, scene) {
   const lines = chapter.scenes.flatMap(scene => scene.captions.flatMap((caption, index) => caption.narration ? [{
-    id: captionId(scene, index), text: caption.narration, speechInput: caption.speechInput,
+    id: captionId(scene, index), text: caption.narration, speechInput: caption.speechInput, pointsTo: caption.pointsTo,
     gap: index === scene.captions.length - 1 ? .8 : .35,
   }] : []));
   if (!lines.length || scene) return lines;
   const {titleBoards} = require('./board-model.cjs');
   const number = story.chapters.findIndex(item => item.id === chapter.id) + 1;
   const {opening} = titleBoards(chapter, number, story.lang);
-  return [{id: opening.id, text: opening.narration, caption: opening.caption, gap: .8}, ...lines];
+  return [{id: opening.id, text: opening.narration, caption: opening.caption, pointsTo: chapter.openingPointsTo, gap: .8}, ...lines];
 }
 
 function videoName(story, chapter, scene, voice) {

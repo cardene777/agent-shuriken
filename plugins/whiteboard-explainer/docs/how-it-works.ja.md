@@ -4,6 +4,10 @@
 
 準備の命令は、新しいフォルダに描画の仕組みと`story.json`を置きます。小文字から始まる重複のない識別子を章と場面に付けます。場面には字幕が一つ以上あり、それぞれが読み上げる文、板に書く短い言葉、`src/videos/whiteboard/board/icons.ts`の図標を持ちます。
 
+`question` に全体の問いを書き、隣り合う章の `flow.toNext` と `flow.fromPrevious` に同じ引き継ぎを書きます。最初と最後の外側は `null` にします。`follows` と `openingFollows` に先行する `line` の識別子と、つながり方を示す `relation` を書きます。値は `answer`、`reason`、`consequence`、`contrast`、`next step`、`example` です。最初は `question`、章の冒頭は `<chapter-id>:opening`、場面の最初の行は `<scene-id>-caption-1` で参照します。`introduces` に書いた例の識別子は、後の行の `uses` に書きます。
+
+板書を指す文には `pointsTo` を付け、文中の `phrase` と板書の `ink` の識別子を書きます。動画の検査は、読み上げ始めに対象が描き終わり、見えているかを確かめます。描くと予告する行だけ `draws: true` を付けます。その行の終わりまでに対象を描き終えます。
+
 章ごとに3840 × 2160の板を使い、四場面まで描きます。場面に二枚のカードを置けます。カードには図標と題と二行までの文を入れます。吹き出し、折り目の付いた文書、結果の印を使えます。最後の字幕に`"view": "whole"`を付けると、全体と流れの帯を見せます。
 
 板のモデルは`src/videos/whiteboard/`にある線、カメラ、停止、消去、めくりを使います。Remotionの構成`whole-whiteboard`は板をめくって章をつなぎます。動画の命令は章の中から指定された場面を書き出します。独自の配置が必要な場面は`src/boards.ts`を編集します。

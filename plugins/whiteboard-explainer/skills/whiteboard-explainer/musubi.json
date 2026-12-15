@@ -1,0 +1,10 @@
+{
+  "musubi": "2026-11-21",
+  "follows": {
+    "explaining/structure": {
+      "version": "^1.0.0",
+      "integrity": "sha256-sEkq01XSe69PqnaIgAJScoL24WprMXK9DVVNcmag+aM=",
+      "optional": true
+    }
+  }
+}

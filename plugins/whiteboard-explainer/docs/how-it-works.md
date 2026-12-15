@@ -4,6 +4,10 @@
 
 The scaffold copies the engine and creates `story.json` in a new directory. Every chapter and scene has a unique lowercase ID. A scene contains one or more captions. Each caption has a spoken line, a short board label, and an icon from `src/videos/whiteboard/board/icons.ts`.
 
+Plan around one `question` and connect adjacent chapters through the same text in `flow.toNext` and `flow.fromPrevious`. Use `null` at the outer ends. In `follows` and `openingFollows`, give the earlier `line` ID and a `relation` of `answer`, `reason`, `consequence`, `contrast`, `next step`, or `example`. Use `question` for the first link, `<chapter-id>:opening` for an opening, and `<scene-id>-caption-1` for a scene's first line. Each example ID in `introduces` must occur in a later line's `uses`.
+
+For a phrase pointing to the board, add `pointsTo` with the literal `phrase` and its `ink` group IDs. A video check requires the target fully drawn and visible at speech start. Use `draws: true` only when the line announces drawing that target, which must finish by the end of the line.
+
 The board model turns each chapter into a 3840 × 2160 sheet with up to four scenes. A scene can specify two cards, each with an icon, title, and up to two short lines. Card styles include a question bubble, a folded document, and a marked result. A final caption with `"view": "whole"` pulls back to show the whole sheet and its overview strip.
 
 The model uses the pen strokes, camera, hold, wipe, and page turn primitives under `src/videos/whiteboard/`. The Remotion composition `whole-whiteboard` joins the sheets with a page turn. The render command takes its selected scene from the corresponding chapter timeline. Edit `src/boards.ts` when a scene needs a custom layout.
