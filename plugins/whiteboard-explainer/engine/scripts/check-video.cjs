@@ -64,11 +64,14 @@ function checkInkEntries(timeline, ink, [start, end]) {
 }
 
 function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
-  const {boards, FPS, boardInkFrame, timeNarration} = require('./board-model.cjs');
-  const {timeline: original, ink} = boards.find(board => board.id === compositionId);
+  const {videoBoards, FPS, boardInkFrame, timeNarration} = require('./board-model.cjs');
+  const {checkTitles} = require('./check-titles.cjs');
+  const board = videoBoards.find(board => board.id === compositionId);
+  const {timeline: original, ink} = board;
   const {timeline, cues} = timeNarration(original, narration, FPS);
   const range = frameRange ?? [0, timeline.duration - 1];
   const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS, range);
+  problems.push(...checkTitles(board));
   problems.push(...checkInkEntries(timeline, ink, range));
   const byId = new Map(cues.map(cue => [cue.id, cue]));
   let previousEnd = range[0];
@@ -99,11 +102,12 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
 }
 
 if (require.main === module) {
-  const {readFileSync} = require('node:fs');
+  const {existsSync, readFileSync} = require('node:fs');
   const {join} = require('node:path');
   const {readStory, selectStory} = require('./story.cjs');
-  const {boards, FPS, sceneRange, timeNarration} = require('./board-model.cjs');
+  const {videoBoards, FPS, sceneRange, timeNarration} = require('./board-model.cjs');
   const {voiceOption, narrationLines, narrationTiming, videoName, sidecar, trackDuration} = require('./narration.cjs');
+  const {verifyRenderedOpening} = require('./check-titles.cjs');
   const args = process.argv.slice(2);
   try {
     const visualOnly = args.includes('--visual-only');
@@ -112,9 +116,10 @@ if (require.main === module) {
     const {chapters} = selectStory(story, selection, 'check:video');
     const scene = selection[0] === '--scene' ? chapters[0].scenes[0] : undefined;
     for (const chapter of chapters) {
-      const original = boards.find(board => board.id === chapter.id).timeline;
-      const lines = visualOnly ? [] : narrationLines(chapter);
+      const original = videoBoards.find(board => board.id === chapter.id).timeline;
+      const lines = visualOnly ? [] : narrationLines(story, chapter, scene);
       const file = join(__dirname, '..', 'out', 'video', videoName(story, chapter, scene, voice));
+      if (!visualOnly && !scene && existsSync(file)) verifyRenderedOpening(file, story, chapter);
       let timing = {};
       if (lines.length) {
         const reportFile = sidecar(file);

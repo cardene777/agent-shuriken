@@ -28,6 +28,7 @@
     {
       "id": "what-is-a-graph",
       "title": "ナレッジグラフ構築の4段",
+      "openingNarration": "第1章、ナレッジグラフ構築の4段。文書をつないで答えを探します。",
       "point": "文書から拾った情報をつなぎ、文書をまたいで答えを探します。",
       "scenes": [
         {
@@ -102,6 +103,7 @@
     {
       "id": "extract-with-rules",
       "title": "規則で抜き出す",
+      "openingNarration": "第2章、規則で抜き出す。文の型で拾える関係と漏れる関係を比べます。",
       "point": "文の言い回しを規則にして関係を拾い、拾える情報と漏れる情報を比べます。",
       "sources": [
         {"id": "hearst", "kind": "paper", "name": "Hearst patterns", "shortName": "Hearst", "authors": "Hearst", "venue": "COLING", "year": 1992, "url": "https://aclanthology.org/C92-2082/"},

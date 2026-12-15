@@ -375,7 +375,7 @@ try {
   await check('video-check-uses-board-ink-and-gates-captions-during-erases', () => {
     const verifyBoard = `
       const assert = require('node:assert/strict');
-      const {boards: [{id, timeline, ink}], FPS, boardInkFrame} = require('./scripts/board-model.cjs');
+      const {videoBoards: [{id, timeline, ink}], FPS, boardInkFrame} = require('./scripts/board-model.cjs');
       const {checkInkEntries, checkVideo, frameProblems} = require('./scripts/check-video.cjs');
       const {createBoardTimeline} = require('./src/videos/whiteboard/board/timeline.ts');
       const {label} = require('./src/videos/whiteboard/part1/chapterCore.tsx');
@@ -417,12 +417,49 @@ try {
       }
       const first = ink.read.find(stroke => stroke.mark?.kind === 'text');
       assert.ok(first);
-      const hold = timeline.steps.find(step => step.type === 'hold');
+      const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === 'documents-to-graph-caption-1');
       ink.read.push({...first, id: 'overlapping-copy'});
       assert.throws(() => checkVideo(id, [hold.start, hold.end - 1]), /overlap by 100%/);
     `;
     run('node', ['-e', verifyBoard], example);
     assert.match(command(example, 'check:video', '--visual-only'), /Video check passed for extract-with-rules/);
+  });
+  await check('chapter and scene title boards match the scene list', () => {
+    const verifyTitles = `
+      const assert = require('node:assert/strict');
+      const {videoBoards: [board], FPS, sceneRange} = require('./scripts/board-model.cjs');
+      const {readStory} = require('./scripts/story.cjs');
+      const {checkTitles} = require('./scripts/check-titles.cjs');
+      const {checkVideo} = require('./scripts/check-video.cjs');
+      const {narrationLines} = require('./scripts/narration.cjs');
+      const story = readStory();
+      const [chapter] = story.chapters;
+      const [scene] = chapter.scenes;
+      const [opening, heading] = board.timeline.slides;
+      assert.equal(opening.id, chapter.id + ':opening');
+      assert.equal(heading.id, scene.id + ':heading');
+      assert.equal(sceneRange(scene.id).frameRange[0], heading.start);
+      for (const title of [opening, heading]) {
+        const erase = board.timeline.steps.find(step => step.slideId === title.id && step.type === 'erase');
+        assert.ok(erase.end - erase.start <= .5 * FPS);
+      }
+      assert.deepEqual(checkTitles(board), []);
+      assert.ok(board.ink[opening.id].every(stroke =>
+        !/^[\u3001\u3002]/u.test(stroke.mark?.text ?? '')));
+      assert.equal(narrationLines(story, chapter)[0].text, chapter.openingNarration);
+      assert.ok(!narrationLines(story, {...chapter, scenes: [scene]}, scene).some(line => line.id === opening.id));
+      const title = board.ink[opening.id][1];
+      title.mark.text = 'Wrong title';
+      assert.throws(() => checkVideo(chapter.id), /Board title text differs from the scene list/);
+      board.timeline.slides.shift();
+      assert.match(checkTitles(board).join(' '), /Chapter opening must be first/);
+      require('./scripts/check-board.cjs');
+    `;
+    assert.throws(() => run('node', ['-e', verifyTitles], example), error => {
+      assert.match(error.stderr.toString(), /Chapter opening must be first/);
+      assert.match(error.stderr.toString(), /Board title text differs from the scene list/);
+      return true;
+    });
   });
   await check('portable-scene-list', async () => {
     const exported = path.join(example, 'out/review');
@@ -579,6 +616,7 @@ try {
       cwd: example, encoding: 'utf8', env: {...process.env, WHITEBOARD_VOICE_HOME: path.join(scratch, 'missing-voice')},
     }), /Voice setup missing/);
     for (const chapter of story.chapters) {
+      delete chapter.openingNarration;
       for (const caption of chapter.scenes.flatMap(item => item.captions)) {
         delete caption.narration;
         delete caption.speechInput;
@@ -606,9 +644,19 @@ try {
 
     command(fresh, 'render', '--chapter', second.id);
     const videoDir = path.join(fresh, 'out/video');
-    assert.deepEqual(await readdir(videoDir), ['ch2.mp4']);
+    assert.deepEqual((await readdir(videoDir)).sort(), ['ch2.mp4', 'ch2.mp4.opening.json']);
     const video = await readFile(path.join(videoDir, 'ch2.mp4'));
     assert.equal(video.subarray(4, 8).toString(), 'ftyp');
+    assert.match(command(fresh, 'check:video', '--chapter', second.id), /Video check passed/);
+    const originalTitle = second.title;
+    second.title = 'Renamed part';
+    await writeFile(path.join(fresh, 'story.json'), JSON.stringify(story));
+    try {
+      assert.throws(() => command(fresh, 'check:video', '--chapter', second.id), /Rendered chapter opening is missing or differs/);
+    } finally {
+      second.title = originalTitle;
+      await writeFile(path.join(fresh, 'story.json'), JSON.stringify(story));
+    }
 
     command(fresh, 'scene-list');
     const html = await readFile(index, 'utf8');

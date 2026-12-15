@@ -3,7 +3,7 @@ const {join} = require('node:path');
 const {readStory, captionId, selectStory, chapterVideoName} = require('./story.cjs');
 const {escape} = require('./make-page.cjs');
 const {sceneHashes} = require('./scene-hashes.cjs');
-const {FPS, sceneBoard} = require('./board-model.cjs');
+const {chapterNumber, FPS, headingText, sceneBoard, sceneNumber} = require('./board-model.cjs');
 
 const folder = join(__dirname, '..', 'out', 'review');
 const stillsDir = join(folder, 'stills');
@@ -26,7 +26,7 @@ const labels = {
     previous: '\u524d\u3078', next: '\u6b21\u3078', close: '\u9589\u3058\u308b'},
 };
 const template = readFileSync(join(__dirname, '..', 'templates', 'scene-list.html'), 'utf8');
-const heading = value => escape(value.replace(/[\u3001\u3002]/gu, ''));
+const heading = value => escape(headingText(value));
 const timestamp = frame => {
   const seconds = Math.floor(frame / FPS);
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
@@ -61,7 +61,7 @@ function writeSceneList(story) {
   const chapters = story.chapters.map((chapter, i) => ({
     ...chapter, number: i + 1, video: chapterVideo(story, i),
     maleVideo: chapterVideo(story, i, 'male'),
-    scenes: chapter.scenes.map((scene, j) => ({...scene, number: (i + 1) + '-' + (j + 1)})).filter(hasStills),
+    scenes: chapter.scenes.map((scene, j) => ({...scene, number: sceneNumber(i + 1, j + 1)})).filter(hasStills),
   })).map(chapter => ({...chapter, report: voiceReport(chapter.video || chapter.maleVideo)}))
     .filter(chapter => chapter.scenes.length || chapter.video || chapter.maleVideo);
   if (!chapters.length) throw new Error('Render stills or a chapter video before building the scene list.');
@@ -70,7 +70,6 @@ function writeSceneList(story) {
   const sentence = value => escape(lang === 'ja' && !value.trimEnd().endsWith('\u3002')
     ? value.trimEnd().replace(/[.!?\uff01\uff1f]$/u, '') + '\u3002' : value);
   const point = value => value ? '<p class="point">' + sentence(value) + '</p>' : '';
-  const chapterNumber = number => lang === 'ja' ? '\u7b2c' + number + '\u7ae0' : 'Chapter ' + number;
   const numbered = (number, title) => '<span class="number">' + number + '</span> ' + heading(title);
   const chapterPlayer = chapter => {
     const video = chapter.video || chapter.maleVideo;
@@ -111,7 +110,7 @@ function writeSceneList(story) {
       point(scene.point) + '<div class="stills">' + stills + '</div></article>';
   };
   const panels = chapters.map(chapter => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '">' +
-    '<h2>' + numbered(chapterNumber(chapter.number), chapter.title) + '</h2>' + point(chapter.point) +
+    '<h2>' + numbered(chapterNumber(chapter.number, lang), chapter.title) + '</h2>' + point(chapter.point) +
     chapterPlayer(chapter) + sourceLinks(chapter.sources) +
     chapter.scenes.map(scene => scenePanel(scene, chapter.report)).join('') + '</section>').join('\n');
   const credits = chapters.some(chapter => chapter.report)

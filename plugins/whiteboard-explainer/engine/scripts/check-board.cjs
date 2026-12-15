@@ -1,5 +1,6 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
-const {boardTimelineState, boards, isPan} = require('./board-model.cjs');
+const {boardTimelineState, boards, videoBoards, isPan} = require('./board-model.cjs');
+const {checkTitles} = require('./check-titles.cjs');
 const {pictureChecks, framingChecks, arrowChecks, stackChecks} = require('./readability.cjs');
 const chapters = boards.map(({id, timeline, ink}) => {
   const declaredMarks = new Map(Object.values(ink).flat()
@@ -423,11 +424,25 @@ for (const chapter of chapters) {
   }
 }
 
+let titleCount = 0;
+for (const board of videoBoards) {
+  for (const problem of checkTitles(board)) problems.add(problem);
+  const chapter = {number: board.id, timeline: board.timeline, ink: board.ink, declaredMarks: new Map()};
+  for (const step of board.timeline.steps) {
+    if (step.type === 'hold' && /:(opening|heading)$/.test(step.slideId)) {
+      titleCount++;
+      checkSlide(chapter, step.slideId, step.end - 1);
+      const captionLength = Array.from(step.caption).length;
+      if (captionLength > 48) report(board.id, step.slideId, 'caption', 'Caption is too long', captionLength, ' characters');
+    }
+  }
+}
+
 if (problems.size) {
   for (const problem of problems) console.error(problem);
   console.error(problems.size + ' board violations');
   process.exitCode = 1;
 } else {
   const slides = chapters.reduce((sum, chapter) => sum + chapter.timeline.slides.length, 0);
-  console.log('Board checks passed for ' + slides + ' caption frames');
+  console.log('Board checks passed for ' + slides + ' caption frames and ' + titleCount + ' title boards');
 }

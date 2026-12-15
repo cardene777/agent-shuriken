@@ -119,6 +119,10 @@ function readStory() {
         (story.lang !== 'ja' || voiced.some(caption => !caption.narration))) {
       throw new Error('Japanese narration requires a line for every caption in ' + chapter.id);
     }
+    if (chapter.openingNarration !== undefined) {
+      if (!voiced[0].narration) throw new Error('Opening narration requires a narrated chapter');
+      text(chapter.openingNarration, 'Opening narration for ' + chapter.id);
+    }
   }
   return story;
 }

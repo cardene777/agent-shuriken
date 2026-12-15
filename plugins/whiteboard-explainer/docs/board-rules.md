@@ -6,6 +6,8 @@ Everything enters by being drawn. Use `draw` for each new mark in the order the 
 
 Wipe a small sheet after the reader has seen the whole scene. On a large sheet, move the camera to the current drawing, then show the whole sheet before turning it. Erase a finished mark while the viewer can still see it.
 
+Draw the scene list's chapter number and title with the chapter point at the start of each chapter video. Speak the opening in a narrated chapter and erase it within 0.5 seconds. Draw the matching scene number and title at each scene start.
+
 Plan a large sheet as one 3840 × 2160 drawing. Begin with a 1920 × 1080 view. After drawing a part, pull back to add its connection. Keep text and icons inside the frame. Use 56 px for body text and 84 px for headings so they stay legible when the camera shows the full sheet. Hold that view for at least four seconds, then turn the page.
 
 ## Lay out the marks
@@ -32,3 +34,4 @@ Open each scene with the idea in the running example. After the viewer sees what
 Check the storyboard for missing steps. Use a still from the end of each hold to check legibility and continuity. Fix the board and rebuild the stills and scene list before rendering any requested scene.
 
 Run `npm run check:video` to check that ink first appears with partial pen progress in a `draw` step. Inspect frames during each entrance to confirm that custom strokes visibly follow the pen progress.
+Keep the `.opening.json` file beside a rendered chapter video so the check can verify the opening against the scene list and the rendered file.

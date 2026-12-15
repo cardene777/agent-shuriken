@@ -14,6 +14,7 @@ export type BoardSlide = {
   id: string;
   caption: string;
   steps: readonly BoardStep[];
+  keepFinalHold?: boolean;
 };
 
 type TimedStep = BoardStep & {
@@ -71,7 +72,8 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
       const trailing = durations.slice(finalHold + 1).reduce((sum, frames) => sum + frames, 0);
       const next = prepared[i + 1];
       const nextLead = next?.line ? next.before + next.lead : 0;
-      durations[finalHold] = Math.max(1, soundFrames + lead - throughDrawing,
+      const minimumHold = slide.keepFinalHold ? durations[finalHold] : 1;
+      durations[finalHold] = Math.max(minimumHold, soundFrames + lead - throughDrawing,
         soundFrames + lead + gapFrames - throughDrawing - trailing - nextLead);
       const voiceStart = start + before + lead;
       cues.push({id: slide.id, start: voiceStart, end: voiceStart + soundFrames});

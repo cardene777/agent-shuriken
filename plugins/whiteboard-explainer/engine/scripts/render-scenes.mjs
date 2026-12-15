@@ -6,6 +6,7 @@ import {renderMedia, selectComposition} from '@remotion/renderer';
 import storyModel from './story.cjs';
 import boardModel from './board-model.cjs';
 import videoCheck from './check-video.cjs';
+import titles from './check-titles.cjs';
 import narration from './narration.cjs';
 import {withRenderer} from './render-project.mjs';
 
@@ -20,9 +21,9 @@ const story = storyModel.readStory();
 const [chapter] = storyModel.selectStory(story, args, 'render').chapters;
 const scene = args[0] === '--scene' ? chapter.scenes[0] : undefined;
 const name = narration.videoName(story, chapter, scene, voice);
-const lines = narration.narrationLines(chapter);
-const {boards, FPS, sceneRange, timeNarration} = boardModel;
-const original = boards.find(board => board.id === chapter.id).timeline;
+const lines = narration.narrationLines(story, chapter, scene);
+const {videoBoards, FPS, sceneRange, timeNarration} = boardModel;
+const original = videoBoards.find(board => board.id === chapter.id).timeline;
 const dir = script('../out/video/');
 await mkdir(dir, {recursive: true});
 const staging = await mkdtemp(join(dir, '.render-'));
@@ -77,8 +78,11 @@ try {
     const report = {voice, clips, cues, fps: FPS, duration};
     await writeFile(narration.sidecar(output), JSON.stringify(report, null, 2) + '\n');
   }
-  await rename(output, join(dir, name));
-  if (lines.length) await rename(narration.sidecar(output), narration.sidecar(join(dir, name)));
+  const destination = join(dir, name);
+  if (!scene) await writeFile(titles.openingReportPath(output), JSON.stringify(titles.openingReport(output, story, chapter)) + '\n');
+  await rename(output, destination);
+  if (lines.length) await rename(narration.sidecar(output), narration.sidecar(destination));
+  if (!scene) await rename(titles.openingReportPath(output), titles.openingReportPath(destination));
 } finally {
   await rm(staging, {recursive: true, force: true});
 }

@@ -17,11 +17,16 @@ function voiceOption(args) {
   return {voice, selection: [...args.slice(0, index), ...args.slice(index + 2)]};
 }
 
-function narrationLines(chapter) {
-  return chapter.scenes.flatMap(scene => scene.captions.flatMap((caption, index) => caption.narration ? [{
+function narrationLines(story, chapter, scene) {
+  const lines = chapter.scenes.flatMap(scene => scene.captions.flatMap((caption, index) => caption.narration ? [{
     id: captionId(scene, index), text: caption.narration, speechInput: caption.speechInput,
     gap: index === scene.captions.length - 1 ? .8 : .35,
   }] : []));
+  if (!lines.length || scene) return lines;
+  const {titleBoards} = require('./board-model.cjs');
+  const number = story.chapters.findIndex(item => item.id === chapter.id) + 1;
+  const {opening} = titleBoards(chapter, number, story.lang);
+  return [{id: opening.id, text: opening.narration, gap: .8}, ...lines];
 }
 
 function videoName(story, chapter, scene, voice) {
