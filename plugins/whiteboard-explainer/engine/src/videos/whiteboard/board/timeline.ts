@@ -32,7 +32,7 @@ export type BoardTimeline = {
   slides: readonly (BoardSlide & {start: number; end: number})[];
 };
 
-export type NarrationTiming = Readonly<Record<string, {text: string; seconds: number; gap: number}>>;
+export type NarrationTiming = Readonly<Record<string, {text: string; caption?: string; seconds: number; gap: number}>>;
 
 export function timeNarration(timeline: BoardTimeline, narration: NarrationTiming, fps: number) {
   const cues: {id: string; start: number; end: number}[] = [];
@@ -50,24 +50,13 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
     const firstSpoken = draw < 0 ? finalHold : draw;
     const lead = draw < 0 ? 0 : 1; // The first stroke appears after the draw's first frame.
     const before = durations.slice(0, firstSpoken).reduce((sum, frames) => sum + frames, 0);
-    return {slide, line, original, durations, finalHold, draw, firstSpoken, lead, before};
+    return {slide, line, original, durations, finalHold, firstSpoken, lead, before};
   });
-  const slides = prepared.map(({slide, line, original, durations, finalHold, draw, firstSpoken, lead, before}, i) => {
+  const slides = prepared.map(({slide, line, original, durations, finalHold, firstSpoken, lead, before}, i) => {
     const start = cursor;
     if (line) {
       const soundFrames = Math.ceil(line.seconds * fps);
       const gapFrames = Math.ceil(line.gap * fps);
-      const onBoard = durations.slice(firstSpoken, finalHold).reduce((sum, frames) => sum + frames, 0);
-      if (draw >= 0) {
-        let remaining = soundFrames + lead - onBoard;
-        const draws = original.slice(draw, finalHold).map((step, index) => ({step, index: draw + index}))
-          .filter(({step}) => step.type === 'draw');
-        for (const [i, {index}] of draws.entries()) {
-          const added = Math.max(0, Math.round(remaining / (draws.length - i)));
-          durations[index] += added;
-          remaining -= added;
-        }
-      }
       const throughDrawing = durations.slice(firstSpoken, finalHold).reduce((sum, frames) => sum + frames, 0);
       const trailing = durations.slice(finalHold + 1).reduce((sum, frames) => sum + frames, 0);
       const next = prepared[i + 1];
@@ -78,7 +67,7 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
       const voiceStart = start + before + lead;
       cues.push({id: slide.id, start: voiceStart, end: voiceStart + soundFrames});
     }
-    const caption = line?.text ?? slide.caption;
+    const caption = line?.caption ?? line?.text ?? slide.caption;
     for (const [i, step] of original.entries()) {
       steps.push({...step, caption, start: cursor, end: cursor + durations[i]});
       cursor += durations[i];

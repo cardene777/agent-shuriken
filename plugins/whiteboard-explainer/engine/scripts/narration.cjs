@@ -26,7 +26,7 @@ function narrationLines(story, chapter, scene) {
   const {titleBoards} = require('./board-model.cjs');
   const number = story.chapters.findIndex(item => item.id === chapter.id) + 1;
   const {opening} = titleBoards(chapter, number, story.lang);
-  return [{id: opening.id, text: opening.narration, gap: .8}, ...lines];
+  return [{id: opening.id, text: opening.narration, caption: opening.caption, gap: .8}, ...lines];
 }
 
 function videoName(story, chapter, scene, voice) {
@@ -63,7 +63,7 @@ function narrationTiming(lines, clips) {
     } catch (error) {
       throw new Error(line.id + ': ' + error.message);
     }
-    return [line.id, {text: line.text, gap: line.gap, seconds}];
+    return [line.id, {text: line.text, caption: line.caption, gap: line.gap, seconds}];
   }));
 }
 

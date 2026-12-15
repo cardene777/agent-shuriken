@@ -185,7 +185,21 @@ function framingChecks(boxes, report, {movingInk = false} = {}) {
   if (y2 > boardBottom - 42) report('content', 'Content is too close to the caption', y2 - boardBottom + 42, 'px');
 }
 
-function arrowChecks(route, length, marksById, report) {
+function containerChecks(enclosures, declaredMarks, report) {
+  for (const box of enclosures) {
+    const contents = declaredMarks.filter(mark => !mark.virtual && mark.id !== box.id && mark.parents?.includes(box.id));
+    if (!contents.length || contents.every(mark => mark.kind === 'text')) continue;
+    // The completed contents define the panel width while the picture is still being drawn.
+    const rows = contents.filter(mark => mark.kind !== 'enclosure' || contains(box, mark));
+    if (!rows.length) continue;
+    const contentWidth = Math.max(...rows.map(right)) - Math.min(...rows.map(left));
+    if (box.w > contentWidth * limits.boxTextRatio + limits.boxPadding) {
+      report(box.id, 'Container exceeds 1.5 times its content width plus padding', box.w / contentWidth, '×');
+    }
+  }
+}
+
+function arrowChecks(route, length, marksById, report, labels = []) {
   const from = marksById.get(route.from);
   const to = marksById.get(route.to);
   if (from?.kind !== 'enclosure' || to?.kind !== 'enclosure' || from.virtual || to.virtual) return;
@@ -193,6 +207,13 @@ function arrowChecks(route, length, marksById, report) {
   if (ratio > limits.arrowBoxRatio) {
     report(route.id, 'Arrow exceeds 1.15 times the wider endpoint box', ratio, '×');
   }
+  const labelWidth = Math.max(0, ...labels.filter(label => label.routeLabel?.routeId === route.id &&
+    label.routeLabel.axis === 'horizontal').map(label => label.w - 4));
+  if (labelWidth > 0) {
+    const gap = Math.max(left(from) - right(to), left(to) - right(from));
+    const maximum = Math.min(labelWidth + limits.boxPadding, Math.max(from.w, to.w) * limits.arrowBoxRatio);
+    if (gap > maximum) report(route.id, 'Connected columns exceed the arrow label width plus padding', gap - maximum);
+  }
 }
 
-module.exports = {pictureChecks, framingChecks, arrowChecks, stackChecks};
+module.exports = {pictureChecks, framingChecks, arrowChecks, stackChecks, containerChecks, textWidth};

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Fit title underlines, panels, and connected columns to their contents, check short board labels, and keep the pen moving at the same pace with or without narration.
 - Draw and narrate chapter openings and draw numbered scene headings that match the scene list.
 - Render Japanese narration in either of two voices with a reading gate, speech-driven captions, and a voice switch in the scene list.
 - Draw every new mark in both knowledge-graph chapters and reject ink that appears without a pen stroke before rendering.

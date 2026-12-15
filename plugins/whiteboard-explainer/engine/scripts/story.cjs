@@ -22,6 +22,13 @@ function readStory() {
   if (story.point !== undefined) text(story.point, 'Story point');
   if (story.lang !== undefined && !['en', 'ja'].includes(story.lang)) throw new Error('Unknown story language');
   group(story.chapters, 'Chapters');
+  if (story.example?.material !== undefined) {
+    group(story.example.material, 'Example material');
+    for (const lines of story.example.material) {
+      group(lines, 'Example document');
+      lines.forEach(line => text(line, 'Example document line'));
+    }
+  }
   for (const chapter of story.chapters) {
     uniqueId(chapter.id);
     text(chapter.title, 'Chapter title');

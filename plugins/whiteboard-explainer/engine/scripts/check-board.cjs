@@ -1,10 +1,17 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
-const {boardTimelineState, boards, videoBoards, isPan} = require('./board-model.cjs');
-const {checkTitles} = require('./check-titles.cjs');
-const {pictureChecks, framingChecks, arrowChecks, stackChecks} = require('./readability.cjs');
-const chapters = boards.map(({id, timeline, ink}) => {
-  const declaredMarks = new Map(Object.values(ink).flat()
-    .flatMap(({mark}) => mark ? [[mark.id, mark]] : []));
+const {boardTimelineState, boards, videoBoards, isPan, FPS} = require('./board-model.cjs');
+const {readStory, selectStory} = require('./story.cjs');
+const {checkBoardContent, checkDrawSpeed} = require('./check-video.cjs');
+const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
+const {pictureChecks, framingChecks, arrowChecks, stackChecks, containerChecks} = require('./readability.cjs');
+const story = readStory();
+const {chapters: selected} = selectStory(story, process.argv.slice(2), 'check:boards');
+const selectedIds = new Set(selected.map(chapter => chapter.id));
+const chapters = boards.filter(board => selectedIds.has(board.id)).map(({id, timeline, ink}) => {
+  const declaredMarks = new Map();
+  for (const {mark} of Object.values(ink).flat()) {
+    if (mark && (!mark.virtual || !declaredMarks.has(mark.id))) declaredMarks.set(mark.id, mark);
+  }
   return {number: id, timeline, ink, declaredMarks};
 });
 const forbiddenCharacters = ['|'];
@@ -186,6 +193,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
   if (!visible.length) reportFrame('content', 'Caption frame has no visible content');
   checkEnclosureContents(marks, declaredMarks, reportFrame);
   pictureChecks(texts, enclosures, reportFrame, icons);
+  containerChecks(enclosures, [...declaredMarks.values()], reportFrame);
   const lineItems = visible.filter(item => item.geometry.pointSets);
 
   const visibleGroups = new Set(visible.map(({id}) => id));
@@ -258,7 +266,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
       + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0);
     if (length < 120) report(chapter, slide, stroke.id, 'Arrow shaft is too short', length);
 
-    arrowChecks(stroke.route, length, declaredMarks, reportFrame);
+    arrowChecks(stroke.route, length, declaredMarks, reportFrame, texts);
     const endpointIds = relatedEndpointIds(stroke.route, marksById);
     for (const enclosure of enclosures) {
       if (endpointIds.has(enclosure.id)) continue;
@@ -425,8 +433,13 @@ for (const chapter of chapters) {
 }
 
 let titleCount = 0;
-for (const board of videoBoards) {
-  for (const problem of checkTitles(board)) problems.add(problem);
+for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
+  const range = [0, board.timeline.duration - 1];
+  for (const problem of [
+    ...checkBoardContent(board.timeline, board.ink, range, story.example?.material),
+    ...checkDrawSpeed(board.timeline, board.ink, FPS, range),
+  ]) problems.add('Chapter ' + board.id + ' ' + problem);
+  for (const problem of [...checkTitles(board), ...openingCaptionProblems(board)]) problems.add(problem);
   const chapter = {number: board.id, timeline: board.timeline, ink: board.ink, declaredMarks: new Map()};
   for (const step of board.timeline.steps) {
     if (step.type === 'hold' && /:(opening|heading)$/.test(step.slideId)) {

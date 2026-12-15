@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {pictureChecks, framingChecks, arrowChecks, stackChecks} = require('../engine/scripts/readability.cjs');
+const {pictureChecks, framingChecks, arrowChecks, stackChecks, containerChecks} = require('../engine/scripts/readability.cjs');
 const {selectStory} = require('../engine/scripts/story.cjs');
 
 function checkReadability() {
@@ -94,6 +94,20 @@ function checkReadability() {
   assert.deepEqual(issues.splice(0), ['Arrow exceeds 1.15 times the wider endpoint box']);
   arrowChecks({...route, to: 'no-box'}, 400, endpoints, report);
   assert.deepEqual(issues, []);
+
+  const edgeLabel = {...text('edge-label', 'Link', 1140, 450, 36),
+    routeLabel: {routeId: 'bridge', axis: 'horizontal'}};
+  arrowChecks(route, 200, endpoints, report, [edgeLabel]);
+  assert.deepEqual(issues.splice(0), ['Connected columns exceed the arrow label width plus padding']);
+  arrowChecks(route, 200, endpoints, report, [{...edgeLabel, w: 40}]);
+  assert.deepEqual(issues, []);
+
+  const panel = box('panel', 960, 488, 364, 350);
+  const picture = {...box('picture', 960, 510, 200, 220), kind: 'icon', parents: [panel.id]};
+  containerChecks([panel], [picture], report);
+  assert.deepEqual(issues, []);
+  containerChecks([{...panel, w: 365}], [picture], report);
+  assert.deepEqual(issues.splice(0), ['Container exceeds 1.5 times its content width plus padding']);
 
   issues.length = 0;
   pictureChecks([text('line', wide.repeat(14), 960, 350),

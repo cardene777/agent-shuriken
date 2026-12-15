@@ -63,16 +63,70 @@ function checkInkEntries(timeline, ink, [start, end]) {
   return [...problems];
 }
 
+function checkBoardContent(timeline, ink, [start, end], material = []) {
+  const {boardInkFrame} = require('./board-model.cjs');
+  const {textWidth} = require('./readability.cjs');
+  const materialLines = new Set(material.flat());
+  const problems = new Set();
+  const shortWordLimit = 12;
+  for (let frame = start; frame <= end; frame++) {
+    const {active, caption, visible} = boardInkFrame(timeline, ink, frame);
+    const subtitle = caption.normalize('NFKC');
+    for (const mark of visible) {
+      if (!mark.text) continue;
+      const isMaterial = mark.material && materialLines.has(mark.text);
+      const text = mark.text.trim().normalize('NFC');
+      const prefix = `${active.slideId}: ${mark.id} (${text})`;
+      if (!isMaterial && (/[\u3002\uff1f\uff01?!]$/u.test(text) || textWidth(text) > shortWordLimit)) {
+        problems.add(`${prefix} must be a short board label (at most ${shortWordLimit} full-width units)`);
+      }
+      const normalized = text.normalize('NFKC');
+      if (Array.from(normalized).length >= 6 && subtitle.includes(normalized)) {
+        problems.add(`${prefix} is repeated in the visible caption`);
+      }
+    }
+  }
+  return [...problems];
+}
+
+function checkDrawSpeed(timeline, ink, fps, [start, end]) {
+  require('./board-model.cjs');
+  const {drawSchedule, drawWork, minimumDrawRate} = require('../src/videos/whiteboard/board/boardInk');
+  const problems = [];
+  for (const step of timeline.steps) {
+    if (step.type !== 'draw' || step.end <= start || step.start > end) continue;
+    const each = (step.end - step.start) / step.ids.length;
+    for (const [index, id] of step.ids.entries()) {
+      const frames = Math.round(each * (index + 1)) - Math.round(each * index);
+      const schedule = drawSchedule(ink[id] ?? [], frames, fps);
+      if (schedule.at(-1)?.end > frames - 2) problems.push(step.slideId + ': ' + id + ' has too few frames to draw each mark');
+      for (const {stroke, start, end} of schedule) {
+        if (end - start <= 1) continue; // The renderer cannot schedule a fraction of a frame.
+        const work = drawWork(stroke);
+        for (const [unit, amount] of Object.entries(work)) {
+          const rate = amount * fps / (end - start);
+          if (amount && rate < minimumDrawRate[unit]) {
+            problems.push(`${step.slideId}: ${stroke.id} draws at ${rate.toFixed(1)} ${unit}/s (minimum ${minimumDrawRate[unit]})`);
+          }
+        }
+      }
+    }
+  }
+  return problems;
+}
+
 function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   const {videoBoards, FPS, boardInkFrame, timeNarration} = require('./board-model.cjs');
-  const {checkTitles} = require('./check-titles.cjs');
+  const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
   const board = videoBoards.find(board => board.id === compositionId);
   const {timeline: original, ink} = board;
   const {timeline, cues} = timeNarration(original, narration, FPS);
   const range = frameRange ?? [0, timeline.duration - 1];
   const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS, range);
-  problems.push(...checkTitles(board));
+  problems.push(...checkTitles(board), ...openingCaptionProblems(board));
   problems.push(...checkInkEntries(timeline, ink, range));
+  problems.push(...checkBoardContent(timeline, ink, range, require('./story.cjs').readStory().example?.material));
+  problems.push(...checkDrawSpeed(timeline, ink, FPS, range));
   const byId = new Map(cues.map(cue => [cue.id, cue]));
   let previousEnd = range[0];
   for (const line of lines) {
@@ -87,7 +141,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
     }
     for (let frame = cue.start; frame < cue.end; frame++) {
       const state = boardInkFrame(timeline, ink, frame);
-      if (state.active.slideId !== line.id || state.caption !== line.text) {
+      if (state.active.slideId !== line.id || state.caption !== (line.caption ?? line.text)) {
         problems.push('Audio outside its caption at frame ' + frame + ': ' + line.id);
         break;
       }
@@ -150,4 +204,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {checkFrames, checkInkEntries, checkVideo, frameProblems};
+module.exports = {checkBoardContent, checkDrawSpeed, checkFrames, checkInkEntries, checkVideo, frameProblems};

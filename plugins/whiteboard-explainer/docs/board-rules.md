@@ -6,7 +6,7 @@ Everything enters by being drawn. Use `draw` for each new mark in the order the 
 
 Wipe a small sheet after the reader has seen the whole scene. On a large sheet, move the camera to the current drawing, then show the whole sheet before turning it. Erase a finished mark while the viewer can still see it.
 
-Draw the scene list's chapter number and title with the chapter point at the start of each chapter video. Speak the opening in a narrated chapter and erase it within 0.5 seconds. Draw the matching scene number and title at each scene start.
+Draw the chapter and scene numbers and titles from the scene list. Underline the title with at most 8% of its width extending past either edge. Put the chapter point in the opening caption and speak it with the number and title. Erase the opening within 0.5 seconds.
 
 Plan a large sheet as one 3840 × 2160 drawing. Begin with a 1920 × 1080 view. After drawing a part, pull back to add its connection. Keep text and icons inside the frame. Use 56 px for body text and 84 px for headings so they stay legible when the camera shows the full sheet. Hold that view for at least four seconds, then turn the page.
 
@@ -14,9 +14,9 @@ Plan a large sheet as one 3840 × 2160 drawing. Begin with a 1920 × 1080 view. 
 
 Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 3% of its height from the center. Fill at least 60% of either dimension by zooming in on the group or enlarging the type. Keep the gaps short as you scale. Leave space between groups and keep strokes clear of labels.
 
-Show relationships with arrows, shapes, and movement. Keep an arrow's shaft at least 120 px long and at most 1.15 times the wider box it connects. Measure the full shaft, including bends. Use horizontal, vertical, or right-angle routes between ports. Leave at least 48 px between unrelated marks and at least 24 px between a label and its enclosing frame.
+Show relationships with arrows, shapes, and movement. Keep an arrow's shaft at least 120 px long and at most 1.15 times the wider box it connects. Measure the full shaft, including bends. For a labeled arrow between columns, keep the horizontal gap within the label width plus 64 board pixels. Use horizontal, vertical, or right-angle routes between ports. Leave at least 48 px between unrelated marks and at least 24 px between a label and its enclosing frame.
 
-Fit boxes to their text. Boxes of the same role in a column or row share a width sized to the group's widest text. Use `boxSeries` to size and align them on a common center line. Use `stackRow` when a column mixes cards, headings, or rows of several nodes. Use `sideLabel` to hang labels beside a card. The column and camera stay centered on the main drawing, with room for labels outside it. Use `iconBoxLayout` to center card text between the icon's right edge and the right edge of the box.
+Fit boxes and panels to their contents. Keep a panel within 1.5 times the content width plus 64 board pixels. Enlarge the picture inside a panel before widening its frame. Boxes of the same role in a column or row share a width sized to the group's widest text. Use `boxSeries` to size and align them on a common center line. Use `stackRow` when a column mixes cards, headings, or rows of several nodes. Use `sideLabel` to hang labels beside a card. The column and camera stay centered on the main drawing, with room for labels outside it. Use `iconBoxLayout` to center card text between the icon's right edge and the right edge of the box.
 
 The checker flags width differences greater than 3% of the widest sibling in a series. A text-bearing box can use up to 1.5 times its group's widest text row plus 64 px of horizontal padding. A side icon beside the text adds its own width and 32 px to that allowance.
 
@@ -25,7 +25,7 @@ The checker flags a horizontal difference greater than 1% of frame width between
 - Good still. Three stacked document cards fit the longest line in the stack, and the camera makes the aligned cards fill most of the board height.
 - Bad still. The cards step in and out at both edges, and their labels sit at different distances from the cards.
 
-Use the caption for explanations. Limit each box to two lines, each line to 14 full-width units, and each heading to 16. A frame can show six text-bearing boxes and 96 full-width text units. The checker counts a printable ASCII character as 0.57 units. Draw label-and-value relationships and alternatives with marks instead of spacing or slashes.
+Use captions for sentences. Draw headings, names, arrow labels, and short tags of at most 12 full-width units. Keep labels of six or more characters out of the caption shown with them. Put document lines that viewers need to inspect in `story.example.material` and set `mark.material` to `true` on the corresponding strokes. A frame can show six text-bearing boxes and 96 full-width text units. The checker counts a printable ASCII character as 0.57 units. Draw label-and-value relationships and alternatives with marks instead of spacing or slashes.
 
 ## Review the drawings
 
@@ -33,5 +33,5 @@ Open each scene with the idea in the running example. After the viewer sees what
 
 Check the storyboard for missing steps. Use a still from the end of each hold to check legibility and continuity. Fix the board and rebuild the stills and scene list before rendering any requested scene.
 
-Run `npm run check:video` to check that ink first appears with partial pen progress in a `draw` step. Inspect frames during each entrance to confirm that custom strokes visibly follow the pen progress.
+Draw at 16 characters per second or faster for text and 900 board pixels per second or faster for strokes. A longer spoken line extends the hold after drawing. Run `npm run check:boards` and `npm run check:video` to check text, timing, and progressive drawing. Pass `-- --chapter <chapter-id>` to check a single chapter. Inspect frames during each entrance to confirm that custom strokes visibly follow the pen progress.
 Keep the `.opening.json` file beside a rendered chapter video so the check can verify the opening against the scene list and the rendered file.

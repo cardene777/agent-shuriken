@@ -19,8 +19,11 @@ export function titleBoards(chapter: Chapter, number: number, lang?: string) {
   const narration = firstCaption.narration
     ? chapter.openingNarration ?? `${heading}\u3001${chapter.title.replace(/\u3002+$/u, '')}\u3002${point}`
     : undefined;
+  const spokenTitle = narration?.match(/^[^\u3002]+\u3002/u)?.[0];
+  const caption = spokenTitle && headingText(spokenTitle).includes(headingText(chapter.title))
+    ? narration!.slice(spokenTitle.length).trim() || point : point;
   return {
-    opening: {id: chapter.id + ':opening', number: heading, title: headingText(chapter.title), point, narration},
+    opening: {id: chapter.id + ':opening', number: heading, title: headingText(chapter.title), point, narration, caption},
     scenes: chapter.scenes.map((scene, index) => ({
       id: scene.id + ':heading', number: sceneNumber(number, index + 1), title: headingText(scene.title),
     })),
@@ -58,15 +61,14 @@ function wrap(text: string, limit: number) {
 export function titleLines(title: Title) {
   return [
     {role: 'number', text: title.number, size: 76, color: teal},
-    ...wrap(title.title, 16).map(text => ({role: 'title', text, size: 94, color: ink})),
-    ...('point' in title ? wrap(title.point, 14).map(text => ({role: 'point', text, size: 48, color: ink})) : []),
+    ...wrap(title.title, 16).map(text => ({role: 'title', text, size: Math.max(94, Math.min(180, 450 / writingWidth(text, 1))), color: ink})),
   ];
 }
 
 function drawTitle(title: Title, x: number): Stroke[] {
   const lines = titleLines(title);
-  const lineGap = 56;
-  const underlineGap = 64;
+  const lineGap = 50;
+  const underlineGap = 22;
   const height = lines.reduce((total, {size}) => total + size * 1.08, 0) +
     (lines.length - 1) * lineGap + underlineGap;
   let top = 488 - height / 2;
@@ -76,8 +78,12 @@ function drawTitle(title: Title, x: number): Stroke[] {
     top += height + lineGap;
     return stroke;
   });
+  const lastTitle = strokes.at(-1)!.mark!;
+  const titleWidth = writingWidth(lastTitle.text!, lastTitle.textSize!);
+  const halfWidth = titleWidth * .54;
   const baseline = top - lineGap + underlineGap;
-  strokes.push(pen(title.id + '-underline', `M${x - 590} ${baseline}q295 -10 590 0t590 0`, gold, 8));
+  strokes.push(pen(title.id + '-underline',
+    `M${x - halfWidth} ${baseline}q${halfWidth / 2} -10 ${halfWidth} 0t${halfWidth} 0`, gold, Math.min(8, titleWidth * .06)));
   return strokes;
 }
 
@@ -89,10 +95,18 @@ export function withVideoTitles(sheet: Sheet, chapter: Chapter, number: number, 
   const camera = {x: Math.min(...timeline.steps.map(step => step.cameraFrom.x)) - 2000, y: 0,
     width: 1920, height: 1080};
   const showTitle = (title: Title): BoardSlide => {
-    ink[title.id] = drawTitle(title, camera.x + camera.width / 2);
-    return {id: title.id, caption: 'narration' in title ? title.narration ?? '' : '', keepFinalHold: true, steps: [
-      {type: 'camera', to: camera, seconds: 1 / fps},
-      {type: 'draw', ids: [title.id], seconds: 'point' in title ? 3.5 : 1.2},
+    const x = camera.x + camera.width / 2;
+    ink[title.id] = drawTitle(title, x);
+    const labels = ink[title.id].flatMap(stroke => stroke.mark ?? []);
+    const titleWidth = Math.max(...labels.map(label => label.w));
+    const titleHeight = Math.max(...labels.map(label => label.y + label.h / 2)) -
+      Math.min(...labels.map(label => label.y - label.h / 2)) + 26;
+    const width = Math.min(camera.width, Math.max(590, titleWidth / .64, titleHeight * 1920 / (976 * .77)));
+    const view = {x: x - width / 2, y: 488 * (1 - width / camera.width),
+      width, height: width * 9 / 16};
+    return {id: title.id, caption: 'caption' in title ? title.caption : '', keepFinalHold: true, steps: [
+      {type: 'camera', to: view, seconds: 1 / fps},
+      {type: 'draw', ids: [title.id], seconds: 1.2},
       {type: 'hold', seconds: 2.5},
       {type: 'erase', ids: [title.id], seconds: .5},
     ]};

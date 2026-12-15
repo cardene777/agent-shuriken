@@ -1,3 +1,5 @@
+import {getLength} from '@remotion/paths';
+import {iconStrokes} from '../board/icons';
 import {type ReactNode} from 'react';
 import {
   PathArrow, PenIcon, SpeechBubble, Trace, Writing,
@@ -20,6 +22,7 @@ export type Mark = Area & {
   frameNote?: true;
   iconName?: IconName;
   text?: string;
+  material?: true;
   textSize?: number;
   textRole?: 'body' | 'annotation';
   textRotation?: number;
@@ -45,6 +48,7 @@ export type Route = {
 export type Stroke = {
   id: string;
   weight: number;
+  inkLength?: number;
   draw: (p: number) => ReactNode;
   mark?: Mark;
   markAt?: (p: number) => Mark | undefined;
@@ -139,6 +143,7 @@ export function icon(
   return marked({
     id,
     weight: 1.6,
+    inkLength: iconStrokes[name].reduce((sum, path) => sum + getLength(path), 0) * size / 110,
     mark: {
       id,
       x,
@@ -170,6 +175,7 @@ export function enclosure(
   return marked({
     id,
     weight: Math.max(1.2, (w + h) / 460),
+    inkLength: getLength(d),
     mark: {id, x, y, w, h, kind: 'enclosure', parents, boundary: boxBoundary({x, y, w, h})},
     draw: p => <g transform={`translate(${x} ${y})`}>
       {bubble ? <SpeechBubble w={w} h={h} p={p} color={color}>{null}</SpeechBubble>
@@ -254,6 +260,7 @@ export function bar(
   return marked({
     id,
     weight: Math.max(1, length / 220),
+    inkLength: length,
     mark: {
       id,
       x: x + length / 2,
@@ -281,6 +288,7 @@ export function verticalBar(
   return marked({
     id,
     weight: Math.max(1, length / 220),
+    inkLength: length,
     mark: {
       id,
       x,

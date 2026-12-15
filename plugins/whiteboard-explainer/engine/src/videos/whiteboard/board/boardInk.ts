@@ -1,4 +1,4 @@
-import {getBoundingBox} from '@remotion/paths';
+import {getBoundingBox, getLength} from '@remotion/paths';
 import type {Area} from '../kit';
 import type {Stroke} from '../part1/chapterCore';
 import {boardTimelineState, type BoardTimeline, type CameraRect} from './timeline';
@@ -17,28 +17,48 @@ function intersect(a: Rect, b: Rect): Rect | undefined {
   if (width > 0 && height > 0) return {x, y, width, height};
 }
 
-export function drawInOrder(strokes: readonly Stroke[], progress: number, together = false, frames = 0): DrawStroke[] {
-  const total = strokes.reduce((sum, stroke) => sum + stroke.weight, 0);
-  const count = strokes.filter(stroke => stroke.weight > 0).length;
-  // Reserve an in-progress frame for each stroke between the blank and completed frames.
-  const extra = frames - 2 - count;
-  const sample = Math.round(progress * (frames - 1)) - 1;
-  let used = 0;
+export const minimumDrawRate = {characters: 16, pixels: 900};
+const drawWorkCache = new WeakMap<Stroke, {characters: number; pixels: number}>();
+
+export function drawWork(stroke: Stroke) {
+  const cached = drawWorkCache.get(stroke);
+  if (cached) return cached;
+  const path = stroke.path?.d ?? stroke.route?.d;
+  const work = {
+    characters: Array.from(stroke.writeOn ? stroke.mark?.text ?? '' : '').length,
+    pixels: stroke.inkLength ?? (path ? getLength(path) : 0),
+  };
+  drawWorkCache.set(stroke, work);
+  return work;
+}
+
+export function drawSchedule(strokes: readonly Stroke[], frames: number, fps = 30) {
+  const drawing = strokes.filter(stroke => stroke.weight > 0);
+  const total = drawing.reduce((sum, stroke) => sum + stroke.weight, 0);
+  const extra = Math.max(0, frames - 2 - drawing.length);
+  let weight = 0;
   let cursor = 0;
-  return strokes.flatMap(stroke => {
-    const before = cursor;
-    cursor += stroke.weight;
-    let scheduled = progress;
-    if (!together) {
-      if (stroke.weight <= 0) return [];
-      if (extra >= 0) {
-        const start = used + Math.round(extra * before / total);
-        const end = ++used + Math.round(extra * cursor / total);
-        scheduled = clamp((sample - start + .5) / (end - start));
-      } else {
-        scheduled = clamp((progress * total - before) / stroke.weight);
-      }
-    }
+  return drawing.map(stroke => {
+    const before = weight;
+    weight += stroke.weight;
+    const weightedFrames = 1 + Math.round(extra * weight / total) - Math.round(extra * before / total);
+    const {characters, pixels} = drawWork(stroke);
+    const seconds = Math.max(characters / minimumDrawRate.characters, pixels / minimumDrawRate.pixels);
+    const maximum = seconds > 0 ? Math.max(1, Math.floor(seconds * fps)) : Infinity;
+    const start = cursor;
+    cursor += Math.min(weightedFrames, maximum);
+    return {stroke, start, end: cursor};
+  });
+}
+
+export function drawInOrder(strokes: readonly Stroke[], progress: number, together = false, frames = 0): DrawStroke[] {
+  const sample = Math.round(progress * (frames - 1)) - 1;
+  const schedule = together || !frames || progress >= 1 ? strokes.map(stroke => ({stroke, start: 0, end: 0}))
+    : drawSchedule(strokes, frames);
+  return schedule.flatMap(({stroke, start, end}) => {
+    if (!together && stroke.weight <= 0) return [];
+    const scheduled = together || !frames || progress >= 1 ? progress
+      : clamp((sample - start + .5) / (end - start));
     if (!together && scheduled === 0) return [];
     const opacity = stroke.opacityAt?.(scheduled) ?? 1;
     const paint = stroke.progressAt?.(scheduled) ?? scheduled;
@@ -101,7 +121,7 @@ function visibleStroke(stroke: DrawStroke, camera: CameraRect, clips: readonly R
   if (!onBoard) return [];
   const visible = clips.flatMap(clip => intersect(onBoard, clip) ?? []);
   if (!visible.length) return [];
-  return [{id: stroke.id, kind: mark?.kind, opacity: stroke.opacity, boxes: visible}];
+  return [{id: stroke.id, kind: mark?.kind, text: mark?.text, material: mark?.material, opacity: stroke.opacity, boxes: visible}];
 }
 
 export function boardInkFrame(timeline: BoardTimeline, ink: Ink, frame: number) {

@@ -22,13 +22,16 @@ const documentHeight = 176;
 const textSize = 46;
 const lineGap = 63;
 const nameSize = 48;
-const {documentLines, terms: names, relations} = story.example;
+const {material: documentLines, terms: names, relations} = story.example;
 const leftWidths = [boxWidth([names.marie, '（' + names.alias + '）'], nameSize), boxWidth([names.pierre], nameSize)];
 const rightWidths = [names.prize, names.radioactivity, names.university, names.radium]
   .map(text => boxWidth([text], nameSize));
 const leftWidth = Math.max(...leftWidths);
 const rightWidth = Math.max(...rightWidths);
-const [peopleColumn, topicColumn] = rowCenters([leftWidth, rightWidth], documentX, compactGap(rightWidth, .46));
+const relationshipLabels = ['1903年', relations.radioactivity, relations.university, relations.radium];
+const relationshipSize = 36;
+const relationshipGap = Math.max(...relationshipLabels.map(text => writingWidth(text, relationshipSize))) + 28;
+const [peopleColumn, topicColumn] = rowCenters([leftWidth, rightWidth], documentX, relationshipGap);
 const topicLeft = topicColumn - rightWidth / 2;
 const peopleNodes = boxSeries('people-nodes', 'column', leftWidths, peopleColumn);
 const topicNodes = boxSeries('topic-nodes', 'column', rightWidths, topicColumn);
@@ -62,6 +65,7 @@ const documentCard = iconBoxLayout(documentLines[0], documentX, textSize, paperS
 function sourceLine(id: string, text: string, y: number, parent: string, highlighted: boolean,
   center: number, highlights = terms, size = textSize): Stroke {
   const stroke = label(id, text, center, y, size, colors.ink, [parent]);
+  if (documentLines.some(lines => lines.includes(text))) stroke.mark!.material = true;
   if (!highlighted) return stroke;
   const pieces = text.split(new RegExp('(' + highlights.map(term => term.text).join('|') + ')', 'u'))
     .filter(Boolean);
@@ -95,7 +99,7 @@ function highlightWords(stroke: Stroke, highlights = terms): Stroke[] {
   return matches.map(({word, color, index}) => {
     const start = left + writingWidth(text.slice(0, index), size);
     const width = writingWidth(word, size);
-    return {id: stroke.id + '-highlight-' + index, weight: 1, mark: {...mark, virtual: true},
+    return {id: stroke.id + '-highlight-' + index, weight: 1, inkLength: width, mark: {...mark, virtual: true},
       draw: p => createElement(Fragment, null,
         createElement('rect', {x: start, y: y - size * .56,
           width: width * p, height: size * 1.12, rx: 9, fill: color, opacity: .2}),
@@ -130,7 +134,7 @@ const [construction, search, stages, methods] = chapter.scenes;
 const read = documents();
 const highlighted = read.flatMap(stroke => highlightWords(stroke));
 const connections = [
-  {from: 'marie', to: 'prize', side: 'top', text: relations.prize, color: violet},
+  {from: 'marie', to: 'prize', side: 'top', text: relationshipLabels[0], color: violet},
   {from: 'marie', to: 'radioactivity', side: 'right', text: relations.radioactivity, color: colors.teal},
   {from: 'marie', to: 'university', side: 'bottom', text: relations.university, color: colors.teal},
   {from: 'pierre', to: 'radium', side: 'right', text: relations.radium, color: colors.teal},
@@ -140,11 +144,12 @@ const arrows = connections.flatMap(({from, to, side, text, color}) => {
   const arrow = side === 'right'
     ? portedEdge(id, from, side, .5, to, 'left', .5, color)
     : portedElbowEdge(id, from, side, .84, to, 'left', .5, 'vertical-first', color);
-  const size = 36;
-  const mid = (arrow.route!.ports.from.point.x + arrow.route!.ports.to.point.x) / 2;
-  const x = Math.min(mid, topicLeft - writingWidth(text, size) / 2 - 28);
-  const labelOffset = to === 'university' ? 37 : 53;
-  return [arrow, label(id + '-relation', text, x, nodes[to].y - labelOffset, size, color, [], undefined, undefined, 'annotation')];
+  const size = relationshipSize;
+  const x = topicLeft - relationshipGap / 2;
+  const labelOffset = to === 'university' ? 37 : to === 'radium' ? 73 : 53;
+  const relation = label(id + '-relation', text, x, nodes[to].y - labelOffset, size, color, [], undefined, undefined, 'annotation');
+  relation.mark!.routeLabel = {routeId: id, axis: 'horizontal', lineGap: 16};
+  return [arrow, relation];
 });
 
 const marks = (strokes: readonly Stroke[]) => strokes.flatMap(({mark}) => mark ? [mark] : []);
@@ -167,6 +172,7 @@ function place(strokes: Stroke[], panel: number, prefix = ''): Stroke[] {
   const id = (value: string) => prefix + value;
   const mark = (value: NonNullable<Stroke['mark']>): NonNullable<Stroke['mark']> => ({
     ...value, x: value.x + dx, id: id(value.id), parents: value.parents.map(id),
+    routeLabel: value.routeLabel && {...value.routeLabel, routeId: id(value.routeLabel.routeId)},
     boundary: value.boundary && (p => value.boundary!({...p, x: p.x - dx})),
   });
   return strokes.map(stroke => {
@@ -210,7 +216,7 @@ const resultX = documentX;
 const resultHeight = 154;
 const resultGap = 48;
 const firstResultY = questionY + questionHeight / 2 + resultGap + resultHeight / 2;
-const questionLines = ['1903年に受賞した人は、', 'どこで研究した？'];
+const questionLines = ['受賞者の研究先'];
 const questionSize = 56;
 const searchSize = 82;
 const questionCard = iconBoxLayout(questionLines, documentX, questionSize, searchSize);
@@ -218,7 +224,7 @@ const question = stackRow('search-results', [
   enclosure('question', documentX, questionY, questionCard.w, questionHeight, violet),
   icon('question-icon', 'search', questionCard.iconX, questionY, searchSize, violet, ['question']),
   ...questionLines.map((text, row) => label('question-line-' + row, text, questionCard.lineX,
-    questionY + (row - .5) * 62, questionSize, violet, ['question'])),
+    questionY + (row - (questionLines.length - 1) / 2) * 62, questionSize, violet, ['question'])),
 ], 'question');
 const resultSeries = boxSeries('search-results', 'column', documentWidths, resultX);
 const resultCard = iconBoxLayout(documentLines[0], resultX, textSize, paperSize, resultSeries.width);
@@ -255,7 +261,7 @@ const queryGraph = [...graph, ...arrows].map(stroke =>
 function nodeHighlight(id: typeof queryNodes[number]) {
   const node = nodes[id];
   return {
-    id: id + '-highlight', weight: 1,
+    id: id + '-highlight', weight: 1, inkLength: node.w - 10,
     markAt: () => undefined,
     draw(p: number) {
       return createElement('rect', {x: node.x - node.w / 2 + 5, y: node.y - node.h / 2 + 5,
@@ -300,26 +306,26 @@ const searchSteps: BoardSlide['steps'][] = [
 ];
 
 const stageSpecs = [
-  {id: 'extract', name: '抜き出す', icon: 'scissors', width: 630, color: documentColor},
-  {id: 'schema', name: '型に合わせる', icon: 'table', width: 650, color: violet},
-  {id: 'merge-names', name: '名寄せ', icon: 'tag', width: boxWidth([names.marie], 70) + 52, color: people},
-  {id: 'search-graph', name: '検索に使う', icon: 'search', width: 620, color: colors.teal},
+  {id: 'extract', name: '抜き出す', icon: 'scissors', color: documentColor},
+  {id: 'schema', name: '型に合わせる', icon: 'table', color: violet},
+  {id: 'merge-names', name: '名寄せ', icon: 'tag', color: people},
+  {id: 'search-graph', name: '検索に使う', icon: 'search', color: colors.teal},
 ] as const;
-const stageWidths = stageSpecs.map(({width}) => width);
-const stageSeries = boxSeries('stages', 'row', stageWidths, 1920, compactGap(Math.max(...stageWidths), .09));
+const stageWidths = stageSpecs.map(({name}) => Math.max(434, boxWidth([name], 70)));
+const stageSeries = boxSeries('stages', 'row', stageWidths, 1920, 42);
 const stageCards = stageSpecs.map((card, index) => ({...card, x: stageSeries.positions[index]}));
 const [extractX, schemaX, namesX, searchX] = stageSeries.positions;
 const stageFrames = stageCards.map(({id, name, icon: symbol, color, x}, index) => [
   stageSeries.frame(index, id, 960, 682, color),
-  label(id + '-heading', name, x, 543, 94, color),
-  icon(id + '-icon', symbol, x, 734, 138, color, [id]),
+  label(id + '-heading', name, x, 548, 70, color),
+  icon(id + '-icon', symbol, x, 725, 176, color, [id]),
 ]);
 
 const extractionPicture = [
-  enclosure('mini-source', extractX, 934, 510, 154, documentColor, ['extract']),
-  pen('mini-source-lines', `M${extractX - 216} 907h81 m150 0h197 M${extractX - 216} 961h173 m55 0h200`,
+  enclosure('mini-source', extractX, 934, 396, 154, documentColor, ['extract']),
+  pen('mini-source-lines', `M${extractX - 174} 907h58 m114 0h174 M${extractX - 174} 961h130 m43 0h173`,
     documentColor, 17, .65),
-  pen('mini-source-highlight', `M${extractX - 111} 907h103`, colors.teal, 29, .5),
+  pen('mini-source-highlight', `M${extractX - 101} 907h88`, colors.teal, 29, .5),
   pen('mini-extract-trail', `M${extractX} 1035v54 m-18 -18 18 18 18 -18`, colors.teal, 11),
   filledFrame(enclosure('mini-paris', extractX, 1185, boxWidth([names.university], 67), 124,
     colors.teal, ['extract']), colors.teal),
@@ -327,52 +333,52 @@ const extractionPicture = [
 ];
 
 const schemaPicture: Stroke[] = [
-  {text: '人', x: schemaX - 194, color: people},
+  {text: '人', x: schemaX - 144, color: people},
   {text: '物', x: schemaX, color: colors.teal},
-  {text: '賞', x: schemaX + 194, color: violet},
+  {text: '賞', x: schemaX + 144, color: violet},
 ].flatMap(({text, x, color}, index) => {
   const id = 'mini-slot-' + index;
-  const chip = filledFrame(enclosure(id + '-chip', x, 1053, 123, 84, color, ['schema', id]), color, .28);
+  const chip = filledFrame(enclosure(id + '-chip', x, 1053, 110, 84, color, ['schema', id]), color, .28);
   return [
-    enclosure(id, x, 1073, boxWidth([text], 68) + 24, 304, color, ['schema']),
+    enclosure(id, x, 1073, boxWidth([text], 68), 304, color, ['schema']),
     pen(id + '-guide', 'M' + x + ' 857v52 m-15 -16 15 16 15 -16', color, 9, .7),
     chip,
     label(id + '-label', text, x, 1161, 68, color, ['schema', id]),
   ];
 });
 
-const miniNames = [{id: 'mini-name-marie', text: names.marie, y: 930}, {id: 'mini-name-alias', text: names.alias, y: 1166}];
-const miniNameSeries = boxSeries('mini-names', 'column', miniNames.map(({text}) => boxWidth([text], 70)), namesX);
+const miniNames = [{id: 'mini-name-marie', text: 'マリー', y: 930}, {id: 'mini-name-alias', text: 'キュリー夫人', y: 1166}];
+const miniNameSeries = boxSeries('mini-names', 'column', miniNames.map(({text}) => boxWidth([text], 58)), namesX);
 const namesPicture = [
   ...miniNames.flatMap(({id, text, y}, index) => [
       filledFrame(miniNameSeries.frame(index, id, y, 129, people, ['merge-names']), people),
-      label(id + '-text', text, namesX, y, 70, people, [id, 'merge-names']),
+      label(id + '-text', text, namesX, y, 58, people, [id, 'merge-names']),
     ]),
   pen('mini-equals', `M${namesX - 33} 1036h66 M${namesX - 33} 1064h66`, people, 12),
 ];
 
-const prizeX = searchX + 128;
-const personX = searchX - 128;
+const prizeX = searchX + 112;
+const personX = searchX - 112;
 const pathPicture = [
-  filledFrame(enclosure('mini-path-prize', prizeX, 890, 196, 128, violet, ['search-graph']), violet),
-  filledFrame(enclosure('mini-path-marie', personX, 1038, 196, 128, people, ['search-graph']), people),
-  filledFrame(enclosure('mini-path-paris', prizeX, 1186, 196, 128, colors.teal, ['search-graph']), colors.teal),
+  filledFrame(enclosure('mini-path-prize', prizeX, 908, 174, 128, violet, ['search-graph']), violet),
+  filledFrame(enclosure('mini-path-marie', personX, 1038, 174, 128, people, ['search-graph']), people),
+  filledFrame(enclosure('mini-path-paris', prizeX, 1186, 174, 128, colors.teal, ['search-graph']), colors.teal),
   portedElbowEdge('mini-path-award', 'mini-path-marie', 'top', .55, 'mini-path-prize', 'left', .5, 'vertical-first', violet),
   portedElbowEdge('mini-path-university', 'mini-path-marie', 'bottom', .55, 'mini-path-paris', 'left', .5, 'vertical-first', colors.teal),
-  icon('mini-path-trophy', 'trophy', prizeX, 890, 96, violet, ['mini-path-prize']),
-  icon('mini-path-person-icon', 'person', personX, 1038, 76, people, ['mini-path-marie']),
+  icon('mini-path-trophy', 'trophy', prizeX, 908, 96, violet, ['mini-path-prize']),
+  icon('mini-path-person-icon', 'person', personX, 1038, 94, people, ['mini-path-marie']),
   icon('mini-path-check', 'check', prizeX, 1186, 94, colors.teal, ['mini-path-paris']),
 ];
 
 const stagePictures = [extractionPicture, schemaPicture, namesPicture, pathPicture];
 const stageRow = stageFrames.flat();
 const stageInk = Object.fromEntries(stagePictures.slice(1).map((picture, i) => ['picture-' + (i + 1), picture]));
-const stageView = fitBoardCamera(marks(stageRow));
+const stageView = fitBoardCamera(marks(stageRow), 180);
 const stageSteps: BoardSlide['steps'][] = [
   [camera(panelView(stageView, 4)), draw('firstStage', 1.1), hold()],
   [draw('picture-1', 1.2), hold(2.8)],
   [draw('picture-2', .9), hold(3.1)],
-  [draw('picture-3', 1), hold(3)],
+  [draw('picture-3', 1), hold(2.6), erase('firstStage', 'picture-1', 'picture-2', 'picture-3')],
 ];
 
 const methodNames = [
@@ -382,11 +388,16 @@ const methodNames = [
   [['GraphRAG'], ['HippoRAG']],
 ];
 
+const methodHeaders = stageCards.flatMap(({id, name, icon: symbol, color, x}) => [
+  label(id + '-heading', name, x, 548, 70, color),
+  icon(id + '-icon', symbol, x, 725, 176, color),
+]);
+
 const methodInk = Object.fromEntries(stageCards.map(({color, x}, stage) => {
   const tags = methodNames[stage].flatMap((names, row) => {
-    const size = 65;
-    const y = 1418 + row * 138;
-    const gap = 50;
+    const size = 54;
+    const y = 958 + row * 138;
+    const gap = 48;
     const widths = names.map(name => writingWidth(name, size) + 36);
     let left = x - (widths.reduce((total, w) => total + w, 0) + gap * (names.length - 1)) / 2;
     return names.map((name, index) => {
@@ -401,13 +412,12 @@ const methodInk = Object.fromEntries(stageCards.map(({color, x}, stage) => {
   });
   return ['method-tags-' + stage, tags];
 }));
-const methodsView = fitBoardCamera(marks([...stageRow, ...Object.values(methodInk).flat()]));
+const methodsView = fitBoardCamera(marks([...methodHeaders, ...Object.values(methodInk).flat()]));
 
-const methodSteps: BoardSlide['steps'][] = stageCards.map((_, i) => [
-  // Reframe at the scene boundary to make room for both rows of tags.
-  ...(i === 0 ? [camera(panelView(methodsView, 4), 1 / FPS)] : []),
-  draw('method-tags-' + i, .65), hold(3.3),
-]);
+const methodSteps: BoardSlide['steps'][] = [
+  [camera(panelView(methodsView, 4), 1 / FPS), draw(['methodHeaders', 'method-tags-0'], 1.4), hold(2.55)],
+  ...stageCards.slice(1).map((_, i) => [draw('method-tags-' + (i + 1), .65), hold(3.3)]),
+];
 methodSteps.push([hold(4)]);
 
 const sceneSteps = [
@@ -439,6 +449,7 @@ const graphChapter = {
     researchTrace: place([traceRelation('to-university', colors.teal), nodeHighlight('university'),
       pen('answer-check', `M${nodes.university.x + nodes.university.w / 2 + 25} 573l15 15 31 -34`, colors.teal, 8)], 3),
     firstStage: place([...stageRow, ...extractionPicture], 4),
+    methodHeaders: place(methodHeaders, 4, 'methods-'),
     ...Object.fromEntries(Object.entries({...stageInk, ...methodInk}).map(([id, strokes]) => [id, place(strokes, 4)])),
   },
   byScene: Object.fromEntries(sceneSlides.map(({id, slides}) => [id, slides.map(slide => slide.id)])),

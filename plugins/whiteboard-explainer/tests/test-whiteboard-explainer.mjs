@@ -33,7 +33,7 @@ const setup = async (folder, ...args) => {
 };
 const review = async (folder, ...selection) => {
   command(folder, 'storyboard');
-  command(folder, 'check:boards');
+  command(folder, 'check:boards', ...selection);
   command(folder, 'stills', ...selection);
   assert.ok(await exists(path.join(folder, 'out/review/index.html')), 'stills did not write the scene list');
   command(folder, 'scene-list', ...selection);
@@ -422,7 +422,36 @@ try {
       assert.throws(() => checkVideo(id, [hold.start, hold.end - 1]), /overlap by 100%/);
     `;
     run('node', ['-e', verifyBoard], example);
-    assert.match(command(example, 'check:video', '--visual-only'), /Video check passed for extract-with-rules/);
+    assert.match(command(example, 'check:video', '--visual-only', '--chapter', 'what-is-a-graph'), /Video check passed/);
+    assert.throws(() => command(example, 'check:video', '--visual-only', '--chapter', 'extract-with-rules'),
+      /must be a short board label/);
+  });
+  await check('narration holds finished ink and checks board words against visible captions', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {FPS, timeNarration, boardInkFrame} = require('./scripts/board-model.cjs');
+      const {checkBoardContent, checkDrawSpeed} = require('./scripts/check-video.cjs');
+      const {createBoardTimeline} = require('./src/videos/whiteboard/board/timeline');
+      const {label, pen} = require('./src/videos/whiteboard/part1/chapterCore');
+      const timeline = createBoardTimeline([{id: 'line', caption: 'Example in view', steps: [
+        {type: 'draw', ids: ['ink'], seconds: 2}, {type: 'hold', seconds: 2.5},
+      ]}], FPS, {x: 0, y: 0, width: 1920, height: 1080});
+      const sample = label('label', 'Example', 250, 220);
+      const line = pen('stroke', 'M200 300H480');
+      const ink = {ink: [sample, line]};
+      const narrated = timeNarration(timeline, {line: {text: 'Example in view', seconds: 11, gap: .3}}, FPS).timeline;
+      assert.equal(narrated.steps[0].end, timeline.steps[0].end);
+      assert.ok(narrated.steps[1].end > 11 * FPS);
+      assert.equal(boardInkFrame(narrated, ink, 35).drawings[0].strokes.at(-1).progress, 1);
+      const range = [0, narrated.duration - 1];
+      assert.deepEqual(checkDrawSpeed(narrated, ink, FPS, range), []);
+      assert.match(checkBoardContent(narrated, ink, range).join(' '), /repeated in the visible caption/);
+      const long = label('sentence', 'A complete sentence?', 250, 220);
+      assert.match(checkBoardContent(narrated, {ink: [long]}, range).join(' '), /short board label/);
+      long.mark.material = true;
+      assert.deepEqual(checkBoardContent(narrated, {ink: [long]}, range, [[long.mark.text]]), []);
+      assert.match(checkBoardContent(narrated, {ink: [long]}, range).join(' '), /short board label/);
+    `], example);
   });
   await check('chapter and scene title boards match the scene list', () => {
     const verifyTitles = `
@@ -446,7 +475,16 @@ try {
       assert.deepEqual(checkTitles(board), []);
       assert.ok(board.ink[opening.id].every(stroke =>
         !/^[\u3001\u3002]/u.test(stroke.mark?.text ?? '')));
-      assert.equal(narrationLines(story, chapter)[0].text, chapter.openingNarration);
+      const openingLine = narrationLines(story, chapter)[0];
+      assert.ok(openingLine.text.includes(chapter.title) && openingLine.text.endsWith(chapter.point));
+      assert.equal(openingLine.caption, chapter.point);
+      assert.equal(opening.caption, chapter.point);
+      assert.equal(board.ink[opening.id].filter(stroke => stroke.mark?.kind === 'text').length, 2);
+      const underline = board.ink[opening.id].find(stroke => stroke.id.endsWith('-underline'));
+      const originalPath = underline.path.d;
+      underline.path.d = 'M-12000 640H12000';
+      assert.match(checkTitles(board).join(' '), /8% overhang/);
+      underline.path.d = originalPath;
       assert.ok(!narrationLines(story, {...chapter, scenes: [scene]}, scene).some(line => line.id === opening.id));
       const title = board.ink[opening.id][1];
       title.mark.text = 'Wrong title';
