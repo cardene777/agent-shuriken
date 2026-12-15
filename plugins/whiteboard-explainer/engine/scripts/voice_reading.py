@@ -1,11 +1,16 @@
-"""Compare Japanese narration against AivisSpeech moras or an ASR transcript."""
+"""Prepare Japanese narration and compare its kana readings."""
 
 from dataclasses import dataclass
 from functools import lru_cache
+import json
+from pathlib import Path
 import re
 import unicodedata
 
 from sudachipy import Dictionary, SplitMode
+
+READINGS = Path(__file__).with_name("voice-readings.json")
+KANJI = re.compile(r"[㐀-䶿一-龯々]")
 
 
 @dataclass(frozen=True)
@@ -15,8 +20,13 @@ class Word:
 
 
 @lru_cache
+def dictionary():
+    return Dictionary(dict="core")
+
+
+@lru_cache
 def tokenizer():
-    return Dictionary(dict="core").tokenizer()
+    return dictionary().tokenizer()
 
 
 def katakana(text):
@@ -41,21 +51,85 @@ def kanji_number(digits):
     )
 
 
+def token_reading(token):
+    surface = token.surface()
+    reading = katakana(token.reading_form())
+    if token.part_of_speech()[0] == "助詞":
+        reading = {"は": "ワ", "へ": "エ", "を": "オ"}.get(surface, reading)
+    if not re.fullmatch(r"[ァ-ヺー]+", reading):
+        raise ValueError(f"No kana reading for {surface!r}: {reading!r}")
+    return Word(surface, reading)
+
+
 def words(text):
-    result = []
     text = unicodedata.normalize("NFKC", text)
     text = re.sub(r"(?<![0-9])(?:[0-9]{2,4}(?=年)|[1-9](?=つ))", lambda match: kanji_number(match[0]), text)
-    for token in tokenizer().tokenize(text, SplitMode.C):
+    return [token_reading(token) for token in tokenizer().tokenize(text, SplitMode.C)
+            if not punctuation(token.surface())]
+
+
+def load_readings(path=READINGS):
+    table = json.loads(path.read_text(encoding="utf-8"))
+    if set(table) != {"avoid", "speak"}:
+        raise ValueError("Voice readings require avoid and speak maps")
+    for section, entries in table.items():
+        if not isinstance(entries, dict) or any(not key.strip() or
+                unicodedata.normalize("NFKC", key) != key or not isinstance(value, str) or not value.strip()
+                for key, value in entries.items()):
+            raise ValueError(f"Invalid voice-readings.json {section} entries")
+    for key, value in table["speak"].items():
+        if not re.fullmatch(r"[ァ-ヺー]+", katakana(value)):
+            raise ValueError(f"{key!r}: speak entries must contain only kana")
+    return table
+
+
+@lru_cache(maxsize=1024)
+def readings_for(surface, pos):
+    kind, subtype, _, _, _, form = pos
+    return sorted({
+        normalize(item.reading_form()) for item in dictionary().lookup(surface)
+        if (subtype == "固有名詞" or item.part_of_speech()[1] != "固有名詞")
+        and (kind in {"接頭辞", "接尾辞"} or item.part_of_speech()[0] not in {"接頭辞", "接尾辞"})
+        and (form == "*" or (item.part_of_speech()[0], item.part_of_speech()[5]) == (kind, form))
+    })
+
+
+def prepare(text, table):
+    """Return the voice input and expected kana. Rules only match whole tokens."""
+    text = unicodedata.normalize("NFKC", text)
+    tokens = list(tokenizer().tokenize(text, SplitMode.C))
+    ends = {token.end(): index + 1 for index, token in enumerate(tokens)}
+    entries = sorted(table["speak"], key=len, reverse=True)
+    expected, parts = [], []
+    issues = [
+        f"Avoid {key!r}; write {replacement!r}"
+        for key, replacement in table["avoid"].items() for token in tokens
+        if token.begin() + len(key) in ends and text.startswith(key, token.begin())
+    ]
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        start = token.begin()
         surface = token.surface()
-        if punctuation(surface):
+        match = next((key for key in entries if start + len(key) in ends and text.startswith(key, start)), None)
+        if match:
+            kana = table["speak"][match]
+            parts.append(kana)
+            expected.append(Word(match, "".join(item.reading for item in words(kana))))
+            index = ends[start + len(match)]
             continue
-        reading = katakana(token.reading_form())
-        if token.part_of_speech()[0] == "助詞":
-            reading = {"は": "ワ", "へ": "エ", "を": "オ"}.get(surface, reading)
-        if not re.fullmatch(r"[ァ-ヺー]+", reading):
-            raise ValueError(f"No kana reading for {surface!r}: {reading!r}")
-        result.append(Word(surface, reading))
-    return result
+        if not punctuation(surface):
+            pos = token.part_of_speech()
+            alternatives = readings_for(surface, pos) if KANJI.search(surface) else []
+            if len(alternatives) > 1 and surface not in table["avoid"]:
+                issues.append(f"Ambiguous {surface!r} ({' / '.join(alternatives)}); add a speak entry")
+            expected.append(token_reading(token))
+        parts.append(surface)
+        index += 1
+    if issues:
+        raise ValueError("; ".join(dict.fromkeys(issues)))
+    speech = "".join(parts)
+    return speech, expected
 
 
 # Compare equivalent spellings of long vowels, including engine-expanded kana.
@@ -75,7 +149,7 @@ VOWELS = {
 def normalize(reading):
     result = []
     previous = None
-    for char in katakana(reading).translate(str.maketrans("ヅヂ", "ズジ")):
+    for char in katakana(reading).translate(str.maketrans("ヅヂヲ", "ズジオ")):
         trailing_vowel = {"エ": "イ", "オ": "ウ"}.get(previous)
         if char == "ー" or (previous and char in {previous, trailing_vowel}):
             result.append("ー")
@@ -99,7 +173,10 @@ def engine_reading(query):
 
 
 def compare(text, actual_words):
-    expected_words = words(text)
+    return compare_words(words(text), actual_words)
+
+
+def compare_words(expected_words, actual_words):
     if not expected_words:
         raise ValueError("Narration has no readings to check")
     expected_raw = "".join(word.reading for word in expected_words)

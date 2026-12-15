@@ -151,7 +151,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   if (problems.length) {
     throw new Error(`Video check failed for ${compositionId} (sampled ${sampled} frames):\n${problems.join('\n')}`);
   }
-  const audio = lines.length ? `, ${lines.length} verified audio cues` : '';
+  const audio = lines.length ? `, ${lines.length} timed audio cues` : '';
   console.log(`Video check passed for ${compositionId} (${sampled} frames sampled every ${SAMPLE_SECONDS}s${audio})`);
 }
 
@@ -186,6 +186,10 @@ if (require.main === module) {
         }
         if (report.voice !== voice) throw new Error('Narration report voice does not match ' + voice);
         timing = narrationTiming(lines, report.clips);
+        const listen = lines.filter(line => report.clips[line.id].acoustic?.status !== 'match');
+        if (listen.length) {
+          console.warn(`Kana recognition needs listening review (${voice}): ${listen.map(line => line.id).join(', ')}`);
+        }
         const seconds = trackDuration(file);
         const videoSeconds = trackDuration(file, 'v:0');
         const {timeline} = timeNarration(original, timing, FPS);

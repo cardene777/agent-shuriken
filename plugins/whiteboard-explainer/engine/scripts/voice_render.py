@@ -9,7 +9,8 @@ import subprocess
 import tempfile
 import wave
 
-from voice_reading import check_transcript
+from voice_kana import FILES as KANA_FILES, KanaRecognizer, acoustic_verdict
+from voice_reading import check_transcript, compare_words, load_readings, prepare, words
 
 STYLE_MARK = "😊"
 STYLE = "相手に話しかけるように、楽しそうに、大事な言葉に強弱をつけて話す。"
@@ -30,9 +31,11 @@ def file_digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def read_diff(text, spoken):
+def read_diff(text, spoken, expected):
     try:
-        return check_transcript(text, spoken)
+        observed = words(spoken)
+        # A transcript may spell the accepted reading in kana or restore kanji.
+        return compare_words(expected, observed) and check_transcript(text, spoken)
     except ValueError as error:
         return [{"error": str(error)}]
 
@@ -99,7 +102,7 @@ def verify_batch(runtime, refs, voice, items, publish):
             # Whisper on MPS can produce invalid padding IDs for unequal-length batches.
             for beams in (4, 1):
                 transcript = runtime.transcribe(item["wav"], beams)
-                mismatches = read_diff(item["line"]["text"], transcript)
+                mismatches = read_diff(item["line"]["text"], transcript, item["expected"])
                 verdict = {"seed": seed, "transcript": transcript, "beams": beams, "mismatches": mismatches}
                 item["trials"].append(verdict)
                 if not mismatches:
@@ -114,14 +117,22 @@ def verify_batch(runtime, refs, voice, items, publish):
 
 
 def build(root, voice, lines, output):
-    inputs = []
+    table = load_readings()
+    prepared = []
+    errors = []
     for line in lines:
-        model_input = STYLE_MARK + (line.get("speechInput") or line["text"])
-        mismatches = read_diff(line["text"], model_input.removeprefix(STYLE_MARK))
-        if mismatches:
-            raise ValueError(f'{line["id"]} ({line["text"]}): input reading differs: '
-                             + json.dumps(mismatches, ensure_ascii=False))
-        inputs.append(model_input)
+        try:
+            speech, expected = prepare(line["text"], table)
+            if line.get("speechInput"):
+                speech, _ = prepare(line["speechInput"], table)
+            mismatches = compare_words(expected, words(speech))
+            if mismatches:
+                raise ValueError("Input reading differs: " + json.dumps(mismatches, ensure_ascii=False))
+            prepared.append((line, STYLE_MARK + speech, expected))
+        except ValueError as error:
+            errors.append(f'{line["id"]} ({line["text"]}): {error}')
+    if errors:
+        raise ValueError("\n".join(errors))
 
     refs = sorted((root / "refs" / voice).glob("*.wav"))
     if not refs or not (root / "asr/config.json").is_file() or not (root / "checkpoint/model.safetensors").is_file():
@@ -143,16 +154,16 @@ def build(root, voice, lines, output):
                                "speechInput": line.get("speechInput")}
 
     with tempfile.TemporaryDirectory(dir=cache) as scratch:
-        for index, (line, model_input) in enumerate(zip(lines, inputs, strict=True)):
+        for index, (line, model_input, expected) in enumerate(prepared):
             key = hashlib.sha256(json.dumps([fingerprint, line["text"], model_input]).encode()).hexdigest()
             clip, metadata = cache / f"{key}.wav", cache / f"{key}.json"
             record = json.loads(metadata.read_text()) if metadata.is_file() else None
             if record and clip.is_file() and record["sha256"] == file_digest(clip) and not read_diff(
-                line["text"], record["trials"][-1]["transcript"],
+                line["text"], record["trials"][-1]["transcript"], expected,
             ):
                 remember(line, record, clip)
             else:
-                pending.append({"line": line, "input": model_input, "wav": Path(scratch) / f"{index}.wav",
+                pending.append({"line": line, "input": model_input, "expected": expected, "wav": Path(scratch) / f"{index}.wav",
                                 "clip": clip, "metadata": metadata, "trials": []})
 
         def publish(item):
@@ -174,8 +185,18 @@ def build(root, voice, lines, output):
                     verdict = min(item["trials"], key=lambda trial: len(trial["mismatches"]))
                     failures.append(f'{line["id"]} ({line["text"]}): misheard words after {ATTEMPTS} seeds: '
                                     + json.dumps(verdict["mismatches"], ensure_ascii=False))
+            del runtime
     if failures:
         raise ValueError("\n".join(failures))
+    folder = root / "kana-asr"
+    recognizer = KanaRecognizer(folder) if all((folder / file).is_file() for file in KANA_FILES) else None
+    for line, model_input, expected in prepared:
+        clip = results[line["id"]]
+        clip["voiceInput"] = model_input.removeprefix(STYLE_MARK)
+        verdict = acoustic_verdict(recognizer, Path(clip["file"]), expected)
+        clip["acoustic"] = verdict
+        if verdict["status"] != "match":
+            print(json.dumps({"voice": voice, "id": line["id"], "acoustic": verdict}, ensure_ascii=False), flush=True)
     output.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

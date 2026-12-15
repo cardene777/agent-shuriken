@@ -37,7 +37,8 @@ npm run stills
 準備の命令は、新しいフォルダへプラグインのファイルをコピーします。作成の命令は、`story.json`と手元の描画コードを読みます。絵コンテ、確認用のページと静止画、指定して作った動画は`out/`に書き出します。題材や出力は外部へ送りません。ブラウザと確認ページは手元のフォントを使えます。
 
 音声の準備は、GitHub、PyPI、Hugging Face、AivisHubからPythonのパッケージとモデルを取得し、手本の定型文を手元のAivisSpeechへ渡します。
-モデルと手本、検査済みの音声は`~/.local/share/whiteboard-explainer/voices`に保存します。保存先は`WHITEBOARD_VOICE_HOME`で変えられます。
+合成と認識のモデル、手本、音声は`~/.local/share/whiteboard-explainer/voices`に保存します。保存先は`WHITEBOARD_VOICE_HOME`で変えられます。
+合成、文字起こし、かな認識は手元で実行します。読みの追加方法は[読み上げ](docs/how-it-works.ja.md#読み上げ)を参照してください。
 読み上げと文字起こしは手元で行います。
 
 [仕組み](docs/how-it-works.ja.md)と[板の決まり](docs/board-rules.ja.md)も参照できます。

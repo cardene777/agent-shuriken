@@ -69,6 +69,7 @@ def refs(root):
 
 def assets(root):
     from huggingface_hub import hf_hub_download, snapshot_download
+    from voice_kana import FILES, MODEL as KANA_MODEL, REVISION
 
     refs(root)
     snapshot_download(MODEL, revision="2b28324dc263ed5e6638b3cf3dd94c82ead07b4b",
@@ -80,6 +81,7 @@ def assets(root):
         codec_link.symlink_to(codec)
     snapshot_download("kotoba-tech/kotoba-whisper-v2.0", revision="7eb575277d18909a4af8a24e3ae8cce2e99794ae",
                       allow_patterns=["*.json", "merges.txt", "model.safetensors"], local_dir=root / "asr")
+    snapshot_download(KANA_MODEL, revision=REVISION, allow_patterns=FILES, local_dir=root / "kana-asr")
     snapshot_download("sony/silentcipher")
 
 

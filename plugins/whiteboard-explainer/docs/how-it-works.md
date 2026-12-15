@@ -25,9 +25,13 @@ The still and video commands bundle locally and run a Chromium browser on the sa
 
 ## Narration
 
-Set `narration` on every caption in a Japanese chapter. The video and scene list display this exact line. A caption may set `speechInput` to an equivalent spelling to help synthesis. Sudachi checks its reading before Irodori-TTS runs. Kotoba Whisper transcribes each clip on MPS where available, and Sudachi compares its reading with the caption. After four seeds without a match, rendering stops and reports the caption and mismatched words.
+Write natural Japanese with normal kanji in each caption's `narration`. The video and scene list display that line. In the project's `scripts/voice-readings.json`, add unclear words and the wording to use under `avoid`. Put a word or phrase and its kana under `speak`. The table gives *bunshou* in place of standalone *bun* and gives the voice the kana for *onaji hito*. A longer phrase can override a shorter reading where context changes the pronunciation.
 
-Run `npm run voice:setup` once with local AivisSpeech running. Pass `--voice male` to `render` and `check:video` to select the male voice. The female voice is the default. `check:video -- --visual-only` checks drawings before audio exists. A narrated render always checks the audio. The timeline follows measured speech lengths, with short gaps between lines and scenes. The mix targets −16 LUFS and contains speech and silence.
+Before synthesis, Sudachi checks token boundaries and looks for multiple readings in its core dictionary. An avoided word or unresolved reading stops the render with the word and line ID. Dictionary coverage and tokenization determine which alternatives the check can see. An existing `speechInput` must have the same reading and still passes through the table. If a misreading slips through, add the word with its intended reading or replace the wording, then rerender and listen again.
+
+Kotoba Whisper compares the transcript for omissions or changed words, and rendering stops after four unsuccessful seeds. A separate local WavLM model decodes kana from the WAV. The narration report keeps `voiceInput`, expected kana, detected kana, and mismatches. The render lists lines for listening when WavLM differs or its weights are missing. Kotoba Whisper alone can miss a misreading when the two readings share the same written word.
+
+Run `npm run voice:setup` once with local AivisSpeech running to download the pinned voice and recognition weights. Pass `--voice male` to `render` and `check:video` to select the male voice. The female voice is the default. `check:video -- --visual-only` checks drawings before audio exists. The timeline follows measured speech lengths, with short gaps between lines and scenes. The mix targets −16 LUFS and contains speech and silence.
 
 ## Privacy audit
 
