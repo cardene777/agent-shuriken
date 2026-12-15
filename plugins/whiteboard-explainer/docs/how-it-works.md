@@ -15,6 +15,8 @@ The model uses the pen strokes, camera, hold, wipe, and page turn primitives und
 For a persistent sheet, the pen check verifies a single path per continuous mark and checks every frame for an uninterrupted drawing. Put an arrow and its label in the same ink group. When erasing a box, erase the connected arrow groups and their highlights too.
 For a connected chapter, set `persistentSheet` in the story and board. Give `sourceDocuments` one drawing group per source document. The checks track the sheet's ink across camera moves, verify source lines and closed outlines, and inspect the centers, kind tags, and gaps of graph boxes. A chapter's `terms` can record each technical `word`, the caption `line` that introduces it, and an `explanation` quoted from before the word in that line.
 
+For a group with a heading, set `after` on its content strokes to the underline stroke ID or the heading stroke ID. Board and video checks reject content that begins before that stroke is complete. They also reject a new text-bearing box when a previous box still needs its text. Use the box as the text mark's direct parent or set `nameOf` to the box ID.
+
 ## Outputs
 
 | Command | Reads | Writes |

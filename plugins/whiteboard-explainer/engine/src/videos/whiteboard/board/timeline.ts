@@ -12,7 +12,7 @@ export type DrawStep = {
   leadSeconds?: number;
 };
 export type ReplaceStep = {type: 'replace'; ids: readonly string[]; seconds: number; animate?: boolean};
-export type HoldStep = {type: 'hold'; seconds: number; minimum?: true};
+export type HoldStep = {type: 'hold'; seconds: number; minimum?: true | 'fill'};
 export type EraseStep = {type: 'erase'; seconds: number; ids?: readonly string[]};
 export type TurnStep = {type: 'turn'; to: CameraRect; seconds: number};
 export type BoardStep = CameraStep | DrawStep | ReplaceStep | HoldStep | EraseStep | TurnStep;
@@ -124,12 +124,18 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
       if (line && step.type === 'draw' && previousDraw && steps.at(-1)?.type === 'draw') append(wait, 1);
       let frames = step.end - step.start;
       if (line && step.type === 'hold') {
+        const desiredEnd = voiceEnd + Math.max(trailing, Math.ceil(line.gap * fps) - nextLead);
         if (i === finalHold) {
-          const desiredEnd = voiceEnd + Math.max(trailing, Math.ceil(line.gap * fps) - nextLead);
           if (original.some(item => item.type === 'draw' && item.fixedPace) && cursor > desiredEnd - trailing) {
             throw new Error(`${slide.id}: drawing exceeds the speech window by ${((cursor - desiredEnd + trailing) / fps).toFixed(2)}s`);
           }
           frames = Math.max(slide.keepFinalHold ? frames : 0, desiredEnd - trailing - cursor);
+        } else if (step.minimum === 'fill') {
+          // Keep the title up through the available time before its erase and the next drawing.
+          const followingSteps = original.slice(i + 1, finalHold);
+          const remaining = followingSteps.reduce((sum, next, index) => sum + next.end - next.start +
+            Number(next.type === 'draw' && followingSteps[index - 1]?.type === 'draw'), 0);
+          frames = Math.max(frames, desiredEnd - trailing - cursor - remaining);
         } else if (!step.minimum) {
           frames = 0;
         }

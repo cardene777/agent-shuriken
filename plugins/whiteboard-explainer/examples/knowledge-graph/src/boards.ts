@@ -214,7 +214,7 @@ const camera = (to: CameraRect, seconds = 1.5): BoardSlide['steps'][number] => (
 const erase = (...ids: string[]): BoardSlide['steps'][number] => ({type: 'erase', ids, seconds: 1.1});
 const sceneSteps: [typeof questionScene, BoardSlide['steps'][]][] = [
   [questionScene, [
-    [draw(['question', 'read-1', 'read-2', 'read-3'], 4), hold()],
+    [draw(['read-2', 'paper-3', 'read-3'], 4), hold()],
     [draw('mark-award', .69, '1903年'), hold()],
     [hold()],
     [draw('mark-research', .69, 'パリ大学'), hold()],
@@ -222,8 +222,8 @@ const sceneSteps: [typeof questionScene, BoardSlide['steps'][]][] = [
     [camera(whole), draw('mark-extract', .8), hold()],
   ]],
   [construction, [
-    [draw(['alias', 'prize', 'marie', 'university'], 4.8, 'つなぐために'), hold()],
-    [draw(['radioactivity', 'pierre', 'radium'], 3.5), draw('arrows', 1.3, '箱と箱'), hold()],
+    [draw(['alias', 'prize', 'radioactivity', 'marie'], 4.8, 'つなぐために'), hold()],
+    [draw(['university', 'pierre', 'radium'], 3.5), draw('arrows', 1.3, '箱と箱'), hold()],
     [camera(graphView, 1.35), draw(['separate-kinds-people', 'kind-pierre'], .5, '人、場所'),
       draw(['kind-place', 'kind-prize', 'kind-radioactivity', 'kind-radium'], 1.5), hold()],
     [erase('alias', 'marie', 'arrows', 'separate-kinds-people'), draw('graph', 4.1, '同じ人', .7), hold()],
@@ -238,7 +238,7 @@ const sceneSteps: [typeof questionScene, BoardSlide['steps'][]][] = [
     [camera(whole), draw(['stage-1', 'stage-2', 'stage-3', 'stage-4'], 4,
       ['名前を抜き出し', '種類を付け', '同じ人をまとめ', '図をたどりました']), hold()],
     [camera(graphView, 1.35), erase('graph', 'query-first', 'query-answer'),
-      draw(['split-alias', 'split-marie', 'arrows', 'separate-kinds-people'], 4.7), draw('broken-path', .4, '離れたまま'), hold()],
+      draw(['split-alias', 'split-marie', 'arrows'], 4.7), draw('broken-path', .4, '離れたまま'), hold()],
     [hold()],
     [camera(documentView, 1.8), hold()],
   ]],
@@ -255,7 +255,8 @@ const graphChapter = {
   title: chapter.title,
   ink: {
     ...Object.fromEntries(documentsByNumber.flatMap(({outline, words}, i) => [
-      ['paper-' + (i + 1), outline], ['read-' + (i + 1), words],
+      ['paper-' + (i + 1), outline.map(stroke => ({...stroke, after: question[1].id}))],
+      ['read-' + (i + 1), words.map(stroke => ({...stroke, after: question[1].id}))],
     ])),
     question,
     'mark-award': markDocument(1, [names.alias, '1903年', names.prize]),
@@ -263,8 +264,8 @@ const graphChapter = {
     'mark-extract': [...markDocument(0, [names.radioactivity]), ...markDocument(2, [names.pierre, names.radium])],
     'same-person-link': [aliasLink],
     ...firstNodes,
-    'split-alias': node('alias'),
-    'split-marie': node('marie'),
+    'split-alias': [...node('alias'), ...tags('alias')],
+    'split-marie': [...node('marie'), ...tags('marie')],
     graph: [...merged, ...tags('merged'), ...mergedArrows],
     arrows, discovery,
     'separate-kinds-people': tags('alias', 'marie'),
@@ -279,7 +280,7 @@ const graphChapter = {
     'broken-path': [blocked],
   },
   persistentSheet: true,
-  openingInk: ['paper-1', 'paper-2', 'paper-3'],
+  openingInk: ['question', 'paper-1', 'read-1', 'paper-2'],
   byScene: Object.fromEntries(sceneSlides.map(({id, slides}) => [id, slides.map(slide => slide.id)])),
   timeline: createBoardTimeline(sceneSlides.flatMap(({slides}) => slides), FPS, documentView),
 };

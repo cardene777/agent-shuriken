@@ -117,7 +117,7 @@ export function withVideoTitles(sheet: Sheet, chapter: Chapter, number: number, 
     return {id: title.id, caption: title.caption, captionParts: title.captionParts, steps: [
       {type: 'camera', to: view, seconds: 1 / fps},
       {type: 'draw', ids: [title.id], seconds: 1.2},
-      openingInk.length ? {type: 'hold', seconds: 1.65, minimum: true} : {type: 'hold', seconds: 2.5},
+      openingInk.length ? {type: 'hold', seconds: 1.65, minimum: 'fill'} : {type: 'hold', seconds: 2.5},
       {type: 'erase', ids: [title.id], seconds: .28},
       ...openingInk.length ? [
         {type: 'draw' as const, ids: openingInk, seconds: 5},

@@ -260,6 +260,29 @@ try {
       assert.ok(verify(board.timeline, board.ink).some(issue => issue.includes('before its explanation')));
     `], example);
   });
+  await check('writing-order-rejects-the-previous-empty-document-boxes', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {boards: [sheet], videoBoards: [board], FPS} = require('./scripts/board-model.cjs');
+      const {checkWritingOrder} = require('./scripts/check-writing-order.cjs');
+      const {withVideoTitles} = require('./src/videos/whiteboard/board/videoTitles');
+      const {createBoardTimeline} = require('./src/videos/whiteboard/board/timeline');
+      const story = require('./scripts/story.cjs').readStory();
+      const verify = ({timeline, ink}) => checkWritingOrder(timeline, ink, FPS, [0, timeline.duration - 1]);
+      assert.deepEqual(verify(board), []);
+      const openingInk = ['paper-1', 'paper-2', 'paper-3'];
+      const [first, ...rest] = sheet.timeline.slides;
+      const steps = [
+        {type: 'draw', ids: ['question', 'read-1', 'read-2', 'read-3'], seconds: 4},
+        first.steps.at(-1),
+      ];
+      const timeline = createBoardTimeline([{...first, steps}, ...rest], FPS, sheet.timeline.steps[0].cameraFrom);
+      const issues = verify(withVideoTitles({...sheet, timeline, openingInk}, story.chapters[0], 1, FPS, story.lang));
+      assert.ok(issues.some(issue => issue.includes('read-document-1 starts before its heading')));
+      assert.ok(issues.some(issue => issue.includes('Box read-document-2 starts before box read-document-1 finishes its text')));
+      assert.ok(issues.some(issue => issue.includes('Box read-document-3 starts before box read-document-2 finishes its text')));
+    `], example);
+  });
   await check('check-board-rejects-an-uneven-document-column', () => {
     const unevenColumn = `
       const [{ink}] = require('./scripts/board-model.cjs').boards;

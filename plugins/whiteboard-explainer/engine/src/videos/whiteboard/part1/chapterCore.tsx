@@ -54,6 +54,7 @@ export type Route = {
 export type Stroke = {
   id: string;
   weight: number;
+  after?: string;
   inkLength?: number;
   outlinePath?: string;
   draw: (p: number) => ReactNode;

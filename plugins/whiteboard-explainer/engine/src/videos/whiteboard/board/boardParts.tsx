@@ -14,8 +14,9 @@ export function boardHeading(id: string, text: string, x: number, y: number, siz
   const title = label(id, text, x, y, size, color, [], undefined, undefined, 'heading');
   const half = writingWidth(text, size) * .535;
   const baseline = y + size * .54 + 17;
-  return [title, pen(id + '-underline',
-    `M${x - half} ${baseline}q${half / 2} -8 ${half} 0t${half} 0`, color, 6)];
+  const underline = pen(id + '-underline',
+    `M${x - half} ${baseline}q${half / 2} -8 ${half} 0t${half} 0`, color, 6);
+  return [title, {...underline, after: title.id}];
 }
 
 type Line = string | readonly [text: string, color: string, size?: number];

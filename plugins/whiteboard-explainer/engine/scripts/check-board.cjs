@@ -2,6 +2,7 @@ const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
 const {boardTimelineState, boards, videoBoards, isPan, FPS, titleBoards} = require('./board-model.cjs');
 const {readStory, selectStory} = require('./story.cjs');
 const {checkBoardContent, checkDrawSpeed} = require('./check-video.cjs');
+const {checkWritingOrder} = require('./check-writing-order.cjs');
 const {checkSheet, verbatimCaptionProblems} = require('./check-sheet.cjs');
 const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
 const {pictureChecks, framingChecks, arrowChecks, arrowEndpointChecks, stackChecks, containerChecks} = require('./readability.cjs');
@@ -452,6 +453,7 @@ for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
     ...verbatimCaptionProblems(board.timeline, chapterData, opening),
     ...checkSheet(board.timeline, board.ink, chapterData, story.example?.material, FPS, opening),
     ...checkDrawSpeed(board.timeline, board.ink, FPS, range),
+    ...checkWritingOrder(board.timeline, board.ink, FPS, range),
   ]) problems.add('Chapter ' + board.id + ' ' + problem);
   for (const problem of [...checkTitles(board), ...openingCaptionProblems(board)]) problems.add(problem);
   const chapter = {number: board.id, timeline: board.timeline, ink: board.ink, declaredMarks: new Map()};

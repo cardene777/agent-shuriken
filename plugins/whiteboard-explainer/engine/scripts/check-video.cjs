@@ -196,6 +196,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS, range);
   problems.push(...checkTitles(board), ...openingCaptionProblems(board));
   problems.push(...checkInkEntries(timeline, ink, range));
+  problems.push(...require('./check-writing-order.cjs').checkWritingOrder(timeline, ink, FPS, range));
   problems.push(...checkArrowEndpoints(timeline, ink, range));
   const story = require('./story.cjs').readStory();
   const {example} = story;

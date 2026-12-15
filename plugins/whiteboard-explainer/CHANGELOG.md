@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Write the opening question before its documents and finish each box before starting the next. Check heading order and unfinished boxes during board and video validation.
+
 - Draw each knowledge-graph arrow and its head in one pass, write its label next, and erase the complete group when the graph changes. Check for split, interrupted, and overlapping pen strokes.
 
 - Fit source sentences on one line when they fit at normal size, check type and heading gaps in the camera, and finish all three documents before chapter one points to them.
