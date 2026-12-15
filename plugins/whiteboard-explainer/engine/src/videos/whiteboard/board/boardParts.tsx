@@ -1,7 +1,8 @@
+import {createElement, Fragment} from 'react';
 import {
   enclosure, icon, label, leftLabel, pen, portedEdge, type Mark, type Stroke,
 } from '../part1/chapterCore';
-import {writingWidth, type Area, type IconName} from '../kit';
+import {Writing, writingWidth, type Area, type IconName} from '../kit';
 import {colors} from './boardKit';
 import type {BoardSlide, BoardStep} from './timeline';
 
@@ -50,6 +51,56 @@ export function boxSeries(id: string, axis: 'row' | 'column', widths: readonly n
       const stroke = enclosure(boxId, positions[index], y, width, h, color, parents, bubble, custom);
       if (stroke.mark) stroke.mark.boxSeries = {id, axis};
       return stroke;
+    },
+  };
+}
+
+// Use a separate ink group so a box can be drawn before its category is spoken.
+export function kindTag(id: string, box: Area, symbol: IconName, word: string, color: string, size: number): Stroke[] {
+  const iconSize = size * .56;
+  const gap = size * .22;
+  const inset = size * .25;
+  const w = writingWidth(word, size) + iconSize + gap + inset * 2;
+  const right = box.x + box.w / 2 - 24;
+  const x = right - w;
+  const y = box.y - box.h / 2;
+  const glyph = icon(id + '-kind-icon', symbol, x + inset + iconSize / 2, y, iconSize, color, [id], id);
+  const name = label(id + '-kind-word', word, right - inset - writingWidth(word, size) / 2, y,
+    size, color, [id], id, undefined, 'annotation');
+  glyph.mark!.kindTag = {box: id, part: 'icon'};
+  name.mark!.kindTag = {box: id, part: 'word'};
+  const drawIcon = glyph.draw;
+  glyph.draw = progress => createElement(Fragment, null,
+    createElement('rect', {x, y: y - size * .52, width: w, height: size * 1.04, rx: inset, fill: '#fcfdfa'}),
+    drawIcon(progress));
+  return [glyph, name];
+}
+
+// A highlighted word leaves a copy of the original ink in its sentence.
+export function liftLabel(stroke: Stroke, source: Mark, color: string): Stroke {
+  const mark = stroke.mark!;
+  const word = mark.text!;
+  const size = source.textSize!;
+  const prefix = source.text!.slice(0, source.text!.indexOf(word));
+  const x = source.x - writingWidth(source.text!, size) / 2
+    + writingWidth(prefix, size) + writingWidth(word, size) / 2;
+  const y = source.y;
+  const distance = Math.hypot(mark.x - x, mark.y - y);
+  return {
+    ...stroke,
+    writeOn: false,
+    inkLength: Math.min(980, distance * .30),
+    markAt: p => p >= 1 ? mark : undefined,
+    draw(p) {
+      const eased = p * p * (3 - 2 * p);
+      const cx = x + (mark.x - x) * eased;
+      const cy = y + (mark.y - y) * eased - Math.sin(Math.PI * p) * 92;
+      const fontSize = size + (mark.textSize! - size) * p;
+      const width = writingWidth(word, fontSize);
+      return createElement(Fragment, null, p < 1 && createElement('rect', {
+        x: cx - width / 2 - 10, y: cy - fontSize / 2, width: width + 20, height: fontSize,
+        rx: 12, fill: '#fffffc', stroke: color, strokeWidth: 3, opacity: Math.min(1, (1 - p) * 8),
+      }), createElement(Writing, {x: cx, y: cy, size: fontSize, color, children: word}));
     },
   };
 }

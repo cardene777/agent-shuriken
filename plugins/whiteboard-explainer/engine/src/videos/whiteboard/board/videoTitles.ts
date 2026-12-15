@@ -6,7 +6,7 @@ import {createBoardTimeline, type BoardTimeline, type BoardSlide} from './timeli
 type Scene = {id: string; title: string; captions: {text: string; narration?: string}[]};
 type Chapter = {id: string; title: string; point?: string; openingNarration?: string; scenes: Scene[]};
 type Sheet = {id: string; title: string; ink: Record<string, readonly Stroke[]>;
-  timeline: BoardTimeline; byScene: Record<string, string[]>};
+  timeline: BoardTimeline; persistentSheet?: boolean; byScene: Record<string, string[]>};
 
 export const headingText = (title: string) => title.replace(/[\u3001\u3002]/gu, '');
 export const chapterNumber = (number: number, lang?: string) =>
@@ -113,7 +113,8 @@ export function withVideoTitles(sheet: Sheet, chapter: Chapter, number: number, 
   const firstCamera = timeline.steps[0].cameraFrom;
   const [first, ...rest] = timeline.slides;
   const slides = [showOpening(opening), {...first, steps: [
-    {type: 'camera' as const, to: firstCamera, seconds: 1 / fps}, ...first.steps,
+    {type: sheet.persistentSheet ? 'turn' as const : 'camera' as const, to: firstCamera,
+      seconds: sheet.persistentSheet ? 1.1 : 1 / fps}, ...first.steps,
   ]}, ...rest];
   return {...sheet, ink, timeline: createBoardTimeline(paceSlides(slides, ink, fps), fps, camera)};
 }

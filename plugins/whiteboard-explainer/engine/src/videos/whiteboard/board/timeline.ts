@@ -143,7 +143,7 @@ export function createBoardTimeline(
     for (const step of slide.steps) {
       const frames = Math.max(1, Math.min(
         Math.round(step.seconds * fps),
-        step.type === 'erase' ? Math.floor(.5 * fps) : Infinity,
+        step.type === 'erase' && !step.ids?.length ? Math.floor(.5 * fps) : Infinity,
       ));
       const cameraTo = step.type === 'camera' || step.type === 'turn' ? step.to : camera;
       assertCamera(cameraTo);

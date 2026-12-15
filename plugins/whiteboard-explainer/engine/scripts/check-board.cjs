@@ -2,6 +2,7 @@ const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
 const {boardTimelineState, boards, videoBoards, isPan, FPS} = require('./board-model.cjs');
 const {readStory, selectStory} = require('./story.cjs');
 const {checkBoardContent, checkDrawSpeed} = require('./check-video.cjs');
+const {checkSheet} = require('./check-sheet.cjs');
 const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
 const {pictureChecks, framingChecks, arrowChecks, arrowEndpointChecks, stackChecks, containerChecks} = require('./readability.cjs');
 const story = readStory();
@@ -12,7 +13,7 @@ const chapters = boards.filter(board => selectedIds.has(board.id)).map(({id, tim
   for (const {mark} of Object.values(ink).flat()) {
     if (mark && (!mark.virtual || !declaredMarks.has(mark.id))) declaredMarks.set(mark.id, mark);
   }
-  return {number: id, timeline, ink, declaredMarks};
+  return {number: id, timeline, ink, declaredMarks, persistent: selected.find(chapter => chapter.id === id).persistentSheet};
 });
 const forbiddenCharacters = ['|'];
 const problems = new Set();
@@ -176,7 +177,7 @@ function badTerms(text) {
   return [...forbiddenCharacters].filter(term => text.includes(term));
 }
 
-function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, frame) {
+function checkSlide({number: chapter, timeline, ink, declaredMarks, persistent}, slide, frame) {
   const state = boardTimelineState(timeline, frame);
   const geometry = state.drawings.flatMap(({id, progress}) => (ink[id] ?? []).map(stroke => ({
     id, stroke, geometry: drawingGeometry(stroke, progress),
@@ -192,7 +193,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
   const reportFrame = (id, what, value, unit) => report(chapter, slide, id, what, value, unit);
   if (!visible.length) reportFrame('content', 'Caption frame has no visible content');
   checkEnclosureContents(marks, declaredMarks, reportFrame);
-  pictureChecks(texts, enclosures, reportFrame, icons);
+  pictureChecks(texts, enclosures, reportFrame, icons, {persistent});
   containerChecks(enclosures, [...declaredMarks.values()], reportFrame);
   const lineItems = visible.filter(item => item.geometry.pointSets);
 
@@ -204,7 +205,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
     .map(kind => sourceCards.filter(box => box.sourceTimeline === kind).length));
   const sourceCardFor = text => sourceCards.find(box => text.parents?.includes(box.id));
   const teachingLabels = texts.filter(text => !sourceCardFor(text)).length;
-  if (teachingLabels > 14 && !wholeView) reportFrame('content', 'Frame exceeds 14 labels', teachingLabels, ' labels');
+  if (teachingLabels > 14 && !wholeView && !persistent) reportFrame('content', 'Frame exceeds 14 labels', teachingLabels, ' labels');
   for (const text of texts) {
     const screenSize = (text.textSize ?? 0) * 1920 / state.camera.width;
     const sourceKind = sourceCardFor(text)?.sourceTimeline ?? text.sourceTimeline;
@@ -230,6 +231,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
     }
     for (const enclosure of enclosures) {
       const text = texts[index];
+      if (text.kindTag?.box === enclosure.id) continue;
       if (!contains(enclosure, text)) {
         if (intersects(text, enclosure)) report(chapter, slide, `${text.id}+${enclosure.id}`, 'Label crosses its frame');
         continue;
@@ -254,6 +256,8 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
       if (isParentPair(a, b) || isIconNamePair(a, b) || (a.group && a.group === b.group)) continue;
       if (a.kind === 'enclosure' || b.kind === 'enclosure') continue;
       if (a.kind === 'text' && b.kind === 'text' && sameParent(a, b)) continue;
+      if (a.kindTag?.box && b.parents?.includes(a.kindTag.box) ||
+          b.kindTag?.box && a.parents?.includes(b.kindTag.box)) continue;
       const distance = boxDistance(a, b);
       if (distance < 48) report(chapter, slide, `${a.id}+${b.id}`, 'Marks are too close', distance);
     }
@@ -283,7 +287,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
     if (['text', 'icon'].includes(item.geometry.mark?.kind) && !inside(box)) report(chapter, slide, item.stroke.id, 'Mark is cropped');
   }
   const screenBoxes = boxes.filter(({item, box}) => ['text', 'icon'].includes(item.geometry.mark?.kind) || inside(box)).map(({box}) => box);
-  framingChecks(boxes.map(({box}) => box), reportFrame);
+  framingChecks(boxes.map(({box}) => box), reportFrame, {persistent});
   stackChecks(marks.map(mark => transformBox(mark, state.camera)), reportFrame);
   if (screenBoxes.length) {
     const contentLeft = Math.min(...screenBoxes.map(left));
@@ -302,10 +306,10 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
   }
 }
 
-function checkBetweenHolds({number, timeline, ink, declaredMarks}) {
+function checkBetweenHolds({number, timeline, ink, declaredMarks, persistent}) {
   const reported = new Set();
   for (const step of timeline.steps) {
-    if (!['draw', 'replace', 'camera', 'erase'].includes(step.type) || isPan(step)) continue;
+    if (!['draw', 'replace', 'camera', 'erase'].includes(step.type) || isPan(step) || (persistent && step.type === 'camera')) continue;
     const moving = step.type === 'replace' && step.animate;
     const erasing = step.type === 'erase';
     const next = timeline.steps.find(later => later.start === step.end);
@@ -328,9 +332,9 @@ function checkBetweenHolds({number, timeline, ink, declaredMarks}) {
       checkEnclosureContents(marks, declaredMarks, reportFrame);
       if (erasing) continue;
       if (!moving) pictureChecks(marks.filter(mark => mark.kind === 'text'),
-        marks.filter(mark => mark.kind === 'enclosure'), reportFrame, marks.filter(mark => mark.kind === 'icon'));
+        marks.filter(mark => mark.kind === 'enclosure'), reportFrame, marks.filter(mark => mark.kind === 'icon'), {persistent});
       framingChecks(visible.map(({box}) => transformBox(box, camera)), reportFrame,
-        {movingInk: moving && frame !== step.end - 1});
+        {movingInk: moving && frame !== step.end - 1, persistent});
     }
   }
 }
@@ -375,6 +379,7 @@ for (const chapter of chapters) {
   for (const step of timeline.steps.filter(item => item.type === 'erase' && item.ids?.length)) {
     const {camera, drawings} = boardTimelineState(timeline, step.end);
     for (const {id} of drawings) {
+      if (chapter.persistent) break;
       const shownLater = holds.some(({start, state}) => start >= step.end
         && state.drawings.some(drawing => drawing.id === id) && inView(id, state.camera));
       if (inView(id, camera) && !shownLater) report(chapter.number, step.slideId, id, 'Obsolete marks remain after erasing');
@@ -382,6 +387,7 @@ for (const chapter of chapters) {
     if (!step.ids.some(id => inView(id, camera))) report(chapter.number, step.slideId, 'erase', 'Erasure happens outside the camera');
   }
   for (const [index, slide] of timeline.slides.entries()) {
+    if (chapter.persistent) break;
     if (index === timeline.slides.length - 1) continue;
     const {camera, drawings} = boardTimelineState(timeline, slide.end);
     const left = drawings.map(drawing => drawing.id).filter(id => inView(id, camera)
@@ -438,6 +444,8 @@ for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
   const range = [0, board.timeline.duration - 1];
   for (const problem of [
     ...checkBoardContent(board.timeline, board.ink, range, story.example?.material, Object.values(story.example?.terms ?? {})),
+    ...checkSheet(board.timeline, board.ink, selected.find(chapter => chapter.id === board.id),
+      story.example?.material, FPS),
     ...checkDrawSpeed(board.timeline, board.ink, FPS, range),
   ]) problems.add('Chapter ' + board.id + ' ' + problem);
   for (const problem of [...checkTitles(board), ...openingCaptionProblems(board)]) problems.add(problem);

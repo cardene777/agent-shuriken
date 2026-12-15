@@ -12,6 +12,8 @@ The board model turns each chapter into a 3840 × 2160 sheet with up to four sce
 
 The model uses the pen strokes, camera, hold, wipe, and page turn primitives under `src/videos/whiteboard/`. The Remotion composition `whole-whiteboard` joins the sheets with a page turn. The render command takes its selected scene from the corresponding chapter timeline. Edit `src/boards.ts` when a scene needs a custom layout.
 
+For a connected chapter, set `persistentSheet` in the story and board. Give `sourceDocuments` one drawing group per source document. The checks track the sheet's ink across camera moves, verify source lines and closed outlines, and inspect the centers, kind tags, and gaps of graph boxes. A chapter's `terms` can record each technical `word`, the caption `line` that introduces it, and an `explanation` quoted from before the word in that line.
+
 ## Outputs
 
 | Command | Reads | Writes |
@@ -29,7 +31,7 @@ The still and video commands bundle locally and run a Chromium browser on the sa
 
 ## Narration
 
-Write natural Japanese with normal kanji in each caption's `narration`. The video, scene list, and synthesizer use that line. In the project's `scripts/voice-readings.json`, list unclear words and their replacements in `avoid`, such as standalone *bun* to *bunshou*. Add a word or phrase and its intended kana to `expected`. A longer phrase takes precedence where context changes the pronunciation.
+Write natural Japanese with normal kanji in each caption's `narration`. The synthesizer uses that line. The video caption uses the caption's `text`. Follow the Japanese writing and speaking skills before drafting either one, then have a fresh reader identify unfamiliar words. Match board phrases to wording the narration says or explains. In the project's `scripts/voice-readings.json`, list unclear words and their replacements in `avoid`, such as standalone *bun* to *bunshou*. Add a word or phrase and its intended kana to `expected`. A longer phrase takes precedence where context changes the pronunciation.
 
 Sudachi identifies word boundaries and ambiguous readings before synthesis. Rendering names the line and stops for avoided words or unresolved readings. The existing `speak` table is read as `expected` when opening an older project. Older `speechInput` values are ignored during synthesis.
 

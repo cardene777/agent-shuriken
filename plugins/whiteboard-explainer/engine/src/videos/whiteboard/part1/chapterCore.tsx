@@ -16,6 +16,10 @@ export type Mark = Area & {
   column?: string;
   boxSeries?: {id: string; axis: 'row' | 'column'};
   sourceCard?: boolean;
+  kindBox?: true;
+  nameOf?: string;
+  kindTag?: {box: string; part: 'icon' | 'word'};
+  spokenAs?: string;
   sourceTimeline?: 'paper' | 'implementation';
   stackRow?: {column: string; row: string};
   sideAttachment?: true;
@@ -49,6 +53,7 @@ export type Stroke = {
   id: string;
   weight: number;
   inkLength?: number;
+  outlinePath?: string;
   draw: (p: number) => ReactNode;
   mark?: Mark;
   markAt?: (p: number) => Mark | undefined;
@@ -176,6 +181,7 @@ export function enclosure(
     id,
     weight: Math.max(1.2, (w + h) / 460),
     inkLength: getLength(d),
+    outlinePath: d,
     mark: {id, x, y, w, h, kind: 'enclosure', parents, boundary: boxBoundary({x, y, w, h})},
     draw: p => <g transform={`translate(${x} ${y})`}>
       {bubble ? <SpeechBubble w={w} h={h} p={p} color={color}>{null}</SpeechBubble>

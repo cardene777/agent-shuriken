@@ -1,3 +1,4 @@
+const {checkSheet} = require('./check-sheet.cjs');
 const MAX_OVERLAP = .2;
 const MIN_TEXT_OPACITY = .2;
 const SAMPLE_SECONDS = .25;
@@ -83,7 +84,7 @@ function checkBoardContent(timeline, ink, [start, end], material = [], itemNames
         problems.add(`${prefix} must be a short board label (at most ${shortWordLimit} full-width units)`);
       }
       const normalized = text.normalize('NFKC');
-      if (Array.from(normalized).length >= 6 && subtitle.includes(normalized)) {
+      if (!mark.spokenAs && Array.from(normalized).length >= 6 && subtitle.includes(normalized)) {
         problems.add(`${prefix} is repeated in the visible caption`);
       }
     }
@@ -190,7 +191,10 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   problems.push(...checkTitles(board), ...openingCaptionProblems(board));
   problems.push(...checkInkEntries(timeline, ink, range));
   problems.push(...checkArrowEndpoints(timeline, ink, range));
-  const example = require('./story.cjs').readStory().example;
+  const story = require('./story.cjs').readStory();
+  const {example} = story;
+  problems.push(...checkSheet(timeline, ink, story.chapters.find(chapter => chapter.id === compositionId),
+    example?.material, FPS));
   problems.push(...checkBoardContent(timeline, ink, range, example?.material, Object.values(example?.terms ?? {})));
   problems.push(...checkDrawSpeed(timeline, ink, FPS, range));
   const byId = new Map(cues.map(cue => [cue.id, cue]));

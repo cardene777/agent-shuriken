@@ -29,7 +29,7 @@ const contains = (outer, inner) => left(outer) <= left(inner) && right(outer) >=
 const textWidth = text => Array.from(text.normalize('NFC')).reduce((total, char) =>
   total + (/\p{Mark}/u.test(char) ? 0 : /^[\x20-\x7e]$/.test(char) ? .57 : 1), 0);
 
-function pictureChecks(texts, enclosures, report, icons = []) {
+function pictureChecks(texts, enclosures, report, icons = [], {persistent = false} = {}) {
   let total = 0;
   const boxTexts = new Map();
   const boxContents = new Map();
@@ -129,8 +129,8 @@ function pictureChecks(texts, enclosures, report, icons = []) {
     if (widestContent) for (const box of siblings) checkCompact(box, widestContent);
   }
   const teachingBoxes = [...boxTexts.keys()].filter(box => !box.sourceTimeline).length;
-  if (teachingBoxes > limits.boxesPerFrame) report('content', 'Frame exceeds 6 text-bearing boxes', teachingBoxes, ' boxes');
-  if (total > limits.textPerFrame) report('content', 'Frame exceeds 96 full-width text units', total, ' units');
+  if (!persistent && teachingBoxes > limits.boxesPerFrame) report('content', 'Frame exceeds 6 text-bearing boxes', teachingBoxes, ' boxes');
+  if (!persistent && total > limits.textPerFrame) report('content', 'Frame exceeds 96 full-width text units', total, ' units');
 }
 
 function frameBounds(boxes) {
@@ -168,7 +168,7 @@ function stackChecks(marks, report) {
   }
 }
 
-function framingChecks(boxes, report, {movingInk = false} = {}) {
+function framingChecks(boxes, report, {movingInk = false, persistent = false} = {}) {
   boxes = boxes.filter(box => !box.frameNote);
   if (!boxes.length) return;
   const {x1, x2, y1, y2, widthShare, heightShare} = frameBounds(boxes);
@@ -176,10 +176,10 @@ function framingChecks(boxes, report, {movingInk = false} = {}) {
   const horizontal = main.length ? frameBounds(main) : {x1, x2};
   const dx = Math.abs((horizontal.x1 + horizontal.x2 - width) / 2);
   const dy = Math.abs((y1 + y2 - boardBottom) / 2);
-  if (!movingInk && dx > width * limits.centerX) report('content', 'Content is off center horizontally', dx, 'px');
-  if (!movingInk && dy > boardBottom * limits.centerY) report('content', 'Content is off center vertically', dy, 'px');
+  if (!persistent && !movingInk && dx > width * limits.centerX) report('content', 'Content is off center horizontally', dx, 'px');
+  if (!persistent && !movingInk && dy > boardBottom * limits.centerY) report('content', 'Content is off center vertically', dy, 'px');
   const frameShare = Math.max(widthShare, heightShare);
-  if (!movingInk && frameShare < limits.frameShare) {
+  if (!persistent && !movingInk && frameShare < limits.frameShare) {
     report('content', 'Content covers less than 60% of either board dimension', frameShare * 100, '%');
   }
   if (y2 > boardBottom - 42) report('content', 'Content is too close to the caption', y2 - boardBottom + 42, 'px');

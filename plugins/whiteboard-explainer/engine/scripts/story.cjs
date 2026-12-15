@@ -39,6 +39,25 @@ function readStory() {
     text(chapter.title, 'Chapter title');
     if (chapter.point !== undefined) text(chapter.point, 'Chapter point');
     group(chapter.scenes, 'Scenes in ' + chapter.id);
+    if (chapter.persistentSheet !== undefined && typeof chapter.persistentSheet !== 'boolean') {
+      throw new Error('Persistent sheet must be a boolean');
+    }
+    if (chapter.sourceDocuments !== undefined) {
+      group(chapter.sourceDocuments, 'Source document groups');
+      chapter.sourceDocuments.forEach(id => text(id, 'Source document group'));
+      if (!chapter.persistentSheet || new Set(chapter.sourceDocuments).size !== chapter.sourceDocuments.length ||
+          chapter.sourceDocuments.length !== story.example?.material?.length) {
+        throw new Error('List one distinct source group for every document on a persistent sheet');
+      }
+    }
+    if (chapter.terms !== undefined) {
+      group(chapter.terms, 'Terms');
+      for (const term of chapter.terms) {
+        text(term.word, 'Term');
+        text(term.line, 'Term line');
+        text(term.explanation, 'Term explanation');
+      }
+    }
     const sources = new Set();
     if (chapter.sources !== undefined) {
       group(chapter.sources, 'Sources in ' + chapter.id);

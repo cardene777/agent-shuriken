@@ -226,9 +226,11 @@ try {
         return boardTimelineState(timeline, hold.end - 1).drawings.map(({id}) => id);
       }
       const separate = held('documents-to-graph-caption-3');
-      const join = timeline.steps.find(step => step.type === 'draw' && step.ids.includes('join-names'));
-      assert.equal(join.slideId, 'documents-to-graph-caption-4');
-      assert.ok(held(join.slideId).includes('graph') && !held(join.slideId).includes('discovery'));
+      const merge = timeline.steps.find(step => step.type === 'erase' && step.ids.includes('alias'));
+      assert.equal(merge.slideId, 'documents-to-graph-caption-4');
+      assert.ok(held(merge.slideId).includes('graph') && !held(merge.slideId).includes('discovery'));
+      assert.ok(!merge.ids.includes('arrow-ends'));
+      assert.ok(held(merge.slideId).includes('arrow-ends'));
       const merged = held('documents-to-graph-caption-5');
       assert.ok(separate.includes('alias') && separate.includes('marie'));
       assert.ok(merged.includes('graph') && !merged.includes('alias') && !merged.includes('marie'));
@@ -236,6 +238,28 @@ try {
       assert.ok(held('four-stages-caption-2').includes('broken-path'));
     `], example);
     await review(example, '--chapter', chapter.id);
+  });
+  await check('persistent-sheet-rejects-missing-source-ink-and-early-terms', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {readStory} = require('./scripts/story.cjs');
+      const {boards: [board], FPS} = require('./scripts/board-model.cjs');
+      const {checkSheet} = require('./scripts/check-sheet.cjs');
+      const story = readStory();
+      const chapter = story.chapters[0];
+      const verify = (timeline, ink) => checkSheet(timeline, ink, chapter, story.example.material, FPS);
+      assert.deepEqual(verify(board.timeline, board.ink), []);
+      const ink = {...board.ink, 'read-1': board.ink['read-1'].slice(0, -1)};
+      assert.ok(verify(board.timeline, ink).some(issue => issue.includes('must be drawn once and in full')));
+      ink['read-1'] = [{...board.ink['read-1'][0], outlinePath: 'M0 0H30'}, ...board.ink['read-1'].slice(1)];
+      assert.ok(verify(board.timeline, ink).some(issue => issue.includes('Outline is incomplete')));
+      const read = board.timeline.steps.find(step => step.type === 'draw' && step.ids.includes('read-1'));
+      const timeline = {...board.timeline, steps: board.timeline.steps.flatMap(step =>
+        step === read ? [read, read] : [step])};
+      assert.ok(verify(timeline, board.ink).some(issue => issue.includes('Redraws visible group read-1')));
+      chapter.openingNarration += chapter.terms[0].word;
+      assert.ok(verify(board.timeline, board.ink).some(issue => issue.includes('before its explanation')));
+    `], example);
   });
   await check('check-board-rejects-an-uneven-document-column', () => {
     const unevenColumn = `

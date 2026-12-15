@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep chapter examples on a persistent sheet with visible rewrites, lifted source words, and checked kind tags. Check full documents and introduce unfamiliar Japanese terms in context.
+
 - Keep scene headings in the review page, pace the pen independently of narration, and connect the graph's arrows to both box edges.
 
 - Start narration with the pen, check encoded pauses and pointing phrases, and switch voices in the offline player at the same point in a line. Redraw the knowledge-graph example with full names, one merged node, and four recap diagrams.

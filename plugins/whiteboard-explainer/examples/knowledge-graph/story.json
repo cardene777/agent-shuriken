@@ -15,18 +15,6 @@
       [
         "ピエール・キュリーは",
         "ラジウムを発見した。"
-      ],
-      [
-        "マリー・キュリー",
-        "パリ大学 放射能"
-      ],
-      [
-        "キュリー夫人 1903年",
-        "ノーベル物理学賞"
-      ],
-      [
-        "ピエール・キュリー",
-        "ラジウム"
       ]
     ],
     "terms": {
@@ -48,7 +36,7 @@
   "chapters": [
     {
       "id": "what-is-a-graph",
-      "title": "ナレッジグラフとは何か",
+      "title": "文書をつないで答えを探す",
       "point": "離れた文書を同じ人のところでつなぐと、1つの文書では出ない答えが出ます。",
       "scenes": [
         {
@@ -68,7 +56,11 @@
               "pointsTo": [
                 {
                   "phrase": "この3つの文書",
-              "ink": ["read-1", "read-2", "read-3"]
+                  "ink": [
+                    "read-1",
+                    "read-2"
+                  ],
+                  "draws": true
                 }
               ],
               "introduces": [
@@ -91,6 +83,14 @@
               ],
               "uses": [
                 "three-documents"
+              ],
+              "pointsTo": [
+                {
+                  "phrase": "2つ目の文書",
+                  "ink": [
+                    "read-2"
+                  ]
+                }
               ]
             },
             {
@@ -172,7 +172,7 @@
             {
               "text": "つなぐために、まず文書から人や物の名前を抜き出して、箱にします。",
               "narration": "つなぐために、まず文書から人や物の名前を抜き出して、箱にします。",
-              "label": "名前",
+              "label": "名前を抜き出す",
               "icon": "paper",
               "follows": {
                 "line": "split-answer-caption-6",
@@ -180,6 +180,9 @@
               },
               "uses": [
                 "three-documents"
+              ],
+              "introduces": [
+                "extracted-names"
               ]
             },
             {
@@ -193,24 +196,30 @@
               }
             },
             {
-              "text": "ただ、2つの文書は離れたままです。同じ人を探すため、箱に人、場所、賞などの種類を付けます。",
-              "narration": "ただ、2つの文書は離れたままです。同じ人を探すため、箱に人、場所、賞などの種類を付けます。",
-              "label": "種類",
+              "text": "箱の角に、人、場所、賞、現象、元素と種類を書きます。",
+              "narration": "箱に種類を付けます。人、場所、賞と書きます。放射能は研究で調べた現象、ラジウムは物を作るもとになる元素です。",
+              "label": "種類を付ける",
               "icon": "graph",
               "follows": {
                 "line": "documents-to-graph-caption-2",
                 "relation": "contrast"
-              }
+              },
+              "introduces": [
+                "typed-boxes"
+              ]
             },
             {
               "text": "人の箱は3つです。キュリー夫人とマリー・キュリーは同じ人なので、1つにまとめます。",
               "narration": "人の箱は3つです。キュリー夫人とマリー・キュリーは同じ人なので、1つにまとめます。",
-              "label": "同じ人",
+              "label": "同じ人をまとめる",
               "icon": "person",
               "follows": {
                 "line": "documents-to-graph-caption-3",
                 "relation": "next step"
-              }
+              },
+              "introduces": [
+                "merged-person"
+              ]
             },
             {
               "text": "ピエール・キュリーは、名字が同じでも別の人なので、まとめません。",
@@ -226,28 +235,14 @@
               ]
             },
             {
-              "text": "これで、2つの文書が1人の箱でつながりました。この図をナレッジグラフと呼びます。",
-              "narration": "これで、2つの文書が1人の箱でつながりました。この図をナレッジグラフと呼びます。",
+              "text": "名前とつながりを箱と矢印で表す図を、ナレッジグラフと呼びます。",
+              "narration": "2つの名前を1つの箱に入れると、賞から大学まで矢印でつながりました。名前を箱に書き、つながりを矢印で表す図をナレッジグラフと呼びます。",
               "label": "ナレッジグラフ",
               "icon": "graph",
               "follows": {
                 "line": "documents-to-graph-caption-5",
                 "relation": "consequence"
-              },
-              "pointsTo": [
-                {
-                  "phrase": "これで",
-                  "ink": [
-                    "graph", "separate-nodes", "radioactivity", "discovery", "separate-kinds"
-                  ]
-                },
-                {
-                  "phrase": "この図",
-                  "ink": [
-                    "graph", "separate-nodes", "radioactivity", "discovery", "separate-kinds"
-                  ]
-                }
-              ]
+              }
             }
           ]
         },
@@ -259,7 +254,7 @@
             {
               "text": "では、最初の質問に戻ります。1903年の賞から矢印を逆にたどると、マリー・キュリーに着きます。",
               "narration": "では、最初の質問に戻ります。1903年の賞から矢印を逆にたどると、マリー・キュリーに着きます。",
-              "label": "1903年",
+              "label": "図をたどる",
               "icon": "search",
               "follows": {
                 "line": "documents-to-graph-caption-6",
@@ -291,29 +286,38 @@
               "uses": [
                 "university",
                 "research-question"
+              ],
+              "introduces": [
+                "walked-path"
               ]
             }
           ]
         },
         {
           "id": "four-stages",
-          "title": "答えを左右する4段",
-          "point": "どの段で手がかりが切れても、答えに届きません。",
+          "title": "答えを左右する4つの作業",
+          "point": "4つの作業のどこかでつまずくと、答えに届きません。",
           "captions": [
             {
-              "text": "ここまでにしたことは4つです。抜き出す、型に合わせる、名寄せする、検索する。",
-              "narration": "ここまでにしたことは4つです。抜き出す、型に合わせる、名寄せする、検索する。",
-              "label": "4段",
+              "text": "ここまでにしたことは4つです。名前を抜き出し、種類を付け、同じ人をまとめ、図をたどりました。",
+              "narration": "ここまでにしたことは4つです。名前を抜き出し、種類を付け、同じ人をまとめ、図をたどりました。",
+              "label": "4つの作業",
               "icon": "graph",
               "follows": {
                 "line": "graph-answers-across-documents-caption-2",
                 "relation": "consequence"
-              }
+              },
+              "uses": [
+                "extracted-names",
+                "typed-boxes",
+                "merged-person",
+                "walked-path"
+              ]
             },
             {
-              "text": "このうち名寄せをしなかったら、どうなるでしょう。2つの箱は離れたままで、パリ大学まで進めません。",
-              "narration": "このうち名寄せをしなかったら、どうなるでしょう。2つの箱は離れたままで、パリ大学まで進めません。",
-              "label": "名寄せ",
+              "text": "もし同じ人をまとめなかったら、どうなるでしょう。2つの箱は離れたままで、パリ大学まで進めません。",
+              "narration": "もし同じ人をまとめなかったら、どうなるでしょう。2つの箱は離れたままで、パリ大学まで進めません。",
+              "label": "同じ人をまとめる",
               "icon": "graph",
               "follows": {
                 "line": "four-stages-caption-1",
@@ -321,8 +325,8 @@
               }
             },
             {
-              "text": "同じように、どの段でつまずいても答えに届かなくなります。だから、段ごとのやり方が大事です。",
-              "narration": "同じように、どの段でつまずいても答えに届かなくなります。だから、段ごとのやり方が大事です。",
+              "text": "同じように、どこか1つでつまずくと、答えに届きません。だから、それぞれのやり方が大事です。",
+              "narration": "同じように、どこか1つでつまずくと、答えに届きません。だから、それぞれのやり方が大事です。",
               "label": "答えまでの道",
               "icon": "graph",
               "follows": {
@@ -331,9 +335,9 @@
               }
             },
             {
-              "text": "次の章では、最初の段の抜き出しを、同じ3つの文書で試します。",
-              "narration": "次の章では、最初の段の抜き出しを、同じ3つの文書で試します。",
-              "label": "抜き出す",
+              "text": "次の章では、最初の、名前を抜き出すところを、同じ3つの文書で試します。",
+              "narration": "次の章では、最初の、名前を抜き出すところを、同じ3つの文書で試します。",
+              "label": "名前を抜き出す",
               "icon": "paper",
               "follows": {
                 "line": "four-stages-caption-3",
@@ -341,17 +345,53 @@
               },
               "uses": [
                 "three-documents"
+              ],
+              "pointsTo": [
+                {
+                  "phrase": "同じ3つの文書",
+                  "ink": [
+                    "read-1",
+                    "read-2",
+                    "read-3"
+                  ]
+                }
               ]
             }
           ]
         }
       ],
-      "openingNarration": "第1章、ナレッジグラフとは何か。離れた文書を同じ人のところでつなぐと、1つの文書では出ない答えが出ます。",
-      "openingFollows": {"line": "question", "relation": "answer"},
+      "openingNarration": "第1章、文書をつないで答えを探す。離れた文書を同じ人のところでつなぐと、1つの文書では出ない答えが出ます。",
+      "openingFollows": {
+        "line": "question",
+        "relation": "answer"
+      },
       "flow": {
         "fromPrevious": null,
-        "toNext": "同じ3つの文書を使い、最初の段の抜き出しを文の型で試す。"
-      }
+        "toNext": "同じ3つの文書で、名前を抜き出す作業を文の型で試す。"
+      },
+      "terms": [
+        {
+          "word": "ナレッジグラフ",
+          "line": "documents-to-graph-caption-6",
+          "explanation": "名前を箱に書き、つながりを矢印で表す図"
+        },
+        {
+          "word": "現象",
+          "line": "documents-to-graph-caption-3",
+          "explanation": "放射能は研究で調べた"
+        },
+        {
+          "word": "元素",
+          "line": "documents-to-graph-caption-3",
+          "explanation": "物を作るもとになる"
+        }
+      ],
+      "persistentSheet": true,
+      "sourceDocuments": [
+        "read-1",
+        "read-2",
+        "read-3"
+      ]
     },
     {
       "id": "extract-with-rules",
@@ -692,7 +732,7 @@
         }
       ],
       "flow": {
-        "fromPrevious": "同じ3つの文書を使い、最初の段の抜き出しを文の型で試す。",
+        "fromPrevious": "同じ3つの文書で、名前を抜き出す作業を文の型で試す。",
         "toNext": null
       },
       "openingFollows": {

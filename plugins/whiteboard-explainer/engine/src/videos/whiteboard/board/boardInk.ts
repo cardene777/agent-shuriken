@@ -146,7 +146,7 @@ function visibleStroke(stroke: DrawStroke, camera: CameraRect, clips: readonly R
   if (!visible.length) return [];
   const complete = stroke.progress >= 1 && visible.some(part =>
     Math.abs(part.width - box.width) < 1e-6 && Math.abs(part.height - box.height) < 1e-6);
-  return [{id: stroke.id, kind: mark?.kind, text: mark?.text, material: mark?.material,
+  return [{id: stroke.id, kind: mark?.kind, text: mark?.text, material: mark?.material, spokenAs: mark?.spokenAs,
     opacity: stroke.opacity, complete, boxes: visible}];
 }
 

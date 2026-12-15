@@ -1,0 +1,134 @@
+const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
+const {captionId} = require('./story.cjs');
+
+const minimumBoxGap = 48;
+const left = mark => mark.x - mark.w / 2;
+const right = mark => mark.x + mark.w / 2;
+const top = mark => mark.y - mark.h / 2;
+const bottom = mark => mark.y + mark.h / 2;
+const close = (a, b) => Math.abs(a - b) < 1;
+const closed = path => {
+  if (!path) return false;
+  const parts = getSubpaths(path);
+  if (parts.length !== 1) return false;
+  const a = getPointAtLength(path, 0);
+  const b = getPointAtLength(path, getLength(path));
+  return close(a.x, b.x) && close(a.y, b.y);
+};
+
+function checkTerms(chapter, lineText) {
+  const issues = [];
+  const definitions = new Map();
+  for (const {word, line, explanation} of chapter.terms ?? []) {
+    const text = lineText.get(line);
+    const offset = text?.indexOf(explanation) ?? -1;
+    if (definitions.has(word) || offset < 0 || offset + explanation.length > text.indexOf(word)) {
+      issues.push(`${word} needs its explanation before the term on ${line}`);
+    }
+    definitions.set(word, line);
+  }
+  const explained = new Set();
+  for (const [line, text] of lineText) {
+    for (const [word, definition] of definitions) {
+      if (definition === line) explained.add(word);
+      if (!explained.has(word) && text.includes(word)) issues.push(`${line} uses ${word} before its explanation`);
+    }
+  }
+  return issues;
+}
+
+function checkSheet(timeline, ink, chapter, material = [], fps = 30) {
+  const lineText = new Map([[chapter.id + ':opening', chapter.openingNarration ?? chapter.title],
+    ...chapter.scenes.flatMap(scene => scene.captions.map((line, index) => [
+      captionId(scene, index), line.narration ?? line.text,
+    ]))]);
+  const issues = checkTerms(chapter, lineText);
+  if (!chapter.persistentSheet) return issues;
+  const ids = [...lineText.keys()];
+  const slideEnds = new Map(timeline.slides.map(slide => [slide.id, slide.end]));
+  const groups = new Map();
+  const activeInk = () => [...groups.values()].flat();
+  const sources = new Set(chapter.sourceDocuments ?? []);
+  const seenSources = new Set();
+  let whole = false;
+  let started = false;
+  const report = (step, message) => issues.push(`${step.slideId}: ${message}`);
+  for (const step of timeline.steps) {
+    if (step.slideId.endsWith(':opening')) continue;
+    if (step.type === 'turn' && started) report(step, 'The chapter uses more than one teaching sheet');
+    started = true;
+    if (step.type === 'replace') report(step, 'Sheet ink must be erased and drawn explicitly');
+    if (step.type === 'camera' && step.end - step.start < fps) report(step, 'Camera move is shorter than one second');
+    if (step.type === 'erase') {
+      if (!step.ids?.length || step.end - step.start < fps * .5) report(step, 'Rewrite needs a visible, targeted erasure');
+      for (const id of step.ids ?? []) {
+        if (!groups.delete(id)) report(step, `Erases missing ink ${id}`);
+        if (sources.has(id)) report(step, `Erases source document ${id}`);
+      }
+    }
+    if (step.type === 'draw') for (const id of step.ids) {
+      const strokes = ink[id] ?? [];
+      const existing = activeInk();
+      const strokeIds = new Set();
+      if (groups.has(id)) report(step, `Redraws visible group ${id}`);
+      for (const stroke of strokes) {
+        const mark = stroke.mark;
+        if (strokeIds.has(stroke.id) || existing.some(other => other.id === stroke.id ||
+            (mark?.text && !mark.kindTag && !mark.material && other.mark?.text === mark.text
+              && !other.mark.kindTag && !other.mark.material))) {
+          report(step, `Draws a second copy of ${stroke.id}`);
+        }
+        strokeIds.add(stroke.id);
+        if (mark?.kind === 'enclosure' && !closed(stroke.outlinePath)) report(step, `Outline is incomplete for ${stroke.id}`);
+        if (!mark?.text || mark.material || /^\d+$/.test(mark.text)) continue;
+        if (![...lineText.values()].some(text => text.includes(mark.spokenAs ?? mark.text))
+            && !material.flat().some(text => text.includes(mark.text))) {
+          report(step, `Label ${mark.text} needs a matching spoken phrase`);
+        }
+        for (const {word, line} of chapter.terms ?? []) {
+          if (mark.text.includes(word) && ids.indexOf(step.slideId) < ids.indexOf(line)) report(step, `Label uses ${word} before its explanation`);
+        }
+      }
+      if (sources.has(id)) {
+        const expected = material[[...sources].indexOf(id)];
+        const actual = strokes.filter(stroke => stroke.mark?.material).map(stroke => stroke.mark.text);
+        if (seenSources.has(id) || !expected || actual.join('') !== expected.join('')) {
+          report(step, `Source document ${id} must be drawn once and in full`);
+        }
+        seenSources.add(id);
+      }
+      groups.set(id, strokes);
+    }
+    if (step.type !== 'hold' || step.end !== slideEnds.get(step.slideId)) continue;
+    const marks = activeInk().flatMap(stroke => stroke.mark ?? []);
+    const camera = step.cameraTo;
+    if (step.end - step.start >= fps && camera.width === 3840 && camera.height === 2160 && sources.size === seenSources.size &&
+        marks.every(mark => left(mark) >= camera.x && right(mark) <= camera.x + camera.width &&
+          top(mark) >= camera.y && bottom(mark) <= camera.y + camera.height)) whole = true;
+    const boxes = marks.filter(mark => mark.kindBox);
+    const hasKinds = marks.some(mark => mark.kindTag);
+    for (const [index, box] of boxes.entries()) {
+      const names = marks.filter(mark => mark.nameOf === box.id);
+      if (!names.length || names.some(name => !close(name.x, box.x)) ||
+          !close((Math.min(...names.map(top)) + Math.max(...names.map(bottom))) / 2, box.y)) {
+        report(step, `Name is not centered in ${box.id}`);
+      }
+      const tag = marks.filter(mark => mark.kindTag?.box === box.id);
+      if (hasKinds && (tag.length !== 2 || tag[0].kindTag.part !== 'icon' || tag[1].kindTag.part !== 'word' ||
+          tag.some(part => !close(part.y, top(box))) || right(tag[1]) > right(box) ||
+          right(box) - right(tag[1]) > 48 || right(tag[0]) > left(tag[1]))) {
+        report(step, `Kind icon and word need to sit on the top-right border of ${box.id}`);
+      }
+      for (const other of boxes.slice(index + 1)) {
+        const gap = Math.hypot(Math.max(0, left(box) - right(other), left(other) - right(box)),
+          Math.max(0, top(box) - bottom(other), top(other) - bottom(box)));
+        if (gap < minimumBoxGap) report(step, `Gap from ${box.id} to ${other.id} is below ${minimumBoxGap}px`);
+      }
+    }
+  }
+  for (const id of sources) if (!seenSources.has(id)) issues.push(`Missing source document ${id}`);
+  if (!whole) issues.push('Chapter needs a hold on the whole 3840x2160 sheet');
+  return [...new Set(issues)];
+}
+
+module.exports = {checkSheet};

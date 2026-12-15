@@ -19,7 +19,8 @@ function voiceOption(args) {
 
 function narrationLines(story, chapter, scene) {
   const lines = chapter.scenes.flatMap(scene => scene.captions.flatMap((caption, index) => caption.narration ? [{
-    id: captionId(scene, index), scene: scene.id, text: caption.narration, speechInput: caption.speechInput, pointsTo: caption.pointsTo,
+    id: captionId(scene, index), scene: scene.id, text: caption.narration,
+    caption: caption.text === caption.narration ? undefined : caption.text, speechInput: caption.speechInput, pointsTo: caption.pointsTo,
     gap: index === scene.captions.length - 1 ? .15 : .03,
   }] : []));
   if (!lines.length) return lines;

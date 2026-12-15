@@ -2,13 +2,13 @@
 
 ## Use the sheet
 
-Everything enters by being drawn. Use `draw` for each new mark in the order the caption describes it. Trace each box outline, draw each arrow from tail to head, and write each word left to right. Draw icons and highlights too. Use `camera` to show other parts of the sheet and erase only at scene ends. You can move a word that is already on the board into a node as you draw its box. A `replace` step or an opacity change cannot add new ink.
+Everything enters by being drawn. Use `draw` for each new mark in the order the caption describes it. Trace each box outline, draw each arrow from tail to head, and write each word left to right. Draw icons and highlights too. Use `camera` to show other parts of the sheet and use a targeted eraser sweep when the drawing changes. You can move a word that is already on the board into a node as you draw its box. A `replace` step or an opacity change cannot add new ink.
 
-Wipe a small sheet after the reader has seen the whole scene. On a large sheet, move the camera to the current drawing, then show the whole sheet before turning it. Erase a finished mark while the viewer can still see it.
+Wipe a small sheet after the reader has seen the whole scene. On a large sheet, move the camera to the current drawing, and hold the whole sheet at least once in the chapter. Revisit an earlier document or diagram with the camera. Turn the page visibly when the subject changes. For a correction, sweep away the affected ink and draw its replacement in place. Keep the unchanged parts of arrows and their labels.
 
 Draw the chapter number and title from the scene list. Underline the title with at most 8% of its width extending past either edge. Put the chapter point in the opening caption and speak it with the number and title. Start the opening narration as the title pen starts. Erase the opening within 0.5 seconds. Keep numbered scene headings in the scene list and continue directly between the teaching drawings.
 
-Plan a large sheet as one 3840 × 2160 drawing. Begin with a 1920 × 1080 view. After drawing a part, pull back to add its connection. Keep text and icons inside the frame. Use 56 px for body text and 84 px for headings so they stay legible when the camera shows the full sheet. Hold that view for at least four seconds, then turn the page.
+Plan a large sheet as one 3840 × 2160 drawing. Begin with a 1920 × 1080 view. After drawing a part, pull back to add its connection. Keep text and icons inside the frame. Use 56 px for body text and 84 px for headings so they stay legible when the camera shows the full sheet. Leave this view on screen long enough to see how the parts relate.
 
 ## Lay out the marks
 
@@ -25,7 +25,11 @@ The checker flags a horizontal difference greater than 1% of frame width between
 - Good still. Three stacked document cards fit the longest line in the stack, and the camera makes the aligned cards fill most of the board height.
 - Bad still. The cards step in and out at both edges, and their labels sit at different distances from the cards.
 
-Use captions for sentences. Draw headings, names, arrow labels, and short tags of at most 12 full-width units. Keep labels of six or more characters out of the caption shown with them. Use the full names declared in `story.example.terms` where the example needs a longer name or the narration says that name. Put document lines that viewers need to inspect in `story.example.material` and set `mark.material` to `true` on the corresponding strokes. A frame can show six text-bearing boxes and 96 full-width text units. The checker counts a printable ASCII character as 0.57 units. Draw label-and-value relationships and alternatives with marks instead of spacing or slashes.
+Use captions for sentences. Draw headings, names, arrow labels, and short tags of at most 12 full-width units. Keep labels of six or more characters out of the caption except for declared item names and phrases shared deliberately with the narration. Use the full names declared in `story.example.terms` where the example needs a longer name or the narration says that name. Put document lines that viewers need to inspect in `story.example.material` and set `mark.material` to `true` on the corresponding strokes. An isolated view can show six text-bearing boxes and 96 full-width text units. A persistent sheet preserves its spatial relationships in the wider view. The checker counts a printable ASCII character as 0.57 units. Draw label-and-value relationships and alternatives with marks instead of spacing or slashes.
+
+Use `kindTag` to place an icon and word on the top-right border of a graph box. Center the name inside the box on both axes. Leave at least 48 board pixels between graph boxes.
+
+Keep all marked source document lines verbatim. Assign them to `sourceDocuments` in the order declared in `story.example.material`. A lifted word travels from its highlighted source to its box while the original stays legible.
 
 ## Review the drawings
 
@@ -33,5 +37,5 @@ Open each scene with the idea in the running example. After the viewer sees what
 
 Check the storyboard for missing steps. Use a still from the end of each hold to check legibility and continuity. Fix the board and rebuild the stills and scene list before rendering any requested scene.
 
-Use `at` on a draw step to start the ink at the phoneme onset of its phrase. The pen works at 24 characters/s for writing and 2,100 board px/s for strokes, with one frame between successive marks in a group. The checks allow 19–29 characters/s and 1,680–2,520 board px/s with frame rounding. They also check for a speed jump of more than 35% between nearby marks of the same kind. Hold finished ink through the rest of the line. If the line runs out of drawing time, carry ink forward, begin earlier where the narration permits, or simplify the drawing. Run `npm run check:boards` and `npm run check:video` to check text, timing, and progressive drawing. Pass `-- --chapter <chapter-id>` to check a single chapter. Inspect frames during each entrance to confirm that custom strokes visibly follow the pen progress.
+Use `at` on a draw step to start the ink at the phoneme onset of its phrase. The pen works at 24 characters/s for writing and 2,100 board px/s for strokes, with one frame between successive marks in a group. The checks allow 19–29 characters/s and 1,680–2,520 board px/s with frame rounding. They also check for a speed jump of more than 35% between nearby marks of the same kind. Hold finished ink through the rest of the line. If the line runs out of drawing time, carry ink forward, begin earlier where the narration permits, or simplify optional marks. Start earlier to finish every source sentence and close every box outline. Run `npm run check:boards` and `npm run check:video` to check text, timing, and progressive drawing. Pass `-- --chapter <chapter-id>` to check a single chapter. Inspect frames during each entrance to confirm that custom strokes visibly follow the pen progress.
 Keep the `.opening.json` file beside a rendered chapter video so the check can verify the opening against the scene list and the rendered file.

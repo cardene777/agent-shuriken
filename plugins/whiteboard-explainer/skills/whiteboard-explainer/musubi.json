@@ -5,6 +5,26 @@
       "version": "^1.0.0",
       "integrity": "sha256-sEkq01XSe69PqnaIgAJScoL24WprMXK9DVVNcmag+aM=",
       "optional": true
+    },
+    "japanese-writing/rules": {
+      "version": "^1.0.0",
+      "integrity": "sha256-7NqCvIgbsj6xeXeMy+MAvskWF86Q/C2tTrQwfUAFzOM=",
+      "optional": true,
+      "when": {
+        "languages": [
+          "ja"
+        ]
+      }
+    },
+    "japanese-speaking/narration": {
+      "version": "^1.0.0",
+      "integrity": "sha256-Ceb9yoIpes9l/onC4esirtieoMs1G5A06P+S1PiE0vk=",
+      "optional": true,
+      "when": {
+        "languages": [
+          "ja"
+        ]
+      }
     }
   }
 }
