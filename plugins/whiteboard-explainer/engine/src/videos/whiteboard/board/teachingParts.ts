@@ -85,12 +85,12 @@ export function jobLabel(id: string, index: number, word: string, spokenAs: stri
 }
 
 export const phraseSlot = {
-  person: {type: 'person', symbol: 'person', word: '人', color: teachingColors.people},
-  place: {type: 'place', symbol: 'globe', word: '場所', color: colors.teal},
-  thing: {type: 'thing', symbol: 'topic', word: '物', color: teachingColors.document},
-  subject: {type: 'subject', symbol: 'topic', word: '物', color: teachingColors.document},
-  year: {type: 'year', symbol: 'calendar', word: '年', color: teachingColors.violet},
-  award: {type: 'award', symbol: 'trophy', word: '物', color: teachingColors.violet},
+  person: {type: 'person', symbol: 'person', word: '\u4eba', color: teachingColors.people},
+  place: {type: 'place', symbol: 'globe', word: '\u5834\u6240', color: colors.teal},
+  thing: {type: 'thing', symbol: 'topic', word: '\u7269', color: teachingColors.document},
+  subject: {type: 'subject', symbol: 'topic', word: '\u7269', color: teachingColors.document},
+  year: {type: 'year', symbol: 'calendar', word: '\u5e74', color: teachingColors.violet},
+  award: {type: 'award', symbol: 'trophy', word: '\u7269', color: teachingColors.violet},
 } as const satisfies Record<string, {type: BoxSize; symbol: IconName; word: string; color: string}>;
 
 export type PhraseSlot = typeof phraseSlot[keyof typeof phraseSlot];
