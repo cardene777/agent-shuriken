@@ -60,16 +60,21 @@ try {
   });
   if (lines.length) {
     const [start, end] = frameRange ?? [0, timeline.duration - 1];
+    const frames = end - start + 1;
+    const duration = frames / FPS;
+    const samples = Math.round(duration * 48000);
     const mix = join(staging, 'mix.json');
     const wav = join(staging, 'narration.wav');
-    await writeFile(mix, JSON.stringify({fps: FPS, frames: end - start + 1, cues: cues.map(cue => ({
+    await writeFile(mix, JSON.stringify({fps: FPS, frames, cues: cues.map(cue => ({
       id: cue.id, start: cue.start - start, file: clips[cue.id].file,
     }))}));
     execFileSync('python3', [script('./voice_mix.py'), mix, wav], {stdio: 'inherit'});
+    // Loudness normalization and resampling can add samples beyond the picture.
+    const filters = `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=${samples}`;
     execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', renderFile, '-i', wav,
-      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
-      '-ar', '48000', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', output], {stdio: 'inherit'});
-    const report = {voice, clips, cues, fps: FPS, duration: (end - start + 1) / FPS};
+      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', filters, '-t', String(duration),
+      '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', output], {stdio: 'inherit'});
+    const report = {voice, clips, cues, fps: FPS, duration};
     await writeFile(narration.sidecar(output), JSON.stringify(report, null, 2) + '\n');
   }
   await rename(output, join(dir, name));
