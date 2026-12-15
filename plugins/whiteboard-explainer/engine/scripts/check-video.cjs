@@ -46,8 +46,8 @@ function checkInkEntries(timeline, ink, [start, end]) {
   for (let frame = Math.max(0, start - 1); frame <= end; frame++) {
     const {active, drawings} = boardTimelineState(timeline, frame);
     const current = new Set();
-    for (const {id, progress, together, frames} of drawings) {
-      for (const stroke of drawInOrder(ink[id] ?? [], progress, together, frames)) {
+    for (const {id, progress, together, frames, fixedPace} of drawings) {
+      for (const stroke of drawInOrder(ink[id] ?? [], progress, together, frames, fixedPace)) {
         if (stroke.mark?.virtual && stroke.weight <= 0) continue;
         // Track ink even off camera so a pan over existing ink isn't an entrance.
         const key = JSON.stringify([id, stroke.id]);
@@ -91,25 +91,62 @@ function checkBoardContent(timeline, ink, [start, end], material = [], itemNames
   return [...problems];
 }
 
+function checkArrowEndpoints(timeline, ink, [start, end]) {
+  const {boardInkFrame} = require('./board-model.cjs');
+  const {arrowEndpointChecks} = require('./readability.cjs');
+  const problems = new Set();
+  for (const step of timeline.steps) {
+    const frame = Math.min(step.end - 1, end);
+    if (frame < start || step.start > end || step.type === 'erase' || step.type === 'turn') continue;
+    const state = boardInkFrame(timeline, ink, frame);
+    const visible = new Set(state.visible.filter(mark => mark.complete).map(mark => mark.id));
+    const strokes = state.drawings.flatMap(item => item.strokes).filter(stroke => stroke.progress >= 1);
+    const marks = new Map(strokes.flatMap(stroke => {
+      const mark = stroke.markAt ? stroke.markAt(stroke.scheduled) : stroke.mark;
+      return mark ? [[mark.id, mark]] : [];
+    }));
+    for (const {id, route} of strokes) {
+      if (!route?.ports || !visible.has(id)) continue;
+      for (const endpoint of [route.from, route.to]) {
+        if (!marks.has(endpoint)) problems.add(`${step.slideId}: ${id} has no board endpoint ${endpoint}`);
+      }
+      arrowEndpointChecks(route, marks, (id, issue) => problems.add(`${step.slideId}: ${id}: ${issue}`));
+    }
+  }
+  return [...problems];
+}
+
 function checkDrawSpeed(timeline, ink, fps, [start, end]) {
   require('./board-model.cjs');
-  const {drawSchedule, drawWork, minimumDrawRate} = require('../src/videos/whiteboard/board/boardInk');
+  const {drawSchedule, drawWork, drawRate} = require('../src/videos/whiteboard/board/boardInk');
   const problems = [];
+  const previous = {};
   for (const step of timeline.steps) {
     if (step.type !== 'draw' || step.end <= start || step.start > end) continue;
     const each = (step.end - step.start) / step.ids.length;
     for (const [index, id] of step.ids.entries()) {
-      const frames = Math.round(each * (index + 1)) - Math.round(each * index);
-      const schedule = drawSchedule(ink[id] ?? [], frames, fps);
+      const begin = Math.round(each * index);
+      const frames = Math.round(each * (index + 1)) - begin;
+      const schedule = drawSchedule(ink[id] ?? [], frames, fps, step.fixedPace ?? false);
       if (schedule.at(-1)?.end > frames - 2) problems.push(step.slideId + ': ' + id + ' has too few frames to draw each mark');
       for (const {stroke, start, end} of schedule) {
-        if (end - start <= 1) continue; // The renderer cannot schedule a fraction of a frame.
-        const work = drawWork(stroke);
-        for (const [unit, amount] of Object.entries(work)) {
-          const rate = amount * fps / (end - start);
-          if (amount && rate < minimumDrawRate[unit]) {
-            problems.push(`${step.slideId}: ${stroke.id} draws at ${rate.toFixed(1)} ${unit}/s (minimum ${minimumDrawRate[unit]})`);
+        for (const [unit, amount] of Object.entries(drawWork(stroke))) {
+          if (!amount) continue;
+          const duration = end - start;
+          const rate = amount * fps / duration;
+          const slowest = amount * fps / (duration + .5);
+          const fastest = duration === 1 ? Infinity : amount * fps / (duration - .5);
+          const {min, max} = drawRate[unit];
+          if (fastest < min || slowest > max) {
+            problems.push(`${step.slideId}: ${stroke.id} draws at ${rate.toFixed(1)} ${unit}/s (range ${min}–${max})`);
           }
+          const absoluteStart = step.start + begin + start;
+          const neighbor = previous[unit];
+          if (neighbor && absoluteStart - neighbor.end <= fps / 3 &&
+              Math.max(slowest / neighbor.fastest, neighbor.slowest / fastest) > 1.35) {
+            problems.push(`${step.slideId}: visible speed jump between ${neighbor.id} and ${stroke.id} (${unit}/s)`);
+          }
+          previous[unit] = {slowest, fastest, end: step.start + begin + end, id: stroke.id};
         }
       }
     }
@@ -152,6 +189,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS, range);
   problems.push(...checkTitles(board), ...openingCaptionProblems(board));
   problems.push(...checkInkEntries(timeline, ink, range));
+  problems.push(...checkArrowEndpoints(timeline, ink, range));
   const example = require('./story.cjs').readStory().example;
   problems.push(...checkBoardContent(timeline, ink, range, example?.material, Object.values(example?.terms ?? {})));
   problems.push(...checkDrawSpeed(timeline, ink, FPS, range));

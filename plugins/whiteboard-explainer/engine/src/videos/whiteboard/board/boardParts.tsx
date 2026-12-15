@@ -46,8 +46,8 @@ export function boxSeries(id: string, axis: 'row' | 'column', widths: readonly n
     : widths.map(() => center);
   return {
     width, positions,
-    frame(index: number, boxId: string, y: number, h: number, color: string, parents: string[] = [], bubble = false) {
-      const stroke = enclosure(boxId, positions[index], y, width, h, color, parents, bubble);
+    frame(index: number, boxId: string, y: number, h: number, color: string, parents: string[] = [], bubble = false, custom?: string) {
+      const stroke = enclosure(boxId, positions[index], y, width, h, color, parents, bubble, custom);
       if (stroke.mark) stroke.mark.boxSeries = {id, axis};
       return stroke;
     },

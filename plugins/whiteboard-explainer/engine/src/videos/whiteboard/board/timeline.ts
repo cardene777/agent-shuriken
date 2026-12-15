@@ -3,7 +3,13 @@ import {Easing, interpolate} from 'remotion';
 export type CameraRect = {x: number; y: number; width: number; height: number};
 
 export type CameraStep = {type: 'camera'; to: CameraRect; seconds: number};
-export type DrawStep = {type: 'draw'; ids: readonly string[]; seconds: number};
+export type DrawStep = {
+  type: 'draw';
+  ids: readonly string[];
+  seconds: number;
+  at?: string | readonly string[];
+  fixedPace?: boolean;
+};
 export type ReplaceStep = {type: 'replace'; ids: readonly string[]; seconds: number; animate?: boolean};
 export type HoldStep = {type: 'hold'; seconds: number};
 export type EraseStep = {type: 'erase'; seconds: number; ids?: readonly string[]};
@@ -15,8 +21,6 @@ export type BoardSlide = {
   caption: string;
   steps: readonly BoardStep[];
   keepFinalHold?: boolean;
-  headingFor?: string;
-  narrateAfterDrawing?: boolean;
 };
 
 type TimedStep = BoardStep & {
@@ -35,7 +39,7 @@ export type BoardTimeline = {
   slides: readonly (BoardSlide & {start: number; end: number})[];
 };
 
-export type NarrationTiming = Readonly<Record<string, {text: string; caption?: string; seconds: number; gap: number}>>;
+export type NarrationTiming = Readonly<Record<string, {text: string; caption?: string; seconds: number; gap: number; pointing?: Readonly<Record<string, number>>}>>;
 
 export function timeNarration(timeline: BoardTimeline, narration: NarrationTiming, fps: number) {
   const cues: {id: string; start: number; end: number}[] = [];
@@ -47,54 +51,64 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
     if (!stepsBySlide.has(step.slideId)) stepsBySlide.set(step.slideId, []);
     stepsBySlide.get(step.slideId)!.push(step);
   }
-  const prepared = timeline.slides.flatMap((slide, i) => {
-    if (slide.headingFor && narration[slide.headingFor]) return [];
-    const line = narration[slide.id];
-    const previous = timeline.slides[i - 1];
-    const heading = line && previous?.headingFor === slide.id ? previous : undefined;
-    const headingSteps = heading ? stepsBySlide.get(heading.id)! : [];
-    const original = [...headingSteps, ...stepsBySlide.get(slide.id)!];
-    const durations = original.map((step, index) =>
-      index < headingSteps.length && step.type === 'hold' ? Math.ceil(.18 * fps) : step.end - step.start);
-    const finalHold = original.map(step => step.type).lastIndexOf('hold');
-    const draw = original.findIndex(step => step.type === 'draw');
-    const speakWhileDrawing = draw >= 0 && (heading || !slide.narrateAfterDrawing);
-    const firstSpoken = speakWhileDrawing ? draw : finalHold;
-    const lead = speakWhileDrawing ? 1 : 0;
-    const before = durations.slice(0, firstSpoken).reduce((sum, frames) => sum + frames, 0);
-    return {slide, heading, headingSteps, line, original, durations, finalHold, firstSpoken, lead, before};
-  });
-  const slides = prepared.flatMap(({slide, heading, headingSteps, line, original, durations, finalHold, firstSpoken, lead, before}, i) => {
+  const voiceLead = (first: TimedStep) =>
+    (first.type === 'camera' || first.type === 'turn' ? Math.min(1, first.end - first.start) : 0) + 1;
+  const slides = timeline.slides.map((slide, index) => {
     const start = cursor;
-    const voiceStart = start + before + lead;
-    if (line) {
-      const soundFrames = Math.ceil(line.seconds * fps);
-      const gapFrames = Math.ceil(line.gap * fps);
-      const throughDrawing = durations.slice(firstSpoken, finalHold).reduce((sum, frames) => sum + frames, 0);
-      const trailing = durations.slice(finalHold + 1).reduce((sum, frames) => sum + frames, 0);
-      const next = prepared[i + 1];
-      const nextLead = next?.line ? next.before + next.lead : 0;
-      const minimumHold = slide.keepFinalHold ? durations[finalHold] : 1;
-      durations[finalHold] = Math.max(minimumHold, soundFrames + lead - throughDrawing,
-        soundFrames + lead + gapFrames - throughDrawing - trailing - nextLead);
-      cues.push({id: slide.id, start: voiceStart, end: voiceStart + soundFrames});
-    }
+    const line = narration[slide.id];
     const caption = line?.caption ?? line?.text ?? slide.caption;
-    let bodyStart = start;
+    const original = stepsBySlide.get(slide.id)!;
+    const voiceStart = start + voiceLead(original[0]);
+    const next = timeline.slides[index + 1];
+    const nextLead = next && narration[next.id] ? voiceLead(stepsBySlide.get(next.id)![0]) : 0;
+    const voiceEnd = voiceStart + (line ? Math.ceil(line.seconds * fps) : 0);
+    const finalHold = original.map(step => step.type).lastIndexOf('hold');
+    const trailing = original.slice(finalHold + 1).reduce((sum, step) => sum + step.end - step.start, 0);
+    if (line) cues.push({id: slide.id, start: voiceStart, end: voiceEnd});
+    let previousDraw = false;
     for (const [i, step] of original.entries()) {
-      const end = cursor + durations[i];
-      steps.push({...step, slideId: slide.id, caption: line && end <= voiceStart ? '' : caption,
-        captionFrom: line ? voiceStart : undefined, start: cursor, end});
-      cursor = end;
-      if (i + 1 === headingSteps.length) bodyStart = end;
+      const append = (entry: TimedStep, frames: number) => {
+        if (frames <= 0) return;
+        steps.push({...entry, start: cursor, end: cursor + frames, caption,
+          captionFrom: line ? voiceStart : undefined});
+        cursor += frames;
+      };
+      const wait = {...step, type: 'hold' as const, cameraTo: step.cameraFrom};
+      const following = original[i + 1];
+      const transition = step.type === 'erase' || step.type === 'camera';
+      const cue = step.type === 'draw' ? step.at
+        : transition && following?.type === 'draw' ? following.at : undefined;
+      if (line && typeof cue === 'string') {
+        const onset = line.pointing?.[cue];
+        if (onset === undefined || !Number.isFinite(onset) || onset < 0 || voiceStart + onset * fps >= voiceEnd) {
+          throw new Error(`${slide.id}: missing phoneme alignment for "${cue}"`);
+        }
+        // Keep the earlier drawing visible until the new drawing is about to start.
+        const lead = transition ? step.end - step.start : 0;
+        append(wait, Math.max(0, voiceStart + Math.round(onset * fps) - lead - cursor));
+      }
+      if (line && step.type === 'draw' && previousDraw && steps.at(-1)?.type === 'draw') append(wait, 1);
+      let frames = step.end - step.start;
+      if (line && step.type === 'hold') {
+        if (i === finalHold) {
+          const desiredEnd = voiceEnd + Math.max(trailing, Math.ceil(line.gap * fps) - nextLead);
+          if (original.some(item => item.type === 'draw' && item.fixedPace) && cursor > desiredEnd - trailing) {
+            throw new Error(`${slide.id}: drawing exceeds the speech window by ${((cursor - desiredEnd + trailing) / fps).toFixed(2)}s`);
+          }
+          frames = Math.max(slide.keepFinalHold ? frames : 0, desiredEnd - trailing - cursor);
+        } else {
+          frames = 0;
+        }
+      }
+      append(step, frames);
+      previousDraw = step.type === 'draw';
     }
-    const body = {...slide, caption, start: bodyStart, end: cursor};
-    return heading ? [{...heading, start, end: bodyStart}, body] : [body];
+    return {...slide, caption, start, end: cursor};
   });
   return {timeline: {steps, slides, duration: cursor}, cues};
 }
 
-export type DrawProgress = {id: string; progress: number; together?: boolean; frames?: number};
+export type DrawProgress = {id: string; progress: number; together?: boolean; frames?: number; fixedPace?: boolean};
 export type PartialEraseProgress = {ids: readonly string[]; progress: number};
 
 const clamp = (value: number) => Math.max(0, Math.min(value, 1));
@@ -205,10 +219,10 @@ export function boardTimelineState(timeline: BoardTimeline, frame: number) {
       const begin = step.start + Math.round(each * index);
       const end = step.start + Math.round(each * (index + 1));
       const frames = end - begin;
-      if (frames < 2 && frame >= end - 1) drawings.set(id, {id, progress: 1, frames});
+      if (frames < 2 && frame >= end - 1) drawings.set(id, {id, progress: 1, frames, fixedPace: step.fixedPace});
       if (frames < 2) continue;
       const progress = clamp((frame - begin) / (frames - 1));
-      if (progress > 0) drawings.set(id, {id, progress, frames});
+      if (progress > 0) drawings.set(id, {id, progress, frames, fixedPace: step.fixedPace});
     }
   }
   return {

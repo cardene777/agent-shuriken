@@ -3,7 +3,7 @@ const {boardTimelineState, boards, videoBoards, isPan, FPS} = require('./board-m
 const {readStory, selectStory} = require('./story.cjs');
 const {checkBoardContent, checkDrawSpeed} = require('./check-video.cjs');
 const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
-const {pictureChecks, framingChecks, arrowChecks, stackChecks, containerChecks} = require('./readability.cjs');
+const {pictureChecks, framingChecks, arrowChecks, arrowEndpointChecks, stackChecks, containerChecks} = require('./readability.cjs');
 const story = readStory();
 const {chapters: selected} = selectStory(story, process.argv.slice(2), 'check:boards');
 const selectedIds = new Set(selected.map(chapter => chapter.id));
@@ -267,6 +267,7 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks}, slide, fram
     if (length < 120) report(chapter, slide, stroke.id, 'Arrow shaft is too short', length);
 
     arrowChecks(stroke.route, length, declaredMarks, reportFrame, texts);
+    arrowEndpointChecks(stroke.route, marksById, reportFrame);
     const endpointIds = relatedEndpointIds(stroke.route, marksById);
     for (const enclosure of enclosures) {
       if (endpointIds.has(enclosure.id)) continue;
@@ -442,7 +443,7 @@ for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
   for (const problem of [...checkTitles(board), ...openingCaptionProblems(board)]) problems.add(problem);
   const chapter = {number: board.id, timeline: board.timeline, ink: board.ink, declaredMarks: new Map()};
   for (const step of board.timeline.steps) {
-    if (step.type === 'hold' && /:(opening|heading)$/.test(step.slideId)) {
+    if (step.type === 'hold' && step.slideId.endsWith(':opening')) {
       titleCount++;
       checkSlide(chapter, step.slideId, step.end - 1);
       const captionLength = Array.from(step.caption).length;

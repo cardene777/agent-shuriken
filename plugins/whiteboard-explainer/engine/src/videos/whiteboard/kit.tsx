@@ -183,9 +183,10 @@ function backAlong(points: Point[], distance: number) {
   return {point: points[0], index: 1};
 }
 
-export function arrowGeometry(d: string, from: Boundary, to: Boundary) {
-  const fromStart = trimToGap(pathSamples(d), from, 16);
-  const centerline = trimToGap([...fromStart].reverse(), to, 13).reverse();
+export function arrowGeometry(d: string, from: Boundary, to: Boundary, gap?: 0) {
+  const samples = pathSamples(d);
+  const fromStart = gap === 0 ? samples : trimToGap(samples, from, 16);
+  const centerline = gap === 0 ? fromStart : trimToGap([...fromStart].reverse(), to, 13).reverse();
   const tip = centerline.at(-1)!;
   const before = backAlong(centerline, 30).point;
   const direction = Math.atan2(tip.y - before.y, tip.x - before.x);

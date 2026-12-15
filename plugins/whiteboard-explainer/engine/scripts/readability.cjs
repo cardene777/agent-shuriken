@@ -199,6 +199,36 @@ function containerChecks(enclosures, declaredMarks, report) {
   }
 }
 
+function arrowEndpointChecks(route, marksById, report) {
+  const {ports, arrow, id} = route;
+  const sides = {left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1]};
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (const end of ['from', 'to']) {
+    const box = marksById.get(route[end]);
+    const port = ports?.[end];
+    if (!port || box?.kind !== 'enclosure' || box.virtual) continue;
+    const [nx, ny] = sides[port.side];
+    const along = port.position - .5;
+    const expected = {x: box.x + (nx ? nx / 2 : along) * box.w,
+      y: box.y + (ny ? ny / 2 : along) * box.h};
+    const endpoint = end === 'from' ? arrow.shaft[0] : arrow.tip;
+    const near = end === 'from' ? arrow.shaft.find(point => distance(point, endpoint) >= 12)
+      : {x: (arrow.left.x + arrow.right.x) / 2, y: (arrow.left.y + arrow.right.y) / 2};
+    if (distance(endpoint, expected) > 4) {
+      report(id, end === 'from' ? 'Arrow shaft misses its source box edge' : 'Arrow tip misses its target box edge');
+    }
+    if (!near || (nx * (near.x - endpoint.x) + ny * (near.y - endpoint.y)) / distance(near, endpoint) < .7) {
+      report(id, end === 'from' ? 'Arrow must leave its source box' : 'Arrowhead must point into its target box');
+    }
+  }
+  const width = distance(arrow.left, arrow.right);
+  const base = {x: (arrow.left.x + arrow.right.x) / 2, y: (arrow.left.y + arrow.right.y) / 2};
+  if (width < 20 || width > 36 || Math.abs(distance(base, arrow.tip) / width - Math.sqrt(3) / 2) > .1 ||
+      distance(arrow.shaft.at(-1), base) > 8) {
+    report(id, 'Arrowhead is malformed or detached from its shaft');
+  }
+}
+
 function arrowChecks(route, length, marksById, report, labels = []) {
   const from = marksById.get(route.from);
   const to = marksById.get(route.to);
@@ -216,4 +246,4 @@ function arrowChecks(route, length, marksById, report, labels = []) {
   }
 }
 
-module.exports = {pictureChecks, framingChecks, arrowChecks, stackChecks, containerChecks, textWidth};
+module.exports = {pictureChecks, framingChecks, arrowChecks, arrowEndpointChecks, stackChecks, containerChecks, textWidth};

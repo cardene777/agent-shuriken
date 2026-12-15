@@ -15,6 +15,18 @@
       [
         "ピエール・キュリーは",
         "ラジウムを発見した。"
+      ],
+      [
+        "マリー・キュリー",
+        "パリ大学 放射能"
+      ],
+      [
+        "キュリー夫人 1903年",
+        "ノーベル物理学賞"
+      ],
+      [
+        "ピエール・キュリー",
+        "ラジウム"
       ]
     ],
     "terms": {
@@ -226,13 +238,13 @@
                 {
                   "phrase": "これで",
                   "ink": [
-                    "graph", "separate-nodes", "discovery", "separate-kinds"
+                    "graph", "separate-nodes", "radioactivity", "discovery", "separate-kinds"
                   ]
                 },
                 {
                   "phrase": "この図",
                   "ink": [
-                    "graph", "separate-nodes", "discovery", "separate-kinds"
+                    "graph", "separate-nodes", "radioactivity", "discovery", "separate-kinds"
                   ]
                 }
               ]

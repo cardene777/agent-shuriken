@@ -329,7 +329,7 @@ export function portedEdge(
     throw new Error('Arrow must be horizontal or vertical ' + id);
   }
   const d = `M${fromPoint.x} ${fromPoint.y} L${toPoint.x} ${toPoint.y}`;
-  const arrow = arrowGeometry(d, markBoundary(from), markBoundary(to));
+  const arrow = arrowGeometry(d, markBoundary(from), markBoundary(to), 0);
   return {
     id,
     weight: 1.45,
@@ -356,7 +356,7 @@ export function portedElbowEdge(
   to: string,
   toSide: BoxSide,
   toPosition: number,
-  bend: 'horizontal-first' | 'vertical-first',
+  bend: 'horizontal-first' | 'vertical-first' | 'horizontal-middle',
   color = teal,
 ): Stroke {
   const fromMark = marks.get(from);
@@ -367,8 +367,10 @@ export function portedElbowEdge(
   const corner = bend === 'horizontal-first'
     ? {x: toPoint.x, y: fromPoint.y}
     : {x: fromPoint.x, y: toPoint.y};
-  const d = `M${fromPoint.x} ${fromPoint.y} L${corner.x} ${corner.y} L${toPoint.x} ${toPoint.y}`;
-  const arrow = arrowGeometry(d, markBoundary(from), markBoundary(to));
+  const midX = (fromPoint.x + toPoint.x) / 2;
+  const middle = bend === 'horizontal-middle' ? `H${midX} V${toPoint.y}` : `L${corner.x} ${corner.y}`;
+  const d = `M${fromPoint.x} ${fromPoint.y} ${middle} L${toPoint.x} ${toPoint.y}`;
+  const arrow = arrowGeometry(d, markBoundary(from), markBoundary(to), 0);
   return {
     id,
     weight: 1.65,

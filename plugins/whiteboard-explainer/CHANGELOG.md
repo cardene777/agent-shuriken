@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep scene headings in the review page, pace the pen independently of narration, and connect the graph's arrows to both box edges.
+
 - Start narration with the pen, check encoded pauses and pointing phrases, and switch voices in the offline player at the same point in a line. Redraw the knowledge-graph example with full names, one merged node, and four recap diagrams.
 
 - Answer the knowledge-graph example's opening question across four connected scenes, and check narration links and the timing of the ink each line points to.

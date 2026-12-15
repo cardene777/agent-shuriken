@@ -1,5 +1,6 @@
 import {ink, teal, gold, writingWidth} from '../kit';
 import {label, pen, type Stroke} from '../part1/chapterCore';
+import {paceSlides} from './boardInk';
 import {createBoardTimeline, type BoardTimeline, type BoardSlide} from './timeline';
 
 type Scene = {id: string; title: string; captions: {text: string; narration?: string}[]};
@@ -24,13 +25,11 @@ export function titleBoards(chapter: Chapter, number: number, lang?: string) {
     ? narration!.slice(spokenTitle.length).trim() || point : point;
   return {
     opening: {id: chapter.id + ':opening', number: heading, title: headingText(chapter.title), point, narration, caption},
-    scenes: chapter.scenes.map((scene, index) => ({
-      id: scene.id + ':heading', number: sceneNumber(number, index + 1), title: headingText(scene.title),
-    })),
+
   };
 }
 
-type Title = ReturnType<typeof titleBoards>['opening'] | ReturnType<typeof titleBoards>['scenes'][number];
+type Title = ReturnType<typeof titleBoards>['opening'];
 
 const words = new Intl.Segmenter('ja', {granularity: 'word'});
 const lineStartPunctuation = /^[\u3001\u3002\u300d\u300f\uff09\uff01\uff1f,.!?)]/u;
@@ -88,13 +87,13 @@ function drawTitle(title: Title, x: number): Stroke[] {
 }
 
 export function withVideoTitles(sheet: Sheet, chapter: Chapter, number: number, fps: number, lang?: string): Sheet {
-  const {opening, scenes} = titleBoards(chapter, number, lang);
+  const {opening} = titleBoards(chapter, number, lang);
   const ink = {...sheet.ink};
   const timeline = sheet.timeline;
   // Keep the title ink in its own camera view so it can be erased independently of the sheet.
   const camera = {x: Math.min(...timeline.steps.map(step => step.cameraFrom.x)) - 2000, y: 0,
     width: 1920, height: 1080};
-  const showTitle = (title: Title): BoardSlide => {
+  const showOpening = (title: Title): BoardSlide => {
     const x = camera.x + camera.width / 2;
     ink[title.id] = drawTitle(title, x);
     const labels = ink[title.id].flatMap(stroke => stroke.mark ?? []);
@@ -104,24 +103,17 @@ export function withVideoTitles(sheet: Sheet, chapter: Chapter, number: number, 
     const width = Math.min(camera.width, Math.max(590, titleWidth / .64, titleHeight * 1920 / (976 * .77)));
     const view = {x: x - width / 2, y: 488 * (1 - width / camera.width),
       width, height: width * 9 / 16};
-    return {id: title.id, caption: 'caption' in title ? title.caption : '', steps: [
+    return {id: title.id, caption: title.caption, steps: [
       {type: 'camera', to: view, seconds: 1 / fps},
       {type: 'draw', ids: [title.id], seconds: 1.2},
       {type: 'hold', seconds: 2.5},
       {type: 'erase', ids: [title.id], seconds: .28},
     ]};
   };
-  const byScene = Object.fromEntries(chapter.scenes.map((scene, index) =>
-    [scene.id, [scenes[index].id, ...sheet.byScene[scene.id]]]));
-  const headings = new Map(chapter.scenes.map((scene, index) => [sheet.byScene[scene.id][0], scenes[index]]));
-  const slides = timeline.slides.flatMap<BoardSlide>(slide => {
-    const heading = headings.get(slide.id);
-    if (!heading) return [slide];
-    const original = timeline.steps.find(step => step.start === slide.start)!;
-    return [{...showTitle(heading), headingFor: slide.id}, {...slide, steps: [
-      {type: 'camera' as const, to: original.cameraFrom, seconds: 1 / fps},
-      ...slide.steps,
-    ]}];
-  });
-  return {...sheet, ink, byScene, timeline: createBoardTimeline([showTitle(opening), ...slides], fps, camera)};
+  const firstCamera = timeline.steps[0].cameraFrom;
+  const [first, ...rest] = timeline.slides;
+  const slides = [showOpening(opening), {...first, steps: [
+    {type: 'camera' as const, to: firstCamera, seconds: 1 / fps}, ...first.steps,
+  ]}, ...rest];
+  return {...sheet, ink, timeline: createBoardTimeline(paceSlides(slides, ink, fps), fps, camera)};
 }

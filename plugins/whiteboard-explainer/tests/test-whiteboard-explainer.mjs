@@ -481,16 +481,24 @@ try {
       const {checkBoardContent, checkDrawSpeed} = require('./scripts/check-video.cjs');
       const {createBoardTimeline} = require('./src/videos/whiteboard/board/timeline');
       const {label, pen} = require('./src/videos/whiteboard/part1/chapterCore');
-      const timeline = createBoardTimeline([{id: 'line', caption: 'Example in view', steps: [
-        {type: 'draw', ids: ['ink'], seconds: 2}, {type: 'hold', seconds: 2.5},
-      ]}], FPS, {x: 0, y: 0, width: 1920, height: 1080});
+      const {paceSlides} = require('./src/videos/whiteboard/board/boardInk');
       const sample = label('label', 'Example', 250, 220);
       const line = pen('stroke', 'M200 300H480');
       const ink = {ink: [sample, line]};
-      const narrated = timeNarration(timeline, {line: {text: 'Example in view', seconds: 11, gap: .3}}, FPS).timeline;
-      assert.equal(narrated.steps[0].end, timeline.steps[0].end);
-      assert.ok(narrated.steps[1].end > 11 * FPS);
-      assert.equal(boardInkFrame(narrated, ink, 35).drawings[0].strokes.at(-1).progress, 1);
+      const view = {x: 0, y: 0, width: 1920, height: 1080};
+      const slides = [{id: 'line', caption: 'Example in view', steps: [
+        {type: 'draw', ids: ['ink'], seconds: 2, at: 'Example'}, {type: 'hold', seconds: 2.5},
+      ]}];
+      const timeline = createBoardTimeline(paceSlides(slides, ink, FPS), FPS, view);
+      const audio = {text: 'Example in view', seconds: 11, gap: .3, pointing: {Example: 2}};
+      const {timeline: narrated, cues: [cue]} = timeNarration(timeline, {line: audio}, FPS);
+      const drawing = narrated.steps.find(step => step.type === 'draw');
+      assert.equal(drawing.start, cue.start + 2 * FPS);
+      assert.equal(drawing.end - drawing.start, timeline.steps[0].end);
+      assert.ok(narrated.duration > 11 * FPS);
+      assert.equal(boardInkFrame(narrated, ink, drawing.end - 1).drawings[0].strokes.at(-1).progress, 1);
+      assert.throws(() => timeNarration(timeline, {line: {...audio, seconds: 2.1}}, FPS), /exceeds the speech window/);
+      assert.throws(() => timeNarration(timeline, {line: {...audio, pointing: {}}}, FPS), /missing phoneme alignment/);
       const range = [0, narrated.duration - 1];
       assert.deepEqual(checkDrawSpeed(narrated, ink, FPS, range), []);
       assert.match(checkBoardContent(narrated, ink, range).join(' '), /repeated in the visible caption/);
@@ -501,7 +509,7 @@ try {
       assert.match(checkBoardContent(narrated, {ink: [long]}, range).join(' '), /short board label/);
     `], example);
   });
-  await check('chapter and scene title boards match the scene list', () => {
+  await check('the chapter title opens the video and scene headings stay in the scene list', () => {
     const verifyTitles = `
       const assert = require('node:assert/strict');
       const {videoBoards: [board], FPS, sceneRange} = require('./scripts/board-model.cjs');
@@ -512,14 +520,13 @@ try {
       const story = readStory();
       const [chapter] = story.chapters;
       const [scene] = chapter.scenes;
-      const [opening, heading] = board.timeline.slides;
+      const [opening, firstCaption] = board.timeline.slides;
       assert.equal(opening.id, chapter.id + ':opening');
-      assert.equal(heading.id, scene.id + ':heading');
-      assert.equal(sceneRange(scene.id).frameRange[0], heading.start);
-      for (const title of [opening, heading]) {
-        const erase = board.timeline.steps.find(step => step.slideId === title.id && step.type === 'erase');
-        assert.ok(erase.end - erase.start <= .5 * FPS);
-      }
+      assert.equal(firstCaption.id, scene.id + '-caption-1');
+      assert.equal(sceneRange(scene.id).frameRange[0], firstCaption.start);
+      assert.ok(board.timeline.slides.every(slide => !slide.id.endsWith(':heading')));
+      const erase = board.timeline.steps.find(step => step.slideId === opening.id && step.type === 'erase');
+      assert.ok(erase.end - erase.start <= .5 * FPS);
       assert.deepEqual(checkTitles(board), []);
       assert.ok(board.ink[opening.id].every(stroke =>
         !/^[\u3001\u3002]/u.test(stroke.mark?.text ?? '')));
@@ -546,6 +553,54 @@ try {
       assert.match(error.stderr.toString(), /Board title text differs from the scene list/);
       return true;
     });
+  });
+  await check('draw-speed check catches slow ink, rushed ink, and speed jumps', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {FPS} = require('./scripts/board-model.cjs');
+      const {checkDrawSpeed} = require('./scripts/check-video.cjs');
+      const {createBoardTimeline} = require('./src/videos/whiteboard/board/timeline');
+      const {pen} = require('./src/videos/whiteboard/part1/chapterCore');
+      const view = {x: 0, y: 0, width: 1920, height: 1080};
+      const timeline = createBoardTimeline([{id: 'line', caption: '', steps: [
+        {type: 'draw', ids: ['ink'], seconds: 34 / FPS}, {type: 'hold', seconds: 2.5},
+      ]}], FPS, view);
+      function problems(a, b) {
+        return checkDrawSpeed(timeline, {ink: [pen('slow', 'M0 0H' + a), pen('fast', 'M0 30H' + b)]},
+          FPS, [0, timeline.duration - 1]);
+      }
+      assert.match(problems(300, 1600).join(' '), /slow draws at .*fast draws at/);
+      assert.match(problems(900, 1320).join(' '), /visible speed jump/);
+      assert.deepEqual(problems(1120, 1120), []);
+    `], example);
+  });
+  await check('merged arrows reject the original stubs and moved boxes', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {boards: [{ink}]} = require('./scripts/board-model.cjs');
+      const {arrowEndpointChecks} = require('./scripts/readability.cjs');
+      const {arrowGeometry} = require('./src/videos/whiteboard/kit');
+      const marks = new Map(Object.values(ink).flat().flatMap(({mark}) => mark?.kind === 'enclosure' ? [[mark.id, mark]] : []));
+      function issues(route) {
+        const result = [];
+        arrowEndpointChecks(route, marks, (_, message) => result.push(message));
+        return result.join(' ');
+      }
+      for (const name of ['prize', 'university']) {
+        const {route} = ink.graph.find(stroke => stroke.id === 'merged-to-' + name);
+        assert.equal(issues(route), '');
+        const {from, to} = route.ports;
+        const old = 'M' + from.point.x + ' ' + from.point.y + ' H' + to.point.x + ' V' + to.point.y;
+        const stub = arrowGeometry(old, marks.get(route.from).boundary, marks.get(route.to).boundary);
+        assert.match(issues({...route, arrow: stub}), /shaft misses its source box edge/);
+        assert.match(issues({...route, arrow: stub}), /tip misses its target box edge/);
+        assert.match(issues({...route, arrow: stub}), /point into its target box/);
+        const target = marks.get(route.to);
+        marks.set(route.to, {...target, x: target.x + 30});
+        assert.match(issues(route), /tip misses its target box edge/);
+        marks.set(route.to, target);
+      }
+    `], example);
   });
   await check('portable-scene-list', async () => {
     const exported = path.join(example, 'out/review');

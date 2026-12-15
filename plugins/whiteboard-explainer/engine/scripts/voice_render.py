@@ -176,6 +176,7 @@ def time_pointing(root, lines, clips):
     recognizer = None
     for line in lines:
         pointers = [item["phrase"] for item in line.get("pointsTo") or [] if not item.get("draws")]
+        pointers = set(pointers + line.get("drawingPhrases", []))
         if not pointers:
             continue
         clip = clips[line["id"]]

@@ -22,8 +22,14 @@ function narrationLines(story, chapter, scene) {
     id: captionId(scene, index), scene: scene.id, text: caption.narration, speechInput: caption.speechInput, pointsTo: caption.pointsTo,
     gap: index === scene.captions.length - 1 ? .15 : .03,
   }] : []));
-  if (!lines.length || scene) return lines;
-  const {titleBoards} = require('./board-model.cjs');
+  if (!lines.length) return lines;
+  const {titleBoards, videoBoards} = require('./board-model.cjs');
+  const board = videoBoards.find(board => board.id === chapter.id);
+  for (const line of lines) {
+    line.drawingPhrases = [...new Set(board.timeline.steps.flatMap(step =>
+      step.slideId === line.id && step.type === 'draw' && typeof step.at === 'string' ? [step.at] : []))];
+  }
+  if (scene) return lines;
   const number = story.chapters.findIndex(item => item.id === chapter.id) + 1;
   const {opening} = titleBoards(chapter, number, story.lang);
   return [{id: opening.id, text: opening.narration, caption: opening.caption, pointsTo: chapter.openingPointsTo, gap: .15}, ...lines];

@@ -1,7 +1,7 @@
 import {getBoundingBox, getLength} from '@remotion/paths';
 import type {Area} from '../kit';
 import type {Stroke} from '../part1/chapterCore';
-import {boardTimelineState, type BoardTimeline, type CameraRect} from './timeline';
+import {boardTimelineState, type BoardTimeline, type CameraRect, type BoardSlide} from './timeline';
 
 export type DrawStroke = Stroke & {progress: number; scheduled: number; opacity: number};
 type Rect = {x: number; y: number; width: number; height: number};
@@ -17,22 +17,46 @@ function intersect(a: Rect, b: Rect): Rect | undefined {
   if (width > 0 && height > 0) return {x, y, width, height};
 }
 
-export const minimumDrawRate = {characters: 16, pixels: 900};
+export const drawRate = {
+  characters: {target: 24, min: 19, max: 29},
+  pixels: {target: 2100, min: 1680, max: 2520},
+};
+const strokeSeconds = (stroke: Stroke) => {
+  const {characters, pixels} = drawWork(stroke);
+  return Math.max(characters / drawRate.characters.target, pixels / drawRate.pixels.target);
+};
+const strokeFrames = (stroke: Stroke, fps: number) => Math.max(1, Math.round(strokeSeconds(stroke) * fps));
+const drawPause = 1;
+
+export function paceSlides(slides: readonly BoardSlide[], ink: Ink, fps: number): BoardSlide[] {
+  return slides.map(slide => ({...slide, steps: slide.steps.flatMap<BoardSlide['steps'][number]>(step =>
+    step.type !== 'draw' ? [step] : step.ids.map((id, index) => {
+      const drawing = (ink[id] ?? []).filter(stroke => stroke.weight > 0);
+      const frames = drawing.reduce((sum, stroke) => sum + strokeFrames(stroke, fps), 2)
+        + Math.max(0, drawing.length - 1) * drawPause;
+      const at = typeof step.at === 'string' ? index === 0 ? step.at : undefined : step.at?.[index];
+      return {...step, ids: [id], at, seconds: frames / fps, fixedPace: true};
+    }))}));
+}
 const drawWorkCache = new WeakMap<Stroke, {characters: number; pixels: number}>();
 
 export function drawWork(stroke: Stroke) {
   const cached = drawWorkCache.get(stroke);
   if (cached) return cached;
-  const path = stroke.path?.d ?? stroke.route?.d;
+  const path = stroke.path?.d;
   const work = {
     characters: Array.from(stroke.writeOn ? stroke.mark?.text ?? '' : '').length,
-    pixels: stroke.inkLength ?? (path ? getLength(path) : 0),
+    pixels: stroke.inkLength ?? (path ? getLength(path) : stroke.route?.arrow.centerline
+      .slice(1).reduce((sum, point, i) => {
+        const before = stroke.route!.arrow.centerline[i];
+        return sum + Math.hypot(point.x - before.x, point.y - before.y);
+      }, 0) ?? 0),
   };
   drawWorkCache.set(stroke, work);
   return work;
 }
 
-export function drawSchedule(strokes: readonly Stroke[], frames: number, fps = 30) {
+export function drawSchedule(strokes: readonly Stroke[], frames: number, fps = 30, fixedPace = true) {
   const drawing = strokes.filter(stroke => stroke.weight > 0);
   const total = drawing.reduce((sum, stroke) => sum + stroke.weight, 0);
   const extra = Math.max(0, frames - 2 - drawing.length);
@@ -42,19 +66,18 @@ export function drawSchedule(strokes: readonly Stroke[], frames: number, fps = 3
     const before = weight;
     weight += stroke.weight;
     const weightedFrames = 1 + Math.round(extra * weight / total) - Math.round(extra * before / total);
-    const {characters, pixels} = drawWork(stroke);
-    const seconds = Math.max(characters / minimumDrawRate.characters, pixels / minimumDrawRate.pixels);
-    const maximum = seconds > 0 ? Math.max(1, Math.floor(seconds * fps)) : Infinity;
     const start = cursor;
-    cursor += Math.min(weightedFrames, maximum);
-    return {stroke, start, end: cursor};
+    cursor += fixedPace ? strokeFrames(stroke, fps) : weightedFrames;
+    const end = cursor;
+    if (fixedPace) cursor += drawPause;
+    return {stroke, start, end};
   });
 }
 
-export function drawInOrder(strokes: readonly Stroke[], progress: number, together = false, frames = 0): DrawStroke[] {
+export function drawInOrder(strokes: readonly Stroke[], progress: number, together = false, frames = 0, fixedPace = false): DrawStroke[] {
   const sample = Math.round(progress * (frames - 1)) - 1;
   const schedule = together || !frames || progress >= 1 ? strokes.map(stroke => ({stroke, start: 0, end: 0}))
-    : drawSchedule(strokes, frames);
+    : drawSchedule(strokes, frames, 30, fixedPace);
   return schedule.flatMap(({stroke, start, end}) => {
     if (!together && stroke.weight <= 0) return [];
     const scheduled = together || !frames || progress >= 1 ? progress
@@ -130,9 +153,9 @@ function visibleStroke(stroke: DrawStroke, camera: CameraRect, clips: readonly R
 export function boardInkFrame(timeline: BoardTimeline, ink: Ink, frame: number) {
   const state = boardTimelineState(timeline, frame);
   const {camera, eraseProgress, partialErase} = state;
-  const drawings = state.drawings.map(({id, progress, together, frames}) => ({
+  const drawings = state.drawings.map(({id, progress, together, frames, fixedPace}) => ({
     id,
-    strokes: drawInOrder(ink[id] ?? [], progress, together, frames),
+    strokes: drawInOrder(ink[id] ?? [], progress, together, frames, fixedPace),
     erased: eraseProgress > 0 || (partialErase?.ids.includes(id) ?? false),
   }));
   const progress = eraseProgress || partialErase?.progress || 0;
