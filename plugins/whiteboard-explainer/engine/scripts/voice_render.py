@@ -126,11 +126,11 @@ def build(root, voice, lines, output):
     refs = sorted((root / "refs" / voice).glob("*.wav"))
     if not refs or not (root / "asr/config.json").is_file() or not (root / "checkpoint/model.safetensors").is_file():
         raise ValueError("Voice assets are missing. Run npm run voice:setup.")
-    # The setup pins the audio and recognition model revisions. Replacing a reference
-    # or changing the request or reading gate invalidates all affected clips.
+    # The setup pins the audio and recognition model revisions. Changing a reference
+    # or synthesis request invalidates its clips. Recheck cached transcripts with the current gate.
     fingerprint = [
         CACHE_VERSION, voice, VOICE[voice], STYLE, CAPTION_TAIL, SEED_STEP, ATTEMPTS, STEPS, GUIDANCE,
-        file_digest(Path(__file__).with_name("voice_reading.py")), *map(file_digest, refs),
+        *map(file_digest, refs),
     ]
     cache = root / "clips"
     cache.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -147,7 +147,9 @@ def build(root, voice, lines, output):
             key = hashlib.sha256(json.dumps([fingerprint, line["text"], model_input]).encode()).hexdigest()
             clip, metadata = cache / f"{key}.wav", cache / f"{key}.json"
             record = json.loads(metadata.read_text()) if metadata.is_file() else None
-            if record and clip.is_file() and record["sha256"] == file_digest(clip):
+            if record and clip.is_file() and record["sha256"] == file_digest(clip) and not read_diff(
+                line["text"], record["trials"][-1]["transcript"],
+            ):
                 remember(line, record, clip)
             else:
                 pending.append({"line": line, "input": model_input, "wav": Path(scratch) / f"{index}.wav",

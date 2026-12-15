@@ -43,7 +43,8 @@ def kanji_number(digits):
 
 def words(text):
     result = []
-    text = re.sub(r"[0-9]{2,4}(?=年)", lambda match: kanji_number(match[0]), unicodedata.normalize("NFKC", text))
+    text = unicodedata.normalize("NFKC", text)
+    text = re.sub(r"(?<![0-9])(?:[0-9]{2,4}(?=年)|[1-9](?=つ))", lambda match: kanji_number(match[0]), text)
     for token in tokenizer().tokenize(text, SplitMode.C):
         surface = token.surface()
         if punctuation(surface):
@@ -144,6 +145,7 @@ def compare(text, actual_words):
         {"word": expected_words[index].surface, "expected": expected_words[index].reading,
          "actual": "".join(reversed(spans[index]))}
         for index in sorted(changed)
+        if expected_words[index].reading != "".join(reversed(spans[index]))
     ]
 
 
