@@ -31,7 +31,7 @@ export type Mark = Area & {
   textRole?: 'body' | 'annotation';
   textRotation?: number;
   textLeft?: number;
-  routeLabel?: {routeId: string; axis: 'horizontal' | 'vertical'; lineGap: number};
+  routeLabel?: {routeId: string; axis: 'horizontal' | 'vertical'; lineGap: number; targetSegment?: boolean};
   boundary?: ReturnType<typeof boxBoundary>;
   virtual?: boolean;
   metric?: number;
@@ -364,6 +364,7 @@ export function portedElbowEdge(
   toPosition: number,
   bend: 'horizontal-first' | 'vertical-first' | 'horizontal-middle',
   color = teal,
+  bendFraction = .5,
 ): Stroke {
   const fromMark = marks.get(from);
   const toMark = marks.get(to);
@@ -373,7 +374,7 @@ export function portedElbowEdge(
   const corner = bend === 'horizontal-first'
     ? {x: toPoint.x, y: fromPoint.y}
     : {x: fromPoint.x, y: toPoint.y};
-  const midX = (fromPoint.x + toPoint.x) / 2;
+  const midX = fromPoint.x + (toPoint.x - fromPoint.x) * bendFraction;
   const middle = bend === 'horizontal-middle' ? `H${midX} V${toPoint.y}` : `L${corner.x} ${corner.y}`;
   const d = `M${fromPoint.x} ${fromPoint.y} ${middle} L${toPoint.x} ${toPoint.y}`;
   const arrow = arrowGeometry(d, markBoundary(from), markBoundary(to), 0);

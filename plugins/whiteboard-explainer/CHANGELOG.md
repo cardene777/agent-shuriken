@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Match the first knowledge-graph chapter's captions to its narration, time long captions at spoken breaks, and check the document framing and relationship labels.
+
 - Keep chapter examples on a persistent sheet with visible rewrites, lifted source words, and checked kind tags. Check full documents and introduce unfamiliar Japanese terms in context.
 
 - Keep scene headings in the review page, pace the pen independently of narration, and connect the graph's arrows to both box edges.

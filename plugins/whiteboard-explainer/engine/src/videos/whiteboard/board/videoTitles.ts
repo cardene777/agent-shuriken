@@ -1,10 +1,11 @@
 import {ink, teal, gold, writingWidth} from '../kit';
 import {label, pen, type Stroke} from '../part1/chapterCore';
 import {paceSlides} from './boardInk';
-import {createBoardTimeline, type BoardTimeline, type BoardSlide} from './timeline';
+import {createBoardTimeline, splitCaption, type BoardTimeline, type BoardSlide} from './timeline';
 
 type Scene = {id: string; title: string; captions: {text: string; narration?: string}[]};
-type Chapter = {id: string; title: string; point?: string; openingNarration?: string; scenes: Scene[]};
+type Chapter = {id: string; title: string; point?: string; openingNarration?: string;
+  verbatimCaptions?: boolean; scenes: Scene[]};
 type Sheet = {id: string; title: string; ink: Record<string, readonly Stroke[]>;
   timeline: BoardTimeline; persistentSheet?: boolean; byScene: Record<string, string[]>};
 
@@ -21,10 +22,12 @@ export function titleBoards(chapter: Chapter, number: number, lang?: string) {
     ? chapter.openingNarration ?? `${heading}\u3001${chapter.title.replace(/\u3002+$/u, '')}\u3002${point}`
     : undefined;
   const spokenTitle = narration?.match(/^[^\u3002]+\u3002/u)?.[0];
-  const caption = spokenTitle && headingText(spokenTitle).includes(headingText(chapter.title))
+  const caption = chapter.verbatimCaptions && narration ? narration
+    : spokenTitle && headingText(spokenTitle).includes(headingText(chapter.title))
     ? narration!.slice(spokenTitle.length).trim() || point : point;
   return {
-    opening: {id: chapter.id + ':opening', number: heading, title: headingText(chapter.title), point, narration, caption},
+    opening: {id: chapter.id + ':opening', number: heading, title: headingText(chapter.title), point, narration, caption,
+      captionParts: chapter.verbatimCaptions ? splitCaption(caption) : undefined},
 
   };
 }
@@ -74,6 +77,7 @@ function drawTitle(title: Title, x: number): Stroke[] {
   const strokes = lines.map(({role, text, size, color}, index) => {
     const height = size * 1.08;
     const stroke = label(`${title.id}-${role}-${index}`, text, x, top + height / 2, size, color);
+    if (title.narration?.includes(text)) stroke.mark!.spokenAs = text;
     top += height + lineGap;
     return stroke;
   });
@@ -103,7 +107,7 @@ export function withVideoTitles(sheet: Sheet, chapter: Chapter, number: number, 
     const width = Math.min(camera.width, Math.max(590, titleWidth / .64, titleHeight * 1920 / (976 * .77)));
     const view = {x: x - width / 2, y: 488 * (1 - width / camera.width),
       width, height: width * 9 / 16};
-    return {id: title.id, caption: title.caption, steps: [
+    return {id: title.id, caption: title.caption, captionParts: title.captionParts, steps: [
       {type: 'camera', to: view, seconds: 1 / fps},
       {type: 'draw', ids: [title.id], seconds: 1.2},
       {type: 'hold', seconds: 2.5},

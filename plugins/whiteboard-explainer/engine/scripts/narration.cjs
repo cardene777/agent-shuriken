@@ -27,13 +27,16 @@ function narrationLines(story, chapter, scene) {
   const {titleBoards, videoBoards} = require('./board-model.cjs');
   const board = videoBoards.find(board => board.id === chapter.id);
   for (const line of lines) {
+    const slide = board.timeline.slides.find(slide => slide.id === line.id);
+    line.captionParts = slide?.captionParts;
     line.drawingPhrases = [...new Set(board.timeline.steps.flatMap(step =>
       step.slideId === line.id && step.type === 'draw' && typeof step.at === 'string' ? [step.at] : []))];
   }
   if (scene) return lines;
   const number = story.chapters.findIndex(item => item.id === chapter.id) + 1;
   const {opening} = titleBoards(chapter, number, story.lang);
-  return [{id: opening.id, text: opening.narration, caption: opening.caption, pointsTo: chapter.openingPointsTo, gap: .15}, ...lines];
+  return [{id: opening.id, text: opening.narration, caption: opening.caption, captionParts: opening.captionParts,
+    pointsTo: chapter.openingPointsTo, gap: .15}, ...lines];
 }
 
 function videoName(story, chapter, scene, voice) {

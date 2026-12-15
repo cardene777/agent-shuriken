@@ -177,7 +177,14 @@ def time_pointing(root, lines, clips):
     for line in lines:
         pointers = [item["phrase"] for item in line.get("pointsTo") or [] if not item.get("draws")]
         pointers = set(pointers + line.get("drawingPhrases", []))
-        if not pointers:
+        parts = line.get("captionParts", [])
+        offsets = {phrase: line["text"].index(phrase) for phrase in pointers}
+        start = 0
+        for index, part in enumerate(parts):
+            if index:
+                offsets[f"caption:{index}"] = start
+            start += len(part)
+        if not offsets:
             continue
         clip = clips[line["id"]]
         _, expected = prepare(line["text"], table)
@@ -188,12 +195,10 @@ def time_pointing(root, lines, clips):
         if recognizer is None:
             recognizer = PhonemeRecognizer(root / "phoneme-asr")
         starts = recognizer.align(clip["file"], phones)
-        offsets = {}
-        for phrase in pointers:
-            start = line["text"].index(phrase)
-            index = sum(len(group) for word, group in zip(expected, groups) if word.end <= start)
-            offsets[phrase] = starts[index]
-        clip["pointing"] = offsets
+        clip["pointing"] = {
+            key: starts[sum(len(group) for word, group in zip(expected, groups) if word.end <= offset)]
+            for key, offset in offsets.items()
+        }
 
 
 def main():

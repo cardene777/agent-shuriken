@@ -1,8 +1,8 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
-const {boardTimelineState, boards, videoBoards, isPan, FPS} = require('./board-model.cjs');
+const {boardTimelineState, boards, videoBoards, isPan, FPS, titleBoards} = require('./board-model.cjs');
 const {readStory, selectStory} = require('./story.cjs');
 const {checkBoardContent, checkDrawSpeed} = require('./check-video.cjs');
-const {checkSheet} = require('./check-sheet.cjs');
+const {checkSheet, verbatimCaptionProblems} = require('./check-sheet.cjs');
 const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
 const {pictureChecks, framingChecks, arrowChecks, arrowEndpointChecks, stackChecks, containerChecks} = require('./readability.cjs');
 const story = readStory();
@@ -349,7 +349,7 @@ for (const chapter of chapters) {
     for (const hold of holds) {
       checkSlide(chapter, slide.id, hold.end - 1);
     }
-    const captionLength = Array.from(slide.caption).length;
+    const captionLength = Math.max(...(slide.captionParts ?? [slide.caption]).map(part => Array.from(part).length));
     if (captionLength > 48) report(chapter.number, slide.id, 'caption', 'Caption is too long', captionLength, ' characters');
     for (const term of badTerms(slide.caption)) report(chapter.number, slide.id, 'caption', `Unsupported text delimiter ${term}`);
   }
@@ -441,11 +441,14 @@ for (const chapter of chapters) {
 
 let titleCount = 0;
 for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
+  const index = story.chapters.findIndex(chapter => chapter.id === board.id);
+  const chapterData = story.chapters[index];
+  const {opening} = titleBoards(chapterData, index + 1, story.lang);
   const range = [0, board.timeline.duration - 1];
   for (const problem of [
     ...checkBoardContent(board.timeline, board.ink, range, story.example?.material, Object.values(story.example?.terms ?? {})),
-    ...checkSheet(board.timeline, board.ink, selected.find(chapter => chapter.id === board.id),
-      story.example?.material, FPS),
+    ...verbatimCaptionProblems(board.timeline, chapterData, opening),
+    ...checkSheet(board.timeline, board.ink, chapterData, story.example?.material, FPS, opening),
     ...checkDrawSpeed(board.timeline, board.ink, FPS, range),
   ]) problems.add('Chapter ' + board.id + ' ' + problem);
   for (const problem of [...checkTitles(board), ...openingCaptionProblems(board)]) problems.add(problem);
@@ -454,7 +457,7 @@ for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
     if (step.type === 'hold' && step.slideId.endsWith(':opening')) {
       titleCount++;
       checkSlide(chapter, step.slideId, step.end - 1);
-      const captionLength = Array.from(step.caption).length;
+      const captionLength = Math.max(...(opening.captionParts ?? [step.caption]).map(part => Array.from(part).length));
       if (captionLength > 48) report(board.id, step.slideId, 'caption', 'Caption is too long', captionLength, ' characters');
     }
   }

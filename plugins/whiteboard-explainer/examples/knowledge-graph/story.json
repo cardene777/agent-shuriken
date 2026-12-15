@@ -36,7 +36,7 @@
   "chapters": [
     {
       "id": "what-is-a-graph",
-      "title": "文書をつないで答えを探す",
+      "title": "ナレッジグラフとは何か",
       "point": "離れた文書を同じ人のところでつなぐと、1つの文書では出ない答えが出ます。",
       "scenes": [
         {
@@ -196,8 +196,8 @@
               }
             },
             {
-              "text": "箱の角に、人、場所、賞、現象、元素と種類を書きます。",
-              "narration": "箱に種類を付けます。人、場所、賞と書きます。放射能は研究で調べた現象、ラジウムは物を作るもとになる元素です。",
+              "text": "ただ、2つの文書は離れたままです。同じ人を探すため、箱に人、場所、賞などの種類を付けます。",
+              "narration": "ただ、2つの文書は離れたままです。同じ人を探すため、箱に人、場所、賞などの種類を付けます。",
               "label": "種類を付ける",
               "icon": "graph",
               "follows": {
@@ -235,14 +235,29 @@
               ]
             },
             {
-              "text": "名前とつながりを箱と矢印で表す図を、ナレッジグラフと呼びます。",
-              "narration": "2つの名前を1つの箱に入れると、賞から大学まで矢印でつながりました。名前を箱に書き、つながりを矢印で表す図をナレッジグラフと呼びます。",
+              "text": "これで、2つの文書が1人の箱でつながりました。この図をナレッジグラフと呼びます。",
+              "narration": "これで、2つの文書が1人の箱でつながりました。この図をナレッジグラフと呼びます。",
               "label": "ナレッジグラフ",
               "icon": "graph",
               "follows": {
                 "line": "documents-to-graph-caption-5",
                 "relation": "consequence"
-              }
+              },
+              "pointsTo": [
+                {
+                  "phrase": "これで",
+                  "ink": [
+                    "graph"
+                  ]
+                },
+                {
+                  "phrase": "この図",
+                  "ink": [
+                    "graph",
+                    "arrow-ends"
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -360,7 +375,7 @@
           ]
         }
       ],
-      "openingNarration": "第1章、文書をつないで答えを探す。離れた文書を同じ人のところでつなぐと、1つの文書では出ない答えが出ます。",
+      "openingNarration": "第1章、ナレッジグラフとは何か。離れた文書を同じ人のところでつなぐと、1つの文書では出ない答えが出ます。",
       "openingFollows": {
         "line": "question",
         "relation": "answer"
@@ -373,17 +388,7 @@
         {
           "word": "ナレッジグラフ",
           "line": "documents-to-graph-caption-6",
-          "explanation": "名前を箱に書き、つながりを矢印で表す図"
-        },
-        {
-          "word": "現象",
-          "line": "documents-to-graph-caption-3",
-          "explanation": "放射能は研究で調べた"
-        },
-        {
-          "word": "元素",
-          "line": "documents-to-graph-caption-3",
-          "explanation": "物を作るもとになる"
+          "explanation": "2つの文書が1人の箱でつながりました"
         }
       ],
       "persistentSheet": true,
@@ -391,7 +396,8 @@
         "read-1",
         "read-2",
         "read-3"
-      ]
+      ],
+      "verbatimCaptions": true
     },
     {
       "id": "extract-with-rules",

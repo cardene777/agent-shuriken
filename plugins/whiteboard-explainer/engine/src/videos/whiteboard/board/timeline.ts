@@ -19,6 +19,7 @@ export type BoardStep = CameraStep | DrawStep | ReplaceStep | HoldStep | EraseSt
 export type BoardSlide = {
   id: string;
   caption: string;
+  captionParts?: readonly string[];
   steps: readonly BoardStep[];
   keepFinalHold?: boolean;
 };
@@ -29,6 +30,7 @@ type TimedStep = BoardStep & {
   start: number;
   end: number;
   captionFrom?: number;
+  captionChanges?: readonly {text: string; frame: number}[];
   cameraFrom: CameraRect;
   cameraTo: CameraRect;
 };
@@ -40,6 +42,25 @@ export type BoardTimeline = {
 };
 
 export type NarrationTiming = Readonly<Record<string, {text: string; caption?: string; seconds: number; gap: number; pointing?: Readonly<Record<string, number>>}>>;
+
+export const captionLimit = 48;
+const captionWords = new Intl.Segmenter('ja', {granularity: 'word'});
+
+export function splitCaption(text: string): string[] {
+  const parts: string[] = [];
+  let rest = text;
+  while (Array.from(rest).length > captionLimit) {
+    const prefix = Array.from(rest).slice(0, captionLimit).join('');
+    const breaks = [...prefix.matchAll(/[。！？、，,.!?]|\s/gu)];
+    const end = breaks.filter(match => /[。！？.!?]/u.test(match[0])).at(-1) ?? breaks.at(-1);
+    const cut = end ? end.index + end[0].length : [...captionWords.segment(rest)]
+      .filter(word => word.index <= prefix.length).at(-1)?.index;
+    if (!cut) throw new Error('Caption needs a natural break within 48 characters: ' + rest);
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  return [...parts, rest];
+}
 
 export function timeNarration(timeline: BoardTimeline, narration: NarrationTiming, fps: number) {
   const cues: {id: string; start: number; end: number}[] = [];
@@ -62,6 +83,17 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
     const next = timeline.slides[index + 1];
     const nextLead = next && narration[next.id] ? voiceLead(stepsBySlide.get(next.id)![0]) : 0;
     const voiceEnd = voiceStart + (line ? Math.ceil(line.seconds * fps) : 0);
+    let lastCaptionFrame = voiceStart;
+    const captionChanges = line && slide.captionParts?.map((text, index) => {
+      if (!index) return {text, frame: voiceStart};
+      const onset = line.pointing?.['caption:' + index];
+      const frame = voiceStart + Math.round((onset ?? NaN) * fps);
+      if (!(frame > lastCaptionFrame && frame < voiceEnd)) {
+        throw new Error(`${slide.id}: missing phoneme alignment for caption "${text}"`);
+      }
+      lastCaptionFrame = frame;
+      return {text, frame};
+    });
     const finalHold = original.map(step => step.type).lastIndexOf('hold');
     const trailing = original.slice(finalHold + 1).reduce((sum, step) => sum + step.end - step.start, 0);
     if (line) cues.push({id: slide.id, start: voiceStart, end: voiceEnd});
@@ -69,7 +101,7 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
     for (const [i, step] of original.entries()) {
       const append = (entry: TimedStep, frames: number) => {
         if (frames <= 0) return;
-        steps.push({...entry, start: cursor, end: cursor + frames, caption,
+        steps.push({...entry, start: cursor, end: cursor + frames, caption, captionChanges,
           captionFrom: line ? voiceStart : undefined});
         cursor += frames;
       };
@@ -151,6 +183,7 @@ export function createBoardTimeline(
         ...step,
         slideId: slide.id,
         caption: slide.caption,
+        captionChanges: slide.captionParts && [{text: slide.captionParts[0], frame: 0}],
         start: cursor,
         end: cursor + frames,
         cameraFrom: camera,
@@ -228,7 +261,8 @@ export function boardTimelineState(timeline: BoardTimeline, frame: number) {
   return {
     active,
     camera,
-    caption: frame < (active.captionFrom ?? 0) || active.type === 'turn' || active.type === 'erase' || isPan(active) ? '' : active.caption,
+    caption: frame < (active.captionFrom ?? 0) || active.type === 'turn' || active.type === 'erase' || isPan(active)
+      ? '' : active.captionChanges?.filter(change => change.frame <= frame).at(-1)?.text ?? active.caption,
     turn: active.type === 'turn' ? {from: active.start - 1, progress: activeProgress} : undefined,
     drawings: [...drawings.values()],
     eraseProgress,

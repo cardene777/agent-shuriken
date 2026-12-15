@@ -1,5 +1,6 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
 const {captionId} = require('./story.cjs');
+const {boardBottom} = require('./readability.cjs');
 
 const minimumBoxGap = 48;
 const left = mark => mark.x - mark.w / 2;
@@ -16,7 +17,7 @@ const closed = path => {
   return close(a.x, b.x) && close(a.y, b.y);
 };
 
-function checkTerms(chapter, lineText) {
+function checkTerms(chapter, lineText, titlePrefix) {
   const issues = [];
   const definitions = new Map();
   for (const {word, line, explanation} of chapter.terms ?? []) {
@@ -29,26 +30,91 @@ function checkTerms(chapter, lineText) {
   }
   const explained = new Set();
   for (const [line, text] of lineText) {
+    const opening = line === chapter.id + ':opening';
+    const body = opening && text === chapter.title ? ''
+      : opening && text.startsWith(titlePrefix) ? text.slice(titlePrefix.length) : text;
     for (const [word, definition] of definitions) {
       if (definition === line) explained.add(word);
-      if (!explained.has(word) && text.includes(word)) issues.push(`${line} uses ${word} before its explanation`);
+      if (!explained.has(word) && body.includes(word)) issues.push(`${line} uses ${word} before its explanation`);
     }
   }
   return issues;
 }
 
-function checkSheet(timeline, ink, chapter, material = [], fps = 30) {
-  const lineText = new Map([[chapter.id + ':opening', chapter.openingNarration ?? chapter.title],
+function verbatimCaptionProblems(timeline, chapter, opening) {
+  if (!chapter.verbatimCaptions) return [];
+  const lines = [[opening.id, opening.narration, opening.caption],
+    ...chapter.scenes.flatMap(scene => scene.captions.flatMap((line, index) =>
+      line.narration ? [[captionId(scene, index), line.narration, line.text]] : []))];
+  const slides = new Map(timeline.slides.map(slide => [slide.id, slide]));
+  return lines.flatMap(([id, speech, text]) => {
+    if (!speech) return [];
+    const slide = slides.get(id);
+    if (text !== speech || slide?.caption !== speech || slide?.captionParts?.join('') !== speech) {
+      return [id + ': Caption differs from narration'];
+    }
+    if (slide.captionParts.some(part => !part.trim() || Array.from(part).length > 48)) {
+      return [id + ': Caption part must contain 1–48 characters'];
+    }
+    return [];
+  });
+}
+
+function checkRestingLayout(camera, marks, routes, sourceCount, report) {
+  const boardRight = camera.x + camera.width;
+  const boardEnd = camera.y + camera.height;
+  const visible = marks.filter(mark => right(mark) > camera.x && left(mark) < boardRight &&
+    bottom(mark) > camera.y && top(mark) < boardEnd);
+  const scale = 1920 / camera.width;
+  const toScreen = mark => ({...mark, x: (mark.x - camera.x) * scale, y: (mark.y - camera.y) * scale,
+    w: mark.w * scale, h: mark.h * scale});
+  const documents = visible.filter(mark => mark.sourceCard);
+  if (camera.width < 3840 && documents.length && !visible.some(mark => mark.kindBox)) {
+    const cards = documents.map(toScreen);
+    const offset = (Math.min(...cards.map(left)) + Math.max(...cards.map(right))) / 2 - 960;
+    if (Math.abs(offset) > 1920 * .04) report('Source documents are off center in the camera view');
+    const layout = visible.map(toScreen);
+    const center = (Math.min(...layout.map(top)) + Math.max(...layout.map(bottom))) / 2;
+    if (Math.abs(center - boardBottom / 2) > boardBottom * .03) {
+      report('Source documents are off center vertically above the caption');
+    }
+  }
+  if (camera.width === 3840 && documents.length === sourceCount && visible.some(mark => mark.kindTag)) {
+    const screenMarks = visible.map(toScreen);
+    const center = (Math.min(...screenMarks.map(top)) + Math.max(...screenMarks.map(bottom))) / 2;
+    if (Math.abs(center - boardBottom / 2) > boardBottom * .03) {
+      report('Whole-sheet content is off center vertically in the camera view');
+    }
+  }
+  const byId = new Map(routes.map(route => [route.id, route]));
+  for (const mark of visible.filter(mark => mark.routeLabel?.targetSegment)) {
+    const route = byId.get(mark.routeLabel.routeId);
+    const points = route?.arrow.centerline;
+    const tip = points?.at(-1);
+    let index = (points?.length ?? 1) - 1;
+    while (index > 0 && close(points[index - 1].y, tip.y)) index--;
+    const gap = tip && tip.y - bottom(mark);
+    if (!tip || index === points.length - 1 || left(mark) < points[index].x + 4 || right(mark) > tip.x - 4 ||
+        gap < 10 || gap > 32) {
+      report(`${mark.id} must sit 10–32px directly above its own arrow`);
+    }
+  }
+}
+
+function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
+  const lineText = new Map([[chapter.id + ':opening', chapter.openingNarration ?? opening?.narration ?? chapter.title],
     ...chapter.scenes.flatMap(scene => scene.captions.map((line, index) => [
       captionId(scene, index), line.narration ?? line.text,
     ]))]);
-  const issues = checkTerms(chapter, lineText);
+  const issues = checkTerms(chapter, lineText, opening ? `${opening.number}、${chapter.title}。` : '');
   if (!chapter.persistentSheet) return issues;
   const ids = [...lineText.keys()];
   const slideEnds = new Map(timeline.slides.map(slide => [slide.id, slide.end]));
   const groups = new Map();
   const activeInk = () => [...groups.values()].flat();
   const sources = new Set(chapter.sourceDocuments ?? []);
+  const sourceCards = new Set([...sources].flatMap(id => (ink[id] ?? []).filter(stroke => stroke.mark?.sourceCard)
+    .map(stroke => stroke.mark.id)));
   const seenSources = new Set();
   let whole = false;
   let started = false;
@@ -100,8 +166,13 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30) {
       groups.set(id, strokes);
     }
     if (step.type !== 'hold' || step.end !== slideEnds.get(step.slideId)) continue;
-    const marks = activeInk().flatMap(stroke => stroke.mark ?? []);
+    const strokes = activeInk();
+    const marks = strokes.flatMap(stroke => stroke.mark?.virtual ? [] : stroke.mark ?? []);
     const camera = step.cameraTo;
+    if (sourceCards.size) {
+      checkRestingLayout(camera, marks, strokes.flatMap(stroke => stroke.route ?? []), sourceCards.size,
+        message => report(step, message));
+    }
     if (step.end - step.start >= fps && camera.width === 3840 && camera.height === 2160 && sources.size === seenSources.size &&
         marks.every(mark => left(mark) >= camera.x && right(mark) <= camera.x + camera.width &&
           top(mark) >= camera.y && bottom(mark) <= camera.y + camera.height)) whole = true;
@@ -131,4 +202,4 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30) {
   return [...new Set(issues)];
 }
 
-module.exports = {checkSheet};
+module.exports = {checkSheet, verbatimCaptionProblems};

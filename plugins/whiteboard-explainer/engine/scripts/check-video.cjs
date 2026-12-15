@@ -1,4 +1,3 @@
-const {checkSheet} = require('./check-sheet.cjs');
 const MAX_OVERLAP = .2;
 const MIN_TEXT_OPACITY = .2;
 const SAMPLE_SECONDS = .25;
@@ -181,8 +180,9 @@ function pointingProblems(timeline, ink, line, cue, pointing = {}, fps = 30) {
 }
 
 function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
-  const {videoBoards, FPS, boardInkFrame, isPan, timeNarration} = require('./board-model.cjs');
+  const {videoBoards, FPS, boardInkFrame, isPan, timeNarration, titleBoards} = require('./board-model.cjs');
   const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
+  const {checkSheet, verbatimCaptionProblems} = require('./check-sheet.cjs');
   const board = videoBoards.find(board => board.id === compositionId);
   const {timeline: original, ink} = board;
   const {timeline, cues} = timeNarration(original, narration, FPS);
@@ -193,8 +193,11 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   problems.push(...checkArrowEndpoints(timeline, ink, range));
   const story = require('./story.cjs').readStory();
   const {example} = story;
-  problems.push(...checkSheet(timeline, ink, story.chapters.find(chapter => chapter.id === compositionId),
-    example?.material, FPS));
+  const index = story.chapters.findIndex(chapter => chapter.id === compositionId);
+  const chapter = story.chapters[index];
+  const {opening} = titleBoards(chapter, index + 1, story.lang);
+  problems.push(...verbatimCaptionProblems(original, chapter, opening));
+  problems.push(...checkSheet(timeline, ink, chapter, example?.material, FPS, opening));
   problems.push(...checkBoardContent(timeline, ink, range, example?.material, Object.values(example?.terms ?? {})));
   problems.push(...checkDrawSpeed(timeline, ink, FPS, range));
   const byId = new Map(cues.map(cue => [cue.id, cue]));
@@ -211,9 +214,13 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
     }
     for (let frame = cue.start; frame < cue.end; frame++) {
       const state = boardInkFrame(timeline, ink, frame);
+      const parts = line.captionParts;
+      const part = parts?.findLast((_, index) => !index ||
+        cue.start + Math.round(narration[line.id].pointing?.['caption:' + index] * FPS) <= frame);
+      const expected = part ?? line.caption ?? line.text;
       if (state.active.slideId !== line.id || (state.visible.length && state.active.type !== 'erase' &&
           state.active.type !== 'turn' && !isPan(state.active) &&
-          state.caption !== (line.caption ?? line.text))) {
+          state.caption !== expected)) {
         problems.push('Audio outside its caption at frame ' + frame + ': ' + line.id);
         break;
       }

@@ -37,6 +37,9 @@ function readStory() {
   for (const chapter of story.chapters) {
     uniqueId(chapter.id);
     text(chapter.title, 'Chapter title');
+    if (chapter.verbatimCaptions !== undefined && typeof chapter.verbatimCaptions !== 'boolean') {
+      throw new Error('Verbatim captions must be a boolean');
+    }
     if (chapter.point !== undefined) text(chapter.point, 'Chapter point');
     group(chapter.scenes, 'Scenes in ' + chapter.id);
     if (chapter.persistentSheet !== undefined && typeof chapter.persistentSheet !== 'boolean') {

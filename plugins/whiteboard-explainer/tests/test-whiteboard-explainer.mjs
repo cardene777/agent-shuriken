@@ -243,11 +243,12 @@ try {
     run('node', ['-e', `
       const assert = require('node:assert/strict');
       const {readStory} = require('./scripts/story.cjs');
-      const {boards: [board], FPS} = require('./scripts/board-model.cjs');
+      const {boards: [board], titleBoards, FPS} = require('./scripts/board-model.cjs');
       const {checkSheet} = require('./scripts/check-sheet.cjs');
       const story = readStory();
       const chapter = story.chapters[0];
-      const verify = (timeline, ink) => checkSheet(timeline, ink, chapter, story.example.material, FPS);
+      const {opening} = titleBoards(chapter, 1, story.lang);
+      const verify = (timeline, ink) => checkSheet(timeline, ink, chapter, story.example.material, FPS, opening);
       assert.deepEqual(verify(board.timeline, board.ink), []);
       const ink = {...board.ink, 'read-1': board.ink['read-1'].slice(0, -1)};
       assert.ok(verify(board.timeline, ink).some(issue => issue.includes('must be drawn once and in full')));
@@ -416,16 +417,16 @@ try {
     assert.equal(gaps.length, 2);
     assert.ok(gaps.every(gap => Math.abs(gap) <= 1));
   });
-  await check('check-board-rejects-the-original-four-stage-framing', () => {
+  await check('check-board-rejects-unbalanced-whole-sheet-framing', () => {
     const originalStageCamera = `
-      const [{timeline}] = require('./scripts/board-model.cjs').boards;
+      const [{timeline}] = require('./scripts/board-model.cjs').videoBoards;
       const hold = timeline.steps.find(step => step.type === 'hold' && step.slideId === 'four-stages-caption-1');
-      hold.cameraTo = hold.cameraFrom = {...hold.cameraTo, y: 0};
+      hold.cameraTo = hold.cameraFrom = {...hold.cameraTo, y: 150};
       require('./scripts/check-board.cjs');
     `;
     assert.throws(() => run('node', ['-e', originalStageCamera], example), error => {
       assert.equal(error.status, 1);
-      assert.match(error.stderr, /four-stages-caption-1 content Content is off center vertically/);
+      assert.match(error.stderr, /four-stages-caption-1: Whole-sheet content is off center vertically/);
       return true;
     });
   });
@@ -443,6 +444,44 @@ try {
       assert.match(error.stderr, /caption-1 read-document-3-paper Content is visible without its enclosure: read-document-3/);
       return true;
     });
+  });
+  await check('both checks reject a shortened caption even when the timeline displays it', async () => {
+    const file = path.join(example, 'story.json');
+    const original = await readFile(file, 'utf8');
+    const story = JSON.parse(original);
+    const chapter = story.chapters[0];
+    const line = chapter.scenes[1].captions[2];
+    line.text = line.text.slice(1);
+    try {
+      await writeFile(file, JSON.stringify(story));
+      for (const [name, ...args] of [['check:boards'], ['check:video', '--visual-only']]) {
+        assert.throws(() => command(example, name, ...args, '--chapter', chapter.id),
+          {stderr: /documents-to-graph-caption-3: Caption differs from narration/});
+      }
+    } finally {
+      await writeFile(file, original);
+    }
+  });
+  await check('resting checks use camera coordinates and the arrow assigned to each label', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {videoBoards: [board], titleBoards, FPS} = require('./scripts/board-model.cjs');
+      const {readStory} = require('./scripts/story.cjs');
+      const {checkSheet} = require('./scripts/check-sheet.cjs');
+      const story = readStory(), chapter = story.chapters[0];
+      const {opening} = titleBoards(chapter, 1, story.lang);
+      const verify = () => checkSheet(board.timeline, board.ink, chapter, story.example.material, FPS, opening);
+      assert.deepEqual(verify(), []);
+      for (const id of ['split-answer-caption-1', 'four-stages-caption-4']) {
+        const hold = board.timeline.steps.find(step => step.type === 'hold' && step.slideId === id);
+        hold.cameraTo = {...hold.cameraTo, x: hold.cameraTo.x - 160};
+        assert.ok(verify().some(issue => issue === id + ': Source documents are off center in the camera view'));
+      }
+      board.ink['arrow-ends'].find(stroke => stroke.id === 'to-radioactivity-relation').mark.y -= 90;
+      for (const id of ['documents-to-graph-caption-3', 'documents-to-graph-caption-5', 'four-stages-caption-2']) {
+        assert.ok(verify().some(issue => issue.startsWith(id + ': to-radioactivity-relation must sit')));
+      }
+    `], example);
   });
   await check('video-check-uses-board-ink-and-gates-captions-during-erases', () => {
     const verifyBoard = `
@@ -556,8 +595,10 @@ try {
         !/^[\u3001\u3002]/u.test(stroke.mark?.text ?? '')));
       const openingLine = narrationLines(story, chapter)[0];
       assert.ok(openingLine.text.includes(chapter.title) && openingLine.text.endsWith(chapter.point));
-      assert.equal(openingLine.caption, chapter.point);
-      assert.equal(opening.caption, chapter.point);
+      assert.equal(openingLine.caption, openingLine.text);
+      assert.equal(opening.caption, openingLine.text);
+      assert.equal(opening.captionParts.join(''), openingLine.text);
+      assert.equal(opening.captionParts.length, 2);
       assert.equal(board.ink[opening.id].filter(stroke => stroke.mark?.kind === 'text').length, 2);
       const underline = board.ink[opening.id].find(stroke => stroke.id.endsWith('-underline'));
       const originalPath = underline.path.d;
