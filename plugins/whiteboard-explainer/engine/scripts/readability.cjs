@@ -57,7 +57,7 @@ function pictureChecks(texts, enclosures, report, icons = [], {persistent = fals
     const title = mark.textRole === 'heading' || /(?:^|[-_])(?:heading|title)(?:$|[-_])/u.test(mark.id);
     const sourceCard = enclosures.find(box => box.sourceTimeline && mark.parents?.includes(box.id));
     const document = mark.material && enclosures.some(box => box.documentTextWidth && mark.parents?.includes(box.id));
-    const limit = sourceCard || document ? Infinity : title ? limits.title : limits.line;
+    const limit = sourceCard || document || mark.sourceReference ? Infinity : title ? limits.title : limits.line;
     for (const line of lines) {
       const length = textWidth(line);
       if (!sourceCard) total += length;
@@ -89,7 +89,7 @@ function pictureChecks(texts, enclosures, report, icons = [], {persistent = fals
       if (row) row.push(mark);
       else rows.push([mark]);
     }
-    const maxLines = box.documentTextWidth ? Infinity : box.sourceTimeline ? 4 : box.sourceCard ? 3 : limits.linesPerBox;
+    const maxLines = box.documentTextWidth || box.sourceReference ? Infinity : box.sourceTimeline ? 4 : box.sourceCard ? 3 : limits.linesPerBox;
     if (rows.length > maxLines) report(id, `Box exceeds ${maxLines} lines`, rows.length, ' lines');
     if (box.documentTextWidth) {
       const lines = marks.filter(mark => mark.material);

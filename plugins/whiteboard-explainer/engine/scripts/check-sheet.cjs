@@ -80,6 +80,7 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
       report(`${mark.id} is ${size.toFixed(1)}px on screen; ${role} must be ${minimum}${whole ? 'px or more' : '–' + maximum + 'px'}`);
     }
     const key = whole ? 'whole-' + role : role;
+    if (mark.sourceReference) continue;
     if (!roleSizes.has(key)) roleSizes.set(key, size);
     if (Math.abs(size - roleSizes.get(key)) > .01) report(`${mark.id} changes the on-screen size for ${role}`);
   }
@@ -108,7 +109,7 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
     }
     if (gaps.some(gap => gap < minimumBoxGap)) report(`${first.id} needs at least ${minimumBoxGap}px between boxes`);
   }
-  if (camera.width < 3840 && documents.length && !visible.some(mark => mark.kindBox)) {
+  if (camera.width < 3840 && documents.length && !visible.some(mark => mark.kindBox || mark.templatePart)) {
     const cards = documents.map(toScreen);
     const offset = (Math.min(...cards.map(left)) + Math.max(...cards.map(right))) / 2 - 960;
     if (Math.abs(offset) > 1920 * .04) report('Source documents are off center in the camera view');
@@ -183,13 +184,14 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
       for (const stroke of strokes) {
         const mark = stroke.mark;
         if (strokeIds.has(stroke.id) || existing.some(other => other.id === stroke.id ||
-            (mark?.text && !mark.kindTag && !mark.material && other.mark?.text === mark.text
-              && !other.mark.kindTag && !other.mark.material))) {
+            (mark?.text && !mark.kindTag && !mark.material && !mark.templatePart && !mark.transferredWord
+              && other.mark?.text === mark.text && !other.mark.kindTag && !other.mark.material
+              && !other.mark.templatePart && !other.mark.transferredWord))) {
           report(step, `Draws a second copy of ${stroke.id}`);
         }
         strokeIds.add(stroke.id);
         if (mark?.kind === 'enclosure' && !closed(stroke.outlinePath)) report(step, `Outline is incomplete for ${stroke.id}`);
-        if (!mark?.text || mark.material || /^\d+$/.test(mark.text)) continue;
+        if (!mark?.text || mark.material || mark.sourceReference || mark.templatePart || /^\d+$/.test(mark.text)) continue;
         if (![...lineText.values()].some(text => text.includes(mark.spokenAs ?? mark.text))
             && !material.flat().some(text => text.includes(mark.text))) {
           report(step, `Label ${mark.text} needs a matching spoken phrase`);

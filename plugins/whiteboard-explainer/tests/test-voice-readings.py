@@ -19,9 +19,8 @@ class ReadingsTest(unittest.TestCase):
         self.table = load_readings()
 
     def test_avoid_matches_words_not_compounds(self):
-        for text in ("文を読みます。", "文の中を探します。"):
-            with self.assertRaisesRegex(ValueError, "Avoid '文'; write '文章'"):
-                prepare(text, self.table)
+        with self.assertRaisesRegex(ValueError, "Avoid '各々'; write 'それぞれ'"):
+            prepare("各々を読みます。", self.table)
         for text in ("論文を読みます。", "文章を読みます。", "文書を読みます。"):
             self.assertEqual(prepare(text, self.table)[0], text)
 
@@ -37,10 +36,15 @@ class ReadingsTest(unittest.TestCase):
         self.assertEqual(prepare("今日は", table)[1][0].reading, "キョウ")
 
     def test_example_captions_keep_their_written_spelling(self):
-        chapter = json.loads((PLUGIN / "examples/knowledge-graph/story.json").read_text())["chapters"][0]
-        lines = [chapter["openingNarration"]]
-        lines.extend(caption["narration"] for scene in chapter["scenes"] for caption in scene["captions"])
-        self.assertEqual(len(lines), 19)
+        chapters = json.loads((PLUGIN / "examples/knowledge-graph/story.json").read_text())["chapters"]
+        lines = []
+        for chapter in chapters:
+            lines.append(chapter["openingNarration"])
+            for scene in chapter["scenes"]:
+                for caption in scene["captions"]:
+                    self.assertEqual(caption["text"], caption["narration"])
+                    lines.append(caption["narration"])
+        self.assertEqual(len(lines), 40)
         for line in lines:
             with self.subTest(line=line):
                 speech, expected = prepare(line, self.table)
@@ -48,7 +52,9 @@ class ReadingsTest(unittest.TestCase):
                 self.assertTrue(all(phones(word.reading) for word in expected))
 
     def test_phonemes_reject_fumi_and_allow_devoicing_and_split(self):
-        groups = [phones(w.reading) for w in words("文の中です")]
+        speech, expected = prepare("文の中です", self.table)
+        self.assertEqual(speech, "文の中です")
+        groups = [word_phones(word) for word in expected]
         fumi = "f u m i n o n a k a d e s U".split()
         correct = "b u N n o n a k a d e s U".split()
         recognizer = Mock()
@@ -62,9 +68,42 @@ class ReadingsTest(unittest.TestCase):
         self.assertEqual(reading_verdict(recognizer, None, groups)["method"], "whole")
         recognizer.split.assert_not_called()
 
+    def test_bun_retry_cannot_accept_fumi(self):
+        text, expected = prepare("文の型", self.table)
+        line = {"id": "bun", "text": text}
+        incorrect = "f u m i n o k a t a".split()
+        right = "b u N n o k a t a".split()
+        for final_reading in (right, incorrect):
+            runtime, recognizer = Mock(), Mock()
+            recognizer.recognize.side_effect = [(incorrect, None)] * 4 + [(final_reading, None)]
+            recognizer.split.return_value = []
+            trials = []
+            if final_reading == right:
+                verify_line(runtime, recognizer, [], "female", line, text, expected, {}, None, trials)
+                self.assertEqual(trials[-1]["status"], "match")
+            else:
+                with self.assertRaisesRegex(ValueError, "phonemes differ"):
+                    verify_line(runtime, recognizer, [], "female", line, text, expected, {}, None, trials)
+            self.assertEqual([trial["voiceInput"] for trial in trials], ["文の型"] * 4 + ["ぶんの型"])
+
     def test_verb_ending_keeps_u_beside_sino_japanese_long_vowels(self):
         self.assertEqual(word_phones(words("拾う")[0]), "h i r o u".split())
         self.assertEqual(word_phones(words("情報")[0]), "j o o h o o".split())
+
+    def test_transcribed_latin_name_keeps_ei(self):
+        text, expected = prepare("spaCy", self.table)
+        self.assertEqual(text, "spaCy")
+        self.assertEqual(word_phones(expected[0]), "s u p e i sh i i".split())
+
+    def test_palatalized_ni_preserves_the_following_vowel(self):
+        _, expected = prepare("ポロニウム", self.table)
+        groups = [word_phones(word) for word in expected]
+        recognizer = Mock()
+        recognizer.split.return_value = []
+        recognizer.recognize.return_value = ("p o r o ny i u m u".split(), None)
+        self.assertEqual(reading_verdict(recognizer, None, groups)["status"], "match")
+        recognizer.recognize.return_value = ("p o r o ny u u m u".split(), None)
+        self.assertEqual(reading_verdict(recognizer, None, groups)["status"], "mismatch")
 
     def test_v5_references_use_style_captions(self):
         runtime = VoiceRuntime.__new__(VoiceRuntime)

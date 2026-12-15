@@ -40,10 +40,11 @@ for kana, consonant, endings, vowels in (
 MORA.update({small: (vowel,) for small, vowel in zip("ァィゥェォ", "aiueo")})
 
 
-def phones(kana, *, verb_u=False):
+def phones(kana, *, verb_u=False, keep_ei=False):
     # A verb ending in /u/ keeps that vowel, as in hirou. Sino-Japanese
     # long vowels, as in jōhō, use two copies of the preceding vowel.
-    text = normalize(kana[:-1]) + kana[-1] if verb_u and kana.endswith("ウ") else normalize(kana)
+    prefix, final = (kana[:-1], kana[-1]) if verb_u and kana.endswith("ウ") else (kana, "")
+    text = normalize(prefix, keep_ei=keep_ei) + final
     result = []
     index = 0
     while index < len(text):
@@ -63,12 +64,19 @@ def phones(kana, *, verb_u=False):
 
 
 def word_phones(word):
-    return phones(word.reading, verb_u=ends_in_verb_u(word.surface))
+    # A kana transcription of a Latin name can specify a literal /ei/,
+    # as in スペイシー, rather than the long vowel used in native compounds.
+    latin_name = word.surface.isascii() and word.surface.isalpha()
+    return phones(word.reading, verb_u=ends_in_verb_u(word.surface), keep_ei=latin_name)
 
 
 def canonical(decoded):
-    return [token if token == "N" else token.lower()
-            for token in decoded if token not in {"sil", "pau", "SP", "sp"}]
+    tokens = [token if token == "N" else token.lower()
+              for token in decoded if token not in {"sil", "pau", "SP", "sp"}]
+    # The recognizer can label the palatalized onset of /ni/ as ny.
+    # Keep ny before other vowels, where it can change the word.
+    return ["n" if token == "ny" and tokens[index + 1:index + 2] == ["i"] else token
+            for index, token in enumerate(tokens)]
 
 
 def differences(groups, decoded):
@@ -145,8 +153,11 @@ class PhonemeRecognizer:
             for phone in canonical([token]):
                 token_ids.setdefault(phone, []).append(index)
         columns = [logits[:, self.blank]]
-        for phone in expected:
-            columns += [logits[:, token_ids[phone]].max(axis=1), columns[0]]
+        for index, phone in enumerate(expected):
+            ids = token_ids[phone]
+            if phone == "n" and expected[index + 1:index + 2] == ["i"]:
+                ids = ids + token_ids.get("ny", [])
+            columns += [logits[:, ids].max(axis=1), columns[0]]
         scores = np.stack(columns, axis=1)
         frames, states = scores.shape
         skip = np.zeros(states, dtype=bool)

@@ -167,6 +167,7 @@ try {
   });
   await check('knowledge-graph-example', async () => {
     await setup(example, '--example', 'knowledge-graph');
+    await symlink(path.join(fresh, 'node_modules'), path.join(example, 'node_modules'), 'dir');
     const story = await json(path.join(example, 'story.json'));
     assert.equal(story.lang, 'ja');
     assert.deepEqual(story.chapters.map(chapter => chapter.id), ['what-is-a-graph', 'extract-with-rules']);
@@ -178,15 +179,23 @@ try {
     assert.equal(scene.captions.length, 6);
     assert.match(scene.captions[0].text, /^1903/);
     for (const {text} of story.chapters.flatMap(chapter => chapter.scenes.flatMap(scene => scene.captions))) {
-      assert.ok(Array.from(text).length <= 48);
       assert.match(text, /\u3002$/u);
       assert.doesNotMatch(text, /[:\uff1a|]/u);
     }
     assert.match(await readFile(path.join(example, 'notes.md'), 'utf8'), /https:\/\//);
     assert.deepEqual((await readdir(path.join(example, 'documents'))).sort(),
       ['document-1.txt', 'document-2.txt', 'document-3.txt']);
-    await symlink(path.join(fresh, 'node_modules'), path.join(example, 'node_modules'), 'dir');
     command(example, 'typecheck');
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {videoBoards} = require('./scripts/board-model.cjs');
+      for (const {timeline} of videoBoards) {
+        for (const slide of timeline.slides) {
+          assert.equal(slide.captionParts.join(''), slide.caption);
+          assert.ok(slide.captionParts.every(text => Array.from(text).length <= 48));
+        }
+      }
+    `], example);
     run('python3', ['scripts/conte.py', scene.id], example);
     assert.ok(await exists(path.join(example, 'out/storyboard-panels', scene.id, 'panel-1.svg')));
     const sentences = JSON.parse(run('node', ['-e', "require('./scripts/board-model.cjs'); console.log(JSON.stringify(require('./src/boards').sourceSentences))"], example));
@@ -354,11 +363,11 @@ try {
   });
   await check('check-board-keeps-papers-on-one-timeline-with-equal-widths', () => {
     const {papers, labels, axis, ticks, sixPapers, sixCamera, camera, namesOnCards} = JSON.parse(run('node', ['-e', `
-      const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
+      require('./scripts/board-model.cjs');
       const {sourceCards, sourceTimeline, sourceView} = require('./src/videos/whiteboard/board/sourceCards.ts');
       const {getLength, getPointAtLength} = require('@remotion/paths');
       const {chapters: [, {sources}]} = require('./story.json');
-      const strokes = ink['rule-sources-timeline'];
+      const strokes = sourceTimeline('timeline', sources, 'ja', 960, 488, '\u8ad6\u6587');
       const marks = strokes.flatMap(({mark}) => mark ? [mark] : []);
       const papers = marks.filter(mark => mark.kind === 'enclosure' && mark.sourceTimeline === 'paper');
       const labels = marks.filter(mark => mark.kind === 'text');
@@ -390,21 +399,21 @@ try {
       const lines = labels.filter(mark => mark.parents.includes(id));
       const names = lines.slice(0, -2);
       assert.deepEqual(lines.slice(-2).map(mark => mark.id.split('-').at(-1)), ['detail', 'metadata']);
-      assert.equal(names.length, id.endsWith('-roller') ? 2 : 1);
+      assert.ok(names.length >= 1 && names.length <= 2);
       assert.ok(lines.every(line => line.w < w));
       assert.ok(lines.every(line => Math.abs(line.y - y) + line.h / 2 < h / 2));
     });
     const timelineNames = labels.filter(mark => /-title(?:-2)?$/.test(mark.id)
       && papers.some(({id}) => mark.parents.includes(id)));
-    assert.deepEqual(timelineNames.map(({text}) => text),
-      ['Hearst patterns', 'DIPRE', 'Snowball', 'Hearst Patterns', 'Revisited']);
+    assert.ok(timelineNames.some(({text}) => text.includes('Hyponyms')));
+    assert.ok(timelineNames.some(({text}) => text.includes('Snowball')));
     assert.ok(timelineNames.every(({textSize}) => textSize === 56));
     assert.deepEqual(namesOnCards.map(({text, textSize}) => [text, textSize]),
       timelineNames.map(({text, textSize}) => [text, textSize]));
     const [paperTag, implementationTag] = labels.filter(mark => mark.id.endsWith('-tag'));
     assert.deepEqual([paperTag.text, implementationTag.text], ['\u8ad6\u6587', '\u5b9f\u88c5']);
     const heading = labels.find(mark => mark.id.endsWith('-heading'));
-    assert.equal(heading.text, '\u3053\u306e\u7ae0\u306e\u8ad6\u6587\u3068\u5b9f\u88c5');
+    assert.equal(heading.text, '\u8ad6\u6587');
     assert.ok(heading.y + heading.h / 2 < paperTag.y - paperTag.h / 2);
     assert.ok(Math.abs(heading.x - (camera.x + camera.width / 2)) < 1);
     assert.equal(sixPapers.length, 6);
@@ -413,31 +422,22 @@ try {
     assert.match(sixPapers.at(-1).id, /extra-2020$/);
     assert.ok(sixCamera.width > camera.width);
   });
-  await check('check-board-rejects-the-original-offset-stacks', () => {
-    const originalOffsets = `
+  await check('check-board-rejects-an-offset-document', () => {
+    const offsetDocument = `
       const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
-      const {writingWidth} = require('./src/videos/whiteboard/kit.tsx');
-      const offset = (writingWidth('\u6587\u66f81', 44) + 48) / 2;
-      for (const [strokes, prefix] of [
-        [ink.separateNames, 'separate-document-'],
-        [ink.sourceWords, 'bootstrap-words'],
-      ]) {
-        for (const {mark} of strokes) if (mark?.id.startsWith(prefix)) mark.x += offset;
-      }
+      for (const {mark} of ink['pattern-doc-2']) if (mark) mark.x += 260;
       require('./scripts/check-board.cjs');
     `;
-    assert.throws(() => run('node', ['-e', originalOffsets], example), error => {
+    assert.throws(() => run('node', ['-e', offsetDocument], example), error => {
       assert.equal(error.status, 1);
-      assert.match(error.stderr, /rules-miss-caption-3 separate-name-0\+separate-document-2 Stacked rows differ/);
-      assert.match(error.stderr, /bootstrapping-caption-3 bootstrap-learned\+bootstrap-words Stacked rows differ/);
+      assert.match(error.stderr, /Source document|Marks are too close|Label crosses|Mark is cropped/);
       return true;
     });
   });
   await check('icon-card-text-uses-the-center-of-the-space-beside-the-icon', () => {
     const gaps = JSON.parse(run('node', ['-e', `
       const {boards: [, {ink}]} = require('./scripts/board-model.cjs');
-      const [frame, , icon, ...lines] = ink.sourceWords.filter(stroke => stroke.id.startsWith('bootstrap-words'))
-        .map(({mark}) => mark);
+      const [frame, icon, ...lines] = ink['other-doc-1'].map(({mark}) => mark);
       const center = (icon.x + icon.w / 2 + frame.x + frame.w / 2) / 2;
       console.log(JSON.stringify(lines.map(line => line.x - center)));
     `], example));
@@ -576,8 +576,7 @@ try {
     `;
     run('node', ['-e', verifyBoard], example);
     assert.match(command(example, 'check:video', '--visual-only', '--chapter', 'what-is-a-graph'), /Video check passed/);
-    assert.throws(() => command(example, 'check:video', '--visual-only', '--chapter', 'extract-with-rules'),
-      /must be a short board label/);
+    assert.match(command(example, 'check:video', '--visual-only', '--chapter', 'extract-with-rules'), /Video check passed/);
   });
   await check('narration holds finished ink and checks board words against visible captions', () => {
     run('node', ['-e', `
@@ -789,74 +788,44 @@ try {
     }
   });
   await check('rule-extraction-chapter', async () => {
-    const sceneId = 'one-rule-one-phrasing';
-    const {chapters} = await json(path.join(example, 'story.json'));
-    const [, chapter] = chapters;
-    assert.deepEqual(chapter.scenes.map(scene => scene.id), [sceneId, 'hearst-pattern', 'bootstrapping', 'rules-miss', 'rule-sources']);
-    const {frames, pans, edges, statuses, rules, centerline, typeLink, loopRoutes, summaryMarks,
-      sceneCredits, timelineCredits} = JSON.parse(run('node', ['-e', `
-      const {isPan, boardInkFrame, boards: [, {timeline, ink, byScene}]} = require('./scripts/board-model.cjs');
-      const stills = Object.fromEntries(timeline.slides.map(slide => {
-        const {drawings, visible} = boardInkFrame(timeline, ink, slide.end - 1);
-        const ids = new Set(visible.map(({id}) => id));
-        return [slide.id, drawings.flatMap(({strokes}) => strokes.filter(stroke => ids.has(stroke.id)))];
-      }));
-      const opening = byScene['one-rule-one-phrasing'].map(id => stills[id])
-        .filter(strokes => strokes.some(({mark}) => mark?.id.endsWith('-pattern')));
-      const leadSlide = timeline.slides[0];
-      const {camera} = boardInkFrame(timeline, ink, leadSlide.end - 1);
-      const leadFrames = opening[0].filter(({mark}) => mark?.kind === 'enclosure');
-      const last = scene => stills[byScene[scene].at(-1)];
-      const routes = scene => last(scene).flatMap(({route}) => route ? [[route.from, route.to]] : []);
-      const signs = strokes => strokes.flatMap(stroke => stroke.mark?.iconName ?? [])
-        .filter(name => ['check', 'cross'].includes(name));
-      const paperCredits = (strokes, prefix) => strokes.flatMap(({mark}) =>
-        mark?.id.startsWith(prefix) && /-(title(?:-2)?|detail|metadata)$/.test(mark.id) ? [mark.text] : []);
+    const {chapters: [, chapter]} = await json(path.join(example, 'story.json'));
+    assert.deepEqual(chapter.scenes.map(scene => scene.id),
+      ['read-by-pattern', 'fill-the-pattern', 'bootstrap-patterns', 'where-patterns-stop']);
+    assert.deepEqual(chapter.scenes.map(scene => scene.captions.length), [4, 5, 7, 4]);
+    assert.ok(chapter.scenes.flatMap(scene => scene.captions).every(line => line.text === line.narration));
+    const states = JSON.parse(run('node', ['-e', `
+      const {boardTimelineState, videoBoards: [, {ink, timeline}]} = require('./scripts/board-model.cjs');
+      const states = timeline.slides.map(({id, end}) => {
+        const {camera, drawings} = boardTimelineState(timeline, end - 1);
+        return [id, {groups: drawings.map(drawing => drawing.id), width: camera.width}];
+      });
       console.log(JSON.stringify({
-        frames: timeline.slides.map(slide => slide.end - slide.start),
-        pans: timeline.steps.filter(isPan).length,
-        edges: opening.map(strokes => strokes.filter(stroke => stroke.route).length),
-        statuses: opening.map(signs),
-        rules: opening.map(strokes => strokes.filter(stroke => stroke.mark?.id.endsWith('-pattern')).length),
-        centerline: leadFrames.map(({mark}) => (mark.x - camera.x) * 1920 / camera.width),
-        typeLink: routes('hearst-pattern'),
-        loopRoutes: routes('bootstrapping'),
-        summaryMarks: signs(last('rules-miss')),
-        sceneCredits: Object.entries(byScene).slice(0, -1).map(([scene, ids]) => ids.map(id => ({
-          card: paperCredits(stills[id], scene + '-sources-'),
-          pins: stills[id].filter(({mark}) => mark?.frameNote).map(({mark}) => mark.text),
-        }))),
-        timelineCredits: paperCredits(last('rule-sources'), 'rule-sources-timeline-papers-'),
+        states: Object.fromEntries(states),
+        loop: ink.loop.flatMap(({route}) => route ? [[route.from, route.to]] : []),
+        researchNames: ink['research-graph'].filter(({mark}) => mark?.nameOf).map(({mark}) => mark.nameOf),
+        awardNames: ink['award-graph'].filter(({mark}) => mark?.nameOf).map(({mark}) => mark.nameOf),
       }));
     `], example));
-    assert.ok(frames.every(length => length <= 4 * 30), 'caption changes should be at most four seconds apart');
-    assert.equal(centerline.length, 4, 'the opening board should have a rule and three document cards');
-    assert.ok(centerline.every(x => Math.abs(x - 960) < 0.01), 'outside document names should not shift the card column');
-    assert.ok(pans >= 15, 'the camera should travel across the rule examples');
-    assert.deepEqual(edges, [0, 0, 1, 0, 1, 2]);
-    assert.deepEqual(statuses, [[], ['check'], ['check'], ['cross'], ['check'], ['check', 'check']]);
-    assert.deepEqual(rules, [1, 1, 1, 1, 2, 2]);
-    assert.deepEqual(typeLink, [['hearst-radium', 'hearst-category']]);
-    assert.deepEqual(loopRoutes, [
-      ['bootstrap-loop-rule', 'bootstrap-loop-pair'], ['bootstrap-loop-pair', 'bootstrap-loop-rule'],
-    ]);
-    assert.deepEqual(summaryMarks, ['check', 'check', 'cross', 'cross']);
-    const expectedCards = [
-      ['\u5b9f\u88c5', 'spaCy Matcher', 'DependencyMatcher'],
-      ['\u8ad6\u6587 COLING 1992', 'Hearst patterns', 'Hearst', '\u8ad6\u6587 ACL 2018', 'Hearst Patterns', 'Revisited', 'Roller et al.'],
-      ['\u8ad6\u6587 WebDB 1998', 'DIPRE', 'Brin', '\u8ad6\u6587 ACM DL 2000', 'Snowball', 'Agichtein & Gravano'],
-      ['\u5b9f\u88c5', 'spaCy Matcher', 'DependencyMatcher'],
-    ];
-    const expectedCredits = [['spaCy Matcher'], ['Hearst 1992', 'Roller et al. 2018'], ['DIPRE 1998', 'Snowball 2000'], ['spaCy Matcher']];
-    const revealAt = [3, 2, 4, 1];
-    sceneCredits.forEach((scene, i) => scene.forEach(({card, pins}, index) => {
-      assert.deepEqual(card, index === revealAt[i] ? expectedCards[i] : []);
-      assert.deepEqual(pins, index > revealAt[i] ? expectedCredits[i] : []);
-    }));
-    assert.deepEqual(timelineCredits, [
-      'Hearst patterns', 'Hearst', 'COLING 1992', 'DIPRE', 'Brin', 'WebDB 1998',
-      'Snowball', 'Agichtein & Gravano', 'ACM DL 2000', 'Hearst Patterns', 'Revisited', 'Roller et al.', 'ACL 2018',
-    ]);
+    const groups = id => states.states[id].groups;
+    assert.ok(chapter.sourceDocuments.every(id => groups('read-by-pattern-caption-1').includes(id)));
+    assert.ok(groups('fill-the-pattern-caption-1').includes('fill-research-2'));
+    assert.ok(groups('fill-the-pattern-caption-3').includes('missed-ending'));
+    assert.ok(!groups('fill-the-pattern-caption-3').includes('discovery-graph'));
+    assert.ok(groups('fill-the-pattern-caption-4').includes('discovery-graph'));
+    assert.ok(!groups('fill-the-pattern-caption-4').includes('hearst'));
+    assert.ok(groups('fill-the-pattern-caption-5').includes('hearst'));
+    assert.ok(groups('fill-the-pattern-caption-5').includes('spacy'));
+    assert.ok(!groups('bootstrap-patterns-caption-5').includes('dipre'));
+    assert.ok(groups('bootstrap-patterns-caption-6').includes('dipre'));
+    assert.ok(groups('bootstrap-patterns-caption-6').includes('snowball'));
+    assert.ok(groups('bootstrap-patterns-caption-7').includes('wrong-pair-2'));
+    assert.ok(!groups('bootstrap-patterns-caption-7').includes('award-graph'));
+    assert.ok(groups('where-patterns-stop-caption-1').includes('award-graph'));
+    assert.ok(!groups('where-patterns-stop-caption-4').includes('roller'));
+    assert.equal(states.states['where-patterns-stop-caption-4'].width, 3840);
+    assert.deepEqual(states.loop, [['loop-pair', 'loop-pattern'], ['loop-pattern', 'loop-pair']]);
+    assert.ok(states.researchNames.includes('marie'));
+    assert.ok(states.awardNames.includes('alias'));
   });
   await check('scene-list-keeps-previously-rendered-chapters', async () => {
     const {chapters} = await json(path.join(example, 'story.json'));

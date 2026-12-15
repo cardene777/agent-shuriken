@@ -78,7 +78,7 @@ function checkBoardContent(timeline, ink, [start, end], material = [], itemNames
       const isMaterial = mark.material && materialLines.some(sentence => sentence.includes(mark.text));
       const text = mark.text.trim().normalize('NFC');
       const prefix = `${active.slideId}: ${mark.id} (${text})`;
-      if (names.has(text)) continue;
+      if (names.has(text) || mark.sourceReference) continue;
       if (!isMaterial && (/[\u3002\uff1f\uff01?!]$/u.test(text) || textWidth(text) > shortWordLimit)) {
         problems.add(`${prefix} must be a short board label (at most ${shortWordLimit} full-width units)`);
       }
@@ -205,7 +205,8 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   const {opening} = titleBoards(chapter, index + 1, story.lang);
   problems.push(...verbatimCaptionProblems(original, chapter, opening));
   problems.push(...checkSheet(timeline, ink, chapter, example?.material, FPS, opening));
-  problems.push(...checkBoardContent(timeline, ink, range, example?.material, Object.values(example?.terms ?? {})));
+  const material = [...example?.material ?? [], ...chapter.teachingMaterial ?? []];
+  problems.push(...checkBoardContent(timeline, ink, range, material, Object.values(example?.terms ?? {})));
   problems.push(...checkDrawSpeed(timeline, ink, FPS, range));
   const byId = new Map(cues.map(cue => [cue.id, cue]));
   let previousEnd = range[0];

@@ -24,7 +24,8 @@
       "radioactivity": "放射能",
       "university": "パリ大学",
       "pierre": "ピエール・キュリー",
-      "radium": "ラジウム"
+      "radium": "ラジウム",
+      "polonium": "ポロニウム"
     },
     "relations": {
       "prize": "受賞（1903年）",
@@ -400,16 +401,16 @@
     },
     {
       "id": "extract-with-rules",
-      "title": "規則で抜き出す",
-      "openingNarration": "第2章、規則で抜き出す。文の型で拾える関係と漏れる関係を比べます。",
-      "point": "文の言い回しを規則にして関係を拾い、拾える情報と漏れる情報を比べます。",
+      "title": "文の型で抜き出す",
+      "openingNarration": "第2章、文の型で抜き出す。言い回しの形を教えると、コンピューターが名前とつながりを拾えます。",
+      "point": "言い回しの形を教えると、コンピューターが名前とつながりを拾えます。",
       "sources": [
         {
           "id": "hearst",
           "kind": "paper",
-          "name": "Hearst patterns",
+          "name": "Automatic Acquisition of Hyponyms from Large Text Corpora",
           "shortName": "Hearst",
-          "authors": "Hearst",
+          "authors": "Marti A. Hearst",
           "venue": "COLING",
           "year": 1992,
           "url": "https://aclanthology.org/C92-2082/"
@@ -417,20 +418,22 @@
         {
           "id": "dipre",
           "kind": "paper",
-          "name": "DIPRE",
-          "authors": "Brin",
+          "name": "Extracting Patterns and Relations from the World Wide Web",
+          "authors": "Sergey Brin",
           "venue": "WebDB",
           "year": 1998,
-          "url": "https://research.google/pubs/extracting-patterns-and-relations-from-the-world-wide-web/"
+          "url": "https://research.google/pubs/extracting-patterns-and-relations-from-the-world-wide-web/",
+          "shortName": "DIPRE"
         },
         {
           "id": "snowball",
           "kind": "paper",
-          "name": "Snowball",
+          "name": "Snowball: Extracting Relations from Large Plain-Text Collections",
           "authors": "Agichtein & Gravano",
           "venue": "ACM DL",
           "year": 2000,
-          "url": "https://doi.org/10.1145/336597.336644"
+          "url": "https://doi.org/10.1145/336597.336644",
+          "shortName": "Snowball"
         },
         {
           "id": "roller",
@@ -452,284 +455,317 @@
       ],
       "scenes": [
         {
-          "id": "one-rule-one-phrasing",
-          "title": "言い回しごとに規則を書く",
-          "point": "研究と発見の言い回しを別々の規則にすると、それぞれの関係を拾えます。",
-          "sources": [
-            "spacy"
-          ],
+          "id": "read-by-pattern",
+          "title": "人の代わりに読む目印",
+          "point": "文書の言い回しから、名前を入れる場所が分かります。",
           "captions": [
             {
-              "text": "規則とは、文から名前を拾うために人が書いた文の型です。",
-              "narration": "まず、名前を拾いたい文の型を人が決めます。この型が規則です。",
-              "label": "人が書く文の型",
-              "icon": "table",
+              "text": "第1章では、3つの文書から、人の目で名前を抜き出しました。では、文書が1万あったらどうでしょう。",
+              "narration": "第1章では、3つの文書から、人の目で名前を抜き出しました。では、文書が1万あったらどうでしょう。",
+              "label": "文書の山",
+              "icon": "paper",
               "follows": {
                 "line": "extract-with-rules:opening",
-                "relation": "next step"
+                "relation": "example"
               },
               "uses": [
                 "three-documents"
+              ]
+            },
+            {
+              "text": "とても読みきれないので、コンピューターに任せます。ただ、コンピューターは、どこが名前でどこがつながりなのかを知りません。",
+              "narration": "とても読みきれないので、コンピューターに任せます。ただ、コンピューターは、どこが名前でどこがつながりなのかを知りません。",
+              "label": "読む機械",
+              "icon": "search",
+              "follows": {
+                "line": "read-by-pattern-caption-1",
+                "relation": "reason"
+              }
+            },
+            {
+              "text": "そこで、言い回しに目を付けます。1つ目の文書は「誰々は、どこどこで、何々を研究した」という形をしています。",
+              "narration": "そこで、言い回しに目を付けます。1つ目の文書は「誰々は、どこどこで、何々を研究した」という形をしています。",
+              "label": "言い回し",
+              "icon": "paper",
+              "follows": {
+                "line": "read-by-pattern-caption-2",
+                "relation": "next step"
+              },
+              "introduces": [
+                "research-pattern"
               ],
               "pointsTo": [
                 {
-                  "phrase": "この型",
+                  "phrase": "1つ目の文書",
                   "ink": [
-                    "introduction"
+                    "pattern-doc-1"
                   ]
                 }
               ]
             },
             {
-              "text": "文書1では、間に言葉があっても、人と物の名前が枠に入ります。",
-              "narration": "文書1では、間に別の言葉があっても、人と物の名前が型に当てはまります。",
-              "label": "人と物の枠が埋まる",
-              "icon": "search",
-              "follows": {
-                "line": "one-rule-one-phrasing-caption-1",
-                "relation": "example"
-              }
-            },
-            {
-              "text": "型に合う人と物だけを拾い、「研究した」の矢印で結びます。",
-              "narration": "型に合う名前を拾って、研究した、という矢印で結びます。",
-              "label": "研究した",
-              "icon": "graph",
-              "follows": {
-                "line": "one-rule-one-phrasing-caption-2",
-                "relation": "consequence"
-              }
-            },
-            {
-              "text": "今のように文に型を当てる処理は、spaCyのMatcherで実際に試せます。",
-              "narration": "このように文へ型を当てる処理は、スペイシーのマッチャーで試せます。",
-              "label": "規則による照合の実装",
+              "text": "この形を教えておけば、同じ形の文から、人と場所と物を拾えます。この形を、文の型と呼びます。",
+              "narration": "この形を教えておけば、同じ形の文から、人と場所と物を拾えます。この形を、文の型と呼びます。",
+              "label": "文の型",
               "icon": "table",
               "follows": {
-                "line": "one-rule-one-phrasing-caption-3",
-                "relation": "example"
-              }
-            },
-            {
-              "text": "文書3の「発見した」は「研究した」に合わず、矢印は出ません。",
-              "narration": "文書3の、発見した、という言い方は、研究した、の型に合いません。",
-              "label": "研究したに合わない",
-              "icon": "cross",
-              "follows": {
-                "line": "one-rule-one-phrasing-caption-4",
-                "relation": "contrast"
-              }
-            },
-            {
-              "text": "「発見した」の型を足すと、文書3からも矢印が出ます。",
-              "narration": "発見した、という型を足すと、文書3からも矢印が出ます。",
-              "label": "発見した",
-              "icon": "check",
-              "follows": {
-                "line": "one-rule-one-phrasing-caption-5",
-                "relation": "answer"
-              }
-            },
-            {
-              "text": "規則は決めた言い回しを正確に拾うので、言い回しが増えるたびに書き足します。",
-              "narration": "規則で拾えるのは、決めた言い回しです。別の言い回しを拾うには、規則を書き足します。",
-              "label": "言い回しごとに規則を足す",
-              "icon": "table",
-              "follows": {
-                "line": "one-rule-one-phrasing-caption-6",
+                "line": "read-by-pattern-caption-3",
                 "relation": "consequence"
-              }
+              },
+              "pointsTo": [
+                {
+                  "phrase": "この形",
+                  "ink": [
+                    "research-template"
+                  ]
+                }
+              ]
             }
           ]
         },
         {
-          "id": "hearst-pattern",
-          "title": "「種類」を見つける規則",
-          "point": "「のような」という文の型を使い、ラジウムが元素の一種だと読み取ります。",
-          "sources": [
-            "hearst",
-            "roller"
-          ],
+          "id": "fill-the-pattern",
+          "title": "型に当てて拾う名前",
+          "point": "型の空いた所に入る名前を抜き出し、つながりを矢印にします。",
           "captions": [
             {
-              "text": "「例のような種類」という文の型で、何が何の一種かを見つけます。",
-              "narration": "続いて、何が何の一種かを、文の型から見つけます。",
-              "label": "種類を見つける型",
-              "icon": "table",
-              "follows": {
-                "line": "one-rule-one-phrasing-caption-7",
-                "relation": "next step"
-              }
-            },
-            {
-              "text": "「のような」を手がかりに、例のラジウムと種類の元素を拾います。",
-              "narration": "のような、という言葉を手がかりに、例のラジウムと、種類を表す元素を拾います。",
-              "label": "例と種類を拾う",
-              "icon": "search",
-              "follows": {
-                "line": "hearst-pattern-caption-1",
-                "relation": "example"
-              }
-            },
-            {
-              "text": "例と種類を拾うこの考え方をハーストが1992年に示し、ローラーらが2018年に検証しました。",
-              "narration": "この考え方をハーストが1992年に示し、ローラーらが2018年に検証しました。",
-              "label": "型を示した論文と追試",
+              "text": "では、1つ目の文書に型を当ててみます。空いた所に、マリー・キュリー、パリ大学、放射能が入ります。",
+              "narration": "では、1つ目の文書に型を当ててみます。空いた所に、マリー・キュリー、パリ大学、放射能が入ります。",
+              "label": "型に当てる",
               "icon": "paper",
               "follows": {
-                "line": "hearst-pattern-caption-2",
+                "line": "read-by-pattern-caption-4",
                 "relation": "example"
+              },
+              "uses": [
+                "research-pattern"
+              ]
+            },
+            {
+              "text": "入った言葉を箱にし、「研究した」を矢印にすると、第1章で人が描いた図と同じ形になります。",
+              "narration": "入った言葉を箱にし、「研究した」を矢印にすると、第1章で人が描いた図と同じ形になります。",
+              "label": "研究の矢印",
+              "icon": "graph",
+              "follows": {
+                "line": "fill-the-pattern-caption-1",
+                "relation": "consequence"
               }
             },
             {
-              "text": "拾った語を結ぶと、ラジウムが元素の一種だと表せます。",
-              "narration": "拾った言葉を結ぶと、ラジウムが元素の一種だと表せます。",
-              "label": "種類の矢印を引く",
-              "icon": "graph",
+              "text": "同じ型を、3つ目の文書にも当てます。でも、何も拾えません。こちらは「研究した」ではなく「発見した」だからです。",
+              "narration": "同じ型を、3つ目の文書にも当てます。でも、何も拾えません。こちらは「研究した」ではなく「発見した」だからです。",
+              "label": "型に合わない",
+              "icon": "cross",
               "follows": {
-                "line": "hearst-pattern-caption-3",
-                "relation": "consequence"
-              }
-            }
-          ]
-        },
-        {
-          "id": "bootstrapping",
-          "title": "組から規則を育てる",
-          "point": "既知の組が出てくる文から規則を作り、その規則を新しい組の発見に使います。",
-          "sources": [
-            "dipre",
-            "snowball"
-          ],
-          "captions": [
+                "line": "fill-the-pattern-caption-2",
+                "relation": "contrast"
+              },
+              "pointsTo": [
+                {
+                  "phrase": "3つ目の文書",
+                  "ink": [
+                    "pattern-doc-3"
+                  ]
+                }
+              ]
+            },
             {
-              "text": "まず、ピエール・キュリーとラジウムという既知の組を、規則を作る種にします。",
-              "narration": "今度は、すでに分かっているピエール・キュリーとラジウムの組から、規則を作ります。",
-              "label": "既知の組を種にする",
-              "icon": "tag",
+              "text": "そこで「誰々は、何々を発見した」という型を足すと、ピエール・キュリーとラジウムも拾えます。",
+              "narration": "そこで「誰々は、何々を発見した」という型を足すと、ピエール・キュリーとラジウムも拾えます。",
+              "label": "発見の型",
+              "icon": "check",
               "follows": {
-                "line": "hearst-pattern-caption-4",
+                "line": "fill-the-pattern-caption-3",
                 "relation": "next step"
               },
+              "introduces": [
+                "discovery-pair"
+              ],
               "uses": [
                 "pierre"
               ]
             },
             {
-              "text": "種の二つの名前が両方出てくる文を探すと、文書3が見つかります。",
-              "narration": "二つの名前が両方出てくる文を探すと、文書3が見つかります。",
-              "label": "二つの名前を探す",
-              "icon": "search",
+              "text": "文の型を使うこの方法は、1992年にハーストが論文で示しました。いまはspaCyという道具で、自分で書いた型を試せます。",
+              "narration": "文の型を使うこの方法は、1992年にハーストが論文で示しました。いまはspaCyという道具で、自分で書いた型を試せます。",
+              "label": "型を使う道具",
+              "icon": "paper",
               "follows": {
-                "line": "bootstrapping-caption-1",
-                "relation": "next step"
+                "line": "fill-the-pattern-caption-4",
+                "relation": "example"
+              }
+            }
+          ],
+          "sources": [
+            "hearst",
+            "spacy"
+          ]
+        },
+        {
+          "id": "bootstrap-patterns",
+          "title": "型を自動で増やす方法",
+          "point": "分かっている組から型を作り、その型で別の組を拾います。",
+          "captions": [
+            {
+              "text": "ただ、言い回しが変わるたびに、人が型を書き足すのは大変です。",
+              "narration": "ただ、言い回しが変わるたびに、人が型を書き足すのは大変です。",
+              "label": "型を書き足す",
+              "icon": "paper",
+              "follows": {
+                "line": "fill-the-pattern-caption-5",
+                "relation": "contrast"
               }
             },
             {
-              "text": "名前の間や直後の言葉を抜き出し、名前を置き換えて自動で規則を作ります。",
-              "narration": "名前の間やすぐ後ろにある言葉を抜き出し、名前を置き換えて規則を作ります。",
-              "label": "文から規則を作る",
+              "text": "そこで、もう分かっている組から、型を見つけさせます。使うのは、いま拾ったピエール・キュリーとラジウムです。",
+              "narration": "そこで、もう分かっている組から、型を見つけさせます。使うのは、いま拾ったピエール・キュリーとラジウムです。",
+              "label": "分かっている組",
               "icon": "table",
               "follows": {
-                "line": "bootstrapping-caption-2",
+                "line": "bootstrap-patterns-caption-1",
+                "relation": "next step"
+              },
+              "uses": [
+                "discovery-pair"
+              ]
+            },
+            {
+              "text": "この2つの名前が両方出てくる文を、ほかの文書から探します。すると「ピエール・キュリーはラジウムを見つけた」という文がありました。",
+              "narration": "この2つの名前が両方出てくる文を、ほかの文書から探します。すると「ピエール・キュリーはラジウムを見つけた」という文がありました。",
+              "label": "ほかの文書",
+              "icon": "search",
+              "follows": {
+                "line": "bootstrap-patterns-caption-2",
+                "relation": "example"
+              },
+              "introduces": [
+                "other-document-seed"
+              ]
+            },
+            {
+              "text": "名前の所を空けると、「誰々は、何々を見つけた」という新しい型になります。",
+              "narration": "名前の所を空けると、「誰々は、何々を見つけた」という新しい型になります。",
+              "label": "新しい型",
+              "icon": "paper",
+              "follows": {
+                "line": "bootstrap-patterns-caption-3",
+                "relation": "consequence"
+              },
+              "uses": [
+                "other-document-seed"
+              ],
+              "introduces": [
+                "learned-pattern"
+              ]
+            },
+            {
+              "text": "この型を別の文に当てると、今度はマリー・キュリーとポロニウムの組が拾えます。",
+              "narration": "この型を別の文に当てると、今度はマリー・キュリーとポロニウムの組が拾えます。",
+              "label": "新しい組",
+              "icon": "check",
+              "follows": {
+                "line": "bootstrap-patterns-caption-4",
+                "relation": "consequence"
+              },
+              "uses": [
+                "learned-pattern"
+              ],
+              "pointsTo": [
+                {
+                  "phrase": "この型",
+                  "ink": [
+                    "learned-template"
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "組から型を作り、その型でまた組を拾う。1998年のDIPREと2000年のSnowballは、この繰り返しを使った研究です。",
+              "narration": "組から型を作り、その型でまた組を拾う。1998年のDIPREと2000年のSnowballは、この繰り返しを使った研究です。",
+              "label": "型と組の繰り返し",
+              "icon": "graph",
+              "follows": {
+                "line": "bootstrap-patterns-caption-5",
                 "relation": "consequence"
               }
             },
             {
-              "text": "できた規則を別の文に当てると、マリー・キュリーとポロニウムの組が増えます。",
-              "narration": "できた規則を別の文に当てて、マリー・キュリーとポロニウムの組を拾います。",
-              "label": "別の文から組を取る",
-              "icon": "check",
+              "text": "ただし、間違った型が1つ混ざると、間違った組も増えていきます。",
+              "narration": "ただし、間違った型が1つ混ざると、間違った組も増えていきます。",
+              "label": "間違った組",
+              "icon": "cross",
               "follows": {
-                "line": "bootstrapping-caption-3",
-                "relation": "next step"
-              }
-            },
-            {
-              "text": "種から規則と組を増やすこのブートストラップを、DIPREとSnowballの論文が示しました。",
-              "narration": "規則と組を増やすブートストラップは、ディプレとスノーボールの論文で紹介されました。",
-              "label": "種から関係を集めた論文",
-              "icon": "paper",
-              "follows": {
-                "line": "bootstrapping-caption-4",
-                "relation": "example"
-              }
-            },
-            {
-              "text": "新しい組を次の種にする繰り返しでは、誤った規則も増えることがあります。",
-              "narration": "新しい組から規則を作ることを繰り返すと、誤った規則も増えることがあります。",
-              "label": "新しい組を次の種に",
-              "icon": "graph",
-              "follows": {
-                "line": "bootstrapping-caption-5",
+                "line": "bootstrap-patterns-caption-6",
                 "relation": "contrast"
               }
             }
+          ],
+          "sources": [
+            "dipre",
+            "snowball"
           ]
         },
         {
-          "id": "rules-miss",
-          "title": "規則だけでは拾えないもの",
-          "point": "規則にない言い回しでは関係が漏れ、別名で登場する同じ人は別項目に残ります。",
-          "sources": [
-            "spacy"
-          ],
+          "id": "where-patterns-stop",
+          "title": "文の型では届かない所",
+          "point": "型で名前を拾っても、別々の名前が同じ人を指すかは分かりません。",
           "captions": [
             {
-              "text": "文書2の「受けた」は「研究した」にも「発見した」にも合わず、受賞を拾えません。",
-              "narration": "文書2にある、受けた、という言い方は、今の型に合わないので、受賞を拾えません。",
-              "label": "受賞を拾えない",
-              "icon": "cross",
+              "text": "では、第1章の質問に答えられるでしょうか。2つ目の文書に合う「誰々は、何年に何々を受けた」という型も足します。",
+              "narration": "では、第1章の質問に答えられるでしょうか。2つ目の文書に合う「誰々は、何年に何々を受けた」という型も足します。",
+              "label": "受賞の型",
+              "icon": "paper",
               "follows": {
-                "line": "bootstrapping-caption-6",
-                "relation": "example"
-              }
+                "line": "bootstrap-patterns-caption-7",
+                "relation": "contrast"
+              },
+              "uses": [
+                "research-question"
+              ],
+              "pointsTo": [
+                {
+                  "phrase": "2つ目の文書",
+                  "ink": [
+                    "pattern-doc-2"
+                  ]
+                }
+              ]
             },
             {
-              "text": "今の例と同じように、spaCyで型を当てると、どの言い回しを拾えるかは規則で決まります。",
-              "narration": "スペイシーで型を当てる場合も、どの言い回しを拾えるかは、用意した規則で決まります。",
-              "label": "型で照合する実装",
+              "text": "これで、3つの文書の名前とつながりがそろいました。でも、キュリー夫人とマリー・キュリーは、別々の箱のままです。",
+              "narration": "これで、3つの文書の名前とつながりがそろいました。でも、キュリー夫人とマリー・キュリーは、別々の箱のままです。",
+              "label": "別々の名前",
               "icon": "table",
               "follows": {
-                "line": "rules-miss-caption-1",
+                "line": "where-patterns-stop-caption-1",
+                "relation": "consequence"
+              },
+              "pointsTo": [
+                {
+                  "phrase": "これで",
+                  "ink": [
+                    "award-graph"
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "型が見ているのは、文の形だけです。2つの名前が同じ人を指すことまでは分かりません。これは、後の章で解きます。",
+              "narration": "型が見ているのは、文の形だけです。2つの名前が同じ人を指すことまでは分かりません。これは、後の章で解きます。",
+              "label": "同じ人か",
+              "icon": "search",
+              "follows": {
+                "line": "where-patterns-stop-caption-2",
                 "relation": "reason"
               }
             },
             {
-              "text": "同じ人を指す二つの名前も、規則で拾っただけでは別々の項目のままです。",
-              "narration": "同じ人を指す二つの名前も、規則で拾っただけでは別々の項目のままです。",
-              "label": "二つの名前が残る",
-              "icon": "person",
+              "text": "もう1つ、型に無い言い回しは拾えません。次の章では、言い回しを前もって決めずに拾う方法を試します。",
+              "narration": "もう1つ、型に無い言い回しは拾えません。次の章では、言い回しを前もって決めずに拾う方法を試します。",
+              "label": "次の章",
+              "icon": "graph",
               "follows": {
-                "line": "rules-miss-caption-2",
-                "relation": "contrast"
-              }
-            },
-            {
-              "text": "型に合う情報は正確にほぼ費用なしで拾えますが、別の言い回しには規則が要ります。",
-              "narration": "型に合う情報はほぼ費用をかけずに拾えます。別の言い回しを拾うには、規則が要ります。",
-              "label": "規則の長所と限界",
-              "icon": "table",
-              "follows": {
-                "line": "rules-miss-caption-3",
-                "relation": "consequence"
-              }
-            }
-          ]
-        },
-        {
-          "id": "rule-sources",
-          "title": "この章の論文と実装",
-          "point": "型を使う研究、型を育てる研究、手元で型を試す実装を見返せます。",
-          "sourceSummary": true,
-          "captions": [
-            {
-              "text": "左から発表の年の順に論文を並べ、下に手元で型を試せる実装を置きます。",
-              "narration": "左から発表の年の順に論文を並べました。下にある実装で、文に型を当てる処理を試せます。",
-              "label": "この章の論文と実装",
-              "icon": "paper",
-              "follows": {
-                "line": "rules-miss-caption-4",
+                "line": "where-patterns-stop-caption-3",
                 "relation": "next step"
               }
             }
@@ -743,7 +779,31 @@
       "openingFollows": {
         "line": "four-stages-caption-4",
         "relation": "next step"
-      }
+      },
+      "persistentSheet": true,
+      "verbatimCaptions": true,
+      "sourceDocuments": [
+        "pattern-doc-1",
+        "pattern-doc-2",
+        "pattern-doc-3"
+      ],
+      "terms": [
+        {
+          "word": "文の型",
+          "line": "read-by-pattern-caption-4",
+          "explanation": "同じ形の文から、人と場所と物を拾えます"
+        }
+      ],
+      "teachingMaterial": [
+        [
+          "ピエール・キュリーは",
+          "ラジウムを見つけた。"
+        ],
+        [
+          "マリー・キュリーは",
+          "ポロニウムを見つけた。"
+        ]
+      ]
     }
   ],
   "question": "別々の文書にある情報をつないで、どうすれば1つの文書では出ない答えを出せるのでしょう。"

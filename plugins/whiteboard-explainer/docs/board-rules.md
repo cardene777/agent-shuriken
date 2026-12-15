@@ -35,7 +35,7 @@ Keep all marked source document lines verbatim. Assign them to `sourceDocuments`
 
 ## Review the drawings
 
-Open each scene with the idea in the running example. After the viewer sees what it does, introduce its paper or implementation with a caption that refers to the action or result just shown. Show the corner credit on the method drawing from that point on. Use the source notes for paper names, authors, venues, and years on scene cards, in the chapter timeline, and in the scene list links.
+Open each scene with the idea in the running example. After the viewer sees what it does, introduce its paper or implementation with a caption that refers to the action or result just shown. Pin its card beside the method and keep it readable. Use the source notes for paper names, authors, venues, and years on the cards and in the scene list links. Supplementary references can appear as links in the scene list.
 
 Check the storyboard for missing steps. Use a still from the end of each hold to check legibility and continuity. Fix the board and rebuild the stills and scene list before rendering any requested scene.
 

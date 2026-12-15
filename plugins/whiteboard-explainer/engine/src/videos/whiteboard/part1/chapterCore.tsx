@@ -22,6 +22,9 @@ export type Mark = Area & {
   kindTag?: {box: string; part: 'icon' | 'word'};
   spokenAs?: string;
   sourceTimeline?: 'paper' | 'implementation';
+  sourceReference?: true;
+  templatePart?: true;
+  transferredWord?: true;
   stackRow?: {column: string; row: string};
   sideAttachment?: true;
   frameNote?: true;

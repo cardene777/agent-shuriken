@@ -5,7 +5,7 @@ function checkWritingOrder(timeline, ink, fps, [start, end]) {
   const textByBox = new Map();
   for (const id of drawnGroups) {
     for (const {mark, weight} of ink[id] ?? []) {
-      if (!weight || mark?.kind !== 'text' || mark.virtual || mark.kindTag) continue;
+      if (!weight || mark?.kind !== 'text' || mark.virtual || mark.kindTag || mark.transferredWord) continue;
       const parent = mark.nameOf ?? mark.parents.at(-1);
       if (!parent) continue;
       if (!textByBox.has(parent)) textByBox.set(parent, new Set());

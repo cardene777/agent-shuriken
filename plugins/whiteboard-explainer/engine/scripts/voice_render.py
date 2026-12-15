@@ -59,17 +59,21 @@ class VoiceRuntime:
 def override_words(text, expected, trials, corrections):
     """Change only an eligible word with the same localized substitution across seeds."""
     evidence = None
+    named_mismatches = None
     for trial in trials:
         # Insertions and omissions alone do not establish an alternate word reading.
         substitutions = {(diff["words"][0], tuple(diff["expected"]), tuple(diff["observed"]))
                          for diff in trial["mismatches"]
                          if len(diff["words"]) == 1 and diff["expected"] and diff["observed"]}
         evidence = substitutions if evidence is None else evidence & substitutions
+        named = {index for diff in trial["mismatches"] for index in diff["words"]
+                 if expected[index].surface in corrections}
+        named_mismatches = named if named_mismatches is None else named_mismatches & named
 
     changes = []
-    for index in sorted({index for index, _, _ in evidence or []}):
+    for index in sorted({index for index, _, _ in evidence or []} | (named_mismatches or set())):
         word = expected[index]
-        if not KANJI.search(word.surface) and not re.search(r"[0-9０-９ァ-ヺ]", word.surface):
+        if word.surface not in corrections and not KANJI.search(word.surface) and not re.search(r"[0-9０-９ァ-ヺ]", word.surface):
             continue
         kana = corrections.get(word.surface, word.reading.translate(
             {code: code - 96 for code in range(ord("ァ"), ord("ヶ") + 1)}
@@ -137,7 +141,10 @@ def build(root, voice, lines, output):
         for line in lines:
             try:
                 speech, expected = prepare(line["text"], table)
-                corrections = table["overrides"].get(line["text"], {})
+                named_readings = {word.surface: table["expected"][word.surface] for word in expected
+                                  if word.surface.isascii() and word.surface.isalpha()
+                                  and word.surface in table["expected"]}
+                corrections = {**named_readings, **table["overrides"].get(line["text"], {})}
                 expected_phones = " ".join(token for word in expected for token in word_phones(word))
                 key = hashlib.sha256(json.dumps([
                     fingerprint, speech, expected, corrections,

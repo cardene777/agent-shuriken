@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Teach sentence patterns in chapter two of the knowledge-graph example with one sheet, word transfers, and citations beside the demonstrated methods. Check standalone Japanese *bun* acoustically before using the generated speech.
+
 - Write the opening question before its documents and finish each box before starting the next. Check heading order and unfinished boxes during board and video validation.
 
 - Draw each knowledge-graph arrow and its head in one pass, write its label next, and erase the complete group when the graph changes. Check for split, interrupted, and overlapping pen strokes.

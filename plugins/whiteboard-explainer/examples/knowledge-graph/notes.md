@@ -8,6 +8,13 @@ A dash marks an arXiv identifier or official repository that was unavailable or 
 
 ## Rules and patterns
 
+Chapter two reuses the three documents from chapter one. Two separate teaching sentences appear under “Other documents” to demonstrate learning and applying a pattern. The Japanese wording is under `teachingMaterial` in [the story](story.json). The sentences are designed examples.
+
+- Pierre Curie found radium.
+- Marie Curie found polonium.
+
+The Hearst paper demonstrates lexico-syntactic patterns for hyponyms. The example applies the same idea of matching a recurring phrase to other relations. Roller et al. appears as a page reference.
+
 | Method | Publication | arXiv | Official implementation or reference |
 | --- | --- | --- | --- |
 | Hearst patterns | Hearst. [Automatic Acquisition of Hyponyms from Large Text Corpora](https://aclanthology.org/C92-2082/), COLING 1992 | — | — |

@@ -164,11 +164,11 @@ VOWELS = {
 }
 
 
-def normalize(reading):
+def normalize(reading, *, keep_ei=False):
     result = []
     previous = None
     for char in katakana(reading).translate(str.maketrans("ヅヂヲ", "ズジオ")):
-        trailing_vowel = {"エ": "イ", "オ": "ウ"}.get(previous)
+        trailing_vowel = {"エ": None if keep_ei else "イ", "オ": "ウ"}.get(previous)
         if char == "ー" or (previous and char in {previous, trailing_vowel}):
             result.append("ー")
         else:

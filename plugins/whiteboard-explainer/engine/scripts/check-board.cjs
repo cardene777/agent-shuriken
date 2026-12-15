@@ -449,7 +449,8 @@ for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
   const {opening} = titleBoards(chapterData, index + 1, story.lang);
   const range = [0, board.timeline.duration - 1];
   for (const problem of [
-    ...checkBoardContent(board.timeline, board.ink, range, story.example?.material, Object.values(story.example?.terms ?? {})),
+    ...checkBoardContent(board.timeline, board.ink, range,
+      [...story.example?.material ?? [], ...chapterData.teachingMaterial ?? []], Object.values(story.example?.terms ?? {})),
     ...verbatimCaptionProblems(board.timeline, chapterData, opening),
     ...checkSheet(board.timeline, board.ink, chapterData, story.example?.material, FPS, opening),
     ...checkDrawSpeed(board.timeline, board.ink, FPS, range),

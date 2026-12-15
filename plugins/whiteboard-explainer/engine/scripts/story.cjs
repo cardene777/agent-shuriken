@@ -45,6 +45,13 @@ function readStory() {
     if (chapter.persistentSheet !== undefined && typeof chapter.persistentSheet !== 'boolean') {
       throw new Error('Persistent sheet must be a boolean');
     }
+    if (chapter.teachingMaterial !== undefined) {
+      group(chapter.teachingMaterial, 'Supplementary teaching material');
+      chapter.teachingMaterial.forEach(lines => {
+        group(lines, 'Supplementary teaching passage');
+        lines.forEach(line => text(line, 'Supplementary teaching line'));
+      });
+    }
     if (chapter.sourceDocuments !== undefined) {
       group(chapter.sourceDocuments, 'Source document groups');
       chapter.sourceDocuments.forEach(id => text(id, 'Source document group'));
@@ -88,7 +95,7 @@ function readStory() {
       }
     }
     const hasSummary = chapter.scenes.at(-1).sourceSummary === true;
-    if (hasSummary !== (sources.size > 0)) throw new Error('End each cited chapter with a source summary');
+    if (hasSummary && sources.size === 0) throw new Error('A source summary needs chapter sources');
     const detailScenes = chapter.scenes.length - Number(hasSummary);
     if (detailScenes < 1 || detailScenes > 4) throw new Error('A sheet supports one to four detail scenes');
     for (const [sceneIndex, scene] of chapter.scenes.entries()) {
