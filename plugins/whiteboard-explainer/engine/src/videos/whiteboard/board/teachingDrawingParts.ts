@@ -150,6 +150,29 @@ export function connector(id: string, from: Point, to: Point, options: {bend?: P
   return {...pen(id, `M${from.x} ${from.y} ${shaft}${head}`, options.accent ? boardAccent : boardInk, 7), connector: {from, to}};
 }
 
+type PortPart = {id: string; x: number; y: number; width: number; height: number};
+export function facingConnector(id: string, parent: PortPart, child: PortPart,
+  direction: 'down' | 'right' | 'left', bend?: Point) {
+  const vertical = direction === 'down', sign = direction === 'left' ? -1 : 1;
+  const from = {x: parent.x + (vertical ? 0 : sign * parent.width / 2),
+    y: parent.y + (vertical ? parent.height / 2 : 0)};
+  const to = {x: child.x - (vertical ? 0 : sign * child.width / 2),
+    y: child.y - (vertical ? child.height / 2 : 0)};
+  if (!vertical || from.x === to.x && !bend) {
+    return {...connector(id, from, to, {bend}), arrowTargets: [parent.id, child.id], facing: direction,
+      arrowShaft: `M${from.x} ${from.y} ${bend ? `Q${bend.x} ${bend.y}` : 'L'} ${to.x} ${to.y}`};
+  }
+  const approach = (to.y - from.y) * .65;
+  const first = bend?.x ?? from.x, last = bend?.x ?? to.x;
+  const shaft = `M${from.x} ${from.y} C${first} ${from.y + approach} ${last} ${to.y - approach} ${to.x} ${to.y}`;
+  const tangent = {x: to.x - last, y: approach};
+  const length = Math.hypot(tangent.x, tangent.y);
+  const dx = tangent.x / length, dy = tangent.y / length;
+  const head = ` M${to.x - 18*dx - 12*dy} ${to.y - 18*dy + 12*dx} L${to.x} ${to.y} L${to.x - 18*dx + 12*dy} ${to.y - 18*dy - 12*dx}`;
+  return {...pen(id, shaft + head, boardInk, 7), connector: {from, to}, arrowTargets: [parent.id, child.id],
+    facing: direction, arrowShaft: shaft};
+}
+
 export function graphEdge(id: string, from: Point, to: Point, words: string, labelAt: Point) {
   return [connector(id, from, to, {accent: true}), letter(id + '-label', words, labelAt.x, labelAt.y, 36)];
 }
@@ -176,9 +199,9 @@ export function blackboardEraser(id: string, x: number, y: number, width = 92, h
     Q${r - 2} ${b + 4} ${r - 14} ${b - 1} H${l + 8} Q${l - 2} ${b} ${l} ${b - 12}
     L${l - 1} ${t + 17} Q${l - 2} ${t + 3} ${l + 8} ${t + 1}Z`;
   return [
-    {id: id + '-face', weight: 0, draw: () => createElement('path', {d: outline, fill: '#e6bd83'})},
+    {id: id + '-face', weight: 0, draw: () => createElement('path', {d: outline, fill: '#fffef8', 'data-eraser-face': ''})},
     pen(id + '-rim', outline, boardInk, 7),
-    pen(id + '-felt', `M${l + 21} ${t + 12} Q${l + 15} ${y} ${l + 23} ${b - 11}`, boardInk, 7),
-    pen(id + '-grain', `M${r - 15} ${t + 32} v${height * .49}`, '#a96d3d', 4),
+    pen(id + '-felt', `M${l + 21} ${t + 12} Q${l + 15} ${y} ${l + 23} ${b - 11}`, '#477d92', 7),
+    pen(id + '-grain', `M${r - 15} ${t + 32} v${height * .49}`, boardInk, 4),
   ];
 }

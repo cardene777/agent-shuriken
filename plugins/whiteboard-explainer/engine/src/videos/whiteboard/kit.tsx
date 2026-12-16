@@ -30,6 +30,7 @@ export function pathSamples(d: string) {
 }
 
 export const PresentationMarker = createContext(false);
+export const SmoothMarkerPath = createContext(false);
 
 export function MarkerTip({x, y, color, angle = -48}: Point & {color: string; angle?: number}) {
   const presentation = useContext(PresentationMarker);
@@ -57,20 +58,23 @@ function brushSides(points: Point[], width: number) {
 }
 
 function Brush({
-  samples, p = 1, color = ink, width = 7, tip = false, tipAngle, tipInward = false, opacity = 1,
-}: Pen & {samples: Point[]}) {
+  samples, curve, p = 1, color = ink, width = 7, tip = false, tipAngle, tipInward = false, opacity = 1,
+}: Pen & {samples: Point[]; curve?: string}) {
+  const smoothPath = useContext(SmoothMarkerPath);
+  const smooth = useContext(PresentationMarker) || smoothPath;
   if (p <= 0) return null;
   const distance = (samples.length - 1) * clamp(p);
   const index = Math.floor(distance);
   const a = samples[index];
   const b = samples[index + 1] ?? a;
-  const end = {x: a.x + (b.x - a.x) * (distance - index), y: a.y + (b.y - a.y) * (distance - index)};
+  const exact = smooth && curve ? curveTip(curve, p) : null;
+  const end = exact?.point ?? {x: a.x + (b.x - a.x) * (distance - index), y: a.y + (b.y - a.y) * (distance - index)};
   const visible = samples.slice(0, Number.isInteger(distance) && distance > 0 ? index : index + 1);
   visible.push(end);
   const [left, right] = brushSides(visible, width);
   const previous = visible.at(-2) ?? a;
   const angle = tipInward ? Math.atan2(-end.y, -end.x) * 180 / Math.PI
-    : tipAngle ?? Math.atan2(previous.y - end.y, previous.x - end.x) * 180 / Math.PI;
+    : tipAngle ?? exact?.angle ?? Math.atan2(previous.y - end.y, previous.x - end.x) * 180 / Math.PI;
   return <g>
     <g fill={color} opacity={opacity}>
       <path d={`M${left.concat(right.reverse()).map(point => `${point.x},${point.y}`).join('L')}Z`}/>
@@ -80,6 +84,14 @@ function Brush({
   </g>;
 }
 
+export function curveTip(d: string, progress: number) {
+  const length = getLength(d);
+  const at = Math.min(Math.max(0, length - 1e-6), length * clamp(progress));
+  const point = getPointAtLength(d, at);
+  const tangent = getTangentAtLength(d, at);
+  return point && tangent ? {point, angle: Math.atan2(-tangent.y, -tangent.x) * 180 / Math.PI} : null;
+}
+
 export function Trace({d, p = 1, ...pen}: Pen & {d: string}) {
   if (p <= 0) return null;
   const strokes = d.match(/M[^M]*/g) ?? [];
@@ -87,7 +99,7 @@ export function Trace({d, p = 1, ...pen}: Pen & {d: string}) {
     const progress = clamp(p * strokes.length - i);
     if (progress === 0) return null;
     const samples = pathSamples(stroke);
-    return samples.length > 1 ? <Brush key={i} samples={samples} {...pen} p={progress}/> : null;
+    return samples.length > 1 ? <Brush key={i} samples={samples} curve={stroke} {...pen} p={progress}/> : null;
   })}</>;
 }
 

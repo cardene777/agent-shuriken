@@ -42,11 +42,8 @@ function checkAnimatedFrames(file, board, timed, fps) {
     if (!wipe) continue;
     const pixels = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-ss', String((wipe.start + Math.floor((wipe.end - wipe.start) / 2)) / fps),
       '-i', file, '-frames:v', '1', '-vf', 'scale=320:180', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']);
-    let eraser = 0;
-    for (let i = 0; i < pixels.length; i += 3) {
-      const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-      if (r > 191 && r - g > 25 && g - b > 32 && g > 146 && b < 164) eraser++;
-    }
+    const {eraserPixels} = require('../src/videos/whiteboard/board/presentationMotion.cjs');
+    const eraser = eraserPixels(pixels);
     if (eraser < 20) throw new Error(line + ': rendered frame is missing the eraser');
   }
   console.log('Rendered eraser passes verified');

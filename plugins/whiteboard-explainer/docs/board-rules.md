@@ -2,6 +2,16 @@
 
 ## Composition first
 
+Record each approval in the project ledger with a named check and a proof or video phase. Before sharing the output, run the matching phase against the current rendition. A missing check result fails the gate.
+
+Draw each item in a count of up to five. Give neighbouring researcher and paper groups at least 48 px between their measured bounds. Center body ink within 3% of art width and height. Keep the difference between top and bottom gaps within 5% of art height.
+
+Connect a tree's parent bottom center to the child top center. Use facing edge centers for directed flows, with up to 8 px of endpoint error. Check the path and arrowhead for collisions with other parts.
+
+Sample every drawing frame at fractional progress along the original curve. The pen follows its tangent. Compare turns between adjacent pen-tip positions against turns on the source stroke. An intended corner in the ink permits the corresponding turn.
+
+Declare an erase event when a view replaces outgoing artwork. Show the outlined eraser and remove ink along the sweep. Clear temporary ink before the final overview and draw its enclosures after the overview is in view. In the full export, check a frame inside every declared event.
+
 Choose the caption’s relation shape. Declare the items, lay them out with the matching function in `compositionLayout.cjs`, then audit the result. The engine defines the safe area, heading band, art area and caption band in `presentation-layout.json`. Author items in their own coordinates and let the layout compute their positions and arrow ports. Never place parts by hand against the full frame.
 
 Lay out correspondence in aligned rows, growth in tree levels, comparison in mirrored slots, processes in flow order, loops as cycles, and a single focus as a centered group. A layout may uniformly scale its items within its minimum size and spacing. If it cannot fit, split the view. Keep the layout guards for overlap, arrows under parts, and top-down tree order.

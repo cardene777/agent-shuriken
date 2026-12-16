@@ -1,13 +1,14 @@
 import {execFileSync} from 'node:child_process';
 import {copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
-import {join, resolve} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
 
 const [projectPath, outputPath, voice, replacementsPath] = process.argv.slice(2);
 if (!projectPath || !outputPath || !['female', 'male'].includes(voice)) {
   throw new Error('Pass the scaffolded project, output directory, female or male, and optional replacement clips JSON.');
 }
 const project = resolve(projectPath), out = resolve(outputPath);
+const review = resolve(process.env.WHITEBOARD_APPROVAL_REVIEW ?? join(dirname(out), 'review'));
 const replacements = replacementsPath ? JSON.parse(await readFile(replacementsPath, 'utf8')) : {};
 process.chdir(project);
 const require = createRequire(join(project, 'package.json'));
@@ -16,6 +17,13 @@ const {openBrowser, renderFrames, selectComposition} = require('@remotion/render
 const narr = require('./scripts/narration.cjs');
 const {FPS, timeNarration, videoBoards} = require('./scripts/board-model.cjs');
 const {continuousCaption} = require('./src/videos/whiteboard/board/ContinuousChapter');
+const {writingProgress} = require('./src/videos/whiteboard/board/PresentationChrome');
+const {drawSchedule} = require('./src/videos/whiteboard/board/boardInk');
+const {eraseEvents} = require('./src/videos/whiteboard/board/presentationMotion.cjs');
+const {verifyApprovals} = require('./scripts/approved-proofs.cjs');
+const ledger = new URL('./approved.json', import.meta.url);
+verifyApprovals(ledger, JSON.parse(await readFile(join(review, 'ch2-approval-evidence.json'), 'utf8')), 'proof');
+await copyFile(ledger, join(project, 'approved.json'));
 const {animatedPlan} = require('./scripts/check-animated-chapter.cjs');
 const {checkAudioSilence} = require('./scripts/check-video.cjs');
 const {openingReport, openingReportPath} = require('./scripts/check-titles.cjs');
@@ -42,7 +50,7 @@ const overviewStart = animatedPlan(board, timed, FPS).find(beat => beat.whole).s
 for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns.ts']) {
   await copyFile(new URL('./src/' + file, import.meta.url), join(project, 'src', file));
 }
-const {chapterSamples} = require('./src/chapterTwoCompositionSample');
+const {chapterSamples, sampleStrokes} = require('./src/chapterTwoCompositionSample');
 const frames = timed.timeline.duration;
 const titleEnd = Math.min(3 * FPS, cues[0].end - 3 * FPS);
 if (titleEnd < FPS) throw new Error('The opening cue needs time for the title and opening artwork');
@@ -53,7 +61,10 @@ const views = [...cues.map((cue, i) => ({id: i ? cue.id : 'opening', start: i ? 
   const heading = chapterSamples[i].heading;
   const newHeading = heading && chapterSamples[i - 1]?.heading?.id !== heading.id;
   const bodyStart = view.start + (newHeading ? Math.round(.7 * FPS) : 0);
-  const rest = Math.min(end - FPS / 2, bodyStart + 2 * FPS);
+  const art = chapterSamples[i];
+  const naturalFrames = drawSchedule([...art.groups.flatMap(sampleStrokes), ...art.links ?? []], 0, FPS).at(-1)?.end ?? 1;
+  const dwell = i === all.length - 1 ? Math.floor(FPS / 3) : Math.round(.75 * FPS) + Math.floor(FPS / 3);
+  const rest = Math.min(end - dwell, bodyStart + naturalFrames);
   const restAt = Math.max(view.start, Math.floor(rest));
   if (restAt <= bodyStart) throw new Error(view.id + ': the cue has no time to draw from empty');
   return {...view, end, rest: restAt, heading, bodyStart, checkpoint: Math.min(end - 1, i ? (cues[Math.min(i, cues.length - 1)].end - 1) : cues[0].end - 1)};
@@ -61,20 +72,25 @@ const views = [...cues.map((cue, i) => ({id: i ? cue.id : 'opening', start: i ? 
 if (views.map(view => view.id).join() !== chapterSamples.map(sample => sample.id).join()) {
   throw new Error('Narration cue order and storyboard order differ');
 }
+const slate = [{...title, id: 'title', bodyStart: 0}, ...views];
+const wipes = eraseEvents(slate, FPS);
 const pictures = [];
 const holds = [];
 const captions = [];
 let previousCaption = '';
-for (const [sample, view] of [[-1, {...title, bodyStart: 0}], ...views.entries()]) {
+for (const [index, view] of slate.entries()) {
+  const sample = index - 1;
+  const wipe = wipes[index];
+  if (sample >= 0 && wipe) views[sample].checkpoint = Math.min(views[sample].checkpoint, wipe.start - 1);
   for (let frame = view.start; frame < view.end; frame++) {
     const caption = continuousCaption(frame, cues, timing, FPS) ?? '';
     if (caption && caption !== previousCaption) captions.push({frame, text: caption});
     previousCaption = caption;
-    const progress = frame >= view.rest ? 1 :
-      Math.floor(Math.max(0, frame - view.bodyStart) / 3) * 3 / (view.rest - view.bodyStart);
+    const progress = writingProgress(frame, view.bodyStart, view.rest);
     const headingProgress = view.bodyStart === view.start ? 1 :
       Math.min(1, (frame - view.start) / (view.bodyStart - view.start));
-    const picture = {sample, caption, progress, headingProgress};
+    const erase = wipe && frame >= wipe.start && (frame - wipe.start + 1) / (wipe.end - wipe.start);
+    const picture = {sample, caption, progress, headingProgress, erase: erase || undefined, legacyPace: sample >= 0};
     if (JSON.stringify(pictures.at(-1)) === JSON.stringify(picture)) holds[holds.length - 1]++;
     else {
       pictures.push(picture);
@@ -122,9 +138,10 @@ try {
     '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', ...encode, '-movflags', '+faststart', output], {stdio: 'inherit'});
   if (Math.abs(narr.trackDuration(output, 'v:0') - frames / FPS) > 1 / FPS) throw new Error('Picture duration differs from cues');
   checkAudioSilence(output, lines, cues, FPS);
-  await writeFile(narr.sidecar(output), JSON.stringify({voice, clips, cues, fps: FPS, duration: frames / FPS,
-    storyboard: {views, captions, title}}, null, 2) + '\n');
+  const report = {voice, clips, cues, fps: FPS, duration: frames / FPS, storyboard: {views, captions, title, wipes}};
+  await writeFile(narr.sidecar(output), JSON.stringify(report, null, 2) + '\n');
   await writeFile(openingReportPath(output), JSON.stringify(openingReport(output, story, chapter)) + '\n');
+  require('./scripts/check-approved-storyboard.cjs').checkApprovedStoryboard(output, review, report);
   await rename(output, join(out, name));
   await rename(narr.sidecar(output), narr.sidecar(join(out, name)));
   await rename(openingReportPath(output), openingReportPath(join(out, name)));

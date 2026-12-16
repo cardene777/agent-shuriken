@@ -3,10 +3,11 @@ import story from '../story.json';
 const captions = story.stillWords;
 import {Stage} from './videos/styles-v2/frame';
 import {CaptionBand} from './videos/whiteboard/board/BoardStage';
+import {BoardWipe} from './videos/whiteboard/board/BoardWipe';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
 import {chapterTitleCard, PresentationInk, sectionHeading} from './videos/whiteboard/board/PresentationChrome';
 import {illustrationInkWidth, referenceIllustration} from './videos/whiteboard/board/referenceIllustrations';
-import {boardAccent, boardInk, connector, letter, symbol}
+import {boardAccent, boardInk, connector, facingConnector, letter, symbol}
   from './videos/whiteboard/board/teachingDrawingParts';
 import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {enclosure, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
@@ -86,10 +87,8 @@ const turns = [
 const tree = [root, ...turns.flat()].map(node => ({items: [node.ink]}));
 const treeLinks = turns.flatMap((row, level) => row.map((child, i) => {
   const parent = level === 0 ? root : turns[level - 1][Math.floor(i / 2)];
-  const side = Math.sign(child.x - parent.x);
-  const from = point(parent.x + side * parent.width / 4, parent.y + parent.height / 2 + (level ? 7 : 0));
-  const to = point(child.x, child.y - child.height / 2);
-  return connector('branch-' + level + '-' + i, from, to, level === 0 ? {} : {bend: point(to.x + (from.x - to.x) * .10, (from.y + to.y) / 2)});
+  return facingConnector('branch-' + level + '-' + i, {...parent, id: parent.ink[0].id},
+    {...child, id: child.ink[0].id}, 'down');
 }));
 
 const phrase = [terms.alias, captions.topic, captions.awardYear, captions.inYear, terms.prize, captions.receivedFull];
@@ -233,22 +232,19 @@ const approvedShapes: Record<string, RelationShape> = {
 const measuredInk = new Map(approvedInk.map(({id, ink, alignment}) => [id, {ink, alignment}]));
 
 export function compositionFor(sample: Sample, headingShift = 0) {
-  // Both comparisons use the same placement, including the space needed by the follow-up flag.
-  const data = measuredInk.get(sample.comparison ? 'where-patterns-stop-caption-3' : sample.id);
+  const data = measuredInk.get(sample.id);
   if (!data || !sample.layoutShape) throw new Error('Missing artwork geometry or relation shape for ' + sample.id);
   const [x, y, width, height] = data.ink;
   const regions = frameRegions({headed: !!sample.heading, headingShift});
   const compound = {id: sample.id, ...(sample.compact?.ink ?? {x, y, width, height})};
-  const alignment = sample.comparison ? [data.alignment[0],
-    Math.min(data.alignment[1], (regions.art.height - height) / 2 - 14)] : data.alignment;
   return {...layoutView(sample.layoutShape, [[compound]], regions.art, {compound,
-    alignment: sample.compact ? undefined : alignment}), regions};
+  }), regions};
 }
 
 const transform = ({x, y, scale}: ReturnType<typeof compositionFor>) =>
   `translate(${x} ${y}) scale(${scale})`;
 const otherTreeLevels: Record<string, string[][]> = {
-  'read-by-pattern-caption-1': [['few-count-outline'], ['many-0', 'many-1', 'many-2']],
+  'read-by-pattern-caption-1': [['few-0', 'few-1', 'few-2'], ['many-0', 'many-1', 'many-2']],
   'bootstrap-patterns-caption-1': [['author'], ['variant-0-outline', 'variant-1-outline', 'variant-2-outline']],
 };
 export const titleCard = chapterTitleCard(chapter, story.chapters.indexOf(chapter) + 1, story.lang);
@@ -296,17 +292,23 @@ function SampleFrame({caption, layer, chapterLayout, headingShift = 0}: {
   </Stage>;
 }
 
-type Picture = {sample: number; caption: string; progress: number; headingProgress?: number; headingShift?: number};
+type Picture = {sample: number; caption: string; progress: number; headingProgress?: number; headingShift?: number;
+  erase?: number; legacyPace?: boolean};
 function ApprovedChapter({pictures}: {pictures: Picture[]}) {
-  const {sample, caption, progress, headingProgress = progress, headingShift = 0} = pictures[useCurrentFrame()];
+  const {sample, caption, progress, headingProgress = progress, headingShift = 0, erase, legacyPace} = pictures[useCurrentFrame()];
   const view = chapterSamples[sample];
   const strokes = view ? [...view.groups.flatMap(sampleStrokes), ...view.links ?? []] : titleCard.strokes;
+  const plan = view && compositionFor(view, headingShift);
+  const box = plan?.items[0] ?? {x: 505, y: 385, width: 910, height: 250};
+  const body = <g transform={plan ? transform(plan) : undefined}>
+    <PresentationInk strokes={strokes} progress={progress} legacyPace={legacyPace}/>
+  </g>;
   return <Stage background="#fffef8">
     {view?.heading && <g transform={`translate(0 ${headingShift})`}>
       <PresentationInk strokes={sectionHeading(view.heading)} progress={headingProgress}/></g>}
-    <g transform={view ? transform(compositionFor(view, headingShift)) : undefined}>
-      <PresentationInk strokes={strokes} progress={progress}/>
-    </g>
+    {erase === undefined ? body : <BoardWipe camera={{x: 0, y: 0, ...videoFrame}}
+      area={{x: box.x + box.width / 2, y: box.y + box.height / 2, w: box.width + 24, h: box.height + 24}}
+      p={erase} sketched>{body}</BoardWipe>}
     {caption && <CaptionBand caption={caption}/>}
   </Stage>;
 }

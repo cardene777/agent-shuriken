@@ -1,8 +1,13 @@
 import type {Stroke} from '../part1/chapterCore';
 import {PresentationMarker} from '../kit';
+import {drawSchedule} from './boardInk';
 import {teachingHeading} from './teachingParts';
 import {drawTitle, headingText, titleBoards} from './videoTitles';
 import layout from './presentation-layout.json';
+
+// As in the legacy writer, sample at the midpoint of each active video frame.
+export const writingProgress = (frame: number, start: number, end: number) =>
+  frame <= start ? 0 : frame >= end ? 1 : (frame - start - .5) / (end - start);
 
 export const headingBandBottom = layout.headingBottom;
 export type Heading = {id: string; text: string};
@@ -25,7 +30,19 @@ export function sectionHeading({id, text}: Heading) {
 
 // Zero progress means no ink. At an exact boundary move the pen to the
 // next stroke on the next sample, while preserving every completed stroke.
-export function PresentationInk({strokes, progress}: {strokes: readonly Stroke[]; progress: number}) {
+export function PresentationInk({strokes, progress, legacyPace}: {
+  strokes: readonly Stroke[]; progress: number; legacyPace?: boolean;
+}) {
+  if (legacyPace && progress > 0 && progress < 1) {
+    const schedule = drawSchedule(strokes, 0);
+    const end = progress * (schedule.at(-1)?.end ?? 0);
+    const active = schedule.findIndex(({end: stop}) => end <= stop);
+    return <PresentationMarker.Provider value>{schedule.map(({stroke, start, end: stop}, index) => {
+      if (index > active) return null;
+      const amount = index < active ? 1 : Math.max(.001, Math.min(.999, (end - start) / (stop - start)));
+      return <g key={stroke.id}>{stroke.draw(stroke.progressAt?.(amount) ?? amount)}</g>;
+    })}</PresentationMarker.Provider>;
+  }
   const weight = (stroke: Stroke) => Math.max(.75, stroke.weight);
   const end = progress * strokes.reduce((total, stroke) => total + weight(stroke), 0);
   let position = 0;
@@ -37,7 +54,7 @@ export function PresentationInk({strokes, progress}: {strokes: readonly Stroke[]
       const amount = atNextStroke ? .001 :
         progress === 1 ? 1 : Math.max(0, Math.min(1, (end - position) / length));
       position += length;
-      return amount > 0 ? <g key={stroke.id}>{stroke.draw(amount)}</g> : null;
+      return amount > 0 ? <g key={stroke.id}>{stroke.draw(stroke.progressAt?.(amount) ?? amount)}</g> : null;
     })}
   </PresentationMarker.Provider>;
 }

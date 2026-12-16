@@ -1,0 +1,51 @@
+const assert = require('node:assert/strict');
+const {join} = require('node:path');
+const test = require('node:test');
+const {verifyApprovals} = require('../engine/scripts/approved-proofs.cjs');
+const {artBalance, countedItemsProblems, stillGeometry} = require('../engine/scripts/still-layout.cjs');
+const {eraseEvents, eraserPixels, penPathProblems} =
+  require('../engine/src/videos/whiteboard/board/presentationMotion.cjs');
+
+test('approval phases fail closed on missing evidence', () => {
+  const ledger = join(__dirname, '../examples/knowledge-graph/approved.json');
+  const evidence = Object.fromEntries(require(ledger).decisions.filter(item => item.phase === 'proof').map(item => [item.check, true]));
+  assert.doesNotThrow(() => verifyApprovals(ledger, evidence, 'proof'));
+  assert.throws(() => verifyApprovals(ledger, evidence, 'video'), /eraserEvents/);
+  assert.throws(() => verifyApprovals(ledger, {...evidence, centering: false}, 'proof'), /centering/);
+});
+
+test('art balance measures both edges of the actual art region', () => {
+  const art = {x: 96, y: 224, width: 1728, height: 756};
+  assert.ok(artBalance(art, {x: 250, y: 302, width: 1420, height: 600}).pass);
+  assert.ok(!artBalance(art, {x: 250, y: 327, width: 1420, height: 600}).pass);
+});
+
+test('small counts must be carried by distinct drawn items', () => {
+  const drawings = ['sheet-1', 'sheet-2', 'sheet-3'];
+  assert.deepEqual(countedItemsProblems({count: 3, drawings, labels: ['1万']}), []);
+  assert.equal(countedItemsProblems({count: 3, drawings, labels: ['３つ']}).length, 1);
+  assert.equal(countedItemsProblems({count: 3, drawings: ['sheet-1'], labels: []}).length, 1);
+});
+
+test('tree ports fail when a connector leaves the corner of the parent', () => {
+  const parts = [{id: 'parent', left: 10, right: 110, top: 0, bottom: 60},
+    {id: 'child', left: 0, right: 100, top: 138, bottom: 190}];
+  const arrow = {id: 'branch', facing: 'down', points: [{x: 60, y: 60}, {x: 50, y: 138}], targets: ['parent', 'child']};
+  const check = arrow => stillGeometry({parts, arrows: [arrow], levels: [['parent'], ['child']]}).problems.facingPorts;
+  assert.deepEqual(check(arrow), []);
+  assert.equal(check({...arrow, points: [{x: 106, y: 60}, arrow.points[1]]}).length, 1);
+});
+
+test('pen audit distinguishes a source corner from a corner introduced by sampling', () => {
+  const straight = [{x: 0, y: 0}, {x: 12, y: 0}, {x: 24, y: 0}];
+  const jog = [straight[0], {x: 12, y: 10}, straight[2]];
+  assert.ok(penPathProblems(jog, straight).some(issue => issue.reason === 'pen adds a sharp corner'));
+  assert.deepEqual(penPathProblems(jog, jog), []);
+});
+
+test('wipes have a visible midpoint and stop before the next view', () => {
+  const views = [{id: 'first', end: 120, rest: 67}, {id: 'second', end: 250, rest: 190}];
+  assert.deepEqual(eraseEvents(views, 30), [{id: 'first', start: 97, end: 120, sample: 108}]);
+  assert.equal(eraserPixels(Uint8Array.of(71, 125, 146, 255, 254, 248)), 1);
+  assert.throws(() => eraseEvents([{...views[0], rest: 115}, views[1]], 30), /leave time/);
+});

@@ -1,5 +1,5 @@
 const {execFileSync} = require('node:child_process');
-const {copyFile, mkdir} = require('node:fs/promises');
+const {copyFile, mkdtemp, rm} = require('node:fs/promises');
 const {join} = require('node:path');
 
 function requireCompositionReview(expectedIds, results) {
@@ -9,16 +9,18 @@ function requireCompositionReview(expectedIds, results) {
   }
 }
 
-async function makeContactSheet(files, scratch, output) {
+async function makeContactSheet(files, scratch, output, columns = 4) {
   if (!files.length || files.some(file => !file)) throw new Error('Contact sheet needs every rendered view');
-  const input = join(scratch, 'contact-input');
-  await mkdir(input, {recursive: true});
-  await Promise.all(files.map((file, index) =>
-    copyFile(file, join(input, String(index).padStart(3, '0') + '.png'))));
-  const columns = 4;
-  execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-framerate', '1', '-i', join(input, '%03d.png'),
-    '-vf', `scale=320:180,tile=${columns}x${Math.ceil(files.length / columns)}:padding=4:margin=4:color=white`,
-    '-frames:v', '1', output]);
+  const input = await mkdtemp(join(scratch, 'contact-input-'));
+  try {
+    await Promise.all(files.map((file, index) =>
+      copyFile(file, join(input, String(index).padStart(3, '0') + '.png'))));
+    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-framerate', '1', '-i', join(input, '%03d.png'),
+      '-vf', `scale=320:180,tile=${columns}x${Math.ceil(files.length / columns)}:padding=4:margin=4:color=white`,
+      '-frames:v', '1', output]);
+  } finally {
+    await rm(input, {recursive: true, force: true});
+  }
 }
 
 function compositionScope(chapters, requested, previousRevision, revision) {

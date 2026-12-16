@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "decisions": [
+    {"id":"title-card","decision":"Draw the numbered title card with its underline.","check":"titleCard","phase":"proof"},
+    {"id":"scene-heading","decision":"Match the chapter one heading reference within 2 px.","check":"headings","phase":"proof"},
+    {"id":"pen","decision":"Show a visible pen whose tip follows the continuous stroke.","check":"pen","phase":"proof"},
+    {"id":"empty-start","decision":"Draw the title and each new view from empty.","check":"emptyStart","phase":"proof"},
+    {"id":"eraser","decision":"Remove artwork visibly with an outlined eraser.","check":"eraserProof","phase":"proof"},
+    {"id":"all-erase-events","decision":"Check an extracted frame for the eraser in every declared event.","check":"eraserEvents","phase":"video"},
+    {"id":"enclosures","decision":"Draw selective open enclosures during the whole view.","check":"overviewEnclosures","phase":"proof"},
+    {"id":"caption-style","decision":"Use one fitted line at 33 px over #68747c.","check":"captionStyle","phase":"proof"},
+    {"id":"caption-speech","decision":"Use the spoken text verbatim, without a new split.","check":"captionSpeech","phase":"proof"},
+    {"id":"relation-shape","decision":"Compose each view around the picture shape of its relation.","check":"relationShape","phase":"proof"},
+    {"id":"centering","decision":"Center the body within 3% on both axes and equalize vertical gaps within 5%.","check":"centering","phase":"proof"},
+    {"id":"comparison","decision":"Mirror comparison subjects on shared alignment lines.","check":"mirrored","phase":"proof"},
+    {"id":"entity-names","decision":"Place each name in a box attached beneath its entity.","check":"entities","phase":"proof"},
+    {"id":"bound-arrows","decision":"Bind arrows; use facing center ports for a directed tree or flow.","check":"arrows","phase":"proof"},
+    {"id":"spacing","decision":"Measure text and drawing clearance, including 48 px between research groups.","check":"spacing","phase":"proof"},
+    {"id":"illustrations","decision":"Use the licensed Open Peeps and Tabler parts in the illustrated comparisons.","check":"assetOrigins","phase":"proof"},
+    {"id":"small-counts","decision":"Draw individually counted sets of up to five items.","check":"smallCount","phase":"proof"}
+  ]
+}

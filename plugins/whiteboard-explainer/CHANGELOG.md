@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Gate presentation proofs on recorded decisions, centre body ink, bind tree ports, and preview curve-following pen motion and outlined erasure.
+
 - Reuse verified narration tracks for caption-only renders and keep the drawing pen visible at stroke changes.
 
 - Add relation-based still composition guidance and measurable review checks.

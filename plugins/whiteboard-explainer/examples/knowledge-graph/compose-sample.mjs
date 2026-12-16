@@ -26,6 +26,8 @@ const {samples, chapterSamples, sampleStrokes, titleCard, compositionFor} = requ
 const {captionMetrics, captionProblems, headingMetrics, presentationPixels, presentationProblems, headingBottom} = require('./scripts/check-presentation.cjs');
 const {frame, frameRegions} = require('./src/videos/whiteboard/board/compositionLayout.cjs');
 const {makeContactSheet, requireCompositionReview} = require('./scripts/composition-review.cjs');
+const {eraserPixels, penPathProblems} = require('./src/videos/whiteboard/board/presentationMotion.cjs');
+const {verifyApprovals} = require('./scripts/approved-proofs.cjs');
 const chapterLayout = process.argv.includes('--chapter-stills');
 const auditOnly = process.argv.includes('--audit-only');
 const headingShift = Number(process.argv.find(arg => arg.startsWith('--heading-shift='))?.slice(16) ?? 0);
@@ -138,7 +140,7 @@ function checkSameGraph(first, second) {
     .map(stroke => ({id: stroke.id, ...ink(a, collect([stroke]))}));
   const clearances = Object.fromEntries(names.map(name => [name.id, minimumClearance(additions, [name]).distance]));
   if (Object.values(clearances).some(clearance => clearance < 40)) throw new Error('The signpost needs 40 px from both names');
-  console.log('Shared graph unchanged; signpost clearance: ' + JSON.stringify(clearances));
+  console.log('Shared graph geometry before viewport centring; signpost clearance: ' + JSON.stringify(clearances));
   return clearances;
 }
 
@@ -302,6 +304,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     {x: 0, y: 0, scale: 1, regions: frameRegions({headed: false})};
   const {art} = plan.regions;
   const dy = plan.y;
+  const dx = plan.x;
   const safe = {left: art.x, right: art.x + art.width, bottom: art.y + art.height};
   const bodyTop = art.y, bodyHeight = art.height, safeWidth = art.width;
   const bbox = ink(picture, {left: 0, top: 0, right: frame.width, bottom: frame.height});
@@ -390,7 +393,11 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
       ...labelBoxes, ...papers,
     ],
     arrows: relationArrows.map(stroke => ({id: stroke.id, points: pathSamples(arrowShaft(stroke)),
-      paint: pathSamples(stroke.path.d), targets: stroke.arrowTargets})),
+      paint: pathSamples(stroke.path.d), targets: stroke.arrowTargets, facing: stroke.facing})),
+    neighbouringGroups: sample.id === 'bootstrap-patterns-caption-6' ? [
+      ['brin-drawing', 'brin-label-outline', 'dipre-paper-sheet'],
+      ['agichtein-drawing', 'agichtein-label-outline', 'snowball-paper-sheet', 'gravano-drawing', 'gravano-label-outline'],
+    ] : [],
     levels: sample.treeLevels, containment: sample.containment,
   });
   Object.assign(measuredSpacing.problems, audit.problems, geometry.problems);
@@ -407,12 +414,12 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
       Math.min(...items.filter((_, j) => j !== i).map(other => gap(item, other))));
   }));
   const metrics = {
-    bbox: [bbox.left, bbox.top + dy, bbox.width, bbox.height],
+    bbox: [bbox.left + dx, bbox.top + dy, bbox.width, bbox.height],
     layoutShape: sample.layoutShape, art, placement: {x: plan.x, y: dy, scale: plan.scale},
-    margins: [bbox.left, bbox.top + dy, frame.width - bbox.right, frame.height - bbox.bottom - dy],
+    margins: [bbox.left + dx, bbox.top + dy, frame.width - bbox.right - dx, frame.height - bbox.bottom - dy],
     captionGap: captionBandTop - bbox.bottom - dy,
     fill: [100 * bbox.width / safeWidth, 100 * bbox.height / bodyHeight],
-    offset: [(bbox.left + bbox.right - safe.left - safe.right) / 2, (bbox.top + bbox.bottom + 2 * dy - bodyTop - safe.bottom) / 2],
+    offset: [(bbox.left + bbox.right + 2 * dx - safe.left - safe.right) / 2, (bbox.top + bbox.bottom + 2 * dy - bodyTop - safe.bottom) / 2],
     minText, mainHeights, illustrationShare, tallestSupporting, clearance,
     edgeRun: edgeParallelRun(relationArrows.map(stroke => pathSamples(arrowShaft(stroke))), bbox), relationLengths,
     ...measuredSpacing, partGap: geometry.partGap, paperGap: geometry.paperGap, treeGaps: geometry.treeGaps,
@@ -420,19 +427,24 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     nearest: nearest.id, nearestPoint: nearest.point,
     labelAttachments: audit.labelAttachments, mainSubjects: audit.mainSubjects,
     textBounds: marks.filter(mark => mark.text).map(({id, left, top, right, bottom}) =>
-      ({id, left, top: top + dy, right, bottom: bottom + dy})),
+      ({id, left: left + dx, top: top + dy, right: right + dx, bottom: bottom + dy})),
     inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
   };
   console.log(sample.title, JSON.stringify(metrics));
   const comparison = metrics.comparison;
-  const failures = stillProblems({...metrics, clipped: bbox.left < safe.left || bbox.right > safe.right ||
+  const balance = require('./scripts/still-layout.cjs').artBalance(art,
+    {x: bbox.left + dx, y: bbox.top + dy, width: bbox.width, height: bbox.height});
+  metrics.balance = balance;
+  const failures = stillProblems({...metrics, clipped: bbox.left + dx < safe.left || bbox.right + dx > safe.right ||
     bbox.top + dy < bodyTop || bbox.bottom + dy > safe.bottom - frame.artCaptionClearance,
     centre: [metrics.offset[0] / safeWidth, metrics.offset[1] / bodyHeight],
     supportingHeight: tallestSupporting, bodyHeight: 48, relation: sample.relation, shape: sample.shape,
   }, {comparison: !!comparison, centreLimit: comparison ? .08 : .05,
+    maxWidth: sample.id === 'bootstrap-patterns-caption-6' ? 95 : undefined,
     // Interpret the approved chapter's upper ink budget in pixels when caption space grows.
     maxHeight: Math.max(80, 80 * (976 - bodyTop) / bodyHeight)});
   if (inside * 2 > between) failures.push('items in a group are too far apart');
+  if (chapterLayout && !balance.pass) failures.push('body ink is off-centre in the art area');
   if (illustrationShare < (sample.minimumIllustrationShare ?? 0)) failures.push('illustration share too small');
   const tightArrow = metrics.middleArrowClearance !== null && metrics.middleArrowClearance < 40;
   if (comparison && (comparison.dashes < 6 || metrics.maxPersonGap > 32 || metrics.middleGap < 120 || tightArrow)) {
@@ -464,6 +476,7 @@ try {
   if (chapterLayout) await mkdir(beforeFolder, {recursive: true});
   const invalid = [];
   const graphFrames = [];
+  const eraserFrames = [];
   let title;
   let headingReference;
   const captionReference = join(review, 'ch1-caption-frame-330.png');
@@ -476,10 +489,14 @@ try {
     const openingCaption = narrationLines(story, chapter)[0].text;
     const probe = (sample, caption, progress, headingProgress = progress) =>
       ({sample, caption, progress, headingProgress, headingShift});
+    const eraseProof = [1, chapterSamples.length - 2].flatMap(sample =>
+      [0, .23, .5, .77, 1].map(erase => ({...probe(sample, '', 1), erase})));
     const inputProps = {pictures: [probe(-1, openingCaption, 1), probe(-1, '', 0), probe(-1, '', .18),
-      probe(1, '', 0), probe(1, '', .12, 1)]};
+      probe(1, '', 0), probe(1, '', .12, 1), ...eraseProof]};
     const composition = await selectComposition({...renderer, id: 'chapter-two-approved', inputProps});
     const files = ['title-card.png', 'title-start.png', 'title-pen.png', 'scene-start.png', 'scene-pen.png'];
+    for (let i = 0; i < eraseProof.length; i++) eraserFrames.push('erase-' + (i + 1) + '.png');
+    files.push(...eraserFrames);
     for (const [frame, file] of files.entries()) await renderStill({...renderer, composition, inputProps,
       frame, output: join(scratch, file), imageFormat: 'png'});
     const titlePixels = presentationPixels(pixels(title));
@@ -491,6 +508,9 @@ try {
       drawing: presentationPixels(pixels(join(scratch, 'scene-pen.png')), headingShift), expectedHeading: true,
       still: presentationPixels(pixels(join(scratch, 'scene-pen.png')), headingShift), headingShift})];
     if (failures.length) throw new Error(failures.join('\n'));
+    if ([1, 2, 3, 6, 7, 8].some(i => eraserPixels(pixels(join(scratch, eraserFrames[i]))) < 20)) {
+      throw new Error('The outlined eraser is absent during its sweep');
+    }
     const referencePixels = pixels(captionReference);
     headingReference = headingMetrics(presentationPixels(referencePixels).heading);
     if (!headingReference) throw new Error('Chapter 1 reference frame must show its heading');
@@ -605,6 +625,54 @@ try {
     requireCompositionReview(chapterSamples.map(({id}) => id), report);
     await makeContactSheet([title, ...chapterSamples.map(({id}) => join(scratch, id + '-after.png'))],
       scratch, join(scratch, contactName));
+    const {countedItemsProblems} = require('./scripts/still-layout.cjs');
+    const strokesOf = sample => [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
+    const overviewStrokes = chapterSamples.at(-1).groups.flatMap(sampleStrokes);
+    const count = strokesOf(chapterSamples.find(view => view.id === 'read-by-pattern-caption-1'));
+    const wordsOf = strokes => strokes.flatMap(stroke => stroke.mark?.text ? [stroke.mark.text] : []);
+    const comparisons = chapterSamples.filter(view => view.comparison).flatMap(strokesOf);
+    const {getPointAtLength} = require('@remotion/paths');
+    const {Trace} = require('./src/videos/whiteboard/kit');
+    const {PresentationMarker} = require('./src/videos/whiteboard/kit');
+    const {createElement} = require('react');
+    const {renderToStaticMarkup} = require('react-dom/server');
+    const path = 'M200 440 C200 180 640 180 640 440';
+    const progress = Array.from({length: 29}, (_, i) => (i + .5) / 30);
+    const expected = progress.map(p => getPointAtLength(path, getLength(path) * p));
+    const points = progress.map(p => {
+      const html = renderToStaticMarkup(createElement(PresentationMarker.Provider, {value: true},
+        createElement(Trace, {d: path, p, tip: true})));
+      const match = html.match(/data-marker-tip="" transform="translate\(([^ ]+) ([^ ]+)\)/);
+      if (!match) throw new Error('The rendered marker has no tip position');
+      return {x: Number(match[1]), y: Number(match[2])};
+    });
+    const every = fn => report.every(fn);
+    const style = require('./src/videos/whiteboard/board/presentation-layout.json').caption;
+    const evidence = {
+      titleCard: !!title,
+      headings: every(view => !view.heading || !!view.headingBounds),
+      pen: !penPathProblems(points, expected).length,
+      emptyStart: ['title-start.png', 'scene-start.png'].every(name =>
+        !presentationPixels(pixels(join(scratch, name)), headingShift).body),
+      eraserProof: eraserFrames.length === 10,
+      overviewEnclosures: overviewStrokes.at(-1)?.id === 'overview-shape' &&
+        chapterSamples.slice(0, -1).every(view => !strokesOf(view).some(stroke => stroke.id === 'overview-shape')),
+      captionStyle: style.glyphHeight === 33 && style.background === '#68747c' && every(view => !captionProblems(view.captionMetrics).length),
+      captionSpeech: narrationLines(story, chapter).every(line => !line.caption || line.caption === line.text),
+      relationShape: every(view => !!view.layoutShape && !view.invalid),
+      centering: every(view => view.balance.pass),
+      mirrored: report.filter(view => view.layoutShape === 'comparison').every(view => !!view.comparison),
+      entities: every(view => !view.problems.detachedLabels.length && !view.problems.freeText.length),
+      arrows: every(view => !view.problems.facingPorts.length && !view.problems.arrowObstructions.length),
+      spacing: every(view => !view.problems.neighbouringGroups.length && !view.problems.partClearance.length && !view.invalid),
+      assetOrigins: ['Open Peeps', 'Tabler'].every(library => comparisons.some(stroke => stroke.referenceLibrary === library)),
+      smallCount: !countedItemsProblems({count: 3, drawings: count.filter(stroke => /^few-\d+-top$/.test(stroke.id))
+        .map(({id}) => id), labels: wordsOf(count)}).length,
+    };
+    verifyApprovals(new URL('./approved.json', import.meta.url), evidence, 'proof');
+    await writeFile(join(review, 'ch2-approval-evidence.json'), JSON.stringify(evidence, null, 2) + '\n');
+    await makeContactSheet(eraserFrames.map(file => join(scratch, file)), scratch, join(scratch, 'ch2-eraser-sequence.png'), 5);
+    await rename(join(scratch, 'ch2-eraser-sequence.png'), join(review, 'ch2-eraser-sequence.png'));
   }
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chapter 2 composition sample</title><style>
@@ -617,7 +685,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.05rem .65rem;margi
 dt{font-weight:600}dd{margin:0}a{color:inherit}</style>
 <main class="${chapterLayout ? 'chapter' : 'comparison'}"><h1>${chapterLayout ? 'Chapter 2 captioned storyboard' : 'Chapter 2 composition sample'}</h1>
 <p>Body measurements exclude the scene heading and caption bands. Illustration share divides the drawings’ bounding rectangle by the body ink bounds. Comparison frames may fill up to the safe area.</p>
-${chapterLayout ? `<p><a href="${contactName}">Contact sheet of all stills</a></p>` : ''}
+${chapterLayout ? `<p><a href="${contactName}">Contact sheet of all stills</a> · <a href="ch2-eraser-sequence.png">Eraser sequence</a> · <a href="pen-compare.mp4">Pen comparison</a> (previous on the left)</p>` : ''}
 ${panels.join('\n')}</main></html>`;
   const images = join(review, base);
   await mkdir(images, {recursive: true});

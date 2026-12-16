@@ -9,6 +9,12 @@ Talk to the user in the language they write in.
 
 ## Composition first
 
+Record each new owner approval in the project's `approved.json`. Give it a stable ID, one observable decision, a named machine check and the phase that can prove it. Run the proof gate before showing stills or motion samples. Run the video gate on the full export.
+
+Show counts up to five by drawing the items once each. Give researcher and paper groups 48 px of separation. Center the drawing within 3% on both axes and keep the top and bottom gaps equal within 5% of art height. Use facing center ports in trees and directed flows, within 8 px.
+
+Update the pen on every frame at fractional stroke progress. Follow the actual curve and its tangent with the approved stroke timing. When replacing artwork, sweep the outlined blackboard eraser across it. Clear the outgoing drawing before the overview and draw its selective enclosures in view.
+
 Decide the caption’s relation shape, declare the drawing parts, lay them out inside the art area with the matching layout function, then audit. Use the engine’s shared frame regions and each part’s own coordinates. Keep the heading and caption outside the artwork. Never place parts by hand against the full frame.
 
 Keep a sentence-like row compact. Neighbours stay within one text height and related source and pattern rows within two. Enlarge the whole group uniformly up to the first fill limit. Attach each judgment mark to its target or the line that compares its targets. Follow the [board rules](../../docs/board-rules.md).

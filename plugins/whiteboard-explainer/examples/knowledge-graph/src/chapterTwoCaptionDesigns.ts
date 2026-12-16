@@ -5,7 +5,7 @@ import {writingWidth} from './videos/whiteboard/kit';
 import {openEnclosure} from './videos/whiteboard/board/continuousSheet';
 import {referenceIllustration} from './videos/whiteboard/board/referenceIllustrations';
 import {compactGroupScale, frameRegions} from './videos/whiteboard/board/compositionLayout.cjs';
-import {boardInk, bubble, computer, connector, documentStack, highlightedSentence,
+import {boardInk, bubble, computer, connector, documentStack, facingConnector, highlightedSentence,
   letter, paperSheet, resultMark, symbol} from './videos/whiteboard/board/teachingDrawingParts';
 
 const {material, terms} = story.example;
@@ -214,8 +214,8 @@ function mismatch(id: string, verb: string): DesignedStill {
 
 function sources() {
   const authors = [
-    ['brin', captions.brin, 'peep-bun', 354], ['agichtein', captions.agichtein, 'peep-curls', 865],
-    ['gravano', captions.gravano, 'peep-bun', 1432],
+    ['brin', captions.brin, 'peep-bun', 276], ['agichtein', captions.agichtein, 'peep-curls', 938],
+    ['gravano', captions.gravano, 'peep-bun', 1600],
   ] as const;
   const pattern = entity('cycle-pattern', captions.sentencePattern, 680, 325, 62);
   const pair = entity('cycle-pair', captions.pair, 1255, 325, 62);
@@ -227,8 +227,8 @@ function sources() {
     connector('cycle-to-pair', point(start, 295), point(end, 295), {bend: point(975, 174)}),
     connector('cycle-to-pattern', point(end, 357), point(start, 357), {bend: point(975, 434)}),
     ...authors.flatMap(([id, name, picture, x]) => pictured(id + '-drawing', name, picture, x, 671, 230, id + '-label')),
-    ...paperSheet('dipre-paper', 'DIPRE', 1998, 595, 543, 268, 262, 64, boardInk, paperText),
-    ...paperSheet('snowball-paper', 'Snowball', 2000, 1141, 543, 344, 262, 64, boardInk, paperText),
+    ...paperSheet('dipre-paper', 'DIPRE', 1998, 515, 543, 270, 262, 64, boardInk, paperText),
+    ...paperSheet('snowball-paper', 'Snowball', 2000, 1265, 543, 356, 262, 64, boardInk, paperText),
   ];
 }
 
@@ -275,13 +275,12 @@ export const designedStills: DesignedStill[] = [
     words('opening-title', captions.openingHeading, 960, 260, 76),
   ]),
   design('read-by-pattern-caption-1', 'growth', 'tree', [
-    ...documentStack('few', 960, 371, '', .58, 0),
-    ...nameBelow('few-count', captions.three, 'few', 960, 367, 58, -5, 112, true),
     ...[430, 960, 1490].flatMap((x, i) => [
-      i === 1 ? arrow('grow-' + i, 960, 514, x, 636) :
-        connector('grow-' + i, point(960 + (i - 1) * 42, 526), point(x, 626), {bend: point(x + (1 - i) * 100, 561)}),
-      ...documentStack('many-' + i, x, 694, '', .74, 5),
-      ...(i === 1 ? nameBelow('many-count', captions.tenThousand, 'many-1', x, 761, 58, -4, 110) : []),
+      ...documentStack('few-' + i, x, 414, '', .88, 0),
+      facingConnector('grow-' + i, {id: 'few-' + i, x, y: 378.5, width: 264, height: 93},
+        {id: 'many-' + i, x, y: 652, width: 264, height: 98}, 'down'),
+      ...documentStack('many-' + i, x, 686, '', .88, 5),
+      ...(i === 1 ? nameBelow('many-count', captions.tenThousand, 'many-1', x, 767, 58, -4, 110) : []),
     ]),
   ]),
   design('read-by-pattern-caption-2', 'flow', 'horizontal', [
@@ -302,10 +301,9 @@ export const designedStills: DesignedStill[] = [
   design('fill-the-pattern-caption-5', 'flow', 'horizontal', toolScene()),
   design('bootstrap-patterns-caption-1', 'growth', 'tree', [
     {...referenceIllustration('author', 'peep-bun', 960, 358, 310), mainSubject: 'person'},
-    {...stroke('author-trunk', 'M960 512V540'), boundDrawings: ['author']},
     ...[436, 960, 1484].flatMap((x, i) => [
-      {...connector('write-' + i, point(960, 540), point(x, 671),
-        i === 1 ? {} : {bend: point(x + (1 - i) * 92, 590)}), boundDrawings: ['author']},
+      {...facingConnector('write-' + i, {id: 'author', x: 960, y: 358, width: 182, height: 310},
+        {id: 'variant-' + i + '-outline', x, y: 730, width: 0, height: 118}, 'down'), boundDrawings: ['author']},
       ...entity('variant-' + i, [captions.studied, captions.discovered, captions.found][i], x, 730).drawing,
     ]),
   ]),

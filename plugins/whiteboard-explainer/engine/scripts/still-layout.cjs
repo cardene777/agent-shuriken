@@ -100,7 +100,7 @@ function pairGaps(items, required = (a, b) => Math.max(a.height, b.height)) {
     failed: pairs.filter(pair => pair.distance < pair.required)};
 }
 
-function stillGeometry({parts, arrows, containment = [], levels = []}) {
+function stillGeometry({parts, arrows, containment = [], levels = [], neighbouringGroups = []}) {
   const byId = new Map(parts.map(part => [part.id, part]));
   const contains = (a, b) => a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom;
   const nested = (a, b) => containment.some(([outer, inner]) =>
@@ -133,6 +133,19 @@ function stillGeometry({parts, arrows, containment = [], levels = []}) {
   });
   const nonDescending = levels.length ? arrows.filter(({points}) =>
     points.at(-1).y <= points[0].y || points.some((point, i) => i && point.y < points[i - 1].y - .1)) : [];
+  const isPort = (box, point, direction, leaving) => {
+    if (!box || !point) return false;
+    if (direction === 'down') return Math.hypot(point.x - (box.left + box.right) / 2,
+      point.y - (leaving ? box.bottom : box.top)) <= 8;
+    const right = (direction === 'right') === leaving;
+    return Math.hypot(point.x - (right ? box.right : box.left), point.y - (box.top + box.bottom) / 2) <= 8;
+  };
+  const groupBounds = neighbouringGroups.map(ids => {
+    const boxes = ids.map(id => byId.get(id));
+    if (boxes.some(box => !box)) return null;
+    return {left: Math.min(...boxes.map(box => box.left)), right: Math.max(...boxes.map(box => box.right)),
+      top: Math.min(...boxes.map(box => box.top)), bottom: Math.max(...boxes.map(box => box.bottom))};
+  });
   return {
     partGap: spacing.length ? Math.min(...spacing.map(pair => pair.distance)) : null,
     paperGap: spacing.filter(pair => pair.required === 24).reduce((min, pair) => Math.min(min ?? Infinity, pair.distance), null),
@@ -142,6 +155,14 @@ function stillGeometry({parts, arrows, containment = [], levels = []}) {
       arrowObstructions,
       treeClearance: treeGaps.filter(pair => pair.distance === null || pair.distance < LIMITS.treeGap),
       treeDirection: nonDescending.map(({id}) => ({id})),
+      facingPorts: arrows.filter(({targets, facing, points}) => (levels.length || facing) &&
+        (!targets || !facing || !isPort(byId.get(targets[0]), points[0], facing, true) ||
+          !isPort(byId.get(targets[1]), points.at(-1), facing, false))).map(({id}) => ({id})),
+      neighbouringGroups: groupBounds.slice(1).flatMap((box, i) => {
+        const previous = groupBounds[i];
+        const gap = box && previous ? box.left - previous.right : null;
+        return gap !== null && gap >= 48 ? [] : [{ids: [...neighbouringGroups[i], ...neighbouringGroups[i + 1]], gap}];
+      }),
     },
   };
 }
@@ -166,13 +187,13 @@ function edgeParallelRun(paths, bbox) {
 
 // Numbers are in output pixels. An evidence field may be absent when the input
 // is a legacy bitmap, which cannot identify individual parts or their roles.
-function stillProblems(m, {comparison = false, minHeight = 50, minWidth = 60,
+function stillProblems(m, {comparison = false, minHeight = 50, minWidth = 60, maxWidth = LIMITS.fillMax,
   maxHeight = LIMITS.fillMax, centreLimit = LIMITS.centreOffset} = {}) {
   const p = [];
   const fail = (condition, message) => { if (condition) p.push(message); };
   fail(m.clipped, 'ink outside the safe area');
   fail(m.fill && (m.fill[0] < minWidth || m.fill[1] < minHeight ||
-    (!comparison && (m.fill[0] > LIMITS.fillMax || m.fill[1] > maxHeight))), 'fill outside the limits');
+    (!comparison && (m.fill[0] > maxWidth || m.fill[1] > maxHeight))), 'fill outside the limits');
   fail(m.centre && m.centre.some(fraction => Math.abs(fraction) > centreLimit), 'content off centre');
   fail(m.minText < LIMITS.minText, 'text below 43 px');
   fail(m.clearance < LIMITS.clearance, 'line clearance below 24 px');
@@ -202,4 +223,23 @@ function stillProblems(m, {comparison = false, minHeight = 50, minWidth = 60,
   return p;
 }
 
-module.exports = {LIMITS, RELATIONS, boxGap, compactGroupChecks, pairGaps, edgeParallelRun, stillGeometry, stillProblems, stillSemantics};
+function artBalance(art, box) {
+  const horizontal = (box.x + box.width / 2 - art.x - art.width / 2) / art.width;
+  const topGap = box.y - art.y;
+  const bottomGap = art.y + art.height - box.y - box.height;
+  const vertical = (topGap - bottomGap) / (2 * art.height);
+  return {horizontal, vertical, topGap, bottomGap,
+    pass: Math.abs(horizontal) <= .03 && Math.abs(vertical) <= .03 &&
+      Math.abs(topGap - bottomGap) <= .05 * art.height};
+}
+
+function countedItemsProblems({count, drawings, labels}) {
+  if (!Number.isInteger(count) || count < 1 || count > 5) return ['Illustrated counts must be between one and five'];
+  if (new Set(drawings).size !== count || drawings.length !== count) return ['Draw each counted item exactly once'];
+  if (labels.some(label => new RegExp('^' + count + '(?:\\s|[個枚つ本冊])?$').test(label.normalize('NFKC')))) {
+    return ['The drawing already shows this count'];
+  }
+  return [];
+}
+
+module.exports = {LIMITS, RELATIONS, artBalance, countedItemsProblems, boxGap, compactGroupChecks, pairGaps, edgeParallelRun, stillGeometry, stillProblems, stillSemantics};

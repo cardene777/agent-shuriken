@@ -3,6 +3,7 @@ const {readFileSync, mkdirSync, renameSync} = require('node:fs');
 const {join, dirname} = require('node:path');
 const {captionMetrics, captionProblems, headingBottom, presentationPixels, presentationProblems} = require('./check-presentation.cjs');
 const {frame, frameRegions} = require('../src/videos/whiteboard/board/compositionLayout.cjs');
+const {eraseEvents, eraserPixels} = require('../src/videos/whiteboard/board/presentationMotion.cjs');
 
 const width = frame.width / 4, height = frame.height / 4, band = Math.floor(frameRegions().caption.y / 4);
 const boardSize = width * band;
@@ -61,7 +62,7 @@ function decode(file, frames) {
 }
 
 function checkApprovedStoryboard(file, review, report, extract) {
-  const {views, captions, title} = report.storyboard;
+  const {views, captions, title, wipes} = report.storyboard;
   const story = JSON.parse(readFileSync(join(review, 'ch2-storyboard-checks.json'), 'utf8'));
   if (!views.length || story.map(view => view.id).join() !== views.map(view => view.id).join() ||
       story.some(view => view.invalid) || !captions.length) throw new Error('Missing approved and passing storyboard evidence');
@@ -96,6 +97,26 @@ function checkApprovedStoryboard(file, review, report, extract) {
     (titleDelta.extra + titleDelta.missing) / titleDelta.union < .09 ? opening : null,
   expectedOpening: presentation.opening, start: presentationPixels(chrome(0)),
   drawing: presentationPixels(chrome(Math.floor(title.rest / 2)))});
+  const ledger = join(__dirname, '../approved.json');
+  const hasLedger = require('node:fs').existsSync(ledger);
+  if (hasLedger && !wipes?.length) failures.push('The render predates the required eraser events');
+  if (wipes) {
+    const expected = eraseEvents([{...title, id: 'title'}, ...views], report.fps);
+    if (JSON.stringify(wipes) !== JSON.stringify(expected)) failures.push('Missing declared erase events');
+    let missing = false;
+    for (const wipe of wipes) {
+      if (eraserPixels(chrome(wipe.sample)) >= 20) continue;
+      failures.push(wipe.id + ': no outlined eraser during the declared wipe');
+      missing = true;
+    }
+    if (!missing && JSON.stringify(wipes) === JSON.stringify(expected)) {
+      const approvals = join(review, 'ch2-approval-evidence.json');
+      if (hasLedger) {
+        const evidence = JSON.parse(readFileSync(approvals, 'utf8'));
+        require('./approved-proofs.cjs').verifyApprovals(ledger, {...evidence, eraserEvents: true}, 'video');
+      }
+    }
+  }
   const results = views.map((view, i) => {
     const approved = decode(join(presentationFolder, view.id + '.png'));
     const reference = inkMask(approved, view.heading);

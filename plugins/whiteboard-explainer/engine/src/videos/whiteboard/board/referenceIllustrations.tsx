@@ -21,7 +21,7 @@ export const illustrationInkWidth = 4.5;
 
 export function referenceIllustration(
   id: string, drawing: keyof typeof drawings, x: number, y: number, outlineHeight: number,
-): Stroke {
+): Stroke & {referenceLibrary: 'Open Peeps' | 'Tabler'} {
   const source = drawings[drawing].join(' ');
   const {x1, x2, y1, y2} = getBoundingBox(source);
   const scale = outlineHeight / (y2 - y1);
@@ -31,6 +31,7 @@ export function referenceIllustration(
   const paintBleed = illustrationInkWidth + 5;
   return {
     id,
+    referenceLibrary: drawing.startsWith('peep-') ? 'Open Peeps' : 'Tabler',
     weight: 1.6,
     mark: {id, x, y, w: width + paintBleed, h: outlineHeight + paintBleed, kind: 'icon', parents: []},
     draw: p => paths.map((path, i) => {

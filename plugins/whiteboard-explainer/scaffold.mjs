@@ -23,6 +23,7 @@ try {
   await cp(story, path.join(staging, 'story.json'));
   if (example) {
     await cp(new URL('notes.md', exampleDir), path.join(staging, 'notes.md'));
+    await cp(new URL('approved.json', exampleDir), path.join(staging, 'approved.json'));
     await cp(new URL('documents/', exampleDir), path.join(staging, 'documents'), {recursive: true});
     await cp(new URL('src/', exampleDir), path.join(staging, 'src'), {recursive: true});
   }
