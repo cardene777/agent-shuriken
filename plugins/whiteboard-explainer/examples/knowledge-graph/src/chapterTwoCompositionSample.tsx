@@ -21,19 +21,22 @@ type Group = {items: Stroke[][]};
 type Sample = {
   id: string; title: string; template: string; groups: Group[]; links?: Stroke[];
   textUnits?: string[][];
-  entities?: {box: string; name: string}[];
+  entities?: {box: string; name: string; illustration: string}[];
   mainIllustrations: readonly string[];
   pairBoxPadding?: number;
   minimumIllustrationShare?: number;
 };
 
 type Node = {x: number; y: number; width: number; height: number; ink: Stroke[]};
-function roundedBox(id: string, x: number, y: number, width: number, height: number, color = boardInk) {
+function roundedBox(id: string, x: number, y: number, width: number, height: number, color = boardInk, strokeWidth = 7): Stroke {
   const left = -width / 2, right = width / 2, top = -height / 2, bottom = height / 2;
-  return enclosure(id, x, y, width, height, color, [], false,
-    `M${left} 0V${top + 14}Q${left} ${top} ${left + 14} ${top}H${right - 14}
+  const d = `M${left} 0V${top + 14}Q${left} ${top} ${left + 14} ${top}H${right - 14}
       Q${right} ${top} ${right} ${top + 14}V${bottom - 14}
-      Q${right} ${bottom} ${right - 14} ${bottom}H${left + 14}Q${left} ${bottom} ${left} ${bottom - 14}Z`);
+      Q${right} ${bottom} ${right - 14} ${bottom}H${left + 14}Q${left} ${bottom} ${left} ${bottom - 14}Z`;
+  const box = enclosure(id, x, y, width, height, color, [], false, d);
+  return strokeWidth === 7 ? box : {...box, draw: p => <g transform={`translate(${x} ${y})`}>
+    <Trace d={d} p={p} color={color} width={strokeWidth}/>
+  </g>};
 }
 
 function patternRoot(): Node {
@@ -48,13 +51,13 @@ function rejected(id: string, x: number, y: number): Node {
   const width = 249, height = 104;
   const crossX = x + 81;
   const cross = pen(id + '-cross',
-    `M${crossX - 15} ${y - 25}q19 21 30 50 M${crossX + 17} ${y - 26}q-12 25 -33 51`,
-    boardInk, 6);
+    `M${crossX - 15} ${y - 25}q5 15 28 48 M${crossX + 15} ${y - 15}q-8 13 -30 42`,
+    boardInk, 7.5);
   return {x, y, width, height, ink: [
     roundedBox(id, x, y, width, height),
     referenceIllustration(id + '-person', 'peep-bun-head', x - 72, y, 66),
     referenceIllustration(id + '-flask', 'flask', x + 13, y, 65),
-    {...cross, mark: {id: cross.id, x: crossX, y, w: 44, h: 63, kind: 'icon', parents: []}},
+    {...cross, mark: {id: cross.id, x: crossX, y: y + 4, w: 46, h: 72, kind: 'icon', parents: []}},
   ]};
 }
 
@@ -110,40 +113,39 @@ const awardParticles = words.filter(word => !slots.has(word.index)).flatMap(({in
     : leftLabel('award-particle-' + index, 'を受けた', lastSlot.center + lastSlot.slotWidth / 2 + tailGap, slotY, 65, boardAccent),
 ]);
 
-const nameY = 765, nameHeight = 109;
-const objectLabelY = 273, objectLabelHeight = 114;
-const peopleY = 522, objectY = 300;
-const relationY = 530;
+const nameY = 846, nameHeight = 102;
+const objectLabelY = 406, objectLabelHeight = 102;
+const peopleY = 636, objectY = 279;
+const relationY = 515;
 const graph = [
-  {id: 'left', x: 504, width: 473, name: terms.marie, personX: 632, person: 'peep-bun',
-    objectLabelX: 586, objectLabelWidth: 341, object: terms.polonium, symbol: 'flask', objectX: 324,
-    rail: 436, relation: '発見した', relationX: 405},
-  {id: 'right', x: 1438, width: 383, name: terms.alias, personX: 1312, person: 'peep-curls',
-    objectLabelX: 1225, objectLabelWidth: 505, object: terms.prize, symbol: 'medal', objectX: 1576,
-    rail: 1464, relation: '受けた', relationX: 1518},
+  {id: 'left', personX: 529, bustX: 579, width: 468, name: terms.marie, person: 'peep-bun',
+    objectX: 462, objectLabelWidth: 327, object: terms.polonium, symbol: 'flask',
+    relation: '発見した', relationX: 374, from: point(538, 492), to: point(521, 457)},
+  {id: 'right', personX: 1404, bustX: 1356, width: 368, name: terms.alias, person: 'peep-curls',
+    objectX: 1417, objectLabelWidth: 460, object: terms.prize, symbol: 'medal',
+    relation: '受けた', relationX: 1556, from: point(1399, 492), to: point(1445, 457)},
 ] as const;
 
 const branches: Group[] = graph.map(g => ({items: [[
-  roundedBox(g.id + '-object-box', g.objectLabelX, objectLabelY, g.objectLabelWidth, objectLabelHeight),
-  letter(g.id + '-object-name', g.object, g.objectLabelX, objectLabelY - 2, 55),
-  referenceIllustration(g.id + '-object', g.symbol, g.objectX, objectY, 160),
-  connector(g.id + '-edge-shaft', point(g.rail, nameY - nameHeight / 2), point(g.rail, relationY + 54), {arrow: false}),
-  connector(g.id + '-edge', point(g.rail, relationY - 54), point(g.rail, objectLabelY + objectLabelHeight / 2)),
-  letter(g.id + '-edge-label', g.relation, g.relationX, relationY, 52),
-  referenceIllustration(g.id + '-person', g.person, g.personX, peopleY, 310),
-  roundedBox(g.id + '-person-box', g.x, nameY, g.width, nameHeight),
-  letter(g.id + '-name', g.name, g.x, nameY - 1, 52),
+  referenceIllustration(g.id + '-object', g.symbol, g.objectX, objectY, 134),
+  roundedBox(g.id + '-object-box', g.objectX, objectLabelY, g.objectLabelWidth, objectLabelHeight, boardInk, 4.5),
+  letter(g.id + '-object-name', g.object, g.objectX, objectLabelY - (g.id === 'left' ? 1 : 2), 51),
+  referenceIllustration(g.id + '-person', g.person, g.bustX, peopleY, 295),
+  roundedBox(g.id + '-person-box', g.personX, nameY, g.width, nameHeight, boardInk, 4.5),
+  letter(g.id + '-name', g.name, g.personX, nameY - 1, 52),
+  {...connector(g.id + '-edge', g.from, g.to), arrowTargets: [g.id + '-person', g.id + '-object-box']},
+  letter(g.id + '-edge-label', g.relation, g.relationX, relationY, 51),
 ]]}));
 const entities = graph.flatMap(({id}) => [
-  {box: id + '-object-box', name: id + '-object-name'},
-  {box: id + '-person-box', name: id + '-name'},
+  {box: id + '-object-box', name: id + '-object-name', illustration: id + '-object'},
+  {box: id + '-person-box', name: id + '-name', illustration: id + '-person'},
 ]);
 const graphIllustrations = graph.flatMap(({id}) => [id + '-person', id + '-object']);
 
-const identityX = 960, dashY = 593;
-const flagX = 995, flagY = 844, flagWidth = 246, flagHeight = 104;
+const identityX = 960, dashY = 642;
+const flagX = 995, flagY = 830, flagWidth = 210, flagHeight = 104;
 const flagPort = flagY - 52;
-const flagPath = 'M-123 -52H123L95 0L123 52H-123Q-127 0 -123 -52Z';
+const flagPath = 'M-105 -52H105L92 0L105 52H-105Q-109 0 -105 -52Z';
 const followupFlag = {
   ...enclosure('identity-flag', flagX, flagY, flagWidth, flagHeight, boardInk, [], false, flagPath),
   draw: (p: number) => <g transform={`translate(${flagX} ${flagY})`}>
@@ -158,9 +160,9 @@ function identity(resolvedLater: boolean): Stroke[] {
     letter('identity-question', '＝？', identityX, dashY, 92, color),
     ...resolvedLater ? [
       connector('identity-followup', point(1084, dashY), point(flagX, flagPort),
-        {bend: point(1084, 713)}),
+        {bend: point(1084, 730)}),
       followupFlag,
-      letter('identity-signpost', '後の章', flagX - 12, flagY - 1, 49),
+      letter('identity-signpost', '後の章', flagX - 6, flagY - 1, 49),
     ] : [],
   ];
 }

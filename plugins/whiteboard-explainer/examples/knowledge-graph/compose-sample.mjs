@@ -17,6 +17,7 @@ const {animatedPlan} = require('./scripts/check-animated-chapter.cjs');
 const {narrationLines, narrationTiming, sidecar, videoName} = require('./scripts/narration.cjs');
 const {continuousCaption} = require('./src/videos/whiteboard/board/ContinuousChapter');
 const {captionBandTop} = require('./src/videos/whiteboard/board/BoardStage');
+const {pathSamples} = require('./src/videos/whiteboard/kit');
 await copyFile(new URL('./src/chapterTwoCompositionSample.tsx', import.meta.url), join(project, 'src/chapterTwoCompositionSample.tsx'));
 const {samples, sampleStrokes} = require('./src/chapterTwoCompositionSample');
 const frame = {width: 1920, height: 1080};
@@ -61,6 +62,25 @@ function ink(data, bounds) {
 
 function gap(a, b) {
   return Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
+}
+
+function longestParallelEdgeRun(strokes, bbox) {
+  let longest = 0;
+  for (const stroke of strokes.filter(stroke => stroke.connector)) {
+    const points = pathSamples(stroke.path.d);
+    for (const [edge, axis] of [[bbox.left, 'x'], [bbox.right, 'x'], [bbox.top, 'y'], [bbox.bottom, 'y']]) {
+      const along = axis === 'x' ? 'y' : 'x';
+      let run = 0;
+      for (let i = 1; i < points.length; i++) {
+        const first = points[i - 1], last = points[i];
+        const advance = Math.abs(last[along] - first[along]);
+        const near = Math.max(Math.abs(first[axis] - edge), Math.abs(last[axis] - edge)) <= 120;
+        run = near && Math.abs(last[axis] - first[axis]) <= .21 * advance ? run + advance : 0;
+        longest = Math.max(longest, run);
+      }
+    }
+  }
+  return longest;
 }
 
 function minimumClearance(data, bounds, region = {left: 0, top: 0, right: frame.width, bottom: captionBandTop}, skip) {
@@ -136,6 +156,8 @@ function spacing(sample, strokes, marks, outlines) {
     const label = text.find(item => item.id === name);
     return paddingOf(box, label, label.height / 2);
   });
+  const unitGaps = (sample.entities ?? []).map(({box, illustration}) =>
+    paddingOf(box, marks.find(mark => mark.id === illustration), 0));
   const pairMarks = marks.filter(mark => /^turn-.*-(person|flask|cross)$/.test(mark.id));
   const pairIcons = pairMarks.filter(mark => !mark.id.endsWith('-cross'));
   const glyphPadding = pairMarks.map(mark => paddingOf(mark.id.slice(0, mark.id.lastIndexOf('-')), mark, sample.pairBoxPadding));
@@ -144,10 +166,12 @@ function spacing(sample, strokes, marks, outlines) {
   return {
     boxGap: boxSpacing.min, textGap: textSpacing.min,
     padding: padding.length ? Math.min(...padding.map(item => item.distance)) : null,
+    unitGap: unitGaps.length ? Math.min(...unitGaps.map(item => item.distance)) : null,
     pairIconHeight: pairIcons.length ? Math.min(...pairIcons.map(icon => icon.height)) : null,
     pairPadding: glyphPadding.length ? Math.min(...glyphPadding.map(item => item.distance)) : null,
     problems: {boxes: boxSpacing.failed, text: textSpacing.failed,
       padding: [...padding, ...glyphPadding].filter(item => !item.contained || item.distance < item.required),
+      unitGaps: unitGaps.filter(item => item.distance < 3),
       pairIcons: pairMarks.filter(mark => mark.height < (mark.id.endsWith('-cross') ? 50 : 65))
         .map(({id, height}) => ({id, height}))},
   };
@@ -183,7 +207,26 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
       Math.min(x - l, r - x, y - t, b - y) <= 5;
     return minimumClearance(connectorPixels, [mark], undefined, boundTip);
   }) : [];
-  const distances = [minimumClearance(linePixels, regularMarks), ...pairClearance, ...illustrations.map(icon =>
+  const attachedPorts = new Map(strokes.filter(stroke => stroke.arrowTargets).map(stroke =>
+    [stroke.arrowTargets[0], [stroke.connector.from, stroke.connector.to]]));
+  const unitBoxes = new Map((sample.entities ?? []).map(({box, illustration}) => {
+    const bounds = collect([strokes.find(stroke => stroke.id === box)]);
+    return [illustration, bounds];
+  }));
+  const atAttachment = (mark, x, y) => {
+    const ports = attachedPorts.get(mark.id);
+    const ownLabel = unitBoxes.get(mark.id);
+    const onShaft = ports?.some((from, i) => {
+      if (i) return Math.hypot(x - from.x, y - from.y) <= 28; // Arrowhead and brush bleed.
+      const to = ports[1], dx = to.x - from.x, dy = to.y - from.y;
+      const progress = Math.max(0, Math.min(1, ((x - from.x) * dx + (y - from.y) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(x - from.x - progress * dx, y - from.y - progress * dy) <= 8;
+    });
+    return onShaft ||
+      (ownLabel && x >= ownLabel.left - 6 && x <= ownLabel.right + 6 &&
+        y >= ownLabel.top - 6 && y <= ownLabel.bottom + 6);
+  };
+  const distances = [minimumClearance(linePixels, regularMarks, undefined, atAttachment), ...pairClearance, ...illustrations.map(icon =>
     minimumClearance(isolated, marks.filter(mark => mark !== icon), icon))];
   const nearest = distances.reduce((a, b) => a.distance <= b.distance ? a : b);
   const clearance = nearest.distance;
@@ -201,7 +244,9 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     captionGap: captionBandTop - bbox.bottom,
     fill: [100 * bbox.width / safeWidth, 100 * bbox.height / safeHeight],
     offset: [(bbox.left + bbox.right - safe.left - safe.right) / 2, (bbox.top + bbox.bottom - safe.top - safe.bottom) / 2],
-    minText, mainHeights, illustrationShare, tallestSupporting, clearance, ...measuredSpacing, nearest: nearest.id, nearestPoint: nearest.point,
+    minText, mainHeights, illustrationShare, tallestSupporting, clearance,
+    edgeRun: longestParallelEdgeRun(strokes, bbox),
+    ...measuredSpacing, nearest: nearest.id, nearestPoint: nearest.point,
     inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
   };
   console.log(sample.title, JSON.stringify(metrics));
@@ -210,7 +255,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
       w < 60 || w > 80 || h < 50 || h > 75 || Math.abs(metrics.offset[0]) > safeWidth * .05 ||
       Math.abs(metrics.offset[1]) > safeHeight * .05 || minText < 43 || tallestSupporting > 144 ||
       illustrationShare < (sample.minimumIllustrationShare ?? 0) ||
-      clearance < 24 || inside * 2 > between || metrics.ratios.some(r => r > 4) ||
+      metrics.edgeRun > 150 || clearance < 24 || inside * 2 > between || metrics.ratios.some(r => r > 4) ||
       Object.values(measuredSpacing.problems).some(items => items.length);
   return {...metrics, invalid};
 }
@@ -279,9 +324,11 @@ try {
         <dt>Main subject heights</dt><dd>${heights.join(' / ')}</dd>
         <dt>Illustration area</dt><dd>${fmt(m.illustrationShare)}% of content bounds</dd>
         <dt>Min. line clearance</dt><dd>${fmt(m.clearance)} px</dd>
+        <dt>Edge-parallel run</dt><dd>${fmt(m.edgeRun)} px (150 px limit)</dd>
         <dt>Min. box gap</dt><dd>${fmt(m.boxGap)} px</dd>
         <dt>Min. text gap</dt><dd>${m.textGap === null ? 'One label' : fmt(m.textGap) + ' px'}</dd>
         ${m.padding === null ? '' : `<dt>Min. entity padding</dt><dd>${fmt(m.padding)} px</dd>`}
+        ${m.unitGap === null ? '' : `<dt>Min. art-to-own-label gap</dt><dd>${fmt(m.unitGap)} px</dd>`}
         ${m.pairIconHeight === null ? '' : `<dt>Smallest pair icon</dt><dd>${m.pairIconHeight} px</dd>
         <dt>Min. pair glyph padding</dt><dd>${fmt(m.pairPadding)} px</dd>`}
         ${signpost ? `<dt>Signpost to names</dt><dd>${Object.values(signpost).map(distance => fmt(distance) + ' px').join(' / ')}</dd>` : ''}
@@ -300,7 +347,7 @@ figure{margin:0}img{display:block;width:100%;height:auto}figcaption{padding-top:
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.05rem .65rem;margin:.35rem 0;font-size:.82rem}
 dt{font-weight:600}dd{margin:0}a{color:inherit}</style>
 <main><h1>Chapter 2 composition sample</h1>
-<p>Ink measurements exclude the caption. Illustration share divides the area of the drawings’ bounding rectangle by the area of all ink bounds. Line clearance is measured from rendered labels and symbols to the nearest line ink. The pair boxes and connector tips at their borders use the smaller inset shown for the tree. Fill and center use the 1728 × 922 px area above the band.</p>
+<p>Ink measurements exclude the caption. Illustration share divides the drawings’ bounding rectangle by all ink bounds. Line clearance excludes an illustration’s own label border and its attached arrow. The art-to-label gap is measured separately. The edge check measures parallel arrow runs within 120 px of the content bounds. Fill and center use the 1728 × 922 px area above the band.</p>
 ${panels.join('\n')}</main></html>`;
   const images = join(review, base);
   await mkdir(images, {recursive: true});
