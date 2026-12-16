@@ -73,7 +73,7 @@ function minimumClearance(data, bounds, region = {left: 0, top: 0, right: frame.
         const dx = Math.max(0, box.left - x - 1, x - box.right);
         const dy = Math.max(0, box.top - y - 1, y - box.bottom);
         const distance = Math.hypot(dx, dy);
-        if (distance < nearest.distance) nearest = {id: box.id, distance};
+        if (distance < nearest.distance) nearest = {id: box.id, distance, point: [x, y]};
       }
     }
   }
@@ -86,10 +86,10 @@ function checkSameGraph(first, second) {
   for (let y = 0; y < captionBandTop; y++) for (let x = 0; x < frame.width; x++) {
     const at = (y * frame.width + x) * 3;
     if (a[at] === b[at] && a[at + 1] === b[at + 1] && a[at + 2] === b[at + 2]) continue;
-    if (x < 803 || x > 1149 || y < 309 || y > 638) {
+    if (x < 763 || x > 1250 || y < 607 || y > 906) {
       throw new Error(`The shared graph moved or changed at (${x}, ${y})`);
     }
-    b.copy(additions, at, at, at + 3);
+    if (y > 670) b.copy(additions, at, at, at + 3);
   }
   const names = samples.at(-2).groups.flatMap(sampleStrokes).filter(stroke => /^(left|right)-name$/.test(stroke.id))
     .map(stroke => ({id: stroke.id, ...ink(a, collect([stroke]))}));
@@ -99,11 +99,53 @@ function checkSameGraph(first, second) {
   return clearances;
 }
 
-function measure(sample, image, isolatedMarks, isolatedLines) {
+function pairs(items) {
+  return items.flatMap((first, i) => items.slice(i + 1).map(second => [first, second]));
+}
+
+function minimumPairGap(items) {
+  const distances = pairs(items).map(([a, b]) => ({distance: gap(a, b), required: Math.max(a.height, b.height), ids: [a.id, b.id]}));
+  return {
+    min: distances.length ? Math.min(...distances.map(pair => pair.distance)) : null,
+    failed: distances.filter(pair => pair.distance < pair.required),
+  };
+}
+
+function spacing(sample, strokes, marks, lines, outlines) {
+  const text = marks.filter(mark => mark.text);
+  const quoteIds = new Set((sample.textUnits ?? []).flat());
+  const textUnits = (sample.textUnits ?? []).map(ids => {
+    const words = text.filter(mark => ids.includes(mark.id));
+    const left = Math.min(...words.map(word => word.left)), right = Math.max(...words.map(word => word.right));
+    const top = Math.min(...words.map(word => word.top)), bottom = Math.max(...words.map(word => word.bottom));
+    return {id: ids[0] + '-quote', left, right, top, bottom, height: bottom - top};
+  });
+  const boxes = strokes.filter(stroke => stroke.mark?.kind === 'enclosure').map(stroke => {
+    const {left, top, right, bottom} = collect([stroke]);
+    return {id: stroke.id, ...ink(outlines, {left: left - 12, top: top - 12, right: right + 12, bottom: bottom + 12})};
+  });
+  const padding = (sample.entities ?? []).map(({box, name}) => {
+    const card = boxes.find(item => item.id === box), label = text.find(item => item.id === name);
+    const distance = minimumClearance(lines, [label]).distance;
+    const contained = label.left >= card.left && label.right <= card.right && label.top >= card.top && label.bottom <= card.bottom;
+    return {name, distance, required: label.height / 2, contained};
+  });
+  const boxSpacing = minimumPairGap(boxes);
+  const textSpacing = minimumPairGap([...text.filter(mark => !quoteIds.has(mark.id)), ...textUnits]);
+  return {
+    boxGap: boxSpacing.min, textGap: textSpacing.min,
+    padding: padding.length ? Math.min(...padding.map(item => item.distance)) : null,
+    problems: {boxes: boxSpacing.failed, text: textSpacing.failed,
+      padding: padding.filter(item => !item.contained || item.distance < item.required)},
+  };
+}
+
+function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes) {
   const picture = pixels(image);
   const bbox = ink(picture, {left: 0, top: 0, right: frame.width, bottom: captionBandTop});
   const isolated = pixels(isolatedMarks);
-  const marks = [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []].filter(stroke =>
+  const strokes = [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
+  const marks = strokes.filter(stroke =>
     stroke.mark?.kind === 'text' || stroke.mark?.kind === 'icon').map(stroke => ({
     id: stroke.id, text: stroke.mark.kind === 'text', ...ink(isolated, collect([stroke])),
   }));
@@ -114,7 +156,8 @@ function measure(sample, image, isolatedMarks, isolatedLines) {
   const nearest = distances.reduce((a, b) => a.distance <= b.distance ? a : b);
   const clearance = nearest.distance;
   const boxes = sample.groups.map(group => ink(picture, collect(sampleStrokes(group))));
-  const between = Math.min(...boxes.slice(1).map((box, i) => box.left - boxes[i].right));
+  const between = Math.min(...pairs(boxes).map(([a, b]) => gap(a, b)));
+  const measuredSpacing = spacing(sample, strokes, marks, linePixels, pixels(isolatedBoxes));
   const inside = Math.max(...sample.groups.flatMap(group => {
     const items = group.items.map(collect);
     return items.length === 1 ? [0] : items.map((item, i) =>
@@ -126,13 +169,15 @@ function measure(sample, image, isolatedMarks, isolatedLines) {
     captionGap: captionBandTop - bbox.bottom,
     fill: [100 * bbox.width / safeWidth, 100 * bbox.height / safeHeight],
     offset: [(bbox.left + bbox.right - safe.left - safe.right) / 2, (bbox.top + bbox.bottom - safe.top - safe.bottom) / 2],
-    minText, clearance, nearest: nearest.id, inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
+    minText, clearance, ...measuredSpacing, nearest: nearest.id, nearestPoint: nearest.point,
+    inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
   };
   console.log(sample.title, JSON.stringify(metrics));
   const [w, h] = metrics.fill;
   const invalid = bbox.left < safe.left || bbox.right > safe.right || bbox.top < safe.top || bbox.bottom >= safe.bottom ||
       w < 60 || w > 80 || h < 50 || h > 75 || Math.abs(metrics.offset[0]) > safeWidth * .05 ||
-      Math.abs(metrics.offset[1]) > safeHeight * .05 || minText < 43 || clearance < 24 || inside * 2 > between || metrics.ratios.some(r => r > 4);
+      Math.abs(metrics.offset[1]) > safeHeight * .05 || minText < 43 || clearance < 24 || inside * 2 > between || metrics.ratios.some(r => r > 4) ||
+      Object.values(measuredSpacing.problems).some(items => items.length);
   return {...metrics, invalid};
 }
 
@@ -162,17 +207,18 @@ try {
     const after = join(scratch, sample.id + '-after.png');
     const marks = join(scratch, sample.id + '-marks.png');
     const lines = join(scratch, sample.id + '-lines.png');
+    const boxes = join(scratch, sample.id + '-boxes.png');
     const savedBefore = join(review, base, sample.id + '-before.png');
     await copyFile(await access(savedBefore).then(() => savedBefore, () =>
       join(review, 'ch2-storyboard', sample.id + '.png')), before);
-    for (const [output, layer] of [[after, 'all'], [marks, 'marks'], [lines, 'lines']]) {
+    for (const [output, layer] of [[after, 'all'], [marks, 'marks'], [lines, 'lines'], [boxes, 'boxes']]) {
       const inputProps = {caption, layer};
       const composition = await selectComposition({...renderer, id: 'chapter-two-composition-sample', inputProps});
       await renderStill({...renderer, composition, inputProps, frame: index, output, imageFormat: 'png'});
     }
+    const m = measure(sample, after, marks, lines, boxes);
     if (index >= 2) graphFrames.push(after);
     const signpost = index === 3 ? checkSameGraph(...graphFrames) : undefined;
-    const m = measure(sample, after, marks, lines);
     if (m.invalid) invalid.push(sample.title);
     const panel = (view, file, detail) => `<figure><a href="${base}/${sample.id}-${view}.png"><img
       src="data:image/jpeg;base64,${jpeg(file)}" alt="${escape(sample.title)} ${view}" width="960" height="540"></a>
@@ -187,6 +233,9 @@ try {
         <dt>Space above caption</dt><dd>${m.captionGap} px</dd>
         <dt>Smallest text ink</dt><dd>${m.minText} px</dd>
         <dt>Min. line clearance</dt><dd>${fmt(m.clearance)} px</dd>
+        <dt>Min. box gap</dt><dd>${fmt(m.boxGap)} px</dd>
+        <dt>Min. text gap</dt><dd>${m.textGap === null ? 'One label' : fmt(m.textGap) + ' px'}</dd>
+        ${m.padding === null ? '' : `<dt>Min. entity padding</dt><dd>${fmt(m.padding)} px</dd>`}
         ${signpost ? `<dt>Signpost to names</dt><dd>${Object.values(signpost).map(distance => fmt(distance) + ' px').join(' / ')}</dd>` : ''}
         <dt>Inside / between groups</dt><dd>${fmt(m.inside)} / ${fmt(m.between)} px</dd>
         <dt>Group proportions</dt><dd>${m.ratios.map(r => fmt(r, 2) + ':1').join(' / ')}</dd>

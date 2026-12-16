@@ -17,63 +17,46 @@ const slot = (id: string, text: string, x: number, y: number, width: number, hei
   [enclosure(id, x, y, width, height, color), letter(id + '-label', text, x, y, 64, color)];
 
 type Group = {items: Stroke[][]};
-type Sample = {id: string; title: string; template: string; groups: Group[]; links?: Stroke[]};
+type Sample = {
+  id: string; title: string; template: string; groups: Group[]; links?: Stroke[];
+  textUnits?: string[][];
+  entities?: {box: string; name: string}[];
+};
 
-const middle = 515;
-const patternX = 377;
-const step = 355;
-const railOffset = 151;
-const outputOffset = 166;
-const slotOffset = 116;
-const patternSlotWidth = 120;
-const pattern: Group = {items: [[
-  ...slot('wrong-who', '人', patternX - slotOffset, middle, patternSlotWidth, 145, boardAccent),
-  letter('wrong-and', 'と', patternX, middle, 64, boardAccent),
-  ...slot('wrong-what', '物', patternX + slotOffset, middle, patternSlotWidth, 145, boardAccent),
-]]};
-
-function rejected(id: string, x: number, y: number) {
-  return [
-    symbol(id + '-person', 'person', x - 98, y, 43),
-    pen(id + '-link', `M${x - 49} ${y}h20`, boardInk, 5),
-    symbol(id + '-tag', 'tag', x + 18, y, 43),
-    letter(id + '-cross', '×', x + 97, y, 86),
-  ];
+type Node = {x: number; y: number; width: number; height: number; ink: Stroke[]};
+function patternRoot(): Node {
+  const x = 585, y = 212, width = 320, height = 116;
+  return {x, y, width, height, ink: [
+    enclosure('wrong-pattern', x, y, width, height, boardAccent),
+    letter('wrong-rule', '人 と 物', x, y - 4, 55, boardAccent),
+  ]};
 }
 
-function turn(number: number, count: number): Group {
-  const x = patternX + step * number;
-  const top = middle - (count - 1) * 65;
-  const bottom = middle + (count - 1) * 65;
-  const first = top - 42;
-  const last = bottom + 42;
-  const rail = (offset: number, tip: number) => `M${x + offset + tip} ${first}
-    Q${x + offset} ${first} ${x + offset} ${first + 12} V${last - 12}
-    Q${x + offset} ${last} ${x + offset + tip} ${last}`;
-  return {items: [[
-    letter('turn-' + number, number + '回目', x, first - 48, 64),
-    pen('turn-input-' + number, rail(-railOffset, 8), boardInk, 5),
-    ...Array.from({length: count}, (_, i) => rejected('turn-' + number + '-' + i, x, top + i * 130)).flat(),
-    ...number < 3 ? [pen('turn-output-' + number, rail(outputOffset, -8), boardInk, 5)] : [],
-  ]]};
+function rejected(id: string, x: number, y: number): Node {
+  const width = 256, height = 80;
+  return {x, y, width, height, ink: [
+    enclosure(id, x, y, width, height, boardInk),
+    symbol(id + '-person', 'person', x - 74, y - 1, 27),
+    pen(id + '-link', `M${x - 30} ${y}h12`, boardInk, 5),
+    symbol(id + '-tag', 'tag', x + 32, y, 27),
+    symbol(id + '-cross', 'cross', x + 82, y + 1, 29),
+  ]};
 }
 
-function repeatLink(id: string, start: number, end: number) {
-  const x = (start + end) / 2;
-  const y = middle - 52;
-  return [
-    connector(id, point(start, middle), point(end, middle)),
-    pen(id + '-repeat', `M${x + 8} ${y - 8}a10 10 0 1 0 1 13 M${x + 9} ${y - 15}
-      l1 9 -9 -1`, boardInk, 4),
-  ];
-}
-
-const growth = [turn(1, 1), turn(2, 2), turn(3, 4)];
-const repeats = [
-  ...repeatLink('pattern-to-one', patternX + slotOffset + patternSlotWidth / 2, patternX + step - railOffset),
-  ...repeatLink('one-to-two', patternX + step + outputOffset, patternX + 2 * step - railOffset),
-  ...repeatLink('two-to-four', patternX + 2 * step + outputOffset, patternX + 3 * step - railOffset),
+const root = patternRoot();
+const turns = [
+  [rejected('turn-1', 960, 431)],
+  [rejected('turn-2-left', 600, 612), rejected('turn-2-right', 1320, 612)],
+  [420, 780, 1140, 1500].map((x, i) => rejected('turn-3-' + i, x, 793)),
 ];
+const tree = [root, ...turns.flat()].map(node => ({items: [node.ink]}));
+const treeLinks = turns.flatMap((row, level) => row.map((child, i) => {
+  const parent = level === 0 ? root : turns[level - 1][Math.floor(i / 2)];
+  const port = Math.sign(child.x - parent.x) * parent.width * (level === 0 ? .4 : .25);
+  const to = point(child.x, child.y - child.height / 2);
+  return connector('branch-' + level + '-' + i, point(parent.x + port, parent.y + parent.height / 2),
+    to, {bend: point(to.x, to.y - 42)});
+}));
 
 const phrase = [terms.alias, 'は', '1903年', 'に', terms.prize, 'を受けた。'];
 if (phrase.join('') !== material[1].join('')) throw new Error('Award example must match the source document');
@@ -111,55 +94,73 @@ const awardParticles = words.filter(word => !slots.has(word.index)).flatMap(({in
     : leftLabel('award-particle-' + index, 'を受けた', lastSlot.center + lastSlot.slotWidth / 2 + tailGap, slotY, 65, boardAccent),
 ]);
 
-function branch(side: 'left' | 'right'): Group {
-  const leftSide = side === 'left';
-  const x = leftSide ? 672 : 1248;
-  const outer = leftSide ? 528 : 1392;
-  return {items: [
-    [symbol(side + '-object', leftSide ? 'tag' : 'trophy', outer, 249, 146),
-      letter(side + '-object-name', leftSide ? terms.polonium : terms.prize, outer, 362, 60)],
-    [connector(side + '-edge', point(x + (leftSide ? -48 : 48), 518), point(outer, 424)),
-      letter(side + '-edge-label', leftSide ? '発見した' : '受けた', leftSide ? 382 : 1513, 469, 61)],
-    [symbol(side + '-person', 'person', x, 636, 208),
-      letter(side + '-name', leftSide ? terms.marie : terms.alias, x, 777, 66)],
-  ]};
-}
+const nameY = 665, nameHeight = 110;
+const thingY = 285, thingHeight = 126;
+const graph = [
+  {id: 'left', x: 527, width: 493, name: terms.marie, objectX: 520, objectWidth: 450,
+    object: terms.polonium, symbol: 'tag', rail: 407, relation: '発見した', labelX: 570},
+  {id: 'right', x: 1433, width: 381, name: terms.alias, objectX: 1295, objectWidth: 645,
+    object: terms.prize, symbol: 'trophy', rail: 1510, relation: '受けた', labelX: 1380},
+] as const;
 
-const branches = [branch('left'), branch('right')];
+const branches: Group[] = graph.map(({id, x, width, name, objectX, objectWidth, object, symbol: kind, rail, relation, labelX}) => ({items: [[
+  enclosure(id + '-object-box', objectX, thingY, objectWidth, thingHeight, boardInk),
+  symbol(id + '-object', kind, objectX - objectWidth / 2 + 68, thingY, 63),
+  letter(id + '-object-name', object, objectX + 42, thingY, 56),
+  connector(id + '-edge', point(rail, nameY - nameHeight / 2), point(rail, thingY + thingHeight / 2)),
+  letter(id + '-edge-label', relation, labelX, 447, 56),
+  symbol(id + '-person', 'person', x, 532, 76),
+  enclosure(id + '-person-box', x, nameY, width, nameHeight, boardInk),
+  letter(id + '-name', name, x, nameY, 54),
+]]}));
+const entities = graph.flatMap(({id}) => [
+  {box: id + '-object-box', name: id + '-object-name'}, {box: id + '-person-box', name: id + '-name'},
+]);
+
+const leftDash = graph[0].x + graph[0].width / 2;
+const rightDash = graph[1].x - graph[1].width / 2;
+const identityX = (leftDash + rightDash) / 2;
+const dashY = nameY;
+const flagY = 848, flagWidth = 230, flagHeight = 108;
+const flagPort = flagY - 58;
 function identity(resolvedLater: boolean): Stroke[] {
   const color = resolvedLater ? boardAccent : boardInk;
-  const dash = 'M810 627h38M875 627h39M941 627h38M1006 627h39M1072 627h38';
-  return [pen('possible-identity', dash, color, 7),
-    letter('identity-question', '＝？', 960, 546, 106, color),
+  const dashes = [`M${leftDash} ${dashY}h42`, `M${leftDash + 62} ${dashY}h49`,
+    `M${rightDash - 111} ${dashY}h49`, `M${rightDash - 42} ${dashY}h42`].join('');
+  return [pen('possible-identity', dashes, color, 6),
+    letter('identity-question', '＝？', identityX, dashY, 96, color),
     ...resolvedLater ? [
-      connector('identity-followup', point(1109, 627), point(1050, 425), {bend: point(1164, 476)}),
-      letter('identity-signpost', '後の章', 960, 344, 65),
-      pen('identity-signpost-underline', 'M867 407q99 4 186 0l-3 18', boardInk, 5),
+      connector('identity-followup', point(rightDash - 88, dashY), point(identityX, flagPort),
+        {bend: point(rightDash - 88, 737)}),
+      enclosure('identity-flag', identityX, flagY, flagWidth, flagHeight, boardInk, [], false,
+        'M-115 -58Q-8 -61 115 -58L100 0L115 50Q-3 54 -115 50Z'),
+      letter('identity-signpost', '後の章', identityX - 8, flagY - 4, 50),
     ] : [],
   ];
 }
 
 export const samples: Sample[] = [
-  {id: 'bootstrap-patterns-caption-7', title: wrong.label!, template: 'Three passes, one → two → four',
-    groups: [pattern, ...growth], links: repeats},
+  {id: 'bootstrap-patterns-caption-7', title: wrong.label!, template: 'A tree of wrong pairs',
+    groups: tree, links: treeLinks},
   {id: 'where-patterns-stop-caption-1', title: closing[0].label!, template: 'Words mapped to slots',
-    groups: awardGroups, links: [symbol('award-document', 'paper', 960, 244, 188), ...awardParticles]},
-  {id: 'where-patterns-stop-caption-2', title: closing[1].label!, template: 'Two distinct graph nodes',
-    groups: branches, links: identity(false)},
-  {id: 'where-patterns-stop-caption-3', title: closing[2].label!, template: 'Same graph, identity question deferred',
-    groups: branches, links: identity(true)},
+    groups: awardGroups, links: [symbol('award-document', 'paper', 960, 244, 188), ...awardParticles],
+    textUnits: [words.map(({index}) => 'award-word-' + index)]},
+  {id: 'where-patterns-stop-caption-2', title: closing[1].label!, template: 'Boxed entities and bound relations',
+    groups: branches, links: identity(false), entities},
+  {id: 'where-patterns-stop-caption-3', title: closing[2].label!, template: 'The same graph with a follow-up flag',
+    groups: branches, links: identity(true), entities},
 ];
 
 export const sampleStrokes = (group: Group) => group.items.flat();
 
-type Layer = 'all' | 'marks' | 'lines';
+type Layer = 'all' | 'marks' | 'lines' | 'boxes';
 
 function SampleFrame({caption, layer}: {caption: string; layer: Layer}) {
   const sample = samples[useCurrentFrame()];
   const strokes = [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
   const marks = (stroke: Stroke) => stroke.mark?.kind === 'text' || stroke.mark?.kind === 'icon';
   return <Stage background="#fffef8">
-    {strokes.filter(stroke => layer === 'all' || marks(stroke) === (layer === 'marks'))
+    {strokes.filter(stroke => layer === 'all' || (layer === 'boxes' ? stroke.mark?.kind === 'enclosure' : marks(stroke) === (layer === 'marks')))
       .map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
     {layer === 'all' && <CaptionBand caption={caption}/>}
   </Stage>;
