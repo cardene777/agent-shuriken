@@ -63,12 +63,37 @@ function gap(a, b) {
   return Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
 }
 
-function measure(sample, image, isolatedText) {
+function minimumClearance(data, bounds, region = {left: 0, top: 0, right: frame.width, bottom: captionBandTop}) {
+  let nearest = {id: '', distance: Infinity};
+  for (let y = region.top; y < region.bottom; y++) {
+    for (let x = region.left; x < region.right; x++) {
+      const index = (y * frame.width + x) * 3;
+      if (data[index] + data[index + 1] + data[index + 2] > 540) continue;
+      for (const box of bounds) {
+        const dx = Math.max(0, box.left - x - 1, x - box.right);
+        const dy = Math.max(0, box.top - y - 1, y - box.bottom);
+        const distance = Math.hypot(dx, dy);
+        if (distance < nearest.distance) nearest = {id: box.id, distance};
+      }
+    }
+  }
+  return nearest;
+}
+
+function measure(sample, image, isolatedMarks, isolatedLines) {
   const picture = pixels(image);
   const bbox = ink(picture, {left: 0, top: 0, right: frame.width, bottom: captionBandTop});
-  const text = pixels(isolatedText);
-  const minText = Math.min(...sample.groups.flatMap(sampleStrokes).filter(stroke => stroke.mark?.kind === 'text')
-    .map(stroke => ink(text, collect([stroke])).height));
+  const isolated = pixels(isolatedMarks);
+  const marks = sample.groups.flatMap(sampleStrokes).filter(stroke =>
+    stroke.mark?.kind === 'text' || stroke.mark?.kind === 'icon').map(stroke => ({
+    id: stroke.id, text: stroke.mark.kind === 'text', ...ink(isolated, collect([stroke])),
+  }));
+  const linePixels = pixels(isolatedLines);
+  const minText = Math.min(...marks.filter(mark => mark.text).map(mark => mark.height));
+  const distances = [minimumClearance(linePixels, marks), ...marks.filter(mark => !mark.text).map(icon =>
+    minimumClearance(isolated, marks.filter(mark => mark !== icon), icon))];
+  const nearest = distances.reduce((a, b) => a.distance <= b.distance ? a : b);
+  const clearance = nearest.distance;
   const boxes = sample.groups.map(group => ink(picture, collect(sampleStrokes(group))));
   const [first, second] = boxes;
   const between = sample.split === 'x' ? second.left - first.right : second.top - first.bottom;
@@ -82,16 +107,14 @@ function measure(sample, image, isolatedText) {
     captionGap: captionBandTop - bbox.bottom,
     fill: [100 * bbox.width / safeWidth, 100 * bbox.height / safeHeight],
     offset: [(bbox.left + bbox.right - safe.left - safe.right) / 2, (bbox.top + bbox.bottom - safe.top - safe.bottom) / 2],
-    minText, inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
+    minText, clearance, nearest: nearest.id, inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
   };
   console.log(sample.title, JSON.stringify(metrics));
   const [w, h] = metrics.fill;
-  if (bbox.left < safe.left || bbox.right > safe.right || bbox.top < safe.top || bbox.bottom >= safe.bottom ||
+  const invalid = bbox.left < safe.left || bbox.right > safe.right || bbox.top < safe.top || bbox.bottom >= safe.bottom ||
       w < 60 || w > 80 || h < 50 || h > 75 || Math.abs(metrics.offset[0]) > safeWidth * .05 ||
-      Math.abs(metrics.offset[1]) > safeHeight * .05 || minText < 43 || inside * 2 > between || metrics.ratios.some(r => r > 4)) {
-    throw new Error(sample.title + ' is outside the requested layout limits');
-  }
-  return metrics;
+      Math.abs(metrics.offset[1]) > safeHeight * .05 || minText < 43 || clearance < 24 || inside * 2 > between || metrics.ratios.some(r => r > 4);
+  return {...metrics, invalid};
 }
 
 const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -111,19 +134,22 @@ try {
   browser = await openBrowser('chrome', {browserExecutable: process.env.WHITEBOARD_CHROME || null});
   const renderer = {serveUrl, puppeteerInstance: browser};
   const panels = [];
+  const invalid = [];
   for (const [index, sample] of samples.entries()) {
     const beat = beats.find(beat => beat.line === sample.id);
     const caption = continuousCaption(beat.end - 1, timed.cues, timing, FPS);
     const before = join(scratch, sample.id + '-before.png');
     const after = join(scratch, sample.id + '-after.png');
-    const text = join(scratch, sample.id + '-text.png');
+    const marks = join(scratch, sample.id + '-marks.png');
+    const lines = join(scratch, sample.id + '-lines.png');
     await copyFile(join(review, 'ch2-storyboard', sample.id + '.png'), before);
-    for (const [output, textOnly] of [[after, false], [text, true]]) {
-      const inputProps = {caption, textOnly};
+    for (const [output, layer] of [[after, 'all'], [marks, 'marks'], [lines, 'lines']]) {
+      const inputProps = {caption, layer};
       const composition = await selectComposition({...renderer, id: 'chapter-two-composition-sample', inputProps});
       await renderStill({...renderer, composition, inputProps, frame: index, output, imageFormat: 'png'});
     }
-    const m = measure(sample, after, text);
+    const m = measure(sample, after, marks, lines);
+    if (m.invalid) invalid.push(sample.title);
     const panel = (view, file, detail) => `<figure><a href="${base}/${sample.id}-${view}.png"><img
       src="data:image/jpeg;base64,${jpeg(file)}" alt="${escape(sample.title)} ${view}" width="960" height="540"></a>
       <figcaption><strong>${view === 'before' ? 'Before' : 'After'}</strong>${detail}</figcaption></figure>`;
@@ -136,11 +162,13 @@ try {
         <dt>Margins</dt><dd>${m.margins.join(' / ')} px (left, top, right, bottom)</dd>
         <dt>Space above caption</dt><dd>${m.captionGap} px</dd>
         <dt>Smallest text ink</dt><dd>${m.minText} px</dd>
+        <dt>Min. line clearance</dt><dd>${fmt(m.clearance)} px</dd>
         <dt>Inside / between groups</dt><dd>${fmt(m.inside)} / ${fmt(m.between)} px</dd>
         <dt>Group proportions</dt><dd>${m.ratios.map(r => fmt(r, 2) + ':1').join(' / ')}</dd>
       </dl>`)}
     </div></section>`);
   }
+  if (invalid.length) throw new Error('Outside the requested layout limits: ' + invalid.join(', '));
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chapter 2 composition sample</title><style>
 body{font:16px/1.5 system-ui;color:var(--foreground,#243431);margin:0}main{max-width:1250px;margin:auto}
@@ -150,7 +178,7 @@ figure{margin:0}img{display:block;width:100%;height:auto}figcaption{padding-top:
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.05rem .65rem;margin:.35rem 0;font-size:.82rem}
 dt{font-weight:600}dd{margin:0}a{color:inherit}</style>
 <main><h1>Chapter 2 composition sample</h1>
-<p>Ink measurements exclude the caption. Fill and center use the 1728 × 922 px area above the band. Group spacing uses the largest nearest-neighbor gap within either group and the gap between the two groups.</p>
+<p>Ink measurements exclude the caption. Line clearance is measured from rendered label and symbol bounds to the nearest line ink. Fill and center use the 1728 × 922 px area above the band. Group spacing uses the largest nearest-neighbor gap within either group and the gap between the two groups.</p>
 ${panels.join('\n')}</main></html>`;
   const images = join(review, base);
   await mkdir(images, {recursive: true});
