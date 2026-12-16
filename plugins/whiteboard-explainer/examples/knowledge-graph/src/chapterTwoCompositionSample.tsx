@@ -1,10 +1,13 @@
+import {getBoundingBox, scalePath, translatePath} from '@remotion/paths';
 import {Composition, useCurrentFrame} from 'remotion';
 import story from '../story.json';
+import {chapterTwoProof} from './chapterTwoProof';
 import {Stage} from './videos/styles-v2/frame';
 import {CaptionBand} from './videos/whiteboard/board/BoardStage';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
-import {boardAccent, boardInk, connector, letter, resultMark, symbol}
+import {boardAccent, boardInk, connector, letter, pairMark, symbol}
   from './videos/whiteboard/board/teachingDrawingParts';
+import {writingWidth} from './videos/whiteboard/kit';
 import {enclosure, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
 
 const {material, terms} = story.example;
@@ -12,88 +15,135 @@ const chapter = story.chapters.find(chapter => chapter.id === 'extract-with-rule
 const closing = chapter.scenes.find(scene => scene.id === 'where-patterns-stop')!.captions;
 const wrong = chapter.scenes.find(scene => scene.id === 'bootstrap-patterns')!.captions[6];
 const point = (x: number, y: number) => ({x, y});
-const columns = 12;
-const grid = (column: number) => 96 + column * (1728 / columns);
-const word = (id: string, text: string, column: number, y: number, size = 66, color = boardInk) =>
-  letter(id, text, grid(column), y, size, color);
-const box = (id: string, column: number, y: number, width: number, height: number) =>
-  enclosure(id, grid(column), y, width, height, boardInk);
-const slot = (id: string, text: string, column: number, y: number, width: number, height: number) =>
-  [box(id, column, y, width, height), word(id + '-label', text, column, y)];
+const slot = (id: string, text: string, x: number, y: number, width: number, height: number, color = boardInk) =>
+  [enclosure(id, x, y, width, height, color), letter(id + '-label', text, x, y, 64, color)];
 
 type Group = {items: Stroke[][]};
-type Sample = {id: string; title: string; template: string; split: 'x' | 'y'; groups: Group[]; links?: Stroke[]};
+type Sample = {id: string; title: string; template: string; split: 'x' | 'y' | 'interleaved'; groups: Group[]; links?: Stroke[]};
 
-function wrongRow(id: string, name: string, y: number): Stroke[] {
-  return [leftLabel(id + '-sentence', name + 'を見つけた', grid(5), y, 60, boardInk),
-    symbol(id + '-person', 'person', grid(9.5), y, 44),
-    symbol(id + '-object', 'tag', grid(10), y, 44),
-    letter(id + '-cross', '×', grid(10.5) + 11, y, 88, boardInk)];
+const loopCamera = chapterTwoProof.animation!.windows['matching-sentence'];
+const loopScale = videoFrame.width / loopCamera.width;
+const loopPoint = (x: number, y: number) => point((x - loopCamera.x) * loopScale, (y - loopCamera.y) * loopScale);
+function loopPath(d: string) {
+  const original = getBoundingBox(d);
+  const target = loopPoint(original.x1, original.y1);
+  const scaled = scalePath(d, loopScale, loopScale);
+  const scaledBounds = getBoundingBox(scaled);
+  return translatePath(scaled, target.x - scaledBounds.x1, target.y - scaledBounds.y1);
 }
-
-function people(): Group {
-  const person = (id: string, name: string, column: number) => [
-    symbol(id + '-icon', 'person', grid(column), 290, 250),
-    word(id + '-name', name, column, 463, 72),
-  ];
-  return {items: [person('marie', terms.marie, 3.5),
-    [resultMark('same', '＝？', grid(6), 290, 110)],
-    person('alias', terms.alias, 8.5)]};
-}
-
-const awardSentence = (id: string, top: number, gap: number) =>
-  material[1].map((line, index) => [word(id + '-' + index, line, 6, top + index * gap, 64)]);
-
-const evidenceSlots = () => [
-  ...slot('evidence-person', '人', 3.5, 809, 174, 128),
-  ...slot('evidence-year', '年', 5.5, 809, 174, 128),
-  ...slot('evidence-prize', '賞', 7.5, 809, 174, 128),
-  word('evidence-verb', '受けた', 9.5, 809),
+const loopArrows = chapterTwoProof.art.find(item => item.id === 'pairs')!.strokes
+  .filter(stroke => stroke.id === 'pair-to-pattern' || stroke.id === 'pattern-to-pair')
+  .map(stroke => pen(stroke.id, loopPath(stroke.path!.d), boardInk, stroke.path!.width * loopScale));
+const known = loopPoint(2651, 1131);
+const who = loopPoint(2152, 1365);
+const what = loopPoint(2350, 1365);
+const wrongPattern = [
+  ...slot('wrong-who', '人', who.x, who.y, 128, 123, boardAccent),
+  letter('wrong-and', 'と', (who.x + what.x) / 2, who.y, 68, boardAccent),
+  ...slot('wrong-what', '物', what.x, what.y, 128, 123, boardAccent),
 ];
+const loop: Group = {items: [
+  [...pairMark('known', known.x, known.y, loopScale), letter('known-label', '分かっている組', known.x, loopPoint(2651, 1220).y, 54)],
+  loopArrows,
+  wrongPattern,
+]};
 
-const outcomeGuide = pen('outcome-guide', 'M785 347 Q778 347 778 364 L778 680 Q778 697 785 697', boardInk, 7);
+function rejected(id: string, x: number, y: number) {
+  return [
+    symbol(id + '-person', 'person', x - 78, y, 43),
+    pen(id + '-link', `M${x - 29} ${y}h20`, boardInk, 5),
+    symbol(id + '-tag', 'tag', x + 38, y, 43),
+    letter(id + '-cross', '×', x + 117, y, 86),
+  ];
+}
+
+const growth: Group = {items: [[
+  ...rejected('turn-four-a', 356, 252), ...rejected('turn-four-b', 635, 252),
+  ...rejected('turn-four-c', 356, 327), ...rejected('turn-four-d', 635, 327),
+  connector('two-becomes-four', point(220, 426), point(220, 340)),
+  ...rejected('turn-two-a', 356, 442), ...rejected('turn-two-b', 635, 442),
+  connector('one-becomes-two', point(220, 650), point(220, 479)),
+  ...rejected('turn-one', 398, 638), pen('first-outcome-base', 'M311 700q111 4 237 0', boardInk, 5),
+  pen('outcome-turn', 'M311 700 Q220 704 220 650', boardInk, 5),
+]]};
+const growthLink = connector('wrong-produces-pairs', point(who.x - 64, who.y), point(548, 700),
+  {bend: point(539, 728)});
+
+const phrase = [terms.alias, 'は', '1903年', 'に', terms.prize, 'を受けた。'];
+if (phrase.join('') !== material[1].join('')) throw new Error('Award example must match the source document');
+const sentenceSize = 56;
+let left = (videoFrame.width - writingWidth(phrase.join(''), sentenceSize)) / 2;
+const words = phrase.map((text, index) => {
+  const x = left;
+  const width = writingWidth(text, sentenceSize);
+  left += width;
+  return {text, index, x, center: x + width / 2, width};
+});
+const slots = new Map([[0, '人'], [2, '年'], [4, '賞']]);
+const sentenceY = 401;
+const slotY = 717;
+const underlineY = 460;
+const awardGroups = words.filter(word => slots.has(word.index)).map(({index, text, x, center, width}) => ({items: [[
+  leftLabel('award-word-' + index, text, x, sentenceY, sentenceSize, boardInk),
+  pen('award-underline-' + index, `M${x + 5} ${underlineY}q${(width - 10) / 2} 4 ${width - 10} 0`, boardInk, 5),
+  pen('award-stem-' + index, `M${center} ${underlineY + 2}v${slotY - 70 - underlineY - 2}`, boardInk, 5),
+  ...slot('award-slot-' + index, slots.get(index)!, center, slotY, index === 2 ? 120 : 151, 140),
+]]}));
+const awardParticles = words.filter(word => !slots.has(word.index)).flatMap(({index, text, x, center}) => [
+  leftLabel('award-word-' + index, text, x, sentenceY, sentenceSize, boardInk),
+  letter('award-particle-' + index, text === 'を受けた。' ? 'を受けた' : text, center, slotY,
+    index === 5 ? 65 : 67, index === 5 ? boardAccent : boardInk),
+]);
+
+function branch(side: 'left' | 'right'): Group {
+  const leftSide = side === 'left';
+  const x = leftSide ? 672 : 1248;
+  const outer = leftSide ? 528 : 1392;
+  return {items: [
+    [symbol(side + '-object', leftSide ? 'tag' : 'trophy', outer, 249, 146),
+      letter(side + '-object-name', leftSide ? terms.polonium : terms.prize, outer, 362, 60)],
+    [connector(side + '-edge', point(x + (leftSide ? -48 : 48), 518), point(outer, 424)),
+      letter(side + '-edge-label', leftSide ? '発見した' : '受けた', leftSide ? 382 : 1513, 469, 61)],
+    [symbol(side + '-person', 'person', x, 636, 208),
+      letter(side + '-name', leftSide ? terms.marie : terms.alias, x, 777, 66)],
+  ]};
+}
+
+const branches = [branch('left'), branch('right')];
+function identity(resolvedLater: boolean): Stroke[] {
+  const color = resolvedLater ? boardAccent : boardInk;
+  const dash = 'M810 627h38M875 627h39M941 627h38M1006 627h39M1072 627h38';
+  return [pen('possible-identity', dash, color, 7),
+    letter('identity-question', '＝？', 960, 546, 106, color),
+    ...resolvedLater ? [
+      connector('identity-followup', point(974, 627), point(974, 794)),
+      letter('identity-signpost', '後の章', 960, 851, 65),
+    ] : [],
+  ];
+}
 
 export const samples: Sample[] = [
-  {id: 'bootstrap-patterns-caption-7', title: wrong.label!, template: 'Left-right comparison', split: 'x', groups: [
-    {items: [
-      [word('wrong-pattern', '間違った型', 2.75, 395, 64, boardAccent)],
-      [...slot('wrong-person', '人', 1.75, 526, 128, 140), word('wrong-and', 'と', 2.75, 526, 72),
-        ...slot('wrong-thing', '物', 3.75, 526, 128, 140)],
-    ]},
-    {items: [[word('outcome-label', '抽出結果', 9.75, 258, 64)], [outcomeGuide],
-      wrongRow('radium', terms.radium, 347), wrongRow('polonium', terms.polonium, 697)]},
-  ], links: [connector('wrong-pattern-to-outcomes', point(grid(3.75) + 68, 526), point(776, 526))]},
-  {id: 'where-patterns-stop-caption-1', title: closing[0].label!, template: 'Statement-top + diagram-bottom', split: 'y', groups: [
-    {items: [[symbol('award-document', 'paper', grid(6), 246, 168)], ...awardSentence('award', 378, 80)]},
-    {items: [
-      slot('award-person', '人', 3.5, 669, 328, 178),
-      [...slot('award-year', '年', 6, 669, 328, 178), word('award-verb', '受けた', 6, 821, 72, boardAccent)],
-      slot('award-prize', '賞', 8.5, 669, 328, 178),
-    ]},
-  ]},
-  {id: 'where-patterns-stop-caption-2', title: closing[1].label!, template: 'Left-right comparison', split: 'y', groups: [
-    people(),
-    {items: [...awardSentence('evidence', 615, 68), evidenceSlots()]},
-  ]},
-  {id: 'where-patterns-stop-caption-3', title: closing[2].label!, template: 'Center single', split: 'y', groups: [
-    people(),
-    {items: [
-      slot('limits-pattern', '型', 3.5, 743, 230, 255),
-      [connector('limits-connection', point(grid(3.5) + 118, 743), point(grid(7) - 50, 743))],
-      [word('limits-first', '型にない', 8, 701, 74),
-        word('limits-second', '言い回し', 8, 782, 74), word('limits-cross', '×', 9.5, 743, 92)],
-    ]},
-  ]},
+  {id: 'bootstrap-patterns-caption-7', title: wrong.label!, template: 'Multiplication through the existing loop',
+    split: 'interleaved', groups: [growth, loop], links: [growthLink]},
+  {id: 'where-patterns-stop-caption-1', title: closing[0].label!, template: 'Words mapped to slots', split: 'x',
+    groups: awardGroups, links: [symbol('award-document', 'paper', 960, 244, 188), ...awardParticles]},
+  {id: 'where-patterns-stop-caption-2', title: closing[1].label!, template: 'Two distinct graph nodes',
+    split: 'x', groups: branches, links: identity(false)},
+  {id: 'where-patterns-stop-caption-3', title: closing[2].label!, template: 'Same graph, identity question deferred',
+    split: 'x', groups: branches, links: identity(true)},
 ];
 
 export const sampleStrokes = (group: Group) => group.items.flat();
 
-function SampleFrame({caption, layer}: {caption: string; layer: 'all' | 'marks' | 'lines'}) {
+type Layer = 'all' | 'marks' | 'lines' | 'group';
+
+function SampleFrame({caption, layer, group}: {caption: string; layer: Layer; group: number}) {
   const sample = samples[useCurrentFrame()];
-  const strokes = [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
+  const strokes = layer === 'group' ? sampleStrokes(sample.groups[group])
+    : [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
   const marks = (stroke: Stroke) => stroke.mark?.kind === 'text' || stroke.mark?.kind === 'icon';
   return <Stage background="#fffef8">
-    {strokes.filter(stroke => layer === 'all' || marks(stroke) === (layer === 'marks'))
+    {strokes.filter(stroke => layer === 'all' || layer === 'group' || marks(stroke) === (layer === 'marks'))
       .map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
     {layer === 'all' && <CaptionBand caption={caption}/>}
   </Stage>;
@@ -101,5 +151,5 @@ function SampleFrame({caption, layer}: {caption: string; layer: 'all' | 'marks' 
 
 export function SampleRoot() {
   return <Composition id="chapter-two-composition-sample" {...videoFrame} fps={30}
-    durationInFrames={samples.length} component={SampleFrame} defaultProps={{caption: '', layer: 'all' as 'all' | 'marks' | 'lines'}}/>;
+    durationInFrames={samples.length} component={SampleFrame} defaultProps={{caption: '', layer: 'all' as Layer, group: -1}}/>;
 }
