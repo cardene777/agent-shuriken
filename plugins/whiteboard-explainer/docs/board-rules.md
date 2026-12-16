@@ -16,7 +16,7 @@ For the preserved chapter one export, identify ledger checks that inherit approv
 
 Deliver H.264 High video in `yuv420p` at CRF 17 with the fast preset. Keep AAC sound and place the MP4 metadata before the media data. Check the delivered file's profile, pixel format, atom order and duration-based size, then confirm playback advances and presents decoded frames in the review player.
 
-Declare an erase event when a view replaces outgoing artwork. Show the outlined eraser and remove ink along the sweep. Clear temporary ink before the final overview and draw its enclosures after the overview is in view. In the full export, check a frame inside every declared event.
+On a retained canvas, declare an erase event for a draft or wrong example the narration discards. Show the outlined eraser and confine the sweep to the named ink. Retain the completed lesson drawings through scene changes and into the chapter pull-back. In a full export, check a frame inside every declared erase event.
 
 Choose the caption’s relation shape. Declare the items, lay them out with the matching function in `compositionLayout.cjs`, then audit the result. The engine defines the safe area, heading band, art area and caption band in `presentation-layout.json`. Author items in their own coordinates and let the layout compute their positions and arrow ports. Never place parts by hand against the full frame.
 
@@ -60,7 +60,13 @@ Use one line and one shared text scale for every chapter. At 1920 × 1080, allow
 
 Center the rounded gray band on the text, with about 13 px of vertical padding, a 40 px bottom margin and a white-text contrast ratio of at least 4.5:1. Reserve one line in the frame regions, so the artwork has a fixed area. The caption audit measures rendered padding, width, line count, glyph height, contrast and bottom margin. Inspect the title card and captioned stills before authorizing video.
 
-In the final overview, group each scene into one cluster aligned with neighbouring clusters along the reading path. Keep the nearest other cluster at least 1.5 times farther away than the largest nearest-neighbour gap among the drawing parts in either cluster. Keep names, papers and labels near their respective drawings, and put each edge label above its own arrow. Fill the whole-view frame to within 5–7% of each edge at the original drawing size.
+### Retained canvas pull-backs
+
+Place each approved full-zoom composition in its own fixed 16:9 tile. Keep tile gaps even along the reading path. Use the scene relation to choose the arrangement, such as a row for a comparison or a sequence for a process. Place short verb labels near the midpoint of relevant inter-tile arrows. Ease between tile cameras and let the viewer see each complete scene group at its end.
+
+Measure the smallest body glyph in the rendered 1920 px pull-back and keep it at or above 14 px. Where there are too many stops, place a representative subset inside the scene camera and retain the others outside it. The chapter camera pulls back further to see key tiles from all scenes, their headings and separate open enclosures. Plan these cameras before rendering so that no resting crop includes a sliver of another tile.
+
+This direction replaces the independent recap board in new retained-canvas work. Showing the original drawings at the end of each scene lets viewers connect the details they just saw. Earlier exports keep their recorded approval. Review pull-back stills, a map of all stops, and a silent motion proof before rendering the chapter.
 
 To compare visual grouping, run `npm run grouping:proof -- --chapter <chapter-id>`. An open outline hugs its drawing without fill. A divider marks only the space between neighbours. The short connector can cross either stroke and still ends at the drawings. The comparison uses these marks only in its optional previews.
 

@@ -19,7 +19,7 @@ Record each new owner approval in the project's `approved.json`. Give it a stabl
 
 Show counts up to five by drawing the items once each. Give researcher and paper groups 48 px of separation. Center the drawing within 3% on both axes and keep the top and bottom gaps equal within 5% of art height. Use facing center ports in trees and directed flows, within 8 px.
 
-Update the pen on every frame at fractional stroke progress. Follow the actual curve and its tangent with the approved stroke timing. When replacing artwork, sweep the outlined blackboard eraser across it. Clear the outgoing drawing before the overview and draw its selective enclosures in view.
+Update the pen on every frame at fractional stroke progress. Follow the actual curve and its tangent with the approved stroke timing. Keep completed lesson drawings on the board. Declare a discard only for a draft or wrong example the narration has set aside. Sweep the outlined eraser over that ink and preserve surrounding drawings.
 
 Keep the chapter one pen pace within 5% in each scene. When speech ends first, add only the pause needed to finish drawing. Move later narration and its captions together, and measure the rendered timing before delivery.
 
@@ -31,11 +31,11 @@ When a frame region or shared drawing part changes, regenerate and re-audit ever
 
 Compose the chapter as one illustration before placing the camera. Arrange centred drawings along the reading order and share a small drawing between adjacent windows where it helps. Connect two lesson drawings that already carry meaning, using a short straight or gently curved arrow. Use the same visible lesson parts again in overlapping views when useful. Keep the full line inside each resting view that shows it, with at least 12 px of clearance from nearby ink. Then place overlapping 16:9 camera windows so each shows one idea and shares visible ink with the next. Keep the focal ink within a 5% inset. Keep the camera boundaries invisible and leave the ink fully in view at rest. Put short labels next to their marks, varied in position, and use the shared type palette where it clarifies the drawing. Pull back at the end to fill the frame with the whole illustration. See the [visual references](../../docs/references.md) and [Japanese notes](../../docs/references.ja.md).
 
-For the final overview, gather each scene into one cluster of full-size drawing parts. Keep the gap between clusters at least 1.5 times the largest nearest-neighbour gap within either cluster. Align them along the reading path, keep researchers with their methods, and put each edge label immediately above its own arrow. Keep the whole illustration within 5–7% of each screen edge.
+For composed stops, assign each approved 16:9 view a fixed tile on one canvas. Ease the camera between tiles. At the end of each scene, pull back to a centred flow, comparison, or other arrangement that matches the relation the scene teaches. Draw short verbs on arrows that follow the narration. Keep the smallest rendered glyph at least 14 px tall in a 1920 px pull-back. Choose the stops that carry the explanation when a wider view would shrink the text further.
 
 For a grouping comparison, run `npm run grouping:proof -- --chapter <chapter-id>` to review the current layout beside a tighter layout with open outlines or short dividers.
 
-At the final pullback, draw open outlines only around clusters that need the grouping. Finish the camera move first, then draw each outline in reading order with the closing narration. Keep outlines clear of other outlines, labels, and boxes. Remove ink only with an on-screen eraser. Wipe disposable examples and guide marks before the final pullback.
+At the final pull-back, show the scene groups and their headings on that same board. Use loose, non-overlapping enclosures. Arrange the key tiles where the chapter camera can see them together at the readable scale. Keep the other tiles on the board for their close views. Review the five pull-back stills, canvas map and silent camera sample before authorizing a full render.
 
 Use the named engine parts for researchers, bubbles, papers, stacks, computers, sentences, slots, graph nodes and edges, pairs, result marks, tools, short connectors and labels. Each part's parameters, normal size, drawing order and still are in the [parts reference](../../docs/parts.md) and [Japanese parts reference](../../docs/parts.ja.md). Run `npm run parts-gallery` to render the full set.
 

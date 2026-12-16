@@ -11,6 +11,8 @@ Talk to the user in the language they write in.
 
 Run the project approval ledger before showing proofs. Review the pen-motion sample and the eraser sequence alongside the composed stills. Check each declared erase event again using a frame from the full export.
 
+For a retained canvas, verify each close view with the existing composition rules. Check fixed tile placement, gaps, centred 16:9 pull-backs and at least 14 px of rendered text at 1920 px. Inspect the camera path for unexpected blank views and unfinished ink. At each scene end, read the visible tiles and their short arrow labels in the order the narration explains them. Review the chapter pull-back for visible headings and separate open enclosures. Check discard events against the narration before approving an eraser sweep.
+
 Check the pen speed against chapter one within 5%. Verify each early-ending cue leaves enough time to complete the drawing, and sample the exported audio and captions across the added pauses.
 
 Verify that each view declares the caption’s relation shape, places its parts with that layout inside the shared art area, then passes the audit. Never approve placement by hand against the full frame.
