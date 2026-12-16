@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Review picture-first storyboards before narration or video, including symbolic researchers and the papers they introduced.
+
 - Preview methods beside framed source pages and check bibliographic fields against the selected survey.
 
 - Preview ink cards, handwritten footnotes, and tilted notes as source credits with one layout shared by close and whole-sheet stills.

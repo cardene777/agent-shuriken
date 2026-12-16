@@ -3,6 +3,7 @@ import {boards, FPS} from './boards';
 import {videoBoards} from './videoBoards';
 import {BoardPlayer} from './videos/whiteboard/board/boardKit';
 import {PageLook} from './videos/whiteboard/board/PageLook';
+import {PictureProof} from './videos/whiteboard/board/PictureProof';
 import type {CreditLook, PageLook as Look} from './videos/whiteboard/board/pageLayout';
 import type {PageRelation} from './videos/whiteboard/board/pageRelations';
 import type {SourcePageLook} from './videos/whiteboard/board/sourcePages';
@@ -34,7 +35,12 @@ function Whiteboard() {
           pages={reviewPages} relations={relations} creditLook={creditLook} sourceLook={sourceLook}
           timeline={timeNarration(timeline, narration, FPS).timeline} style={style} page={page}/>} />,
     ] : []
-  )}</>;
+  )}
+    {videoBoards.flatMap(({id, picturePlan}) => picturePlan ? [
+      <Composition key={id} id={id + '-picture-proof'} width={1920} height={1080} fps={FPS}
+        durationInFrames={picturePlan.beats.length + 1} component={() => <PictureProof plan={picturePlan}/>} />,
+    ] : [])}
+  </>;
 }
 
 registerRoot(Whiteboard);

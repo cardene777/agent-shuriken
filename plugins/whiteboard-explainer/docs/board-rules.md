@@ -1,5 +1,11 @@
 # Board rules
 
+## Show the idea in pictures
+
+Give every narration line a visible action or result. Sequence the stills with captions covered to check that the drawings tell the story. Draw the object or use an icon before adding a label. Keep labels to names and a few words. Use a full sentence only where its wording is the thing being explained.
+
+At a method introduction, name the researcher, year and paper in the narration. Draw a symbolic researcher and a folded sheet with a short title and the year beside the method. `researcherCharacter` draws a simple head, hair and shoulders with a neutral outline and an accent color. Give each character a name label. Do not model a real face or use features that imply a real person's appearance. Revisit the person and paper when returning to the method. Draw a software tool when it is named. Take factual details from the survey and the approved story sources. Keep complete titles in the linked review references.
+
 ## Use the sheet
 
 Everything enters by being drawn. Write the group's heading and underline first. Use `draw` for its content from top to bottom and left to right, or in the order the narration introduces it. Finish each box with its icon, text, and tag before starting the next. Add a kind tag later when the narration introduces it then. Finish each outline, underline, joining line, and arrow in one continuous movement. Draw each arrow from the source box edge through the head at the target edge, then write its label before the next arrow. Draw icons and highlights too. Use `camera` to show other parts of the sheet and use a targeted eraser sweep when the drawing changes. You can move a word that is already on the board into a node as you draw its box. A `replace` step or an opacity change cannot add new ink.
@@ -12,17 +18,9 @@ Plan a large sheet as one 3840 × 2160 drawing. After drawing a part, pull back 
 
 ## Lay out the marks
 
-Use the page grid to reserve an aligned title, shared content columns and rows, and a fixed credit area. Compare closed frames with credits at the lower right and top and left page rules with credits in the upper-right title area. Use a subject icon with the heading and reuse the icon vocabulary for things the viewer needs to recognize. Use the same source credit card throughout a chapter. A book identifies a paper and a wrench identifies a software tool. Show the name, kind, and verified year when available. The layout check verifies that fixed-width credits fit, their area clears the title, and the finished body text is readable in the overview.
-
-Set `reviewPages` to select the finished ink for each page and run `npm run look -- --chapter <chapter-id>` to compare whole-sheet and page close-ups in Remotion stills before approving a video layout.
+Use the grid to align pictures and the arrows between them. Run `npm run picture-proof -- --chapter <chapter-id>` before audio or video. The picture plan maps each caption to a still, with consecutive lines sharing a still only when they refer to the same picture. The check limits estimated text ink to 40% per resting view unless the sentence is the subject. It verifies a person, paper and year at each declared paper introduction and a picture at each tool introduction.
 
 Use `chapter.pageRelations` in the story to connect pages into one sheet. For each arrow give `from`, `to`, `label`, the caption ID in `line`, and the exact spoken `phrase` that explains it. Start drawing the arrow on that phrase when moving the chosen layout into the video. Keep the shafts in the gutters and place each label above the horizontal part of its shaft. The look check verifies the caption phrase, frame endpoints, clearance, and lack of crossings.
-
-Use `chapter.sourcePages` to put sources on their own framed page. List the frames in `chapter.sourcePageRows` and keep each source frame next to its method frame. The source arrow joins those two frames. After the source line, pull back to center both complete frames in the reading area. Use a book for the source heading, a generic person icon for authors, a calendar for the year and venue, and a wrench for a tool. Keep titles on one line and use only fields stated in the local survey. When the survey omits a title, use its entry name and record the omission in the review. `look --survey` checks the facts against the supplied HTML, tests fit and routes, and writes both paired stills and the overview.
-
-On framed pages align source cards on one lower-right baseline. Size the width to the longer text line plus the icon and padding. Center the icon vertically. Keep the name to a single line near 42 px in the close view, with the year and kind on a lighter line near 30 px. Keep both lines at least 24 px in the overview.
-
-Add `--credits <page-id>` to the look command to compare ink cards, footnote lines, and pale tilted notes on both the selected page and the whole sheet. Ink cards and notes reuse the graph's outline and top-right kind tag. In a footnote, draw a thin rule and write the icon, name, verified year if available, and kind on one line per source. Keep the same board-unit sizes in the close and whole-sheet views so the camera scales the entire credit together.
 
 Use `teachingView` to select complete pages on a sheet and `frameTeachingSlides` to zoom and center their ink above the caption band. The ink must fill at least 75% of the usable height or 85% of the width. Keep each blank band above and below the ink within 15% and each vertical gap within the ink within 16% of the usable height. Stack wide drawings vertically or give them separate reading views. The board and video checks also flag ink clipped at a settled camera position. When showing a deliberately wrong pair, draw generic person and object marks with a cross.
 
@@ -57,7 +55,7 @@ Keep all marked source document lines verbatim. Assign them to `sourceDocuments`
 
 ## Review the drawings
 
-Open each scene with the idea in the running example. After the viewer sees what it does, introduce its paper or implementation with a caption that refers to the action or result just shown. Pin its card beside the method and keep it readable. Use the source notes for paper names, authors, venues, and years on the cards and in the scene list links. Supplementary references can appear as links in the scene list.
+Open each scene with a picture from the running example. Tie the paper or tool introduction to the action just shown. Keep the figure and paper near the method. List supplementary references as links below the stills.
 
 Check the storyboard for missing steps. Use a still from the end of each hold to check legibility and continuity. Fix the board and rebuild the stills and scene list before rendering any requested scene.
 

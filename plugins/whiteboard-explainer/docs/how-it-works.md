@@ -22,6 +22,7 @@ For a group with a heading, set `after` on its content strokes to the underline 
 | Command | Reads | Writes |
 |---|---|---|
 | `npm run storyboard` | Story | Offline storyboard at `out/storyboard.html` |
+| `npm run picture-proof -- --chapter <chapter-id>` | Picture-first chapter plan | Remotion stills with captions and linked papers under `out/review/` |
 | `npm run check:boards` | Story, timeline and stroke geometry | Diagnostics on the terminal |
 | `npm run check:video` | Timeline and visible ink every 0.25 seconds | Caption and text overlap diagnostics on the terminal |
 | `npm run stills` | Story, timeline, drawing code, existing stills | One PNG per selected caption under `out/review/stills/` and the shared `out/review/index.html` |
