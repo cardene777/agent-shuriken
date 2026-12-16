@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import {writeFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {join, resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const [project, reviewPath] = process.argv.slice(2).map(path => resolve(path));
+if (!project || !reviewPath) throw new Error('Pass the scaffolded project and review directory');
+process.chdir(project);
+const require = createRequire(join(project, 'package.json'));
+const browser = await require('@remotion/renderer').openBrowser('chrome', {
+  browserExecutable: process.env.WHITEBOARD_CHROME || null,
+});
+try {
+  const page = (await browser.pages())[0] ?? await browser.newPage({
+    context: {}, logLevel: 'error', indent: false, pageIndex: 0, onBrowserLog: null, onLog: () => {},
+  });
+  await page.setViewport({width: 1280, height: 800, deviceScaleFactor: 1});
+  const url = pathToFileURL(join(reviewPath, 'index.html')).href;
+  await page.goto({url: url + '#chapter-extract-with-rules', timeout: 15000});
+  const played = await page.evaluate(async () => {
+    const until = async (test, message) => {
+      for (let i = 0; i < 160; i++) {
+        if (test()) return;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      throw new Error(message);
+    };
+    const players = [...document.querySelectorAll('[data-player]')];
+    if (players.length !== 2) throw new Error('Expected both chapter players');
+    for (const player of players) {
+      const tracks = [...player.querySelectorAll('video')];
+      if (tracks.length !== 2 || !player.querySelector('[data-voice]')) throw new Error('Missing voice switch');
+      await until(() => tracks.every(track => track.readyState >= 2), 'A review video could not be loaded');
+    }
+    const player = players[1];
+    const active = () => player.querySelector(`[data-track="${player.dataset.player}"]`);
+    const stage = player.querySelector('.video-stage');
+    const controls = player.querySelector('.playback');
+    player.scrollIntoView({block: 'center'});
+    for (const video of player.querySelectorAll('video')) video.muted = true;
+    const cueId = 'bootstrap-patterns-caption-2';
+    const cue = JSON.parse(active().dataset.cues).find(cue => cue.id === cueId);
+    const bounds = stage.getBoundingClientRect(), bar = controls.getBoundingClientRect();
+    if (bar.top < bounds.bottom - 1 || bar.bottom > innerHeight || bounds.top < 0) {
+      throw new Error('The playing picture and controls must fit in separate rows at 1280 × 800');
+    }
+    active().currentTime = (cue.start + cue.end) / 2;
+    await until(() => !active().seeking, 'The mid-chapter seek timed out');
+    player.querySelector('[data-play]').click();
+    await until(() => !active().paused, 'The female track did not play');
+    return {voice: player.dataset.player, cueId, time: active().currentTime, pictureBottom: bounds.bottom, controlsTop: bar.top};
+  });
+  assert.equal(played.voice, 'female');
+  async function screenshot(voice) {
+    const {value: {data}} = await page._client().send('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+    await writeFile(join(reviewPath, `ch2-player-${voice}.png`), Buffer.from(data, 'base64'));
+  }
+  await screenshot('female');
+  const switched = await page.evaluate(async () => {
+    const players = [...document.querySelectorAll('[data-player]')];
+    const player = players[1];
+    player.querySelector('[data-voice]').click();
+    for (let i = 0; i < 160; i++) {
+      const video = player.querySelector('[data-track="male"]');
+      if (players.every(player => player.dataset.player === 'male') && !video.paused && !video.seeking) {
+        const cue = JSON.parse(video.dataset.cues).find(cue => cue.start <= video.currentTime && video.currentTime < cue.end);
+        return {voice: 'male', cueId: cue?.id, time: video.currentTime};
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw new Error('Both chapter players did not switch to the male track');
+  });
+  assert.equal(switched.cueId, played.cueId);
+  await screenshot('male');
+  const switchedBack = await page.evaluate(async () => {
+    const players = [...document.querySelectorAll('[data-player]')];
+    players[0].querySelector('[data-voice]').click();
+    for (let i = 0; i < 160; i++) {
+      if (players.every(player => player.dataset.player === 'female')) return true;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    return false;
+  });
+  assert.ok(switchedBack, 'Chapter 1 did not switch both players back to the female track');
+  console.log(JSON.stringify({played, switched, switchedBack}));
+} finally {
+  await browser.close({silent: true});
+}

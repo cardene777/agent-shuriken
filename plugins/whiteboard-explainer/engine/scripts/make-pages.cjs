@@ -16,6 +16,8 @@ const chapterVideo = (story, index, voice) => {
 };
 const voiceReport = src => src && existsSync(join(folder, src + '.narration.json'))
   ? JSON.parse(readFileSync(join(folder, src + '.narration.json'), 'utf8')) : null;
+const sameVoiceCues = (female, male) => !!female?.cues?.length &&
+  JSON.stringify(female.cues.map(cue => cue.id)) === JSON.stringify(male?.cues?.map(cue => cue.id));
 const voiceCredits = {
   en: 'Irodori-TTS (MIT). AivisSpeech references (ACML 1.0): Rinne Eru Normal and Shoujou Hakase Chat.',
   ja: 'Irodori-TTS (MIT) / AivisSpeech \u53c2\u7167\u97f3\u58f0 (ACML 1.0) \u51db\u97f3\u30a8\u30eb \u30ce\u30fc\u30de\u30eb / \u7316\u3005\u535a\u58eb \u96d1\u8ac7\u30dc\u30a4\u30b9',
@@ -64,15 +66,29 @@ function readManifest() {
   return existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : {};
 }
 
-function writeSceneList(story) {
+function writeSceneList(story, requireVoices = false) {
   const chapters = story.chapters.map((chapter, i) => ({
     ...chapter, number: i + 1, video: chapterVideo(story, i),
     maleVideo: chapterVideo(story, i, 'male'),
     scenes: chapter.scenes.map((scene, j) => ({...scene, number: sceneNumber(i + 1, j + 1)})).filter(hasStills),
   })).map(chapter => ({...chapter, report: voiceReport(chapter.video || chapter.maleVideo),
-    maleReport: chapter.video && voiceReport(chapter.maleVideo)}))
-    .filter(chapter => chapter.scenes.length || chapter.video || chapter.maleVideo);
-  if (!chapters.length) throw new Error('Render stills or a chapter video before building the scene list.');
+    maleReport: chapter.video && voiceReport(chapter.maleVideo)}));
+  if (requireVoices) {
+    const {narrationLines} = require('./narration.cjs');
+    for (const chapter of chapters) {
+      const expected = narrationLines(story, story.chapters[chapter.number - 1]);
+      if (!chapter.video || !chapter.maleVideo || !sameVoiceCues(chapter.report, chapter.maleReport) ||
+          ![chapter.report, chapter.maleReport].every((report, i) =>
+            report.voice === ['female', 'male'][i] && report.fps > 0 &&
+            JSON.stringify(report.cues.map(cue => cue.id)) === JSON.stringify(expected.map(line => line.id)) &&
+            expected.every(line => report.clips?.[line.id]?.text === line.text))) {
+        throw new Error(chapter.id + ': both existing voice tracks must match the narration and cue IDs');
+      }
+    }
+    console.log('Both review voice tracks verified for ' + chapters.length + ' chapters');
+  }
+  const visible = chapters.filter(chapter => chapter.scenes.length || chapter.video || chapter.maleVideo);
+  if (!visible.length) throw new Error('Render stills or a chapter video before building the scene list.');
   const lang = story.lang ?? 'en';
   const ui = labels[lang];
   const sentence = value => escape(lang === 'ja' && !value.trimEnd().endsWith('\u3002')
@@ -93,7 +109,7 @@ function writeSceneList(story) {
     };
     const button = (action, label, icon) => '<button type="button" data-' + action + ' aria-label="' +
       ui[label] + '" title="' + ui[label] + '">' + icon + '</button>';
-    const hasBoth = chapter.video && chapter.maleVideo && chapter.report?.cues?.length && chapter.maleReport?.cues?.length &&
+    const hasBoth = chapter.video && chapter.maleVideo && sameVoiceCues(chapter.report, chapter.maleReport) &&
       (!chapter.methodPreview || matches(chapter.maleReport));
     const defaultVoice = chapter.video ? 'female' : 'male';
     const voices = hasBoth ? source(chapter.maleVideo, 'male', chapter.maleReport) : '';
@@ -109,9 +125,9 @@ function writeSceneList(story) {
       '</select><input data-volume type="range" min="0" max="1" step=".01" value="1" aria-label="' + ui.volume +
       '" title="' + ui.volume + '">' + picker + button('fullscreen', 'fullscreen', '&#x26F6;') + '</div></div>';
   };
-  const options = chapters.map(({id, number, title}) =>
+  const options = visible.map(({id, number, title}) =>
     '<option value="' + id + '">' + number + ' ' + heading(title) + '</option>').join('');
-  const contents = chapters.map(({id, number, title, scenes}) =>
+  const contents = visible.map(({id, number, title, scenes}) =>
     '<li><a href="#chapter-' + id + '" data-chapter-id="' + id + '" data-scope="chapter">' + number + ' ' + heading(title) +
     '</a><ol>' + scenes.map(scene => '<li><a href="#scene-' + scene.id + '" data-scope="scene">' +
       scene.number + ' ' + heading(scene.title) + '</a></li>').join('') + '</ol></li>').join('');
@@ -128,7 +144,10 @@ function writeSceneList(story) {
       return report?.cues.find(cue => cue.id === id)?.start ?? timeline.slides.find(slide => slide.id === id).start;
     });
     const stills = scene.captions.map((caption, index) => {
-      const file = stillPath(scene, index);
+      const id = captionId(scene, index);
+      const approved = 'ch2-storyboard/' + id + '.png';
+      const file = report?.storyboard?.views?.some(view => view.id === id) && existsSync(join(folder, approved))
+        ? approved : stillPath(scene, index);
       const time = timestamp(starts[index] - starts[0]);
       return '<figure><a href="' + file + '" data-still><img src="' + file + '" alt="' + heading(caption.label) +
         '" width="1920" height="1080" loading="lazy"' + (caption.view === 'whole' ? ' data-whole' : '') +
@@ -138,11 +157,11 @@ function writeSceneList(story) {
     return '<article id="scene-' + scene.id + '"><h3>' + numbered(scene.number, scene.title) + '</h3>' +
       point(scene.point) + '<div class="stills">' + stills + '</div></article>';
   };
-  const panels = chapters.map(chapter => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '">' +
+  const panels = visible.map(chapter => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '">' +
     '<h2>' + numbered(chapterNumber(chapter.number, lang), chapter.title) + '</h2>' + point(chapter.point) +
     chapterPlayer(chapter) + sourceLinks(chapter.sources) +
     chapter.scenes.map(scene => scenePanel(scene, chapter.report)).join('') + '</section>').join('\n');
-  const credits = chapters.some(chapter => chapter.report)
+  const credits = visible.some(chapter => chapter.report)
     ? '<footer>' + voiceCredits[lang] + '</footer>' : '';
   const slots = {...ui, lang, title: heading(story.title), point: point(story.point), options, contents, panels, credits,
     labels: JSON.stringify(labels), englishSelected: lang === 'en' ? ' selected' : '', japaneseSelected: lang === 'ja' ? ' selected' : ''};
@@ -153,7 +172,8 @@ function writeSceneList(story) {
 
 if (require.main === module) {
   const story = readStory();
-  const args = process.argv.slice(2);
+  const requireVoices = process.argv.includes('--require-voices');
+  const args = process.argv.slice(2).filter(arg => arg !== '--require-voices');
   const selected = selectStory(story, args, 'scene-list');
   if (!existsSync(folder)) {
     if (args.length || !story.chapters.some((_, i) => chapterVideo(story, i) || chapterVideo(story, i, 'male'))) {
@@ -172,7 +192,7 @@ if (require.main === module) {
         }
       }
     }
-    writeSceneList(story);
+    writeSceneList(story, requireVoices);
   });
 }
 
