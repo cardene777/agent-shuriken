@@ -1,11 +1,15 @@
 const {execFileSync} = require('node:child_process');
 const {readFileSync, mkdirSync, renameSync} = require('node:fs');
 const {join, dirname} = require('node:path');
+const {captionMetrics, headingBottom, presentationPixels, presentationProblems} = require('./check-presentation.cjs');
 
 const width = 480, height = 270, band = 244;
 const boardSize = width * band;
 const frameSize = width * height;
-const inkMask = pixels => Uint8Array.from(pixels.subarray(0, boardSize), value => value < 175 ? 1 : 0);
+const inkMask = (pixels, heading) => Uint8Array.from(pixels.subarray(0, boardSize),
+  (value, i) => value < 175 && (!heading || i >= Math.floor(headingBottom / 4) * width) ? 1 : 0);
+const headingMask = pixels => Uint8Array.from(pixels.subarray(0, boardSize),
+  (value, i) => value < 175 && i < Math.floor(headingBottom / 4) * width ? 1 : 0);
 
 function bounds(mask) {
   let left = width, right = 0, top = band, bottom = 0;
@@ -56,31 +60,50 @@ function decode(file, frames) {
 }
 
 function checkApprovedStoryboard(file, review, report, extract) {
-  const {views, captions} = report.storyboard;
+  const {views, captions, title} = report.storyboard;
   const story = JSON.parse(readFileSync(join(review, 'ch2-storyboard-checks.json'), 'utf8'));
   if (!views.length || story.map(view => view.id).join() !== views.map(view => view.id).join() ||
       story.some(view => view.invalid) || !captions.length) throw new Error('Missing approved and passing storyboard evidence');
+  if (!title || title.start !== 0 || !(title.start < title.rest && title.rest < views[0].start)) {
+    throw new Error('Opening title is missing or does not precede the first view');
+  }
+  if (story.some((view, i) => JSON.stringify(view.heading) !== JSON.stringify(views[i].heading))) {
+    throw new Error('Rendered scene headings do not match the approved storyboard');
+  }
+  const presentationFolder = join(review, 'ch2-storyboard');
+  const presentation = JSON.parse(readFileSync(join(presentationFolder, 'presentation-checks.json'), 'utf8'));
+  const openingReport = JSON.parse(readFileSync(file + '.opening.json', 'utf8'));
+  const opening = {number: openingReport.opening?.[0], title: openingReport.opening?.[1]};
+  const chrome = frame => ff(['-ss', (frame / report.fps).toFixed(9), '-i', file,
+    '-an', '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']);
   const size = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',
     'stream=width,height,sample_aspect_ratio', '-of', 'csv=p=0', file], {encoding: 'utf8'}).trim();
   if (!['1920,1080,1:1', '1920,1080,N/A'].includes(size)) {
     throw new Error('Approved storyboard requires 1920 × 1080 square pixels: ' + size);
   }
-  const drawingFrames = ({start, rest}, i) => i ? [.25, .5, .75].map(fraction =>
-    Math.floor(start + (rest - start) * fraction)) : [];
-  const frames = [...new Set([...views.flatMap((view, i) => [view.rest, view.checkpoint, ...drawingFrames(view, i)]),
+  const drawingFrames = ({bodyStart, rest}) => [.25, .5, .75].map(fraction =>
+    Math.floor(bodyStart + (rest - bodyStart) * fraction));
+  const frames = [...new Set([title.rest, ...views.flatMap(view => [view.rest, view.checkpoint, ...drawingFrames(view)]),
     ...captions.map(({frame}) => frame)])].sort((a, b) => a - b);
   const decoded = decode(file, frames);
   if (decoded.length !== frames.length * frameSize) throw new Error('Incomplete storyboard samples');
   const frameAt = frame => decoded.subarray(frames.indexOf(frame) * frameSize, (frames.indexOf(frame) + 1) * frameSize);
-  const failures = [];
+  const actualTitle = inkMask(frameAt(title.rest));
+  const expectedTitle = inkMask(decode(join(presentationFolder, 'title-card.png')));
+  const titleDelta = maskDelta(actualTitle, expectedTitle);
+  const failures = presentationProblems({opening: titleDelta.union &&
+    (titleDelta.extra + titleDelta.missing) / titleDelta.union < .09 ? opening : null,
+  expectedOpening: presentation.opening, start: presentationPixels(chrome(0)),
+  drawing: presentationPixels(chrome(Math.floor(title.rest / 2)))});
   const results = views.map((view, i) => {
-    const reference = inkMask(decode(join(review, 'ch2-storyboard', view.id + '.png')));
+    const approved = decode(join(presentationFolder, view.id + '.png'));
+    const reference = inkMask(approved, view.heading);
     const expected = bounds(reference);
     const checkpoints = [...new Set([view.rest, view.checkpoint])];
     if (!story[i].textBounds?.length) throw new Error(view.id + ': missing approved text bounds');
     let maxDelta = 0, maxScale = 0, maxInkDifference = 0, minText = Infinity;
     for (const checkpoint of checkpoints) {
-      const actual = inkMask(frameAt(checkpoint));
+      const actual = inkMask(frameAt(checkpoint), view.heading);
       const box = bounds(actual);
       maxDelta = Math.max(maxDelta, ...Object.keys(box).map(key => Math.abs(box[key] - expected[key]) * 4));
       for (const [low, high] of [['left', 'right'], ['top', 'bottom']]) {
@@ -89,7 +112,7 @@ function checkApprovedStoryboard(file, review, report, extract) {
       const {extra, missing, union} = maskDelta(actual, reference);
       maxInkDifference = Math.max(maxInkDifference, (extra + missing) / union);
       if (box.left < 24 || box.right > 456 || box.top < 13 || box.bottom > band) failures.push(view.id + ': unsafe resting ink');
-      const fill = [(box.right - box.left) / 432, (box.bottom - box.top) / 230.5];
+      const fill = [(box.right - box.left) / 432, (box.bottom - box.top) / (view.heading ? (976 - headingBottom) / 4 : 230.5)];
       // Quarter-resolution sampling can move an ink edge by one pixel.
       if (fill[0] < .59 || fill[1] < .49 || !story[i].comparison && fill.some(value => value > .81)) {
         failures.push(view.id + ': resting ink fill is outside the storyboard range');
@@ -106,8 +129,26 @@ function checkApprovedStoryboard(file, review, report, extract) {
       failures.push(`${view.id}: approved geometry differs (${maxDelta}px, ${maxScale}, ${maxInkDifference})`);
     }
     let previous = null;
-    for (const frame of drawingFrames(view, i)) {
-      const ink = inkMask(frameAt(frame));
+    const draw = drawingFrames(view);
+    const drawingEvidence = draw.map(frame => presentationPixels(chrome(frame)));
+    const expectedHeading = view.heading;
+    if (expectedHeading) {
+      const delta = maskDelta(headingMask(frameAt(view.checkpoint)), headingMask(approved));
+      if (!delta.union || (delta.extra + delta.missing) / delta.union > .09) {
+        failures.push(view.id + ': scene heading differs from the approved artwork');
+      }
+    }
+    const compareCaption = view.id === 'read-by-pattern-caption-1';
+    failures.push(...presentationProblems({expectedHeading, still: expectedHeading && presentationPixels(chrome(view.checkpoint)),
+      start: presentationPixels(chrome(view.start)),
+      caption: compareCaption && captionMetrics(chrome(view.checkpoint)), reference: compareCaption ? presentation.reference : null})
+      .map(problem => view.id + ': ' + problem));
+    for (const [index, drawing] of drawingEvidence.entries()) {
+      failures.push(...presentationProblems({expectedHeading, still: drawing, drawing})
+        .map(problem => view.id + ' at frame ' + draw[index] + ': ' + problem));
+    }
+    for (const frame of draw) {
+      const ink = inkMask(frameAt(frame), view.heading);
       const delta = maskDelta(ink, reference);
       if (delta.extra / delta.union > .045 ||
           previous && maskDelta(ink, previous).missing / delta.union > .035) {

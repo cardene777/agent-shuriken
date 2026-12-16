@@ -1,6 +1,6 @@
 import {iconStrokes} from './board/icons';
 import {getLength, getPointAtLength, getTangentAtLength} from '@remotion/paths';
-import {useId, type ReactNode} from 'react';
+import {createContext, useContext, useId, type ReactNode} from 'react';
 import {Label, Stage} from '../styles-v2/frame';
 
 export const ink = '#273940';
@@ -29,12 +29,15 @@ export function pathSamples(d: string) {
   return samples;
 }
 
+export const PresentationMarker = createContext(false);
+
 export function MarkerTip({x, y, color, angle = -48}: Point & {color: string; angle?: number}) {
-  return <g data-marker-tip="" transform={`translate(${x} ${y}) rotate(${angle})`}>
+  const presentation = useContext(PresentationMarker);
+  return <g data-marker-tip="" transform={`translate(${x} ${y}) rotate(${angle})${presentation ? ' scale(1.6)' : ''}`}>
     <path d="M0 0 7 -4 11 -5V5L7 4Z" fill={color}/>
     <path d="M10 -5H17V5H10Z" fill={ink}/>
     <rect x="16" y="-7" width="36" height="14" rx="4" fill="#fcfcf7" stroke={ink} strokeWidth="1.4"/>
-    <path d="M37 -5H48V5H37Z" fill={color}/>
+    <path d="M37 -5H48V5H37Z" fill={presentation ? '#348d83' : color}/>
   </g>;
 }
 

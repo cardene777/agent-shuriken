@@ -72,7 +72,7 @@ export function titleLines(title: Title) {
   ];
 }
 
-function drawTitle(title: Title, x: number, centerY = 488, scale = 1): Stroke[] {
+export function drawTitle(title: Title, x: number, centerY = 488, scale = 1): Stroke[] {
   const lines = titleLines(title).map(line => ({...line, size: line.size * scale}));
   const lineGap = 50 * scale;
   const underlineGap = 22 * scale;

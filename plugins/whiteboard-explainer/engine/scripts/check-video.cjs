@@ -360,7 +360,7 @@ if (require.main === module) {
           throw new Error('Missing narration report for ' + chapter.id + ' (' + voice + '). Render it first.');
         }
         storyboard = report.storyboard;
-        if (!scene && !storyboard && existsSync(file)) verifyRenderedOpening(file, story, chapter);
+        if (!scene && existsSync(file)) verifyRenderedOpening(file, story, chapter);
         if (report.voice !== voice) throw new Error('Narration report voice does not match ' + voice);
         timing = narrationTiming(lines, report.clips);
         const unverified = lines.filter(line => {

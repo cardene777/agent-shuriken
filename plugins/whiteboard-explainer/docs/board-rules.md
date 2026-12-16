@@ -16,6 +16,12 @@ Inspect every captioned still, including the opening and the overview, and show 
 
 Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a legacy PNG. For new compositions, also pass measured labels, parts and relation arrows to `scripts/still-layout.cjs` as in the knowledge graph sample. Bounding boxes alone cannot identify an arrow's subject or label.
 
+### Chapter title, scene headings, and drawing
+
+Begin every chapter with the chapter number and title written on an empty board, followed by a hand-drawn highlighter underline. Draw the purple scene heading and its underline in the top band and keep them visible in that scene. Measure body fill and centering inside the remaining area from the bottom of the heading band to the top of the caption. Start each view with empty body artwork and show the marker at the active stroke tip. The storyboard video check compares the title and headings to the approved stills, verifies the opening report, checks empty view starts, and samples the marker during writing.
+
+Reuse the approved caption component for font, weight and band styling. Confine the caption to its own band and compare the band geometry and text height to the reference caption within one pixel. Inspect the still proof of the title card and the captioned scenes before authorizing video.
+
 In the final overview, group each scene into one cluster aligned with neighbouring clusters along the reading path. Keep the nearest other cluster at least 1.5 times farther away than the largest nearest-neighbour gap among the drawing parts in either cluster. Keep names, papers and labels near their respective drawings, and put each edge label above its own arrow. Fill the whole-view frame to within 5–7% of each edge at the original drawing size.
 
 To compare visual grouping, run `npm run grouping:proof -- --chapter <chapter-id>`. An open outline hugs its drawing without fill. A divider marks only the space between neighbours. The short connector can cross either stroke and still ends at the drawings. The comparison uses these marks only in its optional previews.

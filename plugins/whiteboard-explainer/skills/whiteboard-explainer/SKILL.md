@@ -90,3 +90,7 @@ Set the draw step's `at` to the exact phrase that mentions the ink. A pointing p
 
 - Good still. Three evenly aligned document cards hug the longest line in the stack, and the camera makes the stack fill most of the board height.
 - Bad still. Three document cards step in and out at the edges, and their labels sit at different distances from the cards.
+
+### Chapter presentation
+
+Draw the chapter number, title and highlighter underline from an empty board first. Draw each scene’s purple, hand-underlined heading inside the heading band and keep it visible across that scene’s views. Start each new body drawing empty and show the marker at the active stroke tip. Keep the approved caption font, weight and band geometry, and compare the rendered band and text height to the reference within one pixel. Review the captioned stills and opening card before rendering video.

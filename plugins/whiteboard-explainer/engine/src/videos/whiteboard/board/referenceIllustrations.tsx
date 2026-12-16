@@ -38,7 +38,7 @@ export function referenceIllustration(
       if (progress <= 0) return null;
       const start = pathSamples(path)[0];
       return <g key={i}>
-        <Trace d={path} p={progress} color={boardInk} width={illustrationInkWidth}/>
+        <Trace d={path} p={progress} color={boardInk} width={illustrationInkWidth} tip/>
         <circle cx={start.x} cy={start.y} r={illustrationInkWidth * .4} fill={boardInk}/>
       </g>;
     }),
