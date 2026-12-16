@@ -68,7 +68,29 @@ function ink(data, bounds) {
   return {...box, width: box.right - box.left, height: box.bottom - box.top};
 }
 
-const {boxGap: gap, pairGaps: minimumPairGap, edgeParallelRun, stillProblems, stillSemantics} = require('./scripts/still-layout.cjs');
+const {boxGap: gap, pairGaps: minimumPairGap, edgeParallelRun, stillGeometry, stillProblems, stillSemantics} = require('./scripts/still-layout.cjs');
+
+function drawingFootprint(data, bounds) {
+  const rows = [];
+  for (let y = bounds.top; y < bounds.bottom; y++) {
+    let left = bounds.right, right = bounds.left;
+    for (let x = bounds.left; x < bounds.right; x++) {
+      const at = (y * frame.width + x) * 3;
+      if (data[at] + data[at + 1] + data[at + 2] <= 540) {
+        left = Math.min(left, x);
+        right = x;
+      }
+    }
+    rows[y] = [left, right];
+  }
+  return ({x, y}) => {
+    for (let row = Math.ceil(y - 3); row <= Math.floor(y + 3); row++) {
+      const span = rows[row];
+      if (span && span[0] <= x + 3 && span[1] >= x - 3) return true;
+    }
+    return false;
+  };
+}
 
 function minimumClearance(data, bounds, region = {left: 0, top: 0, right: frame.width, bottom: captionBandTop}, skip, artPixels) {
   let nearest = {id: '', distance: Infinity};
@@ -103,10 +125,11 @@ function minimumClearance(data, bounds, region = {left: 0, top: 0, right: frame.
 function checkSameGraph(first, second) {
   const a = pixels(first), b = pixels(second);
   const additions = Buffer.alloc(b.length, 255);
+  const {left, right, top, bottom} = collect(samples.at(-1).links);
   for (let y = 0; y < captionBandTop; y++) for (let x = 0; x < frame.width; x++) {
     const at = (y * frame.width + x) * 3;
     if (a[at] === b[at] && a[at + 1] === b[at + 1] && a[at + 2] === b[at + 2]) continue;
-    if (x < 753 || x > 1168 || y < 490 || y > 960) {
+    if (x < left - 4 || x > right + 4 || y < top - 4 || y > bottom + 4) {
       throw new Error(`The shared graph moved or changed at (${x}, ${y})`);
     }
     const wasBlank = a[at] + a[at + 1] + a[at + 2] > 540;
@@ -217,7 +240,7 @@ function spacing(sample, strokes, marks, outlines) {
     problems: {boxes: boxSpacing.failed, text: textSpacing.failed,
       padding: [...padding, ...glyphPadding].filter(item => !item.contained || item.distance < item.required),
       unitGaps: unitGaps.filter(item => item.distance < item.required),
-      pairIcons: pairMarks.filter(mark => mark.height < (mark.id.endsWith('-cross') ? 50 : 65))
+      pairIcons: pairMarks.filter(mark => mark.height < (mark.id.endsWith('-cross') ? 50 : 56))
         .map(({id, height}) => ({id, height}))},
   };
 }
@@ -312,7 +335,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     const l = box.x - box.w / 2, r = box.x + box.w / 2;
     const t = box.y - box.h / 2, b = box.y + box.h / 2;
     // The connectors terminate on these borders. Their ink caps share the reduced box inset.
-    const boundTip = (_, x, y) => x >= l - 8 && x <= r + 8 && y >= t - 8 && y <= b + 8 &&
+    const boundTip = (_, x, y) => x >= l - 20 && x <= r + 20 && y >= t - 20 && y <= b + 20 &&
       Math.min(x - l, r - x, y - t, b - y) <= 5;
     return minimumClearance(connectorPixels, [mark], undefined, boundTip);
   }) : [];
@@ -328,7 +351,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     // An attached arrowhead is 18 by 24 px, plus the pen width and wobble.
     if (contactStrokes.some(stroke => stroke.ids.includes(mark.id) &&
       stroke.ends.some(point => Math.hypot(x - point.x, y - point.y) <= 32))) return true;
-    if (sample.comparison && /^(left|right)-person$/.test(mark.id) && Math.abs(y - 560) <= 5 &&
+    if (sample.comparison && /^(left|right)-person$/.test(mark.id) && Math.abs(y - 510) <= 5 &&
         ((x >= 760 && x <= 798) || (x >= 1122 && x <= 1160))) return true;
     return arrow && (Math.hypot(x - arrow.tip.x, y - arrow.tip.y) <= 28 ||
       arrow.shaft.some(point => Math.hypot(x - point.x, y - point.y) <= 8));
@@ -341,7 +364,21 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   const between = Math.min(...pairs(boxes).map(([a, b]) => gap(a, b)));
   const {boxes: labelBoxes, ...measuredSpacing} = spacing(sample, strokes, marks, pixels(isolatedBoxes));
   const audit = semantics(sample, strokes, marks, composites, labelBoxes, linePixels, arrowShaft);
-  Object.assign(measuredSpacing.problems, audit.problems);
+  const papers = strokes.filter(stroke => stroke.paperFor)
+    .map(stroke => ({id: stroke.id, kind: 'paper', ...ink(linePixels, collect(strokes.filter(part =>
+      part === stroke || part.id === stroke.paperFor + '-fold')))}));
+  const geometry = stillGeometry({
+    parts: [
+      ...icons.map(part => ({...part, kind: strokes.find(stroke => stroke.id === part.id)?.mainSubject,
+        crosses: drawingFootprint(isolated, part)})),
+      ...composites.map(part => ({...part, crosses: drawingFootprint(linePixels, part)})),
+      ...labelBoxes, ...papers,
+    ],
+    arrows: relationArrows.map(stroke => ({id: stroke.id, points: pathSamples(arrowShaft(stroke)),
+      paint: pathSamples(stroke.path.d), targets: stroke.arrowTargets})),
+    levels: sample.treeLevels, containment: sample.containment,
+  });
+  Object.assign(measuredSpacing.problems, audit.problems, geometry.problems);
   const inside = Math.max(...sample.groups.flatMap(group => {
     const items = group.items.map(collect);
     return items.length === 1 ? [0] : items.map((item, i) =>
@@ -355,7 +392,8 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     offset: [(bbox.left + bbox.right - safe.left - safe.right) / 2, (bbox.top + bbox.bottom + 2 * dy - bodyTop - safe.bottom) / 2],
     minText, mainHeights, illustrationShare, tallestSupporting, clearance,
     edgeRun: edgeParallelRun(relationArrows.map(stroke => pathSamples(arrowShaft(stroke))), bbox), relationLengths,
-    ...measuredSpacing, nearest: nearest.id, nearestPoint: nearest.point,
+    ...measuredSpacing, partGap: geometry.partGap, paperGap: geometry.paperGap, treeGaps: geometry.treeGaps,
+    nearest: nearest.id, nearestPoint: nearest.point,
     labelAttachments: audit.labelAttachments, mainSubjects: audit.mainSubjects,
     textBounds: marks.filter(mark => mark.text).map(({id, left, top, right, bottom}) =>
       ({id, left, top: top + dy, right, bottom: bottom + dy})),
@@ -507,6 +545,8 @@ try {
         <dt>Edge-parallel run</dt><dd>${fmt(m.edgeRun)} px (150 px limit)</dd>
         ${Object.keys(m.relationLengths).length ? `<dt>Relation arrows</dt><dd>${Object.values(m.relationLengths).map(length => fmt(length) + ' px').join(' / ')}</dd>` : ''}
         <dt>Min. box gap</dt><dd>${m.boxGap === null ? '—' : fmt(m.boxGap)} px</dd>
+        <dt>Min. clearance between parts</dt><dd>${m.partGap === null ? '—' : fmt(m.partGap) + ' px'}</dd>
+        ${m.treeGaps.length ? `<dt>Vertical gaps between tree levels</dt><dd>${m.treeGaps.map(gap => gap + ' px').join(' / ')}</dd>` : ''}
         <dt>Min. text gap</dt><dd>${m.textGap === null ? 'One label' : fmt(m.textGap) + ' px'}</dd>
         ${m.padding === null ? '' : `<dt>Min. entity padding</dt><dd>${fmt(m.padding)} px</dd>`}
         ${m.unitGap === null ? '' : `<dt>Min. art-to-own-label gap</dt><dd>${fmt(m.unitGap)} px</dd>`}

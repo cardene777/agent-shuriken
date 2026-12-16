@@ -33,6 +33,8 @@ type Sample = {
   comparison?: boolean;
   relation?: string;
   shape?: string;
+  treeLevels?: string[][];
+  containment?: [string, string][];
   bodyOffset?: number;
   heading?: {id: string; text: string};
 };
@@ -50,41 +52,40 @@ function roundedBox(id: string, x: number, y: number, width: number, height: num
 }
 
 function patternRoot(): Node {
-  const x = 960, y = 253, width = 320, height = 106;
+  const x = 960, y = 253, width = 320, height = 100;
   return {x, y, width, height, ink: [
     roundedBox('wrong-pattern', x, y, width, height, boardAccent, 4.5),
-    letter('wrong-rule', captions.wrongRule, x, y - 2, 55, boardAccent),
+    letter('wrong-rule', captions.wrongRule, x, y - 1, 50, boardAccent),
   ]};
 }
 
 function rejected(id: string, x: number, y: number): Node {
-  const width = 249, height = 104;
-  const crossX = x + 81;
+  const width = 226, height = 76;
+  const crossX = x + 73;
   const cross = pen(id + '-cross',
     `M${crossX - 15} ${y - 25}q5 15 28 48 M${crossX + 15} ${y - 15}q-8 13 -30 42`,
     boardInk, 7.5);
   return {x, y, width, height, ink: [
     roundedBox(id, x, y, width, height, boardInk, 4.5),
-    referenceIllustration(id + '-person', 'peep-bun-head', x - 72, y, 66),
-    referenceIllustration(id + '-flask', 'flask', x + 13, y, 65),
+    referenceIllustration(id + '-person', 'peep-bun-head', x - 66, y, 56),
+    referenceIllustration(id + '-flask', 'flask', x + 10, y, 56),
     {...cross, mark: {id: cross.id, x: crossX, y: y + 4, w: 46, h: 72, kind: 'icon', parents: []}},
   ]};
 }
 
 const root = patternRoot();
 const turns = [
-  [rejected('turn-1', 960, 481)],
-  [rejected('turn-2-left', 568, 508), rejected('turn-2-right', 1352, 508)],
-  [399, 773, 1147, 1521].map((x, i) => rejected('turn-3-' + i, x, 734)),
+  [rejected('turn-1', 960, 461)],
+  [rejected('turn-2-left', 568, 587), rejected('turn-2-right', 1352, 587)],
+  [399, 773, 1147, 1521].map((x, i) => rejected('turn-3-' + i, x, 757)),
 ];
 const tree = [root, ...turns.flat()].map(node => ({items: [node.ink]}));
 const treeLinks = turns.flatMap((row, level) => row.map((child, i) => {
   const parent = level === 0 ? root : turns[level - 1][Math.floor(i / 2)];
   const side = Math.sign(child.x - parent.x);
-  const from = level === 1 ? point(parent.x + side * parent.width / 2, parent.y)
-    : point(parent.x + side * parent.width / 4, parent.y + parent.height / 2);
+  const from = point(parent.x + side * parent.width / 4, parent.y + parent.height / 2 + (level ? 7 : 0));
   const to = point(child.x, child.y - child.height / 2);
-  return connector('branch-' + level + '-' + i, from, to, level === 0 ? {} : {bend: point(to.x, to.y - 42)});
+  return connector('branch-' + level + '-' + i, from, to, level === 0 ? {} : {bend: point(to.x + (from.x - to.x) * .10, (from.y + to.y) / 2)});
 }));
 
 const phrase = [terms.alias, captions.topic, captions.awardYear, captions.inYear, terms.prize, captions.receivedFull];
@@ -125,10 +126,11 @@ const awardParticles = words.filter(word => !slots.has(word.index)).flatMap(({in
 
 const centerX = videoFrame.width / 2;
 const mirror = (x: number) => videoFrame.width - x;
-const nameY = 735, nameHeight = 102, labelWidth = 468, labelSize = 52;
-const personX = 678, objectX = 336;
-const peopleY = 512, objectY = 339, objectLabelY = 502, objectLabelHeight = 105;
-const leftRelation = {from: point(620, 552), bend: point(390, 594), to: point(objectX, 558)};
+const graphSize = .93;
+const nameY = 688, nameHeight = 103, labelWidth = 472, labelSize = 52;
+const personX = 678, objectX = 338;
+const peopleY = 475, objectY = 297, objectLabelY = 453, objectLabelHeight = 106;
+const leftRelation = {from: point(599, 529), bend: point(462, 542), to: point(410, 506)};
 const graph = [
   {id: 'left', place: (x: number) => x, name: terms.marie, person: 'peep-bun',
     object: terms.polonium, symbol: 'flask', relation: captions.discovered},
@@ -144,14 +146,14 @@ function relationArrow(g: typeof graph[number]) {
     arrowTargets: [g.id + '-person', g.id + '-object-box']};
 }
 const branches: Group[] = graph.map(g => ({items: [[
-  referenceIllustration(g.id + '-object', g.symbol, g.place(objectX), objectY, 156),
+  referenceIllustration(g.id + '-object', g.symbol, g.place(objectX), objectY, 156 * graphSize),
   roundedBox(g.id + '-object-box', g.place(objectX), objectLabelY, labelWidth, objectLabelHeight, boardInk, 4.5),
   letter(g.id + '-object-name', g.object, g.place(objectX), objectLabelY - 1, labelSize),
-  referenceIllustration(g.id + '-person', g.person, g.place(personX), peopleY, 274),
-  roundedBox(g.id + '-person-box', g.place(personX), nameY, Math.ceil(writingWidth(g.name, labelSize)) + 52, nameHeight, boardInk, 4.5),
+  referenceIllustration(g.id + '-person', g.person, g.place(personX), peopleY, 270 * graphSize),
+  roundedBox(g.id + '-person-box', g.place(personX), nameY, Math.ceil(writingWidth(g.name, labelSize)) + 50, nameHeight, boardInk, 4.5),
   letter(g.id + '-name', g.name, g.place(personX), nameY - 1, labelSize),
   relationArrow(g),
-  letter(g.id + '-edge-label', g.relation, g.place(442), 630, labelSize),
+  letter(g.id + '-edge-label', g.relation, g.place(467), 582, labelSize),
 ]]}));
 const entities = graph.flatMap(({id}) => [
   {box: id + '-object-box', labels: [id + '-object-name'], illustration: id + '-object', gap: 24},
@@ -159,8 +161,8 @@ const entities = graph.flatMap(({id}) => [
 ]);
 const graphIllustrations = graph.flatMap(({id}) => [id + '-person', id + '-object']);
 
-const dashY = 560;
-const flagX = centerX, flagY = 877, flagWidth = 214, flagHeight = 86;
+const dashY = 510;
+const flagX = centerX, flagY = 830, flagWidth = 214, flagHeight = 86;
 const flagHalf = flagHeight / 2;
 const flagPort = flagY - flagHalf;
 const flagPath = `M-103 ${flagHalf}H-108Q-112 0 -108 ${-flagHalf}H105L92 0L105 ${flagHalf}H100`;
@@ -188,7 +190,10 @@ function identity(resolvedLater: boolean): Stroke[] {
 
 export const samples: Sample[] = [
   {id: 'bootstrap-patterns-caption-7', title: wrong.label!, template: 'A tree of wrong pairs',
-    groups: tree, links: treeLinks, pairBoxPadding: 10,
+    groups: tree, links: treeLinks, pairBoxPadding: 5,
+    treeLevels: [[root.ink[0].id], ...turns.map(row => row.map(node => node.ink[0].id))],
+    containment: turns.flatMap(row => row.flatMap(node => node.ink.slice(1)
+      .map((part): [string, string] => [node.ink[0].id, part.id]))),
     mainIllustrations: turns.flat().flatMap(node => node.ink.filter(stroke => stroke.mark?.kind === 'icon').map(stroke => stroke.id))},
   {id: 'where-patterns-stop-caption-1', title: closing[0].label!, template: 'Words mapped to slots',
     groups: awardGroups, links: [
@@ -210,7 +215,11 @@ export const sampleStrokes = (group: Group) => group.items.flat();
 const orderedIds = ['opening', ...chapter.scenes.flatMap(scene => scene.captions.map((_, i) =>
   scene.id + '-caption-' + (i + 1))), 'whole-captioned'];
 // Place the original stroke groups in the body area, without scaling their text or ink.
-const bodyOffsets = [0, -10, 69, 44, 44, 44, 109, 84, 39, 117, 102, 114, 58, 45, 43, 67, 106, 105, 39, 39, 27, 40];
+const bodyOffsets = [0, -10, 69, 44, 44, 44, 109, 84, 39, 117, 102, 114, 58, 45, 43, 67, 101, 105, 84, 84, 27, 40];
+const otherTreeLevels: Record<string, string[][]> = {
+  'read-by-pattern-caption-1': [['few-count-outline'], ['many-0', 'many-1', 'many-2']],
+  'bootstrap-patterns-caption-1': [['author'], ['variant-0-outline', 'variant-1-outline', 'variant-2-outline']],
+};
 export const titleCard = chapterTitleCard(chapter, story.chapters.indexOf(chapter) + 1, story.lang);
 export const chapterSamples: Sample[] = orderedIds.map((id, i) => {
   const scene = id === 'whole-captioned' ? chapter.scenes.at(-1) : chapter.scenes.find(scene => id.startsWith(scene.id + '-caption-'));
@@ -229,7 +238,7 @@ export const chapterSamples: Sample[] = orderedIds.map((id, i) => {
     id, title, template: design.relation, relation: design.relation, shape: design.shape,
     groups: [{items: [design.strokes]}], textUnits: design.textUnits,
     mainIllustrations: design.strokes.filter(stroke => stroke.mark?.kind === 'icon').map(stroke => stroke.id),
-    compositeIllustrations,
+    compositeIllustrations, treeLevels: otherTreeLevels[id],
   };
 });
 

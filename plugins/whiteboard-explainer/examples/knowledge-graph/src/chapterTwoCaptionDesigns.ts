@@ -166,20 +166,21 @@ function patternRow(id: string, left: string, right: string, suffix: string, y: 
 
 function sources() {
   const authors = [
-    ['brin', captions.brin, 'peep-bun', 403], ['agichtein', captions.agichtein, 'peep-curls', 906],
-    ['gravano', captions.gravano, 'peep-bun', 1478],
+    ['brin', captions.brin, 'peep-bun', 354], ['agichtein', captions.agichtein, 'peep-curls', 865],
+    ['gravano', captions.gravano, 'peep-bun', 1432],
   ] as const;
   const pattern = entity('cycle-pattern', captions.sentencePattern, 680, 325, 62);
   const pair = entity('cycle-pair', captions.pair, 1255, 325, 62);
+  const paperText = {titleOffset: -38, lineSpacing: 109};
   const start = pattern.x + pattern.width / 2;
   const end = pair.x - pair.width / 2;
   return [
     ...pattern.drawing, ...pair.drawing,
     connector('cycle-to-pair', point(start, 295), point(end, 295), {bend: point(975, 174)}),
-    connector('cycle-to-pattern', point(end, 357), point(start, 357), {bend: point(975, 444)}),
-    ...authors.flatMap(([id, name, picture, x]) => pictured(id + '-drawing', name, picture, x, 671, 234, id + '-label')),
-    ...paperSheet('dipre-paper', 'DIPRE', 1998, 645, 553, 276, 310, 64, boardInk),
-    ...paperSheet('snowball-paper', 'Snowball', 2000, 1196, 553, 352, 310, 64, boardInk),
+    connector('cycle-to-pattern', point(end, 357), point(start, 357), {bend: point(975, 434)}),
+    ...authors.flatMap(([id, name, picture, x]) => pictured(id + '-drawing', name, picture, x, 671, 230, id + '-label')),
+    ...paperSheet('dipre-paper', 'DIPRE', 1998, 595, 543, 268, 262, 64, boardInk, paperText),
+    ...paperSheet('snowball-paper', 'Snowball', 2000, 1141, 543, 344, 262, 64, boardInk, paperText),
   ];
 }
 
@@ -226,12 +227,13 @@ export const designedStills: DesignedStill[] = [
     words('opening-title', captions.openingHeading, 960, 260, 76),
   ]),
   design('read-by-pattern-caption-1', 'growth', 'tree', [
-    ...documentStack('few', 960, 374, '', .58, 0),
+    ...documentStack('few', 960, 371, '', .58, 0),
     ...nameBelow('few-count', captions.three, 'few', 960, 367, 58, -5, 112, true),
     ...[430, 960, 1490].flatMap((x, i) => [
-      arrow('grow-' + i, 960 + (i - 1) * 33, 514, x, 636),
+      i === 1 ? arrow('grow-' + i, 960, 514, x, 636) :
+        connector('grow-' + i, point(960 + (i - 1) * 42, 526), point(x, 626), {bend: point(x + (1 - i) * 100, 561)}),
       ...documentStack('many-' + i, x, 694, '', .74, 5),
-      ...(i === 1 ? nameBelow('many-count', captions.tenThousand, 'many-1', x, 764, 58, -4, 110) : []),
+      ...(i === 1 ? nameBelow('many-count', captions.tenThousand, 'many-1', x, 761, 58, -4, 110) : []),
     ]),
   ]),
   design('read-by-pattern-caption-2', 'flow', 'horizontal', [
@@ -255,9 +257,10 @@ export const designedStills: DesignedStill[] = [
   design('fill-the-pattern-caption-5', 'flow', 'horizontal', toolScene()),
   design('bootstrap-patterns-caption-1', 'growth', 'tree', [
     {...referenceIllustration('author', 'peep-bun', 960, 358, 310), mainSubject: 'person'},
-    {...stroke('author-trunk', 'M960 512V535'), boundDrawings: ['author']},
+    {...stroke('author-trunk', 'M960 512V540'), boundDrawings: ['author']},
     ...[436, 960, 1484].flatMap((x, i) => [
-      boundArrow('write-' + i, point(960, 535), point(x, 671), ['author']),
+      {...connector('write-' + i, point(960, 540), point(x, 671),
+        i === 1 ? {} : {bend: point(x + (1 - i) * 92, 590)}), boundDrawings: ['author']},
       ...entity('variant-' + i, [captions.studied, captions.discovered, captions.found][i], x, 730).drawing,
     ]),
   ]),

@@ -3,6 +3,7 @@ const LIMITS = Object.freeze({
   clearance: 24, arrowLength: 120, comparisonArrowLength: 150,
   edgeBand: 120, edgeRun: 150, mirrorY: 2, mirrorSize: 3, labelOffset: 4,
   groupAspect: 4, rowItems: 4, textLevels: 3, minText: 43,
+  partGap: 16, treeGap: 40,
 });
 
 const RELATIONS = Object.freeze({
@@ -62,6 +63,52 @@ function pairGaps(items, required = (a, b) => Math.max(a.height, b.height)) {
     failed: pairs.filter(pair => pair.distance < pair.required)};
 }
 
+function stillGeometry({parts, arrows, containment = [], levels = []}) {
+  const byId = new Map(parts.map(part => [part.id, part]));
+  const contains = (a, b) => a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom;
+  const nested = (a, b) => containment.some(([outer, inner]) =>
+    outer === a.id && inner === b.id && contains(a, b) || outer === b.id && inner === a.id && contains(b, a));
+  const spacing = parts.flatMap((a, i) => parts.slice(i + 1).filter(b => !nested(a, b))
+    .map(b => {
+      const paperAndPerson = a.kind === 'paper' && b.kind === 'person' || a.kind === 'person' && b.kind === 'paper';
+      return {ids: [a.id, b.id], distance: boxGap(a, b), required: paperAndPerson ? 24 : LIMITS.partGap};
+    }));
+  const arrowObstructions = arrows.flatMap(({id, points, paint = points, targets}) => {
+    const first = points[0], last = points.at(-1);
+    const endDistance = (p, end) => Math.hypot(p.x - end.x, p.y - end.y);
+    return parts.flatMap(box => {
+      const touches = (p, pad) => p.x >= box.left - pad && p.x <= box.right + pad &&
+        p.y >= box.top - pad && p.y <= box.bottom + pad;
+      const from = (targets ? targets[0] === box.id : touches(first, 10));
+      const to = (targets ? targets[1] === box.id : touches(last, 10));
+      // Paths are sampled every 3 px. Include the width of the pen at each sample.
+      const crossed = paint.some(p => touches(p, 3) && (!box.crosses || box.crosses(p)) &&
+        !(from && endDistance(p, first) <= 22) && !(to && endDistance(p, last) <= 22));
+      return crossed ? [{ids: [id, box.id]}] : [];
+    });
+  });
+  const rows = levels.map(ids => ids.map(id => byId.get(id)));
+  const treeGaps = rows.slice(1).map((row, i) => {
+    const previous = rows[i];
+    const distance = [...row, ...previous].some(box => !box) ? null :
+      Math.min(...row.map(box => box.top)) - Math.max(...previous.map(box => box.bottom));
+    return {ids: [...levels[i], ...levels[i + 1]], distance};
+  });
+  const nonDescending = levels.length ? arrows.filter(({points}) =>
+    points.at(-1).y <= points[0].y || points.some((point, i) => i && point.y < points[i - 1].y - .1)) : [];
+  return {
+    partGap: spacing.length ? Math.min(...spacing.map(pair => pair.distance)) : null,
+    paperGap: spacing.filter(pair => pair.required === 24).reduce((min, pair) => Math.min(min ?? Infinity, pair.distance), null),
+    treeGaps: treeGaps.map(pair => pair.distance),
+    problems: {
+      partClearance: spacing.filter(pair => pair.distance < pair.required),
+      arrowObstructions,
+      treeClearance: treeGaps.filter(pair => pair.distance === null || pair.distance < LIMITS.treeGap),
+      treeDirection: nonDescending.map(({id}) => ({id})),
+    },
+  };
+}
+
 function edgeParallelRun(paths, bbox) {
   let longest = 0;
   for (const points of paths) for (const [edge, axis] of [
@@ -117,4 +164,4 @@ function stillProblems(m, {comparison = false, minHeight = 50, minWidth = 60} = 
   return p;
 }
 
-module.exports = {LIMITS, RELATIONS, boxGap, pairGaps, edgeParallelRun, stillProblems, stillSemantics};
+module.exports = {LIMITS, RELATIONS, boxGap, pairGaps, edgeParallelRun, stillGeometry, stillProblems, stillSemantics};

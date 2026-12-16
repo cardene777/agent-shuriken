@@ -73,14 +73,15 @@ export function bubble(id: string, words: string, x: number, y: number, size = b
 
 export function paperSheet(id: string, title: string, year: number, x: number, y: number,
   width = Math.max(220, writingWidth(title, 38) + 44), height = 200, textSize = 38,
-  titleColor = boardAccent): PictureInk[] {
+  titleColor = boardAccent, textLayout?: {titleOffset: number; lineSpacing: number}): PictureInk[] {
   const left = x - width / 2, right = x + width / 2;
   const top = y - height / 2, bottom = y + height / 2;
+  const titleY = y + (textLayout?.titleOffset ?? -height * .12);
   return [
     {...pen(id + '-sheet', `M${left} ${top} H${right-36} L${right} ${top+36} V${bottom} H${left} Z`, boardInk, 7), paperFor: id},
     pen(id + '-fold', `M${right-36} ${top} v36 h36`, boardInk, 5),
-    letter(id + '-title', title, x, y - height * .12, textSize, titleColor),
-    letter(id + '-year', year + '年', x, y + height * .24, textSize),
+    letter(id + '-title', title, x, titleY, textSize, titleColor),
+    letter(id + '-year', year + '年', x, textLayout ? titleY + textLayout.lineSpacing : y + height * .24, textSize),
   ];
 }
 
