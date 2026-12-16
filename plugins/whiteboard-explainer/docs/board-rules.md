@@ -16,6 +16,8 @@ Use `teachingView` to select complete pages on a sheet and `frameTeachingSlides`
 
 Keep the camera fixed from the heading's first stroke until the last item in its `writingGroup` is complete. Move the camera before starting the next group. Keep a picture's longer side within three body-text line heights, except when the picture is the subject of the view. Group the strokes of a picture with a shared `picture` ID. Use `mainPicture` to mark a subject picture. The camera stops zooming at one screen pixel per board pixel. When this cap prevents the ink from filling the frame, center the ink with extra space around it.
 
+Every resting reading view still needs ink across 40% of the usable height or 50% of the width, including at the zoom cap. The chapter opening is exempt. Give a sparse drawing context with relevant source words or a worked example. Keep the camera fixed while a finished drawing is on screen. Within a narration line, a pan may only lead directly into drawing on a new page. Reframe an existing drawing with a cut at the start of a caption.
+
 Attach an icon to the drawing it identifies or give it a `depicts` phrase that occurs in the current narration. Give the endpoints of every teaching arrow a drawn source and target. The checks verify that both ends are near their assigned marks.
 
 Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 3% of its height from the center. Leave empty space around the drawing and between groups. Keep strokes clear of labels.

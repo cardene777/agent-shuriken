@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep finished reading views fixed through narration and check minimum ink coverage even at the zoom cap. In chapter two, show the document bundle, the computer, and an annotated sentence together.
+
 - Keep the camera fixed while a writing group is unfinished. Cap the reading zoom and incidental picture sizes, and check that icons and teaching arrows identify drawn or narrated subjects.
 
 - Tighten resting-view checks for blank bands and reading size. Stack chapter two's documents and patterns vertically and give the extracted graphs their own reading views.

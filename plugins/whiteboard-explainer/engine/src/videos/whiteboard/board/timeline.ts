@@ -3,7 +3,7 @@ import {Easing, interpolate} from 'remotion';
 export type BoardRect = {x: number; y: number; width: number; height: number};
 export type CameraRect = BoardRect & {focus?: BoardRect; overview?: true; limitedZoom?: true};
 
-export type CameraStep = {type: 'camera'; to: CameraRect; seconds: number};
+export type CameraStep = {type: 'camera'; to: CameraRect; seconds: number; cut?: true};
 export type DrawStep = {
   type: 'draw';
   ids: readonly string[];
@@ -217,7 +217,7 @@ export function createBoardTimeline(
 export function boardTimelineState(timeline: BoardTimeline, frame: number) {
   const active = timeline.steps.find(step => frame < step.end) ?? timeline.steps.at(-1)!;
   const activeProgress = clamp((frame - active.start) / Math.max(1, active.end - active.start - 1));
-  const cameraProgress = active.type === 'camera'
+  const cameraProgress = active.type === 'camera' && !active.cut
     ? interpolate(activeProgress, [0, 1], [0, 1], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
@@ -291,7 +291,7 @@ export function boardTimelineState(timeline: BoardTimeline, frame: number) {
 
 // A camera can reframe the current drawing or travel to another part of the sheet.
 export function isPan(step: TimedStep) {
-  if (step.type !== 'camera') return false;
+  if (step.type !== 'camera' || step.cut) return false;
   const {cameraFrom: from, cameraTo: to} = step;
   return from.x + from.width <= to.x || to.x + to.width <= from.x
     || from.y + from.height <= to.y || to.y + to.height <= from.y;

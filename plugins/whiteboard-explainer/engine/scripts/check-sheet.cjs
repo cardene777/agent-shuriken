@@ -40,6 +40,9 @@ function restingInkProblems(camera, strokes) {
   if (Math.abs(left - right) > width * .08) problems.push('Resting ink is off center horizontally');
   if (Math.abs(top - bottom) > height * .06) problems.push('Resting ink is off center vertically above the caption');
   const capped = camera.limitedZoom && camera.width === width;
+  if (height - top - bottom < height * .4 && width - left - right < width * .5) {
+    problems.push('Resting ink must fill at least 40% of the board height or 50% of its width');
+  }
   if (!capped && Math.max(top, bottom) > height * .15) {
     problems.push(`Resting view has an outer empty band over 15% of the board height (${Math.round(Math.max(top, bottom))}px)`);
   }
@@ -280,7 +283,7 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
     if (step.type === 'turn' && started) report(step, 'The chapter uses more than one teaching sheet');
     started = true;
     if (step.type === 'replace') report(step, 'Sheet ink must be erased and drawn explicitly');
-    if (step.type === 'camera' && step.end - step.start < fps) report(step, 'Camera move is shorter than one second');
+    if (step.type === 'camera' && !step.cut && step.end - step.start < fps) report(step, 'Camera move is shorter than one second');
     if (step.type === 'erase') {
       if (!step.ids?.length || step.end - step.start < fps * .5) report(step, 'Rewrite needs a visible, targeted erasure');
       for (const id of step.ids ?? []) {

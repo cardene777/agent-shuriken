@@ -51,6 +51,27 @@ function checkRestingViews(timeline, ink, fps, [start, end]) {
   });
 }
 
+function narrationCameraProblems(timeline, cues, [start, end]) {
+  const bySlide = new Map(cues.map(cue => [cue.id, cue]));
+  const slideStarts = new Map(timeline.slides.map(slide => [slide.id, slide.start]));
+  const rectKeys = ['x', 'y', 'width', 'height'];
+  const sameRect = (a, b) => a === b || (a && b && rectKeys.every(key => a[key] === b[key]));
+  return timeline.steps.flatMap((step, index) => {
+    if (step.type !== 'camera' || !step.cameraTo.focus || step.end <= start || step.start > end ||
+        step.slideId.endsWith(':opening')) return [];
+    if (sameRect(step.cameraFrom, step.cameraTo) && sameRect(step.cameraFrom.focus, step.cameraTo.focus)) return [];
+    const cue = bySlide.get(step.slideId);
+    if (!cue) return [];
+    if (step.cut) return step.start === slideStarts.get(step.slideId) ? []
+      : [`${step.slideId}: camera cut must be at the narration boundary`];
+    if (step.end <= cue.start || step.start >= cue.end) return [];
+    const next = timeline.steps[index + 1];
+    if (next?.slideId === step.slideId && next.type === 'draw' &&
+        !sameRect(step.cameraFrom.focus, step.cameraTo.focus)) return [];
+    return [`${step.slideId}: camera moves during narration without starting a drawing on a new page`];
+  });
+}
+
 function restingTextProblems({active, camera, visible}, fps) {
   if (active.type !== 'hold' || active.slideId.endsWith(':opening')) return [];
   if (active.cameraTo.focus && active.end - active.start < fps / 2) return [];
@@ -99,13 +120,16 @@ function checkBoardContent(timeline, ink, [start, end], material = [], itemNames
   for (let frame = start; frame <= end; frame++) {
     const {active, caption, visible} = boardInkFrame(timeline, ink, frame);
     const subtitle = caption.normalize('NFKC');
+    const visibleIds = new Set(visible.map(mark => mark.id));
     for (const mark of visible) {
       if (!mark.text) continue;
       const isMaterial = mark.material && materialLines.some(sentence => sentence.includes(mark.text));
       const text = mark.text.trim().normalize('NFC');
       const prefix = `${active.slideId}: ${mark.id} (${text})`;
       if (names.has(text)) continue;
-      if (!isMaterial && (/[\u3002\uff1f\uff01?!]$/u.test(text) || textWidth(text) > shortWordLimit)) {
+      const questionLabel = /[？?]$/u.test(text) && mark.spokenAs === text.slice(0, -1)
+        && mark.parents?.some(id => visibleIds.has(id));
+      if (!isMaterial && ((/[\u3002\uff1f\uff01?!]$/u.test(text) && !questionLabel) || textWidth(text) > shortWordLimit)) {
         problems.add(`${prefix} must be a short board label (at most ${shortWordLimit} full-width units)`);
       }
       const normalized = text.normalize('NFKC');
@@ -221,6 +245,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   const range = frameRange ?? [0, timeline.duration - 1];
   const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS, range);
   problems.push(...checkRestingViews(timeline, ink, FPS, range));
+  problems.push(...narrationCameraProblems(timeline, cues, range));
   problems.push(...checkTitles(board), ...openingCaptionProblems(board));
   problems.push(...checkInkEntries(timeline, ink, range));
   problems.push(...require('./check-writing-order.cjs').checkWritingOrder(timeline, ink, FPS, range));
@@ -357,4 +382,5 @@ if (require.main === module) {
   }
 }
 
-module.exports = {checkAudioSilence, checkBoardContent, checkDrawSpeed, checkFrames, checkInkEntries, checkVideo, frameProblems, pointingProblems};
+module.exports = {checkAudioSilence, checkBoardContent, checkDrawSpeed, checkFrames, checkInkEntries, checkVideo,
+  frameProblems, narrationCameraProblems, pointingProblems};

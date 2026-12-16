@@ -26,6 +26,8 @@ For a sheet laid out in pages, use `teachingView` to select complete pages and `
 
 Mark the heading and every item of a drawing that belongs together with the same `writingGroup`, even if the items span captions. Hold the camera from its first stroke through its last item. Move the camera between completed groups. Keep the main drawing and the labels centered when there is little ink. The reading camera stops zooming at one screen pixel per board pixel and can leave more space around a small drawing. Use at most three body-text line heights for a picture's longer side, except when the picture itself is the subject. A picture drawn with several strokes shares a `picture` ID. Mark a subject picture with `mainPicture`.
 
+Every resting reading view must fill at least 40% of the usable height or 50% of the width, including at the zoom cap. The chapter opening is exempt. Use relevant source text, examples, or connecting marks to give small drawings enough context. Keep the camera fixed while the viewer reads a finished drawing. During a narration line, pan only when the next action starts drawing on a new page. Use a cut at the start of a caption to reframe an existing drawing.
+
 Give each free-standing icon or mark a `depicts` phrase from the narration under which it appears, or attach the icon to the ink it identifies. Give each teaching arrow a source and a target that are drawn on the sheet, with the arrow's ends close to them.
 
 Use generic person and object icons for deliberately wrong example pairs. Use named pairs only when the source establishes their relationship.

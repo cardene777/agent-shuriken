@@ -62,15 +62,9 @@ export function frameTeachingSlides(
       } else if (Math.abs(view.x - target.x) > view.width * .03 ||
           Math.abs(view.y - target.y) > view.width * teachingViewport.height / teachingViewport.width * .015 ||
           Math.abs(view.width - target.width) > view.width * .025) {
-        const firstDraw = steps.findIndex((step, index) => index >= segmentStart && step.type === 'draw');
-        if (continuesWriting && (firstDraw < 0 || writing())) return;
-        if (continuesWriting) {
-          // An inherited group finishes in this segment. Keep its camera through its last stroke.
-          steps.push({type: 'camera', to: target, seconds: 1});
-          view = target;
-          return;
-        }
-        steps.splice(firstDraw < 0 ? steps.length : firstDraw, 0, {type: 'camera', to: target, seconds: 1});
+        if (segmentStart || continuesWriting || !steps.some(step => step.type === 'draw' || step.type === 'erase')) return;
+        // Reframe once at the caption boundary. Within a narration line only authored page moves run.
+        steps.unshift({type: 'camera', to: target, seconds: 0, cut: true});
       } else {
         return;
       }

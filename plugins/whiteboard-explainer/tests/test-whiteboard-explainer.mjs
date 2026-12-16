@@ -575,8 +575,32 @@ try {
         /must fill 75% of the board height or 85% of its width/);
       assert.deepEqual(restingInkProblems({...camera, limitedZoom: true}, [mark('compact', 488, 250)]), []);
       assert.match(restingInkProblems({...camera, limitedZoom: true}, [
+        {id: 'tiny', mark: {x: 960, y: 488, w: 400, h: 250}},
+      ]).join(' '), /must fill at least 40% of the board height or 50% of its width/);
+      assert.match(restingInkProblems({...camera, limitedZoom: true}, [
         {id: 'large-icon', mark: {kind: 'icon', x: 960, y: 488, w: 400, h: 250}},
       ]).join(' '), /exceeds three body-text line heights/);
+    `], example);
+  });
+  await check('narration permits a page pan into drawing and a caption-boundary cut', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {narrationCameraProblems} = require('./scripts/check-video.cjs');
+      const initial = {x: 0, y: 0, width: 1920, height: 1080};
+      const first = {...initial, focus: initial};
+      const second = {...first, x: 1920, focus: {...initial, x: 1920}};
+      const slideId = 'example';
+      const camera = {type: 'camera', cameraFrom: first, cameraTo: second, start: 15, end: 45, slideId};
+      const draw = {type: 'draw', start: 45, end: 60, slideId};
+      const hold = {...draw, type: 'hold'};
+      const cues = [{id: slideId, start: 1, end: 60}];
+      const verify = (...steps) => narrationCameraProblems({steps, slides: [{id: slideId, start: 0}]}, cues, [0, 60]);
+      assert.deepEqual(verify(camera, draw), []);
+      assert.match(verify(camera, hold).join(' '), /without starting a drawing on a new page/);
+      assert.match(verify({...camera, cameraTo: {...first, x: 40}}, draw).join(' '),
+        /without starting a drawing on a new page/);
+      assert.match(verify({...camera, cut: true, end: 16}, draw).join(' '), /at the narration boundary/);
+      assert.deepEqual(verify({...camera, cut: true, start: 0, end: 1}, hold), []);
     `], example);
   });
   await check('camera stays with the writing group and pictures and arrows have subjects', () => {
