@@ -361,7 +361,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   console.log(sample.title, JSON.stringify(metrics));
   const comparison = metrics.comparison;
   const failures = stillProblems({...metrics, clipped: bbox.left < safe.left || bbox.right > safe.right ||
-    bbox.top + dy < bodyTop || bbox.bottom + dy >= safe.bottom,
+    bbox.top + dy < bodyTop || bbox.bottom + dy > safe.bottom - 14,
     centre: [metrics.offset[0] / safeWidth, metrics.offset[1] / bodyHeight],
     supportingHeight: tallestSupporting, bodyHeight: 48, relation: sample.relation, shape: sample.shape,
   }, {comparison: !!comparison});
@@ -461,6 +461,7 @@ try {
       const chrome = presentationPixels(pixels(after));
       m.failures.push(...presentationProblems({expectedHeading: sample.heading, still: chrome}));
       m.heading = sample.heading;
+      m.headingBounds = chrome.heading;
       m.invalid = m.failures.length > 0;
     }
     if (chapterLayout && sample.id === 'read-by-pattern-caption-1') {

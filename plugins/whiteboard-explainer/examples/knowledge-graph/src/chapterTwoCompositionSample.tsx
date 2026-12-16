@@ -159,9 +159,10 @@ const entities = graph.flatMap(({id}) => [
 const graphIllustrations = graph.flatMap(({id}) => [id + '-person', id + '-object']);
 
 const dashY = 560;
-const flagX = centerX, flagY = 882, flagWidth = 214, flagHeight = 100;
-const flagPort = flagY - 50;
-const flagPath = 'M-108 -50H105L92 0L105 50H-108Q-112 0 -108 -50Z';
+const flagX = centerX, flagY = 877, flagWidth = 214, flagHeight = 86;
+const flagHalf = flagHeight / 2;
+const flagPort = flagY - flagHalf;
+const flagPath = `M-103 ${flagHalf}H-108Q-112 0 -108 ${-flagHalf}H105L92 0L105 ${flagHalf}H100`;
 const followupFlag = {
   ...enclosure('identity-flag', flagX, flagY, flagWidth, flagHeight, boardInk, [], false, flagPath),
   draw: (p: number) => <g transform={`translate(${flagX} ${flagY})`}>
@@ -179,7 +180,7 @@ function identity(resolvedLater: boolean): Stroke[] {
     ...resolvedLater ? [
       connector('identity-followup', point(centerX, dashY + 56), point(centerX, flagPort)),
       followupFlag,
-      letter('identity-signpost', captions.laterChapter, flagX - 6, flagY - 1, 49),
+      letter('identity-signpost', captions.laterChapter, flagX - 6, flagY + 5, 49),
     ] : [],
   ];
 }

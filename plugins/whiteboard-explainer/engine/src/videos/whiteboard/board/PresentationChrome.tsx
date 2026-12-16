@@ -15,7 +15,7 @@ export function chapterTitleCard(chapter: Parameters<typeof titleBoards>[0], num
 export function sectionHeading({id, text}: Heading) {
   const size = 50;
   return boardHeading(id + '-chapter-heading', headingText(text),
-    104 + writingWidth(headingText(text), size) * .535, 72, size, '#7655a3');
+    104 + writingWidth(headingText(text), size) * .535, 76, size, '#7655a3', 8);
 }
 
 // Zero progress means no ink. At an exact boundary move the pen to the

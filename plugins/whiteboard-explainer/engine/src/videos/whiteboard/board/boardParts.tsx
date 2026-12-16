@@ -10,10 +10,11 @@ export const SMALL = {x: 0, y: 0, width: 1920, height: 1080};
 export const heading = (id: string, text: string): Stroke[] => [label(`${id}-text`, text, 960, 120, 68, colors.gold)];
 export const bigHeading = (id: string, text: string, x: number, y: number) => label(id, text, x, y, 84, colors.gold);
 
-export function boardHeading(id: string, text: string, x: number, y: number, size: number, color: string) {
+export function boardHeading(id: string, text: string, x: number, y: number, size: number, color: string,
+  underlineGap = 17) {
   const title = label(id, text, x, y, size, color, [], undefined, undefined, 'heading');
   const half = writingWidth(text, size) * .535;
-  const baseline = y + size * .54 + 17;
+  const baseline = y + size * .54 + underlineGap;
   const underline = pen(id + '-underline',
     `M${x - half} ${baseline}q${half / 2} -8 ${half} 0t${half} 0`, color, 6);
   return [title, {...underline, after: title.id}];

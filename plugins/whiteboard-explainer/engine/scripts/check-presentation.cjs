@@ -37,7 +37,7 @@ function presentationPixels(data) {
   const marker = (r, g, b) => r >= 25 && r <= 83 && g >= 115 && g <= 165 && b >= 106 && b <= 155 &&
     g - r > 53 && g - b >= 2 && g - b <= 26;
   const region = {left: 16, right: width - 16, top: 0, bottom: captionTop};
-  const heading = inkStats(data, {...region, bottom: headingBottom}, purple);
+  const heading = inkStats(data, {...region, bottom: headingBottom + 16}, purple);
   return {heading, underline: inkStats(data, {...region, top: 100, bottom: headingBottom}, purple),
     marker: inkStats(data, region, marker), body: inkStats(data, {...region, top: headingBottom}, dark)};
 }
@@ -48,6 +48,9 @@ function presentationProblems({opening, expectedOpening, expectedHeading, still,
     p.push('Missing opening title card or title differs from opening metadata');
   }
   if (expectedHeading && (!still?.heading || !still?.underline)) p.push('Missing purple scene heading or underline');
+  if (expectedHeading && still?.heading &&
+      (still.heading.x < 96 || still.heading.y < 54 || still.heading.x + still.heading.width > 1824 ||
+        still.heading.y + still.heading.height > headingBottom)) p.push('Scene heading is outside its safe band');
   if (start && start.body) p.push('View starts with visible body ink');
   if (drawing && !drawing.marker) p.push('No visible pen while the view is drawn');
   if (reference && (!caption || Object.keys(reference).some(key => Math.abs(caption[key] - reference[key]) > 1))) {
