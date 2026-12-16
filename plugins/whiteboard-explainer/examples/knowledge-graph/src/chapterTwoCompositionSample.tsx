@@ -21,7 +21,7 @@ type Group = {items: Stroke[][]};
 type Sample = {
   id: string; title: string; template: string; groups: Group[]; links?: Stroke[];
   textUnits?: string[][];
-  entities?: {box: string; name: string; illustration: string}[];
+  entities?: {box: string; labels: string[]; illustration: string; gap: number}[];
   mainIllustrations: readonly string[];
   pairBoxPadding?: number;
   minimumIllustrationShare?: number;
@@ -113,39 +113,52 @@ const awardParticles = words.filter(word => !slots.has(word.index)).flatMap(({in
     : leftLabel('award-particle-' + index, 'を受けた', lastSlot.center + lastSlot.slotWidth / 2 + tailGap, slotY, 65, boardAccent),
 ]);
 
-const nameY = 846, nameHeight = 102;
-const objectLabelY = 406, objectLabelHeight = 102;
-const peopleY = 636, objectY = 279;
-const relationY = 515;
+const nameY = 695, nameHeight = 102;
+const peopleY = 462, objectY = 295;
+const prizeLines = ['ノーベル', '物理学賞'];
+if (prizeLines.join('') !== terms.prize) throw new Error('The medal label must match the source title.');
+
 const graph = [
-  {id: 'left', personX: 529, bustX: 579, width: 468, name: terms.marie, person: 'peep-bun',
-    objectX: 462, objectLabelWidth: 327, object: terms.polonium, symbol: 'flask',
-    relation: '発見した', relationX: 374, from: point(538, 492), to: point(521, 457)},
-  {id: 'right', personX: 1404, bustX: 1356, width: 368, name: terms.alias, person: 'peep-curls',
-    objectX: 1417, objectLabelWidth: 460, object: terms.prize, symbol: 'medal',
-    relation: '受けた', relationX: 1556, from: point(1399, 492), to: point(1445, 457)},
+  {id: 'left', personX: 698, bustX: 722, personY: peopleY, nameY, width: 468, name: terms.marie, person: 'peep-bun',
+    objectX: 434, objectLabelWidth: 327, objectLabelY: 452, objectLabelHeight: 102,
+    object: [terms.polonium], symbol: 'flask',
+    relation: '発見した', relationAt: point(385, 578), from: point(645, 554), to: point(447, 503), bend: point(467, 531)},
+  {id: 'right', personX: 1240, bustX: 1240, personY: 528, nameY: 773, width: 368, name: terms.alias, person: 'peep-curls',
+    objectX: 1504, objectLabelWidth: 270, objectLabelY: 477, objectLabelHeight: 152,
+    object: prizeLines, symbol: 'medal',
+    relation: '受けた', relationAt: point(1525, 650), from: point(1313, 632), to: point(1486, 553), bend: point(1468, 608)},
 ] as const;
 
+const objectLabelIds = (g: typeof graph[number]) => g.object.map((_, i) => g.id + '-object-name-' + i);
+function relationArrow(g: typeof graph[number]) {
+  const {bend} = g;
+  const tip = `${g.to.x} ${g.to.y}`;
+  const shaft = `M${g.from.x} ${g.from.y} Q${bend.x} ${bend.y} ${tip}`;
+  return {...connector(g.id + '-edge', g.from, g.to, {bend}), arrowShaft: shaft,
+    arrowTargets: [g.id + '-person', g.id + '-object-box']};
+}
 const branches: Group[] = graph.map(g => ({items: [[
-  referenceIllustration(g.id + '-object', g.symbol, g.objectX, objectY, 134),
-  roundedBox(g.id + '-object-box', g.objectX, objectLabelY, g.objectLabelWidth, objectLabelHeight, boardInk, 4.5),
-  letter(g.id + '-object-name', g.object, g.objectX, objectLabelY - (g.id === 'left' ? 1 : 2), 51),
-  referenceIllustration(g.id + '-person', g.person, g.bustX, peopleY, 295),
-  roundedBox(g.id + '-person-box', g.personX, nameY, g.width, nameHeight, boardInk, 4.5),
-  letter(g.id + '-name', g.name, g.personX, nameY - 1, 52),
-  {...connector(g.id + '-edge', g.from, g.to), arrowTargets: [g.id + '-person', g.id + '-object-box']},
-  letter(g.id + '-edge-label', g.relation, g.relationX, relationY, 51),
+  referenceIllustration(g.id + '-object', g.symbol, g.objectX, objectY, 147),
+  roundedBox(g.id + '-object-box', g.objectX, g.objectLabelY, g.objectLabelWidth, g.objectLabelHeight, boardInk, 4.5),
+  ...g.object.map((line, i) => letter(objectLabelIds(g)[i], line, g.objectX,
+    g.objectLabelY + (i - (g.object.length - 1) / 2) * 53 - (i === 0 ? 1 : 3), g.id === 'right' && i === 0 ? 55 : 51)),
+  referenceIllustration(g.id + '-person', g.person, g.bustX, g.personY, 298),
+  roundedBox(g.id + '-person-box', g.personX, g.nameY, g.width, nameHeight, boardInk, 4.5),
+  letter(g.id + '-name', g.name, g.personX, g.nameY - 1, 52),
+  relationArrow(g),
+  letter(g.id + '-edge-label', g.relation, g.relationAt.x, g.relationAt.y, 51),
 ]]}));
-const entities = graph.flatMap(({id}) => [
-  {box: id + '-object-box', name: id + '-object-name', illustration: id + '-object'},
-  {box: id + '-person-box', name: id + '-name', illustration: id + '-person'},
+const entities = graph.flatMap(g => [
+  {box: g.id + '-object-box', labels: objectLabelIds(g), illustration: g.id + '-object', gap: 24},
+  {box: g.id + '-person-box', labels: [g.id + '-name'], illustration: g.id + '-person', gap: 24},
 ]);
 const graphIllustrations = graph.flatMap(({id}) => [id + '-person', id + '-object']);
+const graphTextUnits = graph.filter(g => g.object.length > 1).map(objectLabelIds);
 
-const identityX = 960, dashY = 642;
-const flagX = 995, flagY = 830, flagWidth = 210, flagHeight = 104;
-const flagPort = flagY - 52;
-const flagPath = 'M-105 -52H105L92 0L105 52H-105Q-109 0 -105 -52Z';
+const identityX = 960, dashY = 550;
+const flagX = 896, flagY = 847, flagWidth = 214, flagHeight = 100;
+const flagPort = flagY - 50;
+const flagPath = 'M-108 -50H105L92 0L105 50H-108Q-112 0 -108 -50Z';
 const followupFlag = {
   ...enclosure('identity-flag', flagX, flagY, flagWidth, flagHeight, boardInk, [], false, flagPath),
   draw: (p: number) => <g transform={`translate(${flagX} ${flagY})`}>
@@ -154,13 +167,12 @@ const followupFlag = {
 };
 function identity(resolvedLater: boolean): Stroke[] {
   const color = resolvedLater ? boardAccent : boardInk;
-  const dashes = [`M783 ${dashY}h23`, `M821 ${dashY}h30`,
-    `M1069 ${dashY}h25`, `M1109 ${dashY}h14`].join('');
+  const dashes = [`M845 ${dashY}h10`, `M1069 ${dashY}h12`].join('');
   return [pen('possible-identity', dashes, color, 6),
     letter('identity-question', '＝？', identityX, dashY, 92, color),
     ...resolvedLater ? [
-      connector('identity-followup', point(1084, dashY), point(flagX, flagPort),
-        {bend: point(1084, 730)}),
+      connector('identity-followup', point(1075, dashY), point(flagX + 49, flagPort),
+        {bend: point(1043, 698)}),
       followupFlag,
       letter('identity-signpost', '後の章', flagX - 6, flagY - 1, 49),
     ] : [],
@@ -180,9 +192,9 @@ export const samples: Sample[] = [
     mainIllustrations: ['award-document', 'award-medal'],
     textUnits: [words.map(({index}) => 'award-word-' + index)]},
   {id: 'where-patterns-stop-caption-2', title: closing[1].label!, template: 'Illustrated entities with bound relations',
-    groups: branches, links: identity(false), entities, mainIllustrations: graphIllustrations, minimumIllustrationShare: 50},
+    groups: branches, links: identity(false), entities, textUnits: graphTextUnits, mainIllustrations: graphIllustrations, minimumIllustrationShare: 50},
   {id: 'where-patterns-stop-caption-3', title: closing[2].label!, template: 'The same graph with a follow-up flag',
-    groups: branches, links: identity(true), entities, mainIllustrations: graphIllustrations, minimumIllustrationShare: 50},
+    groups: branches, links: identity(true), entities, textUnits: graphTextUnits, mainIllustrations: graphIllustrations, minimumIllustrationShare: 50},
 ];
 
 export const sampleStrokes = (group: Group) => group.items.flat();
