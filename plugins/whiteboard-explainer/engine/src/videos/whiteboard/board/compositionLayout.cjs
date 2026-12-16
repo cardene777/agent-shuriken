@@ -116,4 +116,10 @@ function layoutView(shape, rows, art, options = {}) {
   })};
 }
 
-module.exports = {frame, frameRegions, layoutView};
+// Compact relation artwork has fixed typographic proportions. The limiting axis
+// controls its size, even when a wide row reaches that limit before its height does.
+function compactGroupScale(ink, art) {
+  return Math.min(art.width * .79 / ink.width, art.height * .8 / ink.height);
+}
+
+module.exports = {frame, frameRegions, layoutView, compactGroupScale};

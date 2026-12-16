@@ -4,6 +4,7 @@ type Rect = {x: number; y: number; width: number; height: number};
 type Item = Pick<Rect, 'width' | 'height'> & {id: string};
 export type RelationShape = 'correspondence' | 'tree' | 'comparison' | 'flow' | 'cycle' | 'focus';
 export const frame: typeof config;
+export function compactGroupScale(ink: Pick<Rect, 'width' | 'height'>, art: Rect): number;
 export function frameRegions(options?: {headed?: boolean; headingShift?: number}): {
   safe: Rect; heading: Rect | null; art: Rect; caption: Rect;
 };

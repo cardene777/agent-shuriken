@@ -10,7 +10,7 @@ import {boardAccent, boardInk, connector, letter, symbol}
   from './videos/whiteboard/board/teachingDrawingParts';
 import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {enclosure, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
-import {designedStills} from './chapterTwoCaptionDesigns';
+import {designedStills, type CompactRows} from './chapterTwoCaptionDesigns';
 import {frameRegions, layoutView, type RelationShape} from './videos/whiteboard/board/compositionLayout.cjs';
 import approvedInk from './chapterTwoApprovedInk.json';
 
@@ -38,6 +38,8 @@ type Sample = {
   treeLevels?: string[][];
   containment?: [string, string][];
   layoutShape?: RelationShape;
+  compact?: CompactRows & {ink: {x: number; y: number; width: number; height: number}};
+  sentenceRows?: CompactRows[];
   heading?: {id: string; text: string};
 };
 
@@ -106,7 +108,8 @@ const slotY = 717;
 const underlineY = 484;
 const awardSlots = words.flatMap(word => {
   const text = slots.get(word.index);
-  return text ? [{...word, name: text, slotWidth: word.index === 2 ? 120 : 151}] : [];
+  const widths: Record<number, number> = {0: 168, 2: 188, 4: 224};
+  return text ? [{...word, name: text, slotWidth: widths[word.index]}] : [];
 });
 const awardGroups = awardSlots.map(({index, text, x, center, width, name, slotWidth}) => ({items: [[
   leftLabel('award-word-' + index, text, x, sentenceY, sentenceSize, boardInk),
@@ -176,12 +179,13 @@ const followupFlag = {
 };
 function identity(resolvedLater: boolean): Stroke[] {
   const color = resolvedLater ? boardAccent : boardInk;
-  const dashLength = 24;
   const leftDashes = [767, 807, 847];
-  const dashes = [...leftDashes, ...leftDashes.map(x => mirror(x + dashLength))]
-    .map(x => `M${x} ${dashY}h${dashLength}`).join('');
-  return [pen('possible-identity', dashes, color, 7),
-    letter('identity-question', '＝？', centerX, dashY, 67, color),
+  const dashes = leftDashes.map((x, index) => {
+    const length = index === leftDashes.length - 1 ? 35 : 24;
+    return `M${x} ${dashY}h${length}M${mirror(x + length)} ${dashY}h${length}`;
+  }).join('');
+  const question = {...letter('identity-question', '＝？', centerX, dashY, 67, color), judge: 'possible-identity'};
+  return [pen('possible-identity', dashes, color, 7), question,
     ...resolvedLater ? [
       connector('identity-followup', point(centerX, dashY + 56), point(centerX, flagPort)),
       followupFlag,
@@ -204,7 +208,11 @@ export const samples: Sample[] = [
       ...awardParticles,
     ],
     mainIllustrations: ['award-document', 'award-medal'],
-    textUnits: [words.map(({index}) => 'award-word-' + index)]},
+    sentenceRows: [{rows: [['award-slot-0', 'award-particle-1', 'award-slot-2', 'award-particle-3',
+      'award-slot-4', 'award-particle-5']], text: ['award-particle-1', 'award-particle-3', 'award-particle-5']}],
+    textUnits: [words.map(({index}) => 'award-word-' + index),
+      ['award-slot-0-label', 'award-particle-1', 'award-slot-2-label', 'award-particle-3',
+        'award-slot-4-label', 'award-particle-5']]},
   {id: 'where-patterns-stop-caption-2', title: closing[1].label!, template: 'Illustrated entities with bound relations',
     groups: branches, links: identity(false), entities, comparison: true, mainIllustrations: graphIllustrations, minimumIllustrationShare: 50},
   {id: 'where-patterns-stop-caption-3', title: closing[2].label!, template: 'The same graph with a follow-up flag',
@@ -229,8 +237,9 @@ export function compositionFor(sample: Sample, headingShift = 0) {
   if (!data || !sample.layoutShape) throw new Error('Missing artwork geometry or relation shape for ' + sample.id);
   const [x, y, width, height] = data.ink;
   const regions = frameRegions({headed: !!sample.heading, headingShift});
-  const compound = {id: sample.id, x, y, width, height};
-  return {...layoutView(sample.layoutShape, [[compound]], regions.art, {compound, alignment: data.alignment}), regions};
+  const compound = {id: sample.id, ...(sample.compact?.ink ?? {x, y, width, height})};
+  return {...layoutView(sample.layoutShape, [[compound]], regions.art, {compound,
+    alignment: sample.compact ? undefined : data.alignment}), regions};
 }
 
 const transform = ({x, y, scale}: ReturnType<typeof compositionFor>) =>
@@ -260,7 +269,7 @@ export const chapterSamples: Sample[] = orderedIds.map(id => {
     id, title, template: design.relation, relation: design.relation, shape: design.shape,
     groups: [{items: [design.strokes]}], textUnits: design.textUnits,
     mainIllustrations: design.strokes.filter(stroke => stroke.mark?.kind === 'icon').map(stroke => stroke.id),
-    compositeIllustrations, treeLevels: otherTreeLevels[id],
+    compositeIllustrations, treeLevels: otherTreeLevels[id], compact: design.compact,
   };
 });
 

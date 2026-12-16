@@ -56,6 +56,43 @@ function boxGap(a, b) {
     Math.max(0, a.top - b.bottom, b.top - a.bottom));
 }
 
+function compactGroupChecks({groups = [], parts, judgments = []}) {
+  const boxes = new Map(parts.map(part => [part.id, part]));
+  const rowGaps = [], relatedGaps = [], markGaps = [];
+  for (const {rows, text} of groups) {
+    const textHeight = Math.max(...text.map(id => {
+      const box = boxes.get(id);
+      return box ? box.bottom - box.top : Infinity;
+    }));
+    const measured = rows.map(ids => ids.map(id => boxes.get(id)));
+    if (measured.some(row => row.some(box => !box)) || !Number.isFinite(textHeight) || textHeight <= 0) {
+      rowGaps.push({ids: rows.flat(), ratio: Infinity});
+      continue;
+    }
+    for (const row of measured) for (let i = 1; i < row.length; i++) {
+      rowGaps.push({ids: [row[i - 1].id, row[i].id],
+        ratio: Math.max(0, row[i].left - row[i - 1].right) / textHeight});
+    }
+    for (let i = 1; i < measured.length; i++) {
+      const above = measured[i - 1], below = measured[i];
+      relatedGaps.push({ids: [above[0].id, below[0].id], ratio:
+        Math.max(0, Math.min(...below.map(box => box.top)) - Math.max(...above.map(box => box.bottom))) / textHeight});
+    }
+  }
+  for (const {id, target, points = []} of judgments) {
+    const mark = boxes.get(id);
+    const part = boxes.get(target);
+    const distance = mark ? Math.min(part ? boxGap(mark, part) : Infinity,
+      ...points.map(({x, y}) => boxGap(mark, {left: x, right: x, top: y, bottom: y}))) : Infinity;
+    markGaps.push({ids: [id, target].filter(Boolean), distance});
+  }
+  return {rowGaps, relatedGaps, markGaps, problems: {
+    stretchedRows: rowGaps.filter(({ratio}) => ratio > 1),
+    stretchedRelations: relatedGaps.filter(({ratio}) => ratio > 2),
+    floatingMarks: markGaps.filter(({distance}) => distance > 24),
+  }};
+}
+
 function pairGaps(items, required = (a, b) => Math.max(a.height, b.height)) {
   const pairs = items.flatMap((a, i) => items.slice(i + 1)
     .map(b => ({distance: boxGap(a, b), required: required(a, b), ids: [a.id, b.id]})));
@@ -164,4 +201,4 @@ function stillProblems(m, {comparison = false, minHeight = 50, minWidth = 60} = 
   return p;
 }
 
-module.exports = {LIMITS, RELATIONS, boxGap, pairGaps, edgeParallelRun, stillGeometry, stillProblems, stillSemantics};
+module.exports = {LIMITS, RELATIONS, boxGap, compactGroupChecks, pairGaps, edgeParallelRun, stillGeometry, stillProblems, stillSemantics};

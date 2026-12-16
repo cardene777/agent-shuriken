@@ -1,9 +1,10 @@
 import story from '../story.json';
 const captions = story.stillWords;
-import {enclosure, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
+import {enclosure, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
 import {writingWidth} from './videos/whiteboard/kit';
 import {openEnclosure} from './videos/whiteboard/board/continuousSheet';
 import {referenceIllustration} from './videos/whiteboard/board/referenceIllustrations';
+import {compactGroupScale, frameRegions} from './videos/whiteboard/board/compositionLayout.cjs';
 import {boardInk, bubble, computer, connector, documentStack, highlightedSentence,
   letter, paperSheet, resultMark, symbol} from './videos/whiteboard/board/teachingDrawingParts';
 
@@ -159,9 +160,56 @@ function newPair() {
   ];
 }
 
-function patternRow(id: string, left: string, right: string, suffix: string, y: number) {
-  return [...entity(id + '-a', left, 520, y).drawing, words(id + '-particle', captions.topic, 730, y),
-    ...entity(id + '-b', right, 980, y).drawing, words(id + '-verb', suffix, 1360, y)];
+function mismatch(id: string, verb: string): DesignedStill {
+  const source = [terms.pierre, captions.topic, terms.radium, 'を', captions.discovered + '。'];
+  if (source.join('') !== material[2].join('')) throw new Error('The comparison must quote the source sentence');
+  const slotTop = 1.70, slotSize = 3.36;
+  const unit = compactGroupScale({width: writingWidth(source.join(''), 1), height: .5 + slotTop + slotSize},
+    frameRegions().art);
+  const y = 410, rowTop = y + slotTop * unit, slotHeight = slotSize * unit;
+  const rowY = rowTop + slotHeight / 2;
+  const quote = sentence(id + '-quote', source, y, unit);
+  let x = 960 - writingWidth(source.join(''), unit) / 2;
+  const columns = source.map(value => {
+    const width = writingWidth(value, unit), left = x;
+    x += width;
+    return {left, right: x, center: left + width / 2};
+  });
+  const toSlot = (i: number, kind: string, left: number, right: number) => {
+    const center = (left + right) / 2, key = id + '-slot-' + i;
+    return {
+      enclosure: key + '-outline', text: key + '-text',
+      drawing: [enclosure(key + '-outline', center, rowY, right - left, slotHeight, boardInk),
+        words(key + '-text', kind, center, rowY, unit),
+        stroke(key + '-underline', `M${columns[i].left + 5} ${y + .88 * unit}Q${center} ${y + .98 * unit} ${columns[i].right - 5} ${y + .88 * unit}`),
+        stroke(key + '-guide', `M${center} ${y + .93 * unit}Q${center - 2} ${y + 1.20 * unit} ${center} ${rowTop}`)]
+    };
+  };
+  const wordGap = .39 * unit;
+  const whoRight = columns[1].left - wordGap;
+  const who = toSlot(0, captions.person, whoRight - 4.7 * unit, whoRight);
+  const what = toSlot(2, captions.thing, columns[2].left + wordGap, columns[3].left - wordGap);
+  const underY = y + .88 * unit;
+  const verbId = id + '-verb-pair';
+  const verbEnd = columns[4].left + writingWidth(captions.discovered, unit);
+  const verbX = (columns[4].left + verbEnd) / 2;
+  const markY = (underY + rowY - .85 * unit) / 2;
+  const patternVerb = id + '-pattern-verb', particle = id + '-particle';
+  const patternText = [who.text, particle, what.text, patternVerb];
+  return {
+    id, relation: 'correspondence', shape: 'slots',
+    strokes: [...quote.drawing, ...who.drawing, ...what.drawing,
+      words(particle, captions.topic, columns[1].center, rowY, unit),
+      leftLabel(patternVerb, verb, columns[3].left, rowY, unit, boardInk),
+      stroke(id + '-verb-underline', `M${columns[4].left + 5} ${underY}Q${verbX} ${underY + 5} ${verbEnd - 5} ${underY}`),
+      stroke(verbId, `M${verbX} ${underY + 2}Q${verbX + 4} ${markY} ${verbX} ${rowY - .85 * unit}`),
+      {...resultMark(id + '-cross', '×', verbX, markY + 3, unit * 1.26), judge: verbId}],
+    textUnits: [quote.ids, patternText],
+    compact: {
+      rows: [quote.ids, [who.enclosure, particle, what.enclosure, patternVerb]], text: [...quote.ids, ...patternText],
+      ink: {x: columns[0].left, y: y - .5 * unit, width: x - columns[0].left, height: rowTop + slotHeight - y + .5 * unit},
+    },
+  };
 }
 
 function sources() {
@@ -204,18 +252,18 @@ function overview(): StillStroke[] {
   ];
 }
 
-type StillStroke = Stroke & {mainSubject?: 'person' | 'object'; boundDrawings?: string[]};
-type DesignedStill = {id: string; relation: string; shape: string; strokes: StillStroke[]; textUnits?: string[][]};
+type StillStroke = Stroke & {mainSubject?: 'person' | 'object'; boundDrawings?: string[]; judge?: string};
+export type CompactRows = {rows: string[][]; text: string[]};
+type DesignedStill = {id: string; relation: string; shape: string; strokes: StillStroke[]; textUnits?: string[][];
+  compact?: CompactRows & {ink: {x: number; y: number; width: number; height: number}}};
 const design = (id: string, relation: string, shape: string, strokes: StillStroke[], textUnits?: string[][]): DesignedStill =>
   ({id, relation, shape, strokes, textUnits});
 const correspondence = (id: string, args: Parameters<typeof extract>) => {
   const {strokes, textUnits} = extract(...args);
   return design(id, 'correspondence', 'slots', strokes, textUnits);
 };
-const discovery = quotedSentence('different', material[2], 252, 66);
 const found = foundPair();
 const added = quotedSentence('added', chapter.teachingMaterial![1], 289, 64);
-const outside = sentence('outside-example', material[2], 800, 68);
 
 export const designedStills: DesignedStill[] = [
   design('opening', 'flow', 'horizontal', [
@@ -240,7 +288,7 @@ export const designedStills: DesignedStill[] = [
     ...documentStack('pages', 478, 445, '', 1.28, 5),
     ...nameBelow('pages-count', captions.tenThousand, 'pages', 478, 562, 60),
     ...computer('machine', 1420, 412, 'question', 1.3).filter(part => part.id !== 'machine-question'),
-    words('machine-question', '\uFF1F', 1420, 374, 64),
+    {...words('machine-question', '\uFF1F', 1420, 374, 64), judge: 'machine'},
     arrow('input', 686, 421, 1224, 421),
     ...bubble('find', captions.whereNames, 1353, 722, 63, point(1415, 588))
       .map(part => ({...part, auditContainer: part.id === 'find-outline'})),
@@ -249,10 +297,7 @@ export const designedStills: DesignedStill[] = [
   correspondence('read-by-pattern-caption-4', ['pattern-shape', researchWords, [0, 2, 4], [captions.person, captions.place, captions.thing]]),
   correspondence('fill-the-pattern-caption-1', ['filled-shape', researchWords, [0, 2, 4], [terms.marie, terms.university, terms.radioactivity]]),
   design('fill-the-pattern-caption-2', 'flow', 'horizontal', researchGraph()),
-  design('fill-the-pattern-caption-3', 'comparison', 'mirror', [
-    ...discovery.drawing, ...patternRow('rejected-pattern', captions.person, captions.thing, captions.studiedObject, 747),
-    resultMark('reject', '×', 960, 484, 132),
-  ], [discovery.ids]),
+  mismatch('fill-the-pattern-caption-3', captions.studiedObject),
   correspondence('fill-the-pattern-caption-4', ['discovery', discoveryWords, [0, 2], [captions.person, captions.thing], true]),
   design('fill-the-pattern-caption-5', 'flow', 'horizontal', toolScene()),
   design('bootstrap-patterns-caption-1', 'growth', 'tree', [
@@ -271,9 +316,6 @@ export const designedStills: DesignedStill[] = [
     ...added.drawing, ...newPair(),
   ], [added.ids]),
   design('bootstrap-patterns-caption-6', 'flow', 'cycle', sources()),
-  design('where-patterns-stop-caption-4', 'cause', 'vertical', [
-    ...patternRow('known-pattern', captions.person, captions.thing, captions.foundObject, 341), resultMark('outside', '×', 960, 507, 126),
-    ...outside.drawing, stroke('outside-underline', 'M339 861Q960 867 1567 861'),
-  ], [outside.ids]),
+  mismatch('where-patterns-stop-caption-4', captions.foundObject),
   design('whole-captioned', 'flow', 'horizontal', overview()),
 ];

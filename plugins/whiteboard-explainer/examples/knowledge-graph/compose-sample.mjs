@@ -67,7 +67,7 @@ function ink(data, bounds) {
   return {...box, width: box.right - box.left, height: box.bottom - box.top};
 }
 
-const {boxGap: gap, pairGaps: minimumPairGap, edgeParallelRun, stillGeometry, stillProblems, stillSemantics} = require('./scripts/still-layout.cjs');
+const {boxGap: gap, compactGroupChecks, pairGaps: minimumPairGap, edgeParallelRun, stillGeometry, stillProblems, stillSemantics} = require('./scripts/still-layout.cjs');
 
 function drawingFootprint(data, bounds) {
   const rows = [];
@@ -219,11 +219,13 @@ function spacing(sample, strokes, marks, outlines) {
     const x = verticalArrow.connector.from.x;
     return Math.max(x - box.right, box.left - x) - 4;
   })) : null;
-  const boxSpacing = minimumPairGap(boxes, (a, b) =>
+  const inlineRows = sample.compact?.rows ?? sample.sentenceRows?.flatMap(group => group.rows) ?? [];
+  const boxSpacing = minimumPairGap(boxes, (a, b) => inlineRows.some(row => row.includes(a.id) && row.includes(b.id)) ? 16 :
     (a === flag && personBoxes.includes(b)) || (b === flag && personBoxes.includes(a)) ||
       (sample.comparison && personBoxes.includes(a) && personBoxes.includes(b))
       ? 40 : Math.max(a.height, b.height));
-  const textSpacing = minimumPairGap([...text.filter(mark => !quoteIds.has(mark.id)), ...textUnits]);
+  const attached = new Set(strokes.filter(stroke => stroke.judge?.endsWith('-verb-pair')).map(stroke => stroke.id));
+  const textSpacing = minimumPairGap([...text.filter(mark => !quoteIds.has(mark.id) && !attached.has(mark.id)), ...textUnits]);
   return {
     boxes,
     boxGap: boxSpacing.min, textGap: textSpacing.min,
@@ -286,6 +288,7 @@ function semantics(sample, strokes, marks, composites, boxes, lines, shaft) {
   const text = marks.filter(mark => mark.text).map(mark => {
     const word = strokes.find(stroke => stroke.id === mark.id).mark.text;
     const role = mark.id === 'opening-title' ? 'title' : quoteIds.has(mark.id) ? 'source' :
+      sample.compact?.text.includes(mark.id) ? 'pattern' :
       /^[\u00D7\u2713\uFF1D\uFF1F=?]+$/u.test(word) ? 'symbol' : /(?:^award-particle-|^known-pattern-(?:particle|verb)$|^rejected-pattern-(?:particle|verb)$)/.test(mark.id) ? 'pattern' : null;
     return {...mark, role, arrow: relationText.get(mark.id)};
   });
@@ -348,8 +351,18 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     const ends = stroke.connector ? [stroke.connector.from, stroke.connector.to] : [points[0], points.at(-1)];
     return {ids: stroke.boundDrawings, ends};
   });
+  const byId = new Map(strokes.map(stroke => [stroke.id, stroke]));
+  const judgments = marks.filter(mark => /^(?:[×✓？?]|[=＝][？?])$/u.test(byId.get(mark.id).mark.text ?? '') ||
+    /^turn-.*-cross$/.test(mark.id)).map(({id}) => {
+    const target = byId.get(id).judge ?? sample.containment?.find(([, part]) => part === id)?.[0];
+    const path = byId.get(target)?.path?.d;
+    return {id, target, points: path ? pathSamples(path) : []};
+  });
+  const judgmentLeaders = new Map(judgments.filter(({points}) => points.length)
+    .map(({id, points}) => [id, points]));
   const atAttachment = (mark, x, y) => {
     const arrow = attachedArrows.get(mark.id);
+    if (judgmentLeaders.get(mark.id)?.some(p => Math.hypot(p.x - x, p.y - y) <= 6)) return true;
     // An attached arrowhead is 18 by 24 px, plus the pen width and wobble.
     if (contactStrokes.some(stroke => stroke.ids.includes(mark.id) &&
       stroke.ends.some(point => Math.hypot(x - point.x, y - point.y) <= 32))) return true;
@@ -381,6 +394,13 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     levels: sample.treeLevels, containment: sample.containment,
   });
   Object.assign(measuredSpacing.problems, audit.problems, geometry.problems);
+  const phrases = (sample.textUnits ?? []).filter(text => !sample.sentenceRows || !text.some(id => id.startsWith('award-particle-')))
+    .map(text => ({rows: [text], text}));
+  const compact = compactGroupChecks({
+    groups: sample.compact ? [sample.compact] : [...phrases, ...(sample.sentenceRows ?? [])],
+    parts: [...marks, ...labelBoxes, ...composites], judgments,
+  });
+  Object.assign(measuredSpacing.problems, compact.problems);
   const inside = Math.max(...sample.groups.flatMap(group => {
     const items = group.items.map(collect);
     return items.length === 1 ? [0] : items.map((item, i) =>
@@ -396,6 +416,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     minText, mainHeights, illustrationShare, tallestSupporting, clearance,
     edgeRun: edgeParallelRun(relationArrows.map(stroke => pathSamples(arrowShaft(stroke))), bbox), relationLengths,
     ...measuredSpacing, partGap: geometry.partGap, paperGap: geometry.paperGap, treeGaps: geometry.treeGaps,
+    rowGaps: compact.rowGaps, relatedGaps: compact.relatedGaps, markGaps: compact.markGaps,
     nearest: nearest.id, nearestPoint: nearest.point,
     labelAttachments: audit.labelAttachments, mainSubjects: audit.mainSubjects,
     textBounds: marks.filter(mark => mark.text).map(({id, left, top, right, bottom}) =>
@@ -547,6 +568,9 @@ try {
         ${Object.keys(m.relationLengths).length ? `<dt>Relation arrows</dt><dd>${Object.values(m.relationLengths).map(length => fmt(length) + ' px').join(' / ')}</dd>` : ''}
         <dt>Min. box gap</dt><dd>${m.boxGap === null ? '—' : fmt(m.boxGap)} px</dd>
         <dt>Min. clearance between parts</dt><dd>${m.partGap === null ? '—' : fmt(m.partGap) + ' px'}</dd>
+        ${m.rowGaps.length ? `<dt>Max. phrase gap</dt><dd>${fmt(Math.max(...m.rowGaps.map(gap => gap.ratio)), 2)} text heights</dd>` : ''}
+        ${m.relatedGaps.length ? `<dt>Max. related row gap</dt><dd>${fmt(Math.max(...m.relatedGaps.map(gap => gap.ratio)), 2)} text heights</dd>` : ''}
+        ${m.markGaps.length ? `<dt>Max. judgment-mark distance</dt><dd>${fmt(Math.max(...m.markGaps.map(gap => gap.distance)))} px</dd>` : ''}
         ${m.treeGaps.length ? `<dt>Vertical gaps between tree levels</dt><dd>${m.treeGaps.map(gap => gap + ' px').join(' / ')}</dd>` : ''}
         <dt>Min. text gap</dt><dd>${m.textGap === null ? 'One label' : fmt(m.textGap) + ' px'}</dd>
         ${m.padding === null ? '' : `<dt>Min. entity padding</dt><dd>${fmt(m.padding)} px</dd>`}

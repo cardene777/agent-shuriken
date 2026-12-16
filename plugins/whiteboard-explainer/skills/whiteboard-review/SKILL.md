@@ -11,6 +11,8 @@ Talk to the user in the language they write in.
 
 Verify that each view declares the caption’s relation shape, places its parts with that layout inside the shared art area, then passes the audit. Never approve placement by hand against the full frame.
 
+Check maximum gaps as well as clearance. For compact correspondence, check that words read as a sentence, that the group was sized uniformly, and that each judgment mark touches its comparison line or is within 24 px of its declared target.
+
 After a frame-region or shared-component edit, require a fresh audit of every chapter and inspect each `review/chN-contact.png` before sharing. Compare legacy chapter 1 to its approved output. Require the composition layouts in new chapters.
 
 1. Read the narration alone, from the opening to the last line, before looking at stills. Check that each line follows in meaning, the example answers the opening question, every introduced item returns, and each chapter takes up the previous handoff. Give the transcript and board words to a fresh reader who has never seen the topic. Ask for every word they cannot explain and review the narration with the Japanese speaking checklist when available. Check the term list and the preceding explanation independently of the recorded links. Flag claims that need evidence and lines that describe the pen without explaining the result.

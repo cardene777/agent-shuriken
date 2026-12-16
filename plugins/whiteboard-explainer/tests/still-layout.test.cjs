@@ -1,8 +1,44 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {pairGaps, edgeParallelRun, stillGeometry, stillProblems, stillSemantics} = require('../engine/scripts/still-layout.cjs');
+const {compactGroupChecks, pairGaps, edgeParallelRun, stillGeometry, stillProblems, stillSemantics} = require('../engine/scripts/still-layout.cjs');
 
 const part = (id, left, top, right, bottom) => ({id, left, top, right, bottom});
+
+test('both old mismatch stills fail stretched-row and unattached-cross checks', () => {
+  for (const fixture of [
+    {id: 'fill-the-pattern-caption-3', source: [306, 308, 1616, 359], patternY: 831, crossY: 546},
+    {id: 'where-patterns-stop-caption-4', source: [293, 798, 1600, 859], patternY: 368, crossY: 513},
+  ]) {
+    const {id, source, patternY, crossY} = fixture;
+    const phrase = ['source'];
+    const pattern = ['person', 'particle', 'thing', 'verb'];
+    const parts = [
+      part('source', ...source),
+      part('person', 457, patternY - 60, 583, patternY + 60),
+      part('particle', 706, patternY - 24, 756, patternY + 24),
+      part('thing', 913, patternY - 60, 1047, patternY + 60),
+      part('verb', 1219, patternY - 25, 1501, patternY + 25),
+      part(id, 907, crossY, 1013, crossY + 66),
+    ];
+    const rows = source[1] < patternY ? [phrase, pattern] : [pattern, phrase];
+    const report = compactGroupChecks({parts, groups: [{rows, text: ['source', 'particle', 'verb']}], judgments: [{id}]});
+    assert.ok(report.problems.stretchedRows.length, id);
+    assert.ok(report.problems.stretchedRelations.length, id);
+    assert.equal(report.problems.floatingMarks.length, 1, id);
+  }
+});
+
+test('compact proportions survive uniform enlargement and a mark can sit on its own connector', () => {
+  const parts = [part('sentence', 0, 0, 240, 40), part('slot', 0, 100, 75, 170),
+    part('verb', 92, 110, 240, 150), part('cross', 154, 55, 185, 90)];
+  const groups = [{rows: [['sentence'], ['slot', 'verb']], text: ['sentence', 'verb']}];
+  const report = compactGroupChecks({parts, groups, judgments: [{id: 'cross', points: [{x: 165, y: 73}]}]});
+  assert.deepEqual(report.problems, {stretchedRows: [], stretchedRelations: [], floatingMarks: []});
+  const scaled = parts.map(({id, left, top, right, bottom}) => part(id, left * 2, top * 2, right * 2, bottom * 2));
+  const bigger = compactGroupChecks({parts: scaled, groups});
+  assert.deepEqual(bigger.rowGaps, report.rowGaps);
+  assert.deepEqual(bigger.relatedGaps, report.relatedGaps);
+});
 const points = (...segments) => segments.flatMap(([x1, y1], i) => {
   if (i === 0) return [{x: x1, y: y1}];
   const [x0, y0] = segments[i - 1];
