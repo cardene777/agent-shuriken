@@ -3,7 +3,8 @@ import {copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile} from
 import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 
-const [projectPath, outputPath, voice, replacementsPath] = process.argv.slice(2);
+const restStills = process.argv.includes('--rest-stills');
+const [projectPath, outputPath, voice, replacementsPath] = process.argv.slice(2).filter(arg => arg !== '--rest-stills');
 if (!projectPath || !outputPath || !['female', 'male'].includes(voice)) {
   throw new Error('Pass the scaffolded project, output directory, female or male, and optional replacement clips JSON.');
 }
@@ -13,7 +14,7 @@ const replacements = replacementsPath ? JSON.parse(await readFile(replacementsPa
 process.chdir(project);
 const require = createRequire(join(project, 'package.json'));
 const {bundle} = require('@remotion/bundler');
-const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
+const {openBrowser, renderFrames, renderStill, selectComposition} = require('@remotion/renderer');
 const narr = require('./scripts/narration.cjs');
 const encoding = require('./scripts/browser-encode.json');
 const [filterOption, videoFilters, ...videoEncoding] = encoding.video;
@@ -115,55 +116,71 @@ try {
   const renderer = {serveUrl, puppeteerInstance: browser};
   const inputProps = {pictures};
   const composition = await selectComposition({...renderer, id: 'chapter-two-approved', inputProps});
-  await renderFrames({...renderer, composition, inputProps, muted: true, concurrency: 2,
-    outputDir: work, imageFormat: 'png', onStart: () => console.log(`Drawing ${pictures.length} distinct frames (${voice})`),
-    onFrameUpdate: count => { if (count % 100 === 0) console.log(`Drawn ${count}/${pictures.length}`); }});
-  const files = (await readdir(work)).filter(file => file.endsWith('.png')).sort();
-  if (files.length !== pictures.length) throw new Error('Missing rendered frames');
-  const concat = join(work, 'pictures.txt');
-  await writeFile(concat, files.map((file, i) =>
-    `file ${file}\noption framerate ${FPS}\nduration ${(holds[i] / FPS).toFixed(9)}\n`).join('') +
-    `file ${files.at(-1)}\noption framerate ${FPS}\n`);
-  const unchanged = !changed.length && JSON.stringify(old.cues) === JSON.stringify(cues);
-  const audio = unchanged ? oldFile : join(work, 'narration.wav');
-  if (!unchanged && !changed.length) {
-    execFileSync('python3', [join(project, 'scripts/insert-narration-pauses.py'), oldFile, audio,
-      JSON.stringify({fps: FPS, pauses, frames})], {stdio: 'inherit'});
-  } else if (!unchanged) {
-    const mix = join(work, 'mix.json');
-    await writeFile(mix, JSON.stringify({fps: FPS, frames, cues: cues.map(cue => ({
-      id: cue.id, start: cue.start, file: clips[cue.id].file,
-    }))}));
-    execFileSync('python3', [join(project, 'scripts/voice_mix.py'), mix, audio], {stdio: 'inherit'});
+  if (restStills) {
+    const requested = new Set(['bootstrap-patterns-caption-7', 'where-patterns-stop-caption-3']);
+    const proof = [];
+    for (const view of views.filter(view => requested.has(view.id))) {
+      const lastRest = (wipes.find(wipe => wipe.id === view.id)?.start ?? view.end) - 1;
+      for (const [position, at] of [['checkpoint', view.checkpoint], ['last-rest', lastRest]]) {
+        let end = 0;
+        const frame = holds.findIndex(hold => (end += hold) > at);
+        const name = voice + '-' + view.id + '-' + position + '.png';
+        await renderStill({...renderer, composition, inputProps, frame, imageFormat: 'png', output: join(out, name)});
+        proof.push({id: view.id, position, at, seconds: at / FPS, name});
+      }
+    }
+    await writeFile(join(out, voice + '.json'), JSON.stringify(proof, null, 2) + '\n');
+  } else {
+    await renderFrames({...renderer, composition, inputProps, muted: true, concurrency: 2,
+      outputDir: work, imageFormat: 'png', onStart: () => console.log(`Drawing ${pictures.length} distinct frames (${voice})`),
+      onFrameUpdate: count => { if (count % 100 === 0) console.log(`Drawn ${count}/${pictures.length}`); }});
+    const files = (await readdir(work)).filter(file => file.endsWith('.png')).sort();
+    if (files.length !== pictures.length) throw new Error('Missing rendered frames');
+    const concat = join(work, 'pictures.txt');
+    await writeFile(concat, files.map((file, i) =>
+      `file ${file}\noption framerate ${FPS}\nduration ${(holds[i] / FPS).toFixed(9)}\n`).join('') +
+      `file ${files.at(-1)}\noption framerate ${FPS}\n`);
+    const unchanged = !changed.length && JSON.stringify(old.cues) === JSON.stringify(cues);
+    const audio = unchanged ? oldFile : join(work, 'narration.wav');
+    if (!unchanged && !changed.length) {
+      execFileSync('python3', [join(project, 'scripts/insert-narration-pauses.py'), oldFile, audio,
+        JSON.stringify({fps: FPS, previous: old.cues, cues, frames})], {stdio: 'inherit'});
+    } else if (!unchanged) {
+      const mix = join(work, 'mix.json');
+      await writeFile(mix, JSON.stringify({fps: FPS, frames, cues: cues.map(cue => ({
+        id: cue.id, start: cue.start, file: clips[cue.id].file,
+      }))}));
+      execFileSync('python3', [join(project, 'scripts/voice_mix.py'), mix, audio], {stdio: 'inherit'});
+    }
+    const output = join(work, name);
+    const encode = [
+      ...(changed.length ? ['-af', `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=${Math.round(frames * 48000 / FPS)}`] : []),
+      '-c:a', 'aac', '-b:a', '160k'];
+    // Limit the picture frames before muxing existing AAC so the frame limit cannot drop its last packet.
+    const picture = unchanged ? join(work, 'picture.mp4') : output;
+    const audioInput = unchanged ? [] : ['-i', audio];
+    const audioStream = unchanged ? ['-an'] : ['-map', '1:a:0', ...encode];
+    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', concat, ...audioInput,
+      '-map', '0:v:0', ...audioStream,
+      filterOption, `fps=${FPS},${videoFilters}`, '-frames:v', String(frames),
+      ...videoEncoding, ...encoding.container, picture], {stdio: 'inherit'});
+    if (unchanged) {
+      execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', picture, '-i', audio,
+        '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', ...encoding.container, output], {stdio: 'inherit'});
+    }
+    checkDeliveryEncode(output);
+    if (Math.abs(narr.trackDuration(output, 'v:0') - frames / FPS) > 1 / FPS) throw new Error('Picture duration differs from cues');
+    checkAudioSilence(output, lines, cues, FPS, pauses);
+    const report = {voice, clips, cues, fps: FPS, duration: frames / FPS, storyboard: {views, captions, title, wipes, pauses}};
+    await writeFile(narr.sidecar(output), JSON.stringify(report, null, 2) + '\n');
+    await writeFile(openingReportPath(output), JSON.stringify(openingReport(output, story, chapter)) + '\n');
+    await rename(output, join(out, name));
+    await rename(narr.sidecar(output), narr.sidecar(join(out, name)));
+    await rename(openingReportPath(output), openingReportPath(join(out, name)));
+    if (!changed.length && oldFile !== join(out, name)) execFileSync('python3',
+      [join(project, 'scripts/check-narration-pauses.py'), oldFile, join(out, name)], {stdio: 'inherit'});
+    require('./scripts/check-approved-storyboard.cjs').checkApprovedStoryboard(join(out, name), review, report);
   }
-  const output = join(work, name);
-  const encode = [
-    ...(changed.length ? ['-af', `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=${Math.round(frames * 48000 / FPS)}`] : []),
-    '-c:a', 'aac', '-b:a', '160k'];
-  // Limit the picture frames before muxing existing AAC so the frame limit cannot drop its last packet.
-  const picture = unchanged ? join(work, 'picture.mp4') : output;
-  const audioInput = unchanged ? [] : ['-i', audio];
-  const audioStream = unchanged ? ['-an'] : ['-map', '1:a:0', ...encode];
-  execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', concat, ...audioInput,
-    '-map', '0:v:0', ...audioStream,
-    filterOption, `fps=${FPS},${videoFilters}`, '-frames:v', String(frames),
-    ...videoEncoding, ...encoding.container, picture], {stdio: 'inherit'});
-  if (unchanged) {
-    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', picture, '-i', audio,
-      '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', ...encoding.container, output], {stdio: 'inherit'});
-  }
-  checkDeliveryEncode(output);
-  if (Math.abs(narr.trackDuration(output, 'v:0') - frames / FPS) > 1 / FPS) throw new Error('Picture duration differs from cues');
-  checkAudioSilence(output, lines, cues, FPS, pauses);
-  const report = {voice, clips, cues, fps: FPS, duration: frames / FPS, storyboard: {views, captions, title, wipes, pauses}};
-  await writeFile(narr.sidecar(output), JSON.stringify(report, null, 2) + '\n');
-  await writeFile(openingReportPath(output), JSON.stringify(openingReport(output, story, chapter)) + '\n');
-  await rename(output, join(out, name));
-  await rename(narr.sidecar(output), narr.sidecar(join(out, name)));
-  await rename(openingReportPath(output), openingReportPath(join(out, name)));
-  if (!changed.length && oldFile !== join(out, name)) execFileSync('python3',
-    [join(project, 'scripts/check-narration-pauses.py'), oldFile, join(out, name)], {stdio: 'inherit'});
-  require('./scripts/check-approved-storyboard.cjs').checkApprovedStoryboard(join(out, name), review, report);
 } finally {
   await browser?.close({silent: true});
   await Promise.all([serveUrl, work, entry].filter(Boolean).map(path => rm(path, {recursive: true, force: true})));

@@ -16,23 +16,22 @@ def insert_pauses(previous, output, plan):
     def size(frames):
         return round(frames * rate / plan["fps"]) * 2
 
-    cursor = written = 0
+    if len(plan["previous"]) != len(plan["cues"]):
+        raise ValueError("The approved speech cue count changed")
+    written = 0
     final_size = size(plan["frames"])
     with wave.open(output, "wb") as voice:
         voice.setparams((1, 2, rate, 0, "NONE", ""))
-        for pause in plan["pauses"]:
-            position = size(pause["at"])
-            if position < cursor or position > len(samples):
-                raise ValueError("Pause must follow an existing speech cue")
-            span = samples[cursor:position]
-            silence = size(pause["frames"])
-            voice.writeframesraw(span)
-            voice.writeframesraw(bytes(silence))
-            written += len(span) + silence
-            cursor = position
-        tail = samples[cursor:cursor + final_size - written]
-        voice.writeframesraw(tail)
-        voice.writeframesraw(bytes(final_size - written - len(tail)))
+        for old, cue in zip(plan["previous"], plan["cues"]):
+            start, end = size(cue["start"]), size(cue["end"])
+            old_start, old_end = size(old["start"]), size(old["end"])
+            if (old["id"] != cue["id"] or old_end - old_start != end - start
+                    or not 0 <= old_start < old_end <= len(samples) or not written <= start < end <= final_size):
+                raise ValueError("Cannot place approved speech cue " + cue["id"])
+            voice.writeframesraw(bytes(start - written))
+            voice.writeframesraw(samples[old_start:old_end])
+            written = end
+        voice.writeframesraw(bytes(final_size - written))
 
 
 if __name__ == "__main__":

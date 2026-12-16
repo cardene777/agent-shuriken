@@ -85,6 +85,8 @@ const evidence = {...Object.fromEntries(baseline.map(key => [key, 'baseline'])),
   eraserProof: wipes.length > 0 && wipes.every(event => event.visible >= 100),
   eraserEvents: wipes.length > 0 && wipes.every(event => event.visible >= 100),
   browserDelivery: !!checkDeliveryEncode(file),
+  reviewChapterPages: local('./scripts/make-pages.cjs').reviewChapterPages(
+    readFileSync(join(project, 'out/review/index.html'), 'utf8'), story.chapters.length),
 };
 console.log(JSON.stringify({evidence, proof, wipes, cadence, captionFaults, sync, penIssues,
   captionSamples: captionFrames.length, drawGroups: draw.length, headingReference: headingMetrics(presentationPixels(frame(330)).heading)}));

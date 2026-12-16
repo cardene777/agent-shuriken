@@ -6,6 +6,7 @@ const {frame, frameRegions} = require('../src/videos/whiteboard/board/compositio
 const {eraseEvents, eraserPixels, fixedPenProblems} = require('../src/videos/whiteboard/board/presentationMotion.cjs');
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {colorMatch} = require('./check-color-match.cjs');
+const {arrowheadMetrics, rgbInk, missingRestInk} = require('./check-arrowheads.cjs');
 
 const width = frame.width / 4, height = frame.height / 4, band = Math.floor(frameRegions().caption.y / 4);
 const boardSize = width * band;
@@ -89,15 +90,17 @@ function checkApprovedStoryboard(file, review, report, extract) {
   if (!['1920,1080,1:1', '1920,1080,N/A'].includes(size)) {
     throw new Error('Approved storyboard requires 1920 × 1080 square pixels: ' + size);
   }
+  const lastRest = new Map(views.map(view => [view.id, (wipes?.find(wipe => wipe.id === view.id)?.start ?? view.end) - 1]));
+  const checkpointsFor = view => [...new Set([view.rest, view.checkpoint, lastRest.get(view.id)])];
   const drawingFrames = ({bodyStart, rest}) => [.25, .5, .75].map(fraction =>
     Math.floor(bodyStart + (rest - bodyStart) * fraction));
-  const frames = [...new Set([title.rest, ...views.flatMap(view => [view.rest, view.checkpoint, ...drawingFrames(view)]),
+  const frames = [...new Set([title.rest, ...views.flatMap(view => [...checkpointsFor(view), ...drawingFrames(view)]),
     ...captions.map(({frame}) => frame)])].sort((a, b) => a - b);
   const decoded = decode(file, frames);
   if (decoded.length !== frames.length * frameSize) throw new Error('Incomplete storyboard samples');
   const frameAt = frame => decoded.subarray(frames.indexOf(frame) * frameSize, (frames.indexOf(frame) + 1) * frameSize);
   const checkColor = story.every(view => view.color?.contrast >= 4.5 && !view.color.failures.length);
-  const colorFrames = [...new Set(views.flatMap(view => [view.rest, view.checkpoint]))].sort((a, b) => a - b);
+  const colorFrames = [...new Set(views.flatMap(checkpointsFor))].sort((a, b) => a - b);
   const colorVideo = checkColor ? decode(file, colorFrames, 'rgb24') : null;
   if (colorVideo && colorVideo.length !== colorFrames.length * frameSize * 3) throw new Error('Incomplete color samples');
   const actualTitle = inkMask(frameAt(title.rest));
@@ -134,20 +137,16 @@ function checkApprovedStoryboard(file, review, report, extract) {
   if (wipes) {
     const expected = eraseEvents([{...title, id: 'title'}, ...views], report.fps);
     if (JSON.stringify(wipes) !== JSON.stringify(expected)) failures.push('Missing declared erase events');
-    let missing = false;
     for (const wipe of wipes) {
       if (eraserPixels(chrome(wipe.sample)) >= 20) continue;
       failures.push(wipe.id + ': no outlined eraser during the declared wipe');
-      missing = true;
     }
-    if (!missing && JSON.stringify(wipes) === JSON.stringify(expected)) {
-      const approvals = join(review, 'ch2-approval-evidence.json');
-      if (hasLedger) {
-        const evidence = JSON.parse(readFileSync(approvals, 'utf8'));
-        require('./approved-proofs.cjs').verifyApprovals(ledger,
-          {...evidence, ...Object.hasOwn(evidence, 'entityColors') && {entityColors: checkColor},
-            fixedPenCadence: speedIssues.length === 0, eraserEvents: true, browserDelivery}, 'video');
-      }
+    for (const view of views) {
+      const wipe = wipes.find(wipe => wipe.id === view.id);
+      if (!wipe) continue;
+      const next = views[views.indexOf(view) + 1];
+      const spokenEnd = next?.cueIndex !== view.cueIndex ? report.cues[view.cueIndex]?.end : undefined;
+      if (spokenEnd > wipe.start) failures.push(view.id + ': erasing interrupts its narration');
     }
   }
   const results = views.map((view, i) => {
@@ -156,7 +155,7 @@ function checkApprovedStoryboard(file, review, report, extract) {
     const colorStill = colorVideo && decode(still, undefined, 'rgb24');
     const reference = inkMask(approved, view.heading);
     const expected = bounds(reference);
-    const checkpoints = [...new Set([view.rest, view.checkpoint])];
+    const checkpoints = checkpointsFor(view);
     if (!story[i].textBounds?.length) throw new Error(view.id + ': missing approved text bounds');
     let maxDelta = 0, maxScale = 0, maxInkDifference = 0, minText = Infinity, minColorMatch = 1;
     for (const checkpoint of checkpoints) {
@@ -166,6 +165,9 @@ function checkApprovedStoryboard(file, review, report, extract) {
         minColorMatch = Math.min(minColorMatch, colorMatch(colorVideo.subarray(offset, offset + frameSize * 3),
           colorStill, width, view.heading ? Math.floor(headingBottom / 4) : 0, band));
       }
+      const loss = missingRestInk(actual, reference, width, view.heading ? Math.floor(headingBottom / 4) : 0, band);
+      if (loss.length) failures.push(view.id + ': incomplete artwork at rest (frame ' + checkpoint +
+        ', ' + loss.length + ' affected regions)');
       const box = bounds(actual);
       maxDelta = Math.max(maxDelta, ...Object.keys(box).map(key => Math.abs(box[key] - expected[key]) * 4));
       for (const [low, high] of [['left', 'right'], ['top', 'bottom']]) {
@@ -227,6 +229,13 @@ function checkApprovedStoryboard(file, review, report, extract) {
       }
       previous = {ink, marker};
     }
+    const heads = story[i].arrowheads ?? [];
+    if (heads.length) {
+      const darkAt = rgbInk(chrome(lastRest.get(view.id)), frame.width);
+      for (const head of heads) if (!arrowheadMetrics(head, darkAt).pass) {
+        failures.push(view.id + ': clipped or squashed rendered arrowhead ' + head.id);
+      }
+    }
     if (minColorMatch < .7) failures.push(view.id + ': rendered colors differ from the storyboard');
     return {id: view.id, frame: view.checkpoint, maxDelta, maxScale, maxInkDifference, minText, minColorMatch};
   });
@@ -255,6 +264,11 @@ function checkApprovedStoryboard(file, review, report, extract) {
     }
   }
   if (failures.length) throw new Error(failures.join('\n'));
+  if (hasLedger) {
+    const evidence = JSON.parse(readFileSync(join(review, 'ch2-approval-evidence.json'), 'utf8'));
+    require('./approved-proofs.cjs').verifyApprovals(ledger, {...evidence, entityColors: checkColor,
+      fixedPenCadence: true, eraserEvents: !!wipes?.length, browserDelivery, completeRest: true}, 'video');
+  }
   if (extract) {
     mkdirSync(extract, {recursive: true});
     ff(['-y', '-i', file, '-an', '-vf', filterFor(results.map(view => view.frame)), '-fps_mode', 'passthrough',

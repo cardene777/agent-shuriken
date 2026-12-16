@@ -42,6 +42,12 @@ Inspect every captioned still, including the opening and the overview, and show 
 
 Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a legacy PNG. For new compositions, also pass measured labels, parts and relation arrows to `scripts/still-layout.cjs` as in the knowledge graph sample. Bounding boxes alone cannot identify an arrow's subject or label.
 
+### Chapter review and resting artwork
+
+A review opens to one chapter and keeps a chapter picker, contents and per-chapter voice switch. A scene link opens its own chapter. Hidden chapter players pause.
+
+Use the shared directed connector. Its nominal wings are 30 px long at a 60-degree opening at 1920 × 1080. The end tangent controls both wings, with the tip stopping 5 px before the target port. Keep both wings outside boxes and check that both appear in the finished image. Close signpost outlines, including the bottom edge. Compare the first, checkpoint and last resting frames against the still, using small regions so a missing edge or illustration cannot hide in the overall ink count. When leaving a narration cue, wait for it to finish before wiping its final view.
+
 ### Entity colors
 
 Use the shared palette in `entityPalette.tsx` in every chapter. People use ochre, places teal, things blue-gray, and awards and years violet. An entity box and its name share the same ink. A relation arrow and its label take the destination type. Use the same typed outlines for the person and flask in wrong-pair glyphs. Draw source words in dark ink over the shared 20% wash. Thing words use the chapter one teal wash, while their entity boxes and relation arrows use blue-gray. Keep headings violet. Reserve red for judgments or one focus per view. Verify text contrast of at least 4.5:1 in the proof and compare the video’s rendered color to the storyboard.

@@ -1,6 +1,7 @@
 import {createElement} from 'react';
+import {getLength, getTangentAtLength} from '@remotion/paths';
 import {enclosure, icon, label, leftLabel, pen, type Stroke} from '../part1/chapterCore';
-import {writingWidth, type IconName, type Point} from '../kit';
+import {PathArrow, Trace, arrowStrokePath, writingWidth, type IconName, type Point} from '../kit';
 import {researcherCharacter, type PictureInk} from './pictureStoryboard';
 import {sourceHighlightColor, SourceHighlight, type EntityKind} from './entityPalette';
 
@@ -16,7 +17,8 @@ export function connectorLabel(id: string, text: string, x: number, y: number, s
   return {...letter(id, text, x, y, size), connectorAnchor: true as const};
 }
 
-export type ConnectorStroke = Stroke & {connector: {from: Point; to: Point}};
+export type ConnectorStroke = Stroke & {connector: {from: Point; to: Point}; headless?: true;
+  head?: {tip: Point; left: Point; right: Point}};
 
 export function letter(id: string, text: string, x: number, y: number, size = bodySize, color = boardInk) {
   return label(id, text, x, y, size, color);
@@ -163,17 +165,37 @@ export function graphNode(id: string, name: string, kind: Kind, x: number, y: nu
   ];
 }
 
+function directedConnector(id: string, from: Point, to: Point, shaft: string, color: string): ConnectorStroke {
+  const length = getLength(shaft);
+  const tangent = getTangentAtLength(shaft, length - 1e-6);
+  if (!tangent || length < 10) throw new Error(id + ': arrow needs a terminal direction');
+  const direction = Math.atan2(tangent.y, tangent.x);
+  const dx = Math.cos(direction), dy = Math.sin(direction);
+  const tip = {x: to.x - 5 * dx, y: to.y - 5 * dy};
+  const left = {x: tip.x - 26 * dx - 15 * dy, y: tip.y - 26 * dy + 15 * dx};
+  const right = {x: tip.x - 26 * dx + 15 * dy, y: tip.y - 26 * dy - 15 * dx};
+  const end = `${to.x} ${to.y}`;
+  const head = {tip, left, right};
+  const d = arrowStrokePath(shaft.slice(0, -end.length) + `${tip.x} ${tip.y}`, head);
+  return {...pen(id, d, color), arrowShaft: shaft, head, connector: {from, to},
+    draw: p => createElement(PathArrow, {d, p, color})};
+}
+
 export function connector(id: string, from: Point, to: Point,
   options: {bend?: Point; arrow?: boolean; accent?: boolean; color?: string} = {}): ConnectorStroke {
-  const start = options.bend ?? from;
-  const length = Math.hypot(to.x - start.x, to.y - start.y);
-  const dx = (to.x - start.x) / length, dy = (to.y - start.y) / length;
-  const tip = `${to.x} ${to.y}`;
-  const shaft = options.bend ? `Q${start.x} ${start.y} ${tip}` : `L${tip}`;
-  const head = options.arrow === false ? '' :
-    ` L${to.x - 18*dx - 12*dy} ${to.y - 18*dy + 12*dx} L${tip} L${to.x - 18*dx + 12*dy} ${to.y - 18*dy - 12*dx}`;
+  const end = `${to.x} ${to.y}`;
+  const shaft = `M${from.x} ${from.y} ${options.bend ? `Q${options.bend.x} ${options.bend.y} ${end}` : `L${end}`}`;
   const color = options.color ?? (options.accent ? boardAccent : boardInk);
-  return {...pen(id, `M${from.x} ${from.y} ${shaft}${head}`, color, 7), connector: {from, to}};
+  return options.arrow === false ? {...pen(id, shaft, color, 7), connector: {from, to}, arrowShaft: shaft, headless: true}
+    : directedConnector(id, from, to, shaft, color);
+}
+
+export function signpostBanner(id: string, x: number, y: number, width: number, height: number) {
+  const w = width / 2, h = height / 2, notch = width * .065;
+  const path = `M${-w} ${h} V${-h} H${w} L${w - notch} 0 L${w} ${h} Z`;
+  return {...enclosure(id, x, y, width, height, boardInk, [], false, path), closedOutline: true,
+    draw: (p: number) => createElement('g', {transform: `translate(${x} ${y})`},
+      createElement(Trace, {d: path, p, color: boardInk, width: 4.5, tip: true}))};
 }
 
 type PortPart = {id: string; x: number; y: number; width: number; height: number};
@@ -191,11 +213,7 @@ export function facingConnector(id: string, parent: PortPart, child: PortPart,
   const approach = (to.y - from.y) * .65;
   const first = bend?.x ?? from.x, last = bend?.x ?? to.x;
   const shaft = `M${from.x} ${from.y} C${first} ${from.y + approach} ${last} ${to.y - approach} ${to.x} ${to.y}`;
-  const tangent = {x: to.x - last, y: approach};
-  const length = Math.hypot(tangent.x, tangent.y);
-  const dx = tangent.x / length, dy = tangent.y / length;
-  const head = ` M${to.x - 18*dx - 12*dy} ${to.y - 18*dy + 12*dx} L${to.x} ${to.y} L${to.x - 18*dx + 12*dy} ${to.y - 18*dy - 12*dx}`;
-  return {...pen(id, shaft + head, boardInk, 7), connector: {from, to}, arrowTargets: [parent.id, child.id],
+  return {...directedConnector(id, from, to, shaft, boardInk), arrowTargets: [parent.id, child.id],
     facing: direction, arrowShaft: shaft};
 }
 

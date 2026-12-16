@@ -55,7 +55,7 @@ const drawings: Omit<SheetArt, 'x' | 'y' | 'scale'>[] = [
     ...graphNode('marie', terms.marie, '人', 2065, 630, 468),
     ...graphNode('university', terms.university, '場所', 2755, 494, 285),
     ...graphNode('subject', terms.radioactivity, '物', 2755, 752, 285),
-    ...graphEdge('studied-at', p(2320, 616), p(2591, 510), '研究した場所', p(2445, 477)),
+    ...graphEdge('studied-at', p(2320, 616), p(2591, 510), '研究した場所', p(2445, 468)),
     ...graphEdge('studied', p(2320, 644), p(2591, 740), '研究した', p(2454, 760)),
     ...graphEdge('discovered', p(2320, 877), p(2591, 921), '発見した', p(2440, 813)),
   ]},

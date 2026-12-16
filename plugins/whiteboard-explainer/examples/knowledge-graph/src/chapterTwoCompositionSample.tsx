@@ -8,7 +8,7 @@ import {videoFrame} from './videos/whiteboard/board/pageFrame';
 import {entityPalette} from './videos/whiteboard/board/entityPalette';
 import {chapterTitleCard, PresentationInk, sectionHeading} from './videos/whiteboard/board/PresentationChrome';
 import {illustrationInkWidth, referenceIllustration} from './videos/whiteboard/board/referenceIllustrations';
-import {boardAccent, boardInk, connector, facingConnector, letter, sentenceTypeHighlights, symbol}
+import {boardAccent, boardInk, connector, facingConnector, letter, sentenceTypeHighlights, signpostBanner, symbol}
   from './videos/whiteboard/board/teachingDrawingParts';
 import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {enclosure, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
@@ -143,8 +143,8 @@ const mirror = (x: number) => videoFrame.width - x;
 const graphSize = .93;
 const nameY = 688, nameHeight = 103, labelWidth = 472, labelSize = 52;
 const personX = 678, objectX = 338;
-const peopleY = 475, objectY = 297, objectLabelY = 453, objectLabelHeight = 106;
-const leftRelation = {from: point(599, 529), bend: point(462, 542), to: point(410, 506)};
+const peopleY = 475, objectY = 289, objectLabelY = 445, objectLabelHeight = 106;
+const leftRelation = {from: point(599, 529), bend: point(410, 529), to: point(410, 498)};
 const graph = [
   {id: 'left', place: (x: number) => x, name: terms.marie, person: 'peep-bun',
     object: terms.polonium, symbol: 'flask', relation: captions.discovered},
@@ -170,7 +170,7 @@ const branches: Group[] = graph.map(g => {
     roundedBox(g.id + '-person-box', g.place(personX), nameY, Math.ceil(writingWidth(g.name, labelSize)) + 50, nameHeight, person, 4.5),
     letter(g.id + '-name', g.name, g.place(personX), nameY - 1, labelSize, person),
     relationArrow(g, object),
-    letter(g.id + '-edge-label', g.relation, g.place(467), 582, labelSize, object),
+    letter(g.id + '-edge-label', g.relation, g.place(455), 582, labelSize, object),
   ]]};
 });
 const entities = graph.flatMap(({id}) => [
@@ -180,16 +180,10 @@ const entities = graph.flatMap(({id}) => [
 const graphIllustrations = graph.flatMap(({id}) => [id + '-person', id + '-object']);
 
 const dashY = 510;
-const flagX = centerX, flagY = 830, flagWidth = 214, flagHeight = 86;
+const flagX = centerX, flagY = 843, flagWidth = 238, flagHeight = 112;
 const flagHalf = flagHeight / 2;
 const flagPort = flagY - flagHalf;
-const flagPath = `M-103 ${flagHalf}H-108Q-112 0 -108 ${-flagHalf}H105L92 0L105 ${flagHalf}H100`;
-const followupFlag = {
-  ...enclosure('identity-flag', flagX, flagY, flagWidth, flagHeight, boardInk, [], false, flagPath),
-  draw: (p: number) => <g transform={`translate(${flagX} ${flagY})`}>
-    <Trace d={flagPath} p={p} color={boardInk} width={4.5} tip/>
-  </g>,
-};
+const followupFlag = signpostBanner('identity-flag', flagX, flagY, flagWidth, flagHeight);
 function identity(resolvedLater: boolean): Stroke[] {
   const color = resolvedLater ? boardAccent : boardInk;
   const leftDashes = [767, 807, 847];
@@ -202,7 +196,7 @@ function identity(resolvedLater: boolean): Stroke[] {
     ...resolvedLater ? [
       connector('identity-followup', point(centerX, dashY + 56), point(centerX, flagPort)),
       followupFlag,
-      letter('identity-signpost', captions.laterChapter, flagX - 6, flagY + 5, 49),
+      letter('identity-signpost', captions.laterChapter, flagX - 6, flagY, 49),
     ] : [],
   ];
 }

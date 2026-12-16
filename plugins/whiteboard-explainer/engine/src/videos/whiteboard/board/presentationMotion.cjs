@@ -3,6 +3,7 @@ function eraseEvents(views, fps) {
   return views.slice(0, -1).map(view => {
     const start = view.end - duration;
     if (start <= view.rest) throw new Error(view.id + ': leave time for the finished art and the eraser');
+    if (view.spokenThrough > start) throw new Error(view.id + ': wait for the narration before erasing');
     return {id: view.id, start, end: view.end, sample: start + Math.floor(duration / 2)};
   });
 }
@@ -16,20 +17,22 @@ function planFixedPen(views, sourceCues, fps) {
     const start = Math.max(view.start + offset, nextStart);
     const bodyStart = start + view.headingFrames;
     const rest = bodyStart + view.naturalFrames;
-    const dwell = Math.floor(fps / 3) + (next ? Math.round(.75 * fps) : 0);
-    const end = Math.max(view.end + offset, rest + dwell);
+    const wipeLength = next ? Math.round(.75 * fps) : 0;
+    const dwell = Math.floor(fps / 3) + wipeLength;
     const cue = sourceCues[view.cueIndex];
     if (!cue) throw new Error(view.id + ': missing verified speech cue');
     if (!i || views[i - 1].cueIndex !== view.cueIndex) {
       cues[view.cueIndex] = {...cue, start: cue.start + offset, end: cue.end + offset};
     }
+    const spokenThrough = next?.cueIndex !== view.cueIndex ? cues[view.cueIndex].end : undefined;
+    const end = Math.max(view.end + offset, rest + dwell, (spokenThrough ?? 0) + wipeLength);
     const extra = end - (view.end + offset);
     if (extra && next?.cueIndex !== view.cueIndex) {
       pauses.push({after: cue.id, at: cue.end, outputAt: cue.end + offset, frames: extra});
       offset += extra;
     }
     nextStart = end;
-    return {...view, start, bodyStart, rest, end, checkpoint: rest + Math.floor(fps / 6)};
+    return {...view, start, bodyStart, rest, end, spokenThrough, checkpoint: rest + Math.floor(fps / 6)};
   });
   const frames = scheduled.at(-1).end;
   return {views: scheduled, cues, pauses, frames};

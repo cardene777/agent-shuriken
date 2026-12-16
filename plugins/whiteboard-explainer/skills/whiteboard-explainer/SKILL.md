@@ -11,6 +11,10 @@ Talk to the user in the language they write in.
 
 Use the shared entity palette across chapters. Color an entity’s label and box by type, and use the destination type for a relation arrow and its label. Keep source wording in dark ink over the matching 20% wash. Thing words have the chapter one teal wash and gray entity ink. Reserve red for judgments and the view’s single focus. Check text contrast at 4.5:1 or higher.
 
+Show one chapter at a time in the review, including when opened without a chapter link. Use the chapter picker or contents to navigate. Keep the voice selector on each chapter.
+
+Draw modern connectors with the shared arrowhead geometry. Aim symmetric wings along the true terminal tangent, and leave the tip just outside the target stroke. Check the wings at rest. Use a closed outline for a signpost banner. Keep the complete artwork visible through the last resting frame and wait for each narration cue to finish before erasing its final view.
+
 Record each new owner approval in the project's `approved.json`. Give it a stable ID, one observable decision, a named machine check and the phase that can prove it. Run the proof gate before showing stills or motion samples. Run the video gate on the full export.
 
 Show counts up to five by drawing the items once each. Give researcher and paper groups 48 px of separation. Center the drawing within 3% on both axes and keep the top and bottom gaps equal within 5% of art height. Use facing center ports in trees and directed flows, within 8 px.

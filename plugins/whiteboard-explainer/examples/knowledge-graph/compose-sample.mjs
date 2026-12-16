@@ -28,6 +28,8 @@ const {frame, frameRegions} = require('./src/videos/whiteboard/board/composition
 const {makeContactSheet, requireCompositionReview} = require('./scripts/composition-review.cjs');
 const {eraserPixels, penPathProblems} = require('./src/videos/whiteboard/board/presentationMotion.cjs');
 const {verifyApprovals} = require('./scripts/approved-proofs.cjs');
+const {arrowheadMetrics, rgbInk} = require('./scripts/check-arrowheads.cjs');
+const {reviewChapterPages} = require('./scripts/make-pages.cjs');
 const colorSample = process.argv.includes('--color-sample');
 const chapterLayout = colorSample || process.argv.includes('--chapter-stills');
 const auditOnly = process.argv.includes('--audit-only');
@@ -367,9 +369,9 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   const atAttachment = (mark, x, y) => {
     const arrow = attachedArrows.get(mark.id);
     if (judgmentLeaders.get(mark.id)?.some(p => Math.hypot(p.x - x, p.y - y) <= 6)) return true;
-    // An attached arrowhead is 18 by 24 px, plus the pen width and wobble.
+    // An attached arrowhead extends 30 px from its tip, plus port and pen clearance.
     if (contactStrokes.some(stroke => stroke.ids.includes(mark.id) &&
-      stroke.ends.some(point => Math.hypot(x - point.x, y - point.y) <= 32))) return true;
+      stroke.ends.some(point => Math.hypot(x - point.x, y - point.y) <= 38))) return true;
     if (sample.comparison && /^(left|right)-person$/.test(mark.id) && Math.abs(y - 510) <= 5 &&
         ((x >= 760 && x <= 798) || (x >= 1122 && x <= 1160))) return true;
     return arrow && (Math.hypot(x - arrow.tip.x, y - arrow.tip.y) <= 28 ||
@@ -451,8 +453,25 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   if (comparison && (comparison.dashes < 6 || metrics.maxPersonGap > 32 || metrics.middleGap < 120 || tightArrow)) {
     failures.push('comparison dashes or name-box gap');
   }
+  const boxesForHeads = strokes.filter(stroke => stroke.mark?.kind === 'enclosure').map(({mark}) => {
+    const {x, y, w, h} = mark;
+    return {left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2};
+  });
+  for (const arrow of relationArrows) {
+    if (!arrow.head && !arrow.headless) failures.push(arrow.id + ': missing arrowhead geometry');
+  }
+  const arrowheads = relationArrows.filter(stroke => stroke.head).map(stroke => {
+    const {tip, left, right} = stroke.head;
+    const project = ({x, y}) => ({x: x * plan.scale + dx, y: y * plan.scale + dy});
+    const head = {tip: project(tip), left: project(left), right: project(right)};
+    return {id: stroke.id, ...head, ...arrowheadMetrics(stroke.head, rgbInk(picture, frame.width), boxesForHeads)};
+  });
+  for (const head of arrowheads) if (!head.pass) failures.push(head.id + ': malformed or occluded arrowhead');
+  for (const stroke of strokes.filter(stroke => stroke.closedOutline)) {
+    if (!/Z\s*$/i.test(stroke.outlinePath ?? '')) failures.push(stroke.id + ': outline is open');
+  }
   const invalid = failures.length > 0;
-  return {...metrics, invalid, failures};
+  return {...metrics, arrowheads, invalid, failures};
 }
 
 const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -555,6 +574,8 @@ async function saveColorSample(panels, report) {
     arrows: every(view => !view.problems.facingPorts.length && !view.problems.arrowObstructions.length),
     spacing: every(view => !view.problems.neighbouringGroups.length && !view.problems.partClearance.length && !view.invalid),
     entityColors: every(view => !view.color?.failures.length),
+    arrowheads: every(view => view.arrowheads.every(head => head.pass)),
+    reviewChapterPages: reviewChapterPages(await readFile(join(review, 'index.html'), 'utf8'), story.chapters.length),
   }, 'proof');
   const images = join(review, base);
   await mkdir(images, {recursive: true});
@@ -819,6 +840,8 @@ try {
       arrows: every(view => !view.problems.facingPorts.length && !view.problems.arrowObstructions.length),
       spacing: every(view => !view.problems.neighbouringGroups.length && !view.problems.partClearance.length && !view.invalid),
     entityColors: every(view => !view.color?.failures.length),
+    arrowheads: every(view => view.arrowheads.every(head => head.pass)),
+    reviewChapterPages: reviewChapterPages(await readFile(join(review, 'index.html'), 'utf8'), story.chapters.length),
       assetOrigins: ['Open Peeps', 'Tabler'].every(library => comparisons.some(stroke => stroke.referenceLibrary === library)),
       smallCount: !countedItemsProblems({count: 3, drawings: count.filter(stroke => /^few-\d+-top$/.test(stroke.id))
         .map(({id}) => id), labels: wordsOf(count)}).length,

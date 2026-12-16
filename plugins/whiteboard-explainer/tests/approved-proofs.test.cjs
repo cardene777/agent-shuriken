@@ -3,6 +3,7 @@ const {join} = require('node:path');
 const test = require('node:test');
 const {verifyApprovals} = require('../engine/scripts/approved-proofs.cjs');
 const {colorMatch} = require('../engine/scripts/check-color-match.cjs');
+const {arrowheadMetrics, missingRestInk} = require('../engine/scripts/check-arrowheads.cjs');
 const {artBalance, countedItemsProblems, stillGeometry} = require('../engine/scripts/still-layout.cjs');
 const {eraseEvents, eraserPixels, planFixedPen, fixedPenProblems, penPathProblems} =
   require('../engine/src/videos/whiteboard/board/presentationMotion.cjs');
@@ -24,6 +25,23 @@ test('delivery detects when one entity color disappears even if another is prese
   noTeal.fill(104, 120);
   assert.equal(colorMatch(palette, palette, 10, 0, 6), 1);
   assert.equal(colorMatch(noTeal, palette, 10, 0, 6), 0);
+});
+
+test('arrowheads require both full wings and an unobstructed tip', () => {
+  const tip = {x: 60, y: 80}, left = {x: 45, y: 54}, right = {x: 75, y: 54};
+  const head = {tip, left, right};
+  assert.ok(arrowheadMetrics(head, () => true).pass);
+  assert.equal(arrowheadMetrics({...head, left: {x: 48, y: 62}}, () => true).pass, false);
+  assert.equal(arrowheadMetrics(head, x => x <= 60).pass, false);
+  assert.equal(arrowheadMetrics(head, () => true, [{left: 58, right: 80, top: 51, bottom: 68}]).pass, false);
+});
+
+test('a missing banner edge fails even when the other tiles are complete', () => {
+  const whole = new Uint8Array(64 * 64).fill(1);
+  const cropped = whole.slice();
+  cropped.fill(0, 48 * 64, 64 * 64);
+  assert.equal(missingRestInk(whole, whole, 64, 0, 64).length, 0);
+  assert.equal(missingRestInk(cropped, whole, 64, 0, 64).length, 4);
 });
 
 test('art balance measures both edges of the actual art region', () => {
@@ -60,6 +78,7 @@ test('wipes have a visible midpoint and stop before the next view', () => {
   assert.deepEqual(eraseEvents(views, 30), [{id: 'first', start: 97, end: 120, sample: 108}]);
   assert.equal(eraserPixels(Uint8Array.of(71, 125, 146, 255, 254, 248)), 1);
   assert.throws(() => eraseEvents([{...views[0], rest: 115}, views[1]], 30), /leave time/);
+  assert.throws(() => eraseEvents([{...views[0], spokenThrough: 110}, views[1]], 30), /narration/);
 });
 
 test('a short cue gets silence after its speech without compressing the drawing', () => {
@@ -72,6 +91,16 @@ test('a short cue gets silence after its speech without compressing the drawing'
   assert.deepEqual(fixedPenProblems(result.views), []);
   assert.match(fixedPenProblems([{...result.views[0], rest: 44}])[0], /pen speed/);
   assert.match(fixedPenProblems([{...result.views[0], end: 44}]).at(-1), /cuts/);
+});
+
+test('a long line remains visible through speech even when drawing finishes early', () => {
+  const cues = [{id: 'first', start: 0, end: 120}, {id: 'next', start: 120, end: 200}];
+  const views = [{id: 'first', start: 0, end: 120, cueIndex: 0, naturalFrames: 20, headingFrames: 0},
+    {id: 'next', start: 120, end: 210, cueIndex: 1, naturalFrames: 55, headingFrames: 0}];
+  const {views: result, pauses} = planFixedPen(views, cues, 30);
+  assert.equal(result[0].rest, 20);
+  assert.equal(eraseEvents(result, 30)[0].start, 120);
+  assert.equal(pauses[0].frames, 23);
 });
 
 test('preservation evidence applies only to explicitly inherited legacy decisions', () => {

@@ -162,7 +162,8 @@ function extract(id: string, parts: readonly string[], indices: number[], slots:
       const lane = discovery ? [462, 1458][i] : indices.length === 2 ? [530, 1390][i] : [484, 1018, 1468][i];
       return [
         ...(discovery ? [] : [stroke(id + '-underline-' + i, `M${x + 8} ${underlineY}q${(width - 16) / 2} 6 ${width - 16} 0`)]),
-        arrow(id + '-maps-' + i, cx, underlineY + 4, lane, bottom - slotHeight / 2, inkFor(slots[i])),
+        connector(id + '-maps-' + i, point(cx, underlineY + 4), point(lane, bottom - slotHeight / 2),
+          {color: inkFor(slots[i]), bend: point(lane, (underlineY + bottom - slotHeight / 2) / 2)}),
         ...entity(id + '-slot-' + i, slots[i], lane, bottom, discovery ? 66 : 54, slotHeight,
           inkFor(slots[i])).drawing,
       ];

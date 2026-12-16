@@ -230,7 +230,7 @@ export function arrowGeometry(d: string, from: Boundary, to: Boundary, gap?: 0) 
   return {centerline, shaft: [...centerline.slice(0, join.index), join.point], tip, left, right, direction};
 }
 
-export function arrowStrokePath(shaft: string, {tip, left, right}: ReturnType<typeof arrowGeometry>) {
+export function arrowStrokePath(shaft: string, {tip, left, right}: Pick<ReturnType<typeof arrowGeometry>, 'tip' | 'left' | 'right'>) {
   // Return to the tip along the first wing before drawing the second.
   return `${shaft} L${left.x} ${left.y} L${tip.x} ${tip.y} L${right.x} ${right.y}`;
 }
