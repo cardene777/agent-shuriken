@@ -88,7 +88,8 @@ export function boxSeries(id: string, axis: 'row' | 'column', widths: readonly n
 }
 
 // Use a separate ink group so a box can be drawn before its category is spoken.
-export function kindTag(id: string, box: Area, symbol: IconName, word: string, color: string, size: number): Stroke[] {
+export function kindTag(id: string, box: Area, symbol: IconName, word: string, color: string, size: number,
+  backingFill = '#fcfdfa'): Stroke[] {
   const iconSize = size * .56;
   const gap = size * .22;
   const inset = size * .25;
@@ -105,7 +106,7 @@ export function kindTag(id: string, box: Area, symbol: IconName, word: string, c
   const backing = {x: x + w / 2, y, w, h: size * 1.04};
   glyph.tagBacking = backing;
   glyph.draw = progress => createElement(Fragment, null,
-    createElement('rect', {x, y: y - size * .52, width: backing.w, height: backing.h, rx: inset, fill: '#fcfdfa'}),
+    createElement('rect', {x, y: y - size * .52, width: backing.w, height: backing.h, rx: inset, fill: backingFill}),
     drawIcon(progress));
   return [glyph, name];
 }

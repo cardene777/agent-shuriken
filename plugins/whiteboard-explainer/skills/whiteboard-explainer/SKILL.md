@@ -39,6 +39,8 @@ Use the page grid to align titles, content rows, and credits. Pick an icon that 
 
 In a connected frame, align source cards on the same lower-right baseline. Center the icon vertically, leave padding around both text lines, and size the card width to its longest line. Use about 42 px for the name in close views and about 30 px for the lighter year and kind. Keep both lines at least 24 px in the overview.
 
+Use `npm run look -- --chapter <chapter-id> --credits <page-id>` to compare three treatments drawn in the board's ink. Use the graph box strokes and top-right kind tags on ink cards and tilted notes. For footnotes, draw a thin rule and align one icon and one source line per row on the content grid. Use the same geometry and lettering in board units for the close view and the whole sheet. Leave a tool's year blank when it has no verified year.
+
 Use generic person and object icons for deliberately wrong example pairs. Use named pairs only when the source establishes their relationship.
 Open each chapter video by drawing the scene list's chapter number and title then erase within 0.5 seconds. Put its `point` in the opening caption. Keep underline overhang at or below 8% of the title width per side. For narrated chapters, set a natural `openingNarration` that says the number, title, and point. Start the opening line with the first pen stroke of the title. Keep scene numbers and titles in the scene list. Continue directly into each scene's drawing, carrying forward ink that the next scene uses.
 For custom animated strokes, put moving bounds in `markAt`, fades in `opacityAt`, and changes to pen progress in `progressAt` so rendering and the video check use the same state.

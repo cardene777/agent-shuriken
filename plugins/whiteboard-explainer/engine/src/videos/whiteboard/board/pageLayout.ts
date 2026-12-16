@@ -15,6 +15,18 @@ export type ReviewPage = {
   credits?: readonly Credit[];
 };
 export type PageLook = 'current' | 'framed' | 'rail' | 'connected';
+export const creditLooks = ['ink', 'footnote', 'sticky'] as const;
+export type CreditLook = typeof creditLooks[number];
+export const creditInkSizes = {name: 56, year: 50, kind: 50, line: 52};
+
+export function creditLine(credit: Credit) {
+  return `${credit.name} ${creditDetails(credit)}`;
+}
+
+function inkCardWidth(credit: Credit) {
+  return Math.max(284, writingWidth(credit.name, creditInkSizes.name) + 72,
+    writingWidth(credit.label, creditInkSizes.kind) + 112);
+}
 
 export const pageGrid = {
   width: 1808, height: 900, marginX: 76, marginY: 38, gapX: 72, gapY: 48,
@@ -30,22 +42,26 @@ export function gridPage(index: number, style?: PageLook): BoardRect {
   return {x: marginX + index % 2 * (width + gapX), y: marginY + Math.floor(index / 2) * (height + gapY), width, height};
 }
 
-export function pageZones(page: BoardRect, style: Exclude<PageLook, 'current'>, items: readonly Credit[], overview = true) {
+export function pageZones(page: BoardRect, style: Exclude<PageLook, 'current'>, items: readonly Credit[], overview = true,
+  creditLook?: CreditLook) {
   const {padding, header, creditHeight, creditWidth, creditGap} = pageGrid;
   const credits = items.length;
   if (style === 'connected') {
-    const widths = items.map(credit => creditMetrics(credit, overview).width);
-    const cardHeight = 164;
+    const widths = items.map(credit => creditLook ? inkCardWidth(credit) : creditMetrics(credit, overview).width);
+    const cardHeight = creditLook === 'footnote' ? Math.max(164, items.length * 66 + 28) : creditLook ? 188 : 164;
     const inset = 42;
-    let x = page.x + page.width - inset - widths.reduce((sum, width) => sum + width, 0) - Math.max(0, credits - 1) * creditGap;
+    const cardGap = creditLook ? 36 : creditGap;
+    const footer = {x: page.x + inset, y: page.y + page.height - cardHeight - 22,
+      width: page.width - 2 * inset, height: cardHeight};
+    let x = footer.x + footer.width - widths.reduce((sum, width) => sum + width, 0) - Math.max(0, credits - 1) * cardGap;
     const sources = widths.map(width => {
-      const rect = {x, y: page.y + page.height - cardHeight - 22, width, height: cardHeight};
-      x += width + creditGap;
+      const rect = {x, y: footer.y, width, height: cardHeight};
+      x += width + cardGap;
       return rect;
     });
     return {title: {x: page.x + inset, y: page.y + 4, width: page.width - 2 * inset, height: 92},
       content: {x: page.x + inset, y: page.y + 104, width: page.width - 2 * inset,
-        height: page.height - 122 - (credits ? cardHeight + 30 : 0)}, sources};
+        height: page.height - 122 - (credits ? cardHeight + 30 : 0)}, sources, footer};
   }
   const foot = style === 'framed' && credits ? creditHeight + 22 : 0;
   const right = page.x + page.width - padding;
@@ -59,7 +75,26 @@ export function pageZones(page: BoardRect, style: Exclude<PageLook, 'current'>, 
     y: style === 'framed' ? page.y + page.height - creditHeight - 20 : page.y + 10,
     width: creditWidth, height: creditHeight,
   }));
-  return {title, content, sources};
+  return {title, content, sources, footer: undefined};
+}
+
+export function checkInkCredits(pages: readonly ReviewPage[]) {
+  if (Object.values(creditInkSizes).some(size => size / 2 < 24)) throw new Error('Credit text must be 24px or more in the overview');
+  for (const [index, page] of pages.entries()) {
+    const credits = page.credits ?? [];
+    const frame = gridPage(index, 'connected');
+    for (const look of creditLooks) {
+      const {sources, footer, content} = pageZones(frame, 'connected', credits, true, look);
+      if (!footer || content.height <= 0) throw new Error(page.id + ': credit area exceeds the page');
+      if (look === 'footnote') {
+        if (credits.some(credit => writingWidth(creditLine(credit), creditInkSizes.line) + 85 > footer.width)) {
+          throw new Error(page.id + ': footnote exceeds the content grid');
+        }
+      } else if (sources.some(source => source.x < footer.x)) {
+        throw new Error(page.id + ': hand-drawn credits exceed the footer');
+      }
+    }
+  }
 }
 
 export function pageInkBounds(ink: readonly Stroke[]): BoardRect {

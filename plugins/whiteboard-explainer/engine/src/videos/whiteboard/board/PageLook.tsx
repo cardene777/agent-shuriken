@@ -3,8 +3,9 @@ import {icon, leftLabel, type Stroke} from '../part1/chapterCore';
 import {boardInkFrame, type DrawStroke} from './boardInk';
 import {BOARD, BoardAt} from './boardKit';
 import {BoardStage} from './BoardStage';
+import {CreditInk} from './CreditInk';
 import {creditDetails, creditMetrics, gridPage, pageInkBounds, pageZones, placePageRows, type Credit, type PageLook as Look,
-  type ReviewPage} from './pageLayout';
+  type CreditLook, type ReviewPage} from './pageLayout';
 import {planPageRelations, type PageRelation} from './pageRelations';
 import type {BoardRect, BoardTimeline} from './timeline';
 
@@ -39,9 +40,10 @@ function PaddedCredit({credit, rect, overview}: {credit: Credit; rect: BoardRect
   </g>;
 }
 
-function GridPage({rect, page, rows, style, overview}: {rect: BoardRect; page: ReviewPage; rows: DrawStroke[][];
-  style: Exclude<Look, 'current'>; overview: boolean}) {
-  const {title, content, sources} = pageZones(rect, style, page.credits ?? [], overview);
+function GridPage({rect, page, rows, style, overview, creditLook}: {rect: BoardRect; page: ReviewPage; rows: DrawStroke[][];
+  style: Exclude<Look, 'current'>; overview: boolean; creditLook?: CreditLook}) {
+  const credits = page.credits ?? [];
+  const {title, content, sources, footer} = pageZones(rect, style, credits, overview, creditLook);
   const position = title.y + title.height / 2;
   const symbol = icon('page-subject', page.icon, title.x + 32, position, 70, accent);
   const heading = leftLabel('page-title', page.title, title.x + 87, position, 64, ink);
@@ -66,7 +68,8 @@ function GridPage({rect, page, rows, style, overview}: {rect: BoardRect; page: R
         <Plate strokes={row}/>
       </g>;
     })}
-    {page.credits?.map((credit, i) => style === 'connected'
+    {creditLook && footer ? <CreditInk credits={credits} sources={sources} footer={footer} look={creditLook}/>
+      : credits.map((credit, i) => style === 'connected'
       ? <PaddedCredit key={credit.name} credit={credit} rect={sources[i]} overview={overview}/>
       : <CreditCard key={credit.name} credit={credit} rect={sources[i]}/>)}
   </g>;
@@ -78,9 +81,9 @@ function closeCamera(box: BoardRect, minimumWidth = 1920) {
     width, height: width * 9 / 16};
 }
 
-export function PageLook({timeline, inkById, pages, style, page, relations}: {
+export function PageLook({timeline, inkById, pages, style, page, relations, creditLook}: {
   timeline: BoardTimeline; inkById: Readonly<Record<string, readonly Stroke[]>>; pages: readonly ReviewPage[];
-  style: Look; page: string; relations: readonly PageRelation[];
+  style: Look; page: string; relations: readonly PageRelation[]; creditLook?: CreditLook;
 }) {
   const frame = useCurrentFrame();
   if (style === 'current' && !page) return <BoardAt frame={frame} timeline={timeline} inkById={inkById} showWholeCaption/>;
@@ -107,7 +110,7 @@ export function PageLook({timeline, inkById, pages, style, page, relations}: {
     {selected.map(({spec, rect}) => {
       const rows = style === 'connected' && spec.revisedContent
         ? [spec.revisedContent.map(stroke => ({...stroke, progress: 1, opacity: 1, scheduled: 1}))] : spec.rows.map(collect);
-      return <GridPage key={spec.id} style={style} page={spec} rect={rect} rows={rows} overview={!page}/>;
+      return <GridPage key={spec.id} style={style} page={spec} rect={rect} rows={rows} overview={!page} creditLook={creditLook}/>;
     })}
     {arrows.flatMap(({strokes}) => strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>))}
   </BoardStage>;
