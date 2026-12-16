@@ -80,46 +80,26 @@ function minimumClearance(data, bounds, region = {left: 0, top: 0, right: frame.
   return nearest;
 }
 
-function separatedInk(a, b) {
-  const rows = pixels => Array.from({length: captionBandTop}, (_, y) => {
-    const row = [];
-    for (let x = 0; x < frame.width; x++) {
-      const at = (y * frame.width + x) * 3;
-      if (pixels[at] + pixels[at + 1] + pixels[at + 2] <= 540) row.push(x);
-    }
-    return row;
-  });
-  const left = rows(a), right = rows(b);
-  let best = Infinity;
-  for (const [y, ax] of left.entries()) {
-    if (!ax.length) continue;
-    for (let z = Math.max(0, y - Math.ceil(best) - 1); z < Math.min(right.length, y + Math.ceil(best) + 2); z++) {
-      const bx = right[z];
-      const dy = Math.max(0, Math.abs(z - y) - 1);
-      for (let i = 0, j = 0; i < ax.length && j < bx.length;) {
-        best = Math.min(best, Math.hypot(Math.max(0, Math.abs(ax[i] - bx[j]) - 1), dy));
-        if (ax[i] < bx[j]) i++;
-        else j++;
-      }
-    }
-  }
-  return best;
-}
-
 function checkSameGraph(first, second) {
   const a = pixels(first), b = pixels(second);
+  const additions = Buffer.alloc(b.length, 255);
   for (let y = 0; y < captionBandTop; y++) for (let x = 0; x < frame.width; x++) {
-    // Only the question, its dashed link and the signpost may change.
-    if (x >= 803 && x <= 1117 && y >= 490 && y <= 890) continue;
     const at = (y * frame.width + x) * 3;
-    if (a[at] !== b[at] || a[at + 1] !== b[at + 1] || a[at + 2] !== b[at + 2]) {
+    if (a[at] === b[at] && a[at + 1] === b[at + 1] && a[at + 2] === b[at + 2]) continue;
+    if (x < 803 || x > 1149 || y < 309 || y > 638) {
       throw new Error(`The shared graph moved or changed at (${x}, ${y})`);
     }
+    b.copy(additions, at, at, at + 3);
   }
-  console.log('Shared graph ink is identical outside the identity and signpost region');
+  const names = samples.at(-2).groups.flatMap(sampleStrokes).filter(stroke => /^(left|right)-name$/.test(stroke.id))
+    .map(stroke => ({id: stroke.id, ...ink(a, collect([stroke]))}));
+  const clearances = Object.fromEntries(names.map(name => [name.id, minimumClearance(additions, [name]).distance]));
+  if (Object.values(clearances).some(clearance => clearance < 40)) throw new Error('The signpost needs 40 px from both names');
+  console.log('Shared graph unchanged; signpost clearance: ' + JSON.stringify(clearances));
+  return clearances;
 }
 
-function measure(sample, image, isolatedMarks, isolatedLines, groupLayers) {
+function measure(sample, image, isolatedMarks, isolatedLines) {
   const picture = pixels(image);
   const bbox = ink(picture, {left: 0, top: 0, right: frame.width, bottom: captionBandTop});
   const isolated = pixels(isolatedMarks);
@@ -133,10 +113,8 @@ function measure(sample, image, isolatedMarks, isolatedLines, groupLayers) {
     minimumClearance(isolated, marks.filter(mark => mark !== icon), icon))];
   const nearest = distances.reduce((a, b) => a.distance <= b.distance ? a : b);
   const clearance = nearest.distance;
-  const boxes = sample.groups.map((group, i) =>
-    ink(groupLayers[i] ?? picture, collect(sampleStrokes(group))));
-  const between = sample.split === 'interleaved' ? separatedInk(groupLayers[0], groupLayers[1])
-    : Math.min(...boxes.slice(1).map((box, i) => sample.split === 'x' ? box.left - boxes[i].right : box.top - boxes[i].bottom));
+  const boxes = sample.groups.map(group => ink(picture, collect(sampleStrokes(group))));
+  const between = Math.min(...boxes.slice(1).map((box, i) => box.left - boxes[i].right));
   const inside = Math.max(...sample.groups.flatMap(group => {
     const items = group.items.map(collect);
     return items.length === 1 ? [0] : items.map((item, i) =>
@@ -187,16 +165,14 @@ try {
     const savedBefore = join(review, base, sample.id + '-before.png');
     await copyFile(await access(savedBefore).then(() => savedBefore, () =>
       join(review, 'ch2-storyboard', sample.id + '.png')), before);
-    const groupFiles = sample.split === 'interleaved' ? [0, 1].map(group => join(scratch, sample.id + '-group-' + group + '.png')) : [];
-    const renderLayers = [[after, 'all', -1], [marks, 'marks', -1], [lines, 'lines', -1],
-      ...groupFiles.map((file, group) => [file, 'group', group])];
-    for (const [output, layer, group] of renderLayers) {
-      const inputProps = {caption, layer, group};
+    for (const [output, layer] of [[after, 'all'], [marks, 'marks'], [lines, 'lines']]) {
+      const inputProps = {caption, layer};
       const composition = await selectComposition({...renderer, id: 'chapter-two-composition-sample', inputProps});
       await renderStill({...renderer, composition, inputProps, frame: index, output, imageFormat: 'png'});
     }
-    if (sample.id.endsWith('caption-2') || sample.id.endsWith('caption-3')) graphFrames.push(after);
-    const m = measure(sample, after, marks, lines, groupFiles.map(pixels));
+    if (index >= 2) graphFrames.push(after);
+    const signpost = index === 3 ? checkSameGraph(...graphFrames) : undefined;
+    const m = measure(sample, after, marks, lines);
     if (m.invalid) invalid.push(sample.title);
     const panel = (view, file, detail) => `<figure><a href="${base}/${sample.id}-${view}.png"><img
       src="data:image/jpeg;base64,${jpeg(file)}" alt="${escape(sample.title)} ${view}" width="960" height="540"></a>
@@ -211,12 +187,12 @@ try {
         <dt>Space above caption</dt><dd>${m.captionGap} px</dd>
         <dt>Smallest text ink</dt><dd>${m.minText} px</dd>
         <dt>Min. line clearance</dt><dd>${fmt(m.clearance)} px</dd>
+        ${signpost ? `<dt>Signpost to names</dt><dd>${Object.values(signpost).map(distance => fmt(distance) + ' px').join(' / ')}</dd>` : ''}
         <dt>Inside / between groups</dt><dd>${fmt(m.inside)} / ${fmt(m.between)} px</dd>
         <dt>Group proportions</dt><dd>${m.ratios.map(r => fmt(r, 2) + ':1').join(' / ')}</dd>
       </dl>`)}
     </div></section>`);
   }
-  checkSameGraph(...graphFrames);
   if (invalid.length) throw new Error('Outside the requested layout limits: ' + invalid.join(', '));
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chapter 2 composition sample</title><style>
