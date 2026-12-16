@@ -41,18 +41,22 @@ const review = async (folder, ...selection) => {
 };
 
 function checkChapterFilter(html, chapters) {
-  const dropdown = html.match(/<select id="chapter">([\s\S]*?)<\/select>/)?.[1];
-  assert.ok(dropdown, 'chapter dropdown is missing');
-  const options = [...dropdown.matchAll(/<option[^>]*value="([^"]+)">/g)].map(([, id]) => id);
-  assert.deepEqual(options, chapters.map(({id}) => id));
+  assert.match(html, /<details class="chapter-picker" id="chapter">/);
+  const options = [...html.matchAll(/data-chapter-option="([^"]+)" data-number="(\d+)"/g)]
+    .map(([, id, number]) => ({id, number}));
+  assert.deepEqual(options.map(({id}) => id), chapters.map(({id}) => id));
   const menu = html.match(/<nav id="toc"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
   assert.ok(menu, 'review menu is missing');
-  const menuChapters = [...menu.matchAll(/data-scope="chapter">([^<]+)<\/a>/g)].map(([, text]) => text);
-  const menuScenes = [...menu.matchAll(/data-scope="scene">([^<]+)<\/a>/g)].map(([, text]) => text);
-  assert.equal(menuChapters.length, chapters.length);
-  assert.ok(menuChapters.every(text => /^[1-9]\d*\. \S/.test(text)));
-  assert.equal(menuScenes.length, chapters.flatMap(chapter => chapter.scenes).length);
-  assert.ok(menuScenes.every(text => /^\u30fb(?!\d+[-.]\d+)/u.test(text)));
+  const groups = [...menu.matchAll(/<div data-toc-chapter="([^"]+)"( hidden)?><h2>([^<]+)<\/h2><ol>([\s\S]*?)<\/ol><\/div>/g)]
+    .map(([, id, hidden, title, list]) => ({id, group: {hidden: !!hidden, querySelectorAll: () => []}, title, list}));
+  assert.deepEqual(groups.map(({id}) => id), options.map(({id}) => id));
+  assert.deepEqual(groups.filter(({group}) => !group.hidden).map(({id}) => id), [options[0].id]);
+  for (const [i, {title, list}] of groups.entries()) {
+    assert.ok(title.startsWith(options[i].number + '. '));
+    const links = [...list.matchAll(/data-scope="scene"[^>]*><span class="scene-marker" aria-hidden="true"><\/span><span>([^<]+)<\/span>/g)];
+    assert.equal(links.length, chapters[i].scenes.length);
+    assert.ok(links.every(([, text]) => !/^(?:\u30fb|\d+[-.]\d+)/u.test(text)));
+  }
   const panels = [...html.matchAll(/<section data-chapter="([^"]+)"([^>]*)>([\s\S]*?)<\/section>/g)]
     .map(([, id, attributes, contents]) => ({
       dataset: {chapter: id},
@@ -61,16 +65,34 @@ function checkChapterFilter(html, chapters) {
       scrollIntoView() {},
       querySelectorAll() { return []; },
       closest() { return this; },
+      matches() { return false; },
     }));
-  assert.deepEqual(panels.map(({dataset}) => dataset.chapter), options);
-  assert.deepEqual(panels.filter(panel => !panel.hidden).map(panel => panel.dataset.chapter), options.slice(0, 1));
-  const chapterSelect = {
-    value: options[0],
-    addEventListener(event, listener) {
-      assert.equal(event, 'change');
-      this.change = listener;
+  assert.deepEqual(panels.map(({dataset}) => dataset.chapter), options.map(({id}) => id));
+  assert.deepEqual(panels.filter(panel => !panel.hidden).map(panel => panel.dataset.chapter), [options[0].id]);
+  const fields = new Map();
+  const summary = {
+    querySelector(selector) {
+      if (!fields.has(selector)) fields.set(selector, {});
+      return fields.get(selector);
     },
+    focus() {},
+    setAttribute() {},
   };
+  const links = options.map(({id, number}) => ({
+    dataset: {chapterOption: id, number},
+    hash: '#chapter-' + id,
+    querySelector() { return {textContent: id}; },
+    setAttribute() {},
+    removeAttribute() {},
+  }));
+  const handlers = {};
+  const disclosure = {
+    querySelector: () => summary,
+    querySelectorAll: () => links,
+    addEventListener(event, listener) { handlers[event] = listener; },
+  };
+  const toc = {addEventListener() {}, querySelectorAll: () => groups.map(({id, group}) =>
+    Object.assign(group, {dataset: {tocChapter: id}}))};
   const script = html.match(/<script>([\s\S]+)<\/script>/)?.[1];
   assert.ok(script, 'the offline filter script is missing');
   const stub = {addEventListener() {}, querySelectorAll: () => [], querySelector() { return this; }};
@@ -78,7 +100,9 @@ function checkChapterFilter(html, chapters) {
   const navigation = {};
   vm.runInNewContext(script, {
     document: {
-      querySelector: selector => selector === '#chapter' ? chapterSelect : stub,
+      documentElement: {lang: html.match(/<html lang="([^"]+)"/)?.[1] ?? 'en'},
+      querySelector: selector => selector === '#chapter' ? disclosure : selector === '#toc' ? toc : stub,
+      addEventListener() {},
       getElementById: id => panels.find(panel => 'chapter-' + panel.dataset.chapter === id),
       querySelectorAll: selector => selector === '[data-player]' ? [] : panels,
     },
@@ -89,8 +113,9 @@ function checkChapterFilter(html, chapters) {
   const titles = chapter => chapter.scenes.map(({title}) => title);
   assert.deepEqual(panels.filter(panel => !panel.hidden).flatMap(panel => panel.titles), titles(chapters[0]));
   for (const chapter of chapters) {
-    chapterSelect.value = chapter.id;
-    chapterSelect.change();
+    const link = links.find(({dataset}) => dataset.chapterOption === chapter.id);
+    handlers.click({target: {closest: () => link}, preventDefault() {}});
+    assert.deepEqual(groups.filter(({group}) => !group.hidden).map(({id}) => id), [chapter.id]);
     assert.deepEqual(panels.filter(panel => !panel.hidden).flatMap(panel => panel.titles), titles(chapter));
   }
   location.hash = '';
@@ -1122,7 +1147,7 @@ try {
     const withVoices = await readFile(index, 'utf8');
     assert.match(withVoices, /<button[^>]+data-voice aria-keyshortcuts="V"><span data-choice="female">\u5973\u6027<\/span><span data-choice="male">\u7537\u6027/);
     assert.match(withVoices, /data-track="male" data-cues="[^"]*1.5[^"]*" src="\.\.\/video\/ch2-male\.mp4"/);
-    assert.match(withVoices, /<footer>[^<]*Irodori-TTS[^<]*AivisSpeech[^<]*ACML 1\.0/);
+    assert.doesNotMatch(withVoices, /<footer>[^<]*(?:Irodori-TTS|AivisSpeech|ACML)/);
   });
   await check('privacy-check-detects-blocked-words', async () => {
     assert.ok(await exists(audit), 'the privacy audit command is missing');

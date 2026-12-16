@@ -18,16 +18,11 @@ const voiceReport = src => src && existsSync(join(folder, src + '.narration.json
   ? JSON.parse(readFileSync(join(folder, src + '.narration.json'), 'utf8')) : null;
 const sameVoiceCues = (female, male) => !!female?.cues?.length &&
   JSON.stringify(female.cues.map(cue => cue.id)) === JSON.stringify(male?.cues?.map(cue => cue.id));
-const voiceCredits = {
-  en: 'Irodori-TTS (MIT). AivisSpeech references (ACML 1.0): Rinne Eru Normal and Shoujou Hakase Chat.',
-  ja: 'Irodori-TTS (MIT) / AivisSpeech \u53c2\u7167\u97f3\u58f0 (ACML 1.0) \u51db\u97f3\u30a8\u30eb \u30ce\u30fc\u30de\u30eb / \u7316\u3005\u535a\u58eb \u96d1\u8ac7\u30dc\u30a4\u30b9',
-};
-
 const labels = {
-  en: {review: 'Scene list', chapter: 'Chapter', all: 'All chapters', language: 'Language',
+  en: {chapter: 'Chapter', language: 'Language',
     toc: 'Contents', paper: 'Paper', implementation: 'Implementation', previous: 'Previous', next: 'Next', close: 'Close', play: 'Play', pause: 'Pause', seek: 'Position',
     speed: 'Playback speed', volume: 'Volume', fullscreen: 'Full screen', exitFullscreen: 'Exit full screen'},
-  ja: {review: '\u5834\u9762\u4e00\u89a7', chapter: '\u7ae0', all: '\u5168\u7ae0', language: '\u8a00\u8a9e',
+  ja: {chapter: '\u7ae0', language: '\u8a00\u8a9e',
     toc: '\u76ee\u6b21', paper: '\u8ad6\u6587', implementation: '\u5b9f\u88c5',
     previous: '\u524d\u3078', next: '\u6b21\u3078', close: '\u9589\u3058\u308b',
     play: '\u518d\u751f', pause: '\u4e00\u6642\u505c\u6b62', seek: '\u518d\u751f\u4f4d\u7f6e',
@@ -74,28 +69,35 @@ function reviewChapterPages(html, chapters) {
 
 function reviewMenuFormat(html, story) {
   const menu = html.match(/<nav id="toc"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-  const panels = [...html.matchAll(/<section data-chapter="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
-  if (!menu || !panels.length) return false;
-  const expected = [];
-  for (const [, id, panel] of panels) {
+  const panels = [...html.matchAll(/<section data-chapter="([^"]+)" id="chapter-[^"]+"( hidden)?>([\s\S]*?)<\/section>/g)];
+  const groups = [...(menu ?? '').matchAll(/<div data-toc-chapter="([^"]+)"( hidden)?><h2>([^<]*)<\/h2><ol>([\s\S]*?)<\/ol><\/div>/g)];
+  if (!panels.length || groups.length !== panels.length || groups.map(g => g[0]).join('') !== menu) return false;
+  return panels.every(([, id, hidden, panel], position) => {
     const i = story.chapters.findIndex(chapter => chapter.id === id);
     if (i < 0) return false;
+    const [, groupId, groupHidden, title, list] = groups[position];
     const chapter = story.chapters[i];
-    expected.push(['chapter-' + id, 'chapter', (i + 1) + '. ' + heading(chapter.title)]);
-    for (const [, sceneId] of panel.matchAll(/<article id="scene-([^"]+)"/g)) {
-      const scene = chapter.scenes.find(item => item.id === sceneId);
-      if (!scene) return false;
-      expected.push(['scene-' + sceneId, 'scene', '\u30fb' + heading(scene.title)]);
-    }
-  }
-  const actual = [...menu.matchAll(/<a href="#([^"]+)"[^>]* data-scope="([^"]+)"[^>]*>([^<]*)<\/a>/g)]
-    .map(match => match.slice(1));
-  return actual.length === [...menu.matchAll(/<a\b/g)].length &&
-    JSON.stringify(actual) === JSON.stringify(expected);
+    if (groupId !== id || groupHidden !== hidden || title !== (i + 1) + '. ' + heading(chapter.title)) return false;
+    const sceneIds = [...panel.matchAll(/<article id="scene-([^"]+)"/g)].map(match => match[1]);
+    const rows = [...list.matchAll(/<li><a href="#scene-([^"]+)" data-scope="scene"[^>]*><span class="scene-marker" aria-hidden="true"><\/span><span>([^<]*)<\/span><\/a><\/li>/g)];
+    return rows.map(row => row[0]).join('') === list && rows.length === sceneIds.length &&
+      rows.every(([, sceneId, text], j) => {
+        const scene = chapter.scenes.find(item => item.id === sceneId);
+        return scene && sceneIds[j] === sceneId && text === heading(scene.title);
+      });
+  });
+}
+
+function reviewPresentation(html) {
+  return /<details class="chapter-picker" id="chapter">\s*<summary aria-label="[^"]+" aria-controls="chapter-options">/.test(html) &&
+    /<div class="language-switch" role="group" aria-label="[^"]+">/.test(html) &&
+    [...html.matchAll(/<button type="button" data-language="(ja|en)" lang="\1" aria-pressed="(true|false)">/g)].length === 2 &&
+    !/<footer\b|data-label="review"|<select id="(?:chapter|language)"/.test(html);
 }
 
 function reviewPageEvidence(html, story) {
-  return {reviewChapterPages: reviewChapterPages(html, story.chapters.length), reviewMenuFormat: reviewMenuFormat(html, story)};
+  return {reviewChapterPages: reviewChapterPages(html, story.chapters.length),
+    reviewMenuFormat: reviewMenuFormat(html, story), reviewPresentation: reviewPresentation(html)};
 }
 
 function writeSceneList(story, requireVoices = false) {
@@ -168,12 +170,21 @@ function writeSceneList(story, requireVoices = false) {
       '</select><input data-volume type="range" min="0" max="1" step=".01" value="1" aria-label="' + ui.volume +
       '" title="' + ui.volume + '">' + picker + button('fullscreen', 'fullscreen', '&#x26F6;') + '</div></div>';
   };
-  const options = visible.map(({id, number, title}) =>
-    '<option value="' + id + '">' + number + ' ' + heading(title) + '</option>').join('');
-  const contents = visible.map(({id, number, title, scenes}) =>
-    '<li><a href="#chapter-' + id + '" data-chapter-id="' + id + '" data-scope="chapter">' + number + '. ' + heading(title) +
-    '</a><ol>' + scenes.map(scene => '<li><a href="#scene-' + scene.id + '" data-scope="scene">' +
-      '\u30fb' + heading(scene.title) + '</a></li>').join('') + '</ol></li>').join('');
+  const options = visible.map(({id, number, title}, i) =>
+    '<li><a href="#chapter-' + id + '" data-chapter-option="' + id + '" data-number="' + number + '"' +
+    (i ? '' : ' aria-current="page"') + '><span class="chapter-badge" aria-hidden="true">' + number +
+    '</span><span data-option-title>' + heading(title) + '</span></a></li>').join('');
+  const cueStart = (scene, report) => {
+    const frame = report?.cues?.find(cue => cue.id === captionId(scene, 0))?.start;
+    return Number.isFinite(frame) && report.fps > 0 ? frame / report.fps : '';
+  };
+  const contents = visible.map(({id, number, title, scenes, report, maleReport}, i) =>
+    '<div data-toc-chapter="' + id + '"' + (i ? ' hidden' : '') + '><h2>' + number + '. ' + heading(title) +
+    '</h2><ol>' + scenes.map((scene, j) => '<li><a href="#scene-' + scene.id + '" data-scope="scene"' +
+      ' data-start-female="' + cueStart(scene, report?.voice === 'male' ? null : report) +
+      '" data-start-male="' + cueStart(scene, maleReport ?? (report?.voice === 'male' ? report : null)) + '"' +
+      (j ? '' : ' aria-current="location"') + '><span class="scene-marker" aria-hidden="true"></span><span>' +
+      heading(scene.title) + '</span></a></li>').join('') + '</ol></div>').join('');
   const sourceLinks = sources => sources?.length ? '<ul class="sources">' + sources.map(source => {
     const credit = source.kind === 'paper' ? source.authors : source.detail;
     const details = [source.name, credit, source.venue, source.year].filter(Boolean).join(' ');
@@ -204,13 +215,14 @@ function writeSceneList(story, requireVoices = false) {
     '<h2>' + numbered(chapterNumber(chapter.number, lang), chapter.title) + '</h2>' + point(chapter.point) +
     chapterPlayer(chapter) + sourceLinks(chapter.sources) +
     chapter.scenes.map(scene => scenePanel(scene, chapter.report)).join('') + '</section>').join('\n');
-  const credits = visible.some(chapter => chapter.report)
-    ? '<footer>' + voiceCredits[lang] + '</footer>' : '';
-  const slots = {...ui, lang, title: heading(story.title), point: point(story.point), options, contents, panels, credits,
-    labels: JSON.stringify(labels), englishSelected: lang === 'en' ? ' selected' : '', japaneseSelected: lang === 'ja' ? ' selected' : ''};
+  const first = visible[0];
+  const slots = {...ui, lang, title: heading(story.title), options, contents, panels,
+    firstChapterNumber: first?.number, firstChapterTitle: first ? heading(first.title) : '',
+    labels: JSON.stringify(labels), englishSelected: lang === 'en', japaneseSelected: lang === 'ja'};
   const html = template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
   if (!reviewChapterPages(html, visible.length)) throw new Error('Review must start with exactly one chapter');
-  if (!reviewMenuFormat(html, story)) throw new Error('Review menu needs numbered chapters and bulleted scenes');
+  if (!reviewMenuFormat(html, story)) throw new Error('Review sidebar must match the active chapter and its scene titles');
+  if (!reviewPresentation(html)) throw new Error('Review needs the chapter disclosure and language buttons');
   writeReviewFile(join(folder, 'index.html'), html);
   console.log('Wrote out/review/index.html');
 }

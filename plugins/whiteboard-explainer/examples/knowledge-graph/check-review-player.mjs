@@ -19,15 +19,23 @@ try {
   });
   await page.setViewport({width: 1280, height: 800, deviceScaleFactor: 1});
   const url = pathToFileURL(join(reviewPath, 'index.html')).href;
+  async function press(key, windowsVirtualKeyCode) {
+    const event = {key, code: key, windowsVirtualKeyCode};
+    await page._client().send('Input.dispatchKeyEvent', key === 'Enter'
+      ? {...event, type: 'keyDown', text: '\r', unmodifiedText: '\r'}
+      : {...event, type: 'rawKeyDown'});
+    await page._client().send('Input.dispatchKeyEvent', {...event, type: 'keyUp'});
+  }
   async function captureMenu(chapter, number) {
     const clip = await page.evaluate(({chapter, number}) => {
       const menu = document.querySelector('#toc');
-      const active = menu.querySelector('[aria-current]');
-      if (active?.dataset.chapterId !== chapter || !active.textContent.startsWith(number + '. ')) {
-        throw new Error('The current chapter is missing its number and period');
+      const visible = [...menu.querySelectorAll('[data-toc-chapter]:not([hidden])')];
+      if (visible.length !== 1 || visible[0].dataset.tocChapter !== chapter ||
+          !visible[0].querySelector('h2').textContent.startsWith(number + '. ')) {
+        throw new Error('The menu must show the numbered current chapter only');
       }
-      if ([...menu.querySelectorAll('[data-scope="scene"]')].some(link => !link.textContent.startsWith('\u30fb'))) {
-        throw new Error('A scene heading is missing its bullet');
+      if (visible[0].querySelectorAll('a[aria-current="location"] .scene-marker').length !== 1) {
+        throw new Error('The menu must indicate one current scene');
       }
       const {x, y, width, height} = menu.getBoundingClientRect();
       return {x: x + scrollX, y: y + scrollY, width, height, scale: 1};
@@ -36,7 +44,6 @@ try {
     await writeFile(join(reviewPath, 'ch' + number + '-menu.png'), Buffer.from(data, 'base64'));
   }
   await page.goto({url: url + '#chapter-extract-with-rules', timeout: 15000});
-  if (!chapterOneScreenshotsOnly) await captureMenu('extract-with-rules', 2);
   const played = await page.evaluate(async () => {
     const until = async (test, message) => {
       for (let i = 0; i < 160; i++) {
@@ -106,7 +113,14 @@ try {
     }, {chapter, voice});
   }
   const chapterTwoFemalePlayback = await checkPlayback('extract-with-rules', 'female');
-  if (!chapterOneScreenshotsOnly) await screenshot('ch2-player-female');
+  if (!chapterOneScreenshotsOnly) {
+    assert.equal(await page.evaluate(() => document.querySelector('#toc a[aria-current="location"]:not([hidden])' +
+      '[href="#scene-bootstrap-patterns"]')?.hash), '#scene-bootstrap-patterns');
+    await screenshot('ch2-player-female');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await screenshot('review-ch2');
+    await captureMenu('extract-with-rules', 2);
+  }
   const switched = await page.evaluate(async () => {
     const players = [...document.querySelectorAll('[data-player]')];
     const player = players[1];
@@ -135,7 +149,6 @@ try {
   });
   assert.ok(switchedBack, 'Chapter 1 did not switch both players back to the female track');
   await page.goto({url: url + '#chapter-what-is-a-graph', timeout: 15000});
-  await captureMenu('what-is-a-graph', 1);
   const chapterOne = await page.evaluate(async () => {
     const player = document.querySelector('#chapter-what-is-a-graph [data-player]');
     const track = player.querySelector('[data-track="female"]');
@@ -161,6 +174,9 @@ try {
   });
   const chapterOneFemalePlayback = await checkPlayback('what-is-a-graph', 'female');
   await screenshot('ch1-player');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await screenshot('review-ch1');
+  await captureMenu('what-is-a-graph', 1);
   const chapterOneMale = await page.evaluate(async cueId => {
     const player = document.querySelector('#chapter-what-is-a-graph [data-player]');
     player.querySelector('[data-track="male"]').muted = true;
@@ -177,20 +193,53 @@ try {
   }, chapterOne.cueId);
   const chapterOneMalePlayback = await checkPlayback('what-is-a-graph', 'male');
   await screenshot('ch1-player-male');
-  const paged = await page.evaluate(() => {
-    const active = () => [...document.querySelectorAll('main > section[data-chapter]:not([hidden])')]
-      .map(section => section.dataset.chapter);
-    const before = active();
-    document.querySelector('#toc a[data-chapter-id="extract-with-rules"]').click();
-    const toc = active();
-    const picker = document.querySelector('#chapter');
-    picker.value = 'what-is-a-graph';
-    picker.dispatchEvent(new Event('change'));
-    return {before, toc, picker: active()};
+  const activeChapter = () => page.evaluate(() =>
+    [...document.querySelectorAll('main > section[data-chapter]:not([hidden])')].map(section => section.dataset.chapter));
+  const before = await activeChapter();
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    document.querySelector('#chapter summary').focus();
   });
-  assert.deepEqual(paged, {before: ['what-is-a-graph'], toc: ['extract-with-rules'], picker: ['what-is-a-graph']});
+  await press('ArrowDown', 40);
+  assert.equal(await page.evaluate(() => document.querySelector('#chapter').open), true);
+  await screenshot('review-chapter-popover');
+  await press('Escape', 27);
+  assert.equal(await page.evaluate(() => !document.querySelector('#chapter').open &&
+    document.activeElement === document.querySelector('#chapter summary')), true);
+  await press('ArrowDown', 40);
+  await press('ArrowDown', 40);
+  await press('Enter', 13);
+  const picker = await activeChapter();
+  const pageControls = await page.evaluate(() => {
+    const menu = document.querySelector('#toc [data-toc-chapter]:not([hidden])');
+    const link = menu.querySelector('a[href="#scene-bootstrap-patterns"]');
+    const player = document.querySelector('main section:not([hidden]) [data-player]');
+    const track = player.querySelector('[data-track="' + player.dataset.player + '"]');
+    const start = Number(link.dataset[player.dataset.player === 'male' ? 'startMale' : 'startFemale']);
+    link.click();
+    document.querySelector('[data-language="en"]').click();
+    const english = document.documentElement.lang === 'en' &&
+      document.querySelector('[data-language="en"]').getAttribute('aria-pressed') === 'true' &&
+      document.querySelector('#chapter summary').getAttribute('aria-label').startsWith('Chapter ');
+    document.querySelector('[data-language="ja"]').click();
+    return {chapter: menu.dataset.tocChapter, scene: menu.querySelector('[aria-current]').hash,
+      sceneSeek: Math.abs(track.currentTime - start) < .2, english, language: document.documentElement.lang};
+  });
+  const paged = {before, picker, ...pageControls};
+  assert.deepEqual(paged, {before: ['what-is-a-graph'], picker: ['extract-with-rules'], chapter: 'extract-with-rules',
+    scene: '#scene-bootstrap-patterns', sceneSeek: true, english: true, language: 'ja'});
+  await page.setViewport({width: 390, height: 844, deviceScaleFactor: 1});
+  const mobile = await page.evaluate(() => {
+    const toggle = document.querySelector('#toc-toggle');
+    const menu = document.querySelector('#toc');
+    const collapsed = getComputedStyle(menu).display === 'none';
+    toggle.click();
+    return {collapsed, expanded: getComputedStyle(menu).display !== 'none',
+      fits: document.documentElement.scrollWidth <= innerWidth};
+  });
+  assert.deepEqual(mobile, {collapsed: true, expanded: true, fits: true});
   console.log(JSON.stringify({played, switched, switchedBack, chapterOne, chapterOneMale,
-    chapterOneFemalePlayback, chapterOneMalePlayback, chapterTwoFemalePlayback, chapterTwoMalePlayback, paged}));
+    chapterOneFemalePlayback, chapterOneMalePlayback, chapterTwoFemalePlayback, chapterTwoMalePlayback, paged, mobile}));
 } finally {
   await browser.close({silent: true});
 }

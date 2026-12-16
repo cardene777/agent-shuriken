@@ -1,4 +1,6 @@
-# Third-party illustration assets
+# Third-party notices
+
+## Illustration assets
 
 | Vendored stroke data | Source | License and attribution |
 | --- | --- | --- |
@@ -11,3 +13,7 @@
 The Open Peeps artwork is by [Pablo Stanley](https://www.openpeeps.com/) and is dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The vendored versions trace selected contours as open or closed paths and omit the filled regions and shirt lettering. The Tabler files preserve the upstream SVG path data.
 
 The stroke data and [Tabler MIT license](engine/src/videos/whiteboard/board/reference-assets/LICENSE-tabler.txt) ship together.
+
+## Knowledge Graph narration
+
+The narration uses Irodori-TTS (MIT). Reference clips were synthesized with AivisSpeech using Rinne Eru (Normal) and Shoujou Hakase (Chat), both under ACML 1.0. The narration is synthesized for this example.

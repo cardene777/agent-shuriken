@@ -44,7 +44,7 @@ Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a
 
 ### Chapter review and resting artwork
 
-A review opens to one chapter and keeps a chapter picker, contents and per-chapter voice switch. In the side menu, show chapter titles as `1. Chapter title` and scene headings as `・Scene heading`, with numbers only on chapters. A scene link opens its own chapter. Hidden chapter players pause.
+A review opens to one chapter. Switch chapters with the keyboard-accessible header disclosure and change the interface language with segmented buttons. The sidebar shows only the open chapter title, as `1. Chapter title`, and its unnumbered scene links. A dot highlights the current scene as playback advances or seeks. Scene links seek the active voice and open the scene. Hidden chapter players pause. Keep narration attribution in the plugin notice and follow any additional publication terms.
 
 Use the shared directed connector. Its nominal wings are 30 px long at a 60-degree opening at 1920 × 1080. The end tangent controls both wings, with the tip stopping 5 px before the target port. Keep both wings outside boxes and check that both appear in the finished image. Close signpost outlines, including the bottom edge. Compare the first, checkpoint and last resting frames against the still, using small regions so a missing edge or illustration cannot hide in the overall ink count. When leaving a narration cue, wait for it to finish before wiping its final view.
 
