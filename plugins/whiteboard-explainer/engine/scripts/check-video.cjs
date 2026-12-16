@@ -51,12 +51,13 @@ function checkRestingViews(timeline, ink, fps, [start, end]) {
   });
 }
 
-function restingTextProblems({active, camera, visible}) {
+function restingTextProblems({active, camera, visible}, fps) {
   if (active.type !== 'hold' || active.slideId.endsWith(':opening')) return [];
-  const spread = camera.width >= 3840;
+  if (active.cameraTo.focus && active.end - active.start < fps / 2) return [];
+  const spread = active.cameraTo.focus ? active.cameraTo.overview : camera.width >= 3840;
   return visible.flatMap(mark => {
     if (mark.kind !== 'text' || !mark.complete) return [];
-    const minimum = spread ? 24 : {heading: 60, annotation: 34, body: 44}[mark.textRole ?? 'body'];
+    const minimum = spread ? 24 : {heading: 60, annotation: 34, body: active.cameraTo.focus ? 48 : 44}[mark.textRole ?? 'body'];
     const size = mark.textSize * 1920 / camera.width;
     return size < minimum - .01 ? [
       `${active.slideId}: ${mark.id} is ${size.toFixed(1)}px in a resting view (minimum ${minimum}px)`,
@@ -250,7 +251,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
     for (let frame = cue.start; frame < cue.end; frame++) {
       const state = boardInkFrame(timeline, ink, frame);
       if (chapter.persistentSheet) {
-        for (const problem of restingTextProblems(state)) restingProblems.add(problem);
+        for (const problem of restingTextProblems(state, FPS)) restingProblems.add(problem);
       }
       const parts = line.captionParts;
       const part = parts?.findLast((_, index) => !index ||

@@ -1,7 +1,7 @@
 import {Easing, interpolate} from 'remotion';
 
 export type BoardRect = {x: number; y: number; width: number; height: number};
-export type CameraRect = BoardRect & {focus?: BoardRect};
+export type CameraRect = BoardRect & {focus?: BoardRect; overview?: true};
 
 export type CameraStep = {type: 'camera'; to: CameraRect; seconds: number};
 export type DrawStep = {
@@ -24,6 +24,7 @@ export type BoardSlide = {
   captionParts?: readonly string[];
   steps: readonly BoardStep[];
   keepFinalHold?: boolean;
+  voiceLeadFrames?: number;
 };
 
 type TimedStep = BoardStep & {
@@ -74,7 +75,9 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
     if (!stepsBySlide.has(step.slideId)) stepsBySlide.set(step.slideId, []);
     stepsBySlide.get(step.slideId)!.push(step);
   }
-  const voiceLead = (first: TimedStep) => {
+  const voiceLead = (slide: BoardSlide) => {
+    if (slide.voiceLeadFrames !== undefined) return slide.voiceLeadFrames;
+    const first = stepsBySlide.get(slide.id)![0];
     const reframe = first.type === 'camera' && first.cameraFrom.focus &&
       first.cameraFrom.focus === first.cameraTo.focus;
     return first.type === 'turn' || (first.type === 'camera' && !reframe) ? 2 : 1;
@@ -84,9 +87,9 @@ export function timeNarration(timeline: BoardTimeline, narration: NarrationTimin
     const line = narration[slide.id];
     const caption = line?.caption ?? line?.text ?? slide.caption;
     const original = stepsBySlide.get(slide.id)!;
-    const voiceStart = start + voiceLead(original[0]);
+    const voiceStart = start + voiceLead(slide);
     const next = timeline.slides[index + 1];
-    const nextLead = next && narration[next.id] ? voiceLead(stepsBySlide.get(next.id)![0]) : 0;
+    const nextLead = next && narration[next.id] ? voiceLead(next) : 0;
     const voiceEnd = voiceStart + (line ? Math.ceil(line.seconds * fps) : 0);
     let lastCaptionFrame = voiceStart;
     const captionChanges = line && slide.captionParts?.map((text, index) => {

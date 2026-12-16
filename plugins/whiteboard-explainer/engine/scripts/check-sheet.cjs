@@ -24,7 +24,21 @@ function restingInkProblems(camera, strokes) {
   const problems = clipped.map(box => `Resting view clips page ink at ${box.id}`);
   if (Math.abs(left - right) > width * .08) problems.push('Resting ink is off center horizontally');
   if (Math.abs(top - bottom) > height * .06) problems.push('Resting ink is off center vertically above the caption');
-  if (Math.max(top, bottom) > height * .38) problems.push('Resting view has an empty band over 38% of the board height');
+  if (Math.max(top, bottom) > height * .15) {
+    problems.push(`Resting view has an outer empty band over 15% of the board height (${Math.round(Math.max(top, bottom))}px)`);
+  }
+  if (height - top - bottom < height * .75 && width - left - right < width * .85) {
+    problems.push('Resting ink must fill 75% of the board height or 85% of its width');
+  }
+  let inkBottom = Math.min(...boxes.map(box => box.top));
+  let gap = 0;
+  for (const box of boxes.sort((a, b) => a.top - b.top)) {
+    gap = Math.max(gap, box.top - inkBottom);
+    inkBottom = Math.max(inkBottom, box.bottom);
+  }
+  if (gap > height * .16) {
+    problems.push(`Resting view has an internal empty band over 16% of the board height (${Math.round(gap)}px)`);
+  }
   return problems;
 }
 const left = mark => mark.x - mark.w / 2;
@@ -93,18 +107,19 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
   const toScreen = mark => ({...mark, x: (mark.x - camera.x) * scale, y: (mark.y - camera.y) * scale,
     w: mark.w * scale, h: mark.h * scale});
   const documents = visible.filter(mark => mark.sourceCard);
-  const whole = camera.width === 3840;
+  const whole = camera.focus ? camera.overview : camera.width === 3840;
   const ranges = {body: [44, 54], heading: [60, 68], annotation: [34, 42]};
   for (const mark of visible.filter(mark => mark.kind === 'text')) {
     const role = mark.textRole ?? 'body';
     const size = mark.textSize * scale;
-    const [minimum, maximum] = whole ? [24, Infinity] : ranges[role];
+    const [minimum, maximum] = whole ? [24, Infinity] : camera.focus
+      ? [role === 'body' ? 48 : ranges[role][0], Infinity] : ranges[role];
     if (size < minimum - .01 || size > maximum + .01) {
-      report(`${mark.id} is ${size.toFixed(1)}px on screen; ${role} must be ${minimum}${whole ? 'px or more' : '–' + maximum + 'px'}`);
+      report(`${mark.id} is ${size.toFixed(1)}px on screen; ${role} must be ${minimum}${maximum === Infinity ? 'px or more' : '–' + maximum + 'px'}`);
     }
     const key = whole ? 'whole-' + role : role;
     if (!roleSizes.has(key)) roleSizes.set(key, size);
-    if (Math.abs(size - roleSizes.get(key)) > .01) report(`${mark.id} changes the on-screen size for ${role}`);
+    if (!camera.focus && Math.abs(size - roleSizes.get(key)) > .01) report(`${mark.id} changes the on-screen size for ${role}`);
   }
   const headings = visible.filter(mark => mark.textRole === 'heading');
   for (const heading of headings) {
@@ -118,6 +133,7 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
       report(`${heading.id} needs an underline below the text with at most 8% overhang on each side`);
       continue;
     }
+    if (camera.overview) continue;
     const boxes = visible.filter(mark => mark.kind === 'enclosure' && top(mark) > heading.y &&
       right(mark) > left(heading) && left(mark) < right(heading)).sort((a, b) => top(a) - top(b));
     const first = boxes[0];

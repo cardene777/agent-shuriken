@@ -556,14 +556,21 @@ try {
         step.type === 'hold' && step.slideId === 'fill-the-pattern-caption-4');
       const frame = boardInkFrame(board.timeline, board.ink, hold.end - 1);
       assert.ok(frame.visible.some(mark => mark.id === 'sentence-patterns'));
-      assert.ok(frame.visible.some(mark => mark.id === 'marie-name'));
+      assert.ok(!frame.visible.some(mark => mark.id === 'marie-name'));
       assert.ok(!frame.visible.some(mark => mark.id === 'read-document-1-line-0'));
       const strokes = frame.drawings.flatMap(drawing => drawing.strokes);
       assert.deepEqual(restingInkProblems(hold.cameraTo, strokes), []);
       assert.match(restingInkProblems({...hold.cameraTo, y: hold.cameraTo.y - 600}, strokes).join(' '),
-        /empty band over 38%/);
+        /outer empty band over 15%/);
       assert.match(restingInkProblems({...hold.cameraTo, x: hold.cameraTo.x + 1800}, strokes).join(' '),
         /clips page ink/);
+      const canvas = {x: 0, y: 0, width: 1920, height: 1080};
+      const camera = {...canvas, focus: canvas};
+      const mark = (id, y, h) => ({id, mark: {x: 960, y, w: 1000, h}});
+      assert.match(restingInkProblems(camera, [mark('upper', 175, 270), mark('lower', 801, 270)]).join(' '),
+        /internal empty band over 16%/);
+      assert.match(restingInkProblems(camera, [mark('undersized', 488, 700)]).join(' '),
+        /must fill 75% of the board height or 85% of its width/);
     `], example);
   });
   await check('video-check-uses-board-ink-and-gates-captions-during-erases', () => {

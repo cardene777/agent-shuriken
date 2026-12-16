@@ -15,7 +15,9 @@ export function teachingHeading(id: string, text: string, at: Point, color = tea
 }
 
 export function sourceDocumentPage(id: string, title: string, sentences: readonly string[], at: Point,
-  headingColor = teachingColors.violet, documentColor = teachingColors.document, firstNumber = 1) {
+  headingColor = teachingColors.violet, documentColor = teachingColors.document, firstNumber = 1,
+  placement = {first: 285, spacing: 225},
+) {
   const width = 1584;
   const iconSize = 62;
   const lineGap = 72;
@@ -23,7 +25,7 @@ export function sourceDocumentPage(id: string, title: string, sentences: readonl
   const series = boxSeries('chapter-documents', 'column', [width], at.x);
   const documents = sentences.map((sentence, i) => {
     const documentId = 'read-document-' + (i + firstNumber);
-    const y = at.y + 285 + i * 225;
+    const y = at.y + placement.first + i * placement.spacing;
     const {lines, iconX, lineX} = sourceDocumentLayout(sentence, at.x, body, iconSize, width);
     const frame = series.frame(0, documentId, y, 124 + (lines.length - 1) * lineGap, documentColor);
     frame.mark!.sourceCard = true;

@@ -211,23 +211,23 @@ const after = (strokes: Stroke[], predecessor: Stroke) => strokes.map(stroke => 
 }));
 
 // The cells share one coordinate system so lifted words travel with the pen and camera.
-const A = pageCell(0, 0);
-const B = pageCell(1, 0);
+const A = {...pageCell(0, 0), height: 780};
+const B = {...pageCell(0, 1), y: 780, height: 1380};
 const C = pageCell(1, 1);
-const D = pageCell(0, 1);
+const D = pageCell(1, 0);
 const on = (cell: CameraRect, x: number, y: number) => ({x: cell.x + x, y: cell.y + y});
 const leftView = teachingView(A, 2240);
 const patternView = teachingView(B, 2240);
-const pairView = teachingView({...A, width: 3840}, 3840);
-const graphPairView = teachingView({...B, height: 2160}, 3840);
+const pairView = teachingView({...A, height: 1160}, 2240);
+const transferView = teachingView({...A, height: 2020}, 2240);
 const resultView = teachingView(C, 2240);
 const cycleView = teachingView(D, 2240);
-const wholePattern = teachingView({...A, width: 3840, height: 2160}, 3840);
+const wholePattern = teachingView({...A, width: 3840, height: 2160}, 3840, true);
 const other = '#52629b';
 const wrong = colors.vermilion;
 
 const chapterTwoDocuments = sourceDocumentPage('pattern-documents', '3つの文書', sourceSentences,
-  on(A, 960, 211), documentColor);
+  on(A, 960, 133), documentColor, documentColor, 1, {first: 199, spacing: 172});
 put('documents-heading', chapterTwoDocuments.title);
 const ruleDocuments = chapterTwoDocuments.documents.map(({outline, words}, i) => {
   if (i === 1) {
@@ -239,7 +239,7 @@ const ruleDocuments = chapterTwoDocuments.documents.map(({outline, words}, i) =>
   return words;
 });
 
-const patternHeading = teachingHeading('sentence-patterns', '言い回し', on(B, 960, 286));
+const patternHeading = teachingHeading('sentence-patterns', '言い回し', on(B, 960, 50));
 put('pattern-heading', patternHeading);
 function template(id: string, parts: readonly (string | PhraseSlot)[], at: Point, heading: Stroke) {
   const {ink, slots} = phraseRow(id, parts, at);
@@ -256,11 +256,10 @@ function template(id: string, parts: readonly (string | PhraseSlot)[], at: Point
 }
 const {person, place, subject, thing, year, award} = phraseSlot;
 const researchSlots = template('research-template', [person, 'は', place, 'で', subject, 'を研究した'],
-  on(B, 960, 508), patternHeading[1]);
+  on(B, 960, 280), patternHeading[1]);
 const discoverySlots = template('discovery-template', [person, 'は', thing, 'を発見した'],
-  on(B, 960, 708), patternHeading[1]);
-const awardSlots = template('award-template', [person, 'は', year, 'に', award, 'を受けた'],
-  on(B, 952, 908), patternHeading[1]);
+  on(B, 960, 585), patternHeading[1]);
+template('award-template', [person, 'は', year, 'に', award, 'を受けた'], on(B, 952, 1010), patternHeading[1]);
 
 const researchWords = [names.marie, names.university, names.radioactivity];
 const discoveredWords = [names.pierre, names.radium];
@@ -277,7 +276,9 @@ const spokenResearch = selection('research-ending', ruleDocuments[0], ['研究�
 const failEnding = selection('missed-ending', ruleDocuments[2], ['発見した'], wrong);
 const fixedResearch = patternInk['research-template'].filter(stroke => stroke.mark?.text === 'を研究した');
 const triedEnding = selection('tried-ending', fixedResearch, ['研究した'], wrong);
-put('mismatch-cross', [icon('missed-ending-cross', 'cross', B.x + 1768, 655, 80, wrong)]);
+const mismatchCross = icon('missed-ending-cross', 'cross', B.x + 1866, B.y + 280, 62, wrong);
+mismatchCross.mark!.group = 'research-template';
+put('mismatch-cross', [mismatchCross]);
 
 function fill(id: string, slots: Stroke[], values: readonly string[], source: Stroke[]) {
   return slots.map(({mark}, i) => {
@@ -288,36 +289,36 @@ function fill(id: string, slots: Stroke[], values: readonly string[], source: St
 }
 const researchFill = fill('fill-research', researchSlots, researchWords, ruleDocuments[0]);
 const discoveryFill = fill('fill-discovery', discoverySlots, discoveredWords, ruleDocuments[2]);
-const awardFill = fill('fill-award', awardSlots, awardWords, ruleDocuments[1]);
 
-const stack = on(B, 535, 385);
+const stack = on(B, 535, 126);
 const stackLeft = stack.x - 222;
 const stackFront = stack.x + 153;
 const sheets = [
   pen('stack-top', `M${stackLeft} ${stack.y}l74 -60h370l-69 66z`, documentColor),
-  pen('stack-sides', `M${stackLeft} ${stack.y}v300l375 6l69 -66v-300`, documentColor),
-  pen('stack-corner', `M${stackFront} ${stack.y + 6}v300`, documentColor, 5),
+  pen('stack-sides', `M${stackLeft} ${stack.y}v135l375 6l69 -66v-135`, documentColor),
+  pen('stack-corner', `M${stackFront} ${stack.y + 6}v135`, documentColor, 5),
 ];
 for (let n = 1; n <= 4; n++) {
-  const y = stack.y + n * 60;
+  const y = stack.y + n * 27;
   sheets.push(pen('sheet-edge-' + n, `M${stackLeft} ${y}l64 2`, documentColor, 5));
   sheets.push(pen('sheet-corner-' + n, `M${stackFront + 69} ${y - 60}l-29 28`, documentColor, 5));
 }
 sheets.push(...[0, 1].map(n =>
   pen('sheet-writing-' + n, `M${stack.x - 116 + n * 19} ${stack.y - 13 - n * 17}h${220 - n * 28}`, documentColor, 5)));
 put('document-stack', sheets);
-put('ten-thousand', [teachingLabel('page-count', '1万', on(B, 535, 758), documentColor)]);
-put('computer', [icon('read-computer', 'robot', B.x + 1250, 478, 400, violet)]);
+put('ten-thousand', [teachingLabel('page-count', '1万', on(B, 535, 313), documentColor)]);
+put('computer', [icon('read-computer', 'robot', B.x + 1250, B.y + 385, 400, violet)]);
 put('computer-question', [
-  pen('computer-question-mark', `M${B.x + 1240} 222c0 -40 63 -41 63 -7 0 21 -32 29 -32 53`, violet, 9),
-  pen('computer-question-dot', `M${B.x + 1271} 295v5`, violet, 10),
-  icon('computer-name', 'person', B.x + 1100, 175, 95, people),
-  teachingArrow('computer-link', `M${B.x + 1402} 214h100`, documentColor),
+  pen('computer-question-mark', `M${B.x + 1240} ${B.y + 112}c0 -40 63 -41 63 -7 0 21 -32 29 -32 53`, violet, 9),
+  pen('computer-question-dot', `M${B.x + 1271} ${B.y + 185}v5`, violet, 10),
+  icon('computer-name', 'person', B.x + 1100, B.y + 65, 95, people),
+  teachingArrow('computer-link', `M${B.x + 1402} ${B.y + 104}h100`, documentColor),
 ]);
 
 const resultNodes = {} as Record<GraphKey, ReturnType<typeof makeNode>>;
-function graphResult(key: GraphKey, groups: string[], index: number) {
-  const result = makeNode(key, {includeTag: true, source: patternInk[groups[index]][0].mark!}, C.y - 510);
+function graphResult(key: GraphKey, source: Stroke) {
+  const rise = key === 'pierre' || key === 'radium' ? 36 : key === 'university' ? 20 : 0;
+  const result = makeNode(key, {includeTag: true, source: source.mark!}, C.y - 510 - rise);
   resultNodes[key] = result;
   return result.ink;
 }
@@ -326,36 +327,40 @@ function resultArrow(id: string, from: GraphKey, to: GraphKey, word: string, spo
     {spokenAs});
 }
 put('research-graph', [
-  ...graphResult('marie', researchFill, 0),
-  ...graphResult('university', researchFill, 1),
-  ...graphResult('radioactivity', researchFill, 2),
+  ...graphResult('marie', patternInk[researchFill[0]][0]),
+  ...graphResult('university', patternInk[researchFill[1]][0]),
+  ...graphResult('radioactivity', patternInk[researchFill[2]][0]),
   ...resultArrow('pattern-to-radioactivity', 'marie', 'radioactivity', relations.radioactivity),
   ...resultArrow('pattern-to-university', 'marie', 'university', '研究した場所', '研究した'),
 ]);
 put('discovery-graph', [
-  ...graphResult('pierre', discoveryFill, 0),
-  ...graphResult('radium', discoveryFill, 1),
+  ...graphResult('pierre', patternInk[discoveryFill[0]][0]),
+  ...graphResult('radium', patternInk[discoveryFill[1]][0]),
   ...resultArrow('pattern-to-radium', 'pierre', 'radium', relations.radium),
 ]);
 put('award-graph', [
-  ...graphResult('alias', awardFill, 0),
-  ...graphResult('prize', awardFill, 2),
+  ...graphResult('alias', ruleDocuments[1].find(stroke => stroke.mark?.text?.includes(names.alias))!),
+  ...graphResult('prize', ruleDocuments[1].find(stroke => stroke.mark?.text?.includes(names.prize))!),
   ...resultArrow('pattern-to-prize', 'alias', 'prize', '1903年'),
 ]);
-put('unknown-names', [icon('uncertain-link', 'cross', B.x + 556, C.y + 325, 80, wrong)]);
+put('unknown-names', [icon('uncertain-link', 'cross', C.x + 556, C.y + 325, 80, wrong)]);
 
-const pairHeading = teachingHeading('known-pair-heading', '組', on(D, 442, 205), people);
-const extraHeading = teachingHeading('other-documents-heading', 'ほかの文書', on(D, 1300, 431), other);
+const pairHeading = teachingHeading('known-pair-heading', '組', on(D, 442, 129), people);
+const extraHeading = teachingHeading('other-documents-heading', 'ほかの文書', on(D, 1300, 487), other);
 const typeHeading = teachingHeading('learned-type-heading', '型', on(D, 187, 771));
 put('known-pair-heading', pairHeading);
+put('known-pair-kinds', after([
+  icon('known-person-kind', 'person', D.x + 158, D.y + 218, 54, people),
+  icon('known-thing-kind', 'topic', D.x + 675, D.y + 218, 54, documentColor),
+], pairHeading[1]));
 put('extra-heading', extraHeading);
 put('type-heading', typeHeading);
-const known = teachingCard('known-pair', discoveredWords, on(D, 417, 437), people);
+const known = teachingCard('known-pair', discoveredWords, on(D, 417, 359), people);
 put('known-pair', after(known, pairHeading[1]));
-const fresh = teachingCard('new-pair', learnedWords, on(D, 417, 437), people);
+const fresh = teachingCard('new-pair', learnedWords, on(D, 417, 359), people);
 put('polonium-result', after(fresh, pairHeading[1]));
 const extra = ruleChapter.teachingMaterial!.map((lines, i) => {
-  const text = teachingLabel('other-document-' + (i + 1), lines.join(''), on(D, 1190, 571 + i * 110), other);
+  const text = teachingLabel('other-document-' + (i + 1), lines.join(''), on(D, 1190, 655 + i * 112), other);
   text.mark!.material = true;
   text.mark!.spokenAs = lines.join('').slice(0, -1);
   put('other-doc-' + (i + 1), after([text], extraHeading[1]));
@@ -363,16 +368,17 @@ const extra = ruleChapter.teachingMaterial!.map((lines, i) => {
 });
 const seedHighlights = selection('seed-names', extra[0], discoveredWords);
 const learnedHighlights = selection('learned-names', extra[1], learnedWords);
-template('learned-template', [person, 'は', thing, 'を見つけた'], on(D, 994, 870), typeHeading[1]);
+template('learned-template', [person, 'は', thing, 'を見つけた'], on(D, 994, 972), typeHeading[1]);
 const y = D.y;
+const x = D.x;
 put('pair-to-document', [teachingArrow('pair-to-document-arrow',
-  `M744 ${y + 430} C834 ${y + 431} 908 ${y + 459} 960 ${y + 498}`, other)]);
+  `M${x + 744} ${y + 354} C${x + 834} ${y + 355} ${x + 908} ${y + 541} ${x + 960} ${y + 603}`, other)]);
 put('document-to-type', [teachingArrow('document-to-type-arrow',
-  `M1735 ${y + 723} C1820 ${y + 737} 1848 ${y + 804} 1739 ${y + 822}`, violet)]);
+  `M${x + 1735} ${y + 829} C${x + 1820} ${y + 853} ${x + 1848} ${y + 912} ${x + 1739} ${y + 930}`, violet)]);
 put('type-to-pair', [teachingArrow('type-to-pair-arrow',
-  `M247 ${y + 887} C76 ${y + 897} 82 ${y + 801} 98 ${y + 734} S150 ${y + 582} 269 ${y + 531}`, people)]);
-const wrongTitle = teachingHeading('wrong-pattern-heading', '間違った型', on(D, 437, 845), wrong);
-const wrongRow = phraseRow('wrong-pattern', [person, 'と', subject], on(D, 1330, 865), 'incorrect');
+  `M${x + 247} ${y + 992} C${x + 76} ${y + 1002} ${x + 82} ${y + 801} ${x + 98} ${y + 734} S${x + 150} ${y + 498} ${x + 269} ${y + 447}`, people)]);
+const wrongTitle = teachingHeading('wrong-pattern-heading', '間違った型', on(D, 437, 904), wrong);
+const wrongRow = phraseRow('wrong-pattern', [person, 'と', subject], on(D, 1330, 966), 'incorrect');
 put('wrong-template', [...wrongTitle, ...after(wrongRow.ink, wrongTitle[1])]);
 const wrongPairs = [355, 480].flatMap((y, i) => [
   icon('wrong-pair-person-' + i, 'person', D.x + 252, D.y + y, 62, people),
@@ -382,15 +388,15 @@ const wrongPairs = [355, 480].flatMap((y, i) => [
 ]);
 put('wrong-pairs', wrongPairs);
 put('wrong-pair-path', [teachingArrow('wrong-pair-arrow',
-  `M819 ${y + 812} C550 ${y + 774} 327 ${y + 674} 394 ${y + 499}`, wrong)]);
+  `M${x + 819} ${y + 922} C${x + 780} ${y + 870} ${x + 692} ${y + 839} ${x + 630} ${y + 831} S${x + 435} ${y + 764} ${x + 394} ${y + 499}`, wrong)]);
 
 function credit(id: string, lines: string[], at: Point) {
   const card = teachingCard(id + '-reference', lines, at, violet);
   card[1].mark!.spokenAs = lines[0].split(' ')[0];
   return put(id, card);
 }
-const hearstCard = credit('hearst', ['ハースト 1992年', '論文'], on(B, 376, 279));
-const spacyCard = credit('spacy', ['spaCy', 'ツール'], on(B, 1470, 279));
+const hearstCard = credit('hearst', ['ハースト 1992年', '論文'], on(B, 376, 798));
+const spacyCard = credit('spacy', ['spaCy', 'ツール'], on(B, 1470, 798));
 const dipreCard = credit('dipre', ['DIPRE 1998年', '論文'], on(D, 982, 245));
 const snowballCard = credit('snowball', ['Snowball 2000年', '論文'], on(D, 1540, 245));
 
@@ -400,41 +406,43 @@ const chapter2Steps: BoardSlide['steps'][] = [
     draw('computer-question', 1), hold()],
   [camera(pairView, 1), erase('document-stack', 'ten-thousand', 'computer', 'computer-question'),
     draw([spokenResearch, 'pattern-heading', 'research-template'], 2), hold()],
-  [draw(researchHighlights, 1), camera(patternView, 1), hold()],
+  [draw(researchHighlights, 1), camera(pairView, 1), hold()],
 
   [hold(), camera(pairView, 1), draw(researchFill, 2, '空いた所に'), hold()],
-  [camera(graphPairView, 1), draw('research-graph', 2), erase(...researchFill),
-    camera(pairView, 1), hold()],
+  [camera(resultView, 1), draw('research-graph', 2), camera(pairView, 1), erase(...researchFill), hold()],
   [draw([triedEnding, failEnding, 'mismatch-cross'], .5, '何も拾えません'), hold()],
-  [erase(triedEnding, failEnding, 'mismatch-cross'), draw(['discovery-template', discoveryHighlights, ...discoveryFill], 2),
-    camera(graphPairView, 1), hold()],
-  [draw('discovery-graph', 1), erase(...discoveryFill), camera(patternView, 1),
+  [camera(pairView, 1), erase(triedEnding, failEnding, 'mismatch-cross'), camera(transferView, 1),
+    draw(['discovery-template', discoveryHighlights, ...discoveryFill], 2), camera(patternView, 1), hold()],
+  [camera(resultView, 1), draw('discovery-graph', 1), camera(patternView, 1), erase(...discoveryFill),
     draw([hearstCard, spacyCard], 2), hold()],
 
   [hold(), camera(resultView, 1), hold()],
-  [hold(), camera(cycleView, 1), draw(['known-pair-heading', 'known-pair'], 2), hold()],
+  [hold(), camera(cycleView, 1), draw(['known-pair-heading', 'known-pair-kinds', 'known-pair'], 2), hold()],
   [draw(['extra-heading', 'other-doc-1', seedHighlights, 'pair-to-document'], 2), hold()],
   [draw(['type-heading', 'learned-template', 'document-to-type'], 2), hold()],
   [draw(['other-doc-2', learnedHighlights], 2), erase('known-pair'),
     draw(['polonium-result', 'type-to-pair'], 2), hold()],
   [draw([dipreCard, snowballCard], 1, '1998年', .5), hold()],
-  [erase('type-heading', 'learned-template', 'polonium-result', 'type-to-pair', 'document-to-type', 'pair-to-document'),
+  [erase('type-heading', 'learned-template', 'polonium-result', 'known-pair-kinds', 'type-to-pair', 'document-to-type', 'pair-to-document'),
     draw(['wrong-template', 'wrong-pair-path', 'wrong-pairs'], 1), hold()],
 
-  [hold(), camera(pairView, 1), draw(['award-template', awardHighlights, ...awardFill], 2), camera(graphPairView, 1),
+  [hold(), camera(transferView, 1), draw(['award-template', awardHighlights], 2), camera(resultView, 1),
     draw('award-graph', 2), hold()],
-  [erase(...awardFill), camera(resultView, 1), hold()],
+  [hold()],
   [draw('unknown-names', .5, '同じ人'), hold()],
   [hold(), camera(wholePattern, 1.3), hold()],
 ];
 
 let patternLine = 0;
+// Keep the approved audio cues when a teaching line starts with a different camera move.
+const twoFrameLeads = new Set(['read-by-pattern-caption-1', 'read-by-pattern-caption-3', 'fill-the-pattern-caption-2']);
 const ruleScenes = ruleChapter.scenes.map(scene => ({
   id: scene.id,
-  slides: scene.captions.map(({text}, index) => ({
-    id: scene.id + '-caption-' + (index + 1), caption: text, captionParts: splitCaption(text),
-    steps: chapter2Steps[patternLine++],
-  })),
+  slides: scene.captions.map(({text}, index) => {
+    const id = scene.id + '-caption-' + (index + 1);
+    return {id, caption: text, captionParts: splitCaption(text), steps: chapter2Steps[patternLine++],
+      voiceLeadFrames: twoFrameLeads.has(id) ? 2 : 1};
+  }),
 }));
 const patternOpening = ['documents-heading', 'pattern-doc-1', 'pattern-doc-2-outline'];
 const framedPattern = frameTeachingSlides(ruleScenes.flatMap(({slides}) => slides), patternInk, leftView, patternOpening);

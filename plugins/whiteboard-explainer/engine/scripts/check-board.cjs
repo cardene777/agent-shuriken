@@ -298,8 +298,9 @@ function checkSlide({number: chapter, timeline, ink, declaredMarks, persistent},
     const contentRight = Math.max(...screenBoxes.map(right));
     const contentTop = Math.min(...screenBoxes.map(top));
     const linkView = boxes.some(({box}) => !inside(box));
-    const side = linkView ? 30 : pageSpread ? 40 : 80;
-    const upper = linkView ? 30 : pageSpread ? 24 : 60;
+    const detail = state.camera.focus && !state.active.cameraTo.overview;
+    const side = linkView || detail ? 30 : pageSpread ? 40 : 80;
+    const upper = detail ? 32 : linkView ? 30 : pageSpread ? 24 : 60;
     if (contentLeft < side) report(chapter, slide, 'content', 'Content is too close to the left edge', side - contentLeft);
     if (contentRight > 1920 - side) report(chapter, slide, 'content', 'Content is too close to the right edge', contentRight - 1920 + side);
     if (contentTop < upper) report(chapter, slide, 'content', 'Content is too close to the top edge', upper - contentTop);
@@ -351,7 +352,7 @@ for (const chapter of chapters) {
       report(chapter.number, slide.id, 'slide', 'No hold frame');
       continue;
     }
-    for (const hold of holds) {
+    for (const hold of holds.filter(hold => !hold.cameraTo.focus || hold.minimum || hold === holds.at(-1))) {
       checkSlide(chapter, slide.id, hold.end - 1);
     }
     const captionLength = Math.max(...(slide.captionParts ?? [slide.caption]).map(part => Array.from(part).length));

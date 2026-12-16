@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Tighten resting-view checks for blank bands and reading size. Stack chapter two's documents and patterns vertically and give the extracted graphs their own reading views.
+
 - Center complete teaching pages above the caption band and check resting views for large empty bands and clipped ink. Use generic icons for wrong pairs and standard Japanese software terms in chapter two.
 
 - Reuse chapter one's approved document and graph parts across chapters. Give chapter two separate pages for documents, patterns, the graph, and the learning cycle, and check the geometry of the finished ink.

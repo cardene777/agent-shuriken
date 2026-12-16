@@ -2,20 +2,24 @@ import type {Stroke} from '../part1/chapterCore';
 import {inkBounds, inFocus, teachingViewport} from './boardInk';
 import type {BoardRect, BoardSlide, CameraRect} from './timeline';
 
-/** Keep the requested magnification and fit the selected page ink above the captions. */
-function centeredCamera(view: CameraRect, ink: readonly Stroke[]): CameraRect {
+/** Fit the selected ink inside the area above the captions. */
+function centeredCamera(view: CameraRect, ink: readonly Stroke[], fixed = false): CameraRect {
   const boxes = ink.flatMap(stroke => inkBounds(stroke, 1) ?? []).filter(box => inFocus(box, view.focus));
   if (!boxes.length) return view;
   const left = Math.min(...boxes.map(box => box.x));
   const right = Math.max(...boxes.map(box => box.x + box.width));
   const top = Math.min(...boxes.map(box => box.y));
   const bottom = Math.max(...boxes.map(box => box.y + box.height));
-  const visibleHeight = view.width * teachingViewport.height / teachingViewport.width;
-  return {...view, x: (left + right - view.width) / 2, y: (top + bottom - visibleHeight) / 2};
+  const width = fixed || view.overview ? view.width : Math.max(
+    (right - left) * teachingViewport.width / (teachingViewport.width - 64),
+    (bottom - top) * teachingViewport.width / (teachingViewport.height - 80),
+  );
+  const visibleHeight = width * teachingViewport.height / teachingViewport.width;
+  return {...view, width, height: width * 9 / 16, x: (left + right - width) / 2, y: (top + bottom - visibleHeight) / 2};
 }
 
-export function teachingView(focus: BoardRect, width: number): CameraRect {
-  return {x: focus.x + (focus.width - width) / 2, y: focus.y, width, height: width * 9 / 16, focus};
+export function teachingView(focus: BoardRect, width: number, overview?: true): CameraRect {
+  return {x: focus.x + (focus.width - width) / 2, y: focus.y, width, height: width * 9 / 16, focus, overview};
 }
 
 export function frameTeachingSlides(
@@ -24,7 +28,7 @@ export function frameTeachingSlides(
 ) {
   const active = new Set(openingInk);
   const inkOnSheet = () => [...active].flatMap(id => ink[id] ?? []);
-  const initialCamera = centeredCamera(initial, inkOnSheet());
+  const initialCamera = centeredCamera(initial, inkOnSheet(), true);
   let view = initialCamera;
   const framed = slides.map(slide => {
     const steps: BoardSlide['steps'][number][] = [];
@@ -36,8 +40,9 @@ export function frameTeachingSlides(
         const previous = steps[cameraIndex];
         if (previous.type === 'camera') steps[cameraIndex] = {...previous, to: target};
         cameraIndex = -1;
-      } else if (Math.abs(view.x - target.x) > view.width * .035 ||
-          Math.abs(view.y - target.y) > view.width * teachingViewport.height / teachingViewport.width * .025) {
+      } else if (Math.abs(view.x - target.x) > view.width * .03 ||
+          Math.abs(view.y - target.y) > view.width * teachingViewport.height / teachingViewport.width * .015 ||
+          Math.abs(view.width - target.width) > view.width * .025) {
         const firstDraw = steps.findIndex((step, index) => index >= segmentStart && step.type === 'draw');
         steps.splice(firstDraw < 0 ? steps.length : firstDraw, 0, {type: 'camera', to: target, seconds: 1});
       } else {
