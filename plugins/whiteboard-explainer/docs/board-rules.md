@@ -1,5 +1,13 @@
 # Board rules
 
+## Composition first
+
+Choose the caption’s relation shape. Declare the items, lay them out with the matching function in `compositionLayout.cjs`, then audit the result. The engine defines the safe area, heading band, art area and caption band in `presentation-layout.json`. Author items in their own coordinates and let the layout compute their positions and arrow ports. Never place parts by hand against the full frame.
+
+Lay out correspondence in aligned rows, growth in tree levels, comparison in mirrored slots, processes in flow order, loops as cycles, and a single focus as a centered group. A layout may uniformly scale its items within its minimum size and spacing. If it cannot fit, split the view. Keep the layout guards for overlap, arrows under parts, and top-down tree order.
+
+A shared region or part change invalidates the chapter stills. Re-lay out and re-audit every view and create `review/chN-contact.png` before showing the storyboard. Review the contact sheet and view-level diagnostics. Chapter 1 retains its approved legacy renderer, and new chapters use the composition functions. Chapter 2’s approved diagrams are compound artwork with calibrated local bounds so their internal ink and arrows stay together on reflow.
+
 Compose one illustration, then place overlapping 16:9 camera windows around its ideas. Centre each focal drawing and keep text and marks inside a 5% inset. Connect two lesson drawings that already carry meaning, using a short straight or gently curved arrow. Use the same visible lesson parts again in overlapping views when useful. Keep its ends and shaft fully visible in every resting view that contains it, and at least 12 px from other strokes and text. Use the [drawing parts](parts.md) for recurring marks and the [visual references](references.md) for pacing ideas.
 
 ## Compose the relation

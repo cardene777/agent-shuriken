@@ -1,6 +1,7 @@
 import type {BoardRect} from './timeline';
+import {width, height} from './presentation-layout.json';
 
-export const videoFrame = {width: 1920, height: 1080};
+export const videoFrame = {width, height};
 const pageInset = .025;
 const maxEdgeMargin = .05;
 

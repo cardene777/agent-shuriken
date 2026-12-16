@@ -2,10 +2,11 @@ import {getBoundingBox, getLength} from '@remotion/paths';
 import type {Area} from '../kit';
 import type {Stroke} from '../part1/chapterCore';
 import {boardTimelineState, type BoardTimeline, type CameraRect, type BoardRect, type BoardSlide} from './timeline';
+import layout from './presentation-layout.json';
 
 export type DrawStroke = Stroke & {progress: number; scheduled: number; opacity: number};
 type Rect = BoardRect;
-export const teachingViewport = {width: 1920, height: 976};
+export const teachingViewport = {width: layout.width, height: layout.captionTop};
 type Ink = Readonly<Record<string, readonly Stroke[]>>;
 const clamp = (value: number) => Math.max(0, Math.min(value, 1));
 const rectangle = ({x, y, w, h}: Area): Rect => ({x: x - w / 2, y: y - h / 2, width: w, height: h});

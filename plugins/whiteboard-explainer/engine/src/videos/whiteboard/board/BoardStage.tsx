@@ -3,6 +3,7 @@ import {Label, Stage} from '../../styles-v2/frame';
 import {writingWidth} from '../kit';
 import {videoFrame} from './pageFrame';
 import type {CameraRect} from './timeline';
+import layout from './presentation-layout.json';
 
 type BoardStageProps = {
   board: {width: number; height: number};
@@ -29,14 +30,15 @@ function BoardFrame() {
   </>;
 }
 
-export const captionBandTop = 976;
+export const captionBandTop = layout.captionTop;
 
 export function CaptionBand({caption}: {caption: string}) {
-  const width = 1800;
+  const width = layout.captionWidth;
+  const x = videoFrame.width / 2;
   const fontSize = Math.min(38, (width - 96) / writingWidth(caption, 1));
   return <g>
-    <rect x={960 - width / 2} y={captionBandTop} width={width} height="64" rx="20" fill="#273940" opacity=".78"/>
-    <Label x={960} y={1008} fontSize={fontSize}
+    <rect x={x - width / 2} y={captionBandTop} width={width} height={layout.captionHeight} rx="20" fill="#273940" opacity=".78"/>
+    <Label x={x} y={captionBandTop + layout.captionHeight / 2} fontSize={fontSize}
       fontWeight={650} fill="#fffff9">{caption}</Label>
   </g>;
 }

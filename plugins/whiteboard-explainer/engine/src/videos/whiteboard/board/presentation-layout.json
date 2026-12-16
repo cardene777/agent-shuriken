@@ -1,4 +1,11 @@
 {
+  "width": 1920,
+  "height": 1080,
+  "safeInset": 0.05,
   "headingBottom": 224,
-  "headingUnderlineTop": 200
+  "headingUnderlineTop": 200,
+  "captionTop": 976,
+  "captionHeight": 64,
+  "captionWidth": 1800,
+  "artCaptionClearance": 14
 }

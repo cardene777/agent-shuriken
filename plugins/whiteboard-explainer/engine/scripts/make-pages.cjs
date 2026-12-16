@@ -2,7 +2,7 @@ const {existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, statSync, wri
 const {join} = require('node:path');
 const {readStory, captionId, selectStory, chapterVideoName} = require('./story.cjs');
 const {escape} = require('./make-page.cjs');
-const {sceneHashes} = require('./scene-hashes.cjs');
+const {compositionRevision, sceneHashes} = require('./scene-hashes.cjs');
 const {chapterNumber, FPS, headingText, sceneBoard, sceneNumber} = require('./board-model.cjs');
 
 const folder = join(__dirname, '..', 'out', 'review');
@@ -67,6 +67,17 @@ function readManifest() {
 }
 
 function writeSceneList(story, requireVoices = false) {
+  const proof = readManifest();
+  if (proof['@composition']) {
+    if (proof['@composition'] !== compositionRevision()) {
+      throw new Error('Shared composition changed. Run npm run stills to audit all chapters again.');
+    }
+    for (const [index, chapter] of story.chapters.entries()) {
+      if (chapter.scenes.some(scene => proof[scene.id]) && !existsSync(join(folder, `ch${index + 1}-contact.png`))) {
+        throw new Error(chapter.id + ': missing composition contact sheet');
+      }
+    }
+  }
   const chapters = story.chapters.map((chapter, i) => ({
     ...chapter, number: i + 1, video: chapterVideo(story, i),
     maleVideo: chapterVideo(story, i, 'male'),

@@ -1,12 +1,11 @@
 const {execFileSync} = require('node:child_process');
-const {stillProblems, LIMITS} = require('./still-layout.cjs');
+const {stillProblems} = require('./still-layout.cjs');
+const {frame: {width, height}, frameRegions} = require('../src/videos/whiteboard/board/compositionLayout.cjs');
 
 // A legacy still carries only geometry evidence. Semantic checks require its
 // drawing parts and relations, so this path cannot pass or fail those checks.
 function checkStillBitmap(file) {
-  const width = 1920, height = 1080, band = 976;
-  const left = width * LIMITS.safeInset, top = height * LIMITS.safeInset;
-  const safeWidth = width - left * 2, safeHeight = band - top;
+  const {art: {x: left, y: top, width: safeWidth, height: safeHeight}, caption: {y: band}} = frameRegions({headed: false});
   const rgb = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', file, '-frames:v', '1',
     '-vf', `scale=${width}:${height}`, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
   {maxBuffer: width * height * 3 + 1024});

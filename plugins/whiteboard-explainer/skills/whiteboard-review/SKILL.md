@@ -7,6 +7,12 @@ description: Review a whiteboard explainer storyboard and its offline scene list
 
 Talk to the user in the language they write in.
 
+## Composition first
+
+Verify that each view declares the caption’s relation shape, places its parts with that layout inside the shared art area, then passes the audit. Never approve placement by hand against the full frame.
+
+After a frame-region or shared-component edit, require a fresh audit of every chapter and inspect each `review/chN-contact.png` before sharing. Compare legacy chapter 1 to its approved output. Require the composition layouts in new chapters.
+
 1. Read the narration alone, from the opening to the last line, before looking at stills. Check that each line follows in meaning, the example answers the opening question, every introduced item returns, and each chapter takes up the previous handoff. Give the transcript and board words to a fresh reader who has never seen the topic. Ask for every word they cannot explain and review the narration with the Japanese speaking checklist when available. Check the term list and the preceding explanation independently of the recorded links. Flag claims that need evidence and lines that describe the pen without explaining the result.
 2. Run `npm run check:boards` in the project. Read each diagnostic with its scene and mark.
 3. Open `out/review/index.html`. Check every still against its caption. For video, compare the start and end frame of every spoken line with that line. Check that pointed-to ink is complete when its pointing phrase begins, except when a line announces the drawing. Check that each new element starts close to the phrase that mentions it and that the pen maintains its pace. Look for clipped marks and camera moves that hide a step.

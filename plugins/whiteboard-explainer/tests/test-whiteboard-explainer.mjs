@@ -142,6 +142,7 @@ try {
     await review(fresh, '--scene', scene.id);
     const out = path.join(fresh, 'out/review');
     assert.deepEqual((await readdir(path.join(out, 'stills'))).sort(), ['first-scene-caption-1.png', 'scene-hashes.json']);
+    assert.ok(await exists(path.join(out, 'ch1-contact.png')), 'chapter review needs a contact sheet');
     assert.doesNotMatch(await readFile(path.join(out, 'index.html'), 'utf8'), /Last action/);
     command(fresh, 'scene-list');
     checkChapterFilter(await readFile(path.join(out, 'index.html'), 'utf8'), [chapter]);

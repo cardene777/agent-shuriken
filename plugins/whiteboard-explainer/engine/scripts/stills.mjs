@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {existsSync, readFileSync, renameSync} from 'node:fs';
+import {existsSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {renderStill, selectComposition} from '@remotion/renderer';
@@ -8,23 +8,31 @@ import boardModel from './board-model.cjs';
 import fingerprints from './scene-hashes.cjs';
 import narration from './narration.cjs';
 import review from './make-pages.cjs';
+import compositionReview from './composition-review.cjs';
+import legacyAudit from './check-still-bitmap.cjs';
 import {withRenderer} from './render-project.mjs';
 
 const story = storyModel.readStory();
 const selected = storyModel.selectStory(story, process.argv.slice(2), 'stills');
-const scenes = selected.chapters.flatMap(chapter => chapter.scenes);
-const hashes = fingerprints.sceneHashes(story.chapters);
 const {stillsDir, manifest, readManifest, withReviewLock, writeReviewFile, writeSceneList} = review;
+const revision = fingerprints.compositionRevision();
+const prior = readManifest();
+const previousRevision = Object.keys(prior).length ? prior['@composition'] ?? 'legacy' : undefined;
+const sharedChanged = !!previousRevision && previousRevision !== revision;
+const chapters = compositionReview.compositionScope(story.chapters, selected.chapters, previousRevision, revision);
+const scenes = chapters.flatMap(chapter => chapter.scenes);
+const hashes = fingerprints.sceneHashes(story.chapters, revision);
 await mkdir(stillsDir, {recursive: true});
 const staging = await mkdtemp(resolve(stillsDir, '..', '..', '.stills-'));
 const rendered = [];
+const proofFiles = [];
 try {
   const renderScenes = [];
   for (const scene of scenes) {
     const board = boardModel.sceneBoard(scene.id);
     const chapter = selected.chapters.find(chapter => chapter.id === board.id);
     const video = resolve(stillsDir, '../../video', narration.videoName(story, chapter, undefined, 'female'));
-    if (!board.continuousProof?.animation || !existsSync(video) || !existsSync(narration.sidecar(video))) {
+    if (sharedChanged || !board.continuousProof?.animation || !existsSync(video) || !existsSync(narration.sidecar(video))) {
       renderScenes.push(scene);
       continue;
     }
@@ -52,11 +60,25 @@ try {
       }
     }
   });
+  for (const chapter of chapters) {
+    const number = story.chapters.findIndex(candidate => candidate.id === chapter.id) + 1;
+    const files = chapter.scenes.flatMap(scene => scene.captions.map((_, index) =>
+      join(staging, storyModel.captionId(scene, index) + '.png')));
+    const contact = `ch${number}-contact.png`;
+    const audit = `ch${number}-legacy-still-checks.json`;
+    await compositionReview.makeContactSheet(files, join(staging, `chapter-${number}`), join(staging, contact));
+    writeFileSync(join(staging, audit), JSON.stringify(files.map(file => ({
+      ...legacyAudit.checkStillBitmap(file), file: file.slice(staging.length + 1),
+    })), null, 2) + '\n');
+    proofFiles.push(contact, audit);
+  }
   withReviewLock(() => {
     const previous = readManifest();
     for (const {id} of scenes) previous[id] = hashes[id];
     const updated = Object.fromEntries(Object.entries(previous).filter(([id]) => Object.hasOwn(hashes, id)));
+    updated['@composition'] = revision;
     for (const file of rendered) renameSync(join(staging, file), join(stillsDir, file));
+    for (const file of proofFiles) renameSync(join(staging, file), resolve(stillsDir, '..', file));
     writeReviewFile(manifest, JSON.stringify(updated));
     console.log('Wrote caption stills to out/review/stills');
     writeSceneList(story);

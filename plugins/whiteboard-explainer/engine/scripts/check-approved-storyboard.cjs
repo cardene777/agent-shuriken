@@ -2,8 +2,9 @@ const {execFileSync} = require('node:child_process');
 const {readFileSync, mkdirSync, renameSync} = require('node:fs');
 const {join, dirname} = require('node:path');
 const {captionMetrics, headingBottom, presentationPixels, presentationProblems} = require('./check-presentation.cjs');
+const {frame, frameRegions} = require('../src/videos/whiteboard/board/compositionLayout.cjs');
 
-const width = 480, height = 270, band = 244;
+const width = frame.width / 4, height = frame.height / 4, band = frame.captionTop / 4;
 const boardSize = width * band;
 const frameSize = width * height;
 const inkMask = (pixels, heading) => Uint8Array.from(pixels.subarray(0, boardSize),
@@ -111,8 +112,10 @@ function checkApprovedStoryboard(file, review, report, extract) {
       }
       const {extra, missing, union} = maskDelta(actual, reference);
       maxInkDifference = Math.max(maxInkDifference, (extra + missing) / union);
-      if (box.left < 24 || box.right > 456 || box.top < 13 || box.bottom > band) failures.push(view.id + ': unsafe resting ink');
-      const fill = [(box.right - box.left) / 432, (box.bottom - box.top) / (view.heading ? (976 - headingBottom) / 4 : 230.5)];
+      const {art} = frameRegions({headed: !!view.heading});
+      if (box.left < Math.floor(art.x / 4) || box.right > Math.ceil((art.x + art.width) / 4) ||
+          box.top < Math.floor(art.y / 4) || box.bottom > band) failures.push(view.id + ': unsafe resting ink');
+      const fill = [(box.right - box.left) / (art.width / 4), (box.bottom - box.top) / (art.height / 4)];
       // Quarter-resolution sampling can move an ink edge by one pixel.
       if (fill[0] < .59 || fill[1] < .49 || !story[i].comparison && fill.some(value => value > .81)) {
         failures.push(view.id + ': resting ink fill is outside the storyboard range');

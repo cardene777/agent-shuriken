@@ -1,8 +1,6 @@
 const {execFileSync} = require('node:child_process');
-const {headingBottom, headingUnderlineTop} = require('../src/videos/whiteboard/board/presentation-layout.json');
-
-const width = 1920, height = 1080;
-const captionTop = 976;
+const {width, height, captionTop, captionWidth, captionHeight, headingBottom, headingUnderlineTop} =
+  require('../src/videos/whiteboard/board/presentation-layout.json');
 const rgbFrame = file => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', file, '-frames:v', '1',
   '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], {maxBuffer: width * height * 3 + 4096});
 
@@ -22,30 +20,35 @@ function inkStats(data, region, test) {
 const dark = (r, g, b) => r + g + b < 530;
 
 function captionMetrics(data) {
-  const vertical = inkStats(data, {left: 85, right: 86, top: 966, bottom: 1050}, dark);
-  const horizontal = inkStats(data, {left: 48, right: 1872, top: 1008, bottom: 1009}, dark);
+  const left = (width - captionWidth) / 2, right = left + captionWidth;
+  const centerY = captionTop + captionHeight / 2;
+  const vertical = inkStats(data, {left: left + 25, right: left + 26, top: captionTop - 10,
+    bottom: Math.min(height, captionTop + captionHeight + 10)}, dark);
+  const horizontal = inkStats(data, {left: left - 12, right: right + 12, top: centerY, bottom: centerY + 1}, dark);
   if (!vertical || !horizontal) return null;
-  const text = inkStats(data, {left: 85, right: 1835, top: vertical.y + 2,
+  const text = inkStats(data, {left: left + 25, right: right - 25, top: vertical.y + 2,
     bottom: vertical.y + vertical.height - 2}, (r, g, b) => Math.min(r, g, b) >= 208);
   if (!text) return null;
   return {x: horizontal.x, y: vertical.y, width: horizontal.width, height: vertical.height,
     textY: text.y, textHeight: text.height};
 }
 
-function presentationPixels(data) {
+function presentationPixels(data, headingShift = 0) {
   const purple = (r, g, b) => b - g > 42 && b - r > 38 && g < 123;
   const marker = (r, g, b) => r >= 25 && r <= 83 && g >= 115 && g <= 165 && b >= 106 && b <= 155 &&
     g - r > 53 && g - b >= 2 && g - b <= 26;
   const region = {left: 16, right: width - 16, top: 0, bottom: captionTop};
-  const heading = inkStats(data, {...region, bottom: headingUnderlineTop}, purple);
-  return {heading, underline: inkStats(data, {...region, top: headingUnderlineTop, bottom: headingBottom + 16}, purple),
-    marker: inkStats(data, region, marker), body: inkStats(data, {...region, top: headingBottom}, dark)};
+  const underlineTop = headingUnderlineTop + headingShift;
+  const bandBottom = headingBottom + headingShift;
+  const heading = inkStats(data, {...region, bottom: underlineTop}, purple);
+  return {heading, underline: inkStats(data, {...region, top: underlineTop, bottom: bandBottom + 16}, purple),
+    marker: inkStats(data, region, marker), body: inkStats(data, {...region, top: bandBottom}, dark)};
 }
 
 const headingMetrics = bounds => bounds && ({centerX: bounds.x + bounds.width / 2,
   top: bounds.y, glyphHeight: bounds.height});
 
-function presentationProblems({opening, expectedOpening, expectedHeading, headingReference, still, start, drawing, caption, reference}) {
+function presentationProblems({opening, expectedOpening, expectedHeading, headingReference, still, start, drawing, caption, reference, headingShift = 0}) {
   const p = [];
   if (expectedOpening && (!opening || JSON.stringify(opening) !== JSON.stringify(expectedOpening))) {
     p.push('Missing opening title card or title differs from opening metadata');
@@ -53,7 +56,7 @@ function presentationProblems({opening, expectedOpening, expectedHeading, headin
   if (expectedHeading && (!still?.heading || !still?.underline)) p.push('Missing purple scene heading or underline');
   if (expectedHeading && still?.heading &&
       (still.heading.x < 96 || still.heading.y < 54 || still.heading.x + still.heading.width > 1824 ||
-        !still.underline || still.underline.y + still.underline.height > headingBottom)) p.push('Scene heading is outside its safe band');
+        !still.underline || still.underline.y + still.underline.height > headingBottom + headingShift)) p.push('Scene heading is outside its safe band');
   if (expectedHeading && headingReference) {
     const actual = headingMetrics(still?.heading);
     if (!actual || Object.keys(headingReference).some(key => Math.abs(actual[key] - headingReference[key]) > 2)) {
