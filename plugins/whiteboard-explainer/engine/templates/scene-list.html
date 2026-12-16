@@ -23,12 +23,12 @@
   .controls{display:flex;align-items:center;gap:12px;min-width:0}
   .chapter-picker{position:relative;width:248px;min-width:0}
   .chapter-picker summary{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 12px 6px 7px;border:1px solid var(--border);border-radius:12px;background:white;box-shadow:var(--shadow);list-style:none;font-size:.9rem;font-weight:650}
-  .chapter-picker summary::-webkit-details-marker{display:none}
+  summary::-webkit-details-marker{display:none}
   .chapter-picker summary:hover,.chapter-picker[open] summary{border-color:#bdb8f7}
   .chapter-badge{display:grid;flex:none;place-items:center;width:29px;height:29px;border-radius:8px;background:var(--tint);color:var(--accent);font-size:.82rem;font-weight:700}
   .chapter-current{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .chevron{width:16px;height:16px;flex:none;margin-inline-start:auto;color:var(--secondary)}
-  .chapter-picker[open] .chevron{transform:rotate(180deg)}
+  details[open] .chevron{transform:rotate(180deg)}
   .chapter-options{position:absolute;z-index:5;right:0;top:calc(100% + 8px);width:max-content;min-width:100%;max-width:min(26rem,calc(100vw - 36px));margin:0;padding:6px;list-style:none;background:white;border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 32px #18192520}
   .chapter-options a{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;color:inherit;text-decoration:none;font-size:.9rem}
   .chapter-options a:is(:hover,[aria-current]){background:var(--tint);color:#4338b8}
@@ -48,20 +48,29 @@
   .toc a:hover .scene-marker,.toc a[aria-current] .scene-marker{background:var(--accent)}
   .toc a[aria-current]{background:var(--tint);color:#4338b8;font-weight:680}
   [hidden],.toc-toggle{display:none}
-  .chapter-player{margin-top:12px;overflow:hidden;border-radius:16px;background:#242435;color:#fff;box-shadow:var(--shadow)}
-  .video-stage{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:16/9;background:#242435;cursor:pointer}
-  .video-stage video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none}
+  .chapter-player{--player-radius:16px;--player-inset-radius:calc(var(--player-radius) - 1px);min-width:0;max-width:100%;margin-top:12px;border:1px solid #cfcfda;border-radius:var(--player-radius);background:#242435;color:#fff;box-shadow:var(--shadow)}
+  .video-stage{position:relative;isolation:isolate;overflow:hidden;border-radius:var(--player-inset-radius) var(--player-inset-radius) 0 0;aspect-ratio:16/9;background:#fffef8;cursor:pointer}
+  .video-stage video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:fill;opacity:0;pointer-events:none}
   [data-player="female"] [data-track="female"],[data-player="male"] [data-track="male"]{opacity:1;z-index:1}
-  .playback{display:flex;flex:none;align-items:center;flex-wrap:wrap;gap:8px;padding:8px}
-  .playback button,.playback select{background:#38384b;color:#fff;font-size:.9rem;margin:0;padding:.28rem .55rem}
+  .playback{display:flex;flex:none;align-items:center;flex-wrap:wrap;gap:8px;padding:8px;border-radius:0 0 var(--player-inset-radius) var(--player-inset-radius)}
+  .playback button,.speed-picker summary{background:#38384b;color:#fff;font-size:.9rem;margin:0;padding:.28rem .55rem}
+  .speed-picker{position:relative;flex:none}
+  .speed-picker summary{display:flex;align-items:center;gap:6px;min-width:62px;border:1px solid var(--border);border-radius:8px;list-style:none;font-variant-numeric:tabular-nums}
+  .speed-picker summary .chevron{width:13px;height:13px;color:inherit;margin-inline-start:auto}
+  .speed-picker summary:hover,.speed-picker[open] summary{border-color:#afa9ff}
+  .speed-options{position:absolute;z-index:5;bottom:calc(100% + 8px);right:var(--speed-offset,0px);width:106px;list-style:none;padding:5px;margin:0;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px #18192530}
+  .speed-options button{width:100%;border:0;background:transparent;color:#181925;text-align:start;min-height:30px;font-variant-numeric:tabular-nums}
+  .speed-options button:is(:hover,[aria-pressed="true"]){background:var(--tint);color:#4338b8}
+  .speed-options button[aria-pressed="true"]{font-weight:700}
   .playback input{accent-color:#afa9ff}
   [data-seek]{flex:1;min-width:90px}
   [data-volume]{width:65px}
   [data-position]{font-size:.82rem;font-variant-numeric:tabular-nums}
   [data-voice] span{display:inline-block;padding:.12rem .36rem;border-radius:4px}
   [data-player="female"] [data-choice="female"],[data-player="male"] [data-choice="male"]{background:#eeedff;color:#272051}
-  .chapter-player:fullscreen{display:flex;flex-direction:column;justify-content:center;border-radius:0;margin:0;background:#10181b}
-  .chapter-player:fullscreen .video-stage{flex:1;min-height:0;aspect-ratio:auto}
+  .chapter-player:fullscreen{--player-radius:0px;--player-inset-radius:0px;display:flex;flex-direction:column;justify-content:center;border:0;margin:0;background:#10181b}
+  .chapter-player:fullscreen .video-stage{flex:1;min-height:0;aspect-ratio:auto;background:#10181b}
+  .chapter-player:fullscreen video{object-fit:contain}
   article{margin-top:24px}
   .sources{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:12px 0}
   .sources a{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.38em;color:var(--secondary);background:#fff;border:1px solid var(--border);border-radius:8px;padding:.28rem .58rem;text-decoration:none;font-size:.88rem}
@@ -169,6 +178,28 @@
     else if (links[0] && sceneStart(links[0], voice) !== '') markScene(links, links[0]);
   }
 
+  function bindDisclosure(disclosure, choices) {
+    const trigger = disclosure.querySelector('summary');
+    disclosure.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && disclosure.open) {
+        disclosure.open = false;
+        trigger.focus();
+        event.preventDefault();
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const i = choices.indexOf(document.activeElement);
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        const current = choices.find(item => item.hasAttribute('aria-current') || item.getAttribute('aria-pressed') === 'true');
+        disclosure.open = true;
+        (i < 0 ? current ?? choices[0] : choices[(i + step + choices.length) % choices.length]).focus();
+        event.preventDefault();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (disclosure.open && !disclosure.contains(event.target)) disclosure.open = false;
+    });
+  }
+
   const players = [];
   for (const player of document.querySelectorAll('[data-player]')) {
     const tracks = Object.fromEntries(Array.from(player.querySelectorAll('[data-track]'), video =>
@@ -181,6 +212,9 @@
     const fullscreen = player.querySelector('[data-fullscreen]');
     const seek = player.querySelector('[data-seek]');
     const speed = player.querySelector('[data-speed]');
+    const speedTrigger = speed.querySelector('summary');
+    const speedValue = speed.querySelector('[data-speed-value]');
+    const rates = [...speed.querySelectorAll('[data-rate]')];
     const volume = player.querySelector('[data-volume]');
     const position = player.querySelector('[data-position]');
     let changing = false;
@@ -199,12 +233,16 @@
       setLabel(play, video.paused ? ui.play : ui.pause);
       setLabel(fullscreen, document.fullscreenElement === player ? ui.exitFullscreen : ui.fullscreen);
       seek.setAttribute('aria-label', ui.seek);
-      speed.setAttribute('aria-label', ui.speed);
+      const multiplier = video.playbackRate + '\u00d7';
+      if (speedValue.textContent !== multiplier) speedValue.textContent = multiplier;
+      speedTrigger.setAttribute('aria-label', ui.speed + ' ' + multiplier);
+      for (const rate of rates) {
+        rate.setAttribute('aria-pressed', String(Number(rate.dataset.rate) === video.playbackRate));
+      }
       volume.setAttribute('aria-label', ui.volume);
       volume.title = ui.volume;
       seek.max = duration;
       seek.value = video.currentTime;
-      speed.value = video.playbackRate;
       volume.value = video.volume;
       position.value = time(video.currentTime) + ' / ' + time(duration);
       if (picker) setLabel(picker, jp[opposite()] + ' (V)');
@@ -272,7 +310,21 @@
     play.addEventListener('click', togglePlay);
     player.querySelector('.video-stage').addEventListener('click', togglePlay);
     seek.addEventListener('input', () => { if (!changing) active().video.currentTime = Number(seek.value); });
-    speed.addEventListener('change', () => { active().video.playbackRate = Number(speed.value); });
+    speed.addEventListener('click', event => {
+      const option = event.target.closest('[data-rate]');
+      if (!option) return;
+      active().video.playbackRate = Number(option.dataset.rate);
+      speed.open = false;
+      speedTrigger.focus();
+      update();
+    });
+    speed.addEventListener('toggle', () => {
+      if (!speed.open) return;
+      const width = speed.querySelector('.speed-options').offsetWidth;
+      const offset = Math.min(0, speed.getBoundingClientRect().right - width - 8);
+      speed.style.setProperty('--speed-offset', offset + 'px');
+    });
+    bindDisclosure(speed, rates);
     volume.addEventListener('input', () => { active().video.volume = Number(volume.value); });
     fullscreen.addEventListener('click', () => {
       if (document.fullscreenElement === player) document.exitFullscreen().catch(update);
@@ -357,24 +409,7 @@
     chapter.open = false;
     summary.focus();
   });
-  chapter.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && chapter.open) {
-      chapter.open = false;
-      summary.focus();
-      event.preventDefault();
-    }
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      const i = options.indexOf(document.activeElement);
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      const active = options.find(link => link.hasAttribute('aria-current'));
-      chapter.open = true;
-      (i < 0 ? active ?? options[0] : options[(i + step + options.length) % options.length]).focus();
-      event.preventDefault();
-    }
-  });
-  document.addEventListener('click', event => {
-    if (chapter.open && !chapter.contains(event.target)) chapter.open = false;
-  });
+  bindDisclosure(chapter, options);
   toc.addEventListener('click', event => {
     if (!visit(event.target.closest('a'), event)) return;
     toc.removeAttribute('data-open');

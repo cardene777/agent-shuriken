@@ -164,10 +164,13 @@ function writeSceneList(story, requireVoices = false) {
       escape(chapter.title) + '"><div class="video-stage">' + source(video, defaultVoice, chapter.report) + voices +
       '</div><div class="playback">' + button('play', 'play', '&#9654;') +
       '<input data-seek type="range" min="0" max="0" step="any" aria-label="' + ui.seek + '">' +
-      '<output data-position></output><select data-speed aria-label="' + ui.speed + '">' +
-      [.5, .75, 1, 1.25, 1.5, 2].map(speed => '<option' + (speed === 1 ? ' selected' : '') +
-        ' value="' + speed + '">' + speed + '×</option>').join('') +
-      '</select><input data-volume type="range" min="0" max="1" step=".01" value="1" aria-label="' + ui.volume +
+      '<output data-position></output><details class="speed-picker" data-speed><summary aria-label="' + ui.speed +
+      ' 1×"><span data-speed-value>1×</span><svg class="chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">' +
+      '<path d="m5 8 5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '</svg></summary><ol class="speed-options">' +
+      [.5, .75, 1, 1.25, 1.5, 2].map(speed => '<li><button type="button" data-rate="' + speed +
+        '" aria-pressed="' + (speed === 1) + '">' + speed + '×</button></li>').join('') +
+      '</ol></details><input data-volume type="range" min="0" max="1" step=".01" value="1" aria-label="' + ui.volume +
       '" title="' + ui.volume + '">' + picker + button('fullscreen', 'fullscreen', '&#x26F6;') + '</div></div>';
   };
   const options = visible.map(({id, number, title}, i) =>

@@ -234,12 +234,84 @@ try {
     const menu = document.querySelector('#toc');
     const collapsed = getComputedStyle(menu).display === 'none';
     toggle.click();
-    return {collapsed, expanded: getComputedStyle(menu).display !== 'none',
+    const expanded = getComputedStyle(menu).display !== 'none';
+    toggle.click();
+    return {collapsed, expanded,
       fits: document.documentElement.scrollWidth <= innerWidth};
   });
   assert.deepEqual(mobile, {collapsed: true, expanded: true, fits: true});
+  let playerFrames = [];
+  if (!chapterOneScreenshotsOnly) {
+    await page.setViewport({width: 1280, height: 800, deviceScaleFactor: 1});
+    const showPlayer = () => page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(async cueId => {
+      const player = document.querySelector('main section:not([hidden]) [data-player]');
+      const video = player.querySelector('[data-track="' + player.dataset.player + '"]');
+      const cue = JSON.parse(video.dataset.cues).find(item => item.id === cueId);
+      video.pause();
+      const at = cue.start + .65 * (cue.end - cue.start);
+      if (Math.abs(video.currentTime - at) > .01) await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Player screenshot seek timed out')), 5000);
+        video.addEventListener('seeked', () => { clearTimeout(timeout); resolve(); }, {once: true});
+        video.currentTime = at;
+      });
+    }, played.cueId);
+    await showPlayer();
+    await page.evaluate(() => document.querySelector('main section:not([hidden]) [data-speed] summary').focus());
+    await press('ArrowDown', 40);
+    assert.equal(await page.evaluate(() => document.querySelector('main section:not([hidden]) [data-speed]').open), true);
+    await screenshot('player-speed-popover');
+    await press('Escape', 27);
+    assert.equal(await page.evaluate(() => {
+      const speed = document.querySelector('main section:not([hidden]) [data-speed]');
+      return !speed.open && document.activeElement === speed.querySelector('summary');
+    }), true);
+    await press('ArrowDown', 40);
+    await press('ArrowDown', 40);
+    await press('Enter', 13);
+    assert.deepEqual(await page.evaluate(() => {
+      const player = document.querySelector('main section:not([hidden]) [data-player]');
+      const video = player.querySelector('[data-track="' + player.dataset.player + '"]');
+      return [video.playbackRate, player.querySelector('[data-rate][aria-pressed="true"]').textContent,
+        player.querySelector('[data-speed]').open];
+    }), [1.25, '1.25×', false]);
+    for (const [width, height] of [[1280, 800], [1440, 900], [1920, 1080], [390, 844]]) {
+      await page.setViewport({width, height, deviceScaleFactor: 1});
+      await showPlayer();
+      const frame = await page.evaluate(() => {
+        const player = document.querySelector('main section:not([hidden]) [data-player]');
+        const stage = player.querySelector('.video-stage');
+        const track = player.querySelector('[data-track="' + player.dataset.player + '"]');
+        const controls = player.querySelector('.playback');
+        const box = player.getBoundingClientRect(), picture = stage.getBoundingClientRect();
+        const video = track.getBoundingClientRect(), bar = controls.getBoundingClientRect();
+        const outer = getComputedStyle(player), top = getComputedStyle(stage), bottom = getComputedStyle(controls);
+        const radii = [outer.borderTopLeftRadius, outer.borderTopRightRadius,
+          outer.borderBottomLeftRadius, outer.borderBottomRightRadius];
+        const near = (a, b) => Math.abs(a - b) < 1;
+        return {width: innerWidth, inside: box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+          border: outer.borderLeftWidth === outer.borderRightWidth && parseFloat(outer.borderLeftWidth) > 0 &&
+            near(picture.left - box.left, box.right - picture.right),
+          corners: parseFloat(radii[0]) > 0 && radii.every(radius => radius === radii[0]) &&
+            parseFloat(top.borderTopLeftRadius) > 0 && top.borderTopLeftRadius === top.borderTopRightRadius &&
+            parseFloat(bottom.borderBottomLeftRadius) > 0 && bottom.borderBottomLeftRadius === bottom.borderBottomRightRadius,
+          playerFit: near(video.left, picture.left) && near(video.right, picture.right) &&
+            near(picture.height * 16 / 9, picture.width) && near(picture.bottom, bar.top)};
+      });
+      assert.deepEqual(frame, {width, inside: true, border: true, corners: true, playerFit: true});
+      playerFrames.push(frame);
+      await screenshot('player-' + width);
+    }
+    assert.equal(await page.evaluate(async () => {
+      const speed = document.querySelector('main section:not([hidden]) [data-speed]');
+      speed.open = true;
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const menu = speed.querySelector('.speed-options').getBoundingClientRect();
+      return menu.left >= 0 && menu.right <= innerWidth && menu.top >= 0;
+    }), true);
+  }
   console.log(JSON.stringify({played, switched, switchedBack, chapterOne, chapterOneMale,
-    chapterOneFemalePlayback, chapterOneMalePlayback, chapterTwoFemalePlayback, chapterTwoMalePlayback, paged, mobile}));
+    chapterOneFemalePlayback, chapterOneMalePlayback, chapterTwoFemalePlayback, chapterTwoMalePlayback, paged, mobile, playerFrames}));
 } finally {
   await browser.close({silent: true});
 }
