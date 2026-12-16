@@ -108,7 +108,7 @@ function checkSameGraph(first, second) {
   for (let y = 0; y < captionBandTop; y++) for (let x = 0; x < frame.width; x++) {
     const at = (y * frame.width + x) * 3;
     if (a[at] === b[at] && a[at + 1] === b[at + 1] && a[at + 2] === b[at + 2]) continue;
-    if (x < 780 || x > 1097 || y < 490 || y > 907) {
+    if (x < 820 || x > 1100 || y < 490 || y > 945) {
       throw new Error(`The shared graph moved or changed at (${x}, ${y})`);
     }
     const wasBlank = a[at] + a[at + 1] + a[at + 2] > 540;
@@ -131,6 +131,41 @@ function minimumPairGap(items, requiredGap = (a, b) => Math.max(a.height, b.heig
   return {
     min: distances.length ? Math.min(...distances.map(pair => pair.distance)) : null,
     failed: distances.filter(pair => pair.distance < pair.required),
+  };
+}
+
+function measureComparison(strokes, marks, boxes, entities) {
+  const strokeById = new Map(strokes.map(stroke => [stroke.id, stroke]));
+  const markById = new Map([...marks, ...boxes].map(mark => [mark.id, mark]));
+  const centerX = bounds => (bounds.left + bounds.right) / 2;
+  const sizeDiff = (a, b) => 100 * Math.abs(a - b) / Math.max(a, b);
+  const pairs = ['person', 'person-box', 'object', 'object-box', 'edge'].map(part => {
+    const bounds = side => {
+      const id = side + '-' + part;
+      const b = markById.get(id) ?? collect([strokeById.get(id)]);
+      return {...b, width: b.right - b.left, height: b.bottom - b.top};
+    };
+    const left = bounds('left'), right = bounds('right');
+    return {part, yDiff: Math.abs(left.top - right.top),
+      sizeDiff: Math.max(sizeDiff(left.width, right.width), sizeDiff(left.height, right.height)),
+      mirrorOffset: Math.abs(centerX(left) + centerX(right) - frame.width)};
+  });
+  const labelBaselineDiff = ['name', 'object-name', 'edge-label'].map(part =>
+    Math.abs(strokeById.get('left-' + part).mark.y - strokeById.get('right-' + part).mark.y));
+  const offsets = entities.map(({labels, illustration, box}) => {
+    const center = centerX(markById.get(illustration));
+    return Math.max(Math.abs(centerX(markById.get(box)) - center), ...labels.map(id => Math.abs(centerX(markById.get(id)) - center)));
+  });
+  const fontSizes = new Set(entities.flatMap(({labels}) => labels.map(id => strokeById.get(id).mark.textSize)));
+  const wraps = marks.filter(mark => mark.text).filter(({id, height}) => {
+    const spec = strokeById.get(id).mark;
+    return /\r|\n/.test(spec.text) || height > spec.textSize;
+  }).map(({id}) => id);
+  const dashes = strokeById.get('possible-identity').path.d.match(/M/g).length;
+  return {
+    pairs, maxYDiff: Math.max(...pairs.map(pair => pair.yDiff), ...labelBaselineDiff),
+    maxSizeDiff: Math.max(...pairs.map(pair => pair.sizeDiff)), maxMirrorOffset: Math.max(...pairs.map(pair => pair.mirrorOffset)),
+    maxLabelOffset: Math.max(...offsets), sameFontSize: fontSizes.size === 1, wraps, dashes,
   };
 }
 
@@ -164,17 +199,21 @@ function spacing(sample, strokes, marks, outlines) {
   const glyphPadding = pairMarks.map(mark => paddingOf(mark.id.slice(0, mark.id.lastIndexOf('-')), mark, sample.pairBoxPadding));
   const flag = boxes.find(box => box.id === 'identity-flag');
   const personBoxes = boxes.filter(box => box.id.endsWith('-person-box'));
+  const personGaps = unitGaps.filter(item => item.mark.endsWith('-person')).map(item => item.distance);
   const bannerGap = flag ? Math.min(...personBoxes.map(box => gap(flag, box))) : null;
   const boxSpacing = minimumPairGap(boxes, (a, b) =>
-    (a === flag && personBoxes.includes(b)) || (b === flag && personBoxes.includes(a))
+    (a === flag && personBoxes.includes(b)) || (b === flag && personBoxes.includes(a)) ||
+      (sample.comparison && personBoxes.includes(a) && personBoxes.includes(b))
       ? 40 : Math.max(a.height, b.height));
   const textSpacing = minimumPairGap([...text.filter(mark => !quoteIds.has(mark.id)), ...textUnits]);
   return {
     boxGap: boxSpacing.min, textGap: textSpacing.min,
     padding: padding.length ? Math.min(...padding.map(item => item.distance)) : null,
     unitGap: unitGaps.length ? Math.min(...unitGaps.map(item => item.distance)) : null,
-    personGap: personBoxes.length ? Math.min(...unitGaps.filter(item => item.mark.endsWith('-person')).map(item => item.distance)) : null,
+    personGap: personGaps.length ? Math.min(...personGaps) : null,
+    maxPersonGap: personGaps.length ? Math.max(...personGaps) : null,
     bannerGap,
+    comparison: sample.comparison ? measureComparison(strokes, marks, boxes, sample.entities) : null,
     pairIconHeight: pairIcons.length ? Math.min(...pairIcons.map(icon => icon.height)) : null,
     pairPadding: glyphPadding.length ? Math.min(...glyphPadding.map(item => item.distance)) : null,
     problems: {boxes: boxSpacing.failed, text: textSpacing.failed,
@@ -249,11 +288,15 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   };
   console.log(sample.title, JSON.stringify(metrics));
   const [w, h] = metrics.fill;
+  const comparison = metrics.comparison;
+  const invalidComparison = comparison && (comparison.maxYDiff > 2 || comparison.maxSizeDiff > 3 ||
+    comparison.maxMirrorOffset > 4 || comparison.maxLabelOffset > 4 || !comparison.sameFontSize ||
+    comparison.wraps.length > 0 || comparison.dashes < 6 || metrics.maxPersonGap > 32);
   const invalid = bbox.left < safe.left || bbox.right > safe.right || bbox.top < safe.top || bbox.bottom >= safe.bottom ||
-      w < 60 || w > 80 || h < 50 || h > 75 || Math.abs(metrics.offset[0]) > safeWidth * .05 ||
+      w < 60 || h < 50 || (!comparison && (w > 80 || h > 75)) || Math.abs(metrics.offset[0]) > safeWidth * .05 ||
       Math.abs(metrics.offset[1]) > safeHeight * .05 || minText < 43 || tallestSupporting > 144 ||
       illustrationShare < (sample.minimumIllustrationShare ?? 0) ||
-      metrics.edgeRun > 150 || Object.values(relationLengths).some(length => length < 120) ||
+      invalidComparison || metrics.edgeRun > 150 || Object.values(relationLengths).some(length => length < (comparison ? 150 : 120)) ||
       clearance < 24 || inside * 2 > between || metrics.ratios.some(r => r > 4) ||
       Object.values(measuredSpacing.problems).some(items => items.length);
   return {...metrics, invalid};
@@ -331,6 +374,9 @@ try {
         ${m.unitGap === null ? '' : `<dt>Min. art-to-own-label gap</dt><dd>${fmt(m.unitGap)} px</dd>`}
         ${m.personGap === null ? '' : `<dt>Min. bust-to-name gap</dt><dd>${fmt(m.personGap)} px</dd>`}
         ${m.bannerGap === null ? '' : `<dt>Banner to name boxes</dt><dd>${fmt(m.bannerGap)} px</dd>`}
+        ${m.comparison ? `<dt>Comparison alignment</dt><dd>Y difference ${fmt(m.comparison.maxYDiff)} px, size difference ${fmt(m.comparison.maxSizeDiff, 2)}%, mirror offset ${fmt(m.comparison.maxMirrorOffset)} px</dd>
+        <dt>Label alignment</dt><dd>Max. label offset ${fmt(m.comparison.maxLabelOffset)} px, one font size, ${m.comparison.wraps.length} wrapped labels</dd>
+        <dt>Identity dashes</dt><dd>${m.comparison.dashes}</dd>` : ''}
         ${m.pairIconHeight === null ? '' : `<dt>Smallest pair icon</dt><dd>${m.pairIconHeight} px</dd>
         <dt>Min. pair glyph padding</dt><dd>${fmt(m.pairPadding)} px</dd>`}
         ${signpost ? `<dt>Signpost to names</dt><dd>${Object.values(signpost).map(distance => fmt(distance) + ' px').join(' / ')}</dd>` : ''}
@@ -349,7 +395,7 @@ figure{margin:0}img{display:block;width:100%;height:auto}figcaption{padding-top:
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.05rem .65rem;margin:.35rem 0;font-size:.82rem}
 dt{font-weight:600}dd{margin:0}a{color:inherit}</style>
 <main><h1>Chapter 2 composition sample</h1>
-<p>Ink measurements exclude the caption. Illustration share divides the drawings’ bounding rectangle by all ink bounds. Line clearance allows an arrow to touch the drawing it starts from. The edge check measures parallel runs within 120 px of the content bounds. Relation arrows must be at least 120 px long. Fill and center use the 1728 × 922 px area above the band.</p>
+<p>Ink measurements exclude the caption. Illustration share divides the drawings’ bounding rectangle by all ink bounds. Line clearance allows an arrow to touch the drawing it starts from. The edge check measures parallel runs within 120 px of the content bounds. Fill and center use the 1728 × 922 px area above the band. Comparison frames may fill up to the safe area. Their relation arrows must be at least 150 px long.</p>
 ${panels.join('\n')}</main></html>`;
   const images = join(review, base);
   await mkdir(images, {recursive: true});

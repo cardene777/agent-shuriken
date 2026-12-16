@@ -2,6 +2,8 @@
 
 Compose one illustration, then place overlapping 16:9 camera windows around its ideas. Centre each focal drawing and keep text and marks inside a 5% inset. Connect two lesson drawings that already carry meaning, using a short straight or gently curved arrow. Use the same visible lesson parts again in overlapping views when useful. Keep its ends and shaft fully visible in every resting view that contains it, and at least 12 px from other strokes and text. Use the [drawing parts](parts.md) for recurring marks and the [visual references](references.md) for pacing ideas.
 
+Symmetric comparison frames may fill up to the safe area. Align each pair’s drawings and label boxes across the centreline and leave the caption band clear.
+
 In the final overview, group each scene into one cluster aligned with neighbouring clusters along the reading path. Keep the nearest other cluster at least 1.5 times farther away than the largest nearest-neighbour gap among the drawing parts in either cluster. Keep names, papers and labels near their respective drawings, and put each edge label above its own arrow. Fill the whole-view frame to within 5–7% of each edge at the original drawing size.
 
 To compare visual grouping, run `npm run grouping:proof -- --chapter <chapter-id>`. An open outline hugs its drawing without fill. A divider marks only the space between neighbours. The short connector can cross either stroke and still ends at the drawings. The comparison uses these marks only in its optional previews.
