@@ -534,7 +534,7 @@ try {
       m.invalid = m.failures.length > 0;
     }
     if (chapterLayout) {
-      m.captionMetrics = captionMetrics(pixels(after));
+      m.captionMetrics = captionMetrics(pixels(after), caption);
       m.failures.push(...captionProblems(m.captionMetrics));
       m.invalid = m.failures.length > 0;
     }

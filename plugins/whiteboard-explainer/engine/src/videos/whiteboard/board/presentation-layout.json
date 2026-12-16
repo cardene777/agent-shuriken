@@ -7,11 +7,10 @@
   "caption": {
     "bottom": 40,
     "padX": 32,
-    "padY": 7,
-    "linePitch": 45,
-    "glyphHeight": 41,
-    "maxLines": 2,
-    "maxLineWidth": 1500,
+    "padY": 13.5,
+    "glyphHeight": 33,
+    "fontSize": 48,
+    "referenceInkHeight": 42.32686996459961,
     "radius": 20,
     "background": "#68747c",
     "weight": 650

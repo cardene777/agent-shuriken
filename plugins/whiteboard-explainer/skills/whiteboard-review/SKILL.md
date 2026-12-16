@@ -13,7 +13,7 @@ Verify that each view declares the caption’s relation shape, places its parts 
 
 Check maximum gaps as well as clearance. For compact correspondence, check that words read as a sentence, that the group was sized uniformly, and that each judgment mark touches its comparison line or is within 24 px of its declared target.
 
-Check caption padding and contrast on rendered stills. Look for 40–42 px glyphs, 32 px side padding, and a fixed 40 px bottom margin. The longest cues wrap at phrase boundaries into at most two 1500 px lines. Verify that the artwork stays clear of the reserved two-line region as captions change.
+Check that each rendered caption fits one 1664 px line at the shared glyph size. Verify the side padding, 40 px bottom margin and at least 4.5:1 contrast. Fix long cues in the script and keep artwork clear of the reserved one-line region.
 
 After a frame-region or shared-component edit, require a fresh audit of every chapter and inspect each `review/chN-contact.png` before sharing. Compare legacy chapter 1 to its approved output. Require the composition layouts in new chapters.
 

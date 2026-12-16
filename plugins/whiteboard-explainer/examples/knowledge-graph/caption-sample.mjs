@@ -47,12 +47,12 @@ for (const sample of chapter2Samples) {
 const samples = [...chapter1Samples, ...chapter2Samples];
 const results = samples.map(sample => {
   const after = rgbFrame(join(output, sample.id + '-New.png'));
-  const metrics = captionMetrics(after);
+  const metrics = captionMetrics(after, sample.caption);
   const problems = captionProblems(metrics);
   if (problems.length) throw new Error(sample.id + ': ' + problems.join(', '));
   if (sample.chapter === 1) {
     const before = rgbFrame(join(output, sample.id + '-Old.png'));
-    const captionBoxes = [{x: 60, y: 976, width: 1800, height: 64}, metrics];
+    const captionBoxes = [{x: 60, y: 940, width: 1800, height: 100}, metrics];
     for (let y = 0; y < 1080; y++) for (let x = 0; x < 1920; x++) {
       if (captionBoxes.some(box => x >= box.x - 2 && x < box.x + box.width + 2 &&
         y >= box.y - 2 && y < box.y + box.height + 2)) continue;
@@ -79,7 +79,7 @@ img{width:100%;height:auto;display:block}figure{margin:0}h2{font-size:1.1rem}p{m
       return `<figure><a href="caption-sample/${filename}"><img src="data:image/jpeg;base64,${data}"
         alt="${variant} caption" width="960" height="540"></a><figcaption>${variant}</figcaption></figure>`;
     }).join('')}</div><p lang="ja">${escape(sample.caption)}</p>
-    <p>Glyphs ${m.lines.map(line => line.height).join(' / ')} px · horizontal padding ${m.padding} px per side · contrast ${m.contrast.toFixed(2)}:1</p></section>`;
+    <p>Glyphs ${m.lines.map(line => line.height).join(' / ')} px · side padding ${m.padding} px · top and bottom padding ${m.padTop} / ${m.padBottom} px · contrast ${m.contrast.toFixed(2)}:1</p></section>`;
 }).join('')}</main></html>`;
 await writeFile(join(review, 'caption-sample.html'), html);
 await writeFile(join(output, 'checks.json'), JSON.stringify(results, null, 2) + '\n');

@@ -50,31 +50,39 @@ test('body ink cannot precede the drawing, and drawing samples must show a pen',
   assert.deepEqual(presentationProblems({drawing: presentationPixels(frame)}), []);
 });
 
-test('two rendered caption lines keep the ink height, padding, contrast and bottom margin', () => {
+test('one rendered caption line keeps the shared ink height, padding, contrast and bottom margin', () => {
   const frame = canvas();
   paint(frame, 460, captionRegion.y, 1000, captionRegion.height, [104, 116, 124]);
-  paint(frame, 492, captionRegion.y + style.padY, 936, 41, [255, 255, 255]);
-  paint(frame, 660, captionRegion.y + style.padY + style.linePitch, 600, 41, [255, 255, 255]);
-  paint(frame, 5, captionRegion.y, 3, 107, [104, 116, 124]);
+  paint(frame, 492, captionRegion.y + Math.floor(style.padY), 936, style.glyphHeight, [255, 255, 255]);
+  paint(frame, 5, captionRegion.y, 3, 70, [104, 116, 124]);
   const measured = captionMetrics(frame);
-  assert.equal(measured.count, 2);
+  assert.equal(measured.count, 1);
   assert.equal(measured.padding, 32);
   assert.deepEqual(captionProblems(measured), []);
   assert.match(captionProblems({...measured, padding: 35})[0], /padding/);
-  assert.match(captionProblems({...measured, count: 3})[0], /two/);
+  assert.equal(measured.padTop, 13);
+  assert.equal(measured.padBottom, 14);
+  assert.match(captionProblems({...measured, count: 2})[0], /one line/);
   assert.match(captionProblems({...measured, lines: [{height: 39, width: 936}]})[0], /glyph height/);
   assert.match(captionProblems({...measured, contrast: 4.49})[0], /4.5/);
-  assert.match(captionProblems({...measured, lines: [{height: 41, width: 1502}]})[0], /1500/);
+  assert.match(captionProblems({...measured, lines: [{height: 33, width: 1665}]})[0], /1664/);
+  paint(frame, 492, captionRegion.y + 27, 936, 4, [104, 116, 124]);
+  assert.equal(captionMetrics(frame).count, 2);
+  assert.match(captionProblems(captionMetrics(frame))[0], /one line/);
 });
 
-test('caption wrapping preserves Japanese phrasing and the exact cue text', () => {
+test('captions share one scale and an oversize cue is rejected without wrapping', () => {
   const measure = text => ({left: 0, right: [...text].length * 80, ascent: 36, descent: 5});
   const text = '最初の質問に戻ります。次に文書を順番に読みます。';
   const result = captionLayout(text, measure);
-  assert.deepEqual(result.lines.map(line => line.text), ['最初の質問に戻ります。', '次に文書を順番に読みます。']);
-  assert.equal(result.lines.map(line => line.text).join(''), text);
+  assert.deepEqual(result.lines.map(line => line.text), [text]);
   const short = captionLayout('文書を読みます。', measure);
   assert.equal(short.y + short.height, result.y + result.height);
   assert.equal(short.lines.length, 1);
-  assert.throws(() => captionLayout('unbreakableword'.repeat(5), measure), /cannot fit/);
+  assert.equal(result.lines[0].scale, short.lines[0].scale);
+  assert.throws(() => captionLayout(text.repeat(2), measure), /one-line caption/);
+  assert.throws(() => captionLayout('前の行\n次の行', measure), /one-line caption/);
+  const longestAt48 = 2079.9604058265686;
+  assert.ok(longestAt48 * result.lines[0].scale <= 1664);
+  assert.ok(longestAt48 * (style.glyphHeight + 1) / style.referenceInkHeight > 1664);
 });

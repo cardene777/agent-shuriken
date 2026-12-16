@@ -143,7 +143,7 @@ function checkApprovedStoryboard(file, review, report, extract) {
         failures.push(view.id + ': scene heading differs from the approved artwork');
       }
     }
-    failures.push(...captionProblems(captionMetrics(chrome(view.checkpoint))).map(problem => view.id + ': ' + problem));
+    failures.push(...captionProblems(captionMetrics(chrome(view.checkpoint), story[i].caption)).map(problem => view.id + ': ' + problem));
     failures.push(...presentationProblems({expectedHeading, headingReference: presentation.headingReference,
       still: expectedHeading && presentationPixels(chrome(view.checkpoint)),
       start: presentationPixels(chrome(view.start))})

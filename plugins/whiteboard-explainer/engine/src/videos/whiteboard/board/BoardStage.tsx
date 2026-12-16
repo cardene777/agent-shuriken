@@ -34,7 +34,7 @@ export const captionBandTop = captionRegion.y;
 
 export function CaptionBand({caption}: {caption: string}) {
   const style = layout.caption;
-  const fontSize = 48;
+  const fontSize = style.fontSize;
   const band = useMemo(() => {
     if (!caption.trim()) return null;
     const ctx = document.createElement('canvas').getContext('2d')!;
@@ -48,12 +48,16 @@ export function CaptionBand({caption}: {caption: string}) {
   if (!band) return null;
   return <g>
     <rect x={band.x} y={band.y} width={band.width} height={band.height} rx={style.radius} fill={style.background}/>
-    {band.lines.map((line, index) => <text key={index} xmlSpace="preserve"
-      fontSize={fontSize} fontWeight={style.weight} fill="white"
-      style={{fontFamily: 'system-ui, sans-serif'}}
-      transform={`translate(${videoFrame.width / 2 + (line.left - line.right) * line.scale / 2} ${band.y + style.padY + index * style.linePitch + line.ascent * line.scale}) scale(${line.scale})`}>
-      {line.text}
-    </text>)}
+    {band.lines.map(line => {
+      const inkHeight = (line.ascent + line.descent) * line.scale;
+      // Keep the shared scale. A long descender needs one pixel of optical correction.
+      const y = band.y + band.height / 2 + (line.ascent - line.descent) * line.scale / 2 +
+        (inkHeight > style.glyphHeight + 2 ? 1 : 0);
+      const x = videoFrame.width / 2 + (line.left - line.right) * line.scale / 2;
+      return <text key={line.text} xmlSpace="preserve" fontSize={fontSize}
+        fontWeight={style.weight} fill="white" style={{fontFamily: 'system-ui, sans-serif'}}
+        transform={`translate(${x} ${y}) scale(${line.scale})`}>{line.text}</text>;
+    })}
   </g>;
 }
 

@@ -16,7 +16,7 @@ test('a 40 px heading move recomputes placement for every approved view without 
       return layoutView('focus', [[compound]], art, {compound, alignment: offsets});
     };
     const normal = place(0), moved = place(-40);
-    if (anchored) assert.ok(moved.y <= normal.y && moved.y > normal.y - 20, id);
+    if (anchored) assert.ok(moved.y <= normal.y && moved.y >= normal.y - 20, id);
     else assert.equal(moved.y - normal.y, headed ? -20 : 0, id);
     assert.equal(moved.scale, 1, id);
     assert.equal(moved.x, normal.x, id);

@@ -1,7 +1,7 @@
 const {execFileSync} = require('node:child_process');
 const {width, height, caption: style, headingBottom, headingUnderlineTop} =
   require('../src/videos/whiteboard/board/presentation-layout.json');
-const {captionRegion} = require('../src/videos/whiteboard/board/captionLayout.cjs');
+const {captionRegion, maxLineWidth} = require('../src/videos/whiteboard/board/captionLayout.cjs');
 const captionTop = captionRegion.y;
 const rgbFrame = file => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', file, '-frames:v', '1',
   '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], {maxBuffer: width * height * 3 + 4096});
@@ -30,29 +30,57 @@ function captionContrast(rgb) {
   return 1.05 / (.05 + .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2]);
 }
 
-function captionMetrics(data) {
+function captionMetrics(data, text = '') {
   const band = inkStats(data, {left: captionRegion.x - 4, right: captionRegion.x + captionRegion.width + 4,
-    top: captionTop, bottom: height - style.bottom + 1},
+    top: captionTop - 44, bottom: height - style.bottom + 1},
     (r, g, b) => [r, g, b].every((value, i) => Math.abs(value - background[i]) <= 5));
   if (!band) return null;
-  const count = Math.round((band.height - style.glyphHeight - 2 * style.padY) / style.linePitch) + 1;
-  const lines = Array.from({length: Math.max(0, count)}, (_, index) => inkStats(data, {
+  const bandFits = Math.abs(band.height - captionRegion.height) <= 1;
+  const region = {
     left: band.x + style.radius, right: band.x + band.width - style.radius,
-    top: band.y + style.padY - 2 + index * style.linePitch,
-    bottom: band.y + style.padY + style.glyphHeight + 2 + index * style.linePitch,
-  }, (r, g, b) => Math.min(r, g, b) >= 208));
+    top: band.y + 5, bottom: band.y + band.height - 5,
+  };
+  const white = (r, g, b) => Math.min(r, g, b) >= 208;
+  const line = bandFits ? inkStats(data, region, white) : null;
+  let count = line ? 1 : 0;
+  if (line) {
+    let blankRows = 0;
+    for (let y = line.y; y < line.y + line.height; y++) {
+      if (inkStats(data, {...region, top: y, bottom: y + 1}, white)) {
+        if (blankRows >= 2) count++;
+        blankRows = 0;
+      } else blankRows++;
+    }
+    line.fullInkHeight = line.height;
+    // A Latin descender can extend below the shared Japanese glyph body.
+    // Count the whole ink for padding, and measure the body above sparse descender rows.
+    if (/[gjpqy]/u.test(text)) {
+      while (line.height > style.glyphHeight + 1) {
+        const bottom = line.y + line.height;
+        const tail = inkStats(data, {...region, top: bottom - 1, bottom}, white);
+        if (tail && tail.count > line.width * .03) break;
+        line.height--;
+      }
+    }
+  }
+  const lines = line ? [line] : [];
   const textWidth = Math.max(0, ...lines.map(line => line?.width ?? 0));
   const sample = (Math.round(width / 2) + (band.y + 4) * width) * 3;
   return {...band, count, lines, padding: (band.width - textWidth) / 2,
+    padTop: line ? line.y - band.y : null,
+    padBottom: line ? band.y + band.height - line.y - line.fullInkHeight : null,
     contrast: captionContrast(Array.from(data.subarray(sample, sample + 3)))};
 }
 
 function captionProblems(metrics) {
   if (!metrics) return ['Caption background is missing'];
   const p = [];
-  if (metrics.count < 1 || metrics.count > style.maxLines || metrics.lines.some(line =>
-    !line || line.width > style.maxLineWidth + 1)) p.push('Caption must fit within two 1500 px lines');
-  if (metrics.lines.some(line => !line || line.height < 40 || line.height > 42)) p.push('Caption glyph height must be 40–42 px');
+  if (metrics.count !== 1 || metrics.lines.length !== 1 || metrics.lines[0].width > maxLineWidth) {
+    p.push(`Caption must fit on one line within ${maxLineWidth} px`);
+  }
+  if (metrics.lines.some(line => Math.abs(line.height - style.glyphHeight) > 1)) {
+    p.push(`Caption glyph height must equal ${style.glyphHeight} px within 1 px`);
+  }
   if (Math.abs(metrics.padding - style.padX) > 2) p.push('Caption width differs from text plus padding by more than 4 px');
   if (metrics.contrast < 4.5) p.push('Caption contrast is below 4.5:1');
   if (Math.abs(height - metrics.y - metrics.height - style.bottom) > 1) p.push('Caption bottom margin differs from 40 px');
