@@ -1,8 +1,8 @@
 # Board rules
 
-## Show the idea in pictures
+## Use words and pictures where they teach the method
 
-Give every narration line a visible action or result. Sequence the stills with captions covered to check that the drawings tell the story. Draw the object or use an icon before adding a label. Keep labels to names and a few words. Use a full sentence only where its wording is the thing being explained.
+Keep full example sentences in reading views and preserve pattern wording, graph names, and kind tags. Add icons where they tell the viewer what a mark represents.
 
 At a method introduction, name the researcher, year and paper in the narration. Draw a symbolic researcher and a folded sheet with a short title and the year beside the method. `researcherCharacter` draws a simple head, hair and shoulders with a neutral outline and an accent color. Give each character a name label. Do not model a real face or use features that imply a real person's appearance. Revisit the person and paper when returning to the method. Draw a software tool when it is named. Take factual details from the survey and the approved story sources. Keep complete titles in the linked review references.
 
@@ -18,7 +18,7 @@ Plan a large sheet as one 3840 × 2160 drawing. After drawing a part, pull back 
 
 ## Lay out the marks
 
-Use the grid to align pictures and the arrows between them. Run `npm run picture-proof -- --chapter <chapter-id>` before audio or video. The picture plan maps each caption to a still, with consecutive lines sharing a still only when they refer to the same picture. The check limits estimated text ink to 40% per resting view unless the sentence is the subject. It verifies a person, paper and year at each declared paper introduction and a picture at each tool introduction.
+Use the page grid to align the researcher and paper beside the existing teaching content. Use a wrench and name for software. Replace text-only credit cards with these drawings. Run `npm run picture-proof -- --chapter <chapter-id>` before audio or video. The check verifies the named researchers, paper and year or the tool at the declared introduction line.
 
 Use `chapter.pageRelations` in the story to connect pages into one sheet. For each arrow give `from`, `to`, `label`, the caption ID in `line`, and the exact spoken `phrase` that explains it. Start drawing the arrow on that phrase when moving the chosen layout into the video. Keep the shafts in the gutters and place each label above the horizontal part of its shaft. The look check verifies the caption phrase, frame endpoints, clearance, and lack of crossings.
 

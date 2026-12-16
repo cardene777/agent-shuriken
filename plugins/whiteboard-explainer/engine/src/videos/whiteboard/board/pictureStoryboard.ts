@@ -1,12 +1,15 @@
-import {enclosure, icon, label, pen, type Stroke} from '../part1/chapterCore';
-import type {IconName} from '../kit';
+import {icon, label, pen, type Stroke} from '../part1/chapterCore';
+import {writingWidth} from '../kit';
+import type {BoardRect} from './timeline';
 
 export type PictureInk = Stroke & {paperFor?: string; personFor?: string; toolFor?: string};
-export type PictureBeat = {id: string; lines: string[]; ink: PictureInk[]; sentence?: true};
-export type PicturePlan = {beats: PictureBeat[]; whole: string[]};
+export type MethodCue = {
+  page: string; line: string; source: string; phrase: string; label: string; people: string[];
+  year?: number; start: number; end: number;
+};
 
 export function researcherCharacter(id: string, source: string, name: string, x: number, y: number,
-  scale: number, accent: string, hair: 'arc' | 'wave' | 'round') {
+  scale: number, accent: string, hair: 'arc' | 'wave' | 'round', nameSize = 45 * scale) {
   const point = (a: number, b: number) => `${x + a * scale} ${y + b * scale}`;
   const hairline = {
     arc: `M${point(-69,-49)} Q${point(-30,-119)} ${point(70,-59)} Q${point(20,-50)} ${point(-5,-73)} Q${point(-35,-43)} ${point(-69,-49)}`,
@@ -19,27 +22,54 @@ export function researcherCharacter(id: string, source: string, name: string, x:
     pen(id + '-shoulders', `M${point(-105,110)} Q${point(-95,62)} ${point(-40,54)} Q${point(0,83)} ${point(40,54)} Q${point(95,62)} ${point(105,110)}`, accent, 7 * scale),
     pen(id + '-eyes', `M${point(-25,-12)} h${4 * scale} M${point(22,-12)} h${4 * scale}`, accent, 9 * scale),
     pen(id + '-mouth', `M${point(-13,19)} Q${point(0,29)} ${point(13,19)}`, accent, 5 * scale),
-    label(id + '-name', name, x, y + 151 * scale, 45 * scale, accent),
+    label(id + '-name', name, x, y + 151 * scale, nameSize, accent),
   ];
 }
 
-export function paperIllustration(id: string, source: string, shortTitle: string, year: number, x: number, y: number,
-  scale: number, color: string) {
-  const p = (a: number, b: number) => `${x + a * scale} ${y + b * scale}`;
+function paperIllustration(source: string, shortTitle: string, year: number, x: number, y: number,
+  width: number, color: string) {
+  const right = x + width;
+  const center = x + width / 2;
   return [
-    {...pen(id + '-sheet', `M${p(-132,-143)} H${x+65*scale} L${p(132,-76)} V${y+143*scale} H${x-132*scale} Z`, color, 7 * scale), paperFor: source},
-    pen(id + '-fold', `M${p(65,-143)} V${y-76*scale} H${x+132*scale}`, color, 6 * scale),
-    pen(id + '-lines', `M${p(-88,21)} h${176*scale} M${p(-88,57)} h${176*scale} M${p(-88,93)} h${122*scale}`, color, 6 * scale),
-    label(id + '-title', shortTitle, x, y - 47 * scale, 40 * scale, color),
-    label(id + '-year', year + '年', x, y + 182 * scale, 42 * scale, color),
+    {...pen(source + '-sheet', `M${x} ${y}H${right - 33}L${right} ${y + 33}V${y + 146}H${x}Z`, color, 6), paperFor: source},
+    pen(source + '-fold', `M${right - 33} ${y}V${y + 33}H${right}`, color, 5),
+    label(source + '-title', shortTitle, center, y + 54, 48, color),
+    pen(source + '-rule', `M${x + 38} ${y + 81}H${right - 38}`, color, 4),
+    label(source + '-year', year + '年', center, y + 113, 48, color),
   ];
 }
 
-export function picturedItem(id: string, symbol: IconName, x: number, y: number, size: number,
-  color: string, word?: string, frame = false): PictureInk[] {
-  return [
-    ...frame ? [enclosure(id + '-frame', x, y, size * 1.48, size * 1.67, color)] : [],
-    icon(id, symbol, x, y - (word ? size * .16 : 0), size, color),
-    ...word ? [label(id + '-label', word, x, y + size * .68, 48, color)] : [],
-  ];
+const nameSize = 48;
+const nameWidth = (word: string) => Math.max(130, writingWidth(word, nameSize) + 34);
+const paperWidth = (word: string) => Math.max(194, writingWidth(word, 48) + 56);
+
+export function methodInk(cues: readonly MethodCue[], band: BoardRect): {cue: MethodCue; strokes: PictureInk[]}[] {
+  const widths = cues.map(cue => cue.year
+    ? cue.people.reduce((width, name) => width + nameWidth(name), 0) + paperWidth(cue.label) + 24
+    : nameWidth(cue.label));
+  const spacing = 64;
+  const total = widths.reduce((sum, w) => sum + w, 0) + spacing * Math.max(0, cues.length - 1);
+  if (total > band.width || band.height < 160) throw new Error('Method introduction illustrations do not fit their page grid');
+  let x = band.x + (band.width - total) / 2;
+  return cues.map((cue, index) => {
+    const color = index % 2 === 0 ? '#5147ba' : '#167f8c';
+    const y = band.y + 7;
+    let cursor = x;
+    const strokes: PictureInk[] = cue.people.flatMap((name, person) => {
+      const width = nameWidth(name);
+      const figure = researcherCharacter(cue.source + '-' + person, cue.source, name,
+        cursor + width / 2, y + 57, .48, color, person % 2 ? 'arc' : index % 2 ? 'round' : 'wave', nameSize);
+      cursor += width;
+      return figure;
+    });
+    if (cue.year) {
+      strokes.push(...paperIllustration(cue.source, cue.label, cue.year, cursor + 24, y, paperWidth(cue.label), color));
+    } else {
+      const center = x + widths[index] / 2;
+      strokes.push({...icon(cue.source + '-tool', 'tool', center, y + 58, 92, color), toolFor: cue.source},
+        label(cue.source + '-name', cue.label, center, y + 131, nameSize, color));
+    }
+    x += widths[index] + spacing;
+    return {cue, strokes};
+  });
 }

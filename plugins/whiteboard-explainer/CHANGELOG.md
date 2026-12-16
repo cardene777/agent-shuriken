@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep approved teaching text and preview the illustrated paper and tool introductions on those same pages.
+
 - Review picture-first storyboards before narration or video, including symbolic researchers and the papers they introduced.
 
 - Preview methods beside framed source pages and check bibliographic fields against the selected survey.

@@ -3,7 +3,7 @@ import {boards, FPS} from './boards';
 import {videoBoards} from './videoBoards';
 import {BoardPlayer} from './videos/whiteboard/board/boardKit';
 import {PageLook} from './videos/whiteboard/board/PageLook';
-import {PictureProof} from './videos/whiteboard/board/PictureProof';
+import type {MethodCue} from './videos/whiteboard/board/pictureStoryboard';
 import type {CreditLook, PageLook as Look} from './videos/whiteboard/board/pageLayout';
 import type {PageRelation} from './videos/whiteboard/board/pageRelations';
 import type {SourcePageLook} from './videos/whiteboard/board/sourcePages';
@@ -12,7 +12,7 @@ import {timeNarration, type NarrationTiming} from './videos/whiteboard/board/tim
 
 type NarrationProps = {narration: NarrationTiming};
 type LookProps = NarrationProps & {style: Look; page: string; relations: PageRelation[]; creditLook?: CreditLook;
-  sourceLook?: SourcePageLook};
+  sourceLook?: SourcePageLook; methods?: MethodCue[]};
 
 function Whiteboard() {
   return <>
@@ -31,16 +31,11 @@ function Whiteboard() {
         durationInFrames={timeline.duration}
         defaultProps={{narration: {} as NarrationTiming, style: 'current' as Look, page: '', relations: [] as PageRelation[]}}
         calculateMetadata={({props}) => ({durationInFrames: timeNarration(timeline, props.narration, FPS).timeline.duration})}
-        component={({narration, style, page, relations, creditLook, sourceLook}: LookProps) => <PageLook inkById={ink}
-          pages={reviewPages} relations={relations} creditLook={creditLook} sourceLook={sourceLook}
+        component={({narration, style, page, relations, creditLook, sourceLook, methods}: LookProps) => <PageLook inkById={ink}
+          pages={reviewPages} relations={relations} creditLook={creditLook} sourceLook={sourceLook} methods={methods}
           timeline={timeNarration(timeline, narration, FPS).timeline} style={style} page={page}/>} />,
     ] : []
-  )}
-    {videoBoards.flatMap(({id, picturePlan}) => picturePlan ? [
-      <Composition key={id} id={id + '-picture-proof'} width={1920} height={1080} fps={FPS}
-        durationInFrames={picturePlan.beats.length + 1} component={() => <PictureProof plan={picturePlan}/>} />,
-    ] : [])}
-  </>;
+  )}</>;
 }
 
 registerRoot(Whiteboard);

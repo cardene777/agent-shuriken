@@ -10,6 +10,7 @@ import {planPageRelations, type PageRelation} from './pageRelations';
 import {planSourceCamera, sourceCamera, sourceFrames, sourceHeading, sourceMetadata, sourceRelations, sourceSheet, sourceInset, sourceTextInset,
   type SourcePage, type SourcePageLook} from './sourcePages';
 import type {BoardRect, BoardTimeline} from './timeline';
+import {methodInk, type MethodCue} from './pictureStoryboard';
 
 const ink = '#24343a';
 const accent = '#356d71';
@@ -49,7 +50,8 @@ function SourceFrame({rect, page}: {rect: BoardRect; page: SourcePage}) {
 }
 
 function Plate({strokes}: {strokes: readonly DrawStroke[]}) {
-  return <>{strokes.map(stroke => <g key={stroke.id} opacity={stroke.opacity}>{stroke.draw(stroke.progress)}</g>)}</>;
+  return <>{strokes.filter(stroke => stroke.progress > 0).map(stroke =>
+    <g key={stroke.id} opacity={stroke.opacity}>{stroke.draw(stroke.progress)}</g>)}</>;
 }
 
 function CreditCard({credit, rect}: {credit: Credit; rect: BoardRect}) {
@@ -75,8 +77,10 @@ function PaddedCredit({credit, rect, overview}: {credit: Credit; rect: BoardRect
   </g>;
 }
 
-function GridPage({rect, page, rows, style, overview, creditLook}: {rect: BoardRect; page: ReviewPage; rows: DrawStroke[][];
-  style: Exclude<Look, 'current'>; overview: boolean; creditLook?: CreditLook}) {
+function GridPage({rect, page, rows, style, overview, creditLook, methods, frame}: {
+  rect: BoardRect; page: ReviewPage; rows: DrawStroke[][]; style: Exclude<Look, 'current'>;
+  overview: boolean; creditLook?: CreditLook; methods?: MethodCue[]; frame?: number;
+}) {
   const credits = page.credits ?? [];
   const {title, content, sources, footer} = pageZones(rect, style, credits, overview, creditLook);
   const position = title.y + title.height / 2;
@@ -100,7 +104,13 @@ function GridPage({rect, page, rows, style, overview, creditLook}: {rect: BoardR
         <Plate strokes={row}/>
       </g>;
     })}
-    {creditLook && footer ? <CreditInk credits={credits} sources={sources} footer={footer} look={creditLook}/>
+    {methods && footer ? methodInk(methods, footer).map(({cue, strokes}) => {
+      const progress = Math.min(1, Math.max(0, ((frame ?? cue.end) - cue.start) / (cue.end - cue.start)));
+      return <g key={cue.source}>{strokes.map((stroke, i) => {
+        const drawn = Math.min(1, Math.max(0, progress * strokes.length - i));
+        return drawn > 0 && <g key={stroke.id}>{stroke.draw(drawn)}</g>;
+      })}</g>;
+    }) : creditLook && footer ? <CreditInk credits={credits} sources={sources} footer={footer} look={creditLook}/>
       : credits.map((credit, i) => style === 'connected'
       ? <PaddedCredit key={credit.name} credit={credit} rect={sources[i]} overview={overview}/>
       : <CreditCard key={credit.name} credit={credit} rect={sources[i]}/>)}
@@ -113,17 +123,25 @@ function closeCamera(box: BoardRect, minimumWidth = 1920) {
     width, height: width * 9 / 16};
 }
 
-export function PageLook({timeline, inkById, pages, style, page, relations, creditLook, sourceLook}: {
+export function PageLook({timeline, inkById, pages, style, page, relations, creditLook, sourceLook, methods}: {
   timeline: BoardTimeline; inkById: Readonly<Record<string, readonly Stroke[]>>; pages: readonly ReviewPage[];
   style: Look; page: string; relations: readonly PageRelation[]; creditLook?: CreditLook; sourceLook?: SourcePageLook;
+  methods?: MethodCue[];
 }) {
   const frame = useCurrentFrame();
   if (style === 'current' && !page) return <BoardAt frame={frame} timeline={timeline} inkById={inkById} showWholeCaption/>;
   const state = boardInkFrame(timeline, inkById, frame);
   const groups = new Map(state.drawings.map(group => [group.id, group.strokes]));
+  const completed = methods && frame < timeline.duration - 1
+    ? new Map(boardInkFrame(timeline, inkById, timeline.duration - 1).drawings.map(group => [group.id, group.strokes]))
+    : undefined;
   const collect = (ids: readonly string[]) => ids.flatMap(id => {
-    const strokes = groups.get(id);
+    const strokes = (completed ?? groups).get(id);
     if (!strokes?.length) throw new Error('The review frame is missing completed ink ' + id);
+    if (completed) {
+      const visible = new Map(groups.get(id)?.map(stroke => [stroke.id, stroke]));
+      return strokes.map(stroke => visible.get(stroke.id) ?? {...stroke, progress: 0});
+    }
     return strokes;
   });
   if (sourceLook) {
@@ -164,7 +182,8 @@ export function PageLook({timeline, inkById, pages, style, page, relations, cred
     {selected.map(({spec, rect}) => {
       const rows = style === 'connected' && spec.revisedContent
         ? [spec.revisedContent.map(stroke => ({...stroke, progress: 1, opacity: 1, scheduled: 1}))] : spec.rows.map(collect);
-      return <GridPage key={spec.id} style={style} page={spec} rect={rect} rows={rows} overview={!page} creditLook={creditLook}/>;
+      return <GridPage key={spec.id} style={style} page={spec} rect={rect} rows={rows} overview={!page}
+        methods={methods?.filter(cue => cue.page === spec.id)} frame={frame} creditLook={creditLook}/>;
     })}
     {arrows.flatMap(({strokes}) => strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>))}
   </BoardStage>;

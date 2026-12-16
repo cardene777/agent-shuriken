@@ -1,7 +1,6 @@
 import {createElement, Fragment} from 'react';
 import {reversePath} from '@remotion/paths';
 import story from '../story.json';
-import {chapterTwoPictures} from './chapterTwoPictures';
 import {sideAttachment} from './videos/whiteboard/board/boardParts';
 import {
   closeView, graphArrow, graphBox, graphBoxSize, jobLabel, liftedWord, pageCell, phraseRow, phraseSlot,
@@ -538,7 +537,6 @@ const patternChapter = {
   persistentSheet: true,
   openingInk: patternOpening,
   reviewPages,
-  picturePlan: chapterTwoPictures,
   byScene: Object.fromEntries(ruleScenes.map(({id, slides}) => [id, slides.map(slide => slide.id)])),
   timeline: createBoardTimeline(framedPattern.slides, FPS, framedPattern.initialCamera),
 };

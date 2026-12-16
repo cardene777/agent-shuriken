@@ -401,16 +401,16 @@
     },
     {
       "id": "extract-with-rules",
-      "pictureFirst": {
+      "methodPreview": {
         "captions": {
           "fill-the-pattern-caption-5": "この仕組みを提案したのは、1992年にハーストが発表した論文です。いまはspaCyのツールで、自分で書いた型を試せます。",
           "bootstrap-patterns-caption-6": "組から型を作り、その型でまた組を拾います。1998年にブリンが発表したDIPREの論文と、2000年にアギッチェインとグラバーノが発表したSnowballの論文は、この繰り返しを使いました。"
         },
         "introductions": [
-          {"line": "fill-the-pattern-caption-5", "source": "hearst", "people": ["ハースト"]},
-          {"line": "fill-the-pattern-caption-5", "source": "spacy", "people": []},
-          {"line": "bootstrap-patterns-caption-6", "source": "dipre", "people": ["ブリン"]},
-          {"line": "bootstrap-patterns-caption-6", "source": "snowball", "people": ["アギッチェイン", "グラバーノ"]}
+          {"page": "patterns", "line": "fill-the-pattern-caption-5", "source": "hearst", "phrase": "1992年にハースト", "people": ["ハースト"], "label": "下位語"},
+          {"page": "patterns", "line": "fill-the-pattern-caption-5", "source": "spacy", "phrase": "spaCy", "people": [], "label": "spaCy"},
+          {"page": "pairs", "line": "bootstrap-patterns-caption-6", "source": "dipre", "phrase": "1998年にブリン", "people": ["ブリン"], "label": "DIPRE"},
+          {"page": "pairs", "line": "bootstrap-patterns-caption-6", "source": "snowball", "phrase": "2000年にアギッチェインとグラバーノ", "people": ["アギッチェイン", "グラバーノ"], "label": "Snowball"}
         ]
       },
       "sourcePageRows": [["documents", "patterns", "patterns-sources"], ["pairs-sources", "pairs", "graph"]],

@@ -8,48 +8,56 @@ import boardModel from './board-model.cjs';
 import {withRenderer} from './render-project.mjs';
 
 const require = createRequire(import.meta.url);
-const {checkPictureStoryboard} = require('./check-picture-storyboard.cjs');
-const {writingWidth} = require('../src/videos/whiteboard/kit');
+const {planMethodCues} = require('./check-method-introductions.cjs');
+const {methodInk} = require('../src/videos/whiteboard/board/pictureStoryboard');
+const {pageZones, gridPage} = require('../src/videos/whiteboard/board/pageLayout');
 const story = storyModel.readStory();
 const {chapters} = storyModel.selectStory(story, process.argv.slice(2), 'picture-proof');
 const chapter = chapters[0];
 const board = boardModel.videoBoards.find(item => item.id === chapter?.id);
-if (chapters.length !== 1 || !chapter.pictureFirst || !board?.picturePlan) {
-  throw new Error('Use picture-proof --chapter <chapter-id> with a picture-first board');
+if (chapters.length !== 1 || !chapter.methodPreview || !board?.reviewPages) {
+  throw new Error('Use picture-proof --chapter <chapter-id> with a method introduction review');
 }
-const plan = board.picturePlan;
-const captions = checkPictureStoryboard(chapter, plan, writingWidth);
+const methods = planMethodCues(chapter, board.timeline, board.reviewPages, {methodInk, pageZones, gridPage});
+const captions = new Map(board.timeline.slides.map(slide => [slide.id, slide.caption]));
+for (const [line, caption] of Object.entries(chapter.methodPreview.captions)) {
+  if (!captions.has(line)) throw new Error('Unknown draft narration line ' + line);
+  captions.set(line, caption);
+}
 const number = story.chapters.indexOf(chapter) + 1;
 const base = `ch${number}-storyboard`;
 const folder = resolve('out', 'review');
 const images = join(folder, base);
 await mkdir(images, {recursive: true});
-const last = plan.beats.at(-1).lines.at(-1);
-const views = [...plan.beats, {id: 'whole', lines: [last]}];
+const last = board.timeline.slides.at(-1).id;
+const views = [...new Set(methods.map(cue => cue.page))].map(id => ({
+  id, lines: [...new Set(methods.filter(cue => cue.page === id).map(cue => cue.line))],
+}));
+views.push({id: 'whole', lines: [last]});
 await withRenderer(async renderer => {
-  const composition = await selectComposition({...renderer, id: chapter.id + '-picture-proof'});
-  for (const [frame, view] of views.entries()) {
-    await renderStill({...renderer, composition, frame, imageFormat: 'png',
+  for (const view of views) {
+    const inputProps = {narration: {}, style: 'connected', page: view.id === 'whole' ? '' : view.id,
+      relations: chapter.pageRelations ?? [], methods};
+    const composition = await selectComposition({...renderer, id: chapter.id + '-look', inputProps});
+    await renderStill({...renderer, composition, frame: board.timeline.duration - 1, inputProps, imageFormat: 'png',
       output: join(images, view.id + '.png')});
   }
 });
 
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const ja = story.lang === 'ja';
-const sceneNames = new Map(chapter.scenes.flatMap(scene => scene.captions.map((_, n) =>
-  [scene.id + '-caption-' + (n + 1), scene.title])));
-const main = views.map(({id, lines}, index) => {
+const main = views.map(({id, lines}) => {
   const file = `${base}/${id}.png`;
   const preview = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', join(folder, file), '-vf',
     'scale=960:540', '-frames:v', '1', '-c:v', 'mjpeg', '-f', 'image2pipe', '-']).toString('base64');
-  const scene = id === 'whole' ? (ja ? '章末の全体図' : 'Final overview') : sceneNames.get(lines[0]);
-  const introduced = chapter.pictureFirst.introductions.filter(item => lines.includes(item.line));
+  const scene = id === 'whole' ? (ja ? '章末の全体図' : 'Final overview') : board.reviewPages.find(page => page.id === id).title;
+  const introduced = methods.filter(item => lines.includes(item.line));
   const links = introduced.map(({source}) => {
     const fact = chapter.sources.find(item => item.id === source);
     return `<li><a href="${escape(fact.url)}">${escape(fact.name)}</a></li>`;
   });
   return `<figure><a href="${file}"><img src="data:image/jpeg;base64,${preview}" width="960" height="540" alt="${escape(scene)}"></a>
-  <figcaption><h2>${index + 1}. ${escape(scene)}</h2>${lines.map(line => `<p>${escape(captions.get(line))}</p>`).join('')}
+  <figcaption><h2>${escape(scene)}</h2>${lines.map(line => `<p>${escape(captions.get(line))}</p>`).join('')}
   ${links.length ? `<ul>${links.join('')}</ul>` : ''}</figcaption></figure>`;
 }).join('\n');
 await writeFile(join(folder, base + '.html'), `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><meta charset="utf-8">
