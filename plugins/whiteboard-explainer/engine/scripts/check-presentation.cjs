@@ -31,9 +31,24 @@ function captionContrast(rgb) {
 }
 
 function captionMetrics(data, text = '') {
-  const band = inkStats(data, {left: captionRegion.x - 4, right: captionRegion.x + captionRegion.width + 4,
-    top: captionTop - 44, bottom: height - style.bottom + 1},
-    (r, g, b) => [r, g, b].every((value, i) => Math.abs(value - background[i]) <= 5));
+  const isBackground = (r, g, b) => [r, g, b].every((value, i) => Math.abs(value - background[i]) <= 5);
+  // Find the rows connected to the fitted band. Ink of a similar shade above
+  // it, such as a graph box on the legacy board, isn't part of the caption.
+  const search = {left: captionRegion.x - 4, right: captionRegion.x + captionRegion.width + 4};
+  const row = (y, span) => inkStats(data, {...span, top: y, bottom: y + 1}, isBackground);
+  const bottomLimit = height - style.bottom + 1;
+  let bottom = bottomLimit;
+  let base;
+  while (bottom > bottomLimit - 4) {
+    base = row(bottom - 1, search);
+    if (base && base.x <= width / 2 && base.x + base.width >= width / 2 && base.count >= 16) break;
+    bottom--;
+  }
+  if (bottom === bottomLimit - 4) return null;
+  const span = {left: base.x, right: base.x + base.width};
+  let top = bottom - 1;
+  while (top > captionTop - 44 && (row(top - 1, span)?.count ?? 0) >= 16) top--;
+  const band = inkStats(data, {...search, top, bottom}, isBackground);
   if (!band) return null;
   const bandFits = Math.abs(band.height - captionRegion.height) <= 1;
   const region = {

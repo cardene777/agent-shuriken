@@ -36,15 +36,19 @@ try {
   let timing = {};
   let clips;
   let approvedAudio;
-  if (lines.length && reuse && board.continuousProof?.animation && !scene) {
+  if (lines.length && reuse && !scene) {
     const file = join(dir, name);
     const report = JSON.parse(await readFile(narration.sidecar(file)));
     if (report.voice !== voice) throw new Error('Approved narration belongs to another voice');
     clips = report.clips;
     timing = narration.narrationTiming(lines, clips);
     for (const line of lines) {
-      const trial = clips[line.id].trials.at(-1);
-      if (trial.status !== 'match' || !['whole', 'split'].includes(trial.method)) throw new Error('Unverified audio for ' + line.id);
+      const clip = clips[line.id];
+      if (!clip || clip.text !== line.text || (clip.speechInput ?? clip.text) !== (line.speechInput ?? line.text)) {
+        throw new Error('Approved audio does not match the current speech for ' + line.id);
+      }
+      const trial = clip.trials?.at(-1);
+      if (trial?.status !== 'match' || !['whole', 'split'].includes(trial.method)) throw new Error('Unverified audio for ' + line.id);
     }
     approvedAudio = {file, report};
   } else if (lines.length) {

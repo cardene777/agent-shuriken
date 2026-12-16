@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Reuse verified narration tracks for caption-only renders and keep the drawing pen visible at stroke changes.
+
 - Add relation-based still composition guidance and measurable review checks.
 
 - Give researcher and paper illustrations their own adjacent pages and preview the two-page pullback.

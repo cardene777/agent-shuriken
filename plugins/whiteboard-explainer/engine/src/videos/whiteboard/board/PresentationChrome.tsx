@@ -32,7 +32,10 @@ export function PresentationInk({strokes, progress}: {strokes: readonly Stroke[]
   return <PresentationMarker.Provider value>
     {strokes.map(stroke => {
       const length = weight(stroke);
-      const amount = progress === 1 ? 1 : Math.max(0, Math.min(1, (end - position) / length));
+      const atNextStroke = progress > 0 && progress < 1 && Math.abs(end - position) < 1e-8;
+      // Keep the marker on the next stroke's first point at an exact boundary.
+      const amount = atNextStroke ? .001 :
+        progress === 1 ? 1 : Math.max(0, Math.min(1, (end - position) / length));
       position += length;
       return amount > 0 ? <g key={stroke.id}>{stroke.draw(amount)}</g> : null;
     })}

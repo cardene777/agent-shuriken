@@ -52,11 +52,11 @@ try {
     return {voice: player.dataset.player, cueId, time: active().currentTime, pictureBottom: bounds.bottom, controlsTop: bar.top};
   });
   assert.equal(played.voice, 'female');
-  async function screenshot(voice) {
+  async function screenshot(name) {
     const {value: {data}} = await page._client().send('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
-    await writeFile(join(reviewPath, `ch2-player-${voice}.png`), Buffer.from(data, 'base64'));
+    await writeFile(join(reviewPath, name + '.png'), Buffer.from(data, 'base64'));
   }
-  await screenshot('female');
+  await screenshot('ch2-player-female');
   const switched = await page.evaluate(async () => {
     const players = [...document.querySelectorAll('[data-player]')];
     const player = players[1];
@@ -72,7 +72,7 @@ try {
     throw new Error('Both chapter players did not switch to the male track');
   });
   assert.equal(switched.cueId, played.cueId);
-  await screenshot('male');
+  await screenshot('ch2-player-male');
   const switchedBack = await page.evaluate(async () => {
     const players = [...document.querySelectorAll('[data-player]')];
     players[0].querySelector('[data-voice]').click();
@@ -83,7 +83,32 @@ try {
     return false;
   });
   assert.ok(switchedBack, 'Chapter 1 did not switch both players back to the female track');
-  console.log(JSON.stringify({played, switched, switchedBack}));
+  await page.goto({url: url + '#chapter-what-is-a-graph', timeout: 15000});
+  const chapterOne = await page.evaluate(async () => {
+    const player = document.querySelector('#chapter-what-is-a-graph [data-player]');
+    const track = player.querySelector('[data-track="female"]');
+    const cues = JSON.parse(track.dataset.cues);
+    const cue = cues[Math.floor(cues.length / 2)];
+    player.scrollIntoView({block: 'center'});
+    track.muted = true;
+    track.currentTime = (cue.start + cue.end) / 2;
+    const picture = player.querySelector('.video-stage').getBoundingClientRect();
+    const controls = player.querySelector('.playback').getBoundingClientRect();
+    if (picture.top < 0 || controls.top < picture.bottom - 1 || controls.bottom > innerHeight) {
+      throw new Error('Chapter 1 picture and controls do not fit in separate rows');
+    }
+    for (let i = 0; i < 160; i++) {
+      if (track.error) throw Error('Chapter 1 video cannot be played: ' + track.error.message);
+      if (track.readyState >= 2 && !track.seeking) {
+        await track.play();
+        return {cueId: cue.id, time: track.currentTime, pictureBottom: picture.bottom, controlsTop: controls.top};
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw new Error('Chapter 1 mid-chapter seek timed out');
+  });
+  await screenshot('ch1-player');
+  console.log(JSON.stringify({played, switched, switchedBack, chapterOne}));
 } finally {
   await browser.close({silent: true});
 }

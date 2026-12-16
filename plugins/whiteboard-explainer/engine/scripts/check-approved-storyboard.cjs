@@ -143,7 +143,9 @@ function checkApprovedStoryboard(file, review, report, extract) {
         failures.push(view.id + ': scene heading differs from the approved artwork');
       }
     }
-    failures.push(...captionProblems(captionMetrics(chrome(view.checkpoint), story[i].caption)).map(problem => view.id + ': ' + problem));
+    const activeCaption = captions.findLast(item => item.frame <= view.checkpoint);
+    if (activeCaption) failures.push(...captionProblems(captionMetrics(chrome(view.checkpoint), activeCaption.text))
+      .map(problem => view.id + ': ' + problem));
     failures.push(...presentationProblems({expectedHeading, headingReference: presentation.headingReference,
       still: expectedHeading && presentationPixels(chrome(view.checkpoint)),
       start: presentationPixels(chrome(view.start))})
@@ -163,15 +165,9 @@ function checkApprovedStoryboard(file, review, report, extract) {
     }
     return {id: view.id, frame: view.checkpoint, maxDelta, maxScale, maxInkDifference, minText};
   });
-  for (const {frame} of captions) {
-    const pixels = frameAt(frame);
-    let white = 0, overflow = 0;
-    for (let y = 246; y < 258; y++) for (let x = 22; x < 458; x++) {
-      if (pixels[y * width + x] < 175) continue;
-      white++;
-      if (x < 24 || x > 455 || y === 246 || y === 257) overflow++;
-    }
-    if (!white || overflow > 3) failures.push(`Missing or overflowing caption at frame ${frame}`);
+  for (const {frame, text} of captions) {
+    failures.push(...captionProblems(captionMetrics(chrome(frame), text))
+      .map(problem => `Caption at frame ${frame}: ${problem}`));
   }
   if (failures.length) throw new Error(failures.join('\n'));
   if (extract) {

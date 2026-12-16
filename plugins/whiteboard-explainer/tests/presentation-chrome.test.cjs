@@ -55,6 +55,7 @@ test('one rendered caption line keeps the shared ink height, padding, contrast a
   paint(frame, 460, captionRegion.y, 1000, captionRegion.height, [104, 116, 124]);
   paint(frame, 492, captionRegion.y + Math.floor(style.padY), 936, style.glyphHeight, [255, 255, 255]);
   paint(frame, 5, captionRegion.y, 3, 70, [104, 116, 124]);
+  paint(frame, 500, captionRegion.y - 38, 400, 4, [104, 116, 124]);
   const measured = captionMetrics(frame);
   assert.equal(measured.count, 1);
   assert.equal(measured.padding, 32);
