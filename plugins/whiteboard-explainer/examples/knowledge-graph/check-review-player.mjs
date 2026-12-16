@@ -58,36 +58,9 @@ try {
     const {value: {data}} = await page._client().send('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
     await writeFile(join(reviewPath, name + '.png'), Buffer.from(data, 'base64'));
   }
-  if (!chapterOneScreenshotsOnly) await screenshot('ch2-player-female');
-  const switched = await page.evaluate(async () => {
-    const players = [...document.querySelectorAll('[data-player]')];
-    const player = players[1];
-    player.querySelector('[data-voice]').click();
-    for (let i = 0; i < 160; i++) {
-      const video = player.querySelector('[data-track="male"]');
-      if (players.every(player => player.dataset.player === 'male') && !video.paused && !video.seeking) {
-        const cue = JSON.parse(video.dataset.cues).find(cue => cue.start <= video.currentTime && video.currentTime < cue.end);
-        return {voice: 'male', cueId: cue?.id, time: video.currentTime};
-      }
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-    throw new Error('Both chapter players did not switch to the male track');
-  });
-  assert.equal(switched.cueId, played.cueId);
-  if (!chapterOneScreenshotsOnly) await screenshot('ch2-player-male');
-  const switchedBack = await page.evaluate(async () => {
-    const players = [...document.querySelectorAll('[data-player]')];
-    players[0].querySelector('[data-voice]').click();
-    for (let i = 0; i < 160; i++) {
-      if (players.every(player => player.dataset.player === 'female')) return true;
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-    return false;
-  });
-  assert.ok(switchedBack, 'Chapter 1 did not switch both players back to the female track');
-  async function checkChapterOnePlayback(voice) {
-    return page.evaluate(async voice => {
-      const track = document.querySelector(`#chapter-what-is-a-graph [data-track="${voice}"]`);
+  async function checkPlayback(chapter, voice) {
+    return page.evaluate(async ({chapter, voice}) => {
+      const track = document.querySelector(`#chapter-${chapter} [data-track="${voice}"]`);
       const start = track.currentTime;
       const initial = track.getVideoPlaybackQuality().totalVideoFrames;
       let presentedFrames = 0;
@@ -107,12 +80,41 @@ try {
           }
           await new Promise(resolve => setTimeout(resolve, 50));
         }
-        throw new Error('Chapter 1 ' + voice + ' did not advance and decode video frames');
+        throw new Error(chapter + ' ' + voice + ' did not advance and decode video frames');
       } finally {
         track.cancelVideoFrameCallback(callback);
       }
-    }, voice);
+    }, {chapter, voice});
   }
+  const chapterTwoFemalePlayback = await checkPlayback('extract-with-rules', 'female');
+  if (!chapterOneScreenshotsOnly) await screenshot('ch2-player-female');
+  const switched = await page.evaluate(async () => {
+    const players = [...document.querySelectorAll('[data-player]')];
+    const player = players[1];
+    player.querySelector('[data-voice]').click();
+    for (let i = 0; i < 160; i++) {
+      const video = player.querySelector('[data-track="male"]');
+      if (players.every(player => player.dataset.player === 'male') && !video.paused && !video.seeking) {
+        const cue = JSON.parse(video.dataset.cues).find(cue => cue.start <= video.currentTime && video.currentTime < cue.end);
+        return {voice: 'male', cueId: cue?.id, time: video.currentTime};
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw new Error('Both chapter players did not switch to the male track');
+  });
+  assert.equal(switched.cueId, played.cueId);
+  const chapterTwoMalePlayback = await checkPlayback('extract-with-rules', 'male');
+  if (!chapterOneScreenshotsOnly) await screenshot('ch2-player-male');
+  const switchedBack = await page.evaluate(async () => {
+    const players = [...document.querySelectorAll('[data-player]')];
+    players[0].querySelector('[data-voice]').click();
+    for (let i = 0; i < 160; i++) {
+      if (players.every(player => player.dataset.player === 'female')) return true;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    return false;
+  });
+  assert.ok(switchedBack, 'Chapter 1 did not switch both players back to the female track');
   await page.goto({url: url + '#chapter-what-is-a-graph', timeout: 15000});
   const chapterOne = await page.evaluate(async () => {
     const player = document.querySelector('#chapter-what-is-a-graph [data-player]');
@@ -137,7 +139,7 @@ try {
     }
     throw new Error('Chapter 1 mid-chapter seek timed out');
   });
-  const chapterOneFemalePlayback = await checkChapterOnePlayback('female');
+  const chapterOneFemalePlayback = await checkPlayback('what-is-a-graph', 'female');
   await screenshot('ch1-player');
   const chapterOneMale = await page.evaluate(async cueId => {
     const player = document.querySelector('#chapter-what-is-a-graph [data-player]');
@@ -153,10 +155,10 @@ try {
     }
     throw new Error('Chapter 1 did not switch to the same cue in the male track');
   }, chapterOne.cueId);
-  const chapterOneMalePlayback = await checkChapterOnePlayback('male');
+  const chapterOneMalePlayback = await checkPlayback('what-is-a-graph', 'male');
   await screenshot('ch1-player-male');
   console.log(JSON.stringify({played, switched, switchedBack, chapterOne, chapterOneMale,
-    chapterOneFemalePlayback, chapterOneMalePlayback}));
+    chapterOneFemalePlayback, chapterOneMalePlayback, chapterTwoFemalePlayback, chapterTwoMalePlayback}));
 } finally {
   await browser.close({silent: true});
 }

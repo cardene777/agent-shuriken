@@ -137,12 +137,21 @@ try {
     execFileSync('python3', [join(project, 'scripts/voice_mix.py'), mix, audio], {stdio: 'inherit'});
   }
   const output = join(work, name);
-  const encode = unchanged ? ['-c:a', 'copy'] : [
+  const encode = [
     ...(changed.length ? ['-af', `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=${Math.round(frames * 48000 / FPS)}`] : []),
     '-c:a', 'aac', '-b:a', '160k'];
-  execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', concat, '-i', audio,
-    '-map', '0:v:0', '-map', '1:a:0', filterOption, `fps=${FPS},${videoFilters}`, '-frames:v', String(frames),
-    ...videoEncoding, ...encode, ...encoding.container, output], {stdio: 'inherit'});
+  // Limit the picture frames before muxing existing AAC so the frame limit cannot drop its last packet.
+  const picture = unchanged ? join(work, 'picture.mp4') : output;
+  const audioInput = unchanged ? [] : ['-i', audio];
+  const audioStream = unchanged ? ['-an'] : ['-map', '1:a:0', ...encode];
+  execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', concat, ...audioInput,
+    '-map', '0:v:0', ...audioStream,
+    filterOption, `fps=${FPS},${videoFilters}`, '-frames:v', String(frames),
+    ...videoEncoding, ...encoding.container, picture], {stdio: 'inherit'});
+  if (unchanged) {
+    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', picture, '-i', audio,
+      '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', ...encoding.container, output], {stdio: 'inherit'});
+  }
   checkDeliveryEncode(output);
   if (Math.abs(narr.trackDuration(output, 'v:0') - frames / FPS) > 1 / FPS) throw new Error('Picture duration differs from cues');
   checkAudioSilence(output, lines, cues, FPS, pauses);
