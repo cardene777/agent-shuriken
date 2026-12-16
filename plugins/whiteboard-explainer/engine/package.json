@@ -10,6 +10,7 @@
     "check:boards": "node scripts/check-board.cjs",
     "check:video": "node scripts/check-video.cjs",
     "stills": "node scripts/stills.mjs",
+    "look": "node scripts/look.mjs",
     "scene-list": "node scripts/make-pages.cjs",
     "render": "node scripts/render-scenes.mjs",
     "voice:setup": "python3 scripts/voice_setup.py",

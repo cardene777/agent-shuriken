@@ -7,6 +7,7 @@ import {
   sheetView, sourceDocumentPage, teachingArrow, teachingCard, teachingColors, teachingHeading, teachingLabel, type PhraseSlot,
 } from './videos/whiteboard/board/teachingParts';
 import {frameTeachingSlides, teachingView} from './videos/whiteboard/board/teachingCamera';
+import type {ReviewPage} from './videos/whiteboard/board/pageLayout';
 import {colors} from './videos/whiteboard/board/boardKit';
 import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, splitCaption, type BoardSlide, type CameraRect} from './videos/whiteboard/board/timeline';
@@ -487,12 +488,30 @@ const ruleScenes = ruleChapter.scenes.map(scene => ({
 const patternOpening = ['documents-heading', 'pattern-doc-1', 'pattern-doc-2-outline'];
 const framedPattern = frameTeachingSlides(ruleScenes.flatMap(({slides}) => slides), patternInk, leftView, patternOpening);
 
+const reviewPages: ReviewPage[] = [
+  {id: 'documents', title: '3つの文書', icon: 'paper',
+    rows: [['pattern-doc-1'], ['pattern-doc-2-outline', 'pattern-doc-2'], ['pattern-doc-3']],
+    legacyOnly: ['documents-heading']},
+  {id: 'pairs', title: '組から型を探す', icon: 'search',
+    rows: [['extra-heading', 'other-doc-1', seedHighlights, 'other-doc-2', learnedHighlights,
+      'wrong-template', 'wrong-pair-path', 'wrong-pairs']],
+    legacyOnly: ['known-pair-heading', dipreCard, snowballCard],
+    credits: [{name: 'DIPRE', year: 1998, kind: 'paper', label: '論文'}, {name: 'Snowball', year: 2000, kind: 'paper', label: '論文'}]},
+  {id: 'patterns', title: '言い回し', icon: 'tag',
+    rows: [['research-template'], ['discovery-template'], ['award-template']],
+    legacyOnly: ['pattern-heading', hearstCard, spacyCard],
+    credits: [{name: 'ハースト', year: 1992, kind: 'paper', label: '論文'}, {name: 'spaCy', kind: 'tool', label: 'ツール'}]},
+  {id: 'graph', title: '拾ったつながり', icon: 'graph',
+    rows: [['award-graph'], ['research-graph', 'unknown-names'], ['discovery-graph']]},
+];
+
 const patternChapter = {
   id: ruleChapter.id,
   title: ruleChapter.title,
   ink: patternInk,
   persistentSheet: true,
   openingInk: patternOpening,
+  reviewPages,
   byScene: Object.fromEntries(ruleScenes.map(({id, slides}) => [id, slides.map(slide => slide.id)])),
   timeline: createBoardTimeline(framedPattern.slides, FPS, framedPattern.initialCamera),
 };

@@ -12,6 +12,10 @@ Plan a large sheet as one 3840 × 2160 drawing. After drawing a part, pull back 
 
 ## Lay out the marks
 
+Use the page grid to reserve an aligned title, shared content columns and rows, and a fixed credit area. Compare closed frames with credits at the lower right and top and left page rules with credits in the upper-right title area. Use a subject icon with the heading and reuse the icon vocabulary for things the viewer needs to recognize. Use the same source credit card throughout a chapter. A book identifies a paper and a wrench identifies a software tool. Show the name, kind, and verified year when available. The layout check verifies that fixed-width credits fit, their area clears the title, and the finished body text is readable in the overview.
+
+Set `reviewPages` to select the finished ink for each page and run `npm run look -- --chapter <chapter-id>` to compare whole-sheet and page close-ups in Remotion stills before approving a video layout.
+
 Use `teachingView` to select complete pages on a sheet and `frameTeachingSlides` to zoom and center their ink above the caption band. The ink must fill at least 75% of the usable height or 85% of the width. Keep each blank band above and below the ink within 15% and each vertical gap within the ink within 16% of the usable height. Stack wide drawings vertically or give them separate reading views. The board and video checks also flag ink clipped at a settled camera position. When showing a deliberately wrong pair, draw generic person and object marks with a cross.
 
 Keep the camera fixed from the heading's first stroke until the last item in its `writingGroup` is complete. Move the camera before starting the next group. Keep a picture's longer side within three body-text line heights, except when the picture is the subject of the view. Group the strokes of a picture with a shared `picture` ID. Use `mainPicture` to mark a subject picture. The camera stops zooming at one screen pixel per board pixel. When this cap prevents the ink from filling the frame, center the ink with extra space around it.
