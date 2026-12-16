@@ -57,23 +57,30 @@ export function researcher(id: string, source: string, name: string, x: number, 
     pen(id + '-gesture', arm(gestures[pose]), boardInk, 5.5 * scale)];
 }
 
-export function bubble(id: string, words: string, x: number, y: number, size = bodySize * .75) {
+export function bubble(id: string, words: string, x: number, y: number, size = bodySize * .75, tail?: Point) {
   const w = writingWidth(words, size) / 2 + 26;
-  const height = Math.max(30, size * .74);
+  const height = Math.max(30, size * (tail ? .98 : .74));
   const top = y - height, bottom = y + height;
+  if (tail) return [pen(id + '-outline', `M${x-w} ${top+24} Q${x-w} ${top} ${x-w+24} ${top}
+    H${x+12} L${tail.x} ${tail.y} L${x+50} ${top} H${x+w-24}
+    Q${x+w} ${top} ${x+w} ${top+24} V${bottom-24}
+    Q${x+w} ${bottom} ${x+w-24} ${bottom} H${x-w+24}
+    Q${x-w} ${bottom} ${x-w} ${bottom-24} Z`, boardInk, 5), letter(id + '-words', words, x, y, size)];
   return [pen(id + '-outline', `M${x-w} ${y} Q${x-w} ${top} ${x} ${top} Q${x+w} ${top} ${x+w} ${y}
     Q${x+w} ${bottom} ${x+18} ${bottom} l-20 16 3 -16 Q${x-w} ${bottom} ${x-w} ${y}Z`, boardInk, 5),
     letter(id + '-words', words, x, y, size)];
 }
 
 export function paperSheet(id: string, title: string, year: number, x: number, y: number,
-  width = Math.max(220, writingWidth(title, 38) + 44)): PictureInk[] {
+  width = Math.max(220, writingWidth(title, 38) + 44), height = 200, textSize = 38,
+  titleColor = boardAccent): PictureInk[] {
   const left = x - width / 2, right = x + width / 2;
+  const top = y - height / 2, bottom = y + height / 2;
   return [
-    {...pen(id + '-sheet', `M${left} ${y-100} H${right-36} L${right} ${y-64} V${y+100} H${left} Z`, boardInk, 7), paperFor: id},
-    pen(id + '-fold', `M${right-36} ${y-100} v36 h36`, boardInk, 5),
-    letter(id + '-title', title, x, y - 24, 38, boardAccent),
-    letter(id + '-year', year + '年', x, y + 48, 38),
+    {...pen(id + '-sheet', `M${left} ${top} H${right-36} L${right} ${top+36} V${bottom} H${left} Z`, boardInk, 7), paperFor: id},
+    pen(id + '-fold', `M${right-36} ${top} v36 h36`, boardInk, 5),
+    letter(id + '-title', title, x, y - height * .12, textSize, titleColor),
+    letter(id + '-year', year + '年', x, y + height * .24, textSize),
   ];
 }
 

@@ -6,6 +6,7 @@ import peep16 from './reference-assets/peep-16.json';
 import peep23 from './reference-assets/peep-23.json';
 import flask from './reference-assets/flask.json';
 import medal from './reference-assets/medal.json';
+import building from './reference-assets/building-community.json';
 
 const drawings = {
   'peep-bun-head': [...peep16.head.slice(0, 3), 'M90 57h1M78 75q6 5 11 -1'],
@@ -13,6 +14,7 @@ const drawings = {
   'peep-curls': [...peep23.head, ...peep23.body],
   flask,
   medal,
+  building,
 };
 
 export const illustrationInkWidth = 4.5;
