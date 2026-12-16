@@ -10,6 +10,8 @@ Draw the main subjects large, using the licensed parts where useful. The three-l
 
 Keep labels at least one text height apart and boxes at least a box height apart. Leave 24 px from text to unrelated lines. Within the 5% safe area above the caption, aim for 60–80% width and 50–75% height and keep the ink center within 5%. Symmetric comparison frames may fill up to the safe area. Use equal y and sizes on shared alignment lines and center every unwrapped label under its drawing.
 
+Put each entity's label box directly below its drawing with at most 32 px of vertical gap and 8 px of horizontal center offset. Main subjects measure at least 220 px for people and 140 px for objects in a 1920 × 1080 still. Place words inside a box, banner, bubble or paper sheet, or at the midpoint of their relation arrow. Preserve the chapter title, quoted or underlined source sentences, and the printed parts of a pattern.
+
 Inspect every captioned still, including the opening and the overview, and show the page to the owner before rendering video. The overview shows the grown drawing. Add loose enclosures at that point where needed and show the eraser when wiping obsolete ink.
 
 Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a legacy PNG. For new compositions, also pass measured labels, parts and relation arrows to `scripts/still-layout.cjs` as in the knowledge graph sample. Bounding boxes alone cannot identify an arrow's subject or label.

@@ -11,6 +11,45 @@ const RELATIONS = Object.freeze({
   cause: ['horizontal', 'vertical', 'branch'],
 });
 
+function stillSemantics({parts, text, attachments = [], subjects = []}) {
+  const byId = new Map(parts.map(part => [part.id, part]));
+  const centreX = box => (box.left + box.right) / 2;
+  const holds = (outer, inner) => outer.left <= inner.left && outer.right >= inner.right &&
+    outer.top <= inner.top && outer.bottom >= inner.bottom;
+  const labelAttachments = attachments.map(({drawing, label}) => {
+    const art = byId.get(drawing), box = byId.get(label);
+    return {ids: [drawing, label], gap: art && box ? box.top - art.bottom : null,
+      offset: art && box ? Math.abs(centreX(art) - centreX(box)) : null};
+  });
+  const mainSubjects = subjects.map(({id, kind}) => {
+    const part = byId.get(id);
+    return {id, kind, height: part ? part.bottom - part.top : null, required: kind === 'person' ? 220 : 140};
+  });
+  const containers = parts.filter(part => part.container);
+  const freeText = text.filter(mark => {
+    if (mark.role === 'title' || mark.role === 'source' || mark.role === 'pattern' || mark.role === 'symbol') return false;
+    if (mark.arrow) {
+      const arrow = byId.get(mark.arrow);
+      const midpoint = arrow?.midpoint;
+      const start = arrow?.from, end = arrow?.to;
+      if (midpoint && start && end) {
+        const dx = end.x - start.x, dy = end.y - start.y;
+        const length = Math.hypot(dx, dy);
+        const x = centreX(mark) - midpoint.x, y = (mark.top + mark.bottom) / 2 - midpoint.y;
+        const along = Math.abs(x * dx + y * dy) / length;
+        const across = Math.abs(x * dy - y * dx) / length;
+        if (along <= Math.min(60, length / 4) && across <= 120) return false;
+      }
+    }
+    return !containers.some(part => holds(part, mark));
+  }).map(({id}) => ({id}));
+  return {labelAttachments, mainSubjects, problems: {
+    detachedLabels: labelAttachments.filter(item => item.gap === null || item.gap < 0 || item.gap > 32 || item.offset > 8),
+    freeText,
+    smallSubjects: mainSubjects.filter(item => item.height === null || item.height < item.required),
+  }};
+}
+
 function boxGap(a, b) {
   return Math.hypot(Math.max(0, a.left - b.right, b.left - a.right),
     Math.max(0, a.top - b.bottom, b.top - a.bottom));
@@ -78,4 +117,4 @@ function stillProblems(m, {comparison = false, minHeight = 50, minWidth = 60} = 
   return p;
 }
 
-module.exports = {LIMITS, RELATIONS, boxGap, pairGaps, edgeParallelRun, stillProblems};
+module.exports = {LIMITS, RELATIONS, boxGap, pairGaps, edgeParallelRun, stillProblems, stillSemantics};

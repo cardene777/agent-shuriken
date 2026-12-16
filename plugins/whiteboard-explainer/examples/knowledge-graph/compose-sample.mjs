@@ -24,6 +24,9 @@ for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns
 }
 const {samples, chapterSamples, sampleStrokes} = require('./src/chapterTwoCompositionSample');
 const chapterLayout = process.argv.includes('--chapter-stills');
+const auditOnly = process.argv.includes('--audit-only');
+const selectedIds = process.argv.find(arg => arg.startsWith('--redraw='))?.slice(9).split(',');
+const auditIds = process.argv.find(arg => arg.startsWith('--audit-ids='))?.slice(12).split(',');
 const frame = {width: 1920, height: 1080};
 const safe = {left: 96, top: 54, right: 1824, bottom: captionBandTop};
 const safeWidth = safe.right - safe.left, safeHeight = safe.bottom - safe.top;
@@ -64,7 +67,7 @@ function ink(data, bounds) {
   return {...box, width: box.right - box.left, height: box.bottom - box.top};
 }
 
-const {boxGap: gap, pairGaps: minimumPairGap, edgeParallelRun, stillProblems} = require('./scripts/still-layout.cjs');
+const {boxGap: gap, pairGaps: minimumPairGap, edgeParallelRun, stillProblems, stillSemantics} = require('./scripts/still-layout.cjs');
 
 function minimumClearance(data, bounds, region = {left: 0, top: 0, right: frame.width, bottom: captionBandTop}, skip, artPixels) {
   let nearest = {id: '', distance: Infinity};
@@ -199,6 +202,7 @@ function spacing(sample, strokes, marks, outlines) {
       ? 40 : Math.max(a.height, b.height));
   const textSpacing = minimumPairGap([...text.filter(mark => !quoteIds.has(mark.id)), ...textUnits]);
   return {
+    boxes,
     boxGap: boxSpacing.min, textGap: textSpacing.min,
     padding: padding.length ? Math.min(...padding.map(item => item.distance)) : null,
     unitGap: unitGaps.length ? Math.min(...unitGaps.map(item => item.distance)) : null,
@@ -215,6 +219,55 @@ function spacing(sample, strokes, marks, outlines) {
       pairIcons: pairMarks.filter(mark => mark.height < (mark.id.endsWith('-cross') ? 50 : 65))
         .map(({id, height}) => ({id, height}))},
   };
+}
+
+function semantics(sample, strokes, marks, composites, boxes, lines, shaft) {
+  const underlines = strokes.filter(stroke => stroke.id.includes('underline')).map(stroke => collect([stroke]));
+  const quoteIds = new Set((sample.textUnits ?? []).filter(ids => {
+    const words = marks.filter(mark => ids.includes(mark.id));
+    const left = Math.min(...words.map(mark => mark.left)), right = Math.max(...words.map(mark => mark.right));
+    const bottom = Math.max(...words.map(mark => mark.bottom));
+    const first = strokes.find(stroke => stroke.id === ids[0])?.mark?.text ?? '';
+    const last = strokes.find(stroke => stroke.id === ids.at(-1))?.mark?.text ?? '';
+    return /^[\u300C\u300E"“]/u.test(first) && /[\u300D\u300F"”]$/u.test(last) ||
+      underlines.some(line => line.bottom >= bottom && line.top <= bottom + 85 && line.left < right && line.right > left);
+  }).flat());
+  const links = [
+    ['study-person', 'study-who'], ['study-thing', 'study-what'],
+    ['known-person', 'known-who'], ['known-thing', 'known-what'],
+    ['find-person', 'search-who'], ['find-thing', 'search-what'],
+    ['new-person', 'new-who'], ['new-thing', 'new-what'],
+    ['hearst', 'hearst-name'], ['tool', 'spacy-label'],
+    ...['brin', 'agichtein', 'gravano'].map(name => [name + '-drawing', name + '-label']),
+  ];
+  const ids = new Set(strokes.map(stroke => stroke.id));
+  const declared = strokes.filter(stroke => stroke.attachment).map(stroke => stroke.attachment);
+  const attachments = links.filter(([drawing, label]) => ids.has(drawing) && ids.has(label + '-outline') &&
+    !declared.some(part => part.drawing === drawing))
+    .map(([drawing, label]) => ({drawing, label: label + '-outline'}));
+  attachments.push(...(sample.entities ?? []).map(({illustration, box}) => ({drawing: illustration, label: box})));
+  attachments.push(...declared);
+  const mainKinds = new Map(attachments.map(({drawing}) => [drawing,
+    /person|hearst|^(brin|agichtein|gravano)-/.test(drawing) ? 'person' : 'object']));
+  if (ids.has('author')) mainKinds.set('author', 'person');
+  for (const stroke of strokes) if (stroke.mainSubject) mainKinds.set(stroke.id, stroke.mainSubject);
+  const relationText = new Map(strokes.filter(stroke => stroke.relationFor).map(stroke => [stroke.id, stroke.relationFor]));
+  for (const [label, edge] of [['study-rel', 'study-edge'], ['known-rel', 'known-edge'],
+    ['left-edge-label', 'left-edge'], ['right-edge-label', 'right-edge']]) relationText.set(label, edge);
+  const containers = strokes.filter(stroke => stroke.paperFor || stroke.auditContainer).map(stroke =>
+    ({id: stroke.id, ...ink(lines, collect([stroke])), container: true}));
+  const arrowParts = strokes.filter(stroke => stroke.connector).map(stroke => {
+    const points = pathSamples(shaft(stroke));
+    return {id: stroke.id, ...stroke.connector, midpoint: points[Math.floor(points.length / 2)]};
+  });
+  const text = marks.filter(mark => mark.text).map(mark => {
+    const word = strokes.find(stroke => stroke.id === mark.id).mark.text;
+    const role = mark.id === 'opening-title' ? 'title' : quoteIds.has(mark.id) ? 'source' :
+      /^[\u00D7\u2713\uFF1D\uFF1F=?]+$/u.test(word) ? 'symbol' : /(?:^award-particle-|^known-pattern-(?:particle|verb)$|^rejected-pattern-(?:particle|verb)$)/.test(mark.id) ? 'pattern' : null;
+    return {...mark, role, arrow: relationText.get(mark.id)};
+  });
+  return stillSemantics({parts: [...marks, ...composites, ...boxes.map(box => ({...box, container: true})), ...containers, ...arrowParts],
+    text, attachments, subjects: [...mainKinds].map(([id, kind]) => ({id, kind}))});
 }
 
 function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, nonPairLines) {
@@ -258,8 +311,16 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   }) : [];
   const attachedArrows = new Map(strokes.filter(stroke => stroke.arrowTargets).map(stroke =>
     [stroke.arrowTargets[0], {tip: stroke.connector.to, shaft: pathSamples(stroke.arrowShaft)}]));
+  const contactStrokes = strokes.filter(stroke => stroke.boundDrawings).map(stroke => {
+    const points = pathSamples(stroke.path.d);
+    const ends = stroke.connector ? [stroke.connector.from, stroke.connector.to] : [points[0], points.at(-1)];
+    return {ids: stroke.boundDrawings, ends};
+  });
   const atAttachment = (mark, x, y) => {
     const arrow = attachedArrows.get(mark.id);
+    // An attached arrowhead is 18 by 24 px, plus the pen width and wobble.
+    if (contactStrokes.some(stroke => stroke.ids.includes(mark.id) &&
+      stroke.ends.some(point => Math.hypot(x - point.x, y - point.y) <= 32))) return true;
     if (sample.comparison && /^(left|right)-person$/.test(mark.id) && Math.abs(y - 568) <= 5 &&
         ((x >= 766 && x <= 803) || (x >= 1117 && x <= 1154))) return true;
     return arrow && (Math.hypot(x - arrow.tip.x, y - arrow.tip.y) <= 28 ||
@@ -271,7 +332,9 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   const clearance = nearest.distance;
   const boxes = sample.groups.map(group => ink(picture, collect(sampleStrokes(group))));
   const between = Math.min(...pairs(boxes).map(([a, b]) => gap(a, b)));
-  const measuredSpacing = spacing(sample, strokes, marks, pixels(isolatedBoxes));
+  const {boxes: labelBoxes, ...measuredSpacing} = spacing(sample, strokes, marks, pixels(isolatedBoxes));
+  const audit = semantics(sample, strokes, marks, composites, labelBoxes, linePixels, arrowShaft);
+  Object.assign(measuredSpacing.problems, audit.problems);
   const inside = Math.max(...sample.groups.flatMap(group => {
     const items = group.items.map(collect);
     return items.length === 1 ? [0] : items.map((item, i) =>
@@ -286,6 +349,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     minText, mainHeights, illustrationShare, tallestSupporting, clearance,
     edgeRun: edgeParallelRun(relationArrows.map(stroke => pathSamples(arrowShaft(stroke))), bbox), relationLengths,
     ...measuredSpacing, nearest: nearest.id, nearestPoint: nearest.point,
+    labelAttachments: audit.labelAttachments, mainSubjects: audit.mainSubjects,
     inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
   };
   console.log(sample.title, JSON.stringify(metrics));
@@ -328,6 +392,7 @@ try {
   const invalid = [];
   const graphFrames = [];
   for (const [index, sample] of (chapterLayout ? chapterSamples : samples).entries()) {
+    if (auditOnly && auditIds && !auditIds.includes(sample.id)) continue;
     const beat = beats.find(beat => sample.id === 'whole-captioned' ? beat.whole : beat.line === sample.id && !beat.whole);
     const caption = sample.id === 'opening' ? narrationLines(story, chapter)[0].text
       : continuousCaption(beat.end - 1, timed.cues, timing, FPS);
@@ -342,7 +407,10 @@ try {
     if (chapterLayout && !hasBefore) await copyFile(oldFrame, savedBefore);
     await copyFile(chapterLayout || hasBefore ? savedBefore : oldFrame, before);
     const nonPairLines = sample.pairBoxPadding ? join(scratch, sample.id + '-non-pair-lines.png') : null;
-    const layers = [[after, 'all'], [marks, 'marks'], [lines, 'lines'], [boxes, 'boxes']];
+    const shouldRedraw = !chapterLayout || !selectedIds || selectedIds.includes(sample.id);
+    if (!shouldRedraw) await copyFile(oldFrame, after);
+    const layers = [[marks, 'marks'], [lines, 'lines'], [boxes, 'boxes']];
+    if (shouldRedraw) layers.unshift([after, 'all']);
     if (nonPairLines) layers.push([nonPairLines, 'non-pair-lines']);
     for (const [output, layer] of layers) {
       const inputProps = {caption, layer, chapterLayout};
@@ -398,6 +466,10 @@ try {
       </dl>`)}
     </div>${chapterLayout ? `<details><summary>Before</summary>${panel('before', before, '')}</details>` : ''}</section>`);
   }
+  if (auditOnly) {
+    await writeFile(join(review, base + (auditIds ? '-audit-selection' : '-audit-baseline') + '.json'), JSON.stringify(report, null, 2) + '\n');
+    process.exitCode = invalid.length ? 1 : 0;
+  } else {
   if (!chapterLayout && invalid.length) throw new Error('Outside the requested layout limits: ' + invalid.join(', '));
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chapter 2 composition sample</title><style>
@@ -414,7 +486,9 @@ ${panels.join('\n')}</main></html>`;
   const images = join(review, base);
   await mkdir(images, {recursive: true});
   for (const sample of chapterLayout ? chapterSamples : samples) {
-    if (chapterLayout) await rename(join(scratch, sample.id + '-after.png'), join(images, sample.id + '.png'));
+    if (chapterLayout) {
+      if (!selectedIds || selectedIds.includes(sample.id)) await rename(join(scratch, sample.id + '-after.png'), join(images, sample.id + '.png'));
+    }
     else for (const side of ['before', 'after']) {
       const name = sample.id + '-' + side + '.png';
       await rename(join(scratch, name), join(images, name));
@@ -424,6 +498,7 @@ ${panels.join('\n')}</main></html>`;
   if (chapterLayout && invalid.length) process.exitCode = 1;
   await writeFile(join(scratch, base + '.html'), html);
   await rename(join(scratch, base + '.html'), join(review, base + '.html'));
+  }
 } finally {
   await browser?.close({silent: true});
   await Promise.all([serveUrl, scratch, entryFolder].filter(Boolean).map(folder => rm(folder, {force: true, recursive: true})));
