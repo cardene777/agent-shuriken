@@ -50,7 +50,8 @@ function captionMetrics(data, text = '') {
   while (top > captionTop - 44 && (row(top - 1, span)?.count ?? 0) >= 16) top--;
   const band = inkStats(data, {...search, top, bottom}, isBackground);
   if (!band) return null;
-  const bandFits = Math.abs(band.height - captionRegion.height) <= 1;
+  // 4:2:0 compression can shift a soft horizontal edge by two luma rows.
+  const bandFits = Math.abs(band.height - captionRegion.height) <= 2;
   const region = {
     left: band.x + style.radius, right: band.x + band.width - style.radius,
     top: band.y + 5, bottom: band.y + band.height - 5,

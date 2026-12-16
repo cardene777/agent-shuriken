@@ -67,6 +67,8 @@ test('one rendered caption line keeps the shared ink height, padding, contrast a
   assert.match(captionProblems({...measured, lines: [{height: 39, width: 936}]})[0], /glyph height/);
   assert.match(captionProblems({...measured, contrast: 4.49})[0], /4.5/);
   assert.match(captionProblems({...measured, lines: [{height: 33, width: 1665}]})[0], /1664/);
+  paint(frame, 460, captionRegion.y, 1000, 2, [255, 255, 255]);
+  assert.deepEqual(captionProblems(captionMetrics(frame)), []);
   paint(frame, 492, captionRegion.y + 27, 936, 4, [104, 116, 124]);
   assert.equal(captionMetrics(frame).count, 2);
   assert.match(captionProblems(captionMetrics(frame))[0], /one line/);
