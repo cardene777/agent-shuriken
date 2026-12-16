@@ -31,7 +31,7 @@
   .toc ol ol{padding-left:10px;margin-bottom:7px}
   .toc a{display:block;padding:.35rem .54rem;border-radius:6px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
   .toc a:hover,.toc a[aria-current]{background:#d7ebe6;color:#144f56}
-  .toc [data-scope="chapter"],.toc [data-scope="all"]{font-weight:700}
+  .toc [data-scope="chapter"]{font-weight:700}
   .toc [data-scope="scene"]{font-size:.88rem}
   [hidden],.toc-toggle{display:none}
   section+section{margin-top:34px;border-top:1px solid var(--border);padding-top:24px}
@@ -81,7 +81,7 @@
   {{point}}
   <div class="controls">
     <label><span data-label="chapter">{{chapter}}</span><select id="chapter">
-      <option data-label="all" value="all">{{all}}</option>{{options}}
+      {{options}}
     </select></label>
     <label><span data-label="language">{{language}}</span><select id="language">
       <option value="en"{{englishSelected}}>English</option><option value="ja"{{japaneseSelected}}>日本語</option>
@@ -92,7 +92,6 @@
   <div>
     <button type="button" id="toc-toggle" class="toc-toggle" aria-expanded="false" aria-controls="toc" data-label="toc">{{toc}}</button>
     <nav id="toc" class="toc" aria-label="{{toc}}">
-      <a href="#" data-scope="all" data-chapter-id="all" data-label="all" aria-current="page">{{all}}</a>
       <ol>{{contents}}</ol>
     </nav>
   </div>
@@ -269,7 +268,10 @@
   }
   function show(id) {
     chapter.value = id;
-    for (const section of sections) section.hidden = id !== 'all' && section.dataset.chapter !== id;
+    for (const section of sections) section.hidden = section.dataset.chapter !== id;
+    for (const section of sections.filter(section => section.hidden)) {
+      for (const video of section.querySelectorAll('video')) video.pause();
+    }
     highlight(id);
   }
   function jump(hash) {
@@ -279,12 +281,12 @@
       show(section.dataset.chapter);
       target.scrollIntoView();
     } else {
-      show('all');
+      show(sections[0]?.dataset.chapter);
       window.scrollTo(0, 0);
     }
   }
   chapter.addEventListener('change', () => {
-    history.replaceState(null, '', chapter.value === 'all' ? '#' : '#chapter-' + chapter.value);
+    history.pushState(null, '', '#chapter-' + chapter.value);
     jump(location.hash);
   });
   toc.addEventListener('click', event => {
@@ -301,12 +303,8 @@
     toggle.setAttribute('aria-expanded', String(open));
   });
   window.addEventListener('hashchange', () => jump(location.hash));
-  window.addEventListener('scroll', () => {
-    if (chapter.value !== 'all') return;
-    const current = sections.findLast(section => section.getBoundingClientRect().top <= 150);
-    highlight(current?.dataset.chapter ?? 'all');
-  }, {passive:true});
-  if (location.hash) jump(location.hash);
+  window.addEventListener('popstate', () => jump(location.hash));
+  jump(location.hash);
   language.addEventListener('change', () => {
     document.documentElement.lang = language.value;
     for (const label of document.querySelectorAll('[data-label]')) {

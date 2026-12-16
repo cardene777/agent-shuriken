@@ -66,6 +66,12 @@ function readManifest() {
   return existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : {};
 }
 
+function reviewChapterPages(html, chapters) {
+  const sections = [...html.matchAll(/<section data-chapter="[^"]+"[^>]*>/g)].map(([section]) => section);
+  return sections.length === chapters && sections.filter(section => !/\shidden(?:[ >])/.test(section)).length === 1 &&
+    !html.includes('data-scope="all"') && !html.includes('value="all"');
+}
+
 function writeSceneList(story, requireVoices = false) {
   const proof = readManifest();
   if (proof['@composition']) {
@@ -168,7 +174,7 @@ function writeSceneList(story, requireVoices = false) {
     return '<article id="scene-' + scene.id + '"><h3>' + numbered(scene.number, scene.title) + '</h3>' +
       point(scene.point) + '<div class="stills">' + stills + '</div></article>';
   };
-  const panels = visible.map(chapter => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '">' +
+  const panels = visible.map((chapter, i) => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '"' + (i ? ' hidden' : '') + '>' +
     '<h2>' + numbered(chapterNumber(chapter.number, lang), chapter.title) + '</h2>' + point(chapter.point) +
     chapterPlayer(chapter) + sourceLinks(chapter.sources) +
     chapter.scenes.map(scene => scenePanel(scene, chapter.report)).join('') + '</section>').join('\n');
@@ -177,6 +183,7 @@ function writeSceneList(story, requireVoices = false) {
   const slots = {...ui, lang, title: heading(story.title), point: point(story.point), options, contents, panels, credits,
     labels: JSON.stringify(labels), englishSelected: lang === 'en' ? ' selected' : '', japaneseSelected: lang === 'ja' ? ' selected' : ''};
   const html = template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
+  if (!reviewChapterPages(html, visible.length)) throw new Error('Review must start with exactly one chapter');
   writeReviewFile(join(folder, 'index.html'), html);
   console.log('Wrote out/review/index.html');
 }
@@ -207,4 +214,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {stillsDir, manifest, readManifest, withReviewLock, writeReviewFile, writeSceneList};
+module.exports = {stillsDir, manifest, readManifest, withReviewLock, writeReviewFile, writeSceneList, reviewChapterPages};

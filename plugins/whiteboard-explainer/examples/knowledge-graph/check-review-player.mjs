@@ -30,6 +30,8 @@ try {
     };
     const players = [...document.querySelectorAll('[data-player]')];
     if (players.length !== 2) throw new Error('Expected both chapter players');
+    if (document.querySelectorAll('main > section[data-chapter]:not([hidden])').length !== 1 ||
+        document.querySelector('#chapter-extract-with-rules').hidden) throw new Error('Only the linked chapter should be visible');
     for (const player of players) {
       const tracks = [...player.querySelectorAll('video')];
       if (tracks.length !== 2 || !player.querySelector('[data-voice]')) throw new Error('Missing voice switch');
@@ -157,8 +159,20 @@ try {
   }, chapterOne.cueId);
   const chapterOneMalePlayback = await checkPlayback('what-is-a-graph', 'male');
   await screenshot('ch1-player-male');
+  const paged = await page.evaluate(() => {
+    const active = () => [...document.querySelectorAll('main > section[data-chapter]:not([hidden])')]
+      .map(section => section.dataset.chapter);
+    const before = active();
+    document.querySelector('#toc a[data-chapter-id="extract-with-rules"]').click();
+    const toc = active();
+    const picker = document.querySelector('#chapter');
+    picker.value = 'what-is-a-graph';
+    picker.dispatchEvent(new Event('change'));
+    return {before, toc, picker: active()};
+  });
+  assert.deepEqual(paged, {before: ['what-is-a-graph'], toc: ['extract-with-rules'], picker: ['what-is-a-graph']});
   console.log(JSON.stringify({played, switched, switchedBack, chapterOne, chapterOneMale,
-    chapterOneFemalePlayback, chapterOneMalePlayback, chapterTwoFemalePlayback, chapterTwoMalePlayback}));
+    chapterOneFemalePlayback, chapterOneMalePlayback, chapterTwoFemalePlayback, chapterTwoMalePlayback, paged}));
 } finally {
   await browser.close({silent: true});
 }

@@ -44,18 +44,20 @@ function checkChapterFilter(html, chapters) {
   const dropdown = html.match(/<select id="chapter">([\s\S]*?)<\/select>/)?.[1];
   assert.ok(dropdown, 'chapter dropdown is missing');
   const options = [...dropdown.matchAll(/<option[^>]*value="([^"]+)">/g)].map(([, id]) => id);
-  assert.deepEqual(options, ['all', ...chapters.map(({id}) => id)]);
-  const panels = [...html.matchAll(/<section data-chapter="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)]
-    .map(([, id, contents]) => ({
+  assert.deepEqual(options, chapters.map(({id}) => id));
+  const panels = [...html.matchAll(/<section data-chapter="([^"]+)"([^>]*)>([\s\S]*?)<\/section>/g)]
+    .map(([, id, attributes, contents]) => ({
       dataset: {chapter: id},
-      hidden: false,
+      hidden: /\bhidden\b/.test(attributes),
       titles: [...contents.matchAll(/<h3><span class="number">[^<]+<\/span> ([^<]+)<\/h3>/g)].map(([, title]) => title),
       scrollIntoView() {},
+      querySelectorAll() { return []; },
       closest() { return this; },
     }));
-  assert.deepEqual(panels.map(({dataset}) => dataset.chapter), options.slice(1));
+  assert.deepEqual(panels.map(({dataset}) => dataset.chapter), options);
+  assert.deepEqual(panels.filter(panel => !panel.hidden).map(panel => panel.dataset.chapter), options.slice(0, 1));
   const chapterSelect = {
-    value: 'all',
+    value: options[0],
     addEventListener(event, listener) {
       assert.equal(event, 'change');
       this.change = listener;
@@ -65,6 +67,7 @@ function checkChapterFilter(html, chapters) {
   assert.ok(script, 'the offline filter script is missing');
   const stub = {addEventListener() {}, querySelectorAll: () => [], querySelector() { return this; }};
   const location = {hash: ''};
+  const navigation = {};
   vm.runInNewContext(script, {
     document: {
       querySelector: selector => selector === '#chapter' ? chapterSelect : stub,
@@ -72,18 +75,19 @@ function checkChapterFilter(html, chapters) {
       querySelectorAll: selector => selector === '[data-player]' ? [] : panels,
     },
     location,
-    history: {replaceState(_, __, hash) { location.hash = hash; }},
-    window: {addEventListener() {}, scrollTo() {}},
+    history: {pushState(_, __, hash) { location.hash = hash; }},
+    window: {addEventListener(event, listener) { navigation[event] = listener; }, scrollTo() {}},
   });
   const titles = chapter => chapter.scenes.map(({title}) => title);
+  assert.deepEqual(panels.filter(panel => !panel.hidden).flatMap(panel => panel.titles), titles(chapters[0]));
   for (const chapter of chapters) {
     chapterSelect.value = chapter.id;
     chapterSelect.change();
     assert.deepEqual(panels.filter(panel => !panel.hidden).flatMap(panel => panel.titles), titles(chapter));
   }
-  chapterSelect.value = 'all';
-  chapterSelect.change();
-  assert.deepEqual(panels.filter(panel => !panel.hidden).flatMap(panel => panel.titles), chapters.flatMap(titles));
+  location.hash = '';
+  navigation.popstate();
+  assert.deepEqual(panels.filter(panel => !panel.hidden).flatMap(panel => panel.titles), titles(chapters[0]));
 }
 const results = [];
 async function check(name, test) {
