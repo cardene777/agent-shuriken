@@ -1,5 +1,5 @@
 import story from '../story.json';
-import type {ContinuousProof, SheetArt, SheetWindow} from './videos/whiteboard/board/continuousSheet';
+import type {ContinuousProof, Overview, SheetArt, SheetWindow} from './videos/whiteboard/board/continuousSheet';
 import {bubble, computer, connector, connectorLabel, documentStack, graphEdge, graphNode, highlightedSentence, letter,
   pairMark, paperSheet, patternSlot, researcher, resultMark, symbol, toolPart, type Hair, type Pose} from './videos/whiteboard/board/teachingDrawingParts';
 
@@ -96,8 +96,70 @@ function view(id: string, title: string, lines: string[], include: string[], x: 
   return {id, title, lines, focus: id, include, camera: {x, y, width, height: width * 9 / 16}};
 }
 
+function place(id: string, strokes: SheetArt['strokes'], x = 0, y = 0): SheetArt {
+  return {id, x, y, scale: 1, strokes};
+}
+
+const overview: Overview = {
+  art: [
+    place('reading-machine', drawings[0].strokes),
+    place('reading-sentence', drawings[1].strokes),
+    place('method-pattern', art.find(item => item.id === 'patterns')!.strokes.slice(0, 9), 960, -170),
+    place('discovery-pattern', art.find(item => item.id === 'discovery')!.strokes, 770, -77),
+    place('method-sources', [...hearst, ...spacy], 620, -65),
+    place('graph-marie', graphNode('marie', terms.marie, '人', 2950, 414, 468)),
+    place('graph-pierre', graphNode('pierre', terms.pierre, '人', 2950, 800, 468)),
+    place('graph-university', graphNode('university', terms.university, '場所', 3595, 294, 285)),
+    place('graph-subject', graphNode('subject', terms.radioactivity, '物', 3595, 551, 285)),
+    place('graph-radium', graphNode('radium', terms.radium, '物', 3595, 808, 285)),
+    place('graph-edges', [
+      ...graphEdge('studied-at', p(3205, 397), p(3430, 312), '研究した場所', p(3310, 266)),
+      ...graphEdge('studied', p(3205, 432), p(3430, 539), '研究した', p(3350, 424)),
+      ...graphEdge('discovered', p(3205, 801), p(3430, 807), '発見した', p(3320, 747)),
+    ]),
+    place('known-pair', art.find(item => item.id === 'known')!.strokes, 840, 36),
+    place('learned-pattern', art.find(item => item.id === 'new-pattern')!.strokes, 612, 56),
+    place('learning-loop', [
+      connector('pair-to-pattern', p(3318, 1228), p(2760, 1360), {bend: p(2940, 1212), accent: true}),
+      connector('pattern-to-pair', p(3015, 1428), p(3485, 1304), {bend: p(3260, 1414), accent: true}),
+    ]),
+    place('dipre-source', dipre, 270, 421),
+    place('snowball-source', snowball, 130, 352),
+    place('wrong-pattern-shapes', art.find(item => item.id === 'wrong-pattern')!.strokes, 490, 56),
+    place('wrong-sentences', chapter.teachingMaterial!.flatMap((words, i) =>
+      highlightedSentence('other-' + i, words, 1920, 1570 + 105 * i, [], 48))),
+    place('wrong-pairs', [1680, 2150].flatMap((x, i) =>
+      [...pairMark('bad-' + i, x, 1840, .89), resultMark('cross-' + i, '×', x + 180, 1840, 72)])),
+    place('limits-names', art.find(item => item.id === 'limits')!.strokes.slice(0, 5), 0, 320),
+    place('limits-handoff', art.find(item => item.id === 'limits')!.strokes.slice(5), 0, 134),
+  ],
+  clusters: [
+    {id: 'reading', parts: ['reading-machine', 'reading-sentence']},
+    {id: 'patterns', parts: ['method-pattern', 'discovery-pattern', 'method-sources']},
+    {id: 'graph', parts: ['graph-marie', 'graph-pierre', 'graph-university', 'graph-subject', 'graph-radium', 'graph-edges']},
+    {id: 'pairs', parts: ['known-pair', 'learned-pattern', 'learning-loop', 'dipre-source', 'snowball-source']},
+    {id: 'wrong', parts: ['wrong-pattern-shapes', 'wrong-sentences', 'wrong-pairs']},
+    {id: 'limits', parts: ['limits-names', 'limits-handoff']},
+  ],
+  labels: ['studied-at', 'studied', 'discovered'].map(edge => ({
+    label: {art: 'graph-edges', stroke: edge + '-label'}, own: {art: 'graph-edges', stroke: edge}, above: true,
+  })),
+  links: [
+    {from: {art: 'reading-sentence', stroke: 'research-5'}, to: {art: 'method-pattern', stroke: 'who-outline'},
+      stroke: connector('reading-to-pattern', p(1278, 615), p(1412, 586), {bend: p(1347, 613), accent: true})},
+    {from: {art: 'discovery-pattern', stroke: 'what-outline'}, to: {art: 'graph-pierre', stroke: 'pierre-outline'},
+      stroke: connector('discovery-to-graph', p(2430, 800), p(2691, 800), {accent: true})},
+    {from: {art: 'graph-radium', stroke: 'radium-outline'}, to: {art: 'known-pair', stroke: 'known-tag'},
+      stroke: connector('radium-to-known', p(3595, 865), p(3595, 1110), {accent: true})},
+    {from: {art: 'learned-pattern', stroke: 'who-outline'}, to: {art: 'wrong-pattern-shapes', stroke: 'thing-outline'},
+      stroke: connector('learned-to-wrong', p(2704, 1421), p(2413, 1421), {accent: true})},
+    {from: {art: 'limits-handoff', stroke: 'outside'}, to: {art: 'limits-handoff', stroke: 'next-chapter'},
+      stroke: connector('whole-handoff', p(943, 1854), p(1120, 1854), {accent: true})},
+  ],
+};
+
 export const chapterTwoProof: ContinuousProof = {
-  art,
+  art, overview,
   screens: [
     view('reading', '読みきれない', ['read-by-pattern-caption-2'], ['sentence'], 0, 0, 1450),
     view('patterns', '文の型', ['read-by-pattern-caption-4', 'fill-the-pattern-caption-5'], ['sentence', 'discovery'], 68, 492, 1810),

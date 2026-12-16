@@ -11,7 +11,13 @@ export type SheetArt = {id: string; x: number; y: number; scale: number; strokes
   introductions?: Readonly<Record<string, readonly PictureInk[]>>};
 export type SheetWindow = {id: string; title: string; lines: readonly string[]; focus: string; include?: readonly string[]; camera: BoardRect};
 type Anchor = {art: string; stroke: string};
-export type ContinuousProof = {art: readonly SheetArt[]; screens: readonly SheetWindow[];
+export type Overview = {
+  art: readonly SheetArt[];
+  clusters: readonly {id: string; parts: readonly string[]}[];
+  links: readonly {from: Anchor; to: Anchor; stroke: ConnectorStroke}[];
+  labels: readonly {label: Anchor; own: Anchor; above?: boolean}[];
+};
+export type ContinuousProof = {art: readonly SheetArt[]; screens: readonly SheetWindow[]; overview?: Overview;
   links: readonly {showIn: string; reason: string; from: Anchor; to: Anchor; stroke: ConnectorStroke}[]};
 export const sheetInk = '#283330';
 export const sheetAccent = '#a63f23';
@@ -35,7 +41,7 @@ function joinBounds(bounds: readonly BoardRect[]): BoardRect {
     height: Math.max(...bounds.map(box => box.y + box.height)) - y};
 }
 
-function wholeCamera(proof: ContinuousProof) {
+function wholeCamera(proof: Pick<ContinuousProof, 'art'> & {links: readonly {stroke: Stroke}[]}) {
   const bounds = joinBounds([...proof.art.flatMap(art => art.strokes.flatMap(stroke => worldBounds(art, stroke))),
     ...proof.links.flatMap(({stroke}) => inkBounds(stroke, 1) ?? [])]);
   const size = pageSize(Math.max(bounds.width / videoFrame.width, bounds.height / videoFrame.height) / .90);
@@ -52,15 +58,20 @@ function included(screen: SheetWindow, id: string) {
   return screen.focus === id || screen.include?.includes(id);
 }
 
-export function continuousProblems(proof: ContinuousProof): string[] {
-  if (!proof.art?.length || !proof.screens.length) return ['Place the illustration on the canvas before adding camera windows'];
-  const issues: string[] = [];
-  const artById = new Map(proof.art.map(art => [art.id, art]));
-  const marks = proof.art.flatMap(art => art.strokes.map(stroke => ({
+function collectMarks(art: readonly SheetArt[], links: readonly {stroke: Stroke}[]) {
+  return art.flatMap(art => art.strokes.map(stroke => ({
     id: art.id + '/' + stroke.id, stroke, box: worldBounds(art, stroke)[0], art,
-  }))).concat(proof.links.map(({stroke}) => ({
+  }))).concat(links.map(({stroke}) => ({
     id: stroke.id, stroke, box: inkBounds(stroke, 1)!, art: {id: '', x: 0, y: 0, scale: 1, strokes: []},
   })));
+}
+
+const distance = (point: {x: number; y: number}, box: BoardRect) =>
+  Math.hypot(Math.max(0, box.x - point.x, point.x - box.x - box.width),
+      Math.max(0, box.y - point.y, point.y - box.y - box.height));
+
+function connectorProblems(marks: ReturnType<typeof collectMarks>) {
+  const issues: string[] = [];
   const samples = ({stroke, art}: typeof marks[number], step: number) => {
     if (!stroke.path) return [];
     const length = getLength(stroke.path.d);
@@ -68,9 +79,6 @@ export function continuousProblems(proof: ContinuousProof): string[] {
     return Array.from({length: segments + 1}, (_, i) => getPointAtLength(stroke.path!.d, length * i / segments))
       .filter(point => point !== null).map(point => ({x: art.x + point.x * art.scale, y: art.y + point.y * art.scale}));
   };
-  const distance = (point: {x: number; y: number}, box: BoardRect) =>
-    Math.hypot(Math.max(0, box.x - point.x, point.x - box.x - box.width),
-      Math.max(0, box.y - point.y, point.y - box.y - box.height));
   for (const line of marks.filter(mark => 'connector' in mark.stroke && mark.box)) {
     const points = samples(line, 5);
     const radius = (line.stroke.path?.width ?? 0) * line.art.scale / 2;
@@ -83,6 +91,15 @@ export function continuousProblems(proof: ContinuousProof): string[] {
       }
     }
   }
+  return issues;
+}
+
+export function continuousProblems(proof: ContinuousProof): string[] {
+  if (!proof.art?.length || !proof.screens.length) return ['Place the illustration on the canvas before adding camera windows'];
+  const issues: string[] = [];
+  const artById = new Map(proof.art.map(art => [art.id, art]));
+  const marks = collectMarks(proof.art, proof.links);
+  issues.push(...connectorProblems(marks));
   const near = (a: number, b: number) => Math.abs(a - b) <= 45;
   const ids = new Set<string>();
   const headings: {x: number; y: number}[] = [];
@@ -141,21 +158,108 @@ export function continuousProblems(proof: ContinuousProof): string[] {
   if (headings.some(heading => headings.filter(other => near(other.x, heading.x) && near(other.y, heading.y)).length >= 3)) {
     issues.push('Place labels near their drawing instead of repeating a heading in the same corner');
   }
-  const whole = wholeCamera(proof);
-  const ink = joinBounds(proof.art.flatMap(art => art.strokes.flatMap(stroke => worldBounds(art, stroke))));
-  if (ink.width / whole.width < .70 || ink.height / whole.height < .77) issues.push('The whole illustration leaves a blank band across the screen');
+  if (proof.overview) issues.push(...overviewProblems(proof.overview, proof.screens.map(screen => screen.id)));
+  else {
+    const whole = wholeCamera(proof);
+    const ink = joinBounds(proof.art.flatMap(art => art.strokes.flatMap(stroke => worldBounds(art, stroke))));
+    if (ink.width / whole.width < .70 || ink.height / whole.height < .77) issues.push('The whole illustration leaves a blank band across the screen');
+  }
+  return issues;
+}
+
+const rectangleGap = (a: BoardRect, b: BoardRect) => Math.hypot(
+  Math.max(0, a.x - b.x - b.width, b.x - a.x - a.width),
+  Math.max(0, a.y - b.y - b.height, b.y - a.y - a.height),
+);
+
+export function overviewProblems(overview: Overview, viewIds: readonly string[]) {
+  const issues = connectorProblems(collectMarks(overview.art, overview.links));
+  const parts = new Map(overview.art.map(art =>
+    [art.id, joinBounds(art.strokes.flatMap(stroke => worldBounds(art, stroke)))]));
+  const entries = overview.clusters.flatMap(({id, parts: ids}) => {
+    const boxes = ids.flatMap(part => parts.get(part) ?? []);
+    if (!boxes.length || boxes.length !== ids.length) {
+      issues.push(id + ': whole-view cluster needs known drawing parts');
+      return [];
+    }
+    const internal = boxes.length < 2 ? 0 : Math.max(...boxes.map(box =>
+      Math.min(...boxes.filter(other => other !== box).map(other => rectangleGap(box, other)))));
+    return [{id, box: joinBounds(boxes), internal}];
+  });
+  const assigned = overview.clusters.flatMap(cluster => cluster.parts);
+  if (overview.clusters.length !== viewIds.length || viewIds.some(id => !entries.some(entry => entry.id === id)) ||
+      assigned.length !== parts.size || new Set(assigned).size !== parts.size) {
+    issues.push('The whole view needs one cluster per scene, with each drawing part assigned once');
+  }
+  for (const [i, a] of entries.entries()) {
+    for (const b of entries.slice(i + 1)) {
+      const gap = rectangleGap(a.box, b.box);
+      const minimum = Math.max(96, 1.5 * Math.max(a.internal, b.internal));
+      if (gap < minimum) issues.push(`Whole view ${a.id}/${b.id}: gap ${Math.round(gap)}px is under ${Math.round(minimum)}px`);
+    }
+  }
+  const mark = ({art, stroke}: Anchor) => {
+    const item = overview.art.find(part => part.id === art);
+    const part = item?.strokes.find(mark => mark.id === stroke);
+    const bounds = item && part && worldBounds(item, part)[0];
+    return item && part && bounds ? {item, part, bounds} : undefined;
+  };
+  const onArt = (anchor: Anchor) => mark(anchor)?.bounds;
+  const edgePoint = (target: ReturnType<typeof mark>, x: number) => {
+    if (!target?.part.path) return undefined;
+    const {item, part} = target;
+    const path = part.path!.d;
+    const length = getLength(path);
+    const points = Array.from({length: Math.ceil(length / 5) + 1}, (_, i) => getPointAtLength(path, Math.min(length, i * 5)))
+      .flatMap(pt => pt ? [{x: item.x + pt.x * item.scale, y: item.y + pt.y * item.scale}] : []);
+    return points.reduce<(typeof points)[number] | undefined>((best, pt) =>
+      !best || Math.abs(x - pt.x) < Math.abs(x - best.x) ? pt : best, undefined);
+  };
+  for (const {label, own, above} of overview.labels) {
+    const text = onArt(label), target = mark(own);
+    if (!text || !target) {
+      issues.push(label.stroke + ': missing whole-view label or its drawing');
+      continue;
+    }
+    const x = text.x + text.width / 2, y = text.y + text.height / 2;
+    const attachment = edgePoint(target, x);
+    const distanceTo = (other: ReturnType<typeof mark>) => {
+      const point = edgePoint(other, x);
+      return point ? Math.hypot(x - point.x, y - point.y)
+        : other ? rectangleGap({x, y, width: 0, height: 0}, other.bounds) : Infinity;
+    };
+    const competing = overview.labels.filter(other => other.own.art === own.art && other.own.stroke !== own.stroke);
+    if (distanceTo(target) > 100 || (above && (!attachment || text.y + text.height + 12 > attachment.y)) ||
+        competing.some(other => distanceTo(mark(other.own)) < distanceTo(target))) {
+      issues.push(label.stroke + ': keep the whole-view label close to its own drawing above the arrow');
+    }
+  }
+  for (const {from, to, stroke} of overview.links) {
+    const start = onArt(from), end = onArt(to);
+    const {from: a, to: b} = stroke.connector;
+    if (!start || !end || rectangleGap(start, {...a, width: 0, height: 0}) > 40 ||
+        rectangleGap(end, {...b, width: 0, height: 0}) > 40) issues.push(stroke.id + ': whole-view link needs visible endpoints');
+  }
+  const camera = wholeCamera(overview);
+  const ink = joinBounds([...parts.values()]);
+  if (ink.width / camera.width < .86 || ink.height / camera.height < .86) {
+    issues.push('The whole view needs ink within 7% of each edge');
+  }
   return issues;
 }
 
 export function ContinuousSheet({proof, screenId}: {proof: ContinuousProof; screenId: string}) {
   const screen = screenId ? proof.screens.find(view => view.id === screenId) : undefined;
   if (screenId && !screen) throw new Error('Unknown screen ' + screenId);
-  const camera = screen?.camera ?? wholeCamera(proof);
+  const overview = !screen && proof.overview;
+  const camera = screen?.camera ?? wholeCamera(overview || proof);
   const zoom = videoFrame.width / camera.width;
+  const links = overview ? overview.links : proof.links.filter(link => !screen || screen.id === link.showIn);
+  const art = overview ? overview.art : proof.art.filter(art => !screen || included(screen, art.id));
   return <Stage background="#fffef8">
     <g transform={`scale(${zoom}) translate(${-camera.x} ${-camera.y})`}>
-      {proof.links.filter(link => !screen || screen.id === link.showIn).map(({stroke}) => <g key={stroke.id}>{stroke.draw(1)}</g>)}
-      {proof.art.filter(art => !screen || included(screen, art.id)).map(art => <g key={art.id} transform={`translate(${art.x} ${art.y}) scale(${art.scale})`}>
+      {links.map(({stroke}) => <g key={stroke.id}>{stroke.draw(1)}</g>)}
+      {art.map(art => <g key={art.id} transform={`translate(${art.x} ${art.y}) scale(${art.scale})`}>
         {art.strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
       </g>)}
     </g>
