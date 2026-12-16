@@ -17,6 +17,24 @@ function checkWritingOrder(timeline, ink, fps, [start, end]) {
   }
 
   const problems = [];
+  const spans = new Map();
+  for (const step of timeline.steps) {
+    if (step.type !== 'draw') continue;
+    for (const id of step.ids) for (const stroke of ink[id] ?? []) {
+      if (!stroke.writingGroup) continue;
+      const span = spans.get(stroke.writingGroup);
+      spans.set(stroke.writingGroup, {start: span?.start ?? step.start, end: step.end});
+    }
+  }
+  for (const step of timeline.steps) {
+    if (step.end <= start || step.start > end || step.type === 'hold') continue;
+    const moves = step.type === 'turn' || ['x', 'y', 'width', 'height'].some(key =>
+      step.cameraFrom[key] !== step.cameraTo[key]);
+    if (!moves) continue;
+    for (const [group, span] of spans) if (step.start < span.end && step.end > span.start) {
+      problems.push(`${step.slideId} (frame ${step.start}): camera moves before writing group ${group} is finished`);
+    }
+  }
   const completed = new Map();
   const openBoxes = new Set();
   for (const step of timeline.steps) {

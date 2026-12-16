@@ -5,6 +5,21 @@ const {checkPen} = require('./check-pen.cjs');
 
 const minimumBoxGap = 48;
 
+function connectedTeachingArrow(stroke, shown, ink) {
+  if (!stroke.arrowShaft || stroke.arrowTargets?.length !== 2) return false;
+  const {inkBounds} = require('./board-model.cjs');
+  const length = getLength(stroke.arrowShaft);
+  return stroke.arrowTargets.every((id, index) => {
+    if (!shown(id)) return false;
+    const {x, y} = getPointAtLength(stroke.arrowShaft, index * length);
+    return (ink[id] ?? []).some(part => {
+      const box = inkBounds(part, 1);
+      return box && Math.hypot(Math.max(0, box.x - x, x - box.x - box.width),
+        Math.max(0, box.y - y, y - box.y - box.height)) <= 64;
+    });
+  });
+}
+
 function restingInkProblems(camera, strokes) {
   if (!camera.focus) return [];
   const {inkBounds, inFocus, teachingViewport} = require('./board-model.cjs');
@@ -12,7 +27,7 @@ function restingInkProblems(camera, strokes) {
   const boxes = strokes.flatMap(stroke => {
     const box = inkBounds(stroke, 1);
     if (!box || !inFocus(box, camera.focus)) return [];
-    return [{id: stroke.id, left: (box.x - camera.x) * scale, top: (box.y - camera.y) * scale,
+    return [{id: stroke.id, stroke, left: (box.x - camera.x) * scale, top: (box.y - camera.y) * scale,
       right: (box.x + box.width - camera.x) * scale, bottom: (box.y + box.height - camera.y) * scale}];
   });
   if (!boxes.length) return ['Resting view has no ink'];
@@ -24,10 +39,11 @@ function restingInkProblems(camera, strokes) {
   const problems = clipped.map(box => `Resting view clips page ink at ${box.id}`);
   if (Math.abs(left - right) > width * .08) problems.push('Resting ink is off center horizontally');
   if (Math.abs(top - bottom) > height * .06) problems.push('Resting ink is off center vertically above the caption');
-  if (Math.max(top, bottom) > height * .15) {
+  const capped = camera.limitedZoom && camera.width === width;
+  if (!capped && Math.max(top, bottom) > height * .15) {
     problems.push(`Resting view has an outer empty band over 15% of the board height (${Math.round(Math.max(top, bottom))}px)`);
   }
-  if (height - top - bottom < height * .75 && width - left - right < width * .85) {
+  if (!capped && height - top - bottom < height * .75 && width - left - right < width * .85) {
     problems.push('Resting ink must fill 75% of the board height or 85% of its width');
   }
   let inkBottom = Math.min(...boxes.map(box => box.top));
@@ -38,6 +54,26 @@ function restingInkProblems(camera, strokes) {
   }
   if (gap > height * .16) {
     problems.push(`Resting view has an internal empty band over 16% of the board height (${Math.round(gap)}px)`);
+  }
+  const body = boxes.flatMap(({stroke: {mark}}) =>
+    mark?.kind === 'text' && (mark.textRole ?? 'body') === 'body' ? [mark.textSize * scale] : []).sort((a, b) => a - b);
+  const line = (body[Math.floor(body.length / 2)] ?? 56 * scale) * 1.08;
+  const pictures = new Map();
+  for (const box of boxes) {
+    const {stroke} = box;
+    if (!stroke.picture && stroke.mark?.kind !== 'icon') continue;
+    const id = stroke.picture ?? stroke.id;
+    const parts = pictures.get(id) ?? [];
+    parts.push(box);
+    pictures.set(id, parts);
+  }
+  for (const [id, parts] of pictures) {
+    if (parts.some(({stroke}) => stroke.mainPicture)) continue;
+    const pictureWidth = Math.max(...parts.map(part => part.right)) - Math.min(...parts.map(part => part.left));
+    const pictureHeight = Math.max(...parts.map(part => part.bottom)) - Math.min(...parts.map(part => part.top));
+    if (Math.max(pictureWidth, pictureHeight) > line * 3 + 1) {
+      problems.push(`${id} exceeds three body-text line heights`);
+    }
   }
   return problems;
 }
@@ -199,7 +235,7 @@ function checkRestingLayout(camera, marks, strokes, sourceCount, roleSizes, repo
     }
   }
 
-  for (const picture of visible.filter(mark => mark.iconName === 'robot')) {
+  for (const picture of visible.filter(mark => !camera.focus && mark.iconName === 'robot')) {
     // Check scale in the reading view, even when this hold shows two pages.
     if (!(picture.iconInkHeight * 1920 / Math.min(camera.width, 2240) >= 240)) {
       report(`${picture.id} is too small for a main picture (minimum 240px tall in the reading view)`);
@@ -217,6 +253,15 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
   issues.push(...checkPen(timeline, ink, fps));
   const ids = [...lineText.keys()];
   const slideEnds = new Map(timeline.slides.map(slide => [slide.id, slide.end]));
+  const groupsBySlide = new Map();
+  const groupsByMark = new Map(Object.entries(ink).flatMap(([id, strokes]) =>
+    strokes.flatMap(stroke => stroke.mark ? [[stroke.mark.id, id]] : [])));
+  for (const step of timeline.steps) if (step.type === 'draw') {
+    const ids = groupsBySlide.get(step.slideId) ?? new Set();
+    for (const id of step.ids) ids.add(id);
+    groupsBySlide.set(step.slideId, ids);
+  }
+  const focused = timeline.steps.some(step => step.cameraTo.focus);
   const groups = new Map();
   const activeInk = () => [...groups.values()].flat();
   const sources = new Set(chapter.sourceDocuments ?? []);
@@ -250,6 +295,18 @@ function checkSheet(timeline, ink, chapter, material = [], fps = 30, opening) {
       if (groups.has(id)) report(step, `Redraws visible group ${id}`);
       for (const stroke of strokes) {
         const mark = stroke.mark;
+        if (focused && !title) {
+          const shown = group => groups.has(group) || groupsBySlide.get(step.slideId)?.has(group);
+          if ((stroke.arrowTargets || stroke.arrowShaft) && !connectedTeachingArrow(stroke, shown, ink)) {
+            report(step, `${stroke.id} needs a drawn source and target at its endpoints`);
+          }
+          const visual = mark?.kind === 'icon' || stroke.picture || stroke.depicts;
+          if (visual && stroke.depicts && !lineText.get(step.slideId)?.includes(stroke.depicts)) {
+            report(step, `${stroke.id} needs its subject in the current narration`);
+          } else if (visual && !stroke.depicts && !mark?.parents?.some(parent => shown(groupsByMark.get(parent)))) {
+            report(step, `${stroke.id} needs a depicted phrase or a drawn parent`);
+          }
+        }
         if (strokeIds.has(stroke.id) || existing.some(other => other.id === stroke.id ||
             (mark?.text && !mark.virtual && !other.mark?.virtual && other.mark?.text === mark.text &&
               close(mark.x, other.mark.x) && close(mark.y, other.mark.y)))) {

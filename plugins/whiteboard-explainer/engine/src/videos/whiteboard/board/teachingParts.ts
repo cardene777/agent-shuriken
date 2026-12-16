@@ -128,7 +128,7 @@ export function teachingCard(id: string, lines: readonly string[], at: Point, co
   return box(id, at.x, at.y, undefined, lines.length === 1 ? 116 : 176, color, lines, {size: body, gap: 1.16});
 }
 
-export function teachingArrow(id: string, shaft: string, color: string) {
+export function teachingArrow(id: string, shaft: string, color: string, endpoints: readonly [string, string]) {
   const length = getLength(shaft);
   const tip = getPointAtLength(shaft, length);
   const trail = getPointAtLength(shaft, length - 18);
@@ -139,7 +139,8 @@ export function teachingArrow(id: string, shaft: string, color: string) {
   });
   const a = wing(-.45);
   const b = wing(.45);
-  return pen(id, `${shaft} L${a.x} ${a.y} L${tip.x} ${tip.y} L${b.x} ${b.y}`, color);
+  return {...pen(id, `${shaft} L${a.x} ${a.y} L${tip.x} ${tip.y} L${b.x} ${b.y}`, color),
+    arrowTargets: endpoints, arrowShaft: shaft};
 }
 
 export const pageCell = (col: number, row: number): CameraRect =>

@@ -1,7 +1,7 @@
 import {Easing, interpolate} from 'remotion';
 
 export type BoardRect = {x: number; y: number; width: number; height: number};
-export type CameraRect = BoardRect & {focus?: BoardRect; overview?: true};
+export type CameraRect = BoardRect & {focus?: BoardRect; overview?: true; limitedZoom?: true};
 
 export type CameraStep = {type: 'camera'; to: CameraRect; seconds: number};
 export type DrawStep = {

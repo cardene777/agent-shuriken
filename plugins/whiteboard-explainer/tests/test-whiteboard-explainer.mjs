@@ -434,7 +434,7 @@ try {
       return true;
     });
   });
-  await check('check-board-rejects-overlapping-patterns-and-a-tiny-computer', () => {
+  await check('check-board-rejects-overlapping-patterns-and-an-oversized-computer', () => {
     const brokenBoard = `
       const {videoBoards: [, {ink}]} = require('./scripts/board-model.cjs');
       const {icon} = require('./src/videos/whiteboard/part1/chapterCore');
@@ -444,14 +444,14 @@ try {
       const tag = template.find(({mark}) => mark.kindTag?.part === 'word');
       tag.mark.y += 30;
       const computer = ink.computer[0].mark;
-      ink.computer[0] = icon(computer.id, 'robot', computer.x, computer.y, 76);
+      ink.computer[0] = {...icon(computer.id, 'robot', computer.x, computer.y, 260), depicts: ink.computer[0].depicts};
       require('./scripts/check-board.cjs');
     `;
     assert.throws(() => run('node', ['-e', brokenBoard], example), error => {
       assert.equal(error.status, 1);
       assert.match(error.stderr, /Gap from research-template-slot-0 to research-template-slot-1/);
       assert.match(error.stderr, /Kind icon and word need to cover the top-right border/);
-      assert.match(error.stderr, /read-computer is too small for a main picture/);
+      assert.match(error.stderr, /read-computer exceeds three body-text line heights/);
       return true;
     });
   });
@@ -561,16 +561,49 @@ try {
       const strokes = frame.drawings.flatMap(drawing => drawing.strokes);
       assert.deepEqual(restingInkProblems(hold.cameraTo, strokes), []);
       assert.match(restingInkProblems({...hold.cameraTo, y: hold.cameraTo.y - 600}, strokes).join(' '),
-        /outer empty band over 15%/);
+        /off center vertically/);
       assert.match(restingInkProblems({...hold.cameraTo, x: hold.cameraTo.x + 1800}, strokes).join(' '),
         /clips page ink/);
       const canvas = {x: 0, y: 0, width: 1920, height: 1080};
       const camera = {...canvas, focus: canvas};
       const mark = (id, y, h) => ({id, mark: {x: 960, y, w: 1000, h}});
+      assert.match(restingInkProblems(camera, [mark('compact', 488, 250)]).join(' '),
+        /outer empty band over 15%/);
       assert.match(restingInkProblems(camera, [mark('upper', 175, 270), mark('lower', 801, 270)]).join(' '),
         /internal empty band over 16%/);
       assert.match(restingInkProblems(camera, [mark('undersized', 488, 700)]).join(' '),
         /must fill 75% of the board height or 85% of its width/);
+      assert.deepEqual(restingInkProblems({...camera, limitedZoom: true}, [mark('compact', 488, 250)]), []);
+      assert.match(restingInkProblems({...camera, limitedZoom: true}, [
+        {id: 'large-icon', mark: {kind: 'icon', x: 960, y: 488, w: 400, h: 250}},
+      ]).join(' '), /exceeds three body-text line heights/);
+    `], example);
+  });
+  await check('camera stays with the writing group and pictures and arrows have subjects', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {videoBoards, FPS, titleBoards} = require('./scripts/board-model.cjs');
+      const {readStory} = require('./scripts/story.cjs');
+      const {checkWritingOrder} = require('./scripts/check-writing-order.cjs');
+      const {checkSheet} = require('./scripts/check-sheet.cjs');
+      const board = videoBoards[1];
+      const {timeline, ink} = board;
+      const range = [0, timeline.duration - 1];
+      assert.deepEqual(checkWritingOrder(timeline, ink, FPS, range), []);
+      const cut = timeline.steps.find(step => step.type === 'draw' && step.ids.includes('pattern-doc-2'));
+      const move = timeline.steps.find(step => step.type === 'camera' && step.slideId === cut.slideId);
+      const bad = {...timeline, steps: [...timeline.steps, {...move, start: cut.start - 1, end: cut.start}]
+        .sort((a, b) => a.start - b.start)};
+      assert.match(checkWritingOrder(bad, ink, FPS, range).join(' '), /camera moves before writing group source documents is finished/);
+      const story = readStory();
+      const chapter = story.chapters[1];
+      const {opening} = titleBoards(chapter, 2, story.lang);
+      const check = () => checkSheet(timeline, ink, chapter, story.example.material, FPS, opening).join(' ');
+      assert.equal(check(), '');
+      delete ink.computer[0].depicts;
+      assert.match(check(), /read-computer needs a depicted phrase or a drawn parent/);
+      ink['pair-to-document'][0].arrowTargets = ['known-pair', 'wrong-pairs'];
+      assert.match(check(), /pair-to-document-arrow needs a drawn source and target/);
     `], example);
   });
   await check('video-check-uses-board-ink-and-gates-captions-during-erases', () => {

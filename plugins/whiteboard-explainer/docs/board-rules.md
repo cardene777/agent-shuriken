@@ -14,6 +14,10 @@ Plan a large sheet as one 3840 × 2160 drawing. After drawing a part, pull back 
 
 Use `teachingView` to select complete pages on a sheet and `frameTeachingSlides` to zoom and center their ink above the caption band. The ink must fill at least 75% of the usable height or 85% of the width. Keep each blank band above and below the ink within 15% and each vertical gap within the ink within 16% of the usable height. Stack wide drawings vertically or give them separate reading views. The board and video checks also flag ink clipped at a settled camera position. When showing a deliberately wrong pair, draw generic person and object marks with a cross.
 
+Keep the camera fixed from the heading's first stroke until the last item in its `writingGroup` is complete. Move the camera before starting the next group. Keep a picture's longer side within three body-text line heights, except when the picture is the subject of the view. Group the strokes of a picture with a shared `picture` ID. Use `mainPicture` to mark a subject picture. The camera stops zooming at one screen pixel per board pixel. When this cap prevents the ink from filling the frame, center the ink with extra space around it.
+
+Attach an icon to the drawing it identifies or give it a `depicts` phrase that occurs in the current narration. Give the endpoints of every teaching arrow a drawn source and target. The checks verify that both ends are near their assigned marks.
+
 Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 3% of its height from the center. Leave empty space around the drawing and between groups. Keep strokes clear of labels.
 
 On a persistent source-document sheet, measure text at each resting 1920 × 1080 view. In focused reading views, keep body and box text at least 48 px, headings at least 60 px, and tags and arrow labels at least 34 px. Keep text at 24 px or more in the dedicated whole-sheet overview. Use `boardHeading` to draw an underline that spans the text and extends up to 8% beyond each edge. Leave at least 1.5 times the gap between boxes between the underline and the first box.

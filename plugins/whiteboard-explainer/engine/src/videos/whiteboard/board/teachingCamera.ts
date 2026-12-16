@@ -10,12 +10,15 @@ function centeredCamera(view: CameraRect, ink: readonly Stroke[], fixed = false)
   const right = Math.max(...boxes.map(box => box.x + box.width));
   const top = Math.min(...boxes.map(box => box.y));
   const bottom = Math.max(...boxes.map(box => box.y + box.height));
-  const width = fixed || view.overview ? view.width : Math.max(
+  const fit = Math.max(
     (right - left) * teachingViewport.width / (teachingViewport.width - 64),
     (bottom - top) * teachingViewport.width / (teachingViewport.height - 80),
   );
+  const width = fixed || view.overview ? view.width : Math.max(teachingViewport.width, fit);
   const visibleHeight = width * teachingViewport.height / teachingViewport.width;
-  return {...view, width, height: width * 9 / 16, x: (left + right - width) / 2, y: (top + bottom - visibleHeight) / 2};
+  const limitedZoom = !fixed && !view.overview && fit < teachingViewport.width ? true : undefined;
+  return {...view, width, height: width * 9 / 16, x: (left + right - width) / 2,
+    y: (top + bottom - visibleHeight) / 2, limitedZoom};
 }
 
 export function teachingView(focus: BoardRect, width: number, overview?: true): CameraRect {
@@ -27,13 +30,29 @@ export function frameTeachingSlides(
   initial: CameraRect, openingInk: readonly string[] = [],
 ) {
   const active = new Set(openingInk);
+  const written = new Set(openingInk);
+  const writingGroups = new Map<string, Set<string>>();
+  for (const [id, strokes] of Object.entries(ink)) {
+    for (const {writingGroup} of strokes) {
+      if (!writingGroup) continue;
+      const members = writingGroups.get(writingGroup) ?? new Set<string>();
+      members.add(id);
+      writingGroups.set(writingGroup, members);
+    }
+  }
+  const started = (members: Set<string>) => [...members].some(id => written.has(id));
+  const writing = () => [...writingGroups.values()].some(members =>
+    started(members) && [...members].some(id => !written.has(id)));
+  const openingGroups = [...writingGroups.values()].filter(started).flatMap(members => [...members]);
   const inkOnSheet = () => [...active].flatMap(id => ink[id] ?? []);
-  const initialCamera = centeredCamera(initial, inkOnSheet(), true);
+  const initialCamera = centeredCamera(initial, [...new Set([...openingInk, ...openingGroups])]
+    .flatMap(id => ink[id] ?? []), true);
   let view = initialCamera;
   const framed = slides.map(slide => {
     const steps: BoardSlide['steps'][number][] = [];
     let cameraIndex = -1;
     let segmentStart = 0;
+    let continuesWriting = writing();
     const reframe = () => {
       const target = centeredCamera(view, inkOnSheet());
       if (cameraIndex >= 0) {
@@ -44,6 +63,13 @@ export function frameTeachingSlides(
           Math.abs(view.y - target.y) > view.width * teachingViewport.height / teachingViewport.width * .015 ||
           Math.abs(view.width - target.width) > view.width * .025) {
         const firstDraw = steps.findIndex((step, index) => index >= segmentStart && step.type === 'draw');
+        if (continuesWriting && (firstDraw < 0 || writing())) return;
+        if (continuesWriting) {
+          // An inherited group finishes in this segment. Keep its camera through its last stroke.
+          steps.push({type: 'camera', to: target, seconds: 1});
+          view = target;
+          return;
+        }
         steps.splice(firstDraw < 0 ? steps.length : firstDraw, 0, {type: 'camera', to: target, seconds: 1});
       } else {
         return;
@@ -52,12 +78,17 @@ export function frameTeachingSlides(
     };
     for (const [index, step] of slide.steps.entries()) {
       if (step.type === 'camera') {
-        if (steps.length > segmentStart) reframe();
+        // The authored move can do the reframing as soon as the inherited group finishes.
+        if (steps.length > segmentStart && !continuesWriting) reframe();
         cameraIndex = steps.length;
         segmentStart = cameraIndex;
+        continuesWriting = writing();
         view = step.to;
       }
-      if (step.type === 'draw') for (const id of step.ids) active.add(id);
+      if (step.type === 'draw') for (const id of step.ids) {
+        active.add(id);
+        written.add(id);
+      }
       if (step.type === 'erase') for (const id of step.ids ?? [...active]) active.delete(id);
       if (step.type === 'hold' && index === slide.steps.length - 1) reframe();
       steps.push(step);

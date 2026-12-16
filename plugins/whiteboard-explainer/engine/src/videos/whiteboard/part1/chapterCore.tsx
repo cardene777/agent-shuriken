@@ -54,6 +54,12 @@ export type Route = {
 export type Stroke = {
   id: string;
   weight: number;
+  writingGroup?: string;
+  depicts?: string;
+  picture?: string;
+  mainPicture?: true;
+  arrowTargets?: readonly string[];
+  arrowShaft?: string;
   after?: string;
   inkLength?: number;
   outlinePath?: string;

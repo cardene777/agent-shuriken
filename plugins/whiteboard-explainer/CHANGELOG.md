@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep the camera fixed while a writing group is unfinished. Cap the reading zoom and incidental picture sizes, and check that icons and teaching arrows identify drawn or narrated subjects.
+
 - Tighten resting-view checks for blank bands and reading size. Stack chapter two's documents and patterns vertically and give the extracted graphs their own reading views.
 
 - Center complete teaching pages above the caption band and check resting views for large empty bands and clipped ink. Use generic icons for wrong pairs and standard Japanese software terms in chapter two.
