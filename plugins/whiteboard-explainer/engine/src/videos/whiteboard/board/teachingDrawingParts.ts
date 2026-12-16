@@ -7,8 +7,13 @@ export const drawingClearance = 12;
 export const boardInk = '#283330';
 export const boardAccent = '#a63f23';
 export type Pose = 'pointing' | 'holding' | 'thinking' | 'waving';
-export type Hair = 'arc' | 'wave' | 'round';
+export type Hair = 'arc' | 'wave' | 'round' | 'side';
 export type Kind = '人' | '場所' | '物' | '年';
+export type ConnectorAnchor = Stroke & {connectorAnchor: true};
+export function connectorLabel(id: string, text: string, x: number, y: number, size = bodySize): ConnectorAnchor {
+  return {...letter(id, text, x, y, size), connectorAnchor: true as const};
+}
+
 export type ConnectorStroke = Stroke & {connector: {from: Point; to: Point}};
 
 export function letter(id: string, text: string, x: number, y: number, size = bodySize, color = boardInk) {
@@ -23,14 +28,25 @@ export function symbol(id: string, name: IconName, x: number, y: number, size = 
 export function researcher(id: string, source: string, name: string, x: number, y: number,
   pose: Pose, hair: Hair, scale = .84): PictureInk[] {
   const point = (dx: number, dy: number) => `${x + dx * scale} ${y + dy * scale}`;
-  const gesture: Record<Pose, string> = {
-    pointing: `M${point(87,74)} Q${point(122,78)} ${point(149,24)} l18 -7`,
-    holding: `M${point(87,74)} Q${point(131,110)} ${point(166,88)}`,
-    thinking: `M${point(91,82)} Q${point(52,66)} ${point(50,25)} l10 -11`,
-    waving: `M${point(-87,74)} Q${point(-133,59)} ${point(-145,0)} m0 4 l-13 -15 m14 12 l-1 -18`,
+  const arm = (segments: Array<['M' | 'L' | 'Q', ...number[]]>) => segments.map(([command, ...coords]) => {
+    const points = [];
+    for (let i = 0; i < coords.length; i += 2) points.push(point(coords[i], coords[i + 1]));
+    return command + points.join(' ');
+  }).join(' ');
+  const gestures: Record<Pose, Array<['M' | 'L' | 'Q', ...number[]]>> = {
+    pointing: [['M',78,66],['L',152,21],['Q',162,15,173,18],['L',185,14],['Q',198,10,198,17],
+      ['L',176,29],['Q',175,39,162,38],['L',158,34],['L',96,82]],
+    holding: [['M',82,65],['L',131,90],['L',173,76],['Q',181,69,189,74],['L',193,89],
+      ['Q',191,98,183,97],['L',136,109],['Q',130,110,124,106],['L',90,88]],
+    thinking: [['M',70,62],['Q',95,81,78,99],['Q',60,108,48,89],['L',25,50],
+      ['Q',20,41,28,35],['L',41,30],['Q',46,29,48,35],['L',40,42],['L',67,76]],
+    waving: [['M',-76,67],['L',-121,35],['L',-145,-14],['L',-159,-25],['Q',-164,-32,-159,-36],
+      ['L',-151,-30],['L',-160,-55],['Q',-160,-63,-154,-60],['L',-143,-38],['L',-147,-64],
+      ['Q',-145,-72,-139,-67],['L',-134,-41],['L',-130,-62],['Q',-126,-68,-122,-62],
+      ['L',-122,-34],['Q',-117,-23,-129,-14],['L',-106,21],['L',-86,44]],
   };
   return [...researcherCharacter(id, source, name, x, y, scale, boardInk, hair, bodySize * .89),
-    pen(id + '-gesture', gesture[pose], boardInk, 6 * scale)];
+    pen(id + '-gesture', arm(gestures[pose]), boardInk, 5.5 * scale)];
 }
 
 export function bubble(id: string, words: string, x: number, y: number, size = bodySize * .75) {
@@ -85,14 +101,14 @@ export function highlightedSentence(id: string, words: readonly string[], x: num
   return words.map((word, i) => {
     const stroke = leftLabel(id + '-' + i, word, left, y, size, highlighted.includes(word) ? boardAccent : boardInk);
     left += writingWidth(word, size);
-    return stroke;
+    return highlighted.includes(word) ? {...stroke, connectorAnchor: true as const} : stroke;
   });
 }
 
-export function patternSlot(id: string, kind: Kind, x: number, y: number, width = kind === '場所' ? 150 : 112) {
+export function patternSlot(id: string, kind: Kind | '型', x: number, y: number, width = kind === '場所' ? 150 : 112) {
   const left = x - width / 2, right = x + width / 2;
-  return [pen(id + '-outline', `M${left+9} ${y-32} Q${x} ${y-35} ${right-9} ${y-32} Q${right} ${y-31} ${right} ${y-22}
-    V${y+23} Q${right} ${y+32} ${right-9} ${y+32} H${left+9} Q${left} ${y+32} ${left} ${y+23} V${y-22} Q${left} ${y-31} ${left+9} ${y-32}Z`, boardAccent, 5),
+  return [{...pen(id + '-outline', `M${left+9} ${y-32} Q${x} ${y-35} ${right-9} ${y-32} Q${right} ${y-31} ${right} ${y-22}
+    V${y+23} Q${right} ${y+32} ${right-9} ${y+32} H${left+9} Q${left} ${y+32} ${left} ${y+23} V${y-22} Q${left} ${y-31} ${left+9} ${y-32}Z`, boardAccent, 5), connectorAnchor: true as const},
     letter(id + '-kind', kind, x, y, bodySize * .76, boardAccent)];
 }
 
@@ -100,8 +116,8 @@ export function graphNode(id: string, name: string, kind: Kind, x: number, y: nu
   width = Math.max(220, writingWidth(name, bodySize) + 52)) {
   const left = x - width / 2, right = x + width / 2;
   return [
-    pen(id + '-outline', `M${left+12} ${y-38} Q${x} ${y-39} ${right-12} ${y-38} Q${right} ${y-37} ${right} ${y-24}
-      V${y+24} Q${right} ${y+38} ${right-12} ${y+38} H${left+12} Q${left} ${y+38} ${left} ${y+24} V${y-24} Q${left} ${y-37} ${left+12} ${y-38}Z`, boardInk, 6),
+    {...pen(id + '-outline', `M${left+12} ${y-38} Q${x} ${y-39} ${right-12} ${y-38} Q${right} ${y-37} ${right} ${y-24}
+      V${y+24} Q${right} ${y+38} ${right-12} ${y+38} H${left+12} Q${left} ${y+38} ${left} ${y+24} V${y-24} Q${left} ${y-37} ${left+12} ${y-38}Z`, boardInk, 6), connectorAnchor: true as const},
     letter(id + '-name', name, x, y), letter(id + '-kind', kind, right - 33, y - 68, 28, boardAccent),
   ];
 }
@@ -124,11 +140,11 @@ export function graphEdge(id: string, from: Point, to: Point, words: string, lab
 export function pairMark(id: string, x: number, y: number, scale = 1) {
   return [symbol(id + '-person', 'person', x - 104 * scale, y, 75 * scale),
     connector(id + '-link', {x: x - 43 * scale, y}, {x: x + 43 * scale, y}, {arrow: false}),
-    symbol(id + '-tag', 'tag', x + 104 * scale, y, 75 * scale)];
+    {...symbol(id + '-tag', 'tag', x + 104 * scale, y, 75 * scale), connectorAnchor: true as const}];
 }
 
 export function resultMark(id: string, mark: '×' | '✓' | '＝？', x: number, y: number, size = bodySize * 1.5) {
-  return letter(id, mark, x, y, size, boardAccent);
+  return {...letter(id, mark, x, y, size, boardAccent), connectorAnchor: true as const};
 }
 
 export function toolPart(id: string, name: string, x: number, y: number): PictureInk[] {

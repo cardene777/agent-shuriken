@@ -25,8 +25,9 @@ const drawings = {
     const x = i % 2 === 0 ? 665 : 1220;
     const y = i < 2 ? 345 : 725;
     return [...researcher(pose, pose, ['指す', '持つ', '考える', '手を振る'][i], x, y, pose,
-      (['wave', 'round', 'arc', 'wave'] as const)[i], 1.2),
-    ...(pose === 'holding' ? paperSheet('held-paper', 'DIPRE', 1998, x + 290, y + 10) : [])];
+      (['wave', 'round', 'side', 'arc'] as const)[i], 1.2),
+    ...(pose === 'holding' ? paperSheet('held-paper', 'DIPRE', 1998, x + 325, y + 10) : []),
+    ...(pose === 'pointing' ? patternSlot('pointed-slot', '人', x + 292, y + 15) : [])];
   }),
   bubble: () => [...bubble('small', '文の形', 650, 520, 60), ...bubble('wide', '型を見つける', 1260, 520, 60)],
   paper: () => [...paperSheet('paper', '下位語', 1992, 640, 540, 300), ...paperSheet('dipre', 'DIPRE', 1998, 1270, 540, 300)],

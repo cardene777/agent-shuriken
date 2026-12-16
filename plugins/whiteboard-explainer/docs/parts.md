@@ -78,7 +78,7 @@ Pass the tool name and centre. Draw a wrench about 1.9 body lines high, then its
 
 ## Short connector
 
-Pass endpoints, optionally one control point, and whether to draw a head. Draw the shaft first, then the head. Keep the entire line and endpoints inside one resting view, with 12 px of clearance from other marks.
+Pass endpoints, optionally one control point, and whether to draw a head. Draw the shaft first, then the head. For a transition, attach the two endpoints to visible parts of the actual lesson, such as a highlighted span, pattern slot, graph node or known pair. Keep both parts and the whole line in the same resting view. Leave 12 px of clearance from ink, including at both ends.
 
 ![Short connector](assets/parts/connector.webp)
 

@@ -1,6 +1,6 @@
 # Board rules
 
-Compose one illustration, then place overlapping 16:9 camera windows around its ideas. Centre each focal drawing and keep text and marks inside a 5% inset. A short straight or gently curved line can show how two nearby drawings relate. Keep its ends and shaft fully visible in every resting view that contains it, and at least 12 px from other strokes and text. Use the [drawing parts](parts.md) for recurring marks and the [visual references](references.md) for pacing ideas.
+Compose one illustration, then place overlapping 16:9 camera windows around its ideas. Centre each focal drawing and keep text and marks inside a 5% inset. Connect two lesson drawings that already carry meaning, using a short straight or gently curved arrow. Use the same visible lesson parts again in overlapping views when useful. Keep its ends and shaft fully visible in every resting view that contains it, and at least 12 px from other strokes and text. Use the [drawing parts](parts.md) for recurring marks and the [visual references](references.md) for pacing ideas.
 
 ## Use words and pictures where they teach the method
 

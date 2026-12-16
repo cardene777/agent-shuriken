@@ -13,11 +13,12 @@ export type MethodCue = {
 };
 
 export function researcherCharacter(id: string, source: string, name: string, x: number, y: number,
-  scale: number, accent: string, hair: 'arc' | 'wave' | 'round', nameSize = 45 * scale) {
+  scale: number, accent: string, hair: 'arc' | 'wave' | 'round' | 'side', nameSize = 45 * scale) {
   const point = (a: number, b: number) => `${x + a * scale} ${y + b * scale}`;
   const hairline = {
     arc: `M${point(-69,-49)} Q${point(-30,-119)} ${point(70,-59)} Q${point(20,-50)} ${point(-5,-73)} Q${point(-35,-43)} ${point(-69,-49)}`,
     wave: `M${point(-69,-49)} Q${point(-60,-118)} ${point(-5,-83)} Q${point(45,-123)} ${point(70,-49)} Q${point(20,-72)} ${point(-69,-49)}`,
+    side: `M${point(-69,-49)} Q${point(-53,-108)} ${point(9,-85)} Q${point(58,-109)} ${point(70,-49)} Q${point(23,-55)} ${point(5,-73)} Q${point(-21,-48)} ${point(-69,-49)}`,
     round: `M${point(-69,-49)} C${point(-88,-115)} ${point(69,-124)} ${point(70,-49)} Q${point(-13,-78)} ${point(-69,-49)}`,
   }[hair];
   return [

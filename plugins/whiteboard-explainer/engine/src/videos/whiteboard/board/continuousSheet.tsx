@@ -9,10 +9,10 @@ import {drawingClearance, type ConnectorStroke} from './teachingDrawingParts';
 
 export type SheetArt = {id: string; x: number; y: number; scale: number; strokes: readonly Stroke[];
   introductions?: Readonly<Record<string, readonly PictureInk[]>>};
-export type SheetWindow = {id: string; title: string; lines: readonly string[]; focus: string; camera: BoardRect};
+export type SheetWindow = {id: string; title: string; lines: readonly string[]; focus: string; include?: readonly string[]; camera: BoardRect};
 type Anchor = {art: string; stroke: string};
 export type ContinuousProof = {art: readonly SheetArt[]; screens: readonly SheetWindow[];
-  links: readonly {views: readonly [string, string]; reason: string; from: Anchor; to: Anchor; stroke: ConnectorStroke}[]};
+  links: readonly {showIn: string; reason: string; from: Anchor; to: Anchor; stroke: ConnectorStroke}[]};
 export const sheetInk = '#283330';
 export const sheetAccent = '#a63f23';
 
@@ -46,6 +46,10 @@ function overlap(a: BoardRect, b: BoardRect) {
   const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
   return {x, y, width: Math.min(a.x + a.width, b.x + b.width) - x,
     height: Math.min(a.y + a.height, b.y + b.height) - y};
+}
+
+function included(screen: SheetWindow, id: string) {
+  return screen.focus === id || screen.include?.includes(id);
 }
 
 export function continuousProblems(proof: ContinuousProof): string[] {
@@ -92,53 +96,40 @@ export function continuousProblems(proof: ContinuousProof): string[] {
       issues.push(id + ': camera needs a focal drawing');
       continue;
     }
-    const bounds = art.strokes.flatMap(stroke => {
-      const boxes = worldBounds(art, stroke);
-      if (boxes.some(box => !fits(camera, box, .05))) issues.push(id + ': ' + stroke.id + ' exceeds the 5% safe area');
+    for (const id of screen.include ?? []) if (!artById.has(id)) issues.push(screen.id + ': unknown shared drawing ' + id);
+    const visible = marks.filter(mark => included(screen, mark.art.id) ||
+      proof.links.some(link => link.showIn === id && link.stroke === mark.stroke));
+    const bounds = visible.flatMap(({stroke, box}) => {
+      if (!box) return [];
+      if (!fits(camera, box)) issues.push(id + ': resting view clips ' + stroke.id);
+      if (!fits(camera, box, .05)) issues.push(id + ': ' + stroke.id + ' exceeds the 5% safe area');
       if (stroke.id === 'heading' || stroke.mark?.textRole === 'heading') {
-        const [box] = boxes;
-        if (box) headings.push({x: (box.x - camera.x) / camera.width * videoFrame.width,
+        headings.push({x: (box.x - camera.x) / camera.width * videoFrame.width,
           y: (box.y - camera.y) / camera.height * videoFrame.height});
       }
-      return boxes;
+      return [box];
     });
     if (!bounds.length || !screen.lines.length) issues.push(id + ': a screen needs visible ink and a caption');
     else {
       const used = joinBounds(bounds);
       if (used.width < camera.width * .5 || used.height < camera.height * .4) issues.push(id + ': main drawing is too small for the screen');
     }
-    for (const mark of marks) {
-      if (!mark.box) continue;
-      const visible = overlap(camera, mark.box);
-      if (visible.width > 0 && visible.height > 0 && !fits(camera, mark.box)) {
-        issues.push(id + ': resting view clips ' + mark.id);
-      }
-      if (visible.width > 0 && visible.height > 0 && !fits(camera, mark.box, .05)) {
-        issues.push(id + ': ' + mark.id + ' exceeds the 5% safe area');
-      }
-    }
-    if (!index) continue;
-    const previous = proof.screens[index - 1];
-    const shared = overlap(camera, previous.camera);
-    if (shared.width <= 0 || shared.height <= 0) issues.push(id + ': consecutive camera windows must overlap');
-    const links = proof.links.filter(link => link.views[0] === previous.id && link.views[1] === id);
-    if (!links.length) issues.push(id + ': continue the previous drawing into this view');
-    for (const {from, to, stroke, reason} of links) {
-      const line = marks.find(mark => mark.stroke === stroke)!;
-      const length = stroke.path ? getLength(stroke.path.d) : 0;
-      const {from: start, to: end} = stroke.connector;
-      const anchor = ({art, stroke}: Anchor) => marks.find(mark => mark.id === art + '/' + stroke)?.box;
-      const a = anchor(from), b = anchor(to);
-      if (!reason.trim() || !a || !b || !start || !end || !line.box || length > 310 ||
-          !fits(shared, a) || !fits(shared, b) || !fits(shared, line.box) ||
-          distance(start, a) > 36 || distance(end, b) > 36) {
-        issues.push(id + ': ' + stroke.id + ' needs a short connection between drawings fully visible in both views');
-      }
+    if (index) {
+      const shared = overlap(camera, proof.screens[index - 1].camera);
+      if (shared.width <= 0 || shared.height <= 0) issues.push(id + ': consecutive camera windows must overlap');
     }
   }
-  for (const {views, stroke} of proof.links) {
-    if (!proof.screens.some((screen, index) => screen.id === views[1] && proof.screens[index - 1]?.id === views[0])) {
-      issues.push(stroke.id + ': a continuation must join two consecutive views');
+  for (const {showIn, from, to, stroke, reason} of proof.links) {
+    const screen = proof.screens.find(view => view.id === showIn);
+    const anchor = ({art, stroke}: Anchor) => marks.find(mark => mark.id === art + '/' + stroke);
+    const a = anchor(from), b = anchor(to);
+    const {from: start, to: end} = stroke.connector;
+    const length = stroke.path ? getLength(stroke.path.d) : 0;
+    if (!screen || !reason.trim() || !a?.box || !b?.box || a === b ||
+        !('connectorAnchor' in a.stroke) || !('connectorAnchor' in b.stroke) ||
+        !included(screen, from.art) || !included(screen, to.art) ||
+        length > 315 || distance(start, a.box) > 37 || distance(end, b.box) > 37) {
+      issues.push(stroke.id + ': attach both ends to real drawing parts in the same resting view');
     }
   }
   const windows = proof.screens.map(screen => screen.camera);
@@ -152,7 +143,7 @@ export function continuousProblems(proof: ContinuousProof): string[] {
   }
   const whole = wholeCamera(proof);
   const ink = joinBounds(proof.art.flatMap(art => art.strokes.flatMap(stroke => worldBounds(art, stroke))));
-  if (ink.width / whole.width < .70 || ink.height / whole.height < .63) issues.push('The whole illustration leaves a blank band across the screen');
+  if (ink.width / whole.width < .70 || ink.height / whole.height < .77) issues.push('The whole illustration leaves a blank band across the screen');
   return issues;
 }
 
@@ -163,8 +154,8 @@ export function ContinuousSheet({proof, screenId}: {proof: ContinuousProof; scre
   const zoom = videoFrame.width / camera.width;
   return <Stage background="#fffef8">
     <g transform={`scale(${zoom}) translate(${-camera.x} ${-camera.y})`}>
-      {proof.links.map(({stroke}) => <g key={stroke.id}>{stroke.draw(1)}</g>)}
-      {proof.art.map(art => <g key={art.id} transform={`translate(${art.x} ${art.y}) scale(${art.scale})`}>
+      {proof.links.filter(link => !screen || screen.id === link.showIn).map(({stroke}) => <g key={stroke.id}>{stroke.draw(1)}</g>)}
+      {proof.art.filter(art => !screen || included(screen, art.id)).map(art => <g key={art.id} transform={`translate(${art.x} ${art.y}) scale(${art.scale})`}>
         {art.strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
       </g>)}
     </g>
