@@ -4,6 +4,8 @@ Compose one illustration, then place overlapping 16:9 camera windows around its 
 
 In the final overview, group each scene into one cluster aligned with neighbouring clusters along the reading path. Keep the nearest other cluster at least 1.5 times farther away than the largest nearest-neighbour gap among the drawing parts in either cluster. Keep names, papers and labels near their respective drawings, and put each edge label above its own arrow. Fill the whole-view frame to within 5–7% of each edge at the original drawing size.
 
+To compare visual grouping, run `npm run grouping:proof -- --chapter <chapter-id>`. An open outline hugs its drawing without fill. A divider marks only the space between neighbours. The short connector can cross either stroke and still ends at the drawings. The comparison uses these marks only in its optional previews.
+
 ## Use words and pictures where they teach the method
 
 Keep full example sentences in reading views and preserve pattern wording, graph names, and kind tags. Add icons where they tell the viewer what a mark represents.

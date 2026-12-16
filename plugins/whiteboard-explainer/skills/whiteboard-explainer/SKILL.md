@@ -11,6 +11,8 @@ Compose the chapter as one illustration before placing the camera. Arrange centr
 
 For the final overview, gather each scene into one cluster of full-size drawing parts. Keep the gap between clusters at least 1.5 times the largest nearest-neighbour gap within either cluster. Align them along the reading path, keep researchers with their methods, and put each edge label immediately above its own arrow. Keep the whole illustration within 5–7% of each screen edge.
 
+For a grouping comparison, run `npm run grouping:proof -- --chapter <chapter-id>` to review the current layout beside a tighter layout with open outlines or short dividers.
+
 Use the named engine parts for researchers, bubbles, papers, stacks, computers, sentences, slots, graph nodes and edges, pairs, result marks, tools, short connectors and labels. Each part's parameters, normal size, drawing order and still are in the [parts reference](../../docs/parts.md) and [Japanese parts reference](../../docs/parts.ja.md). Run `npm run parts-gallery` to render the full set.
 
 Keep the text that teaches the method. Show source sentences in full when demonstrating extraction, retain the words in patterns, and write names and kind tags in graph nodes. Use a picture or icon where it gives the viewer information, such as a wrench for a tool.

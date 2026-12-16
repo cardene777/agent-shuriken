@@ -5,7 +5,7 @@ import {BoardPlayer} from './videos/whiteboard/board/boardKit';
 import {PageLook} from './videos/whiteboard/board/PageLook';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
 import {galleryEntries, galleryFrame, PartsGallery} from './videos/whiteboard/board/partsGallery';
-import {ContinuousSheet} from './videos/whiteboard/board/continuousSheet';
+import {ContinuousSheet, type GroupingLook} from './videos/whiteboard/board/continuousSheet';
 import type {PeopleLook} from './videos/whiteboard/board/pictureStoryboard';
 import type {CreditLook, PageLook as Look} from './videos/whiteboard/board/pageLayout';
 import type {PageRelation} from './videos/whiteboard/board/pageRelations';
@@ -33,8 +33,9 @@ function Whiteboard() {
     )}
     {videoBoards.flatMap(({id, continuousProof}) => continuousProof ? [
       <Composition key={id} id={id + '-proof'} {...videoFrame} fps={FPS} durationInFrames={1}
-        defaultProps={{screenId: ''}}
-        component={({screenId}: {screenId: string}) => <ContinuousSheet proof={continuousProof} screenId={screenId}/>}/>,
+        defaultProps={{screenId: '', grouping: undefined as GroupingLook | undefined}}
+        component={({screenId, grouping}: {screenId: string; grouping?: GroupingLook}) =>
+          <ContinuousSheet proof={continuousProof} screenId={screenId} grouping={grouping}/> }/>,
     ] : [])}
     {videoBoards.flatMap(({id, ink, timeline, reviewPages}) => reviewPages ? [
       <Composition key={id} id={id + '-look'} {...videoFrame} fps={FPS}

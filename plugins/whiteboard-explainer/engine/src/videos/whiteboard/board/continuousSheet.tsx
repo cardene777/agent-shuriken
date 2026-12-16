@@ -1,15 +1,16 @@
 import {getLength, getPointAtLength} from '@remotion/paths';
 import {Stage} from '../../styles-v2/frame';
-import type {Stroke} from '../part1/chapterCore';
+import {pen, type Stroke} from '../part1/chapterCore';
 import {inkBounds} from './boardInk';
 import {pageFrameProblems, pageSize, videoFrame} from './pageFrame';
 import type {PictureInk} from './pictureStoryboard';
 import type {BoardRect} from './timeline';
-import {drawingClearance, type ConnectorStroke} from './teachingDrawingParts';
+import {connector, drawingClearance, type ConnectorStroke} from './teachingDrawingParts';
 
 export type SheetArt = {id: string; x: number; y: number; scale: number; strokes: readonly Stroke[];
   introductions?: Readonly<Record<string, readonly PictureInk[]>>};
 export type SheetWindow = {id: string; title: string; lines: readonly string[]; focus: string; include?: readonly string[]; camera: BoardRect};
+export type GroupingLook = 'open-enclosures' | 'dividers';
 type Anchor = {art: string; stroke: string};
 export type Overview = {
   art: readonly SheetArt[];
@@ -248,18 +249,103 @@ export function overviewProblems(overview: Overview, viewIds: readonly string[])
   return issues;
 }
 
-export function ContinuousSheet({proof, screenId}: {proof: ContinuousProof; screenId: string}) {
+type Group = Overview['clusters'][number];
+type Link = Overview['links'][number];
+const quietInk = '#8e9387';
+
+function clusterBounds(art: readonly SheetArt[], parts: readonly string[]) {
+  return joinBounds(art.filter(item => parts.includes(item.id))
+    .flatMap(item => item.strokes.flatMap(stroke => worldBounds(item, stroke))));
+}
+
+function compactGroups(art: readonly SheetArt[], clusters: readonly Group[], links: readonly Link[]) {
+  const scene = clusterBounds(art, art.map(item => item.id));
+  const moves = new Map(clusters.flatMap(group => {
+    const box = clusterBounds(art, group.parts);
+    const x = (scene.x + scene.width / 2 - box.x - box.width / 2) * .09;
+    const y = (scene.y + scene.height / 2 - box.y - box.height / 2) * .085;
+    return group.parts.map(id => [id, {x, y}] as const);
+  }));
+  return {
+    art: art.map(item => {
+      const offset = moves.get(item.id) ?? {x: 0, y: 0};
+      return {...item, x: item.x + offset.x, y: item.y + offset.y};
+    }),
+    links: links.map(link => {
+      const from = moves.get(link.from.art) ?? {x: 0, y: 0};
+      const to = moves.get(link.to.art) ?? {x: 0, y: 0};
+      const {from: a, to: b} = link.stroke.connector;
+      return {...link, stroke: connector(link.stroke.id, {x: a.x + from.x, y: a.y + from.y},
+        {x: b.x + to.x, y: b.y + to.y}, {accent: true})};
+    }),
+  };
+}
+
+function groupingStrokes(look: GroupingLook, art: readonly SheetArt[], clusters: readonly Group[]) {
+  const boxes = clusters.map(group => ({id: group.id, ...clusterBounds(art, group.parts)}));
+  if (look === 'open-enclosures') {
+    return boxes.map(({id, x, y, width, height}, i) => {
+      const top = y - 38, bottom = y + height + 31;
+      const left = x - 27, right = x + width + 28;
+      const midX = x + width / 2, midY = y + height / 2;
+      const shoulder = Math.min(140, width * .22, height * .24);
+      const lift = i % 2 ? 15 : -14;
+      const start = midX - width * (i % 2 ? .20 : .07);
+      const gap = Math.min(150, width * .28);
+      return pen(id, `M${start} ${top + 4}
+        C${left + shoulder * 1.6} ${top - 12} ${left + shoulder * .6} ${top - 17} ${left + 9} ${top + shoulder * .5}
+        C${left - 24} ${top + shoulder * 1.1} ${left - 16} ${midY - 34} ${left - 4} ${midY + 19}
+        Q${left + 4} ${bottom + 3} ${left + shoulder} ${bottom - 2}
+        C${midX - width * .28} ${bottom + 9} ${midX - width * .13} ${bottom + lift} ${midX + width * .17} ${bottom + 3}
+        Q${right - shoulder * .55} ${bottom + 16} ${right - 3} ${bottom - shoulder * .39}
+        M${right + 3} ${midY + height * .18}
+        C${right + 19} ${midY - 4} ${right + 11} ${top + shoulder * .51} ${right - shoulder * .55} ${top + 7}
+        C${right - shoulder} ${top - 12} ${midX + width * .20} ${top + lift} ${start + gap} ${top - 5}`, quietInk, 6);
+    });
+  }
+  return boxes.slice(1).flatMap((b, i) => {
+    const a = boxes[i];
+    const dx = b.x + b.width / 2 - (a.x + a.width / 2);
+    const dy = b.y + b.height / 2 - (a.y + a.height / 2);
+    const aFirst = Math.abs(dx) >= Math.abs(dy) ? dx >= 0 : dy >= 0;
+    const [first, second] = aFirst ? [a, b] : [b, a];
+    const horizontal = Math.abs(dx) >= Math.abs(dy);
+    const start = horizontal ? first.x + first.width : first.y + first.height;
+    const end = horizontal ? second.x : second.y;
+    if (end - start < 30) return [];
+    const s = (start + end) / 2;
+    const lo = horizontal ? Math.max(a.y, b.y) : Math.max(a.x, b.x);
+    const hi = horizontal ? Math.min(a.y + a.height, b.y + b.height) : Math.min(a.x + a.width, b.x + b.width);
+    const c = (lo + hi) / 2;
+    const h = Math.min(146, Math.max(84, (hi - lo) * .38));
+    const d = horizontal ? `M${s - 7} ${c - h} Q${s + 13} ${c - h * .38} ${s + 3} ${c + 7}
+      Q${s - 13} ${c + h * .58} ${s + 6} ${c + h}`
+      : `M${c - h} ${s + 6} Q${c - h * .38} ${s - 11} ${c + 6} ${s + 1}
+      Q${c + h * .58} ${s + 12} ${c + h} ${s - 7}`;
+    return [pen(a.id + '-' + b.id, d, quietInk, 8)];
+  });
+}
+
+export function ContinuousSheet({proof, screenId, grouping}: {proof: ContinuousProof; screenId: string; grouping?: GroupingLook}) {
   const screen = screenId ? proof.screens.find(view => view.id === screenId) : undefined;
   if (screenId && !screen) throw new Error('Unknown screen ' + screenId);
   const overview = !screen && proof.overview;
-  const camera = screen?.camera ?? wholeCamera(overview || proof);
-  const zoom = videoFrame.width / camera.width;
   const links = overview ? overview.links : proof.links.filter(link => !screen || screen.id === link.showIn);
   const art = overview ? overview.art : proof.art.filter(art => !screen || included(screen, art.id));
+  const entering = screen && links.find(link => link.to.art === screen.focus && link.from.art !== screen.focus)?.from.art;
+  const clusters = overview ? overview.clusters : entering ? [
+    {id: entering, parts: [entering]},
+    {id: screen!.id, parts: art.filter(item => item.id !== entering).map(item => item.id)},
+  ] : [];
+  const arranged = grouping && clusters.length ? compactGroups(art, clusters, links) : {art, links};
+  const marks = grouping ? groupingStrokes(grouping, arranged.art, clusters) : [];
+  const camera = screen?.camera ?? wholeCamera({art: arranged.art, links: [...arranged.links, ...marks.map(stroke => ({stroke}))]});
+  const zoom = videoFrame.width / camera.width;
   return <Stage background="#fffef8">
     <g transform={`scale(${zoom}) translate(${-camera.x} ${-camera.y})`}>
-      {links.map(({stroke}) => <g key={stroke.id}>{stroke.draw(1)}</g>)}
-      {art.map(art => <g key={art.id} transform={`translate(${art.x} ${art.y}) scale(${art.scale})`}>
+      {marks.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
+      {arranged.links.map(({stroke}) => <g key={stroke.id}>{stroke.draw(1)}</g>)}
+      {arranged.art.map(art => <g key={art.id} transform={`translate(${art.x} ${art.y}) scale(${art.scale})`}>
         {art.strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
       </g>)}
     </g>
