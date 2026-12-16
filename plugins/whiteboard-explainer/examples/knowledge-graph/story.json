@@ -402,6 +402,9 @@
     {
       "id": "extract-with-rules",
       "methodPreview": {
+        "pageRows": [["documents", "patterns", "patterns-people"], ["pairs-people", "pairs", "graph"]],
+        "heading": "考えた人",
+        "arrowLabel": "提案した人",
         "captions": {
           "fill-the-pattern-caption-5": "この仕組みを提案したのは、1992年にハーストが発表した論文です。いまはspaCyのツールで、自分で書いた型を試せます。",
           "bootstrap-patterns-caption-6": "組から型を作り、その型でまた組を拾います。1998年にブリンが発表したDIPREの論文と、2000年にアギッチェインとグラバーノが発表したSnowballの論文は、この繰り返しを使いました。"

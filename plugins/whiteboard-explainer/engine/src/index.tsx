@@ -3,7 +3,7 @@ import {boards, FPS} from './boards';
 import {videoBoards} from './videoBoards';
 import {BoardPlayer} from './videos/whiteboard/board/boardKit';
 import {PageLook} from './videos/whiteboard/board/PageLook';
-import type {MethodCue} from './videos/whiteboard/board/pictureStoryboard';
+import type {PeopleLook} from './videos/whiteboard/board/pictureStoryboard';
 import type {CreditLook, PageLook as Look} from './videos/whiteboard/board/pageLayout';
 import type {PageRelation} from './videos/whiteboard/board/pageRelations';
 import type {SourcePageLook} from './videos/whiteboard/board/sourcePages';
@@ -12,7 +12,7 @@ import {timeNarration, type NarrationTiming} from './videos/whiteboard/board/tim
 
 type NarrationProps = {narration: NarrationTiming};
 type LookProps = NarrationProps & {style: Look; page: string; relations: PageRelation[]; creditLook?: CreditLook;
-  sourceLook?: SourcePageLook; methods?: MethodCue[]};
+  sourceLook?: SourcePageLook; peopleLook?: PeopleLook};
 
 function Whiteboard() {
   return <>
@@ -31,8 +31,8 @@ function Whiteboard() {
         durationInFrames={timeline.duration}
         defaultProps={{narration: {} as NarrationTiming, style: 'current' as Look, page: '', relations: [] as PageRelation[]}}
         calculateMetadata={({props}) => ({durationInFrames: timeNarration(timeline, props.narration, FPS).timeline.duration})}
-        component={({narration, style, page, relations, creditLook, sourceLook, methods}: LookProps) => <PageLook inkById={ink}
-          pages={reviewPages} relations={relations} creditLook={creditLook} sourceLook={sourceLook} methods={methods}
+        component={({narration, style, page, relations, creditLook, sourceLook, peopleLook}: LookProps) => <PageLook inkById={ink}
+          pages={reviewPages} relations={relations} creditLook={creditLook} sourceLook={sourceLook} peopleLook={peopleLook}
           timeline={timeNarration(timeline, narration, FPS).timeline} style={style} page={page}/>} />,
     ] : []
   )}</>;

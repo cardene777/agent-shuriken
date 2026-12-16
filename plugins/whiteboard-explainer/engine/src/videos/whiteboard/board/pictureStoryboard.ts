@@ -1,11 +1,14 @@
 import {icon, label, pen, type Stroke} from '../part1/chapterCore';
 import {writingWidth} from '../kit';
+import {inkBounds} from './boardInk';
+import type {ReviewPage} from './pageLayout';
+import {sourceCamera} from './sourcePages';
 import type {BoardRect} from './timeline';
 
 export type PictureInk = Stroke & {paperFor?: string; personFor?: string; toolFor?: string};
 export type MethodCue = {
   page: string; line: string; source: string; phrase: string; label: string; people: string[];
-  year?: number; start: number; end: number;
+  year?: number; start: number; end: number; caption: string;
 };
 
 export function researcherCharacter(id: string, source: string, name: string, x: number, y: number,
@@ -22,7 +25,7 @@ export function researcherCharacter(id: string, source: string, name: string, x:
     pen(id + '-shoulders', `M${point(-105,110)} Q${point(-95,62)} ${point(-40,54)} Q${point(0,83)} ${point(40,54)} Q${point(95,62)} ${point(105,110)}`, accent, 7 * scale),
     pen(id + '-eyes', `M${point(-25,-12)} h${4 * scale} M${point(22,-12)} h${4 * scale}`, accent, 9 * scale),
     pen(id + '-mouth', `M${point(-13,19)} Q${point(0,29)} ${point(13,19)}`, accent, 5 * scale),
-    label(id + '-name', name, x, y + 151 * scale, nameSize, accent),
+    label(id + '-name', name, x, y + 110 * scale + nameSize * .76, nameSize, accent),
   ];
 }
 
@@ -31,45 +34,92 @@ function paperIllustration(source: string, shortTitle: string, year: number, x: 
   const right = x + width;
   const center = x + width / 2;
   return [
-    {...pen(source + '-sheet', `M${x} ${y}H${right - 33}L${right} ${y + 33}V${y + 146}H${x}Z`, color, 6), paperFor: source},
-    pen(source + '-fold', `M${right - 33} ${y}V${y + 33}H${right}`, color, 5),
-    label(source + '-title', shortTitle, center, y + 54, 48, color),
-    pen(source + '-rule', `M${x + 38} ${y + 81}H${right - 38}`, color, 4),
-    label(source + '-year', year + '年', center, y + 113, 48, color),
+    {...pen(source + '-sheet', `M${x} ${y}H${right - 72}L${right} ${y + 72}V${y + 390}H${x}Z`, color, 8), paperFor: source},
+    pen(source + '-fold', `M${right - 72} ${y}V${y + 72}H${right}`, color, 6),
+    label(source + '-title', shortTitle, center, y + 161, 82, color),
+    pen(source + '-rule', `M${x + 65} ${y + 226}H${right - 65}`, color, 5),
+    label(source + '-year', year + '年', center, y + 306, 76, color),
   ];
 }
 
-const nameSize = 48;
-const nameWidth = (word: string) => Math.max(130, writingWidth(word, nameSize) + 34);
-const paperWidth = (word: string) => Math.max(194, writingWidth(word, 48) + 56);
+export type PeopleLook = {cues: MethodCue[]; rows: string[][]; heading: string; arrowLabel: string};
 
-export function methodInk(cues: readonly MethodCue[], band: BoardRect): {cue: MethodCue; strokes: PictureInk[]}[] {
-  const widths = cues.map(cue => cue.year
-    ? cue.people.reduce((width, name) => width + nameWidth(name), 0) + paperWidth(cue.label) + 24
-    : nameWidth(cue.label));
-  const spacing = 64;
-  const total = widths.reduce((sum, w) => sum + w, 0) + spacing * Math.max(0, cues.length - 1);
-  if (total > band.width || band.height < 160) throw new Error('Method introduction illustrations do not fit their page grid');
-  let x = band.x + (band.width - total) / 2;
+export const peopleId = (page: string) => page + '-people';
+export const peoplePageIds = (look: PeopleLook) => [...new Set(look.cues.map(({page}) => page))];
+
+export function peopleFrames(pages: readonly ReviewPage[], look: PeopleLook) {
+  const introductions = peoplePageIds(look);
+  const ids = [...pages.map(({id}) => id), ...introductions.map(peopleId)];
+  const cells = look.rows.flat();
+  if (cells.length !== ids.length || new Set(cells).size !== cells.length || !ids.every(id => cells.includes(id))) {
+    throw new Error('Assign each teaching and people page to exactly one frame');
+  }
+  const frames = new Map(look.rows.flatMap((row, y) => row.map((id, x): [string, BoardRect] => [
+    id, {x: 80 + 2030 * x, y: 38 + 1750 * y, width: 1650, height: 1540},
+  ])));
+  for (const page of introductions) {
+    const method = frames.get(page);
+    const people = frames.get(peopleId(page))!;
+    if (!method || method.y !== people.y || Math.abs(method.x - people.x) !== 2030) {
+      throw new Error(page + ': place the people page directly beside its method');
+    }
+  }
+  return frames;
+}
+
+export function planPeopleCamera(frames: ReadonlyMap<string, BoardRect>, page: string) {
+  return {from: sourceCamera(frames, [page]), to: sourceCamera(frames, [page, peopleId(page)])};
+}
+
+export function methodInk(cues: readonly MethodCue[], frame: BoardRect): {cue: MethodCue; strokes: PictureInk[]}[] {
+  if (!cues.length || cues.length > 2 || frame.height < 1300) throw new Error('A people page needs one or two illustration rows');
   return cues.map((cue, index) => {
     const color = index % 2 === 0 ? '#5147ba' : '#167f8c';
-    const y = band.y + 7;
-    let cursor = x;
-    const strokes: PictureInk[] = cue.people.flatMap((name, person) => {
-      const width = nameWidth(name);
-      const figure = researcherCharacter(cue.source + '-' + person, cue.source, name,
-        cursor + width / 2, y + 57, .48, color, person % 2 ? 'arc' : index % 2 ? 'round' : 'wave', nameSize);
-      cursor += width;
-      return figure;
-    });
+    const y = frame.y + (cues.length === 1 ? 780 : 470 + 650 * index);
+    const nameSize = cue.people.length > 1 ? 68 : 88;
+    const scale = cue.people.length > 1 ? 1.02 : 1.17;
+    const spacing = cue.people.length > 1 ? 80 : 144;
+    const strokes: PictureInk[] = [];
     if (cue.year) {
-      strokes.push(...paperIllustration(cue.source, cue.label, cue.year, cursor + 24, y, paperWidth(cue.label), color));
+      const columns = cue.people.map(name => Math.max(290, writingWidth(name, nameSize) + 28));
+      const paper = Math.max(440, writingWidth(cue.label, 82) + 112);
+      const width = columns.reduce((sum, value) => sum + value, paper) + spacing * columns.length;
+      let x = frame.x + (frame.width - width) / 2;
+      for (const [person, name] of cue.people.entries()) {
+        strokes.push(...researcherCharacter(cue.source + '-' + person, cue.source, name,
+          x + columns[person] / 2, y, scale, color, person % 2 ? 'arc' : index % 2 ? 'round' : 'wave', nameSize));
+        x += columns[person] + spacing;
+      }
+      strokes.push(...paperIllustration(cue.source, cue.label, cue.year, x, y - 195, paper, color));
     } else {
-      const center = x + widths[index] / 2;
-      strokes.push({...icon(cue.source + '-tool', 'tool', center, y + 58, 92, color), toolFor: cue.source},
-        label(cue.source + '-name', cue.label, center, y + 131, nameSize, color));
+      const x = frame.x + frame.width / 2;
+      strokes.push({...icon(cue.source + '-tool', 'tool', x, y - 50, 304, color), toolFor: cue.source},
+        label(cue.source + '-name', cue.label, x, y + 165, nameSize, color));
     }
-    x += widths[index] + spacing;
+    for (const stroke of strokes) {
+      const box = inkBounds(stroke);
+      if (box && (box.x < frame.x + 46 || box.x + box.width > frame.x + frame.width - 46 ||
+          box.y < frame.y + 124 || box.y + box.height > frame.y + frame.height - 44)) {
+        throw new Error(cue.source + ': illustrations or labels exceed the people page grid');
+      }
+    }
+    const bounds = (id: string) => inkBounds(strokes.find(stroke => stroke.id === id)!)!;
+    if (cue.year) {
+      const paper = bounds(cue.source + '-sheet');
+      const fold = bounds(cue.source + '-fold');
+      for (const suffix of ['-title', '-year']) {
+        const text = bounds(cue.source + suffix);
+        if (text.x < paper.x + 18 || text.x + text.width > paper.x + paper.width - 18 ||
+            text.y < fold.y + fold.height + 12 || text.y + text.height > paper.y + paper.height - 18) {
+          throw new Error(cue.source + ': paper text touches its border or fold');
+        }
+      }
+      for (const [i] of cue.people.entries()) {
+        const shoulders = bounds(cue.source + '-' + i + '-shoulders');
+        const name = bounds(cue.source + '-' + i + '-name');
+        if (name.y < shoulders.y + shoulders.height + 8) throw new Error(cue.source + ': name touches the researcher');
+      }
+    }
     return {cue, strokes};
   });
 }

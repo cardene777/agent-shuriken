@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Give researcher and paper illustrations their own adjacent pages and preview the two-page pullback.
+
 - Keep approved teaching text and preview the illustrated paper and tool introductions on those same pages.
 
 - Review picture-first storyboards before narration or video, including symbolic researchers and the papers they introduced.

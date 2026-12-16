@@ -10,7 +10,7 @@ import {planPageRelations, type PageRelation} from './pageRelations';
 import {planSourceCamera, sourceCamera, sourceFrames, sourceHeading, sourceMetadata, sourceRelations, sourceSheet, sourceInset, sourceTextInset,
   type SourcePage, type SourcePageLook} from './sourcePages';
 import type {BoardRect, BoardTimeline} from './timeline';
-import {methodInk, type MethodCue} from './pictureStoryboard';
+import {methodInk, peopleFrames, peopleId, peoplePageIds, planPeopleCamera, type PeopleLook} from './pictureStoryboard';
 
 const ink = '#24343a';
 const accent = '#356d71';
@@ -77,19 +77,22 @@ function PaddedCredit({credit, rect, overview}: {credit: Credit; rect: BoardRect
   </g>;
 }
 
-function GridPage({rect, page, rows, style, overview, creditLook, methods, frame}: {
+function GridPage({rect, page, rows, style, overview, creditLook, peopleLayout}: {
   rect: BoardRect; page: ReviewPage; rows: DrawStroke[][]; style: Exclude<Look, 'current'>;
-  overview: boolean; creditLook?: CreditLook; methods?: MethodCue[]; frame?: number;
+  overview: boolean; creditLook?: CreditLook; peopleLayout?: boolean;
 }) {
   const credits = page.credits ?? [];
-  const {title, content, sources, footer} = pageZones(rect, style, credits, overview, creditLook);
+  const {title, content, sources, footer} = pageZones(peopleLayout ? {...rect, height: 830} : rect, style,
+    credits, overview, creditLook);
+  const headerRule = content.y - 16;
+  if (peopleLayout) content.y += (rect.height - 830) / 2;
   const position = title.y + title.height / 2;
   const symbol = icon('page-subject', page.icon, title.x + 32, position, 70, accent);
   const heading = leftLabel('page-title', page.title, title.x + 87, position, 64, ink);
   const bounds = rows.map(pageInkBounds);
   const placements = placePageRows(bounds, content);
   return <g>
-    {style !== 'rail' ? <FramedBorder rect={rect} ruleY={content.y - 16}/> : <>
+    {style !== 'rail' ? <FramedBorder rect={rect} ruleY={headerRule}/> : <>
       <rect {...rect} fill="#f9fbf7" fillOpacity={.9}/>
       <path d={`M${rect.x} ${rect.y + rect.height}V${rect.y}H${rect.x + rect.width}`}
         fill="none" stroke="#839e97" strokeWidth={5}/>
@@ -104,13 +107,7 @@ function GridPage({rect, page, rows, style, overview, creditLook, methods, frame
         <Plate strokes={row}/>
       </g>;
     })}
-    {methods && footer ? methodInk(methods, footer).map(({cue, strokes}) => {
-      const progress = Math.min(1, Math.max(0, ((frame ?? cue.end) - cue.start) / (cue.end - cue.start)));
-      return <g key={cue.source}>{strokes.map((stroke, i) => {
-        const drawn = Math.min(1, Math.max(0, progress * strokes.length - i));
-        return drawn > 0 && <g key={stroke.id}>{stroke.draw(drawn)}</g>;
-      })}</g>;
-    }) : creditLook && footer ? <CreditInk credits={credits} sources={sources} footer={footer} look={creditLook}/>
+    {peopleLayout ? null : creditLook && footer ? <CreditInk credits={credits} sources={sources} footer={footer} look={creditLook}/>
       : credits.map((credit, i) => style === 'connected'
       ? <PaddedCredit key={credit.name} credit={credit} rect={sources[i]} overview={overview}/>
       : <CreditCard key={credit.name} credit={credit} rect={sources[i]}/>)}
@@ -123,16 +120,16 @@ function closeCamera(box: BoardRect, minimumWidth = 1920) {
     width, height: width * 9 / 16};
 }
 
-export function PageLook({timeline, inkById, pages, style, page, relations, creditLook, sourceLook, methods}: {
+export function PageLook({timeline, inkById, pages, style, page, relations, creditLook, sourceLook, peopleLook}: {
   timeline: BoardTimeline; inkById: Readonly<Record<string, readonly Stroke[]>>; pages: readonly ReviewPage[];
   style: Look; page: string; relations: readonly PageRelation[]; creditLook?: CreditLook; sourceLook?: SourcePageLook;
-  methods?: MethodCue[];
+  peopleLook?: PeopleLook;
 }) {
   const frame = useCurrentFrame();
   if (style === 'current' && !page) return <BoardAt frame={frame} timeline={timeline} inkById={inkById} showWholeCaption/>;
   const state = boardInkFrame(timeline, inkById, frame);
   const groups = new Map(state.drawings.map(group => [group.id, group.strokes]));
-  const completed = methods && frame < timeline.duration - 1
+  const completed = peopleLook && frame < timeline.duration - 1
     ? new Map(boardInkFrame(timeline, inkById, timeline.duration - 1).drawings.map(group => [group.id, group.strokes]))
     : undefined;
   const collect = (ids: readonly string[]) => ids.flatMap(id => {
@@ -144,6 +141,46 @@ export function PageLook({timeline, inkById, pages, style, page, relations, cred
     }
     return strokes;
   });
+  if (peopleLook) {
+    const frames = peopleFrames(pages, peopleLook);
+    const introductions = peoplePageIds(peopleLook);
+    const paired = introductions.includes(page);
+    const ids = paired ? [page, peopleId(page)] : page ? [page] : [...frames.keys()];
+    const camera = paired ? planPeopleCamera(frames, page).to : sourceCamera(frames, ids);
+    const attribution = introductions.map(from => {
+      const {line, phrase} = peopleLook.cues.find(cue => cue.page === from)!;
+      return {from, to: peopleId(from), label: peopleLook.arrowLabel, line, phrase};
+    });
+    const captions = new Map(timeline.slides.map(slide => [slide.id, slide.caption]));
+    for (const cue of peopleLook.cues) captions.set(cue.line, cue.caption);
+    const arrows = planPageRelations(pages, [...relations, ...attribution], captions, frames)
+      .filter(({from, to}) => ids.includes(from) && ids.includes(to));
+    return <BoardStage board={sourceSheet(frames)} camera={camera} caption={page ? '' : state.caption} showWholeCaption>
+      {pages.filter(spec => ids.includes(spec.id)).map(spec => {
+        const rows = spec.revisedContent
+          ? [spec.revisedContent.map(stroke => ({...stroke, progress: 1, opacity: 1, scheduled: 1}))] : spec.rows.map(collect);
+        return <GridPage key={spec.id} style="connected" page={spec} rows={rows}
+          rect={frames.get(spec.id)!} overview={!page} peopleLayout/>;
+      })}
+      {introductions.filter(id => ids.includes(peopleId(id))).map(id => {
+        const rect = frames.get(peopleId(id))!;
+        const cues = peopleLook.cues.filter(cue => cue.page === id);
+        return <g key={id}>
+          <FramedBorder rect={rect} ruleY={rect.y + 130}/>
+          {icon('people-symbol', 'person', rect.x + 89, rect.y + 72, 76, accent).draw(1)}
+          {leftLabel('people-heading', peopleLook.heading, rect.x + 146, rect.y + 72, 72, ink).draw(1)}
+          {methodInk(cues, rect).map(({cue, strokes}) => {
+            const progress = Math.min(1, Math.max(0, (frame - cue.start) / (cue.end - cue.start)));
+            return <g key={cue.source}>{strokes.map((stroke, i) => {
+              const drawn = Math.min(1, Math.max(0, progress * strokes.length - i));
+              return drawn > 0 && <g key={stroke.id}>{stroke.draw(drawn)}</g>;
+            })}</g>;
+          })}
+        </g>;
+      })}
+      {arrows.flatMap(({strokes}) => strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>))}
+    </BoardStage>;
+  }
   if (sourceLook) {
     const frames = sourceFrames(pages, sourceLook.pages, sourceLook.rows);
     const paired = page && sourceLook.pages.find(source => source.page === page);
@@ -182,8 +219,7 @@ export function PageLook({timeline, inkById, pages, style, page, relations, cred
     {selected.map(({spec, rect}) => {
       const rows = style === 'connected' && spec.revisedContent
         ? [spec.revisedContent.map(stroke => ({...stroke, progress: 1, opacity: 1, scheduled: 1}))] : spec.rows.map(collect);
-      return <GridPage key={spec.id} style={style} page={spec} rect={rect} rows={rows} overview={!page}
-        methods={methods?.filter(cue => cue.page === spec.id)} frame={frame} creditLook={creditLook}/>;
+      return <GridPage key={spec.id} style={style} page={spec} rect={rect} rows={rows} overview={!page} creditLook={creditLook}/>;
     })}
     {arrows.flatMap(({strokes}) => strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>))}
   </BoardStage>;

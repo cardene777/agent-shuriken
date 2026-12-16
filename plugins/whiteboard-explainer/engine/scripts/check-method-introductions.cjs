@@ -16,20 +16,26 @@ function planMethodCues(chapter, timeline, pages, tools) {
     }
     // These stills use text positions as planning cues. Audio alignment comes after script approval.
     const start = slide.start + Math.floor((slide.end - slide.start) * offset / line.length);
-    return {...intro, year: fact.kind === 'paper' ? fact.year : undefined, start, end: slide.end};
+    return {...intro, year: fact.kind === 'paper' ? fact.year : undefined, start, end: slide.end, caption: line};
   });
   for (const cue of cues) {
     cue.end = Math.min(cue.end, ...cues.filter(item => item.line === cue.line && item.start > cue.start).map(item => item.start));
     if (cue.end <= cue.start) throw new Error(cue.source + ': illustration has no drawing interval');
   }
-  for (const [i, page] of pages.entries()) {
-    const local = cues.filter(cue => cue.page === page.id);
-    if (!local.length) continue;
-    const {footer} = tools.pageZones(tools.gridPage(i, 'connected'), 'connected', page.credits ?? []);
-    if (!footer) throw new Error(page.id + ': reserve a page grid row for the illustrations');
-    checkMethodInk(tools.methodInk(local, footer));
+  const look = {cues, rows: chapter.methodPreview.pageRows, heading: chapter.methodPreview.heading,
+    arrowLabel: chapter.methodPreview.arrowLabel};
+  const frames = tools.peopleFrames(pages, look);
+  for (const page of tools.peoplePageIds(look)) {
+    const people = frames.get(tools.peopleId(page));
+    const method = frames.get(page);
+    const {from, to} = tools.planPeopleCamera(frames, page);
+    const width = Math.max(method.x + method.width, people.x + people.width) - Math.min(method.x, people.x);
+    if (from.width >= to.width || width / to.width < .85 || people.height * 1920 / to.width / 976 < .75) {
+      throw new Error(page + ': the pullback must show two complete frames filling the reading area');
+    }
+    checkMethodInk(tools.methodInk(cues.filter(cue => cue.page === page), people));
   }
-  return cues;
+  return look;
 }
 
 function checkMethodInk(groups) {

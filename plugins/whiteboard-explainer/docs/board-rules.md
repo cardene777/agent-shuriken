@@ -18,7 +18,7 @@ Plan a large sheet as one 3840 × 2160 drawing. After drawing a part, pull back 
 
 ## Lay out the marks
 
-Use the page grid to align the researcher and paper beside the existing teaching content. Use a wrench and name for software. Replace text-only credit cards with these drawings. Run `npm run picture-proof -- --chapter <chapter-id>` before audio or video. The check verifies the named researchers, paper and year or the tool at the declared introduction line.
+Give researcher and paper illustrations a framed page beside the method. Show the method and its people page together as the narration names the researchers. Use a wrench and name for software. Keep names below the shoulders and paper text clear of the fold. Run `npm run picture-proof -- --chapter <chapter-id>` before audio or video. The check verifies the named researchers, paper and year or tool at the introduction line, and checks that the pullback frames both pages.
 
 Use `chapter.pageRelations` in the story to connect pages into one sheet. For each arrow give `from`, `to`, `label`, the caption ID in `line`, and the exact spoken `phrase` that explains it. Start drawing the arrow on that phrase when moving the chosen layout into the video. Keep the shafts in the gutters and place each label above the horizontal part of its shaft. The look check verifies the caption phrase, frame endpoints, clearance, and lack of crossings.
 
