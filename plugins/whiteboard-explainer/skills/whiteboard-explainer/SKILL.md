@@ -11,7 +11,7 @@ Talk to the user in the language they write in.
 
 Use the shared entity palette across chapters. Color an entity’s label and box by type, and use the destination type for a relation arrow and its label. Keep source wording in dark ink over the matching 20% wash. Thing words have the chapter one teal wash and gray entity ink. Reserve red for judgments and the view’s single focus. Check text contrast at 4.5:1 or higher.
 
-Show one chapter at a time in the review, including when opened without a chapter link. Use the chapter picker or contents to navigate. Keep the voice selector on each chapter.
+Show one chapter at a time in the review, including when opened without a chapter link. Use the chapter picker or contents to navigate. In the side menu, prefix a chapter title with its number and a period, such as `1. Chapter title`. Prefix each scene heading with a bullet and omit its scene number. Keep the voice selector on each chapter.
 
 Draw modern connectors with the shared arrowhead geometry. Aim symmetric wings along the true terminal tangent, and leave the tip just outside the target stroke. Check the wings at rest. Use a closed outline for a signpost banner. Keep the complete artwork visible through the last resting frame and wait for each narration cue to finish before erasing its final view.
 

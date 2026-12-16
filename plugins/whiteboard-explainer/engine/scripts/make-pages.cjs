@@ -72,6 +72,32 @@ function reviewChapterPages(html, chapters) {
     !html.includes('data-scope="all"') && !html.includes('value="all"');
 }
 
+function reviewMenuFormat(html, story) {
+  const menu = html.match(/<nav id="toc"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  const panels = [...html.matchAll(/<section data-chapter="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+  if (!menu || !panels.length) return false;
+  const expected = [];
+  for (const [, id, panel] of panels) {
+    const i = story.chapters.findIndex(chapter => chapter.id === id);
+    if (i < 0) return false;
+    const chapter = story.chapters[i];
+    expected.push(['chapter-' + id, 'chapter', (i + 1) + '. ' + heading(chapter.title)]);
+    for (const [, sceneId] of panel.matchAll(/<article id="scene-([^"]+)"/g)) {
+      const scene = chapter.scenes.find(item => item.id === sceneId);
+      if (!scene) return false;
+      expected.push(['scene-' + sceneId, 'scene', '\u30fb' + heading(scene.title)]);
+    }
+  }
+  const actual = [...menu.matchAll(/<a href="#([^"]+)"[^>]* data-scope="([^"]+)"[^>]*>([^<]*)<\/a>/g)]
+    .map(match => match.slice(1));
+  return actual.length === [...menu.matchAll(/<a\b/g)].length &&
+    JSON.stringify(actual) === JSON.stringify(expected);
+}
+
+function reviewPageEvidence(html, story) {
+  return {reviewChapterPages: reviewChapterPages(html, story.chapters.length), reviewMenuFormat: reviewMenuFormat(html, story)};
+}
+
 function writeSceneList(story, requireVoices = false) {
   const proof = readManifest();
   if (proof['@composition']) {
@@ -145,9 +171,9 @@ function writeSceneList(story, requireVoices = false) {
   const options = visible.map(({id, number, title}) =>
     '<option value="' + id + '">' + number + ' ' + heading(title) + '</option>').join('');
   const contents = visible.map(({id, number, title, scenes}) =>
-    '<li><a href="#chapter-' + id + '" data-chapter-id="' + id + '" data-scope="chapter">' + number + ' ' + heading(title) +
+    '<li><a href="#chapter-' + id + '" data-chapter-id="' + id + '" data-scope="chapter">' + number + '. ' + heading(title) +
     '</a><ol>' + scenes.map(scene => '<li><a href="#scene-' + scene.id + '" data-scope="scene">' +
-      scene.number + ' ' + heading(scene.title) + '</a></li>').join('') + '</ol></li>').join('');
+      '\u30fb' + heading(scene.title) + '</a></li>').join('') + '</ol></li>').join('');
   const sourceLinks = sources => sources?.length ? '<ul class="sources">' + sources.map(source => {
     const credit = source.kind === 'paper' ? source.authors : source.detail;
     const details = [source.name, credit, source.venue, source.year].filter(Boolean).join(' ');
@@ -184,6 +210,7 @@ function writeSceneList(story, requireVoices = false) {
     labels: JSON.stringify(labels), englishSelected: lang === 'en' ? ' selected' : '', japaneseSelected: lang === 'ja' ? ' selected' : ''};
   const html = template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
   if (!reviewChapterPages(html, visible.length)) throw new Error('Review must start with exactly one chapter');
+  if (!reviewMenuFormat(html, story)) throw new Error('Review menu needs numbered chapters and bulleted scenes');
   writeReviewFile(join(folder, 'index.html'), html);
   console.log('Wrote out/review/index.html');
 }
@@ -214,4 +241,5 @@ if (require.main === module) {
   });
 }
 
-module.exports = {stillsDir, manifest, readManifest, withReviewLock, writeReviewFile, writeSceneList, reviewChapterPages};
+module.exports = {stillsDir, manifest, readManifest, withReviewLock, writeReviewFile, writeSceneList, reviewChapterPages,
+  reviewPageEvidence};

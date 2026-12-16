@@ -21,6 +21,7 @@
     {"id":"illustrations","decision":"Use the licensed Open Peeps and Tabler parts in the illustrated comparisons.","check":"assetOrigins","phase":"proof","legacyBaseline":true},
     {"id":"entity-colors","decision":"Use the shared type ink and source highlights. Reserve red for judgments or the one focus and maintain text contrast of at least 4.5:1.","check":"entityColors","phase":"proof","legacyBaseline":true},
     {"id":"review-chapter-pages","decision":"Show exactly one chapter at a time with chapter navigation and per-chapter voice controls.","check":"reviewChapterPages","phase":"proof"},
+    {"id":"review-menu-format","decision":"Prefix chapter titles with a number and period. Prefix scene headings with a bullet and leave out scene numbering.","check":"reviewMenuFormat","phase":"proof"},
     {"id":"arrowheads","decision":"Keep symmetric arrow wings fully visible on the true terminal tangent and clear of boxes.","check":"arrowheads","phase":"proof","legacyBaseline":true},
     {"id":"complete-rest","decision":"Keep every part complete through the final resting frame. Erase only after the corresponding narration ends.","check":"completeRest","phase":"video","legacyBaseline":true},
     {"id":"small-counts","decision":"Draw individually counted sets of up to five items.","check":"smallCount","phase":"proof","legacyBaseline":true}

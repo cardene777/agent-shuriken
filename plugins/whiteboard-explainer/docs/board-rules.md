@@ -44,7 +44,7 @@ Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a
 
 ### Chapter review and resting artwork
 
-A review opens to one chapter and keeps a chapter picker, contents and per-chapter voice switch. A scene link opens its own chapter. Hidden chapter players pause.
+A review opens to one chapter and keeps a chapter picker, contents and per-chapter voice switch. In the side menu, show chapter titles as `1. Chapter title` and scene headings as `・Scene heading`, with numbers only on chapters. A scene link opens its own chapter. Hidden chapter players pause.
 
 Use the shared directed connector. Its nominal wings are 30 px long at a 60-degree opening at 1920 × 1080. The end tangent controls both wings, with the tip stopping 5 px before the target port. Keep both wings outside boxes and check that both appear in the finished image. Close signpost outlines, including the bottom edge. Compare the first, checkpoint and last resting frames against the still, using small regions so a missing edge or illustration cannot hide in the overall ink count. When leaving a narration cue, wait for it to finish before wiping its final view.
 
@@ -76,7 +76,7 @@ Everything enters by being drawn. Write the group's heading and underline first.
 
 Wipe a small sheet after the reader has seen the whole scene. On a large sheet, move the camera to the current drawing, and hold the whole sheet at least once in the chapter. Revisit an earlier document or diagram with the camera. Pan to the adjacent drawing as the next idea starts. For a correction, sweep away the affected ink and draw its replacement in place. Erase each affected arrow in full with its head, label, and any highlight. Draw the whole arrow again and then its label.
 
-Draw the chapter number and title from the scene list. Underline the title with at most 8% of its width extending past either edge. Put the chapter point in the opening caption and speak it with the number and title. Start the opening narration as the title pen starts. Erase the opening within 0.5 seconds. Keep numbered scene headings in the scene list and continue directly between the teaching drawings.
+Draw the chapter number and title from the scene list. Underline the title with at most 8% of its width extending past either edge. Put the chapter point in the opening caption and speak it with the number and title. Start the opening narration as the title pen starts. Erase the opening within 0.5 seconds. Keep numbered scene headings in the review body and continue directly between the teaching drawings.
 
 Pull back at the end to fit the illustration to the frame using its ink bounds. Hold long enough to follow the path through the chapter.
 

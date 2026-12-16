@@ -45,6 +45,14 @@ function checkChapterFilter(html, chapters) {
   assert.ok(dropdown, 'chapter dropdown is missing');
   const options = [...dropdown.matchAll(/<option[^>]*value="([^"]+)">/g)].map(([, id]) => id);
   assert.deepEqual(options, chapters.map(({id}) => id));
+  const menu = html.match(/<nav id="toc"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(menu, 'review menu is missing');
+  const menuChapters = [...menu.matchAll(/data-scope="chapter">([^<]+)<\/a>/g)].map(([, text]) => text);
+  const menuScenes = [...menu.matchAll(/data-scope="scene">([^<]+)<\/a>/g)].map(([, text]) => text);
+  assert.equal(menuChapters.length, chapters.length);
+  assert.ok(menuChapters.every(text => /^[1-9]\d*\. \S/.test(text)));
+  assert.equal(menuScenes.length, chapters.flatMap(chapter => chapter.scenes).length);
+  assert.ok(menuScenes.every(text => /^\u30fb(?!\d+[-.]\d+)/u.test(text)));
   const panels = [...html.matchAll(/<section data-chapter="([^"]+)"([^>]*)>([\s\S]*?)<\/section>/g)]
     .map(([, id, attributes, contents]) => ({
       dataset: {chapter: id},

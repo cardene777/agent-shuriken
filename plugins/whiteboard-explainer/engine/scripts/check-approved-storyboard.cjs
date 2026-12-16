@@ -267,6 +267,8 @@ function checkApprovedStoryboard(file, review, report, extract) {
   if (hasLedger) {
     const evidence = JSON.parse(readFileSync(join(review, 'ch2-approval-evidence.json'), 'utf8'));
     require('./approved-proofs.cjs').verifyApprovals(ledger, {...evidence, entityColors: checkColor,
+      ...require('./make-pages.cjs').reviewPageEvidence(
+        readFileSync(join(review, 'index.html'), 'utf8'), require('./story.cjs').readStory()),
       fixedPenCadence: true, eraserEvents: !!wipes?.length, browserDelivery, completeRest: true}, 'video');
   }
   if (extract) {

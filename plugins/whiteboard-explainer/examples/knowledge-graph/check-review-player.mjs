@@ -19,7 +19,24 @@ try {
   });
   await page.setViewport({width: 1280, height: 800, deviceScaleFactor: 1});
   const url = pathToFileURL(join(reviewPath, 'index.html')).href;
+  async function captureMenu(chapter, number) {
+    const clip = await page.evaluate(({chapter, number}) => {
+      const menu = document.querySelector('#toc');
+      const active = menu.querySelector('[aria-current]');
+      if (active?.dataset.chapterId !== chapter || !active.textContent.startsWith(number + '. ')) {
+        throw new Error('The current chapter is missing its number and period');
+      }
+      if ([...menu.querySelectorAll('[data-scope="scene"]')].some(link => !link.textContent.startsWith('\u30fb'))) {
+        throw new Error('A scene heading is missing its bullet');
+      }
+      const {x, y, width, height} = menu.getBoundingClientRect();
+      return {x: x + scrollX, y: y + scrollY, width, height, scale: 1};
+    }, {chapter, number});
+    const {value: {data}} = await page._client().send('Page.captureScreenshot', {format: 'png', clip});
+    await writeFile(join(reviewPath, 'ch' + number + '-menu.png'), Buffer.from(data, 'base64'));
+  }
   await page.goto({url: url + '#chapter-extract-with-rules', timeout: 15000});
+  if (!chapterOneScreenshotsOnly) await captureMenu('extract-with-rules', 2);
   const played = await page.evaluate(async () => {
     const until = async (test, message) => {
       for (let i = 0; i < 160; i++) {
@@ -118,6 +135,7 @@ try {
   });
   assert.ok(switchedBack, 'Chapter 1 did not switch both players back to the female track');
   await page.goto({url: url + '#chapter-what-is-a-graph', timeout: 15000});
+  await captureMenu('what-is-a-graph', 1);
   const chapterOne = await page.evaluate(async () => {
     const player = document.querySelector('#chapter-what-is-a-graph [data-player]');
     const track = player.querySelector('[data-track="female"]');

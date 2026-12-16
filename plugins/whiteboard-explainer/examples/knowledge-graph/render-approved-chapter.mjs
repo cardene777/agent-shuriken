@@ -25,13 +25,15 @@ const {writingProgress} = require('./src/videos/whiteboard/board/PresentationChr
 const {drawSchedule} = require('./src/videos/whiteboard/board/boardInk');
 const {eraseEvents, planFixedPen, fixedPenProblems} = require('./src/videos/whiteboard/board/presentationMotion.cjs');
 const {verifyApprovals} = require('./scripts/approved-proofs.cjs');
+const {reviewPageEvidence} = require('./scripts/make-pages.cjs');
+const story = require('./scripts/story.cjs').readStory();
 const ledger = new URL('./approved.json', import.meta.url);
-verifyApprovals(ledger, JSON.parse(await readFile(join(review, 'ch2-approval-evidence.json'), 'utf8')), 'proof');
+verifyApprovals(ledger, {...JSON.parse(await readFile(join(review, 'ch2-approval-evidence.json'), 'utf8')),
+  ...reviewPageEvidence(await readFile(join(review, 'index.html'), 'utf8'), story)}, 'proof');
 await copyFile(ledger, join(project, 'approved.json'));
 const {animatedPlan} = require('./scripts/check-animated-chapter.cjs');
 const {checkAudioSilence} = require('./scripts/check-video.cjs');
 const {openingReport, openingReportPath} = require('./scripts/check-titles.cjs');
-const story = require('./scripts/story.cjs').readStory();
 const chapter = story.chapters.find(chapter => chapter.id === 'extract-with-rules');
 const lines = narr.narrationLines(story, chapter);
 const name = narr.videoName(story, chapter, undefined, voice);

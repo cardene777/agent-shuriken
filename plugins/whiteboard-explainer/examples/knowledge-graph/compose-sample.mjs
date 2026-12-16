@@ -29,7 +29,7 @@ const {makeContactSheet, requireCompositionReview} = require('./scripts/composit
 const {eraserPixels, penPathProblems} = require('./src/videos/whiteboard/board/presentationMotion.cjs');
 const {verifyApprovals} = require('./scripts/approved-proofs.cjs');
 const {arrowheadMetrics, rgbInk} = require('./scripts/check-arrowheads.cjs');
-const {reviewChapterPages} = require('./scripts/make-pages.cjs');
+const {reviewPageEvidence} = require('./scripts/make-pages.cjs');
 const colorSample = process.argv.includes('--color-sample');
 const chapterLayout = colorSample || process.argv.includes('--chapter-stills');
 const auditOnly = process.argv.includes('--audit-only');
@@ -575,7 +575,7 @@ async function saveColorSample(panels, report) {
     spacing: every(view => !view.problems.neighbouringGroups.length && !view.problems.partClearance.length && !view.invalid),
     entityColors: every(view => !view.color?.failures.length),
     arrowheads: every(view => view.arrowheads.every(head => head.pass)),
-    reviewChapterPages: reviewChapterPages(await readFile(join(review, 'index.html'), 'utf8'), story.chapters.length),
+    ...reviewPageEvidence(await readFile(join(review, 'index.html'), 'utf8'), story),
   }, 'proof');
   const images = join(review, base);
   await mkdir(images, {recursive: true});
@@ -839,9 +839,9 @@ try {
       entities: every(view => !view.problems.detachedLabels.length && !view.problems.freeText.length),
       arrows: every(view => !view.problems.facingPorts.length && !view.problems.arrowObstructions.length),
       spacing: every(view => !view.problems.neighbouringGroups.length && !view.problems.partClearance.length && !view.invalid),
-    entityColors: every(view => !view.color?.failures.length),
-    arrowheads: every(view => view.arrowheads.every(head => head.pass)),
-    reviewChapterPages: reviewChapterPages(await readFile(join(review, 'index.html'), 'utf8'), story.chapters.length),
+      entityColors: every(view => !view.color?.failures.length),
+      arrowheads: every(view => view.arrowheads.every(head => head.pass)),
+      ...reviewPageEvidence(await readFile(join(review, 'index.html'), 'utf8'), story),
       assetOrigins: ['Open Peeps', 'Tabler'].every(library => comparisons.some(stroke => stroke.referenceLibrary === library)),
       smallCount: !countedItemsProblems({count: 3, drawings: count.filter(stroke => /^few-\d+-top$/.test(stroke.id))
         .map(({id}) => id), labels: wordsOf(count)}).length,
