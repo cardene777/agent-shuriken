@@ -1,5 +1,8 @@
+const {pageFrameProblems, singlePageCamera, videoFrame} = require('../src/videos/whiteboard/board/pageFrame');
+const {sourceCamera} = require('../src/videos/whiteboard/board/sourcePages');
+
 function planMethodCues(chapter, timeline, pages, tools) {
-  const {captions, introductions} = chapter.methodPreview;
+  const {captions, introductions, authoredPageSize} = chapter.methodPreview;
   const slides = new Map(timeline.slides.map(slide => [slide.id, slide]));
   const cues = introductions.map(intro => {
     const slide = slides.get(intro.line);
@@ -25,13 +28,24 @@ function planMethodCues(chapter, timeline, pages, tools) {
   const look = {cues, rows: chapter.methodPreview.pageRows, heading: chapter.methodPreview.heading,
     arrowLabel: chapter.methodPreview.arrowLabel};
   const frames = tools.peopleFrames(pages, look);
+  const frameIssues = [...frames].flatMap(([id, frame]) => {
+    if (authoredPageSize) {
+      const draft = {...frame, ...authoredPageSize};
+      const issues = pageFrameProblems(id, draft, singlePageCamera(draft));
+      if (issues.length) return issues;
+    }
+    return pageFrameProblems(id, frame, sourceCamera(frames, [id]));
+  });
+  if (frameIssues.length) throw new Error(frameIssues.join('\n'));
   for (const page of tools.peoplePageIds(look)) {
     const people = frames.get(tools.peopleId(page));
     const method = frames.get(page);
     const {from, to} = tools.planPeopleCamera(frames, page);
     const width = Math.max(method.x + method.width, people.x + people.width) - Math.min(method.x, people.x);
-    if (from.width >= to.width || width / to.width < .85 || people.height * 1920 / to.width / 976 < .75) {
-      throw new Error(page + ': the pullback must show two complete frames filling the reading area');
+    const bottom = to.y + to.width * (videoFrame.height - 104) / videoFrame.width;
+    if (from.width >= to.width || width / to.width < .85 ||
+        [method, people].some(rect => rect.y < to.y || rect.y + rect.height > bottom)) {
+      throw new Error(page + ': the pullback must show two complete frames spanning at least 85% of the video width');
     }
     checkMethodInk(tools.methodInk(cues.filter(cue => cue.page === page), people));
   }

@@ -1,5 +1,7 @@
 # Board rules
 
+Build the sheet from pages sized from the landscape 16:9 video composition. Each page holds one screen of content, with overflow moved to the next page at the original size.
+
 ## Use words and pictures where they teach the method
 
 Keep full example sentences in reading views and preserve pattern wording, graph names, and kind tags. Add icons where they tell the viewer what a mark represents.

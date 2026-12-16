@@ -1,5 +1,6 @@
 import {writingWidth} from '../kit';
 import type {ReviewPage} from './pageLayout';
+import {pageSize, singlePageCamera, videoFrame} from './pageFrame';
 import type {PageRelation} from './pageRelations';
 import type {BoardRect} from './timeline';
 
@@ -32,14 +33,17 @@ export function sourceFrames(pages: readonly ReviewPage[], sources: readonly Sou
       framed.length !== ids.length || framed.some(id => !ids.includes(id))) {
     throw new Error('Assign every frame to exactly one source sheet cell');
   }
+  const size = pageSize(1240 / videoFrame.height);
+  const stepX = size.width + 380;
   const frames = new Map(rows.flatMap((row, y) => row.map((id, x): [string, BoardRect] => [
-    id, {x: 80 + 2030 * x, y: 36 + 1440 * y, width: 1650, height: 1240},
+    id, {x: 80 + stepX * x, y: 36 + (size.height + 200) * y, ...size},
   ])));
   for (const source of sources) {
     const main = frames.get(source.page);
     const evidence = frames.get(source.id)!;
     if (!pages.some(page => page.id === source.page) || !main ||
-        main.y !== evidence.y || Math.abs(main.x - evidence.x) !== 2030 || !source.entries.length || source.entries.length > 2) {
+        main.y !== evidence.y || Math.abs(Math.abs(main.x - evidence.x) - stepX) > .01 ||
+        !source.entries.length || source.entries.length > 2) {
       throw new Error(source.id + ': place one source page beside its content page');
     }
     for (const entry of source.entries) {
@@ -82,12 +86,15 @@ export function sourceCamera(frames: ReadonlyMap<string, BoardRect>, ids: readon
     if (!frame) throw new Error('Unknown source view ' + id);
     return frame;
   });
+  if (selected.length === 1) return singlePageCamera(selected[0]);
   const left = Math.min(...selected.map(frame => frame.x));
   const top = Math.min(...selected.map(frame => frame.y));
   const right = Math.max(...selected.map(frame => frame.x + frame.width));
   const bottom = Math.max(...selected.map(frame => frame.y + frame.height));
-  const width = Math.max((right - left) / .95, (bottom - top) * 1920 / 912);
-  return {x: (left + right - width) / 2, y: (top + bottom - width * 976 / 1920) / 2, width, height: width * 9 / 16};
+  const captionTop = videoFrame.height - 104;
+  const width = Math.max((right - left) / .95, (bottom - top) * videoFrame.width / (captionTop - 64));
+  return {x: (left + right - width) / 2, y: (top + bottom - width * captionTop / videoFrame.width) / 2,
+    ...pageSize(width / videoFrame.width)};
 }
 
 export function planSourceCamera(frames: ReadonlyMap<string, BoardRect>, source: SourcePage) {

@@ -29,6 +29,7 @@ const require = createRequire(import.meta.url);
 const {checkPageLayout, checkInkCredits} = require('../src/videos/whiteboard/board/pageLayout');
 const {planPageRelations} = require('../src/videos/whiteboard/board/pageRelations');
 const {sourceFrames, planSourceCamera, sourceRelations} = require('../src/videos/whiteboard/board/sourcePages');
+const {pageFrameProblems, singlePageCamera} = require('../src/videos/whiteboard/board/pageFrame');
 const number = story.chapters.indexOf(chapter) + 1;
 const base = `ch${number}-look`;
 const report = resolve('out', 'video', narrator.videoName(story, chapter, undefined, 'female') + '.narration.json');
@@ -49,6 +50,8 @@ if (sourceLook) {
   if (!sourceLook.pages?.length || !sourceLook.rows) throw new Error('This chapter has no source page layout');
   require('./survey-facts.cjs').checkSurveyFacts(sourceLook.pages, survey);
   const frames = sourceFrames(board.reviewPages, sourceLook.pages, sourceLook.rows);
+  const frameIssues = [...frames].flatMap(([id, frame]) => pageFrameProblems(id, frame, singlePageCamera(frame)));
+  if (frameIssues.length) throw new Error(frameIssues.join('\n'));
   planPageRelations(board.reviewPages, [...relations, ...sourceRelations(sourceLook.pages, sourceLook.label)], spoken, frames);
   for (const source of sourceLook.pages) {
     const {page, id} = source;

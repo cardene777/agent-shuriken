@@ -4,6 +4,7 @@ import {boardInkFrame, type DrawStroke} from './boardInk';
 import {BOARD, BoardAt} from './boardKit';
 import {BoardStage} from './BoardStage';
 import {CreditInk} from './CreditInk';
+import {singlePageCamera} from './pageFrame';
 import {creditDetails, creditMetrics, gridPage, pageInkBounds, pageZones, placePageRows, type Credit, type PageLook as Look,
   type CreditLook, type ReviewPage} from './pageLayout';
 import {planPageRelations, type PageRelation} from './pageRelations';
@@ -212,10 +213,11 @@ export function PageLook({timeline, inkById, pages, style, page, relations, cred
       <Plate strokes={strokes}/>
     </BoardStage>;
   }
-  const camera = page ? closeCamera(selected[0].rect) : {x: 0, y: 0, ...BOARD};
+  const frames = new Map(selected.map(({spec, rect}) => [spec.id, rect]));
+  const camera = page ? singlePageCamera(selected[0].rect) : sourceCamera(frames, [...frames.keys()]);
   const arrows = style === 'connected' && !page
     ? planPageRelations(pages, relations, new Map(timeline.slides.map(slide => [slide.id, slide.caption]))) : [];
-  return <BoardStage board={BOARD} camera={camera} caption={page ? '' : state.caption} showWholeCaption>
+  return <BoardStage board={sourceSheet(frames)} camera={camera} caption={page ? '' : state.caption} showWholeCaption>
     {selected.map(({spec, rect}) => {
       const rows = style === 'connected' && spec.revisedContent
         ? [spec.revisedContent.map(stroke => ({...stroke, progress: 1, opacity: 1, scheduled: 1}))] : spec.rows.map(collect);

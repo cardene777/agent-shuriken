@@ -1,6 +1,7 @@
 import {icon, label, pen, type Stroke} from '../part1/chapterCore';
 import {writingWidth} from '../kit';
 import {inkBounds} from './boardInk';
+import {pageSize, videoFrame} from './pageFrame';
 import type {ReviewPage} from './pageLayout';
 import {sourceCamera} from './sourcePages';
 import type {BoardRect} from './timeline';
@@ -54,13 +55,15 @@ export function peopleFrames(pages: readonly ReviewPage[], look: PeopleLook) {
   if (cells.length !== ids.length || new Set(cells).size !== cells.length || !ids.every(id => cells.includes(id))) {
     throw new Error('Assign each teaching and people page to exactly one frame');
   }
+  const size = pageSize(1540 / videoFrame.height);
+  const stepX = size.width + 380;
   const frames = new Map(look.rows.flatMap((row, y) => row.map((id, x): [string, BoardRect] => [
-    id, {x: 80 + 2030 * x, y: 38 + 1750 * y, width: 1650, height: 1540},
+    id, {x: 80 + stepX * x, y: 38 + (size.height + 210) * y, ...size},
   ])));
   for (const page of introductions) {
     const method = frames.get(page);
     const people = frames.get(peopleId(page))!;
-    if (!method || method.y !== people.y || Math.abs(method.x - people.x) !== 2030) {
+    if (!method || method.y !== people.y || Math.abs(Math.abs(method.x - people.x) - stepX) > .01) {
       throw new Error(page + ': place the people page directly beside its method');
     }
   }

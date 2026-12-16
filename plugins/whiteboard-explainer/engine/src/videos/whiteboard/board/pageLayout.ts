@@ -2,6 +2,7 @@ import type {IconName} from '../kit';
 import {writingWidth} from '../kit';
 import type {Stroke} from '../part1/chapterCore';
 import {inkBounds} from './boardInk';
+import {pageSize, videoFrame} from './pageFrame';
 import type {BoardRect} from './timeline';
 
 export type Credit = {name: string; year?: number; kind: 'paper' | 'tool'; label: string};
@@ -29,14 +30,15 @@ function inkCardWidth(credit: Credit) {
 }
 
 export const pageGrid = {
-  width: 1808, height: 900, marginX: 76, marginY: 38, gapX: 72, gapY: 48,
+  ...pageSize(1808 / videoFrame.width), marginX: 76, marginY: 38, gapX: 72, gapY: 48,
   padding: 56, header: 124, creditHeight: 104, creditWidth: 438, creditGap: 24, rowGap: 24,
 };
 
 export function gridPage(index: number, style?: PageLook): BoardRect {
   if (style === 'connected') {
     const slot = [0, 2, 1, 3][index];
-    return {x: 80 + slot % 2 * 2030, y: 36 + Math.floor(slot / 2) * 1020, width: 1650, height: 830};
+    const size = pageSize(1650 / videoFrame.width);
+    return {x: 80 + slot % 2 * (size.width + 380), y: 36 + Math.floor(slot / 2) * (size.height + 190), ...size};
   }
   const {width, height, marginX, marginY, gapX, gapY} = pageGrid;
   return {x: marginX + index % 2 * (width + gapX), y: marginY + Math.floor(index / 2) * (height + gapY), width, height};

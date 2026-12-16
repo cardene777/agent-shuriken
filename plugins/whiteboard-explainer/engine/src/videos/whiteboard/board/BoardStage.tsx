@@ -1,6 +1,7 @@
 import {useId, type ReactNode} from 'react';
 import {Label, Stage} from '../../styles-v2/frame';
 import {writingWidth} from '../kit';
+import {videoFrame} from './pageFrame';
 import type {CameraRect} from './timeline';
 
 type BoardStageProps = {
@@ -40,7 +41,7 @@ function CaptionBand({caption}: {caption: string}) {
 
 export function BoardStage({board, camera, caption, showWholeCaption, part = 'all', children}: BoardStageProps) {
   const id = useId();
-  const scale = 1920 / camera.width;
+  const scale = videoFrame.width / camera.width;
   const matrix = `matrix(${scale} 0 0 ${scale} ${-camera.x * scale} ${-camera.y * scale})`;
   const left = Math.min(-board.width, camera.x);
   const top = Math.min(-board.height, camera.y);
@@ -59,7 +60,7 @@ export function BoardStage({board, camera, caption, showWholeCaption, part = 'al
       <pattern id={`${id}-grid`} width="43" height="43" patternUnits="userSpaceOnUse">
         <circle cx="8" cy="8" r="1.4" fill="#829b95" opacity=".38"/>
       </pattern>
-      <clipPath id={`${id}-viewport`}><rect width="1920" height="1080"/></clipPath>
+      <clipPath id={`${id}-viewport`}><rect {...videoFrame}/></clipPath>
     </defs>
     <g clipPath={`url(#${id}-viewport)`}>
       <g transform={matrix}>

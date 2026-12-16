@@ -3,6 +3,7 @@ import {boards, FPS} from './boards';
 import {videoBoards} from './videoBoards';
 import {BoardPlayer} from './videos/whiteboard/board/boardKit';
 import {PageLook} from './videos/whiteboard/board/PageLook';
+import {videoFrame} from './videos/whiteboard/board/pageFrame';
 import type {PeopleLook} from './videos/whiteboard/board/pictureStoryboard';
 import type {CreditLook, PageLook as Look} from './videos/whiteboard/board/pageLayout';
 import type {PageRelation} from './videos/whiteboard/board/pageRelations';
@@ -16,10 +17,10 @@ type LookProps = NarrationProps & {style: Look; page: string; relations: PageRel
 
 function Whiteboard() {
   return <>
-    <Composition id="whole-whiteboard" width={1920} height={1080} fps={FPS}
+    <Composition id="whole-whiteboard" {...videoFrame} fps={FPS}
       durationInFrames={wholeSampleDuration(boards)} component={() => <WholeSample sheets={boards}/>}/>
     {videoBoards.map(({id, ink, timeline}) =>
-    <Composition key={id} id={id} width={1920} height={1080} fps={FPS}
+    <Composition key={id} id={id} {...videoFrame} fps={FPS}
       durationInFrames={timeline.duration}
       defaultProps={{narration: {} as NarrationTiming}}
       calculateMetadata={({props}) => ({durationInFrames: timeNarration(timeline, props.narration, FPS).timeline.duration})}
@@ -27,7 +28,7 @@ function Whiteboard() {
         timeline={timeNarration(timeline, narration, FPS).timeline} showWholeCaption />} />
     )}
     {videoBoards.flatMap(({id, ink, timeline, reviewPages}) => reviewPages ? [
-      <Composition key={id} id={id + '-look'} width={1920} height={1080} fps={FPS}
+      <Composition key={id} id={id + '-look'} {...videoFrame} fps={FPS}
         durationInFrames={timeline.duration}
         defaultProps={{narration: {} as NarrationTiming, style: 'current' as Look, page: '', relations: [] as PageRelation[]}}
         calculateMetadata={({props}) => ({durationInFrames: timeNarration(timeline, props.narration, FPS).timeline.duration})}

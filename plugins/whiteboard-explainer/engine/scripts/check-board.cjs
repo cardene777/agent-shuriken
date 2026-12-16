@@ -5,6 +5,10 @@ const {checkBoardContent, checkDrawSpeed} = require('./check-video.cjs');
 const {checkWritingOrder} = require('./check-writing-order.cjs');
 const {checkSheet, verbatimCaptionProblems} = require('./check-sheet.cjs');
 const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
+const {planMethodCues} = require('./check-method-introductions.cjs');
+const {gridPage} = require('../src/videos/whiteboard/board/pageLayout');
+const {pageFrameProblems, singlePageCamera} = require('../src/videos/whiteboard/board/pageFrame');
+const people = require('../src/videos/whiteboard/board/pictureStoryboard');
 const {pictureChecks, framingChecks, arrowChecks, arrowEndpointChecks, stackChecks, containerChecks} = require('./readability.cjs');
 const story = readStory();
 const {chapters: selected} = selectStory(story, process.argv.slice(2), 'check:boards');
@@ -453,6 +457,21 @@ for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
   const chapterData = story.chapters[index];
   const {opening} = titleBoards(chapterData, index + 1, story.lang);
   const range = [0, board.timeline.duration - 1];
+  for (const [index, {id}] of (board.reviewPages ?? []).entries()) {
+    for (const style of ['framed', 'rail', 'connected']) {
+      const frame = gridPage(index, style);
+      for (const issue of pageFrameProblems(id, frame, singlePageCamera(frame))) {
+        problems.add('Chapter ' + board.id + ' ' + style + ' ' + issue);
+      }
+    }
+  }
+  if (chapterData.methodPreview && board.reviewPages) {
+    try {
+      planMethodCues(chapterData, board.timeline, board.reviewPages, people);
+    } catch (error) {
+      for (const issue of error.message.split('\n')) problems.add('Chapter ' + board.id + ' ' + issue);
+    }
+  }
   for (const problem of [
     ...checkBoardContent(board.timeline, board.ink, range,
       [...story.example?.material ?? [], ...chapterData.teachingMaterial ?? []], Object.values(story.example?.terms ?? {})),

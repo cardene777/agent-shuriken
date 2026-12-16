@@ -402,6 +402,7 @@
     {
       "id": "extract-with-rules",
       "methodPreview": {
+        "authoredPageSize": {"width": 1650, "height": 1540},
         "pageRows": [["documents", "patterns", "patterns-people"], ["pairs-people", "pairs", "graph"]],
         "heading": "考えた人",
         "arrowLabel": "提案した人",

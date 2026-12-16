@@ -7,6 +7,8 @@ description: Build a hand-drawn whiteboard explainer with a storyboard, a captio
 
 Talk to the user in the language they write in.
 
+Size each page from the landscape 16:9 video composition so it fits one screen, and move any overflow to the next page at its original size.
+
 Keep the text that teaches the method. Show source sentences in full when demonstrating extraction, retain the words in patterns, and write names and kind tags in graph nodes. Use a picture or icon where it gives the viewer information, such as a wrench for a tool.
 
 1. Before planning any board, follow the `structure` of the `explaining` skill. If `musubi` is available, run `musubi check` before reading and stop if it fails. Open `explaining` by name and read the file it names for `structure`. If it is absent, use one running example and the chapter order below.
