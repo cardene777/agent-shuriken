@@ -8,7 +8,7 @@ import flask from './reference-assets/flask.json';
 import medal from './reference-assets/medal.json';
 
 const drawings = {
-  'peep-bun-head': peep16.head.slice(0, 3),
+  'peep-bun-head': [...peep16.head.slice(0, 3), 'M90 57h1M78 75q6 5 11 -1'],
   'peep-bun': [...peep16.head, ...peep16.body],
   'peep-curls': [...peep23.head, ...peep23.body],
   flask,
