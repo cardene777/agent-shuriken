@@ -343,6 +343,13 @@ if (require.main === module) {
   try {
     const visualOnly = args.includes('--visual-only');
     const {voice, selection} = voiceOption(args.filter(arg => arg !== '--visual-only'));
+    const {authoredChapter, checkAuthoredVideo} = require('./authored-chapter.cjs');
+    const authored = authoredChapter();
+    if (!visualOnly && selection[0] === '--chapter' && selection.length === 2 && authored?.chapter.id === selection[1]) {
+      const filename = `ch${authored.chapter.number}${voice === 'male' ? '-male' : ''}.mp4`;
+      checkAuthoredVideo(authored, join(__dirname, '../out/video', filename), join(__dirname, '../out/review'), voice, checkAudioSilence);
+      return;
+    }
     const story = readStory();
     const {chapters} = selectStory(story, selection, 'check:video');
     const scene = selection[0] === '--scene' ? chapters[0].scenes[0] : undefined;

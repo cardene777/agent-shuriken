@@ -12,6 +12,15 @@ const {pageFrameProblems, singlePageCamera} = require('../src/videos/whiteboard/
 const people = require('../src/videos/whiteboard/board/pictureStoryboard');
 const {pictureChecks, framingChecks, arrowChecks, arrowEndpointChecks, stackChecks, containerChecks} = require('./readability.cjs');
 const story = readStory();
+if (process.argv[2] === '--chapter') {
+  const {authoredChapter, checkAuthoredBoards} = require('./authored-chapter.cjs');
+  const authored = authoredChapter();
+  if (authored?.chapter.id === process.argv[3] && process.argv.length === 4) {
+    const proof = checkAuthoredBoards(authored, require('node:path').join(__dirname, '../out/review'));
+    console.log('Board checks passed for ' + proof.stops.length + ' authored stops and the title board');
+    process.exit(0);
+  }
+}
 const {chapters: selected} = selectStory(story, process.argv.slice(2), 'check:boards');
 const selectedIds = new Set(selected.map(chapter => chapter.id));
 const chapters = boards.filter(board => selectedIds.has(board.id)).map(board => {

@@ -67,10 +67,11 @@ function decode(file, frames, format = 'gray') {
   return ff(['-i', file, '-an', '-vf', filter, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-']);
 }
 
-function checkApprovedStoryboard(file, review, report, extract) {
+function checkApprovedStoryboard(file, review, report, extract, authored) {
   const browserDelivery = !!checkDeliveryEncode(file);
   const {views, captions, title, wipes} = report.storyboard;
-  const story = JSON.parse(readFileSync(join(review, 'ch2-storyboard-checks.json'), 'utf8'));
+  const proof = JSON.parse(readFileSync(join(review, authored?.proof ?? 'ch2-storyboard-checks.json'), 'utf8'));
+  const story = authored ? proof.stops : proof;
   if (!views.length || story.map(view => view.id).join() !== views.map(view => view.id).join() ||
       story.some(view => view.invalid) || !captions.length) throw new Error('Missing approved and passing storyboard evidence');
   if (!title || title.start !== 0 || !(title.start < title.rest && title.rest < views[0].start)) {
@@ -79,8 +80,9 @@ function checkApprovedStoryboard(file, review, report, extract) {
   if (story.some((view, i) => JSON.stringify(view.heading) !== JSON.stringify(views[i].heading))) {
     throw new Error('Rendered scene headings do not match the approved storyboard');
   }
-  const presentationFolder = join(review, 'ch2-storyboard');
-  const presentation = JSON.parse(readFileSync(join(presentationFolder, 'presentation-checks.json'), 'utf8'));
+  const presentationFolder = join(review, authored?.stills ?? 'ch2-storyboard');
+  const presentation = authored ? proof.presentation
+    : JSON.parse(readFileSync(join(presentationFolder, 'presentation-checks.json'), 'utf8'));
   const openingReport = JSON.parse(readFileSync(file + '.opening.json', 'utf8'));
   const opening = {number: openingReport.opening?.[0], title: openingReport.opening?.[1]};
   const chrome = frame => ff(['-ss', (frame / report.fps).toFixed(9), '-i', file,
@@ -99,12 +101,13 @@ function checkApprovedStoryboard(file, review, report, extract) {
   const decoded = decode(file, frames);
   if (decoded.length !== frames.length * frameSize) throw new Error('Incomplete storyboard samples');
   const frameAt = frame => decoded.subarray(frames.indexOf(frame) * frameSize, (frames.indexOf(frame) + 1) * frameSize);
-  const checkColor = story.every(view => view.color?.contrast >= 4.5 && !view.color.failures.length);
+  const checkColor = authored ? proof.colors?.pass === true
+    : story.every(view => view.color?.contrast >= 4.5 && !view.color.failures.length);
   const colorFrames = [...new Set(views.flatMap(checkpointsFor))].sort((a, b) => a - b);
   const colorVideo = checkColor ? decode(file, colorFrames, 'rgb24') : null;
   if (colorVideo && colorVideo.length !== colorFrames.length * frameSize * 3) throw new Error('Incomplete color samples');
   const actualTitle = inkMask(frameAt(title.rest));
-  const expectedTitle = inkMask(decode(join(presentationFolder, 'title-card.png')));
+  const expectedTitle = inkMask(decode(join(presentationFolder, authored ? 'title.png' : 'title-card.png')));
   const titleDelta = maskDelta(actualTitle, expectedTitle);
   const failures = presentationProblems({opening: titleDelta.union &&
     (titleDelta.extra + titleDelta.missing) / titleDelta.union < .09 ? opening : null,
@@ -114,12 +117,19 @@ function checkApprovedStoryboard(file, review, report, extract) {
   const hasLedger = require('node:fs').existsSync(ledger);
   const speedIssues = fixedPenProblems([title, ...views]);
   if (hasLedger) {
-    const {chapterSamples, sampleStrokes, titleCard} = require('../src/chapterTwoCompositionSample');
     const {sectionHeading} = require('../src/videos/whiteboard/board/PresentationChrome');
     const {drawSchedule} = require('../src/videos/whiteboard/board/boardInk');
-    const curves = [{id: 'title', strokes: titleCard.strokes}, ...chapterSamples.map(view => ({
-      id: view.id, strokes: [...view.groups.flatMap(sampleStrokes), ...view.links ?? []],
-    }))];
+    let curves;
+    if (authored) {
+      const {title: card, boardStops, drawingFor} = require('./authored-chapter.cjs').authoredArtwork(authored);
+      curves = [{id: 'title', strokes: card.strokes},
+        ...boardStops.map((view, index) => ({id: view.id, strokes: drawingFor(index)}))];
+    } else {
+      const {chapterSamples, sampleStrokes, titleCard} = require('../src/chapterTwoCompositionSample');
+      curves = [{id: 'title', strokes: titleCard.strokes}, ...chapterSamples.map(view => ({
+        id: view.id, strokes: [...view.groups.flatMap(sampleStrokes), ...view.links ?? []],
+      }))];
+    }
     const measured = [title, ...views];
     for (const [i, {id, strokes}] of curves.slice().entries()) {
       const expected = drawSchedule(strokes, 0, report.fps).at(-1)?.end;
@@ -265,10 +275,11 @@ function checkApprovedStoryboard(file, review, report, extract) {
   }
   if (failures.length) throw new Error(failures.join('\n'));
   if (hasLedger) {
-    const evidence = JSON.parse(readFileSync(join(review, 'ch2-approval-evidence.json'), 'utf8'));
+    const evidence = authored ? proof.approvals : JSON.parse(readFileSync(join(review, 'ch2-approval-evidence.json'), 'utf8'));
+    const storyData = require('./authored-chapter.cjs').withAuthoredChapter(require('./story.cjs').readStory());
     require('./approved-proofs.cjs').verifyApprovals(ledger, {...evidence, entityColors: checkColor,
       ...require('./make-pages.cjs').reviewPageEvidence(
-        readFileSync(join(review, 'index.html'), 'utf8'), require('./story.cjs').readStory()),
+        readFileSync(join(review, 'index.html'), 'utf8'), storyData),
       fixedPenCadence: true, eraserEvents: !!wipes?.length, browserDelivery, completeRest: true}, 'video');
   }
   if (extract) {

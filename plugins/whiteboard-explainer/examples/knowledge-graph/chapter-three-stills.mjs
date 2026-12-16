@@ -209,7 +209,7 @@ function inspect(stop, file, artFile, marksFile, linesFile) {
   const entityLabelBoxes = geometry.filter(part => attachments.some(attachment => attachment.label === part.id));
   const labelSpacing = pairGaps(entityLabelBoxes,
     (a, b) => stop.view.mirrors ? 96 : Math.max(textSize(a), textSize(b)));
-  const arrowheads = links.map(({arrow}) => ({id: arrow.id, ...arrowheadMetrics(arrow.head,
+  const arrowheads = links.map(({arrow}) => ({id: arrow.id, ...arrow.head, ...arrowheadMetrics(arrow.head,
     rgbInk(actual, frame.width), geometry.filter(part => part.container))}));
   const minText = Math.min(...text.map(textSize));
   const supportingHeight = Math.max(0, ...geometry.filter(item => item.kind === 'object' &&
@@ -242,7 +242,8 @@ function inspect(stop, file, artFile, marksFile, linesFile) {
     failures.push('Comparison label boxes do not share mirrored positions and sizes');
   }
   return {id: stop.id, caption: stop.text, shape: stop.view.shape, fill, minText, balance, scale,
-    textClearance: clearance, tightLines: textClearances.filter(box => box.min < 24),
+    textBounds: text.map(({id, left, right, top, bottom}) => ({id, left, right, top, bottom})),
+    heading: stop.scene, textClearance: clearance, tightLines: textClearances.filter(box => box.min < 24),
     textGap: textSpacing.min, labelBoxGap: labelSpacing.min,
     partGap, paperGaps, treeGaps, captionMetrics: caption, arrowheads, relationLengths, edgeRun,
     labelAttachments: semantic.labelAttachments, mainSubjects: semantic.mainSubjects, enclosureCount: enclosures.length,
@@ -405,7 +406,8 @@ try {
       }).length),
       ...navigation,
     };
-    Object.assign(report, {approvals: evidence, colors, eraserFrames: outline});
+    Object.assign(report, {approvals: evidence, colors, eraserFrames: outline,
+      presentation: {opening: {number: title.opening.number, title: title.opening.title}, headingReference}});
     await writeFile(join(output, 'ch3-storyboard-checks.json'), JSON.stringify(report, null, 2) + '\n');
     verifyApprovals(new URL('approved.json', source), evidence, 'proof');
     report.approved = true;

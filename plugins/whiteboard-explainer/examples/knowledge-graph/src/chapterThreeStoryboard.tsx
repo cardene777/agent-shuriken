@@ -325,13 +325,43 @@ export function placement(view: View, art: Art) {
   return {placed, links, enclosures, judgeLine, scale: plan.scale};
 }
 
-type Shot = {index: number; progress: number; erase?: number; headingShift?: number; layer?: 'all' | 'marks' | 'lines' | 'art'};
-function Still({shots}: {shots: Shot[]}) {
-  const {index, progress, erase, headingShift = 0, layer = 'all'} = shots[useCurrentFrame()];
+export function drawingFor(index: number) {
   const stop = boardStops[index];
+  if (!stop) return title.strokes;
+  const {art} = frameRegions({headed: !!stop.scene});
+  const {placed, links, enclosures, judgeLine, scale} = placement(stop.view, art);
+  return [
+    ...judgeLine ? [judgeLine] : [],
+    ...placed.flatMap(part => part.strokes.map(stroke => ({
+      ...stroke,
+      draw: (progress: number) => <g transform={`translate(${part.x} ${part.y}) scale(${scale})`}>
+        {part.highlights.filter(highlight => highlight.word === stroke.id)
+          .map(highlight => <g key={highlight.id}>{highlight.draw(progress)}</g>)}
+        {stroke.draw(progress)}
+      </g>,
+    }))),
+    ...links.flatMap(({arrow, label}) => label ? [arrow, label] : [arrow]),
+    ...enclosures,
+  ];
+}
+
+const movingInk = [drawingFor(-1), ...boardStops.map((_, index) => drawingFor(index))];
+
+type Shot = {index: number; progress: number; erase?: number; headingShift?: number;
+  layer?: 'all' | 'marks' | 'lines' | 'art'; caption?: string; headingProgress?: number; captionOnly?: boolean};
+function Still({shots}: {shots: Shot[]}) {
+  const {index, progress, erase, headingShift = 0, layer = 'all', caption, headingProgress = progress, captionOnly} =
+    shots[useCurrentFrame()];
+  if (captionOnly) return <Stage background="transparent"><CaptionBand caption={caption ?? ''}/></Stage>;
+  const stop = boardStops[index];
+  const output = {width: frame.width, height: frame.height};
+  const wipe = (body: React.ReactNode, area: Art) => erase === undefined ? body : <BoardWipe
+    area={{x: area.x + area.width / 2, y: area.y + area.height / 2, w: area.width, h: area.height}}
+    camera={{x: 0, y: 0, ...output}} p={erase} sketched>{body}</BoardWipe>;
   if (!stop) return <Stage background="#fffef8">
-    <PresentationInk strokes={title.strokes} progress={progress} legacyPace/>
-    {progress === 1 && <CaptionBand caption={chapter.openingCaptions[0]}/>}
+    {wipe(<PresentationInk strokes={title.strokes} progress={progress} legacyPace/>,
+      {x: 400, y: 318, width: 1120, height: 314})}
+    <CaptionBand caption={caption ?? (progress === 1 ? chapter.openingCaptions[0] : '')}/>
   </Stage>;
   const {art} = frameRegions({headed: !!stop.scene, headingShift});
   const {placed, links, enclosures, judgeLine, scale} = placement(stop.view, art);
@@ -357,14 +387,13 @@ function Still({shots}: {shots: Shot[]}) {
     <PresentationInk strokes={marks} progress={progressByGroup.at(-1)!} legacyPace/>
   </>;
   const chrome = layer === 'all' && stop.scene;
-  const output = {width: frame.width, height: frame.height};
   return <Stage background="#fffef8">
     {chrome && <g transform={'translate(' + (['learn-from-facts', 'score-triples'].includes(chrome.id) ? 3 : 0) + ' ' + headingShift + ')'}>
-      <PresentationInk strokes={sectionHeading(chrome)} progress={progress} legacyPace/>
+      <PresentationInk strokes={sectionHeading(chrome)} progress={headingProgress} legacyPace/>
     </g>}
-    {erase === undefined ? body : <BoardWipe area={{x: art.x + art.width / 2, y: art.y + art.height / 2,
-      w: art.width, h: art.height}} camera={{x: 0, y: 0, ...output}} p={erase} sketched>{body}</BoardWipe>}
-    {layer === 'all' && progress === 1 && <CaptionBand caption={stop.text}/>}
+    {wipe(caption !== undefined && progress < 1
+      ? <PresentationInk strokes={movingInk[index + 1]} progress={progress} legacyPace/> : body, art)}
+    {layer === 'all' && <CaptionBand caption={caption ?? (progress === 1 ? stop.text : '')}/>}
   </Stage>;
 }
 

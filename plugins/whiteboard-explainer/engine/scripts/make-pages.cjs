@@ -4,12 +4,16 @@ const {readStory, captionId, selectStory, chapterVideoName} = require('./story.c
 const {escape} = require('./make-page.cjs');
 const {compositionRevision, sceneHashes} = require('./scene-hashes.cjs');
 const {chapterNumber, FPS, headingText, sceneBoard, sceneNumber} = require('./board-model.cjs');
+const {authoredLines, withAuthoredChapter} = require('./authored-chapter.cjs');
 
 const folder = join(__dirname, '..', 'out', 'review');
 const stillsDir = join(folder, 'stills');
 const manifest = join(stillsDir, 'scene-hashes.json');
 const stillPath = (scene, index) => 'stills/' + captionId(scene, index) + '.png';
-const hasStills = scene => scene.captions.every((_, index) => existsSync(join(folder, stillPath(scene, index))));
+const reviewId = (scene, index) => scene.approvedStills ? scene.captions[index].id : captionId(scene, index);
+const reviewStill = (scene, index) => scene.approvedStills
+  ? scene.approvedStills + '/' + reviewId(scene, index) + '.png' : stillPath(scene, index);
+const hasStills = scene => scene.captions.every((_, index) => existsSync(join(folder, reviewStill(scene, index))));
 const chapterVideo = (story, index, voice) => {
   const src = '../video/' + chapterVideoName(story, index, voice);
   return statSync(join(folder, src), {throwIfNoEntry: false})?.isFile() ? src : '';
@@ -101,6 +105,7 @@ function reviewPageEvidence(html, story) {
 }
 
 function writeSceneList(story, requireVoices = false) {
+  story = withAuthoredChapter(story);
   const proof = readManifest();
   if (proof['@composition']) {
     if (proof['@composition'] !== compositionRevision()) {
@@ -115,13 +120,15 @@ function writeSceneList(story, requireVoices = false) {
   const chapters = story.chapters.map((chapter, i) => ({
     ...chapter, number: i + 1, video: chapterVideo(story, i),
     maleVideo: chapterVideo(story, i, 'male'),
-    scenes: chapter.scenes.map((scene, j) => ({...scene, number: sceneNumber(i + 1, j + 1)})).filter(hasStills),
+    scenes: chapter.scenes.map((scene, j) => ({...scene, approvedStills: chapter.approvedStills,
+      number: sceneNumber(i + 1, j + 1)})).filter(hasStills),
   })).map(chapter => ({...chapter, report: voiceReport(chapter.video || chapter.maleVideo),
     maleReport: chapter.video && voiceReport(chapter.maleVideo)}));
   if (requireVoices) {
     const {narrationLines} = require('./narration.cjs');
     for (const chapter of chapters) {
-      const expected = narrationLines(story, story.chapters[chapter.number - 1]);
+      const original = story.chapters[chapter.number - 1];
+      const expected = original.approvedStills ? authoredLines(original) : narrationLines(story, original);
       if (!chapter.video || !chapter.maleVideo || !sameVoiceCues(chapter.report, chapter.maleReport) ||
           ![chapter.report, chapter.maleReport].every((report, i) =>
             report.voice === ['female', 'male'][i] && report.fps > 0 &&
@@ -142,7 +149,7 @@ function writeSceneList(story, requireVoices = false) {
   const numbered = (number, title) => '<span class="number">' + number + '</span> ' + heading(title);
   const chapterPlayer = chapter => {
     const matches = report => chapter.scenes.every(scene => scene.captions.every((line, index) =>
-      !line.narration || report?.clips?.[captionId(scene, index)]?.text === line.narration));
+      !line.narration || report?.clips?.[reviewId(scene, index)]?.text === line.narration));
 
     const video = chapter.video || chapter.maleVideo;
     if (!video) return '';
@@ -178,7 +185,7 @@ function writeSceneList(story, requireVoices = false) {
     (i ? '' : ' aria-current="page"') + '><span class="chapter-badge" aria-hidden="true">' + number +
     '</span><span data-option-title>' + heading(title) + '</span></a></li>').join('');
   const cueStart = (scene, report) => {
-    const frame = report?.cues?.find(cue => cue.id === captionId(scene, 0))?.start;
+    const frame = report?.cues?.find(cue => cue.id === reviewId(scene, 0))?.start;
     return Number.isFinite(frame) && report.fps > 0 ? frame / report.fps : '';
   };
   const contents = visible.map(({id, number, title, scenes, report, maleReport}, i) =>
@@ -192,19 +199,19 @@ function writeSceneList(story, requireVoices = false) {
     const credit = source.kind === 'paper' ? source.authors : source.detail;
     const details = [source.name, credit, source.venue, source.year].filter(Boolean).join(' ');
     return '<li><a href="' + escape(source.url) + '"><span class="source-kind" data-label="' + source.kind + '">' +
-      ui[source.kind] + '</span> ' + escape(details) + '</a></li>';
+      (ui[source.kind] ?? ui.implementation) + '</span> ' + escape(details) + '</a></li>';
   }).join('') + '</ul>' : '';
   const scenePanel = (scene, report) => {
-    const {timeline} = sceneBoard(scene.id);
+    const timeline = sceneBoard(scene.id)?.timeline;
     const starts = scene.captions.map((_, i) => {
-      const id = captionId(scene, i);
-      return report?.cues.find(cue => cue.id === id)?.start ?? timeline.slides.find(slide => slide.id === id).start;
+      const id = reviewId(scene, i);
+      return report?.cues.find(cue => cue.id === id)?.start ?? timeline?.slides.find(slide => slide.id === id)?.start ?? 0;
     });
     const stills = scene.captions.map((caption, index) => {
-      const id = captionId(scene, index);
+      const id = reviewId(scene, index);
       const approved = 'ch2-storyboard/' + id + '.png';
       const file = report?.storyboard?.views?.some(view => view.id === id) && existsSync(join(folder, approved))
-        ? approved : stillPath(scene, index);
+        ? approved : reviewStill(scene, index);
       const time = timestamp(starts[index] - starts[0]);
       return '<figure><a href="' + file + '" data-still><img src="' + file + '" alt="' + heading(caption.label) +
         '" width="1920" height="1080" loading="lazy"' + (caption.view === 'whole' ? ' data-whole' : '') +

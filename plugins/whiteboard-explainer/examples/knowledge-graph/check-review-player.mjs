@@ -6,7 +6,9 @@ import {pathToFileURL} from 'node:url';
 
 const args = process.argv.slice(2);
 const chapterOneScreenshotsOnly = args.includes('--chapter-one-screenshots-only');
-const [project, reviewPath] = args.filter(arg => arg !== '--chapter-one-screenshots-only').map(path => resolve(path));
+const authored = args.find(arg => arg.startsWith('--chapter='))?.slice('--chapter='.length);
+const [project, reviewPath] = args.filter(arg => arg !== '--chapter-one-screenshots-only' &&
+  !arg.startsWith('--chapter=')).map(path => resolve(path));
 if (!project || !reviewPath) throw new Error('Pass the scaffolded project and review directory');
 process.chdir(project);
 const require = createRequire(join(project, 'package.json'));
@@ -19,6 +21,67 @@ try {
   });
   await page.setViewport({width: 1280, height: 800, deviceScaleFactor: 1});
   const url = pathToFileURL(join(reviewPath, 'index.html')).href;
+  if (authored) {
+    await page.goto({url, timeout: 15000});
+    const start = await page.evaluate(chapter => {
+      const picker = document.querySelector('#chapter');
+      picker.querySelector('summary').click();
+      picker.querySelector(`[data-chapter-option="${chapter}"]`).click();
+      const panels = [...document.querySelectorAll('[data-chapter]:not([hidden])')];
+      const menus = [...document.querySelectorAll('[data-toc-chapter]:not([hidden])')];
+      const player = panels[0].querySelector('[data-player]');
+      const female = player.querySelector('[data-track="female"]');
+      const male = player.querySelector('[data-track="male"]');
+      if (panels.length !== 1 || panels[0].dataset.chapter !== chapter || menus.length !== 1 ||
+          menus[0].dataset.tocChapter !== chapter || !female || !male) throw new Error('Chapter or voice selector is incomplete');
+      const cues = JSON.parse(female.dataset.cues);
+      if (JSON.stringify(cues.map(cue => cue.id)) !== JSON.stringify(JSON.parse(male.dataset.cues).map(cue => cue.id))) {
+        throw new Error('Voice cues are out of sync');
+      }
+      const cue = cues[Math.floor(cues.length / 2)];
+      female.muted = male.muted = true;
+      female.currentTime = cue.start + .12;
+      player.scrollIntoView({block: 'center'});
+      return cue.id;
+    }, authored);
+    const results = [];
+    for (const voice of ['female', 'male']) {
+      const result = await page.evaluate(async ({chapter, voice, cueId}) => {
+        const player = document.querySelector(`[data-chapter="${chapter}"] [data-player]`);
+        if (player.dataset.player !== voice) player.querySelector('[data-voice]').click();
+        const track = player.querySelector(`[data-track="${voice}"]`);
+        const cues = JSON.parse(track.dataset.cues);
+        const cue = cues.find(cue => cue.id === cueId);
+        for (let i = 0; i < 160 && (track.readyState < 2 || track.seeking || track.currentTime < cue.start ||
+            track.currentTime >= cue.end); i++) await new Promise(resolve => setTimeout(resolve, 50));
+        if (track.currentTime < cue.start || track.currentTime >= cue.end) throw new Error('Voice switch lost its cue');
+        const epoch = track.currentTime;
+        const decoded = track.getVideoPlaybackQuality().totalVideoFrames;
+        let presented = 0, callback;
+        const count = () => {presented++; callback = track.requestVideoFrameCallback(count);};
+        callback = track.requestVideoFrameCallback(count);
+        try {
+          await track.play();
+          for (let i = 0; i < 80; i++) {
+            const frames = track.getVideoPlaybackQuality().totalVideoFrames - decoded;
+            if (track.currentTime > epoch + .15 && presented >= 2 && frames >= 2) {
+              if (track.videoWidth !== 1920 || track.videoHeight !== 1080) throw new Error('Video dimensions differ');
+              return {voice, cueId, frames, presented, elapsed: track.currentTime - epoch};
+            }
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          throw new Error('Video failed to decode after switching to ' + voice);
+        } finally {
+          track.cancelVideoFrameCallback(callback);
+        }
+      }, {chapter: authored, voice, cueId: start});
+      const {value: {data}} = await page._client().send('Page.captureScreenshot', {format: 'png'});
+      await writeFile(join(reviewPath, 'ch3-player-' + voice + '.png'), Buffer.from(data, 'base64'));
+      results.push(result);
+    }
+    console.log(JSON.stringify(results));
+    process.exitCode = 0;
+  } else {
   async function press(key, windowsVirtualKeyCode) {
     const event = {key, code: key, windowsVirtualKeyCode};
     await page._client().send('Input.dispatchKeyEvent', key === 'Enter'
@@ -312,6 +375,7 @@ try {
   }
   console.log(JSON.stringify({played, switched, switchedBack, chapterOne, chapterOneMale,
     chapterOneFemalePlayback, chapterOneMalePlayback, chapterTwoFemalePlayback, chapterTwoMalePlayback, paged, mobile, playerFrames}));
+  }
 } finally {
   await browser.close({silent: true});
 }
