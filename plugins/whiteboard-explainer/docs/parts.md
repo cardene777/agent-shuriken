@@ -17,6 +17,10 @@ Pass the drawing, centre and outline height to `referenceIllustration`. The boar
 
 The peeps are generic characters. Use hair silhouettes to tell them apart. See the [third-party notices](../NOTICE.md) for the source files and the Tabler license.
 
+## Relation drawings
+
+Use slot lines for correspondence, a tree for growth, a mirrored pair for comparison or separation, and ordered arrows for flow or cause. Keep entity labels under the art and relation labels at the arrow midpoint. Use a banner for a signpost and an open enclosure for an overview cluster. Supporting icons are limited to three body lines. For Quick, Draw! fallback art, use records marked `recognized: true`, keep the original stroke order, and list Google and CC BY 4.0 in the [asset notice](../NOTICE.md).
+
 ## Researcher
 
 Name, position, pose, neutral hair and scale. Draw head, hair, shoulders, face, name and gesture. The figure is about 3.3 body lines tall. Leave space below the shoulder line for the name. The available poses are pointing, holding paper, thinking and waving.

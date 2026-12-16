@@ -13,6 +13,8 @@ Talk to the user in the language they write in.
 4. Check the transitions between chapters. Point to the chapter, scene, and caption when reporting a change. Follow the [board rules](../../docs/board-rules.md).
 5. Run the check again and regenerate the stills and scene list after edits. Review the regenerated page before any video render the user requests.
 
+Review every captioned still before showing the owner. Confirm that the drawing expresses the caption’s relation, then check safe area, spacing, arrow endpoints and length, label wrapping, and mirrored alignment. Review the opening and final overview too. Keep approved earlier chapters fixed and report any newly detected issues.
+
 - One big sheet. Follow one connected diagram across the scene. Check for a whole-sheet hold and use surrounding ink to tell whether the camera returns to the same mark. Flag repeated copies, unrelated mini-boards, or an invisible page change. Inspect the full video at two frames per second. After looking away, identify the current place, where the camera went, and the marks that changed.
 - Breathing room around arrows. Check the shaft leaves its source edge and the head meets and points into the target edge. Look again after a merge or other board change. Follow each highlight along the underlying arrow and check that labels clear neighboring lines.
 - Everything enters by being drawn. In the video, trace each box outline, follow each arrow from its tail, and watch words, icons, and highlights form in caption order. Flag ink that appears fully formed when a step swaps content or changes opacity. A camera pan can bring already drawn ink back into view.

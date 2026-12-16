@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add relation-based still composition guidance and measurable review checks.
+
 - Give researcher and paper illustrations their own adjacent pages and preview the two-page pullback.
 
 - Keep approved teaching text and preview the illustrated paper and tool introductions on those same pages.

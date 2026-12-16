@@ -2,7 +2,17 @@
 
 Compose one illustration, then place overlapping 16:9 camera windows around its ideas. Centre each focal drawing and keep text and marks inside a 5% inset. Connect two lesson drawings that already carry meaning, using a short straight or gently curved arrow. Use the same visible lesson parts again in overlapping views when useful. Keep its ends and shaft fully visible in every resting view that contains it, and at least 12 px from other strokes and text. Use the [drawing parts](parts.md) for recurring marks and the [visual references](references.md) for pacing ideas.
 
-Symmetric comparison frames may fill up to the safe area. Align each pair’s drawings and label boxes across the centreline and leave the caption band clear.
+## Compose the relation
+
+Name the one relation in the resting caption before placing any part. Draw word-to-slot lines for correspondence, branches for growth, a mirrored pair for comparison or separation, and a left-to-right or top-down sequence for flow or cause. Use another row when a row would have more than four items or a group's aspect would exceed 4:1.
+
+Draw the main subjects large, using the licensed parts where useful. The three-line-height cap is for supporting icons. Put entity names in label boxes below their drawings and put relation names beside the midpoint of their arrows. Bind both ends of each relation arrow, keep its path in open space, and give it at least 120 px of length. Reject a parallel run longer than 150 px in the outer 120 px of the ink bounds. Give a signpost a banner and use containers where they carry meaning. Mark one subject in red and use at most three text levels.
+
+Keep labels at least one text height apart and boxes at least a box height apart. Leave 24 px from text to unrelated lines. Within the 5% safe area above the caption, aim for 60–80% width and 50–75% height and keep the ink center within 5%. Symmetric comparison frames may fill up to the safe area. Use equal y and sizes on shared alignment lines and center every unwrapped label under its drawing.
+
+Inspect every captioned still, including the opening and the overview, and show the page to the owner before rendering video. The overview shows the grown drawing. Add loose enclosures at that point where needed and show the eraser when wiping obsolete ink.
+
+Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a legacy PNG. For new compositions, also pass measured labels, parts and relation arrows to `scripts/still-layout.cjs` as in the knowledge graph sample. Bounding boxes alone cannot identify an arrow's subject or label.
 
 In the final overview, group each scene into one cluster aligned with neighbouring clusters along the reading path. Keep the nearest other cluster at least 1.5 times farther away than the largest nearest-neighbour gap among the drawing parts in either cluster. Keep names, papers and labels near their respective drawings, and put each edge label above its own arrow. Fill the whole-view frame to within 5–7% of each edge at the original drawing size.
 

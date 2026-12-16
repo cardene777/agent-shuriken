@@ -7,6 +7,10 @@
 - カーンアカデミーの解説動画とメイヤーの原則から、要点だけを書き、言葉を指す絵の近くに置き、語る時に描く構成を採りました。[カーンアカデミー](https://blog.khanacademy.org/how-khan-academy-videos-are-made-to-help-you-learn/)・[メイヤーの原則](https://www.unh.edu/teaching-learning-resource-hub/sites/default/files/media/2023-06/itow-research-based-principles-for-designing-multimedia-instruction-mayer.pdf)・[メイヤーとフィオレラの論文](https://www.sciencedirect.com/science/article/pii/S2211368121000231)
 - 放送とゲーム機の画面の余白を参考に、このスキルでは各辺から約5%内側に絵や文字を置きます。[ITU-R BT.1848](https://www.itu.int/rec/R-REC-BT.1848/en)・[テレビ画面の余白](https://learn.microsoft.com/en-us/windows/desktop/DxTechArts/introduction-to-the-10-foot-experience-for-windows-game-developers)・[Xboxの配信画面の余白](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/common/game-streaming/game-streaming-custom-resolution-best-practices)
 
+- 図形や矢印に字を結び付け、矢印の両端を図形につなぎます。[Excalidrawの要素](https://github.com/excalidraw/excalidraw/blob/master/dev-docs/docs/%40excalidraw/excalidraw/api/excalidraw-element-skeleton.mdx)
+- 並べる時と囲む時の間隔を数値で指定します。強調線と字の間にも余白を取ります。[Manimの配置](https://docs.manim.community/en/stable/reference/manim.mobject.mobject.Mobject.html#manim.mobject.mobject.Mobject.arrange)・[囲み](https://docs.manim.community/en/stable/reference/manim.mobject.geometry.shape_matchers.SurroundingRectangle.html)・[Rough Notation](https://roughnotation.com/)
+- 日本語の字幕を表示中に読めるようにし、関係を示せる場合に絵を囲みます。[Netflixの日本語字幕ガイド](https://partnerhelp.netflixstudios.com/hc/en-us/articles/215767517-Japanese-Timed-Text-Style-Guide)・[NISTのスケッチノート](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.1265.pdf)
+
 ## ライブラリと道具
 
 - [excalidraw-animate](https://github.com/dai-shi/excalidraw-animate)は図の要素を一つずつ動かします。[Excalidraw Smart Presentation](https://github.com/excalidraw-smart-presentation/excalidraw-smart-presentation.github.io)は同じキャンバス上の枠をカメラの移動先に使います。

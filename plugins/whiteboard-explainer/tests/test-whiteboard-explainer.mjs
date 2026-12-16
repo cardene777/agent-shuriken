@@ -17,6 +17,7 @@ const fixture = path.join(scratch, 'privacy-fixture');
 const audit = path.join(installed, 'tools/privacy-audit.py');
 const manifest = path.join(repo, '.claude-plugin/marketplace.json');
 const wordList = process.argv[2];
+const stillsOnly = process.argv.includes('--stills-only');
 const require = createRequire(import.meta.url);
 const {checkReadability, checkSelection} = require('./readability-checks.cjs');
 const {checkFrames, frameProblems} = require('../engine/scripts/check-video.cjs');
@@ -86,6 +87,10 @@ function checkChapterFilter(html, chapters) {
 }
 const results = [];
 async function check(name, test) {
+  if (stillsOnly && ['render-on-request', 'chapter-video-in-scene-list'].includes(name)) {
+    console.log(`skip: ${name} (requires video render)`);
+    return;
+  }
   try {
     await test();
     results.push(true);
