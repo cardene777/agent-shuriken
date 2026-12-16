@@ -22,17 +22,18 @@ const {pathSamples} = require('./src/videos/whiteboard/kit');
 for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns.ts', 'chapterTwoApprovedInk.json']) {
   await copyFile(new URL('./src/' + file, import.meta.url), join(project, 'src', file));
 }
-const {samples, chapterSamples, sampleStrokes, titleCard, compositionFor} = require('./src/chapterTwoCompositionSample');
+const {samples, chapterSamples, chapterColorSamples, sampleStrokes, titleCard, compositionFor} = require('./src/chapterTwoCompositionSample');
 const {captionMetrics, captionProblems, headingMetrics, presentationPixels, presentationProblems, headingBottom} = require('./scripts/check-presentation.cjs');
 const {frame, frameRegions} = require('./src/videos/whiteboard/board/compositionLayout.cjs');
 const {makeContactSheet, requireCompositionReview} = require('./scripts/composition-review.cjs');
 const {eraserPixels, penPathProblems} = require('./src/videos/whiteboard/board/presentationMotion.cjs');
 const {verifyApprovals} = require('./scripts/approved-proofs.cjs');
-const chapterLayout = process.argv.includes('--chapter-stills');
+const colorSample = process.argv.includes('--color-sample');
+const chapterLayout = colorSample || process.argv.includes('--chapter-stills');
 const auditOnly = process.argv.includes('--audit-only');
 const headingShift = Number(process.argv.find(arg => arg.startsWith('--heading-shift='))?.slice(16) ?? 0);
 const auditIds = process.argv.find(arg => arg.startsWith('--audit-ids='))?.slice(12).split(',');
-const base = chapterLayout ? 'ch2-storyboard' : 'ch2-compose-sample';
+const base = colorSample ? 'color-sample' : chapterLayout ? 'ch2-storyboard' : 'ch2-compose-sample';
 const story = readStory();
 const chapter = story.chapters.find(chapter => chapter.id === 'extract-with-rules');
 const board = videoBoards.find(board => board.id === chapter.id);
@@ -459,6 +460,68 @@ const fmt = (n, digits = 1) => n.toFixed(digits);
 const jpeg = file => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', file, '-frames:v', '1', '-vf', 'scale=960:540',
   '-c:v', 'mjpeg', '-f', 'image2pipe', '-']).toString('base64');
 
+function sampleTextContrast() {
+  const {entityPalette, sourceHighlightOpacity} = require('./src/videos/whiteboard/board/entityPalette');
+  const {boardInk, boardAccent} = require('./src/videos/whiteboard/board/teachingDrawingParts');
+  const {caption} = require('./src/videos/whiteboard/board/presentation-layout.json');
+  const rgb = hex => hex.slice(1).match(/../g).map(channel => parseInt(channel, 16));
+  const luminance = channels => channels.map(value => value / 255)
+    .map(srgb => srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4)
+    .reduce((total, value, i) => total + value * [.2126, .7152, .0722][i], 0);
+  const contrast = (foreground, background) => {
+    const [dark, light] = [luminance(rgb(foreground)), luminance(background)].sort((a, b) => a - b);
+    return (light + .05) / (dark + .05);
+  };
+  const board = rgb('#fffef8');
+  const inUse = [...new Set(Object.values(entityPalette))];
+  return Math.min(contrast('#ffffff', rgb(caption.background)),
+    ...[boardInk, boardAccent, ...inUse].map(color => contrast(color, board)),
+    ...inUse.map(color => contrast(boardInk, rgb(color).map((channel, i) =>
+      Math.round(channel * sourceHighlightOpacity + board[i] * (1 - sourceHighlightOpacity))))));
+}
+
+async function saveColorSample(panels, report) {
+  const baseline = JSON.parse(await readFile(join(review, 'ch2-approval-evidence.json'), 'utf8'));
+  const every = test => report.every(test);
+  verifyApprovals(new URL('./approved.json', import.meta.url), {...baseline,
+    headings: every(view => !!view.headingBounds),
+    captionStyle: every(view => !captionProblems(view.captionMetrics).length),
+    relationShape: every(view => !!view.layoutShape && !view.invalid),
+    centering: every(view => view.balance.pass),
+    mirrored: every(view => view.layoutShape !== 'comparison' || !!view.comparison),
+    entities: every(view => !view.problems.detachedLabels.length && !view.problems.freeText.length),
+    arrows: every(view => !view.problems.facingPorts.length && !view.problems.arrowObstructions.length),
+    spacing: every(view => !view.problems.neighbouringGroups.length && !view.problems.partClearance.length && !view.invalid),
+  }, 'proof');
+  const images = join(review, base);
+  await mkdir(images, {recursive: true});
+  const reference = 'ch1-reference.png';
+  // Both the source highlights and the typed graph are visible at this point in the example.
+  execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-ss', '67.18', '-i', join(project, 'out/video/ch1.mp4'),
+    '-frames:v', '1', join(images, reference)]);
+  for (const {id} of report) for (const side of ['before', 'after']) {
+    const name = id + '-' + side + '.png';
+    await rename(join(scratch, name), join(images, name));
+  }
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Chapter 2 color sample</title>
+<style>
+body{margin:0;background:#f4f5f2;color:#24343a;font:16px/1.5 system-ui}
+main{max-width:1440px;padding:24px;margin:auto}h1{margin:0}h2{font-size:1.15rem;margin:1.5rem 0 .6rem}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(320px,1fr));gap:16px;overflow-x:auto}
+figure{margin:0}figcaption{padding-bottom:4px;font-weight:600}img{display:block;width:100%;height:auto}
+.reference{width:min(100%,720px)}a{display:block}
+</style>
+<main><h1>Chapter 2 color sample</h1>
+<p>Chapter 1’s palette identifies people, places, things and awards. Arrows take the color of the entity they point to.</p>
+<section><h2>Chapter 1 reference</h2><figure class="reference"><a href="${base}/${reference}">
+<img src="${base}/${reference}" width="1920" height="1080" alt="Chapter 1 board with color-coded entities and arrows">
+</a></figure></section>
+${panels.join('\n')}</main></html>`;
+  await writeFile(join(review, base + '-checks.json'), JSON.stringify({textContrast: sampleTextContrast(), stills: report}, null, 2) + '\n');
+  await writeFile(join(review, base + '.html'), html);
+}
+
 const entryFolder = await mkdtemp(join(project, 'src/.compose-sample-'));
 await mkdir(review, {recursive: true});
 const scratch = await mkdtemp(join(review, '.compose-sample-'));
@@ -473,14 +536,19 @@ try {
   const panels = [];
   const report = [];
   const beforeFolder = join(review, base + '-before');
-  if (chapterLayout) await mkdir(beforeFolder, {recursive: true});
+  if (chapterLayout && !colorSample) await mkdir(beforeFolder, {recursive: true});
   const invalid = [];
   const graphFrames = [];
   const eraserFrames = [];
   let title;
   let headingReference;
   const captionReference = join(review, 'ch1-caption-frame-330.png');
-  if (chapterLayout && !auditIds) {
+  if (colorSample) {
+    headingReference = headingMetrics(presentationPixels(pixels(captionReference)).heading);
+    if (!headingReference) throw new Error('Chapter 1 reference frame must show its heading');
+    if (sampleTextContrast() < 4.5) throw new Error('Sample text contrast is below 4.5:1');
+  }
+  if (chapterLayout && !auditIds && !colorSample) {
     if (!await access(captionReference).then(() => true, () => false)) {
       execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', join(review, '../video/ch1.mp4'),
         '-vf', 'select=eq(n\\,330)', '-frames:v', '1', captionReference]);
@@ -521,7 +589,8 @@ try {
     panels.push(`<section><h2 lang="ja">${escape(opening.number + ' ' + opening.title)}</h2>
       <figure><img src="data:image/jpeg;base64,${jpeg(title)}" alt="${escape(opening.title)}" width="960" height="540"></figure></section>`);
   }
-  for (const [index, sample] of (chapterLayout ? chapterSamples : samples).entries()) {
+  const views = colorSample ? chapterColorSamples : chapterLayout ? chapterSamples : samples;
+  for (const [index, sample] of views.entries()) {
     if (auditOnly && auditIds && !auditIds.includes(sample.id)) continue;
     const beat = beats.find(beat => sample.id === 'whole-captioned' ? beat.whole : beat.line === sample.id && !beat.whole);
     const caption = sample.id === 'opening' ? narrationLines(story, chapter)[0].text
@@ -535,14 +604,15 @@ try {
     const savedBefore = chapterLayout ? join(beforeFolder, sample.id + '.png') : join(review, base, sample.id + '-before.png');
     const oldFrame = join(review, 'ch2-storyboard', sample.id + '.png');
     const hasBefore = await access(savedBefore).then(() => true, () => false);
-    if (chapterLayout && !hasBefore) await copyFile(oldFrame, savedBefore);
-    await copyFile(chapterLayout || hasBefore ? savedBefore : oldFrame, before);
+    if (chapterLayout && !hasBefore && !colorSample) await copyFile(oldFrame, savedBefore);
+    await copyFile(!colorSample && (chapterLayout || hasBefore) ? savedBefore : oldFrame, before);
     const nonPairLines = sample.pairBoxPadding ? join(scratch, sample.id + '-non-pair-lines.png') : null;
     const layers = [[after, 'all'], [body, 'body'], [marks, 'marks'], [lines, 'lines'], [boxes, 'boxes']];
     if (nonPairLines) layers.push([nonPairLines, 'non-pair-lines']);
     for (const [output, layer] of layers) {
-      const inputProps = {caption, layer, chapterLayout, headingShift};
-      const composition = await selectComposition({...renderer, id: chapterLayout ? 'chapter-two-caption-designs' : 'chapter-two-composition-sample', inputProps});
+      const inputProps = {caption, layer, chapterLayout, headingShift, colorSample};
+      const id = colorSample ? 'chapter-two-color-sample' : chapterLayout ? 'chapter-two-caption-designs' : 'chapter-two-composition-sample';
+      const composition = await selectComposition({...renderer, id, inputProps});
       await renderStill({...renderer, composition, inputProps, frame: index, output, imageFormat: 'png'});
     }
     const m = measure(sample, body, marks, lines, boxes, nonPairLines);
@@ -563,6 +633,15 @@ try {
     if (sample.comparison) graphFrames.push(body);
     const signpost = graphFrames.length === 2 && sample.comparison ? checkSameGraph(...graphFrames) : undefined;
     if (m.invalid) invalid.push(sample.title);
+    if (colorSample) {
+      const figures = ['before', 'after'].map(side => {
+        const file = `${base}/${sample.id}-${side}.png`;
+        return `<figure><figcaption>${side === 'before' ? 'Current' : 'Chapter 1 palette'}</figcaption>
+        <a href="${file}"><img src="${file}" width="1920" height="1080" loading="lazy" alt="${escape(sample.title + ' ' + side)}"></a></figure>`;
+      });
+      panels.push(`<section><h2 lang="ja">${escape(sample.title)}</h2><div class="pair">${figures.join('')}</div></section>`);
+      continue;
+    }
     const heights = sample.pairBoxPadding
       ? ['person', 'flask', 'cross'].map(part => {
         const heights = Object.entries(m.mainHeights).filter(([id]) => id.endsWith('-' + part)).map(([, height]) => height);
@@ -611,7 +690,13 @@ try {
       </dl>`)}
     </div>${chapterLayout ? `<details><summary>Before</summary>${panel('before', before, '')}</details>` : ''}</section>`);
   }
-  if (auditOnly) {
+  if (colorSample) {
+    if (invalid.length) {
+      await writeFile(join(review, base + '-failed-checks.json'), JSON.stringify(report, null, 2) + '\n');
+      throw new Error('Color sample failed still checks: ' + invalid.join(', '));
+    }
+    await saveColorSample(panels, report);
+  } else if (auditOnly) {
     await writeFile(join(review, base + (auditIds ? '-audit-selection' : '-audit-baseline') + '.json'), JSON.stringify(report, null, 2) + '\n');
     process.exitCode = invalid.length ? 1 : 0;
   } else {

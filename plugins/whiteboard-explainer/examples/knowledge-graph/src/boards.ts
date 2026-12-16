@@ -1,8 +1,9 @@
-import {createElement, Fragment} from 'react';
+import {createElement} from 'react';
 import {reversePath} from '@remotion/paths';
 import story from '../story.json';
 import {chapterTwoProof} from './chapterTwoProof';
 import {sideAttachment} from './videos/whiteboard/board/boardParts';
+import {legacyMaterialHighlight, SourceHighlight} from './videos/whiteboard/board/entityPalette';
 import {
   closeView, graphArrow, graphBox, graphBoxSize, jobLabel, liftedWord, pageCell, phraseRow, phraseSlot,
   sheetView, sourceDocumentPage, teachingArrow, teachingCard, teachingColors, teachingHeading, teachingLabel, type PhraseSlot,
@@ -12,7 +13,7 @@ import type {ReviewPage} from './videos/whiteboard/board/pageLayout';
 import {colors} from './videos/whiteboard/board/boardKit';
 import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, splitCaption, type BoardSlide, type CameraRect} from './videos/whiteboard/board/timeline';
-import {MarkerTip, PathArrow, Writing, writingWidth, type Point} from './videos/whiteboard/kit';
+import {PathArrow, Writing, writingWidth, type Point} from './videos/whiteboard/kit';
 import {enclosure, icon, label, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
 
 export {FPS};
@@ -35,8 +36,8 @@ const graphNodes = {
 } as const;
 const terms = [
   {text: names.marie, color: people}, {text: names.prize, color: violet},
-  {text: names.radioactivity, color: colors.teal}, {text: names.university, color: colors.teal},
-  {text: names.pierre, color: people}, {text: names.radium, color: colors.teal},
+  {text: names.radioactivity, color: legacyMaterialHighlight.thing}, {text: names.university, color: colors.teal},
+  {text: names.pierre, color: people}, {text: names.radium, color: legacyMaterialHighlight.thing},
   {text: names.alias, color: people},
 ];
 export const sourceSentences = documentLines.map(lines => lines.join(''));
@@ -52,10 +53,7 @@ function highlightWords(stroke: Stroke, highlights = terms): Stroke[] {
     const start = left + writingWidth(text.slice(0, index), size);
     const width = writingWidth(word, size);
     return {id: stroke.id + '-highlight-' + index, weight: 1, inkLength: width, mark: {...mark, virtual: true},
-      draw: p => createElement(Fragment, null,
-        createElement('rect', {x: start, y: y - size * .56,
-          width: width * p, height: size * 1.12, rx: 9, fill: color, opacity: .2}),
-        p < 1 && createElement(MarkerTip, {x: start + width * p, y, color, angle: 37}))};
+      draw: p => createElement(SourceHighlight, {left: start, y, width, size, color, progress: p})};
   });
 }
 

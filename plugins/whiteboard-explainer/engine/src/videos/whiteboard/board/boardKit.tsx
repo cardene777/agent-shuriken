@@ -9,11 +9,12 @@ import {BoardWipe} from './BoardWipe';
 import {PageTurn} from './PageTurn';
 import {boardTimelineState, type BoardTimeline} from './timeline';
 import {boardInkFrame, type DrawStroke} from './boardInk';
+import {entityPalette} from './entityPalette';
 
 export const BOARD = {width: 3840, height: 2160} as const;
 export const colors = {
   ink: '#24343a',
-  teal: '#167f8c',
+  teal: entityPalette.place,
   gold: '#b8892a',
   vermilion: '#c8553d',
   quiet: '#555663',

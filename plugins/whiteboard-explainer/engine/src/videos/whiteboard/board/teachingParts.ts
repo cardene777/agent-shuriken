@@ -4,11 +4,14 @@ import {colors} from './boardKit';
 import {enclosure, icon, label, pen, portedEdge, type Mark, type Stroke} from '../part1/chapterCore';
 import {writingWidth, type IconName, type Point} from '../kit';
 import type {CameraRect} from './timeline';
+import {entityPalette} from './entityPalette';
 
 const body = 56;
 const heading = 75;
 const annotation = 49;
-export const teachingColors = {violet: '#5147ba', people: '#996621', document: '#617579'};
+export const teachingColors: {violet: string; people: string; document: string} = {
+  violet: entityPalette.award, people: entityPalette.person, document: entityPalette.thing,
+};
 
 export function teachingHeading(id: string, text: string, at: Point, color = teachingColors.violet) {
   return boardHeading(id, text, at.x, at.y, heading, color);

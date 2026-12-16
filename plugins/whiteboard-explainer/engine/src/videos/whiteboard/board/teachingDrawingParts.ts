@@ -2,6 +2,7 @@ import {createElement} from 'react';
 import {enclosure, icon, label, leftLabel, pen, type Stroke} from '../part1/chapterCore';
 import {writingWidth, type IconName, type Point} from '../kit';
 import {researcherCharacter, type PictureInk} from './pictureStoryboard';
+import {entityPalette, SourceHighlight, type EntityKind} from './entityPalette';
 
 export const bodySize = 48;
 export const drawingClearance = 12;
@@ -122,6 +123,17 @@ export function highlightedSentence(id: string, words: readonly string[], x: num
   });
 }
 
+export function sentenceTypeHighlights(words: readonly Stroke[], types: Partial<Record<number, EntityKind>>): Stroke[] {
+  return words.flatMap((word, i) => {
+    const kind = types[i];
+    if (!kind) return [];
+    const {text, textSize: size, textLeft: left, y} = word.mark!;
+    const width = writingWidth(text!, size!);
+    return [{id: word.id + '-type-highlight', weight: 1, draw: (progress: number) =>
+      createElement(SourceHighlight, {left: left!, y, width, size: size!, color: entityPalette[kind], progress})}];
+  });
+}
+
 export function patternSlot(id: string, kind: Kind | '型', x: number, y: number, width = kind === '場所' ? 150 : 112) {
   const left = x - width / 2, right = x + width / 2;
   return [{...pen(id + '-outline', `M${left+9} ${y-38} Q${x} ${y-41} ${right-9} ${y-38} Q${right} ${y-37} ${right} ${y-28}
@@ -139,7 +151,8 @@ export function graphNode(id: string, name: string, kind: Kind, x: number, y: nu
   ];
 }
 
-export function connector(id: string, from: Point, to: Point, options: {bend?: Point; arrow?: boolean; accent?: boolean} = {}): ConnectorStroke {
+export function connector(id: string, from: Point, to: Point,
+  options: {bend?: Point; arrow?: boolean; accent?: boolean; color?: string} = {}): ConnectorStroke {
   const start = options.bend ?? from;
   const length = Math.hypot(to.x - start.x, to.y - start.y);
   const dx = (to.x - start.x) / length, dy = (to.y - start.y) / length;
@@ -147,7 +160,8 @@ export function connector(id: string, from: Point, to: Point, options: {bend?: P
   const shaft = options.bend ? `Q${start.x} ${start.y} ${tip}` : `L${tip}`;
   const head = options.arrow === false ? '' :
     ` L${to.x - 18*dx - 12*dy} ${to.y - 18*dy + 12*dx} L${tip} L${to.x - 18*dx + 12*dy} ${to.y - 18*dy - 12*dx}`;
-  return {...pen(id, `M${from.x} ${from.y} ${shaft}${head}`, options.accent ? boardAccent : boardInk, 7), connector: {from, to}};
+  const color = options.color ?? (options.accent ? boardAccent : boardInk);
+  return {...pen(id, `M${from.x} ${from.y} ${shaft}${head}`, color, 7), connector: {from, to}};
 }
 
 type PortPart = {id: string; x: number; y: number; width: number; height: number};

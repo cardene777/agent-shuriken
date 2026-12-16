@@ -5,8 +5,9 @@ import {writingWidth} from './videos/whiteboard/kit';
 import {openEnclosure} from './videos/whiteboard/board/continuousSheet';
 import {referenceIllustration} from './videos/whiteboard/board/referenceIllustrations';
 import {compactGroupScale, frameRegions} from './videos/whiteboard/board/compositionLayout.cjs';
+import {entityPalette, type EntityKind} from './videos/whiteboard/board/entityPalette';
 import {boardInk, bubble, computer, connector, documentStack, facingConnector, highlightedSentence,
-  letter, paperSheet, resultMark, symbol} from './videos/whiteboard/board/teachingDrawingParts';
+  letter, paperSheet, resultMark, sentenceTypeHighlights, symbol} from './videos/whiteboard/board/teachingDrawingParts';
 
 const {material, terms} = story.example;
 const chapter = story.chapters.find(chapter => chapter.id === 'extract-with-rules')!;
@@ -17,19 +18,20 @@ for (const [parts, source] of [[researchWords, material[0]], [discoveryWords, ma
   if (parts.join('') !== source.join('')) throw new Error('A captioned example must preserve the source sentence');
 }
 const point = (x: number, y: number) => ({x, y});
-const words = (id: string, text: string, x: number, y: number, size = 58) => letter(id, text, x, y, size);
-const arrow = (id: string, x: number, y: number, endX: number, endY: number) =>
-  connector(id, point(x, y), point(endX, endY));
-const stroke = (id: string, path: string) => pen(id, path, boardInk, 5);
-const edgeLabel = (id: string, text: string, x: number, y: number, relationFor: string, size = 58) =>
-  ({...words(id, text, x, y, size), relationFor});
-const boundArrow = (id: string, from: ReturnType<typeof point>, to: ReturnType<typeof point>, boundDrawings: string[]) =>
-  ({...connector(id, from, to), boundDrawings});
+const words = (id: string, text: string, x: number, y: number, size = 58, color = boardInk) =>
+  letter(id, text, x, y, size, color);
+const arrow = (id: string, x: number, y: number, endX: number, endY: number, color?: string) =>
+  connector(id, point(x, y), point(endX, endY), {color});
+const stroke = (id: string, path: string, color = boardInk) => pen(id, path, color, 5);
+const edgeLabel = (id: string, text: string, x: number, y: number, relationFor: string, size = 58, color = boardInk) =>
+  ({...words(id, text, x, y, size, color), relationFor});
+const boundArrow = (id: string, from: ReturnType<typeof point>, to: ReturnType<typeof point>, boundDrawings: string[], color?: string) =>
+  ({...connector(id, from, to, {color}), boundDrawings});
 
-function entity(id: string, text: string, x: number, y: number, size = 56, height = 118) {
+function entity(id: string, text: string, x: number, y: number, size = 56, height = 118, color = boardInk) {
   const width = writingWidth(text, size) + 68;
   return {x, y, width, height, drawing: [
-    enclosure(id + '-outline', x, y, width, height, boardInk), words(id + '-text', text, x, y - 1, size),
+    enclosure(id + '-outline', x, y, width, height, color), words(id + '-text', text, x, y - 1, size, color),
   ]};
 }
 
@@ -49,32 +51,33 @@ function quotedSentence(id: string, parts: readonly string[], y: number, size: n
 }
 
 function nameBelow(id: string, text: string, drawing: string, x: number, bottom: number, size = 56,
-  baselineOffset = -1, height = 118, supporting = false) {
+  baselineOffset = -1, height = 118, supporting = false, color = boardInk) {
   const y = bottom + 35 + height / 2;
-  const [box, label] = entity(id, text, x, y, size, height).drawing;
+  const [box, label] = entity(id, text, x, y, size, height, color).drawing;
   return [{...box, attachment: {drawing, label: box.id, supporting}},
-    baselineOffset === -1 ? label : words(label.id, text, x, y + baselineOffset, size)];
+    baselineOffset === -1 ? label : words(label.id, text, x, y + baselineOffset, size, color)];
 }
 
 function pictured(id: string, label: string, drawing: Parameters<typeof referenceIllustration>[1],
-  x: number, bottom: number, height: number, name = id + '-name'): StillStroke[] {
+  x: number, bottom: number, height: number, name = id + '-name', color?: string): StillStroke[] {
   return [
     {...referenceIllustration(id, drawing, x, bottom - height / 2, height),
       mainSubject: drawing.startsWith('peep-') ? 'person' : 'object'},
-    ...nameBelow(name, label, id, x, bottom),
+    ...nameBelow(name, label, id, x, bottom, undefined, undefined, undefined, false, color),
   ];
 }
 
-function researchGraph() {
+function researchGraph(typed = false) {
   const baseline = 590;
+  const {person, place, thing} = typed ? entityPalette : {person: boardInk, place: boardInk, thing: boardInk};
   return [
-    ...pictured('research-place', terms.university, 'building', 412, baseline, 205),
-    ...pictured('research-person', terms.marie, 'peep-bun', 960, baseline, 355),
-    ...pictured('research-object', terms.radioactivity, 'flask', 1508, baseline, 205),
-    boundArrow('research-at', point(855, 492), point(510, 492), ['research-person', 'research-place']),
-    boundArrow('research-studied', point(1065, 492), point(1443, 492), ['research-person', 'research-object']),
-    edgeLabel('research-at-label', captions.at, 683, 413, 'research-at', 64),
-    edgeLabel('research-studied-label', captions.studied, 1254, 413, 'research-studied'),
+    ...pictured('research-place', terms.university, 'building', 412, baseline, 205, undefined, place),
+    ...pictured('research-person', terms.marie, 'peep-bun', 960, baseline, 355, undefined, person),
+    ...pictured('research-object', terms.radioactivity, 'flask', 1508, baseline, 205, undefined, thing),
+    boundArrow('research-at', point(855, 492), point(510, 492), ['research-person', 'research-place'], place),
+    boundArrow('research-studied', point(1065, 492), point(1443, 492), ['research-person', 'research-object'], thing),
+    edgeLabel('research-at-label', captions.at, 683, 413, 'research-at', 64, place),
+    edgeLabel('research-studied-label', captions.studied, 1254, 413, 'research-studied', undefined, thing),
   ];
 }
 
@@ -123,7 +126,7 @@ function foundPair() {
 }
 
 function extract(id: string, parts: readonly string[], indices: number[], slots: string[],
-  discovery = false) {
+  discovery = false, types: Partial<Record<number, EntityKind>> = {}) {
   const size = discovery ? 68 : 59, y = discovery ? 293 : 422, bottom = 788;
   const underlineY = y + size - 1;
   const slotHeight = discovery ? 126 : 118;
@@ -144,11 +147,12 @@ function extract(id: string, parts: readonly string[], indices: number[], slots:
       const lane = discovery ? [462, 1458][i] : indices.length === 2 ? [530, 1390][i] : [484, 1018, 1468][i];
       return [
         ...(discovery ? [] : [stroke(id + '-underline-' + i, `M${x + 8} ${underlineY}q${(width - 16) / 2} 6 ${width - 16} 0`)]),
-        arrow(id + '-maps-' + i, cx, underlineY + 4, lane, bottom - slotHeight / 2),
-        ...entity(id + '-slot-' + i, slots[i], lane, bottom, discovery ? 66 : 54, slotHeight).drawing,
+        arrow(id + '-maps-' + i, cx, underlineY + 4, lane, bottom - slotHeight / 2, types[index] && entityPalette[types[index]]),
+        ...entity(id + '-slot-' + i, slots[i], lane, bottom, discovery ? 66 : 54, slotHeight,
+          types[index] && entityPalette[types[index]]).drawing,
       ];
     }),
-  ], textUnits: [parts.map((_, i) => id + '-' + i)]};
+  ], textUnits: [parts.map((_, i) => id + '-' + i)], highlights: sentenceTypeHighlights(sentence, types)};
 }
 
 function newPair() {
@@ -160,7 +164,7 @@ function newPair() {
   ];
 }
 
-function mismatch(id: string, verb: string): DesignedStill {
+function mismatch(id: string, verb: string, typed = false): DesignedStill {
   const source = [terms.pierre, captions.topic, terms.radium, 'を', captions.discovered + '。'];
   if (source.join('') !== material[2].join('')) throw new Error('The comparison must quote the source sentence');
   const slotTop = 1.70, slotSize = 3.36;
@@ -177,10 +181,11 @@ function mismatch(id: string, verb: string): DesignedStill {
   });
   const toSlot = (i: number, kind: string, left: number, right: number) => {
     const center = (left + right) / 2, key = id + '-slot-' + i;
+    const color = typed ? entityPalette[i === 0 ? 'person' : 'thing'] : boardInk;
     return {
       enclosure: key + '-outline', text: key + '-text',
-      drawing: [enclosure(key + '-outline', center, rowY, right - left, slotHeight, boardInk),
-        words(key + '-text', kind, center, rowY, unit),
+      drawing: [enclosure(key + '-outline', center, rowY, right - left, slotHeight, color),
+        words(key + '-text', kind, center, rowY, unit, color),
         stroke(key + '-underline', `M${columns[i].left + 5} ${y + .88 * unit}Q${center} ${y + .98 * unit} ${columns[i].right - 5} ${y + .88 * unit}`),
         stroke(key + '-guide', `M${center} ${y + .93 * unit}Q${center - 2} ${y + 1.20 * unit} ${center} ${rowTop}`)]
     };
@@ -205,6 +210,7 @@ function mismatch(id: string, verb: string): DesignedStill {
       stroke(verbId, `M${verbX} ${underY + 2}Q${verbX + 4} ${markY} ${verbX} ${rowY - .85 * unit}`),
       {...resultMark(id + '-cross', '×', verbX, markY + 3, unit * 1.26), judge: verbId}],
     textUnits: [quote.ids, patternText],
+    highlights: typed ? sentenceTypeHighlights(quote.drawing, {0: 'person', 2: 'thing'}) : [],
     compact: {
       rows: [quote.ids, [who.enclosure, particle, what.enclosure, patternVerb]], text: [...quote.ids, ...patternText],
       ink: {x: columns[0].left, y: y - .5 * unit, width: x - columns[0].left, height: rowTop + slotHeight - y + .5 * unit},
@@ -254,14 +260,20 @@ function overview(): StillStroke[] {
 
 type StillStroke = Stroke & {mainSubject?: 'person' | 'object'; boundDrawings?: string[]; judge?: string};
 export type CompactRows = {rows: string[][]; text: string[]};
-type DesignedStill = {id: string; relation: string; shape: string; strokes: StillStroke[]; textUnits?: string[][];
+type DesignedStill = {id: string; relation: string; shape: string; strokes: StillStroke[]; textUnits?: string[][]; highlights?: Stroke[];
   compact?: CompactRows & {ink: {x: number; y: number; width: number; height: number}}};
 const design = (id: string, relation: string, shape: string, strokes: StillStroke[], textUnits?: string[][]): DesignedStill =>
   ({id, relation, shape, strokes, textUnits});
 const correspondence = (id: string, args: Parameters<typeof extract>) => {
-  const {strokes, textUnits} = extract(...args);
-  return design(id, 'correspondence', 'slots', strokes, textUnits);
+  const {strokes, textUnits, highlights} = extract(...args);
+  return {...design(id, 'correspondence', 'slots', strokes, textUnits), highlights};
 };
+export const colorDesigns = [
+  correspondence('fill-the-pattern-caption-1', ['filled-shape', researchWords, [0, 2, 4],
+    [terms.marie, terms.university, terms.radioactivity], false, {0: 'person', 2: 'place', 4: 'thing'}]),
+  design('fill-the-pattern-caption-2', 'flow', 'horizontal', researchGraph(true)),
+  mismatch('fill-the-pattern-caption-3', captions.studiedObject, true),
+];
 const found = foundPair();
 const added = quotedSentence('added', chapter.teachingMaterial![1], 289, 64);
 

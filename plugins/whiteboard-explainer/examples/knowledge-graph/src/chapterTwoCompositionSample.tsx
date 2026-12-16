@@ -5,13 +5,14 @@ import {Stage} from './videos/styles-v2/frame';
 import {CaptionBand} from './videos/whiteboard/board/BoardStage';
 import {BoardWipe} from './videos/whiteboard/board/BoardWipe';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
+import {entityPalette} from './videos/whiteboard/board/entityPalette';
 import {chapterTitleCard, PresentationInk, sectionHeading} from './videos/whiteboard/board/PresentationChrome';
 import {illustrationInkWidth, referenceIllustration} from './videos/whiteboard/board/referenceIllustrations';
 import {boardAccent, boardInk, connector, facingConnector, letter, symbol}
   from './videos/whiteboard/board/teachingDrawingParts';
 import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {enclosure, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
-import {designedStills, type CompactRows} from './chapterTwoCaptionDesigns';
+import {colorDesigns, designedStills, type CompactRows} from './chapterTwoCaptionDesigns';
 import {frameRegions, layoutView, type RelationShape} from './videos/whiteboard/board/compositionLayout.cjs';
 import approvedInk from './chapterTwoApprovedInk.json';
 
@@ -42,6 +43,7 @@ type Sample = {
   compact?: CompactRows & {ink: {x: number; y: number; width: number; height: number}};
   sentenceRows?: CompactRows[];
   heading?: {id: string; text: string};
+  highlights?: Stroke[];
 };
 
 type Node = {x: number; y: number; width: number; height: number; ink: Stroke[]};
@@ -56,11 +58,19 @@ function roundedBox(id: string, x: number, y: number, width: number, height: num
   </g>};
 }
 
-function patternRoot(): Node {
+function patternRoot(typed = false): Node {
   const x = 960, y = 253, width = 320, height = 100;
+  const size = 50, text = captions.wrongRule;
+  const rule = letter('wrong-rule', text, x, y - 1, size, boardAccent);
+  const colors = [entityPalette.person, boardInk, entityPalette.thing];
+  const left = x - writingWidth(text, size) / 2;
+  const pieces = [...text.matchAll(/\S+/g)].map(([word], i, spans) => {
+      const start = left + writingWidth(text.slice(0, spans[i].index), size);
+      return leftLabel(rule.id + '-' + i, word, start, y - 1, size, colors[i]);
+    });
   return {x, y, width, height, ink: [
     roundedBox('wrong-pattern', x, y, width, height, boardAccent, 4.5),
-    letter('wrong-rule', captions.wrongRule, x, y - 1, 50, boardAccent),
+    typed ? {...rule, draw: p => pieces.map(piece => <g key={piece.id}>{piece.draw(p)}</g>)} : rule,
   ]};
 }
 
@@ -142,23 +152,28 @@ const graph = [
     object: terms.prize, symbol: 'medal', relation: captions.received},
 ] as const;
 
-function relationArrow(g: typeof graph[number]) {
+function relationArrow(g: typeof graph[number], color = boardInk) {
   const reflect = ({x, y}: {x: number; y: number}) => point(g.place(x), y);
   const from = reflect(leftRelation.from), bend = reflect(leftRelation.bend), to = reflect(leftRelation.to);
   const arrowShaft = `M${from.x} ${from.y} Q${bend.x} ${bend.y} ${to.x} ${to.y}`;
-  return {...connector(g.id + '-edge', from, to, {bend}), arrowShaft,
+  return {...connector(g.id + '-edge', from, to, {bend, color}), arrowShaft,
     arrowTargets: [g.id + '-person', g.id + '-object-box']};
 }
-const branches: Group[] = graph.map(g => ({items: [[
-  referenceIllustration(g.id + '-object', g.symbol, g.place(objectX), objectY, 156 * graphSize),
-  roundedBox(g.id + '-object-box', g.place(objectX), objectLabelY, labelWidth, objectLabelHeight, boardInk, 4.5),
-  letter(g.id + '-object-name', g.object, g.place(objectX), objectLabelY - 1, labelSize),
-  referenceIllustration(g.id + '-person', g.person, g.place(personX), peopleY, 270 * graphSize),
-  roundedBox(g.id + '-person-box', g.place(personX), nameY, Math.ceil(writingWidth(g.name, labelSize)) + 50, nameHeight, boardInk, 4.5),
-  letter(g.id + '-name', g.name, g.place(personX), nameY - 1, labelSize),
-  relationArrow(g),
-  letter(g.id + '-edge-label', g.relation, g.place(467), 582, labelSize),
-]]}));
+const graphBranches = (typed = false): Group[] => graph.map(g => {
+  const person = typed ? entityPalette.person : boardInk;
+  const object = typed ? entityPalette[g.symbol === 'medal' ? 'award' : 'thing'] : boardInk;
+  return {items: [[
+    referenceIllustration(g.id + '-object', g.symbol, g.place(objectX), objectY, 156 * graphSize),
+    roundedBox(g.id + '-object-box', g.place(objectX), objectLabelY, labelWidth, objectLabelHeight, object, 4.5),
+    letter(g.id + '-object-name', g.object, g.place(objectX), objectLabelY - 1, labelSize, object),
+    referenceIllustration(g.id + '-person', g.person, g.place(personX), peopleY, 270 * graphSize),
+    roundedBox(g.id + '-person-box', g.place(personX), nameY, Math.ceil(writingWidth(g.name, labelSize)) + 50, nameHeight, person, 4.5),
+    letter(g.id + '-name', g.name, g.place(personX), nameY - 1, labelSize, person),
+    relationArrow(g, object),
+    letter(g.id + '-edge-label', g.relation, g.place(467), 582, labelSize, object),
+  ]]};
+});
+const branches = graphBranches();
 const entities = graph.flatMap(({id}) => [
   {box: id + '-object-box', labels: [id + '-object-name'], illustration: id + '-object', gap: 24},
   {box: id + '-person-box', labels: [id + '-name'], illustration: id + '-person', gap: 24},
@@ -272,18 +287,28 @@ export const chapterSamples: Sample[] = orderedIds.map(id => {
   };
 });
 
+export const chapterColorSamples = chapterSamples.flatMap(sample => {
+  if (sample.id === 'where-patterns-stop-caption-2') return [{...sample, groups: graphBranches(true)}];
+  if (sample.id === 'bootstrap-patterns-caption-7') {
+    return [{...sample, groups: [{items: [patternRoot(true).ink]}, ...tree.slice(1)]}];
+  }
+  const design = colorDesigns.find(still => still.id === sample.id);
+  return design ? [{...sample, groups: [{items: [design.strokes]}], highlights: design.highlights}] : [];
+});
+
 type Layer = 'all' | 'body' | 'marks' | 'lines' | 'boxes' | 'non-pair-lines';
 
-function SampleFrame({caption, layer, chapterLayout, headingShift = 0}: {
-  caption: string; layer: Layer; chapterLayout: boolean; headingShift?: number;
+function SampleFrame({caption, layer, chapterLayout, headingShift = 0, colorSample = false}: {
+  caption: string; layer: Layer; chapterLayout: boolean; headingShift?: number; colorSample?: boolean;
 }) {
-  const sample = (chapterLayout ? chapterSamples : samples)[useCurrentFrame()];
+  const sample = (colorSample ? chapterColorSamples : chapterLayout ? chapterSamples : samples)[useCurrentFrame()];
   const strokes = [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
   const marks = (stroke: Stroke) => stroke.mark?.kind === 'text' || stroke.mark?.kind === 'icon';
   return <Stage background="#fffef8">
     {layer === 'all' && sample.heading && <g transform={`translate(0 ${headingShift})`}>
       <PresentationInk strokes={sectionHeading(sample.heading)} progress={1}/></g>}
     <g transform={layer === 'all' && chapterLayout ? transform(compositionFor(sample, headingShift)) : undefined}>
+    {layer === 'all' && sample.highlights?.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
     {strokes.filter(stroke => layer === 'all' || layer === 'body' || (layer === 'boxes' ? stroke.mark?.kind === 'enclosure' : marks(stroke) === (layer === 'marks'))
       && (layer !== 'non-pair-lines' || !/^turn-/.test(stroke.id)))
       .map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
@@ -319,6 +344,8 @@ export function SampleRoot() {
       component={SampleFrame} defaultProps={{caption: '', layer: 'all' as Layer, chapterLayout: false}}/>
     <Composition id="chapter-two-caption-designs" {...videoFrame} fps={30} durationInFrames={chapterSamples.length}
       component={SampleFrame} defaultProps={{caption: '', layer: 'all' as Layer, chapterLayout: true}}/>
+    <Composition id="chapter-two-color-sample" {...videoFrame} fps={30} durationInFrames={chapterColorSamples.length}
+      component={SampleFrame} defaultProps={{caption: '', layer: 'all' as Layer, chapterLayout: true, colorSample: true}}/>
     <Composition id="chapter-two-approved" {...videoFrame} fps={30} durationInFrames={1}
       component={ApprovedChapter} defaultProps={{pictures: [{sample: -1, caption: '', progress: 0}]}}
       calculateMetadata={({props}) => ({durationInFrames: props.pictures.length})}/>
