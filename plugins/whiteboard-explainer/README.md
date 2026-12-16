@@ -19,6 +19,8 @@ Open `out/review/index.html`. Copy the whole `out/review` folder to share the pa
 
 Pass `-- --scene <scene-id>` or `-- --chapter <chapter-id>` to `npm run stills` to render part of the project. The same review page keeps the scenes already rendered, and its dropdown switches among their chapters. Run `npm run scene-list` to rebuild the page from the existing stills.
 
+Chapter 3 of the example has a stills-only storyboard. From the plugin directory, run `node examples/knowledge-graph/chapter-three-stills.mjs <project> <scratch-output> <chapter-1-heading-reference.png>` against the scaffolded example. The command writes the stills, contact sheet, and check report to the scratch directory. Review the contact sheet before moving the storyboard page and its images into the chapter review folder.
+
 For Japanese narration, install uv and FFmpeg (including ffprobe), start AivisSpeech locally, and run `npm run voice:setup` in the project. Render with `npm run render -- --chapter what-is-a-graph` for the female voice or append `--voice male` for the male voice. Rebuild the scene list after both renders to enable its voice selector.
 
 ## Skills

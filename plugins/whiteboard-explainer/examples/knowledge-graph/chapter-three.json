@@ -1,0 +1,346 @@
+{
+  "id": "extract-without-patterns",
+  "title": "型を決めずに拾う",
+  "number": 3,
+  "point": "型を書かなくても、動詞と分かっている事実を手がかりに、たくさんの文書から組を集められます。",
+  "openingNarration": "第3章、型を決めずに拾う。型を書かなくても、動詞と分かっている事実を手がかりに、たくさんの文書から組を集められます。",
+  "openingCaptions": [
+    "第3章、型を決めずに拾う。",
+    "型を書かなくても、動詞と分かっている事実を手がかりに、たくさんの文書から組を集められます。"
+  ],
+  "sourceDocuments": [
+    "read-1",
+    "read-2",
+    "read-3"
+  ],
+  "teachingExample": {
+    "factTable": [
+      "ピエール・キュリー",
+      "発見した",
+      "ラジウム"
+    ],
+    "lecture": "ピエール・キュリーはラジウムについて講演した。"
+  },
+  "sources": [
+    {
+      "id": "textrunner",
+      "kind": "paper",
+      "shortName": "TextRunner",
+      "name": "Open Information Extraction from the Web",
+      "authors": "Banko et al.",
+      "year": 2007,
+      "venue": "IJCAI",
+      "url": "https://ijcai.org/proceedings/2007/429"
+    },
+    {
+      "id": "reverb",
+      "kind": "paper",
+      "shortName": "ReVerb",
+      "name": "Identifying Relations for Open Information Extraction",
+      "authors": "Fader et al.",
+      "year": 2011,
+      "venue": "EMNLP",
+      "url": "https://aclanthology.org/D11-1142/"
+    },
+    {
+      "id": "stanford-openie",
+      "kind": "tool",
+      "shortName": "Stanford CoreNLP",
+      "name": "Stanford CoreNLP OpenIE",
+      "url": "https://github.com/stanfordnlp/CoreNLP"
+    },
+    {
+      "id": "mintz",
+      "kind": "paper",
+      "shortName": "事実で教える",
+      "name": "Distant supervision for relation extraction without labeled data",
+      "authors": "Mintz et al.",
+      "year": 2009,
+      "venue": "ACL-IJCNLP",
+      "url": "https://aclanthology.org/P09-1113/"
+    },
+    {
+      "id": "nell",
+      "kind": "paper",
+      "shortName": "NELL",
+      "name": "Toward an Architecture for Never-Ending Language Learning",
+      "year": 2010,
+      "venue": "AAAI",
+      "url": "https://ojs.aaai.org/index.php/AAAI/article/view/7519"
+    },
+    {
+      "id": "knowledge-vault",
+      "kind": "paper",
+      "shortName": "Knowledge Vault",
+      "name": "Knowledge Vault: A Web-Scale Approach to Probabilistic Knowledge Fusion",
+      "year": 2014,
+      "venue": "KDD",
+      "url": "https://doi.org/10.1145/2623330.2623623"
+    },
+    {
+      "id": "deepdive",
+      "kind": "tool",
+      "shortName": "DeepDive",
+      "name": "DeepDive",
+      "url": "https://github.com/HazyResearch/deepdive"
+    }
+  ],
+  "sourcePages": [
+    {
+      "id": "verb-triples-sources",
+      "page": "verb-triples",
+      "entries": [
+        "textrunner",
+        "reverb",
+        "stanford-openie"
+      ]
+    },
+    {
+      "id": "learn-from-facts-sources",
+      "page": "learn-from-facts",
+      "entries": [
+        "mintz"
+      ]
+    },
+    {
+      "id": "score-triples-sources",
+      "page": "score-triples",
+      "entries": [
+        "nell",
+        "knowledge-vault",
+        "deepdive"
+      ]
+    }
+  ],
+  "methodPreview": {
+    "introductions": [
+      {
+        "page": "verb-triples",
+        "line": "verb-triples-5",
+        "source": "textrunner",
+        "people": [
+          "バンコ"
+        ],
+        "label": "TextRunner"
+      },
+      {
+        "page": "verb-triples",
+        "line": "verb-triples-6",
+        "source": "reverb",
+        "people": [],
+        "label": "ReVerb"
+      },
+      {
+        "page": "verb-triples",
+        "line": "verb-triples-7",
+        "source": "stanford-openie",
+        "people": [],
+        "label": "Stanford CoreNLP"
+      },
+      {
+        "page": "learn-from-facts",
+        "line": "learn-from-facts-6",
+        "source": "mintz",
+        "people": [
+          "ミンツ"
+        ],
+        "label": "事実で教える"
+      },
+      {
+        "page": "score-triples",
+        "line": "score-triples-2",
+        "source": "nell",
+        "people": [],
+        "label": "NELL"
+      },
+      {
+        "page": "score-triples",
+        "line": "score-triples-3",
+        "source": "knowledge-vault",
+        "people": [],
+        "label": "Knowledge Vault"
+      },
+      {
+        "page": "score-triples",
+        "line": "score-triples-5",
+        "source": "deepdive",
+        "people": [],
+        "label": "DeepDive"
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "verb-triples",
+      "title": "動詞でつなぐ組",
+      "point": "名前と名前の間の動詞を、そのままつながりにします。",
+      "captions": [
+        {
+          "id": "verb-triples-1",
+          "label": "型で止まる",
+          "text": "第2章の型は、人が言い回しを決めて書きました。型に無い言い回しは拾えません。",
+          "narration": "第2章の型は、人が言い回しを決めて書きました。型に無い言い回しは拾えません。"
+        },
+        {
+          "id": "verb-triples-2",
+          "label": "動詞を残す",
+          "text": "そこで、型を決めずに、名前と名前の間にある動詞を、そのままつながりにします。",
+          "narration": "そこで、型を決めずに、名前と名前の間にある動詞を、そのままつながりにします。"
+        },
+        {
+          "id": "verb-triples-3",
+          "label": "発見の組",
+          "text": "3つ目の文書なら、ピエール・キュリー、発見した、ラジウムの3つが1組になります。",
+          "narration": "3つ目の文書なら、ピエール・キュリー、発見した、ラジウムの3つが1組になります。"
+        },
+        {
+          "id": "verb-triples-4",
+          "label": "ほかの文書",
+          "text": "ほかの2つの文書も、同じやり方で組になります。",
+          "narration": "ほかの2つの文書も、同じやり方で組になります。"
+        },
+        {
+          "id": "verb-triples-5",
+          "label": "TextRunner",
+          "text": "このやり方は、2007年にバンコたちが発表したTextRunnerの論文が始めました。",
+          "narration": "このやり方は、2007年にバンコたちが発表したTextRunnerの論文が始めました。"
+        },
+        {
+          "id": "verb-triples-6",
+          "label": "ReVerb",
+          "text": "2011年のReVerbの論文が、動詞の取り方を整えました。",
+          "narration": "2011年のReVerbの論文が、動詞の取り方を整えました。"
+        },
+        {
+          "id": "verb-triples-7",
+          "label": "Stanford OpenIE",
+          "text": "いまはStanford CoreNLPのツールで試せます。",
+          "narration": "いまはStanford CoreNLPのツールで試せます。"
+        }
+      ]
+    },
+    {
+      "id": "split-relations",
+      "title": "ばらばらになる矢印",
+      "point": "同じ意味でも言い回しが違えば、別の矢印になります。",
+      "captions": [
+        {
+          "id": "split-relations-1",
+          "label": "違うラベル",
+          "text": "ただ、「発見した」「見つけた」「見いだした」は、同じ意味なのに別々の矢印になります。",
+          "narration": "ただ、「発見した」「見つけた」「見いだした」は、同じ意味なのに別々の矢印になります。"
+        },
+        {
+          "id": "split-relations-2",
+          "label": "質問と矢印",
+          "text": "矢印の種類がいくらでも増えるので、質問に答える時に、どの矢印をたどればよいかが決まりません。",
+          "narration": "矢印の種類がいくらでも増えるので、質問に答える時に、どの矢印をたどればよいかが決まりません。"
+        }
+      ]
+    },
+    {
+      "id": "learn-from-facts",
+      "title": "分かっている事実で教える",
+      "point": "事実の表にある組を含む文を集め、学ぶ例にします。",
+      "captions": [
+        {
+          "id": "learn-from-facts-1",
+          "label": "事実の表",
+          "text": "そこで、もう分かっている事実の表を使います。",
+          "narration": "そこで、もう分かっている事実の表を使います。"
+        },
+        {
+          "id": "learn-from-facts-2",
+          "label": "表の一行",
+          "text": "表には「ピエール・キュリー、発見した、ラジウム」と書いてあります。",
+          "narration": "表には「ピエール・キュリー、発見した、ラジウム」と書いてあります。"
+        },
+        {
+          "id": "learn-from-facts-3",
+          "label": "名前で集める",
+          "text": "この2つの名前が両方出てくる文を集め、どれも「発見した」の例だとみなします。",
+          "narration": "この2つの名前が両方出てくる文を集め、どれも「発見した」の例だとみなします。"
+        },
+        {
+          "id": "learn-from-facts-4",
+          "label": "例が集まる",
+          "text": "人が1文ずつ印を付けなくても、学ぶ例がたくさん集まります。",
+          "narration": "人が1文ずつ印を付けなくても、学ぶ例がたくさん集まります。"
+        },
+        {
+          "id": "learn-from-facts-5",
+          "label": "同じ矢印に",
+          "text": "集めた例から学ぶと、言い回しが違っても「発見した」だと見分けられます。",
+          "narration": "集めた例から学ぶと、言い回しが違っても「発見した」だと見分けられます。"
+        },
+        {
+          "id": "learn-from-facts-6",
+          "label": "ミンツらの論文",
+          "text": "2009年にミンツたちが、このやり方を論文にしました。",
+          "narration": "2009年にミンツたちが、このやり方を論文にしました。"
+        },
+        {
+          "id": "learn-from-facts-7",
+          "label": "混ざった例",
+          "text": "ただし、「ピエール・キュリーはラジウムについて講演した」のように、別のことを言う文も混ざります。",
+          "narration": "ただし、「ピエール・キュリーはラジウムについて講演した」のように、別のことを言う文も混ざります。"
+        }
+      ]
+    },
+    {
+      "id": "score-triples",
+      "title": "確からしさの点を付ける",
+      "point": "拾った組ごとに確からしさの点を付け、確かな組を残します。",
+      "captions": [
+        {
+          "id": "score-triples-1",
+          "label": "組に点を付ける",
+          "text": "そこで、拾った組ごとに、どれだけ確かかの点を付けます。",
+          "narration": "そこで、拾った組ごとに、どれだけ確かかの点を付けます。"
+        },
+        {
+          "id": "score-triples-2",
+          "label": "NELL",
+          "text": "2010年に始まったNELLは、ウェブを何年も読み続け、確かな組だけを次の学びに使いました。",
+          "narration": "2010年に始まったNELLは、ウェブを何年も読み続け、確かな組だけを次の学びに使いました。"
+        },
+        {
+          "id": "score-triples-3",
+          "label": "Knowledge Vault",
+          "text": "2014年にグーグルが発表したKnowledge Vaultは、いくつもの読み方の結果を合わせました。",
+          "narration": "2014年にグーグルが発表したKnowledge Vaultは、いくつもの読み方の結果を合わせました。"
+        },
+        {
+          "id": "score-triples-4",
+          "label": "組ごとの点",
+          "text": "そして、組ごとに確からしさの点を出しました。",
+          "narration": "そして、組ごとに確からしさの点を出しました。"
+        },
+        {
+          "id": "score-triples-5",
+          "label": "DeepDive",
+          "text": "DeepDiveは、拾い方の決まりを書くと、点まで計算してくれるツールです。",
+          "narration": "DeepDiveは、拾い方の決まりを書くと、点まで計算してくれるツールです。"
+        },
+        {
+          "id": "score-triples-6",
+          "label": "集まった組",
+          "text": "これで、型を書かなくても、たくさんの文書から組が集まります。",
+          "narration": "これで、型を書かなくても、たくさんの文書から組が集まります。"
+        },
+        {
+          "id": "score-triples-7",
+          "label": "別々の名前",
+          "text": "でも、キュリー夫人とマリー・キュリーは、まだ別々の箱のままです。",
+          "narration": "でも、キュリー夫人とマリー・キュリーは、まだ別々の箱のままです。"
+        },
+        {
+          "id": "score-triples-8",
+          "label": "次の章",
+          "text": "次の章では、文を丸ごと読んで組を書き出す、学習したモデルを使います。",
+          "narration": "次の章では、文を丸ごと読んで組を書き出す、学習したモデルを使います。"
+        }
+      ]
+    }
+  ]
+}

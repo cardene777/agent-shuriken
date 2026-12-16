@@ -21,6 +21,11 @@ npm run stills
 同じ確認ページに描画済みの場面が残り、ドロップダウンで章を切り替えられます。
 既存の静止画からページを作り直すには`npm run scene-list`を実行します。
 
+見本の第3章は静止画で確認します。
+プラグインのフォルダで`node examples/knowledge-graph/chapter-three-stills.mjs <project> <scratch-output> <chapter-1-heading-reference.png>`を実行します。
+準備済みの見本を渡すと、静止画、一覧画像、検査結果が作業用フォルダに出ます。
+一覧画像を目で確かめてから、絵コンテのページと画像を確認用フォルダに移します。
+
 日本語の音声を付けるには、uvとFFmpeg（ffprobeを含む）を導入し、手元でAivisSpeechを起動して、プロジェクト内で`npm run voice:setup`を実行します。
 `npm run render -- --chapter what-is-a-graph`で女性の声を書き出します。男性の声には`--voice male`を足します。
 両方を書き出して場面一覧を作り直すと、声を切り替えられます。

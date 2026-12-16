@@ -25,6 +25,8 @@ The Hearst paper demonstrates lexico-syntactic patterns for hyponyms. The exampl
 
 ## Open information extraction and distant supervision
 
+Chapter three uses the same three Curie documents. The fact table linking Pierre Curie to radium and the sentence “ピエール・キュリーはラジウムについて講演した。” were designed for the lesson. The sentence illustrates how a match on both names can teach the wrong relation.
+
 | Method | Publication | arXiv | Official implementation or reference |
 | --- | --- | --- | --- |
 | TextRunner | [Open Information Extraction from the Web](https://ijcai.org/proceedings/2007/429), IJCAI 2007 | — | — |

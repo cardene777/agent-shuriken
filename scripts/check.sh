@@ -35,6 +35,9 @@ JA_ALLOWED=(
   plugins/mechanism-explainer/skills/mechanism-explainer/templates/ui.json
   plugins/motion-explainer/examples/redelivery/script.json
   plugins/whiteboard-explainer/examples/knowledge-graph/story.json
+  plugins/whiteboard-explainer/examples/knowledge-graph/chapter-three.json
+  plugins/whiteboard-explainer/examples/knowledge-graph/chapter-three-stills.mjs
+  plugins/whiteboard-explainer/examples/knowledge-graph/src/chapterThreeStoryboard.tsx
   plugins/whiteboard-explainer/examples/knowledge-graph/src/boards.ts
   plugins/whiteboard-explainer/engine/scripts/voice_reading.py
   plugins/whiteboard-explainer/engine/scripts/voice-readings.json
