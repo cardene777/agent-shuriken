@@ -1,6 +1,6 @@
 # Board rules
 
-Build one continuous drawing from invisible 16:9 camera regions sized from the composition. Place them edge to edge in zigzag order. Use one main drawing and a few supporting marks per screen. Leave a 5% inset on each edge and move overflow to the next screen at its original size. Use mostly ink colour with one accent. Place short labels next to their marks. See the [visual references](references.md).
+Compose one illustration along a flowing path, with large and small drawings that feed into each other. Continue an existing underline, outline or arrow as part of the next drawing. Place overlapping 16:9 camera windows after drawing the composition. Keep the focal idea inside a 5% inset and let shared drawing strokes continue across the window edge. Place short labels near the mark they describe. Use mostly ink colour with one accent. See the [visual references](references.md).
 
 ## Use words and pictures where they teach the method
 
@@ -16,11 +16,11 @@ Wipe a small sheet after the reader has seen the whole scene. On a large sheet, 
 
 Draw the chapter number and title from the scene list. Underline the title with at most 8% of its width extending past either edge. Put the chapter point in the opening caption and speak it with the number and title. Start the opening narration as the title pen starts. Erase the opening within 0.5 seconds. Keep numbered scene headings in the scene list and continue directly between the teaching drawings.
 
-After drawing the neighbouring ideas, pull back to show the entire sheet. Draw the arrows between the neighbouring illustrations in reading order and hold long enough to follow them.
+Pull back at the end to fit the illustration to the frame using its ink bounds. Hold long enough to follow the path through the chapter.
 
 ## Lay out the marks
 
-For the storyboard, give each `continuousProof` screen its strokes and approved caption IDs in the board. Declare introduction cues in `chapter.methodPreview`. Run `npm run picture-proof -- --chapter <chapter-id>` before audio or video. The board check verifies the screen aspect ratio, the resting view, the 5% safe area, and the illustrations in the naming line.
+For the storyboard, place `continuousProof.art` and its attached `links`, then define `screens` with an overlapping camera, focal drawing and approved caption IDs. Declare introduction cues in `chapter.methodPreview`. Run `npm run picture-proof -- --chapter <chapter-id>` before audio or video. The board check verifies the screen aspect ratio, the resting view, the 5% safe area, and the illustrations in the naming line, repeated heading positions, equal cells, detached links and the overall fill.
 
 For the animated reading views, use `teachingView` to select complete regions on a sheet and `frameTeachingSlides` to zoom and center their ink above the caption band. The ink must fill at least 75% of the usable height or 85% of the width. Keep each blank band above and below the ink within 15% and each vertical gap within the ink within 16% of the usable height. Stack wide drawings vertically or give them separate reading views. The board and video checks also flag ink clipped at a settled camera position. When showing a deliberately wrong pair, draw generic person and object marks with a cross.
 

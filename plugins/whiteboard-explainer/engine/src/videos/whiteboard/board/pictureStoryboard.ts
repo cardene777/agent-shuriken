@@ -31,17 +31,25 @@ export function researcherCharacter(id: string, source: string, name: string, x:
 }
 
 export function researcherWithPaper(source: string, names: readonly string[], title: string, year: number,
-  x: number, y: number, color: string, accent: string, leadHair: 'arc' | 'wave' | 'round'): PictureInk[] {
+  x: number, y: number, color: string, accent: string, leadHair: 'arc' | 'wave' | 'round',
+  gesture: 'point' | 'hold' | 'present'): PictureInk[] {
   const spacing = 310;
   const speaker = x + (names.length - 1) * spacing;
   const paperX = speaker + 176;
   const paperY = y - 150;
   const right = paperX + 265;
+  const reach = gesture === 'hold'
+    ? `M${speaker + 91} ${y + 82} q42 38 84 14 l12 -10 m-14 11 13 3`
+    : gesture === 'present'
+      ? `M${speaker + 91} ${y + 75} q44 10 72 -17 l13 -4 m-13 4 8 9`
+      : `M${speaker + 87} ${y + 74} Q${speaker + 122} ${y + 80} ${paperX - 33} ${y + 22} l29 -12 m-22 9 l7 9`;
   return [
     ...names.flatMap((name, i) => researcherCharacter(source + '-' + i, source, name,
-      x + i * spacing, y, 1, color, i ? 'round' : leadHair, 46)),
+      x + i * spacing, y, 1.14, color, i ? 'round' : leadHair, 46)),
     // The last speaker gestures toward the sheet while the group stays together.
-    pen(source + '-gesture', `M${speaker + 79} ${y + 67} Q${speaker + 119} ${y + 78} ${paperX - 33} ${y + 22} l29 -12 m-22 9 l7 9`, color, 8),
+    ...(names.length > 1 ? [pen(source + '-raised-hand',
+      `M${x - 89} ${y + 81} Q${x - 136} ${y + 75} ${x - 148} ${y + 16} l-7 -15 m4 11 -14 -9`, color, 7)] : []),
+    pen(source + '-gesture', reach, color, 8),
     {...pen(source + '-sheet', `M${paperX} ${paperY} H${right - 46} L${right} ${paperY + 46} V${y + 103} H${paperX} Z`, color, 8), paperFor: source},
     pen(source + '-fold', `M${right - 46} ${paperY} v46 h46`, color, 5),
     label(source + '-title', title, paperX + 132, y - 48, 49, accent),

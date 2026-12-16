@@ -32,8 +32,9 @@ function checkContinuousProof(board, chapter) {
   for (const screen of proof.screens) {
     for (const line of screen.lines) if (!lineIds.has(line)) problems.push(screen.id + ': unknown caption ' + line);
     for (const cue of cues.filter(cue => cue.page === screen.id)) {
-      const strokes = screen.introductions?.[cue.source] ?? [];
-      if (!screen.lines.includes(cue.line) || strokes.some(stroke => !screen.strokes.includes(stroke))) {
+      const art = proof.art.find(item => item.id === screen.focus);
+      const strokes = art?.introductions?.[cue.source] ?? [];
+      if (!screen.lines.includes(cue.line) || strokes.some(stroke => !art.strokes.includes(stroke))) {
         problems.push(screen.id + ': draw ' + cue.source + ' alongside the method in the naming line');
       }
       try {
