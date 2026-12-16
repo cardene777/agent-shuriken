@@ -40,7 +40,10 @@ function restingInkProblems(camera, strokes) {
   if (Math.abs(left - right) > width * .08) problems.push('Resting ink is off center horizontally');
   if (Math.abs(top - bottom) > height * .06) problems.push('Resting ink is off center vertically above the caption');
   const capped = camera.limitedZoom && camera.width === width;
-  if (height - top - bottom < height * .4 && width - left - right < width * .5) {
+  const fillHeight = (height - top - bottom) / height;
+  if (camera.minInkHeight && fillHeight < camera.minInkHeight) {
+    problems.push(`Resting ink fills ${Math.round(fillHeight * 100)}% of the board height; minimum ${camera.minInkHeight * 100}%`);
+  } else if (fillHeight < .4 && width - left - right < width * .5) {
     problems.push('Resting ink must fill at least 40% of the board height or 50% of its width');
   }
   if (!capped && Math.max(top, bottom) > height * .15) {

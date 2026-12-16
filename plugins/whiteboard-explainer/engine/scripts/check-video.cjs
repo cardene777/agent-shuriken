@@ -118,17 +118,21 @@ function checkBoardContent(timeline, ink, [start, end], material = [], itemNames
   const shortWordLimit = 12;
   const names = new Set(itemNames.map(text => text.normalize('NFC')));
   for (let frame = start; frame <= end; frame++) {
-    const {active, caption, visible} = boardInkFrame(timeline, ink, frame);
+    const {active, caption, visible, drawings} = boardInkFrame(timeline, ink, frame);
     const subtitle = caption.normalize('NFKC');
     const visibleIds = new Set(visible.map(mark => mark.id));
+    // A sweep can reach a label after its source word.
+    if (active.type === 'erase') {
+      for (const {strokes} of drawings) for (const {id} of strokes) visibleIds.add(id);
+    }
     for (const mark of visible) {
       if (!mark.text) continue;
       const isMaterial = mark.material && materialLines.some(sentence => sentence.includes(mark.text));
       const text = mark.text.trim().normalize('NFC');
       const prefix = `${active.slideId}: ${mark.id} (${text})`;
       if (names.has(text)) continue;
-      const questionLabel = /[？?]$/u.test(text) && mark.spokenAs === text.slice(0, -1)
-        && mark.parents?.some(id => visibleIds.has(id));
+      const questionLabel = /[？?]$/u.test(text) && mark.parents?.some(id => visibleIds.has(id)) &&
+        (text.length === 1 ? mark.spokenAs : mark.spokenAs === text.slice(0, -1));
       if (!isMaterial && ((/[\u3002\uff1f\uff01?!]$/u.test(text) && !questionLabel) || textWidth(text) > shortWordLimit)) {
         problems.add(`${prefix} must be a short board label (at most ${shortWordLimit} full-width units)`);
       }
@@ -372,6 +376,7 @@ if (require.main === module) {
           throw new Error('Rendered cue report does not match the verified timeline: ' + file);
         }
         checkAudioSilence(file, lines, expectedCues, FPS);
+        if (!scene) require('./check-rendered-view.cjs').checkRenderedViews(file, timeline, FPS);
       }
       const {timeline} = timeNarration(original, timing, FPS);
       checkVideo(chapter.id, scene && sceneRange(scene.id, timeline).frameRange, timing, lines);

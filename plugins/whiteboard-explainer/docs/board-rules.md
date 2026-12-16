@@ -18,6 +18,8 @@ Keep the camera fixed from the heading's first stroke until the last item in its
 
 Every resting reading view still needs ink across 40% of the usable height or 50% of the width, including at the zoom cap. The chapter opening is exempt. Give a sparse drawing context with relevant source words or a worked example. Keep the camera fixed while a finished drawing is on screen. Within a narration line, a pan may only lead directly into drawing on a new page. Reframe an existing drawing with a cut at the start of a caption.
 
+For a worked example that places a picture above a source sentence, keep the sentence on one line in a document box at body size. Put short brackets directly below the phrases they label. Center the rows and aim for 60–75% of the usable height. Set `minInkHeight: .6` to check this layout on the board and in the rendered MP4. The rendered check samples the hold every half second and measures the ink coverage, centering, and movement.
+
 Attach an icon to the drawing it identifies or give it a `depicts` phrase that occurs in the current narration. Give the endpoints of every teaching arrow a drawn source and target. The checks verify that both ends are near their assigned marks.
 
 Center the drawing, including the heading, in the area above the caption. Keep its midpoint within 4% of the area's width and 3% of its height from the center. Leave empty space around the drawing and between groups. Keep strokes clear of labels.

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep a worked example on one source-document line with brackets for its phrases. Verify centered coverage and stationary ink in the rendered MP4.
+
 - Keep finished reading views fixed through narration and check minimum ink coverage even at the zoom cap. In chapter two, show the document bundle, the computer, and an annotated sentence together.
 
 - Keep the camera fixed while a writing group is unfinished. Cap the reading zoom and incidental picture sizes, and check that icons and teaching arrows identify drawn or narrated subjects.

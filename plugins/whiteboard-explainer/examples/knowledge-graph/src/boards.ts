@@ -11,7 +11,7 @@ import {colors} from './videos/whiteboard/board/boardKit';
 import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, splitCaption, type BoardSlide, type CameraRect} from './videos/whiteboard/board/timeline';
 import {MarkerTip, PathArrow, Writing, writingWidth, type Point} from './videos/whiteboard/kit';
-import {icon, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
+import {icon, label, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
 
 export {FPS};
 
@@ -222,6 +222,8 @@ const D = pageCell(1, 0);
 const on = (cell: CameraRect, x: number, y: number) => ({x: cell.x + x, y: cell.y + y});
 const leftView = teachingView(A, 2240);
 const patternView = teachingView(B, 2240);
+const countView = teachingView({...A, width: 2140}, 2240);
+const computerView = {...patternView, minInkHeight: .6};
 const pairView = teachingView({...A, height: 1160}, 2240);
 const transferView = teachingView({...A, height: 2020}, 2240);
 const resultView = teachingView(C, 2240);
@@ -232,7 +234,7 @@ const other = '#52629b';
 const wrong = colors.vermilion;
 
 const chapterTwoDocuments = sourceDocumentPage('pattern-documents', '3つの文書', sourceSentences,
-  on(A, 960, 133), documentColor, documentColor, 1, {first: 199, spacing: 172});
+  on(A, 980, 133), documentColor, documentColor, 1, {first: 199, spacing: 172});
 put('documents-heading', chapterTwoDocuments.title);
 const ruleDocuments = chapterTwoDocuments.documents.map(({outline, words}, i) => {
   if (i === 1) {
@@ -295,40 +297,55 @@ function fill(id: string, slots: Stroke[], values: readonly string[], source: St
 const researchFill = fill('fill-research', researchSlots, researchWords, ruleDocuments[0]);
 const discoveryFill = fill('fill-discovery', discoverySlots, discoveredWords, ruleDocuments[2]);
 
-const stack = on(B, 290, 130);
-const stackLeft = stack.x - 80;
-const stackFront = stack.x + 54;
-const sheets = [
-  pen('stack-top', `M${stackLeft} ${stack.y}l24 -22h134l-24 22z`, documentColor),
-  pen('stack-sides', `M${stackLeft} ${stack.y}v70h134l24 -22v-70`, documentColor),
-  pen('stack-corner', `M${stackFront} ${stack.y}v70`, documentColor, 5),
-];
-for (let n = 1; n <= 3; n++) {
-  const y = stack.y + n * 17;
-  sheets.push(pen('sheet-edge-' + n, `M${stackLeft} ${y}h134l24 -22`, documentColor, 5));
+function documentBundle(id: string, {x, y}: Point, phrase: string) {
+  const left = x - 72;
+  const sheets = [
+    pen(id + '-top', `M${left} ${y}l22 -20h122l-22 20z`, documentColor),
+    pen(id + '-sides', `M${left} ${y}v104h122l22 -20v-104`, documentColor),
+    pen(id + '-corner', `M${x + 50} ${y}v104`, documentColor, 5),
+    ...[35, 70].map(offset =>
+      pen(id + '-edge-' + offset, `M${left} ${y + offset}h122l22 -20`, documentColor, 5)),
+  ];
+  return put(id, [
+    ...sheets.map(stroke => ({...depicts(stroke, phrase), picture: id})),
+    teachingLabel(id + '-count', '1万', {x, y: y + 184}, documentColor),
+  ]);
 }
-put('document-stack', sheets.map(stroke => ({...depicts(stroke, '1万'), picture: 'document-stack'})));
-put('ten-thousand', [teachingLabel('page-count', '1万', on(B, 290, 267), documentColor)]);
-const computer = on(B, 720, 182);
+const firstBundle = documentBundle('document-stack', on(A, 1940, 423), '1万');
+const stack = on(B, 735, 464);
+const computerBundle = documentBundle('computer-stack', stack, '読みきれない');
+const computer = on(B, 1185, 518);
 put('computer', [depicts(icon('read-computer', 'robot', computer.x, computer.y, 164, violet), 'コンピューター')]);
 put('send-documents', [teachingArrow('bundle-to-computer',
-  `M${stack.x + 80} ${stack.y + 34} Q500 ${stack.y + 34} ${computer.x - 77} ${computer.y}`,
-  documentColor, ['document-stack', 'computer'])]);
+  `M${stack.x + 72} ${computer.y}H${computer.x - 77}`,
+  documentColor, [computerBundle, 'computer'])]);
+const questionMark = label('computer-doubt-mark', '？', computer.x, B.y + 384, 56, violet,
+  ['read-computer'], undefined, undefined, 'annotation');
+questionMark.mark!.spokenAs = '知りません';
+put('computer-doubt', [questionMark]);
 
-const exampleName = names.marie + 'は';
-const exampleRelation = sourceSentences[0].slice(exampleName.length);
-const exampleWords = [
-  teachingLabel('computer-example-name', exampleName, on(B, 1132, 268), people),
-  teachingLabel('computer-example-relation', exampleRelation, on(B, 1356, 466), colors.teal),
-];
-for (const word of exampleWords) word.mark!.material = true;
-put('computer-example', exampleWords);
-put('computer-question', [
-  teachingLabel('computer-name', '名前？', on(B, 1132, 182), people, [exampleWords[0].id]),
-  teachingLabel('computer-relation', 'つながり？', on(B, 1356, 380), colors.teal, [exampleWords[1].id]),
-]);
-patternInk['computer-question'][0].mark!.spokenAs = '名前';
-patternInk['computer-question'][1].mark!.spokenAs = 'つながり';
+const {documents: [example]} = sourceDocumentPage('read-example', '', [sourceSentences[0]],
+  on(B, 960, 885), documentColor, documentColor, 4, {first: 0, spacing: 0, width: 1368, textSize: 50});
+const exampleLine = example.words[0].mark!;
+put('computer-example', [...example.outline, ...example.words]);
+const text = exampleLine.text!;
+const size = exampleLine.textSize!;
+const left = exampleLine.x - writingWidth(text, size) / 2;
+const questionParts = [names.marie, names.university, names.radioactivity, '研究した'];
+put('computer-question', questionParts.flatMap((part, index) => {
+  const start = left + writingWidth(text.slice(0, text.indexOf(part)), size);
+  const width = writingWidth(part, size);
+  const x = start + width / 2;
+  const y = example.y + 64;
+  const name = index < 3;
+  const color = name ? people : colors.teal;
+  const id = 'computer-part-' + index;
+  const annotation = label(id + '-label', name ? '名前？' : 'つながり？', x, y + 72, 42, color,
+    [exampleLine.id], undefined, undefined, 'annotation');
+  annotation.mark!.spokenAs = name ? '名前' : 'つながり';
+  const half = Math.min(width / 2 - 5, 55);
+  return [pen(id + '-bracket', `M${x - half} ${y}v19h${half * 2}v-19`, color, 5), annotation];
+}));
 
 const resultNodes = {} as Record<GraphKey, ReturnType<typeof makeNode>>;
 function graphResult(key: GraphKey, source: Stroke) {
@@ -415,7 +432,7 @@ const spacyCard = credit('spacy', ['spaCy', 'ツール'], on(B, 1470, 798));
 const dipreCard = credit('dipre', ['DIPRE 1998年', '論文'], on(D, 982, 245));
 const snowballCard = credit('snowball', ['Snowball 2000年', '論文'], on(D, 1540, 245));
 lock('source documents', 'documents-heading', 'pattern-doc-1', 'pattern-doc-2-outline', 'pattern-doc-2', 'pattern-doc-3');
-lock('document count', 'document-stack', 'ten-thousand');
+lock('computer example', computerBundle, 'computer', 'send-documents', 'computer-doubt', 'computer-example', 'computer-question');
 lock('sentence pattern', 'pattern-heading', 'research-template');
 lock('known pair', 'known-pair-heading', 'known-pair');
 lock('other documents', 'extra-heading', 'other-doc-1', 'pair-to-document');
@@ -423,12 +440,12 @@ lock('learned pattern', 'type-heading', 'learned-template', 'document-to-type');
 lock('wrong pairs', 'wrong-template', 'wrong-pair-path', 'wrong-pairs');
 
 const chapter2Steps: BoardSlide['steps'][] = [
-  [draw(['pattern-doc-2', 'pattern-doc-3'], 1), camera(pairView, 1), draw(['document-stack', 'ten-thousand'], 1), hold()],
-  [hold(), camera(patternView, 1), draw(['computer', 'send-documents'], 1, 'コンピューターに任せます'),
-    draw('computer-example', 1), draw('computer-question', 1, 'ただ、コンピューターは'), hold()],
-  [erase('document-stack', 'ten-thousand', 'computer', 'send-documents', 'computer-example', 'computer-question'),
-    camera(pairView, 1),
-    draw([spokenResearch, 'pattern-heading', 'research-template'], 2), hold()],
+  [draw(['pattern-doc-2', 'pattern-doc-3'], 1), camera(countView, 1), draw(firstBundle, 1), hold()],
+  [hold(), camera(computerView, 1), draw([computerBundle, 'computer', 'send-documents', 'computer-doubt'], 1,
+    'コンピューターに任せます', .25), draw(['computer-example', 'computer-question'], 1), hold()],
+  [{type: 'hold', seconds: .75, minimum: true},
+    erase(firstBundle, computerBundle, 'computer', 'send-documents', 'computer-doubt', 'computer-example', 'computer-question'),
+    camera(pairView, 1), draw([spokenResearch, 'pattern-heading', 'research-template'], 2), hold()],
   [draw(researchHighlights, 1), hold()],
 
   [draw(researchFill, 2, '空いた所に'), hold()],

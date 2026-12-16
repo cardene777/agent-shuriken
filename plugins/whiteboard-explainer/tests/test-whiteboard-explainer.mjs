@@ -603,6 +603,33 @@ try {
       assert.deepEqual(verify({...camera, cut: true, start: 0, end: 1}, hold), []);
     `], example);
   });
+  await check('rendered reading views reject sparse ink and movement during a hold', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {renderedViewProblems} = require('./scripts/check-rendered-view.cjs');
+      function frame(seconds, x, height) {
+        const width = 480;
+        const pixels = Buffer.alloc(width * 270, 255);
+        for (let y = 122 - height / 2; y < 122 + height / 2; y++) {
+          pixels.fill(80, y * width + x, y * width + x + 200);
+        }
+        // A changed caption must not count as movement in the drawing.
+        if (seconds > 0) pixels.fill(80, width * 250);
+        return {seconds, pixels};
+      }
+      const full = frame(0, 140, 158);
+      assert.deepEqual(renderedViewProblems([full, frame(.5, 140, 158)], .6), []);
+      assert.match(renderedViewProblems([frame(0, 140, 94)], .6).join(' '),
+        /fills 39% of the usable height; minimum 60%/);
+      const shifted = renderedViewProblems([full, frame(.5, 168, 158)], .6);
+      assert.match(shifted.join(' '), /rendered ink is off center/);
+      assert.match(shifted.join(' '), /rendered ink moved during a hold/);
+      const {videoBoards} = require('./scripts/board-model.cjs');
+      const source = videoBoards[1].ink['computer-example'].filter(stroke => stroke.mark?.material);
+      assert.equal(source.length, 1);
+      assert.equal(source[0].mark.text, 'マリー・キュリーはパリ大学で放射能を研究した。');
+    `], example);
+  });
   await check('camera stays with the writing group and pictures and arrows have subjects', () => {
     run('node', ['-e', `
       const assert = require('node:assert/strict');

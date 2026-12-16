@@ -16,9 +16,10 @@ export function teachingHeading(id: string, text: string, at: Point, color = tea
 
 export function sourceDocumentPage(id: string, title: string, sentences: readonly string[], at: Point,
   headingColor = teachingColors.violet, documentColor = teachingColors.document, firstNumber = 1,
-  placement = {first: 285, spacing: 225},
+  placement: {first: number; spacing: number; width?: number; textSize?: number} = {first: 285, spacing: 225},
 ) {
-  const width = 1584;
+  const width = placement.width ?? 1584;
+  const textSize = placement.textSize ?? body;
   const iconSize = 62;
   const lineGap = 72;
   const titleInk = teachingHeading(id, title, at, headingColor);
@@ -26,13 +27,13 @@ export function sourceDocumentPage(id: string, title: string, sentences: readonl
   const documents = sentences.map((sentence, i) => {
     const documentId = 'read-document-' + (i + firstNumber);
     const y = at.y + placement.first + i * placement.spacing;
-    const {lines, iconX, lineX} = sourceDocumentLayout(sentence, at.x, body, iconSize, width);
+    const {lines, iconX, lineX} = sourceDocumentLayout(sentence, at.x, textSize, iconSize, width);
     const frame = series.frame(0, documentId, y, 124 + (lines.length - 1) * lineGap, documentColor);
     frame.mark!.sourceCard = true;
     const paper = icon(documentId + '-paper', 'paper', iconX, y, iconSize, documentColor, [documentId]);
     const words = lines.map((text, row) => {
       const stroke = label(documentId + '-line-' + row, text, lineX,
-        y + (row - (lines.length - 1) / 2) * lineGap, body, colors.ink, [documentId]);
+        y + (row - (lines.length - 1) / 2) * lineGap, textSize, colors.ink, [documentId]);
       stroke.mark!.material = true;
       return stroke;
     });

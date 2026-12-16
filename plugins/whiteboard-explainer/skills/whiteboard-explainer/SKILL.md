@@ -28,6 +28,8 @@ Mark the heading and every item of a drawing that belongs together with the same
 
 Every resting reading view must fill at least 40% of the usable height or 50% of the width, including at the zoom cap. The chapter opening is exempt. Use relevant source text, examples, or connecting marks to give small drawings enough context. Keep the camera fixed while the viewer reads a finished drawing. During a narration line, pan only when the next action starts drawing on a new page. Use a cut at the start of a caption to reframe an existing drawing.
 
+For a worked example with a drawing above its source sentence, keep the sentence in one document row at body size and place each bracket under the words it names. Center the two rows and use about 60–75% of the usable height. Set `minInkHeight: .6` on the reading camera. The video check decodes the rendered MP4 every half second during that hold and verifies coverage, centering, and that the ink stays in place. When adjusting a transition, extract frames on both sides so the review also shows when drawing and erasing begin.
+
 Give each free-standing icon or mark a `depicts` phrase from the narration under which it appears, or attach the icon to the ink it identifies. Give each teaching arrow a source and a target that are drawn on the sheet, with the arrow's ends close to them.
 
 Use generic person and object icons for deliberately wrong example pairs. Use named pairs only when the source establishes their relationship.
