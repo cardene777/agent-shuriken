@@ -139,7 +139,8 @@ function checkApprovedStoryboard(file, review, report, extract) {
       }
     }
     const compareCaption = view.id === 'read-by-pattern-caption-1';
-    failures.push(...presentationProblems({expectedHeading, still: expectedHeading && presentationPixels(chrome(view.checkpoint)),
+    failures.push(...presentationProblems({expectedHeading, headingReference: presentation.headingReference,
+      still: expectedHeading && presentationPixels(chrome(view.checkpoint)),
       start: presentationPixels(chrome(view.start)),
       caption: compareCaption && captionMetrics(chrome(view.checkpoint)), reference: compareCaption ? presentation.reference : null})
       .map(problem => view.id + ': ' + problem));

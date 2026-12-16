@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {captionMetrics, presentationPixels, presentationProblems} = require('../engine/scripts/check-presentation.cjs');
+const {captionMetrics, headingMetrics, presentationPixels, presentationProblems} = require('../engine/scripts/check-presentation.cjs');
 
 const canvas = () => Buffer.alloc(1920 * 1080 * 3, 255);
 function paint(frame, x, y, width, height, rgb) {
@@ -19,10 +19,23 @@ test('a rendered chapter needs the approved title as well as opening metadata', 
 
 test('the scene heading needs both purple text and a visible underline', () => {
   const frame = canvas();
-  paint(frame, 100, 55, 200, 38, [118, 85, 163]);
+  paint(frame, 700, 136, 520, 56, [81, 71, 186]);
   assert.match(presentationProblems({expectedHeading: true, still: presentationPixels(frame)})[0], /heading or underline/);
-  paint(frame, 99, 111, 215, 4, [118, 85, 163]);
+  paint(frame, 685, 205, 552, 13, [81, 71, 186]);
   assert.deepEqual(presentationProblems({expectedHeading: true, still: presentationPixels(frame)}), []);
+});
+
+test('heading placement compares glyphs separately from the underline', () => {
+  const reference = {centerX: 963, top: 136, glyphHeight: 56};
+  const underline = {x: 685, y: 205, width: 552, height: 13};
+  const heading = {x: 713, y: 136, width: 500, height: 56};
+  const check = heading => presentationProblems({expectedHeading: true, headingReference: reference,
+    still: {heading, underline}});
+  assert.deepEqual(headingMetrics(heading), reference);
+  assert.deepEqual(check({...heading, x: 715, y: 138, height: 54}), []);
+  for (const drift of [{x: 716}, {y: 133}, {height: 59}]) {
+    assert.match(check({...heading, ...drift})[0], /differs from chapter 1 by more than 2 px/);
+  }
 });
 
 test('body ink cannot precede the drawing, and drawing samples must show a pen', () => {

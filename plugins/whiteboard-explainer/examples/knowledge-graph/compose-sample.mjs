@@ -23,7 +23,7 @@ for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns
   await copyFile(new URL('./src/' + file, import.meta.url), join(project, 'src', file));
 }
 const {samples, chapterSamples, sampleStrokes, titleCard} = require('./src/chapterTwoCompositionSample');
-const {captionMetrics, presentationPixels, presentationProblems, headingBottom} = require('./scripts/check-presentation.cjs');
+const {captionMetrics, headingMetrics, presentationPixels, presentationProblems, headingBottom} = require('./scripts/check-presentation.cjs');
 const chapterLayout = process.argv.includes('--chapter-stills');
 const auditOnly = process.argv.includes('--audit-only');
 const selectedIds = process.argv.find(arg => arg.startsWith('--redraw='))?.slice(9).split(',');
@@ -248,7 +248,7 @@ function semantics(sample, strokes, marks, composites, boxes, lines, shaft) {
     .map(([drawing, label]) => ({drawing, label: label + '-outline'}));
   attachments.push(...(sample.entities ?? []).map(({illustration, box}) => ({drawing: illustration, label: box})));
   attachments.push(...declared);
-  const mainKinds = new Map(attachments.map(({drawing}) => [drawing,
+  const mainKinds = new Map(attachments.filter(part => !part.supporting).map(({drawing}) => [drawing,
     /person|hearst|^(brin|agichtein|gravano)-/.test(drawing) ? 'person' : 'object']));
   if (ids.has('author')) mainKinds.set('author', 'person');
   for (const stroke of strokes) if (stroke.mainSubject) mainKinds.set(stroke.id, stroke.mainSubject);
@@ -289,7 +289,10 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   const composites = (sample.compositeIllustrations ?? []).map(id => ({
     id, ...ink(picture, collect(strokes.filter(stroke => stroke.path && !stroke.mark && stroke.id.startsWith(id + '-')))),
   }));
-  const illustrations = [...icons, ...composites];
+  const illustratedContainers = (sample.illustratedContainers ?? []).map(id => ({
+    id, ...ink(pixels(isolatedBoxes), collect(strokes.filter(stroke => stroke.id === id))),
+  }));
+  const illustrations = [...icons, ...composites, ...illustratedContainers];
   const main = [...icons.filter(mark => sample.mainIllustrations.includes(mark.id)), ...composites];
   const supporting = icons.filter(mark => !sample.mainIllustrations.includes(mark.id));
   const illustrationWidth = illustrations.length ?
@@ -398,6 +401,7 @@ try {
   const invalid = [];
   const graphFrames = [];
   let title;
+  let headingReference;
   const captionReference = join(review, 'ch1-caption-frame-330.png');
   if (chapterLayout && !auditIds) {
     if (!await access(captionReference).then(() => true, () => false)) {
@@ -423,7 +427,10 @@ try {
       drawing: presentationPixels(pixels(join(scratch, 'scene-pen.png'))), expectedHeading: true,
       still: presentationPixels(pixels(join(scratch, 'scene-pen.png')))})];
     if (failures.length) throw new Error(failures.join('\n'));
-    const titleInfo = {opening, headingBottom, reference: captionMetrics(pixels(captionReference)),
+    const referencePixels = pixels(captionReference);
+    headingReference = headingMetrics(presentationPixels(referencePixels).heading);
+    if (!headingReference) throw new Error('Chapter 1 reference frame must show its heading');
+    const titleInfo = {opening, headingBottom, headingReference, reference: captionMetrics(referencePixels),
       blankTitle: 'title-start.png', drawingTitle: 'title-pen.png', blankScene: 'scene-start.png', drawingScene: 'scene-pen.png'};
     await writeFile(join(scratch, 'presentation-checks.json'), JSON.stringify(titleInfo, null, 2) + '\n');
     panels.push(`<section><h2 lang="ja">${escape(opening.number + ' ' + opening.title)}</h2>
@@ -459,7 +466,7 @@ try {
     const m = measure(sample, body, marks, lines, boxes, nonPairLines);
     if (sample.heading) {
       const chrome = presentationPixels(pixels(after));
-      m.failures.push(...presentationProblems({expectedHeading: sample.heading, still: chrome}));
+      m.failures.push(...presentationProblems({expectedHeading: sample.heading, headingReference, still: chrome}));
       m.heading = sample.heading;
       m.headingBounds = chrome.heading;
       m.invalid = m.failures.length > 0;

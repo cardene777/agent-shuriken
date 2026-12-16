@@ -1,6 +1,6 @@
 import type {Stroke} from '../part1/chapterCore';
-import {PresentationMarker, writingWidth} from '../kit';
-import {boardHeading} from './boardParts';
+import {PresentationMarker} from '../kit';
+import {teachingHeading} from './teachingParts';
 import {drawTitle, headingText, titleBoards} from './videoTitles';
 import layout from './presentation-layout.json';
 
@@ -13,9 +13,14 @@ export function chapterTitleCard(chapter: Parameters<typeof titleBoards>[0], num
 }
 
 export function sectionHeading({id, text}: Heading) {
-  const size = 50;
-  return boardHeading(id + '-chapter-heading', headingText(text),
-    104 + writingWidth(headingText(text), size) * .535, 76, size, '#7655a3', 8);
+  // Chapter 1 frame 330 uses this teaching heading and camera.
+  const strokes = teachingHeading(id + '-chapter-heading', headingText(text), {x: 1020, y: 370});
+  return strokes.map(stroke => ({...stroke,
+    // Recover the optical centre of the reference glyphs after projection.
+    draw: (progress: number) => <g transform="translate(3 0) scale(0.8571428571428571) translate(100 -180)">
+      {stroke.draw(progress)}
+    </g>,
+  }));
 }
 
 // Zero progress means no ink. At an exact boundary move the pen to the

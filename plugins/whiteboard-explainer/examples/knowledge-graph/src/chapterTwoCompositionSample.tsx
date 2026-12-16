@@ -27,6 +27,7 @@ type Sample = {
   entities?: {box: string; labels: string[]; illustration: string; gap: number}[];
   mainIllustrations: readonly string[];
   compositeIllustrations?: readonly string[];
+  illustratedContainers?: readonly string[];
   pairBoxPadding?: number;
   minimumIllustrationShare?: number;
   comparison?: boolean;
@@ -49,7 +50,7 @@ function roundedBox(id: string, x: number, y: number, width: number, height: num
 }
 
 function patternRoot(): Node {
-  const x = 960, y = 208, width = 320, height = 106;
+  const x = 960, y = 253, width = 320, height = 106;
   return {x, y, width, height, ink: [
     roundedBox('wrong-pattern', x, y, width, height, boardAccent, 4.5),
     letter('wrong-rule', captions.wrongRule, x, y - 2, 55, boardAccent),
@@ -72,9 +73,9 @@ function rejected(id: string, x: number, y: number): Node {
 
 const root = patternRoot();
 const turns = [
-  [rejected('turn-1', 960, 436)],
-  [rejected('turn-2-left', 568, 548), rejected('turn-2-right', 1352, 548)],
-  [399, 773, 1147, 1521].map((x, i) => rejected('turn-3-' + i, x, 776)),
+  [rejected('turn-1', 960, 481)],
+  [rejected('turn-2-left', 568, 508), rejected('turn-2-right', 1352, 508)],
+  [399, 773, 1147, 1521].map((x, i) => rejected('turn-3-' + i, x, 734)),
 ];
 const tree = [root, ...turns.flat()].map(node => ({items: [node.ink]}));
 const treeLinks = turns.flatMap((row, level) => row.map((child, i) => {
@@ -97,9 +98,9 @@ const words = phrase.map((text, index) => {
   return {text, index, x, center: x + width / 2, width};
 });
 const slots = new Map([[0, captions.person], [2, captions.year], [4, captions.prize]]);
-const sentenceY = 401;
+const sentenceY = 425;
 const slotY = 717;
-const underlineY = 460;
+const underlineY = 484;
 const awardSlots = words.flatMap(word => {
   const text = slots.get(word.index);
   return text ? [{...word, name: text, slotWidth: word.index === 2 ? 120 : 151}] : [];
@@ -124,10 +125,10 @@ const awardParticles = words.filter(word => !slots.has(word.index)).flatMap(({in
 
 const centerX = videoFrame.width / 2;
 const mirror = (x: number) => videoFrame.width - x;
-const nameY = 732, nameHeight = 102, labelWidth = 468, labelSize = 52;
+const nameY = 735, nameHeight = 102, labelWidth = 468, labelSize = 52;
 const personX = 678, objectX = 336;
-const peopleY = 507, objectY = 234, objectLabelY = 398, objectLabelHeight = 108;
-const leftRelation = {from: point(615, 523), bend: point(405, 510), to: point(objectX, 452)};
+const peopleY = 512, objectY = 339, objectLabelY = 502, objectLabelHeight = 105;
+const leftRelation = {from: point(620, 552), bend: point(390, 594), to: point(objectX, 558)};
 const graph = [
   {id: 'left', place: (x: number) => x, name: terms.marie, person: 'peep-bun',
     object: terms.polonium, symbol: 'flask', relation: captions.discovered},
@@ -146,11 +147,11 @@ const branches: Group[] = graph.map(g => ({items: [[
   referenceIllustration(g.id + '-object', g.symbol, g.place(objectX), objectY, 156),
   roundedBox(g.id + '-object-box', g.place(objectX), objectLabelY, labelWidth, objectLabelHeight, boardInk, 4.5),
   letter(g.id + '-object-name', g.object, g.place(objectX), objectLabelY - 1, labelSize),
-  referenceIllustration(g.id + '-person', g.person, g.place(personX), peopleY, 284),
+  referenceIllustration(g.id + '-person', g.person, g.place(personX), peopleY, 274),
   roundedBox(g.id + '-person-box', g.place(personX), nameY, Math.ceil(writingWidth(g.name, labelSize)) + 52, nameHeight, boardInk, 4.5),
   letter(g.id + '-name', g.name, g.place(personX), nameY - 1, labelSize),
   relationArrow(g),
-  letter(g.id + '-edge-label', g.relation, g.place(405), 582, labelSize),
+  letter(g.id + '-edge-label', g.relation, g.place(442), 630, labelSize),
 ]]}));
 const entities = graph.flatMap(({id}) => [
   {box: id + '-object-box', labels: [id + '-object-name'], illustration: id + '-object', gap: 24},
@@ -191,8 +192,8 @@ export const samples: Sample[] = [
     mainIllustrations: turns.flat().flatMap(node => node.ink.filter(stroke => stroke.mark?.kind === 'icon').map(stroke => stroke.id))},
   {id: 'where-patterns-stop-caption-1', title: closing[0].label!, template: 'Words mapped to slots',
     groups: awardGroups, links: [
-      symbol('award-document', 'paper', 856, 245, 188),
-      referenceIllustration('award-medal', 'medal', 1075, 245, 163),
+      symbol('award-document', 'paper', 856, 281, 188),
+      referenceIllustration('award-medal', 'medal', 1075, 281, 163),
       ...awardParticles,
     ],
     mainIllustrations: ['award-document', 'award-medal'],
@@ -200,7 +201,8 @@ export const samples: Sample[] = [
   {id: 'where-patterns-stop-caption-2', title: closing[1].label!, template: 'Illustrated entities with bound relations',
     groups: branches, links: identity(false), entities, comparison: true, mainIllustrations: graphIllustrations, minimumIllustrationShare: 50},
   {id: 'where-patterns-stop-caption-3', title: closing[2].label!, template: 'The same graph with a follow-up flag',
-    groups: branches, links: identity(true), entities, comparison: true, mainIllustrations: graphIllustrations, minimumIllustrationShare: 50},
+    groups: branches, links: identity(true), entities, comparison: true,
+    mainIllustrations: graphIllustrations, illustratedContainers: ['identity-flag'], minimumIllustrationShare: 50},
 ];
 
 export const sampleStrokes = (group: Group) => group.items.flat();
@@ -208,7 +210,7 @@ export const sampleStrokes = (group: Group) => group.items.flat();
 const orderedIds = ['opening', ...chapter.scenes.flatMap(scene => scene.captions.map((_, i) =>
   scene.id + '-caption-' + (i + 1))), 'whole-captioned'];
 // Place the original stroke groups in the body area, without scaling their text or ink.
-const bodyOffsets = [0, 0, 19, 30, 30, 30, 59, 34, 25, 67, 70, 64, 35, 30, 21, 59, 63, 75, 36, 36, -5, 3];
+const bodyOffsets = [0, -10, 69, 44, 44, 44, 109, 84, 39, 117, 102, 114, 58, 45, 43, 67, 106, 105, 39, 39, 27, 40];
 export const titleCard = chapterTitleCard(chapter, story.chapters.indexOf(chapter) + 1, story.lang);
 export const chapterSamples: Sample[] = orderedIds.map((id, i) => {
   const scene = id === 'whole-captioned' ? chapter.scenes.at(-1) : chapter.scenes.find(scene => id.startsWith(scene.id + '-caption-'));

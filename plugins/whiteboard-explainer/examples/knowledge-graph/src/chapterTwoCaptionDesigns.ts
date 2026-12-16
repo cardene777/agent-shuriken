@@ -48,10 +48,10 @@ function quotedSentence(id: string, parts: readonly string[], y: number, size: n
 }
 
 function nameBelow(id: string, text: string, drawing: string, x: number, bottom: number, size = 56,
-  baselineOffset = -1, height = 118) {
+  baselineOffset = -1, height = 118, supporting = false) {
   const y = bottom + 35 + height / 2;
   const [box, label] = entity(id, text, x, y, size, height).drawing;
-  return [{...box, attachment: {drawing, label: box.id}},
+  return [{...box, attachment: {drawing, label: box.id, supporting}},
     baselineOffset === -1 ? label : words(label.id, text, x, y + baselineOffset, size)];
 }
 
@@ -98,7 +98,7 @@ function knownPair() {
 }
 
 function foundPair() {
-  const size = 58, y = 219, underlineY = 281;
+  const size = 58, y = 269, underlineY = 331;
   const quote = sentence('found', learnedWords, y, size);
   let next = 960 - writingWidth(learnedWords.join(''), size) / 2;
   const spans = learnedWords.map(text => {
@@ -112,7 +112,9 @@ function foundPair() {
     const {start, width} = spans[i * 2];
     return [
       stroke(id + '-underline', `M${start+6} ${underlineY}q${(width-12)/2} 5 ${width-12} 0`),
-      {...connector('found-pick-' + i, point(start + width / 2, underlineY + 3), point(x, 409), {bend: point(x, 337)}),
+      {...connector('found-pick-' + i, point(start + width / 2, underlineY + 3),
+        i === 1 ? point(1387, 418) : point(x + 10, 409),
+        {bend: i === 1 ? point(1170, 437) : point(550, 390)}),
         boundDrawings: [id]},
       ...pictured(id, name, part, x, 680, 270, box),
     ];
@@ -121,7 +123,7 @@ function foundPair() {
 
 function extract(id: string, parts: readonly string[], indices: number[], slots: string[],
   discovery = false) {
-  const size = discovery ? 68 : 59, y = discovery ? 223 : 354, bottom = 788;
+  const size = discovery ? 68 : 59, y = discovery ? 293 : 422, bottom = 788;
   const underlineY = y + size - 1;
   const slotHeight = discovery ? 126 : 118;
   const sentence = highlightedSentence(id, parts, 960, y, [], size);
@@ -134,7 +136,7 @@ function extract(id: string, parts: readonly string[], indices: number[], slots:
     return {x, width};
   });
   return {strokes: [
-    ...(discovery ? [quoteUnderline(id, parts, y - 1, size)] : [symbol(id + '-page', 'paper', 960, 247, 125)]),
+    ...(discovery ? [quoteUnderline(id, parts, y - 1, size)] : [symbol(id + '-page', 'paper', 960, 315, 125)]),
     ...sentence,
     ...indices.flatMap((index, i) => {
       const {x, width} = spans[index], cx = x + width / 2;
@@ -167,37 +169,37 @@ function sources() {
     ['brin', captions.brin, 'peep-bun', 403], ['agichtein', captions.agichtein, 'peep-curls', 906],
     ['gravano', captions.gravano, 'peep-bun', 1478],
   ] as const;
-  const pattern = entity('cycle-pattern', captions.sentencePattern, 680, 245, 62);
-  const pair = entity('cycle-pair', captions.pair, 1255, 245, 62);
+  const pattern = entity('cycle-pattern', captions.sentencePattern, 680, 325, 62);
+  const pair = entity('cycle-pair', captions.pair, 1255, 325, 62);
   const start = pattern.x + pattern.width / 2;
   const end = pair.x - pair.width / 2;
   return [
     ...pattern.drawing, ...pair.drawing,
-    connector('cycle-to-pair', point(start, 216), point(end, 216), {bend: point(975, 97)}),
-    connector('cycle-to-pattern', point(end, 279), point(start, 279), {bend: point(975, 393)}),
+    connector('cycle-to-pair', point(start, 295), point(end, 295), {bend: point(975, 174)}),
+    connector('cycle-to-pattern', point(end, 357), point(start, 357), {bend: point(975, 444)}),
     ...authors.flatMap(([id, name, picture, x]) => pictured(id + '-drawing', name, picture, x, 671, 234, id + '-label')),
-    ...paperSheet('dipre-paper', 'DIPRE', 1998, 645, 495, 276, 320, 64, boardInk),
-    ...paperSheet('snowball-paper', 'Snowball', 2000, 1196, 495, 352, 320, 64, boardInk),
+    ...paperSheet('dipre-paper', 'DIPRE', 1998, 645, 553, 276, 310, 64, boardInk),
+    ...paperSheet('snowball-paper', 'Snowball', 2000, 1196, 553, 352, 310, 64, boardInk),
   ];
 }
 
 function overview(): StillStroke[] {
   return [
-    ...documentStack('overview-docs', 435, 347, '', .90),
-    ...nameBelow('overview-read', captions.documents, 'overview-docs', 435, 417),
-    connector('overview-doc-to-pattern', point(571, 347), point(843, 347), {bend: point(709, 278)}),
+    ...documentStack('overview-docs', 435, 345, '', .82),
+    ...nameBelow('overview-read', captions.documents, 'overview-docs', 435, 407),
+    connector('overview-doc-to-pattern', point(571, 337), point(843, 347), {bend: point(709, 283)}),
     ...entity('overview-pattern', captions.sentencePattern, 960, 347, 55).drawing,
-    {...connector('overview-pattern-to-graph', point(1077, 347), point(1360, 347), {bend: point(1220, 278)}),
+    {...connector('overview-pattern-to-graph', point(1077, 347), point(1360, 337), {bend: point(1220, 283)}),
       boundDrawings: ['overview-graph']},
-    {...symbol('overview-graph', 'graph', 1455, 347, 195), mainSubject: 'object'},
-    ...nameBelow('overview-graph-label', captions.relations, 'overview-graph', 1455, 428),
-    arrow('overview-loop-drop', 960, 406, 960, 725),
-    ...entity('overview-pair', captions.pairToPattern, 960, 784, 54).drawing,
-    ...entity('overview-errors', captions.wrongPairs, 442, 784, 54).drawing,
-    arrow('overview-wrong', 792, 754, 611, 804),
-    ...entity('overview-limit', captions.separateNames, 1455, 784, 54).drawing,
-    arrow('overview-to-limits', 1455, 581, 1455, 725),
-    openEnclosure('overview-shape', {x: 756, y: 267, width: 405, height: 574}),
+    {...symbol('overview-graph', 'graph', 1455, 335, 178), mainSubject: 'object'},
+    ...nameBelow('overview-graph-label', captions.relations, 'overview-graph', 1455, 408),
+    arrow('overview-loop-drop', 960, 406, 960, 702),
+    ...entity('overview-pair', captions.pairToPattern, 960, 761, 54).drawing,
+    ...entity('overview-errors', captions.wrongPairs, 442, 761, 54).drawing,
+    arrow('overview-wrong', 792, 731, 611, 781),
+    ...entity('overview-limit', captions.separateNames, 1455, 761, 54).drawing,
+    arrow('overview-to-limits', 1455, 561, 1455, 702),
+    openEnclosure('overview-shape', {x: 756, y: 328, width: 405, height: 489}),
   ];
 }
 
@@ -211,7 +213,7 @@ const correspondence = (id: string, args: Parameters<typeof extract>) => {
 };
 const discovery = quotedSentence('different', material[2], 252, 66);
 const found = foundPair();
-const added = quotedSentence('added', chapter.teachingMaterial![1], 234, 64);
+const added = quotedSentence('added', chapter.teachingMaterial![1], 289, 64);
 const outside = sentence('outside-example', material[2], 800, 68);
 
 export const designedStills: DesignedStill[] = [
@@ -224,12 +226,12 @@ export const designedStills: DesignedStill[] = [
     words('opening-title', captions.openingHeading, 960, 260, 76),
   ]),
   design('read-by-pattern-caption-1', 'growth', 'tree', [
-    ...documentStack('few', 432, 517, '', 1.21, 1),
-    ...nameBelow('few-count', captions.three, 'few', 432, 552, 58, -1, 110),
-    ...[310, 491, 672].flatMap((y, i) => [
-      arrow('grow-' + i, 607, 521, 1420 - 100, y - 15),
-      ...documentStack('many-' + i, 1420, y, '', .80, 5),
-      ...(i === 2 ? nameBelow('many-count', captions.tenThousand, 'many-2', 1420, 747, 58, -4, 110) : []),
+    ...documentStack('few', 960, 374, '', .58, 0),
+    ...nameBelow('few-count', captions.three, 'few', 960, 367, 58, -5, 112, true),
+    ...[430, 960, 1490].flatMap((x, i) => [
+      arrow('grow-' + i, 960 + (i - 1) * 33, 514, x, 636),
+      ...documentStack('many-' + i, x, 694, '', .74, 5),
+      ...(i === 1 ? nameBelow('many-count', captions.tenThousand, 'many-1', x, 764, 58, -4, 110) : []),
     ]),
   ]),
   design('read-by-pattern-caption-2', 'flow', 'horizontal', [
@@ -252,10 +254,10 @@ export const designedStills: DesignedStill[] = [
   correspondence('fill-the-pattern-caption-4', ['discovery', discoveryWords, [0, 2], [captions.person, captions.thing], true]),
   design('fill-the-pattern-caption-5', 'flow', 'horizontal', toolScene()),
   design('bootstrap-patterns-caption-1', 'growth', 'tree', [
-    {...referenceIllustration('author', 'peep-bun', 960, 322, 310), mainSubject: 'person'},
-    {...stroke('author-trunk', 'M960 476V499'), boundDrawings: ['author']},
+    {...referenceIllustration('author', 'peep-bun', 960, 358, 310), mainSubject: 'person'},
+    {...stroke('author-trunk', 'M960 512V535'), boundDrawings: ['author']},
     ...[436, 960, 1484].flatMap((x, i) => [
-      boundArrow('write-' + i, point(960, 499), point(x, 671), ['author']),
+      boundArrow('write-' + i, point(960, 535), point(x, 671), ['author']),
       ...entity('variant-' + i, [captions.studied, captions.discovered, captions.found][i], x, 730).drawing,
     ]),
   ]),
@@ -267,7 +269,7 @@ export const designedStills: DesignedStill[] = [
   ], [added.ids]),
   design('bootstrap-patterns-caption-6', 'flow', 'cycle', sources()),
   design('where-patterns-stop-caption-4', 'cause', 'vertical', [
-    ...patternRow('known-pattern', captions.person, captions.thing, captions.foundObject, 306), resultMark('outside', '×', 960, 490, 126),
+    ...patternRow('known-pattern', captions.person, captions.thing, captions.foundObject, 341), resultMark('outside', '×', 960, 507, 126),
     ...outside.drawing, stroke('outside-underline', 'M339 861Q960 867 1567 861'),
   ], [outside.ids]),
   design('whole-captioned', 'flow', 'horizontal', overview()),
