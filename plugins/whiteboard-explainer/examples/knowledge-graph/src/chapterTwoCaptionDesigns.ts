@@ -134,7 +134,7 @@ function extract(id: string, parts: readonly string[], indices: number[], slots:
     return {x, width};
   });
   return {strokes: [
-    ...(discovery ? [quoteUnderline(id, parts, y - 1, size)] : [symbol(id + '-page', 'paper', 960, 229, 125)]),
+    ...(discovery ? [quoteUnderline(id, parts, y - 1, size)] : [symbol(id + '-page', 'paper', 960, 247, 125)]),
     ...sentence,
     ...indices.flatMap((index, i) => {
       const {x, width} = spans[index], cx = x + width / 2;
@@ -167,14 +167,14 @@ function sources() {
     ['brin', captions.brin, 'peep-bun', 403], ['agichtein', captions.agichtein, 'peep-curls', 906],
     ['gravano', captions.gravano, 'peep-bun', 1478],
   ] as const;
-  const pattern = entity('cycle-pattern', captions.sentencePattern, 680, 229, 62);
-  const pair = entity('cycle-pair', captions.pair, 1255, 229, 62);
+  const pattern = entity('cycle-pattern', captions.sentencePattern, 680, 245, 62);
+  const pair = entity('cycle-pair', captions.pair, 1255, 245, 62);
   const start = pattern.x + pattern.width / 2;
   const end = pair.x - pair.width / 2;
   return [
     ...pattern.drawing, ...pair.drawing,
-    connector('cycle-to-pair', point(start, 200), point(end, 200), {bend: point(975, 81)}),
-    connector('cycle-to-pattern', point(end, 263), point(start, 263), {bend: point(975, 377)}),
+    connector('cycle-to-pair', point(start, 216), point(end, 216), {bend: point(975, 97)}),
+    connector('cycle-to-pattern', point(end, 279), point(start, 279), {bend: point(975, 393)}),
     ...authors.flatMap(([id, name, picture, x]) => pictured(id + '-drawing', name, picture, x, 671, 234, id + '-label')),
     ...paperSheet('dipre-paper', 'DIPRE', 1998, 645, 495, 276, 320, 64, boardInk),
     ...paperSheet('snowball-paper', 'Snowball', 2000, 1196, 495, 352, 320, 64, boardInk),
@@ -224,12 +224,12 @@ export const designedStills: DesignedStill[] = [
     words('opening-title', captions.openingHeading, 960, 260, 76),
   ]),
   design('read-by-pattern-caption-1', 'growth', 'tree', [
-    ...documentStack('few', 960, 289, '', 1.12, 1),
-    ...nameBelow('few-count', captions.three, 'few', 960, 320, 58, -1, 106),
-    ...[465, 960, 1455].flatMap((x, i) => [
-      arrow('grow-' + i, 960 + (i - 1) * 34, 461, x, 582),
-      ...documentStack('many-' + i, x, 669, '', .94, 5),
-      ...(i === 1 ? nameBelow('many-count', captions.tenThousand, 'many-1', x, 757, 58, -4, 110) : []),
+    ...documentStack('few', 432, 517, '', 1.21, 1),
+    ...nameBelow('few-count', captions.three, 'few', 432, 552, 58, -1, 110),
+    ...[310, 491, 672].flatMap((y, i) => [
+      arrow('grow-' + i, 607, 521, 1420 - 100, y - 15),
+      ...documentStack('many-' + i, 1420, y, '', .80, 5),
+      ...(i === 2 ? nameBelow('many-count', captions.tenThousand, 'many-2', 1420, 747, 58, -4, 110) : []),
     ]),
   ]),
   design('read-by-pattern-caption-2', 'flow', 'horizontal', [

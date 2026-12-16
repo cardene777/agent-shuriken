@@ -22,7 +22,8 @@ const {pathSamples} = require('./src/videos/whiteboard/kit');
 for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns.ts']) {
   await copyFile(new URL('./src/' + file, import.meta.url), join(project, 'src', file));
 }
-const {samples, chapterSamples, sampleStrokes} = require('./src/chapterTwoCompositionSample');
+const {samples, chapterSamples, sampleStrokes, titleCard} = require('./src/chapterTwoCompositionSample');
+const {captionMetrics, presentationPixels, presentationProblems, headingBottom} = require('./scripts/check-presentation.cjs');
 const chapterLayout = process.argv.includes('--chapter-stills');
 const auditOnly = process.argv.includes('--audit-only');
 const selectedIds = process.argv.find(arg => arg.startsWith('--redraw='))?.slice(9).split(',');
@@ -272,7 +273,10 @@ function semantics(sample, strokes, marks, composites, boxes, lines, shaft) {
 
 function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, nonPairLines) {
   const picture = pixels(image);
-  const bbox = ink(picture, {left: 0, top: 0, right: frame.width, bottom: captionBandTop});
+  const dy = sample.bodyOffset ?? 0;
+  const bodyTop = sample.heading ? headingBottom : safe.top;
+  const bodyHeight = captionBandTop - bodyTop;
+  const bbox = ink(picture, {left: 0, top: 0, right: frame.width, bottom: frame.height});
   const isolated = pixels(isolatedMarks);
   const strokes = [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
   const marks = strokes.filter(stroke =>
@@ -321,8 +325,8 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     // An attached arrowhead is 18 by 24 px, plus the pen width and wobble.
     if (contactStrokes.some(stroke => stroke.ids.includes(mark.id) &&
       stroke.ends.some(point => Math.hypot(x - point.x, y - point.y) <= 32))) return true;
-    if (sample.comparison && /^(left|right)-person$/.test(mark.id) && Math.abs(y - 568) <= 5 &&
-        ((x >= 766 && x <= 803) || (x >= 1117 && x <= 1154))) return true;
+    if (sample.comparison && /^(left|right)-person$/.test(mark.id) && Math.abs(y - 560) <= 5 &&
+        ((x >= 760 && x <= 798) || (x >= 1122 && x <= 1160))) return true;
     return arrow && (Math.hypot(x - arrow.tip.x, y - arrow.tip.y) <= 28 ||
       arrow.shaft.some(point => Math.hypot(x - point.x, y - point.y) <= 8));
   };
@@ -341,23 +345,24 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
       Math.min(...items.filter((_, j) => j !== i).map(other => gap(item, other))));
   }));
   const metrics = {
-    bbox: [bbox.left, bbox.top, bbox.width, bbox.height],
-    margins: [bbox.left, bbox.top, frame.width - bbox.right, frame.height - bbox.bottom],
-    captionGap: captionBandTop - bbox.bottom,
-    fill: [100 * bbox.width / safeWidth, 100 * bbox.height / safeHeight],
-    offset: [(bbox.left + bbox.right - safe.left - safe.right) / 2, (bbox.top + bbox.bottom - safe.top - safe.bottom) / 2],
+    bbox: [bbox.left, bbox.top + dy, bbox.width, bbox.height],
+    margins: [bbox.left, bbox.top + dy, frame.width - bbox.right, frame.height - bbox.bottom - dy],
+    captionGap: captionBandTop - bbox.bottom - dy,
+    fill: [100 * bbox.width / safeWidth, 100 * bbox.height / bodyHeight],
+    offset: [(bbox.left + bbox.right - safe.left - safe.right) / 2, (bbox.top + bbox.bottom + 2 * dy - bodyTop - safe.bottom) / 2],
     minText, mainHeights, illustrationShare, tallestSupporting, clearance,
     edgeRun: edgeParallelRun(relationArrows.map(stroke => pathSamples(arrowShaft(stroke))), bbox), relationLengths,
     ...measuredSpacing, nearest: nearest.id, nearestPoint: nearest.point,
     labelAttachments: audit.labelAttachments, mainSubjects: audit.mainSubjects,
-    textBounds: marks.filter(mark => mark.text).map(({id, left, top, right, bottom}) => ({id, left, top, right, bottom})),
+    textBounds: marks.filter(mark => mark.text).map(({id, left, top, right, bottom}) =>
+      ({id, left, top: top + dy, right, bottom: bottom + dy})),
     inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
   };
   console.log(sample.title, JSON.stringify(metrics));
   const comparison = metrics.comparison;
   const failures = stillProblems({...metrics, clipped: bbox.left < safe.left || bbox.right > safe.right ||
-    bbox.top < safe.top || bbox.bottom >= safe.bottom,
-    centre: [metrics.offset[0] / safeWidth, metrics.offset[1] / safeHeight],
+    bbox.top + dy < bodyTop || bbox.bottom + dy >= safe.bottom,
+    centre: [metrics.offset[0] / safeWidth, metrics.offset[1] / bodyHeight],
     supportingHeight: tallestSupporting, bodyHeight: 48, relation: sample.relation, shape: sample.shape,
   }, {comparison: !!comparison});
   if (inside * 2 > between) failures.push('items in a group are too far apart');
@@ -392,6 +397,38 @@ try {
   if (chapterLayout) await mkdir(beforeFolder, {recursive: true});
   const invalid = [];
   const graphFrames = [];
+  let title;
+  const captionReference = join(review, 'ch1-caption-frame-330.png');
+  if (chapterLayout && !auditIds) {
+    if (!await access(captionReference).then(() => true, () => false)) {
+      execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', join(review, '../video/ch1.mp4'),
+        '-vf', 'select=eq(n\\,330)', '-frames:v', '1', captionReference]);
+    }
+    title = join(scratch, 'title-card.png');
+    const openingCaption = narrationLines(story, chapter)[0].text;
+    const probe = (sample, caption, progress, headingProgress = progress) =>
+      ({sample, caption, progress, headingProgress});
+    const inputProps = {pictures: [probe(-1, openingCaption, 1), probe(-1, '', 0), probe(-1, '', .18),
+      probe(1, '', 0), probe(1, '', .12, 1)]};
+    const composition = await selectComposition({...renderer, id: 'chapter-two-approved', inputProps});
+    const files = ['title-card.png', 'title-start.png', 'title-pen.png', 'scene-start.png', 'scene-pen.png'];
+    for (const [frame, file] of files.entries()) await renderStill({...renderer, composition, inputProps,
+      frame, output: join(scratch, file), imageFormat: 'png'});
+    const titlePixels = presentationPixels(pixels(title));
+    const opening = {number: titleCard.opening.number, title: titleCard.opening.title};
+    const failures = [...presentationProblems({opening: titlePixels.body && opening, expectedOpening: opening,
+      start: presentationPixels(pixels(join(scratch, 'title-start.png'))),
+      drawing: presentationPixels(pixels(join(scratch, 'title-pen.png')))}),
+    ...presentationProblems({start: presentationPixels(pixels(join(scratch, 'scene-start.png'))),
+      drawing: presentationPixels(pixels(join(scratch, 'scene-pen.png'))), expectedHeading: true,
+      still: presentationPixels(pixels(join(scratch, 'scene-pen.png')))})];
+    if (failures.length) throw new Error(failures.join('\n'));
+    const titleInfo = {opening, headingBottom, reference: captionMetrics(pixels(captionReference)),
+      blankTitle: 'title-start.png', drawingTitle: 'title-pen.png', blankScene: 'scene-start.png', drawingScene: 'scene-pen.png'};
+    await writeFile(join(scratch, 'presentation-checks.json'), JSON.stringify(titleInfo, null, 2) + '\n');
+    panels.push(`<section><h2 lang="ja">${escape(opening.number + ' ' + opening.title)}</h2>
+      <figure><img src="data:image/jpeg;base64,${jpeg(title)}" alt="${escape(opening.title)}" width="960" height="540"></figure></section>`);
+  }
   for (const [index, sample] of (chapterLayout ? chapterSamples : samples).entries()) {
     if (auditOnly && auditIds && !auditIds.includes(sample.id)) continue;
     const beat = beats.find(beat => sample.id === 'whole-captioned' ? beat.whole : beat.line === sample.id && !beat.whole);
@@ -402,6 +439,7 @@ try {
     const marks = join(scratch, sample.id + '-marks.png');
     const lines = join(scratch, sample.id + '-lines.png');
     const boxes = join(scratch, sample.id + '-boxes.png');
+    const body = join(scratch, sample.id + '-body.png');
     const savedBefore = chapterLayout ? join(beforeFolder, sample.id + '.png') : join(review, base, sample.id + '-before.png');
     const oldFrame = join(review, 'ch2-storyboard', sample.id + '.png');
     const hasBefore = await access(savedBefore).then(() => true, () => false);
@@ -410,7 +448,7 @@ try {
     const nonPairLines = sample.pairBoxPadding ? join(scratch, sample.id + '-non-pair-lines.png') : null;
     const shouldRedraw = !chapterLayout || !selectedIds || selectedIds.includes(sample.id);
     if (!shouldRedraw) await copyFile(oldFrame, after);
-    const layers = [[marks, 'marks'], [lines, 'lines'], [boxes, 'boxes']];
+    const layers = [[body, 'body'], [marks, 'marks'], [lines, 'lines'], [boxes, 'boxes']];
     if (shouldRedraw) layers.unshift([after, 'all']);
     if (nonPairLines) layers.push([nonPairLines, 'non-pair-lines']);
     for (const [output, layer] of layers) {
@@ -418,10 +456,22 @@ try {
       const composition = await selectComposition({...renderer, id: chapterLayout ? 'chapter-two-caption-designs' : 'chapter-two-composition-sample', inputProps});
       await renderStill({...renderer, composition, inputProps, frame: index, output, imageFormat: 'png'});
     }
-    const m = measure(sample, after, marks, lines, boxes, nonPairLines);
+    const m = measure(sample, body, marks, lines, boxes, nonPairLines);
+    if (sample.heading) {
+      const chrome = presentationPixels(pixels(after));
+      m.failures.push(...presentationProblems({expectedHeading: sample.heading, still: chrome}));
+      m.heading = sample.heading;
+      m.invalid = m.failures.length > 0;
+    }
+    if (chapterLayout && sample.id === 'read-by-pattern-caption-1') {
+      const reference = captionMetrics(pixels(captionReference));
+      m.captionMetrics = captionMetrics(pixels(after));
+      m.failures.push(...presentationProblems({caption: m.captionMetrics, reference}));
+      m.invalid = m.failures.length > 0;
+    }
     report.push({id: sample.id, title: sample.title, caption,
       timeSeconds: sample.id === 'opening' ? 0 : (beat.end - 1) / FPS, ...m});
-    if (sample.comparison) graphFrames.push(after);
+    if (sample.comparison) graphFrames.push(body);
     const signpost = graphFrames.length === 2 && sample.comparison ? checkSameGraph(...graphFrames) : undefined;
     if (m.invalid) invalid.push(sample.title);
     const heights = sample.pairBoxPadding
@@ -482,10 +532,14 @@ figure{margin:0}img{display:block;width:100%;height:auto}figcaption{padding-top:
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.05rem .65rem;margin:.35rem 0;font-size:.82rem}
 dt{font-weight:600}dd{margin:0}a{color:inherit}</style>
 <main class="${chapterLayout ? 'chapter' : 'comparison'}"><h1>${chapterLayout ? 'Chapter 2 captioned storyboard' : 'Chapter 2 composition sample'}</h1>
-<p>Ink measurements exclude the caption. Illustration share divides the drawings’ bounding rectangle by all ink bounds. Line clearance allows an arrow to touch the drawing it starts from. The edge check measures parallel runs within 120 px of the content bounds. Fill and center use the 1728 × 922 px area above the band. Comparison frames may fill up to the safe area. Their relation arrows must be at least 150 px long.</p>
+<p>Body measurements exclude the scene heading and caption bands. Illustration share divides the drawings’ bounding rectangle by the body ink bounds. Comparison frames may fill up to the safe area.</p>
 ${panels.join('\n')}</main></html>`;
   const images = join(review, base);
   await mkdir(images, {recursive: true});
+  if (title) for (const file of ['title-card.png', 'title-start.png', 'title-pen.png',
+    'scene-start.png', 'scene-pen.png', 'presentation-checks.json']) {
+    await rename(join(scratch, file), join(images, file));
+  }
   for (const sample of chapterLayout ? chapterSamples : samples) {
     if (chapterLayout) {
       if (!selectedIds || selectedIds.includes(sample.id)) await rename(join(scratch, sample.id + '-after.png'), join(images, sample.id + '.png'));

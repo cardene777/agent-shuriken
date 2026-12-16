@@ -18,6 +18,7 @@ const {FPS, timeNarration, videoBoards} = require('./scripts/board-model.cjs');
 const {continuousCaption} = require('./src/videos/whiteboard/board/ContinuousChapter');
 const {animatedPlan} = require('./scripts/check-animated-chapter.cjs');
 const {checkAudioSilence} = require('./scripts/check-video.cjs');
+const {openingReport, openingReportPath} = require('./scripts/check-titles.cjs');
 const story = require('./scripts/story.cjs').readStory();
 const chapter = story.chapters.find(chapter => chapter.id === 'extract-with-rules');
 const lines = narr.narrationLines(story, chapter);
@@ -43,12 +44,19 @@ for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns
 }
 const {chapterSamples} = require('./src/chapterTwoCompositionSample');
 const frames = timed.timeline.duration;
-const views = [...cues.map((cue, i) => ({id: i ? cue.id : 'opening', start: i ? cue.start : 0})),
+const titleEnd = Math.min(3 * FPS, cues[0].end - 3 * FPS);
+if (titleEnd < FPS) throw new Error('The opening cue needs time for the title and opening artwork');
+const title = {start: 0, rest: Math.round(titleEnd * .6), end: titleEnd};
+const views = [...cues.map((cue, i) => ({id: i ? cue.id : 'opening', start: i ? cue.start : titleEnd})),
   {id: 'whole-captioned', start: overviewStart}].map((view, i, all) => {
   const end = all[i + 1]?.start ?? frames;
-  const rest = Math.min(end - FPS / 2, view.start + 2 * FPS);
+  const heading = chapterSamples[i].heading;
+  const newHeading = heading && chapterSamples[i - 1]?.heading?.id !== heading.id;
+  const bodyStart = view.start + (newHeading ? Math.round(.7 * FPS) : 0);
+  const rest = Math.min(end - FPS / 2, bodyStart + 2 * FPS);
   const restAt = Math.max(view.start, Math.floor(rest));
-  return {...view, end, rest: restAt, checkpoint: Math.min(end - 1, i ? (cues[Math.min(i, cues.length - 1)].end - 1) : cues[0].end - 1)};
+  if (restAt <= bodyStart) throw new Error(view.id + ': the cue has no time to draw from empty');
+  return {...view, end, rest: restAt, heading, bodyStart, checkpoint: Math.min(end - 1, i ? (cues[Math.min(i, cues.length - 1)].end - 1) : cues[0].end - 1)};
 });
 if (views.map(view => view.id).join() !== chapterSamples.map(sample => sample.id).join()) {
   throw new Error('Narration cue order and storyboard order differ');
@@ -57,14 +65,16 @@ const pictures = [];
 const holds = [];
 const captions = [];
 let previousCaption = '';
-for (const [sample, view] of views.entries()) {
+for (const [sample, view] of [[-1, {...title, bodyStart: 0}], ...views.entries()]) {
   for (let frame = view.start; frame < view.end; frame++) {
     const caption = continuousCaption(frame, cues, timing, FPS) ?? '';
     if (caption && caption !== previousCaption) captions.push({frame, text: caption});
     previousCaption = caption;
-    const progress = !sample || frame >= view.rest ? 1 :
-      Math.floor((frame - view.start) / 3) * 3 / (view.rest - view.start);
-    const picture = {sample, caption, progress};
+    const progress = frame >= view.rest ? 1 :
+      Math.floor(Math.max(0, frame - view.bodyStart) / 3) * 3 / (view.rest - view.bodyStart);
+    const headingProgress = view.bodyStart === view.start ? 1 :
+      Math.min(1, (frame - view.start) / (view.bodyStart - view.start));
+    const picture = {sample, caption, progress, headingProgress};
     if (JSON.stringify(pictures.at(-1)) === JSON.stringify(picture)) holds[holds.length - 1]++;
     else {
       pictures.push(picture);
@@ -113,9 +123,11 @@ try {
   if (Math.abs(narr.trackDuration(output, 'v:0') - frames / FPS) > 1 / FPS) throw new Error('Picture duration differs from cues');
   checkAudioSilence(output, lines, cues, FPS);
   await writeFile(narr.sidecar(output), JSON.stringify({voice, clips, cues, fps: FPS, duration: frames / FPS,
-    storyboard: {views, captions}}, null, 2) + '\n');
+    storyboard: {views, captions, title}}, null, 2) + '\n');
+  await writeFile(openingReportPath(output), JSON.stringify(openingReport(output, story, chapter)) + '\n');
   await rename(output, join(out, name));
   await rename(narr.sidecar(output), narr.sidecar(join(out, name)));
+  await rename(openingReportPath(output), openingReportPath(join(out, name)));
 } finally {
   await browser?.close({silent: true});
   await Promise.all([serveUrl, work, entry].filter(Boolean).map(path => rm(path, {recursive: true, force: true})));
