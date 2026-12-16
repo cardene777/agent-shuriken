@@ -35,7 +35,7 @@ function Whiteboard() {
           return <ContinuousChapter beats={planContinuousChapter(continuousProof, timed, FPS)}
             ink={ink} timeline={timed.timeline} narration={narration} cues={timed.cues} fps={FPS}/>;
         }
-        return <BoardPlayer inkById={ink} timeline={timed.timeline} showWholeCaption />;
+        return <BoardPlayer inkById={ink} timeline={timed.timeline} speechWindows={timed.cues} showWholeCaption />;
       }} />
     )}
     {videoBoards.flatMap(({id, timeline, continuousProof}) => continuousProof?.animation ? [

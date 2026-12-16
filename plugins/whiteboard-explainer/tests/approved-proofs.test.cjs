@@ -3,14 +3,14 @@ const {join} = require('node:path');
 const test = require('node:test');
 const {verifyApprovals} = require('../engine/scripts/approved-proofs.cjs');
 const {artBalance, countedItemsProblems, stillGeometry} = require('../engine/scripts/still-layout.cjs');
-const {eraseEvents, eraserPixels, penPathProblems} =
+const {eraseEvents, eraserPixels, planFixedPen, fixedPenProblems, penPathProblems} =
   require('../engine/src/videos/whiteboard/board/presentationMotion.cjs');
 
 test('approval phases fail closed on missing evidence', () => {
   const ledger = join(__dirname, '../examples/knowledge-graph/approved.json');
   const evidence = Object.fromEntries(require(ledger).decisions.filter(item => item.phase === 'proof').map(item => [item.check, true]));
   assert.doesNotThrow(() => verifyApprovals(ledger, evidence, 'proof'));
-  assert.throws(() => verifyApprovals(ledger, evidence, 'video'), /eraserEvents/);
+  assert.throws(() => verifyApprovals(ledger, {...evidence, fixedPenCadence: true}, 'video'), /eraserEvents/);
   assert.throws(() => verifyApprovals(ledger, {...evidence, centering: false}, 'proof'), /centering/);
 });
 
@@ -22,8 +22,8 @@ test('art balance measures both edges of the actual art region', () => {
 
 test('small counts must be carried by distinct drawn items', () => {
   const drawings = ['sheet-1', 'sheet-2', 'sheet-3'];
-  assert.deepEqual(countedItemsProblems({count: 3, drawings, labels: ['1万']}), []);
-  assert.equal(countedItemsProblems({count: 3, drawings, labels: ['３つ']}).length, 1);
+  assert.deepEqual(countedItemsProblems({count: 3, drawings, labels: ['1\u4e07']}), []);
+  assert.equal(countedItemsProblems({count: 3, drawings, labels: ['\uff13\u3064']}).length, 1);
   assert.equal(countedItemsProblems({count: 3, drawings: ['sheet-1'], labels: []}).length, 1);
 });
 
@@ -48,4 +48,26 @@ test('wipes have a visible midpoint and stop before the next view', () => {
   assert.deepEqual(eraseEvents(views, 30), [{id: 'first', start: 97, end: 120, sample: 108}]);
   assert.equal(eraserPixels(Uint8Array.of(71, 125, 146, 255, 254, 248)), 1);
   assert.throws(() => eraseEvents([{...views[0], rest: 115}, views[1]], 30), /leave time/);
+});
+
+test('a short cue gets silence after its speech without compressing the drawing', () => {
+  const cues = [{id: 'first', start: 4, end: 60}, {id: 'next', start: 68, end: 160}];
+  const views = [{id: 'first', start: 0, end: 68, cueIndex: 0, naturalFrames: 55, headingFrames: 0},
+    {id: 'next', start: 68, end: 165, cueIndex: 1, naturalFrames: 80, headingFrames: 0}];
+  const result = planFixedPen(views, cues, 30);
+  assert.deepEqual(result.cues, [cues[0], {id: 'next', start: 88, end: 180}]);
+  assert.deepEqual(result.pauses, [{after: 'first', at: 60, outputAt: 60, frames: 20}]);
+  assert.deepEqual(fixedPenProblems(result.views), []);
+  assert.match(fixedPenProblems([{...result.views[0], rest: 44}])[0], /pen speed/);
+  assert.match(fixedPenProblems([{...result.views[0], end: 44}]).at(-1), /cuts/);
+});
+
+test('preservation evidence applies only to explicitly inherited legacy decisions', () => {
+  const ledger = join(__dirname, '../examples/knowledge-graph/approved.json');
+  const evidence = Object.fromEntries(require(ledger).decisions.map(item =>
+    [item.check, item.legacyBaseline ? 'baseline' : true]));
+  assert.doesNotThrow(() => verifyApprovals(ledger, evidence, 'video', {legacy: true, preserved: true}));
+  assert.throws(() => verifyApprovals(ledger, evidence, 'video', {legacy: true}), /headings/);
+  assert.throws(() => verifyApprovals(ledger, {...evidence, pen: 'baseline'}, 'video',
+    {legacy: true, preserved: true}), /pen/);
 });

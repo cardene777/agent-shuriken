@@ -7,6 +7,47 @@ function eraseEvents(views, fps) {
   });
 }
 
+function planFixedPen(views, sourceCues, fps) {
+  let offset = 0, nextStart = 0;
+  const pauses = [];
+  const cues = sourceCues.map(cue => ({...cue}));
+  const scheduled = views.map((view, i) => {
+    const next = views[i + 1];
+    const start = Math.max(view.start + offset, nextStart);
+    const bodyStart = start + view.headingFrames;
+    const rest = bodyStart + view.naturalFrames;
+    const dwell = Math.floor(fps / 3) + (next ? Math.round(.75 * fps) : 0);
+    const end = Math.max(view.end + offset, rest + dwell);
+    const cue = sourceCues[view.cueIndex];
+    if (!cue) throw new Error(view.id + ': missing verified speech cue');
+    if (!i || views[i - 1].cueIndex !== view.cueIndex) {
+      cues[view.cueIndex] = {...cue, start: cue.start + offset, end: cue.end + offset};
+    }
+    const extra = end - (view.end + offset);
+    if (extra && next?.cueIndex !== view.cueIndex) {
+      pauses.push({after: cue.id, at: cue.end, outputAt: cue.end + offset, frames: extra});
+      offset += extra;
+    }
+    nextStart = end;
+    return {...view, start, bodyStart, rest, end, checkpoint: rest + Math.floor(fps / 6)};
+  });
+  const frames = scheduled.at(-1).end;
+  return {views: scheduled, cues, pauses, frames};
+}
+
+function fixedPenProblems(views) {
+  return views.flatMap(({id, start, bodyStart, rest, end, naturalFrames, headingFrames}, i) => {
+    const problems = [];
+    const drawn = rest - bodyStart;
+    if (!(naturalFrames > 0 && drawn > 0) || Math.abs(naturalFrames / drawn - 1) > .05 ||
+        bodyStart - start !== headingFrames) problems.push(id + ': pen speed differs from the chapter one schedule by more than 5%');
+    if (!(start <= bodyStart && bodyStart < rest && rest < end) || end > (views[i + 1]?.start ?? end)) {
+      problems.push(id + ': view cuts before its art is complete');
+    }
+    return problems;
+  });
+}
+
 const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const difference = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) * 180 / Math.PI;
 
@@ -34,4 +75,4 @@ function eraserPixels(data) {
   return count;
 }
 
-module.exports = {eraseEvents, penPathProblems, eraserPixels};
+module.exports = {eraseEvents, planFixedPen, fixedPenProblems, penPathProblems, eraserPixels};

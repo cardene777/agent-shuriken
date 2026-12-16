@@ -3,7 +3,7 @@ const {readFileSync, mkdirSync, renameSync} = require('node:fs');
 const {join, dirname} = require('node:path');
 const {captionMetrics, captionProblems, headingBottom, presentationPixels, presentationProblems} = require('./check-presentation.cjs');
 const {frame, frameRegions} = require('../src/videos/whiteboard/board/compositionLayout.cjs');
-const {eraseEvents, eraserPixels} = require('../src/videos/whiteboard/board/presentationMotion.cjs');
+const {eraseEvents, eraserPixels, fixedPenProblems} = require('../src/videos/whiteboard/board/presentationMotion.cjs');
 
 const width = frame.width / 4, height = frame.height / 4, band = Math.floor(frameRegions().caption.y / 4);
 const boardSize = width * band;
@@ -26,9 +26,12 @@ function bounds(mask) {
   return {left, right, top, bottom};
 }
 
-function maskDelta(actual, reference) {
+function maskDelta(actual, reference, exclude = []) {
   let extra = 0, missing = 0, union = 0;
   for (let i = 0; i < boardSize; i++) {
+    const x = i % width * 4, y = Math.floor(i / width) * 4;
+    if (exclude.some(box => x >= box.x - 54 && x <= box.x + box.width + 54 &&
+        y >= box.y - 54 && y <= box.y + box.height + 54)) continue;
     extra += actual[i] && !reference[i];
     missing += reference[i] && !actual[i];
     union += actual[i] || reference[i];
@@ -99,6 +102,27 @@ function checkApprovedStoryboard(file, review, report, extract) {
   drawing: presentationPixels(chrome(Math.floor(title.rest / 2)))});
   const ledger = join(__dirname, '../approved.json');
   const hasLedger = require('node:fs').existsSync(ledger);
+  const speedIssues = fixedPenProblems([title, ...views]);
+  if (hasLedger) {
+    const {chapterSamples, sampleStrokes, titleCard} = require('../src/chapterTwoCompositionSample');
+    const {sectionHeading} = require('../src/videos/whiteboard/board/PresentationChrome');
+    const {drawSchedule} = require('../src/videos/whiteboard/board/boardInk');
+    const curves = [{id: 'title', strokes: titleCard.strokes}, ...chapterSamples.map(view => ({
+      id: view.id, strokes: [...view.groups.flatMap(sampleStrokes), ...view.links ?? []],
+    }))];
+    const measured = [title, ...views];
+    for (const [i, {id, strokes}] of curves.slice().entries()) {
+      const expected = drawSchedule(strokes, 0, report.fps).at(-1)?.end;
+      const heading = i > 0 && measured[i].heading?.id !== measured[i - 1].heading?.id && measured[i].heading;
+      const headingFrames = heading ? drawSchedule(sectionHeading(heading), 0, report.fps).at(-1)?.end : 0;
+      if (measured[i].id !== id || measured[i].naturalFrames !== expected || measured[i].headingFrames !== headingFrames) {
+        speedIssues.push(id + ': exported timing differs from the chapter one stroke schedule');
+      }
+      if (heading) curves.push({id: heading.id, strokes: sectionHeading(heading), headingOnly: true});
+    }
+    failures.push(...require('./check-pen-motion.cjs').checkCurveStrokes(curves, report.fps));
+  }
+  failures.push(...speedIssues);
   if (hasLedger && !wipes?.length) failures.push('The render predates the required eraser events');
   if (wipes) {
     const expected = eraseEvents([{...title, id: 'title'}, ...views], report.fps);
@@ -113,7 +137,8 @@ function checkApprovedStoryboard(file, review, report, extract) {
       const approvals = join(review, 'ch2-approval-evidence.json');
       if (hasLedger) {
         const evidence = JSON.parse(readFileSync(approvals, 'utf8'));
-        require('./approved-proofs.cjs').verifyApprovals(ledger, {...evidence, eraserEvents: true}, 'video');
+        require('./approved-proofs.cjs').verifyApprovals(ledger,
+          {...evidence, fixedPenCadence: speedIssues.length === 0, eraserEvents: true}, 'video');
       }
     }
   }
@@ -139,8 +164,9 @@ function checkApprovedStoryboard(file, review, report, extract) {
       const fill = [(box.right - box.left) / (art.width / 4), (box.bottom - box.top) / (art.height / 4)];
       // Quarter-resolution sampling can move an ink edge by one pixel.
       const approvedHeight = Math.max(.8, story[i].fill[1] / 100);
+      const approvedWidth = Math.max(.8, story[i].fill[0] / 100);
       if (fill[0] < .59 || fill[1] < .49 || !story[i].comparison &&
-          (fill[0] > .81 || fill[1] > approvedHeight + .01)) {
+          (fill[0] > approvedWidth + .01 || fill[1] > approvedHeight + .01)) {
         failures.push(view.id + ': resting ink fill is outside the storyboard range');
       }
       for (const mark of story[i].textBounds) {
@@ -164,7 +190,8 @@ function checkApprovedStoryboard(file, review, report, extract) {
         failures.push(view.id + ': scene heading differs from the approved artwork');
       }
     }
-    const activeCaption = captions.findLast(item => item.frame <= view.checkpoint);
+    const speaking = report.cues.some(cue => cue.start <= view.checkpoint && view.checkpoint < cue.end);
+    const activeCaption = speaking && captions.findLast(item => item.frame <= view.checkpoint);
     if (activeCaption) failures.push(...captionProblems(captionMetrics(chrome(view.checkpoint), activeCaption.text))
       .map(problem => view.id + ': ' + problem));
     failures.push(...presentationProblems({expectedHeading, headingReference: presentation.headingReference,
@@ -175,20 +202,41 @@ function checkApprovedStoryboard(file, review, report, extract) {
       failures.push(...presentationProblems({expectedHeading, still: drawing, drawing})
         .map(problem => view.id + ' at frame ' + draw[index] + ': ' + problem));
     }
-    for (const frame of draw) {
+    for (const [i, frame] of draw.entries()) {
       const ink = inkMask(frameAt(frame), view.heading);
-      const delta = maskDelta(ink, reference);
-      if (delta.extra / delta.union > .045 ||
-          previous && maskDelta(ink, previous).missing / delta.union > .035) {
+      const marker = drawingEvidence[i].marker;
+      const delta = maskDelta(ink, reference, [marker].filter(Boolean));
+      if (delta.extra / delta.union > .045 || previous &&
+          maskDelta(ink, previous.ink, [marker, previous.marker].filter(Boolean)).missing / delta.union > .035) {
         failures.push(`${view.id}: drawing moves or leaves the approved window at frame ${frame}`);
       }
-      previous = ink;
+      previous = {ink, marker};
     }
     return {id: view.id, frame: view.checkpoint, maxDelta, maxScale, maxInkDifference, minText};
   });
   for (const {frame, text} of captions) {
     failures.push(...captionProblems(captionMetrics(chrome(frame), text))
       .map(problem => `Caption at frame ${frame}: ${problem}`));
+  }
+  // Only sample the inside of the top caption padding. The art ends above it.
+  const stripWidth = 160, stripHeight = 3, stride = stripWidth * stripHeight * 3;
+  const strips = ff(['-i', file, '-an', '-vf', 'format=rgb24,crop=160:3:880:986', '-f', 'rawvideo', '-']);
+  const end = views.at(-1).end;
+  if (strips.length !== end * stride) failures.push('Caption sync requires an exact video-frame count');
+  const colours = [104, 116, 124];
+  let cueIndex = 0;
+  for (let frame = 0; frame < end && strips.length === end * stride; frame++) {
+    while (report.cues[cueIndex] && report.cues[cueIndex].end <= frame) cueIndex++;
+    const cue = report.cues[cueIndex];
+    const expected = !!cue && cue.start <= frame;
+    let ink = 0;
+    for (let i = frame * stride; i < (frame + 1) * stride; i += 3) {
+      if (colours.every((value, channel) => Math.abs(strips[i + channel] - value) <= 8)) ink++;
+    }
+    if ((ink >= stripWidth) !== expected) {
+      failures.push('Caption does not follow the verified speech at frame ' + frame);
+      break;
+    }
   }
   if (failures.length) throw new Error(failures.join('\n'));
   if (extract) {

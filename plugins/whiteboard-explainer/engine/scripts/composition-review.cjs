@@ -1,5 +1,5 @@
 const {execFileSync} = require('node:child_process');
-const {copyFile, mkdtemp, rm} = require('node:fs/promises');
+const {copyFile, mkdir, mkdtemp, rm} = require('node:fs/promises');
 const {join} = require('node:path');
 
 function requireCompositionReview(expectedIds, results) {
@@ -11,6 +11,7 @@ function requireCompositionReview(expectedIds, results) {
 
 async function makeContactSheet(files, scratch, output, columns = 4) {
   if (!files.length || files.some(file => !file)) throw new Error('Contact sheet needs every rendered view');
+  await mkdir(scratch, {recursive: true});
   const input = await mkdtemp(join(scratch, 'contact-input-'));
   try {
     await Promise.all(files.map((file, index) =>

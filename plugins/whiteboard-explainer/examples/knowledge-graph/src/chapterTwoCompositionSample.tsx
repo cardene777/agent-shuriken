@@ -305,7 +305,7 @@ function ApprovedChapter({pictures}: {pictures: Picture[]}) {
   </g>;
   return <Stage background="#fffef8">
     {view?.heading && <g transform={`translate(0 ${headingShift})`}>
-      <PresentationInk strokes={sectionHeading(view.heading)} progress={headingProgress}/></g>}
+      <PresentationInk strokes={sectionHeading(view.heading)} progress={headingProgress} legacyPace={legacyPace}/></g>}
     {erase === undefined ? body : <BoardWipe camera={{x: 0, y: 0, ...videoFrame}}
       area={{x: box.x + box.width / 2, y: box.y + box.height / 2, w: box.width + 24, h: box.height + 24}}
       p={erase} sketched>{body}</BoardWipe>}

@@ -3,7 +3,7 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {
   circle, icon, label, leftLabel, pen, type Stroke,
 } from '../part1/chapterCore';
-import type {IconName} from '../kit';
+import {SmoothMarkerPath, type IconName} from '../kit';
 import {BoardStage} from './BoardStage';
 import {BoardWipe} from './BoardWipe';
 import {PageTurn} from './PageTurn';
@@ -76,17 +76,19 @@ type BoardProps = {
   timeline: BoardTimeline;
   inkById: Readonly<Record<string, readonly Stroke[]>>;
   showWholeCaption?: boolean;
+  speechWindows?: readonly {start: number; end: number}[];
 };
 
-export function BoardAt({timeline, inkById, showWholeCaption, frame, sketchedWipe, part = 'all'}: BoardProps & {frame: number; sketchedWipe?: boolean; part?: 'all' | 'sheet'}) {
+export function BoardAt({timeline, inkById, showWholeCaption, speechWindows, frame, sketchedWipe, part = 'all'}: BoardProps & {frame: number; sketchedWipe?: boolean; part?: 'all' | 'sheet'}) {
   const state = boardInkFrame(timeline, inkById, frame);
+  const speaking = !speechWindows?.length || speechWindows.some(({start, end}) => start <= frame && frame < end);
   const draw = ({id, strokes}: typeof state.drawings[number]) =>
     <g key={id}>{strokes.map(stroke => <DrawMark key={stroke.id} {...stroke}/>)}</g>;
   return (
     <BoardStage
       board={BOARD}
       camera={state.camera}
-      caption={state.caption}
+      caption={speaking ? state.caption : ''}
       showWholeCaption={showWholeCaption}
       part={part}
     >
@@ -97,10 +99,15 @@ export function BoardAt({timeline, inkById, showWholeCaption, frame, sketchedWip
   );
 }
 
-export function BoardPlayer({timeline, inkById, showWholeCaption}: BoardProps) {
+export function BoardPlayer(props: BoardProps) {
+  return <SmoothMarkerPath.Provider value><LegacyBoardPlayer {...props}/></SmoothMarkerPath.Provider>;
+}
+
+function LegacyBoardPlayer({timeline, inkById, showWholeCaption, speechWindows}: BoardProps) {
   const frame = useCurrentFrame();
   const {turn, camera} = boardTimelineState(timeline, frame);
-  if (!turn) return <BoardAt timeline={timeline} inkById={inkById} frame={frame} showWholeCaption={showWholeCaption}/>;
+  if (!turn) return <BoardAt timeline={timeline} inkById={inkById} frame={frame}
+    showWholeCaption={showWholeCaption} speechWindows={speechWindows}/>;
   return <AbsoluteFill>
     <AbsoluteFill><BoardAt timeline={timeline} inkById={inkById} frame={frame} part="sheet"/></AbsoluteFill>
     <PageTurn p={turn.progress}>

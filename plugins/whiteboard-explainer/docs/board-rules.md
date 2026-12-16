@@ -10,6 +10,10 @@ Connect a tree's parent bottom center to the child top center. Use facing edge c
 
 Sample every drawing frame at fractional progress along the original curve. The pen follows its tangent. Compare turns between adjacent pen-tip positions against turns on the source stroke. An intended corner in the ink permits the corresponding turn.
 
+Keep the chapter one drawing cadence within 5% in every scene, including imported artwork. If speech ends first, add only the silence needed to finish drawing before the next view. Shift later cues and their captions together. Hide the caption when its cue ends, and verify the exported audio and captions at the shifted times.
+
+For the preserved chapter one export, identify ledger checks that inherit approved legacy artwork. Verify the preserved pixels independently of the new pen and audit its actual captions, title, eraser events and drawing schedule.
+
 Declare an erase event when a view replaces outgoing artwork. Show the outlined eraser and remove ink along the sweep. Clear temporary ink before the final overview and draw its enclosures after the overview is in view. In the full export, check a frame inside every declared event.
 
 Choose the caption’s relation shape. Declare the items, lay them out with the matching function in `compositionLayout.cjs`, then audit the result. The engine defines the safe area, heading band, art area and caption band in `presentation-layout.json`. Author items in their own coordinates and let the layout compute their positions and arrow ports. Never place parts by hand against the full frame.

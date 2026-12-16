@@ -67,7 +67,7 @@ function Brush({
   const index = Math.floor(distance);
   const a = samples[index];
   const b = samples[index + 1] ?? a;
-  const exact = smooth && curve ? curveTip(curve, p) : null;
+  const exact = smooth && curve && p < 1 ? curveTip(curve, p) : null;
   const end = exact?.point ?? {x: a.x + (b.x - a.x) * (distance - index), y: a.y + (b.y - a.y) * (distance - index)};
   const visible = samples.slice(0, Number.isInteger(distance) && distance > 0 ? index : index + 1);
   visible.push(end);
@@ -92,11 +92,28 @@ export function curveTip(d: string, progress: number) {
   return point && tangent ? {point, angle: Math.atan2(-tangent.y, -tangent.x) * 180 / Math.PI} : null;
 }
 
+export function weightedTrace(paths: readonly string[], progress: number) {
+  if (progress >= 1) return paths.map(() => 1);
+  if (progress <= 0) return paths.map(() => 0);
+  const lengths = paths.map(d => getLength(d));
+  const traveled = clamp(progress) * lengths.reduce((total, length) => total + length, 0);
+  let offset = 0;
+  return lengths.map(length => {
+    const current = traveled - offset;
+    offset += length;
+    if (!length || current < -1e-8) return 0;
+    if (length - current < 1e-8) return 1;
+    return Math.max(1e-6, clamp(current / length));
+  });
+}
+
 export function Trace({d, p = 1, ...pen}: Pen & {d: string}) {
+  const smooth = useContext(PresentationMarker);
   if (p <= 0) return null;
   const strokes = d.match(/M[^M]*/g) ?? [];
+  const amounts = smooth && strokes.length > 1 ? weightedTrace(strokes, p) : undefined;
   return <>{strokes.map((stroke, i) => {
-    const progress = clamp(p * strokes.length - i);
+    const progress = amounts?.[i] ?? clamp(p * strokes.length - i);
     if (progress === 0) return null;
     const samples = pathSamples(stroke);
     return samples.length > 1 ? <Brush key={i} samples={samples} curve={stroke} {...pen} p={progress}/> : null;

@@ -19,7 +19,7 @@ const {FPS, timeNarration, videoBoards} = require('./scripts/board-model.cjs');
 const {continuousCaption} = require('./src/videos/whiteboard/board/ContinuousChapter');
 const {writingProgress} = require('./src/videos/whiteboard/board/PresentationChrome');
 const {drawSchedule} = require('./src/videos/whiteboard/board/boardInk');
-const {eraseEvents} = require('./src/videos/whiteboard/board/presentationMotion.cjs');
+const {eraseEvents, planFixedPen, fixedPenProblems} = require('./src/videos/whiteboard/board/presentationMotion.cjs');
 const {verifyApprovals} = require('./scripts/approved-proofs.cjs');
 const ledger = new URL('./approved.json', import.meta.url);
 verifyApprovals(ledger, JSON.parse(await readFile(join(review, 'ch2-approval-evidence.json'), 'utf8')), 'proof');
@@ -45,34 +45,36 @@ const clips = {...old.clips, ...replacements};
 const timing = narr.narrationTiming(lines, clips);
 const board = videoBoards.find(board => board.id === chapter.id);
 const timed = timeNarration(board.timeline, timing, FPS);
-const {cues} = timed;
+const sourceCues = timed.cues;
 const overviewStart = animatedPlan(board, timed, FPS).find(beat => beat.whole).start;
-for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns.ts']) {
+for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns.ts', 'chapterTwoApprovedInk.json']) {
   await copyFile(new URL('./src/' + file, import.meta.url), join(project, 'src', file));
 }
-const {chapterSamples, sampleStrokes} = require('./src/chapterTwoCompositionSample');
-const frames = timed.timeline.duration;
-const titleEnd = Math.min(3 * FPS, cues[0].end - 3 * FPS);
+const {chapterSamples, sampleStrokes, titleCard} = require('./src/chapterTwoCompositionSample');
+const {sectionHeading} = require('./src/videos/whiteboard/board/PresentationChrome');
+const naturalLength = strokes => drawSchedule(strokes, 0, FPS).at(-1)?.end ?? 1;
+const titleEnd = Math.min(3 * FPS, sourceCues[0].end - 3 * FPS);
 if (titleEnd < FPS) throw new Error('The opening cue needs time for the title and opening artwork');
-const title = {start: 0, rest: Math.round(titleEnd * .6), end: titleEnd};
-const views = [...cues.map((cue, i) => ({id: i ? cue.id : 'opening', start: i ? cue.start : titleEnd})),
-  {id: 'whole-captioned', start: overviewStart}].map((view, i, all) => {
-  const end = all[i + 1]?.start ?? frames;
+const draft = [...sourceCues.map((cue, i) => ({id: i ? cue.id : 'opening', start: i ? cue.start : titleEnd, cueIndex: i})),
+  {id: 'whole-captioned', start: overviewStart, cueIndex: sourceCues.length - 1}].map((view, i, all) => {
+  const end = all[i + 1]?.start ?? timed.timeline.duration;
   const heading = chapterSamples[i].heading;
   const newHeading = heading && chapterSamples[i - 1]?.heading?.id !== heading.id;
-  const bodyStart = view.start + (newHeading ? Math.round(.7 * FPS) : 0);
   const art = chapterSamples[i];
-  const naturalFrames = drawSchedule([...art.groups.flatMap(sampleStrokes), ...art.links ?? []], 0, FPS).at(-1)?.end ?? 1;
-  const dwell = i === all.length - 1 ? Math.floor(FPS / 3) : Math.round(.75 * FPS) + Math.floor(FPS / 3);
-  const rest = Math.min(end - dwell, bodyStart + naturalFrames);
-  const restAt = Math.max(view.start, Math.floor(rest));
-  if (restAt <= bodyStart) throw new Error(view.id + ': the cue has no time to draw from empty');
-  return {...view, end, rest: restAt, heading, bodyStart, checkpoint: Math.min(end - 1, i ? (cues[Math.min(i, cues.length - 1)].end - 1) : cues[0].end - 1)};
+  return {...view, end, heading, headingFrames: newHeading ? naturalLength(sectionHeading(heading)) : 0,
+    naturalFrames: naturalLength([...art.groups.flatMap(sampleStrokes), ...art.links ?? []])};
 });
+const plan = planFixedPen([{id: 'title', start: 0, end: titleEnd, cueIndex: 0,
+  naturalFrames: naturalLength(titleCard.strokes), headingFrames: 0}, ...draft], sourceCues, FPS);
+const {cues, pauses, frames} = plan;
+const slate = plan.views;
+const [title, ...views] = slate;
+const speedIssues = fixedPenProblems(slate);
+if (speedIssues.length) throw new Error(speedIssues.join('\n'));
+console.log(JSON.stringify({voice, frames, pauses, draws: slate.length}));
 if (views.map(view => view.id).join() !== chapterSamples.map(sample => sample.id).join()) {
   throw new Error('Narration cue order and storyboard order differ');
 }
-const slate = [{...title, id: 'title', bodyStart: 0}, ...views];
 const wipes = eraseEvents(slate, FPS);
 const pictures = [];
 const holds = [];
@@ -87,10 +89,9 @@ for (const [index, view] of slate.entries()) {
     if (caption && caption !== previousCaption) captions.push({frame, text: caption});
     previousCaption = caption;
     const progress = writingProgress(frame, view.bodyStart, view.rest);
-    const headingProgress = view.bodyStart === view.start ? 1 :
-      Math.min(1, (frame - view.start) / (view.bodyStart - view.start));
+    const headingProgress = view.bodyStart === view.start ? 1 : writingProgress(frame, view.start, view.bodyStart);
     const erase = wipe && frame >= wipe.start && (frame - wipe.start + 1) / (wipe.end - wipe.start);
-    const picture = {sample, caption, progress, headingProgress, erase: erase || undefined, legacyPace: sample >= 0};
+    const picture = {sample, caption, progress, headingProgress, erase: erase || undefined, legacyPace: true};
     if (JSON.stringify(pictures.at(-1)) === JSON.stringify(picture)) holds[holds.length - 1]++;
     else {
       pictures.push(picture);
@@ -111,7 +112,7 @@ try {
   const renderer = {serveUrl, puppeteerInstance: browser};
   const inputProps = {pictures};
   const composition = await selectComposition({...renderer, id: 'chapter-two-approved', inputProps});
-  await renderFrames({...renderer, composition, inputProps, muted: true, concurrency: 3,
+  await renderFrames({...renderer, composition, inputProps, muted: true, concurrency: 2,
     outputDir: work, imageFormat: 'png', onStart: () => console.log(`Drawing ${pictures.length} distinct frames (${voice})`),
     onFrameUpdate: count => { if (count % 100 === 0) console.log(`Drawn ${count}/${pictures.length}`); }});
   const files = (await readdir(work)).filter(file => file.endsWith('.png')).sort();
@@ -122,7 +123,10 @@ try {
     `file ${files.at(-1)}\noption framerate ${FPS}\n`);
   const unchanged = !changed.length && JSON.stringify(old.cues) === JSON.stringify(cues);
   const audio = unchanged ? oldFile : join(work, 'narration.wav');
-  if (!unchanged) {
+  if (!unchanged && !changed.length) {
+    execFileSync('python3', [join(project, 'scripts/insert-narration-pauses.py'), oldFile, audio,
+      JSON.stringify({fps: FPS, pauses, frames})], {stdio: 'inherit'});
+  } else if (!unchanged) {
     const mix = join(work, 'mix.json');
     await writeFile(mix, JSON.stringify({fps: FPS, frames, cues: cues.map(cue => ({
       id: cue.id, start: cue.start, file: clips[cue.id].file,
@@ -130,21 +134,23 @@ try {
     execFileSync('python3', [join(project, 'scripts/voice_mix.py'), mix, audio], {stdio: 'inherit'});
   }
   const output = join(work, name);
-  const encode = unchanged ? ['-c:a', 'copy'] : ['-af',
-    `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=${Math.round(frames * 48000 / FPS)}`,
+  const encode = unchanged ? ['-c:a', 'copy'] : [
+    ...(changed.length ? ['-af', `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=${Math.round(frames * 48000 / FPS)}`] : []),
     '-c:a', 'aac', '-b:a', '160k'];
   execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', concat, '-i', audio,
     '-map', '0:v:0', '-map', '1:a:0', '-vf', `fps=${FPS},format=yuv420p`, '-frames:v', String(frames),
     '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', ...encode, '-movflags', '+faststart', output], {stdio: 'inherit'});
   if (Math.abs(narr.trackDuration(output, 'v:0') - frames / FPS) > 1 / FPS) throw new Error('Picture duration differs from cues');
-  checkAudioSilence(output, lines, cues, FPS);
-  const report = {voice, clips, cues, fps: FPS, duration: frames / FPS, storyboard: {views, captions, title, wipes}};
+  checkAudioSilence(output, lines, cues, FPS, pauses);
+  const report = {voice, clips, cues, fps: FPS, duration: frames / FPS, storyboard: {views, captions, title, wipes, pauses}};
   await writeFile(narr.sidecar(output), JSON.stringify(report, null, 2) + '\n');
   await writeFile(openingReportPath(output), JSON.stringify(openingReport(output, story, chapter)) + '\n');
-  require('./scripts/check-approved-storyboard.cjs').checkApprovedStoryboard(output, review, report);
   await rename(output, join(out, name));
   await rename(narr.sidecar(output), narr.sidecar(join(out, name)));
   await rename(openingReportPath(output), openingReportPath(join(out, name)));
+  if (!changed.length && oldFile !== join(out, name)) execFileSync('python3',
+    [join(project, 'scripts/check-narration-pauses.py'), oldFile, join(out, name)], {stdio: 'inherit'});
+  require('./scripts/check-approved-storyboard.cjs').checkApprovedStoryboard(join(out, name), review, report);
 } finally {
   await browser?.close({silent: true});
   await Promise.all([serveUrl, work, entry].filter(Boolean).map(path => rm(path, {recursive: true, force: true})));

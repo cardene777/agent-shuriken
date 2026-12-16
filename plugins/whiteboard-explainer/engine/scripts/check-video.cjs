@@ -309,7 +309,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   console.log(`Video check passed for ${compositionId} (${sampled} frames sampled every ${SAMPLE_SECONDS}s${audio})`);
 }
 
-function checkAudioSilence(file, lines, cues, fps) {
+function checkAudioSilence(file, lines, cues, fps, pauses = []) {
   const {spawnSync} = require('node:child_process');
   const result = spawnSync('ffmpeg', ['-nostdin', '-hide_banner', '-i', file,
     '-af', 'silencedetect=noise=-45dB:d=0.5', '-vn', '-f', 'null', '-'], {encoding: 'utf8'});
@@ -323,7 +323,8 @@ function checkAudioSilence(file, lines, cues, fps) {
     for (let i = 1; i < cues.length; i++) {
       const boundary = (cues[i - 1].end + cues[i].start) / (2 * fps);
       if (start > boundary || end < boundary) continue;
-      const limit = lines[i - 1].scene === lines[i].scene ? .5 : .8;
+    const approved = pauses.find(pause => pause.after === cues[i - 1].id);
+    const limit = (lines[i - 1].scene === lines[i].scene ? .5 : .8) + (approved?.frames ?? 0) / fps;
       if (duration > limit) problems.push(`${lines[i].id}: silence ${duration.toFixed(3)}s exceeds ${limit}s (${start.toFixed(3)}–${end.toFixed(3)}s)`);
     }
   }
@@ -374,23 +375,38 @@ if (require.main === module) {
         const videoSeconds = trackDuration(file, 'v:0');
         const {timeline, cues} = timeNarration(original, timing, FPS);
         const range = scene ? sceneRange(scene.id, timeline).frameRange : [0, timeline.duration - 1];
-        const duration = (range[1] - range[0] + 1) / FPS;
+        const pauses = storyboard?.pauses ?? [];
+        const duration = (range[1] - range[0] + 1 + pauses.reduce((sum, pause) => sum + pause.frames, 0)) / FPS;
         if (Math.abs(seconds - duration) > 1 / FPS || Math.abs(videoSeconds - duration) > 1 / FPS) {
           throw new Error('Rendered streams do not match the verified timeline: ' + file);
         }
-        const expectedCues = cues.map(cue => ({...cue, start: cue.start - range[0], end: cue.end - range[0]}));
+        let shift = 0;
+        const expectedCues = cues.map(cue => {
+          const shifted = {...cue, start: cue.start - range[0] + shift, end: cue.end - range[0] + shift};
+          const pause = pauses.find(pause => pause.after === cue.id);
+          if (pause) {
+            if (!Number.isInteger(pause.frames) || pause.frames < 1 ||
+                pause.at !== cue.end || pause.outputAt !== shifted.end) {
+              throw new Error(cue.id + ': pause must follow the verified speech');
+            }
+            shift += pause.frames;
+          }
+          return shifted;
+        });
+        if (pauses.some((pause, i) => pauses.findIndex(item => item.after === pause.after) !== i ||
+            !cues.some(cue => cue.id === pause.after))) throw new Error('Unknown or duplicate drawing pause');
         if (report.fps !== FPS || JSON.stringify(report.cues) !== JSON.stringify(expectedCues)) {
           throw new Error('Rendered cue report does not match the verified timeline: ' + file);
         }
-        checkAudioSilence(file, lines, expectedCues, FPS);
+        checkAudioSilence(file, lines, expectedCues, FPS, pauses);
         if (!scene) {
           const board = videoBoards.find(board => board.id === chapter.id);
           if (storyboard) {
             const {continuousCaption} = require('../src/videos/whiteboard/board/ContinuousChapter');
             const expected = [];
             let last = '';
-            for (let frame = 0; frame < timeline.duration; frame++) {
-              const text = continuousCaption(frame, cues, timing, FPS) ?? '';
+            for (let frame = 0; frame < Math.round(duration * FPS); frame++) {
+              const text = continuousCaption(frame, expectedCues, timing, FPS) ?? '';
               if (text && text !== last) expected.push({frame, text});
               last = text;
             }

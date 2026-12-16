@@ -7,7 +7,7 @@ import layout from './presentation-layout.json';
 
 // As in the legacy writer, sample at the midpoint of each active video frame.
 export const writingProgress = (frame: number, start: number, end: number) =>
-  frame <= start ? 0 : frame >= end ? 1 : (frame - start - .5) / (end - start);
+  frame <= start ? 0 : frame >= end ? 1 : (frame - start - .5) / Math.max(1, end - start);
 
 export const headingBandBottom = layout.headingBottom;
 export type Heading = {id: string; text: string};

@@ -1,16 +1,17 @@
 const {readFileSync} = require('node:fs');
 
-function verifyApprovals(file, evidence, scope) {
+function verifyApprovals(file, evidence, scope, {legacy = false, preserved = false} = {}) {
   const {version, decisions} = JSON.parse(readFileSync(file, 'utf8'));
   if (version !== 1 || !Array.isArray(decisions) || !decisions.length) throw new Error('Invalid approval ledger');
   const ids = new Set(), checks = new Set();
-  for (const {id, decision, check, phase} of decisions) {
+  for (const {id, decision, check, phase, legacyBaseline} of decisions) {
     if (!id || !decision || !check || !['proof', 'video'].includes(phase) || ids.has(id) || checks.has(check)) {
       throw new Error('Invalid or repeated approval entry: ' + id);
     }
     ids.add(id);
     checks.add(check);
     if (phase === 'video' && scope !== 'video') continue;
+    if (legacy && legacyBaseline && preserved && evidence[check] === 'baseline') continue;
     if (!Object.hasOwn(evidence, check) || evidence[check] !== true) throw new Error('Unverified owner approval: ' + id + ' (' + check + ')');
   }
   for (const check of Object.keys(evidence)) {

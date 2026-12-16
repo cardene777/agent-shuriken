@@ -15,6 +15,8 @@ Show counts up to five by drawing the items once each. Give researcher and paper
 
 Update the pen on every frame at fractional stroke progress. Follow the actual curve and its tangent with the approved stroke timing. When replacing artwork, sweep the outlined blackboard eraser across it. Clear the outgoing drawing before the overview and draw its selective enclosures in view.
 
+Keep the chapter one pen pace within 5% in each scene. When speech ends first, add only the pause needed to finish drawing. Move later narration and its captions together, and measure the rendered timing before delivery.
+
 Decide the caption’s relation shape, declare the drawing parts, lay them out inside the art area with the matching layout function, then audit. Use the engine’s shared frame regions and each part’s own coordinates. Keep the heading and caption outside the artwork. Never place parts by hand against the full frame.
 
 Keep a sentence-like row compact. Neighbours stay within one text height and related source and pattern rows within two. Enlarge the whole group uniformly up to the first fill limit. Attach each judgment mark to its target or the line that compares its targets. Follow the [board rules](../../docs/board-rules.md).

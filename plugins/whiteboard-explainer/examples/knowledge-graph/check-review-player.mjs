@@ -108,7 +108,22 @@ try {
     throw new Error('Chapter 1 mid-chapter seek timed out');
   });
   await screenshot('ch1-player');
-  console.log(JSON.stringify({played, switched, switchedBack, chapterOne}));
+  const chapterOneMale = await page.evaluate(async cueId => {
+    const player = document.querySelector('#chapter-what-is-a-graph [data-player]');
+    player.querySelector('[data-track="male"]').muted = true;
+    player.querySelector('[data-voice]').click();
+    for (let i = 0; i < 160; i++) {
+      const track = player.querySelector('[data-track="male"]');
+      const cue = JSON.parse(track.dataset.cues).find(cue => cue.start <= track.currentTime && track.currentTime < cue.end);
+      if (player.dataset.player === 'male' && cue?.id === cueId && !track.paused && !track.seeking) {
+        return {cueId: cue.id, time: track.currentTime};
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw new Error('Chapter 1 did not switch to the same cue in the male track');
+  }, chapterOne.cueId);
+  await screenshot('ch1-player-male');
+  console.log(JSON.stringify({played, switched, switchedBack, chapterOne, chapterOneMale}));
 } finally {
   await browser.close({silent: true});
 }

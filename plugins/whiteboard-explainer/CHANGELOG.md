@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep the original drawing cadence by extending frames past short speech cues and auditing the shifted audio and captions.
+
 - Gate presentation proofs on recorded decisions, centre body ink, bind tree ports, and preview curve-following pen motion and outlined erasure.
 
 - Reuse verified narration tracks for caption-only renders and keep the drawing pen visible at stroke changes.

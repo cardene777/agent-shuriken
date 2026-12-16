@@ -11,6 +11,8 @@ Talk to the user in the language they write in.
 
 Run the project approval ledger before showing proofs. Review the pen-motion sample and the eraser sequence alongside the composed stills. Check each declared erase event again using a frame from the full export.
 
+Check the pen speed against chapter one within 5%. Verify each early-ending cue leaves enough time to complete the drawing, and sample the exported audio and captions across the added pauses.
+
 Verify that each view declares the caption’s relation shape, places its parts with that layout inside the shared art area, then passes the audit. Never approve placement by hand against the full frame.
 
 Check maximum gaps as well as clearance. For compact correspondence, check that words read as a sentence, that the group was sized uniformly, and that each judgment mark touches its comparison line or is within 24 px of its declared target.

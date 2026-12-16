@@ -1,5 +1,5 @@
-import {getBoundingBox, getSubpaths, scalePath, translatePath} from '@remotion/paths';
-import {Trace, pathSamples} from '../kit';
+import {getBoundingBox, getLength, getSubpaths, scalePath, translatePath} from '@remotion/paths';
+import {Trace, pathSamples, weightedTrace} from '../kit';
 import type {Stroke} from '../part1/chapterCore';
 import {boardInk} from './teachingDrawingParts';
 import peep16 from './reference-assets/peep-16.json';
@@ -33,10 +33,11 @@ export function referenceIllustration(
     id,
     referenceLibrary: drawing.startsWith('peep-') ? 'Open Peeps' : 'Tabler',
     weight: 1.6,
+    inkLength: paths.reduce((total, path) => total + getLength(path), 0),
     mark: {id, x, y, w: width + paintBleed, h: outlineHeight + paintBleed, kind: 'icon', parents: []},
-    draw: p => paths.map((path, i) => {
-      const progress = Math.min(1, p * paths.length - i);
+    draw: p => weightedTrace(paths, p).map((progress, i) => {
       if (progress <= 0) return null;
+      const path = paths[i];
       const start = pathSamples(path)[0];
       return <g key={i}>
         <Trace d={path} p={progress} color={boardInk} width={illustrationInkWidth} tip/>
