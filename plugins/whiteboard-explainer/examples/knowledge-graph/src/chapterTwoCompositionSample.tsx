@@ -5,7 +5,7 @@ import {CaptionBand} from './videos/whiteboard/board/BoardStage';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
 import {boardAccent, boardInk, connector, letter, symbol}
   from './videos/whiteboard/board/teachingDrawingParts';
-import {writingWidth} from './videos/whiteboard/kit';
+import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {enclosure, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
 
 const {material, terms} = story.example;
@@ -20,42 +20,55 @@ type Group = {items: Stroke[][]};
 type Sample = {
   id: string; title: string; template: string; groups: Group[]; links?: Stroke[];
   textUnits?: string[][];
-  entities?: {box: string; name: string}[];
+  entities?: {box: string; name: string; icon: string}[];
 };
 
 type Node = {x: number; y: number; width: number; height: number; ink: Stroke[]};
+function roundedBox(id: string, x: number, y: number, width: number, height: number, color = boardInk) {
+  const left = -width / 2, right = width / 2, top = -height / 2, bottom = height / 2;
+  return enclosure(id, x, y, width, height, color, [], false,
+    `M${left} 0V${top + 14}Q${left} ${top} ${left + 14} ${top}H${right - 14}
+      Q${right} ${top} ${right} ${top + 14}V${bottom - 14}
+      Q${right} ${bottom} ${right - 14} ${bottom}H${left + 14}Q${left} ${bottom} ${left} ${bottom - 14}Z`);
+}
+
 function patternRoot(): Node {
-  const x = 585, y = 212, width = 320, height = 116;
+  const x = 960, y = 204, width = 320, height = 106;
   return {x, y, width, height, ink: [
-    enclosure('wrong-pattern', x, y, width, height, boardAccent),
-    letter('wrong-rule', '人 と 物', x, y - 4, 55, boardAccent),
+    roundedBox('wrong-pattern', x, y, width, height, boardAccent),
+    letter('wrong-rule', '人 と 物', x, y - 2, 55, boardAccent),
   ]};
 }
 
 function rejected(id: string, x: number, y: number): Node {
-  const width = 256, height = 80;
+  const width = 249, height = 104;
+  const tagX = x + 31, crossX = x + 84;
+  const tag = symbol(id + '-tag', 'tag', tagX, y, 48);
+  const cross = pen(id + '-cross',
+    `M${crossX - 9} ${y - 15}l18 30 M${crossX + 9} ${y - 15}l-18 30`, boardInk, 7);
   return {x, y, width, height, ink: [
-    enclosure(id, x, y, width, height, boardInk),
-    symbol(id + '-person', 'person', x - 74, y - 1, 27),
-    pen(id + '-link', `M${x - 30} ${y}h12`, boardInk, 5),
-    symbol(id + '-tag', 'tag', x + 32, y, 27),
-    symbol(id + '-cross', 'cross', x + 82, y + 1, 29),
+    roundedBox(id, x, y, width, height),
+    symbol(id + '-person', 'person', x - 70, y, 54),
+    pen(id + '-link', `M${x - 21} ${y}h9`, boardInk, 5),
+    {...tag, draw: p => <g transform={`rotate(90 ${tagX} ${y})`}>{tag.draw(p)}</g>},
+    {...symbol(cross.id, 'cross', crossX, y, 58), draw: cross.draw},
   ]};
 }
 
 const root = patternRoot();
 const turns = [
-  [rejected('turn-1', 960, 431)],
-  [rejected('turn-2-left', 600, 612), rejected('turn-2-right', 1320, 612)],
-  [420, 780, 1140, 1500].map((x, i) => rejected('turn-3-' + i, x, 793)),
+  [rejected('turn-1', 960, 436)],
+  [rejected('turn-2-left', 568, 548), rejected('turn-2-right', 1352, 548)],
+  [399, 773, 1147, 1521].map((x, i) => rejected('turn-3-' + i, x, 779)),
 ];
 const tree = [root, ...turns.flat()].map(node => ({items: [node.ink]}));
 const treeLinks = turns.flatMap((row, level) => row.map((child, i) => {
   const parent = level === 0 ? root : turns[level - 1][Math.floor(i / 2)];
-  const port = Math.sign(child.x - parent.x) * parent.width * (level === 0 ? .4 : .25);
+  const side = Math.sign(child.x - parent.x);
+  const from = level === 1 ? point(parent.x + side * parent.width / 2, parent.y)
+    : point(parent.x + side * parent.width / 4, parent.y + parent.height / 2);
   const to = point(child.x, child.y - child.height / 2);
-  return connector('branch-' + level + '-' + i, point(parent.x + port, parent.y + parent.height / 2),
-    to, {bend: point(to.x, to.y - 42)});
+  return connector('branch-' + level + '-' + i, from, to, level === 0 ? {} : {bend: point(to.x, to.y - 42)});
 }));
 
 const phrase = [terms.alias, 'は', '1903年', 'に', terms.prize, 'を受けた。'];
@@ -94,12 +107,12 @@ const awardParticles = words.filter(word => !slots.has(word.index)).flatMap(({in
     : leftLabel('award-particle-' + index, 'を受けた', lastSlot.center + lastSlot.slotWidth / 2 + tailGap, slotY, 65, boardAccent),
 ]);
 
-const nameY = 665, nameHeight = 110;
+const nameY = 664, nameHeight = 105;
 const thingY = 285, thingHeight = 126;
 const graph = [
-  {id: 'left', x: 527, width: 493, name: terms.marie, objectX: 520, objectWidth: 450,
+  {id: 'left', x: 537, width: 536, name: terms.marie, objectX: 520, objectWidth: 450,
     object: terms.polonium, symbol: 'tag', rail: 407, relation: '発見した', labelX: 570},
-  {id: 'right', x: 1433, width: 381, name: terms.alias, objectX: 1295, objectWidth: 645,
+  {id: 'right', x: 1420, width: 440, name: terms.alias, objectX: 1295, objectWidth: 645,
     object: terms.prize, symbol: 'trophy', rail: 1510, relation: '受けた', labelX: 1380},
 ] as const;
 
@@ -109,32 +122,39 @@ const branches: Group[] = graph.map(({id, x, width, name, objectX, objectWidth, 
   letter(id + '-object-name', object, objectX + 42, thingY, 56),
   connector(id + '-edge', point(rail, nameY - nameHeight / 2), point(rail, thingY + thingHeight / 2)),
   letter(id + '-edge-label', relation, labelX, 447, 56),
-  symbol(id + '-person', 'person', x, 532, 76),
-  enclosure(id + '-person-box', x, nameY, width, nameHeight, boardInk),
-  letter(id + '-name', name, x, nameY, 54),
+  roundedBox(id + '-person-box', x, nameY, width, nameHeight),
+  symbol(id + '-person', 'person', x - width / 2 + 52, nameY, 50),
+  letter(id + '-name', name, x + 34, nameY - 1, 52),
 ]]}));
 const entities = graph.flatMap(({id}) => [
-  {box: id + '-object-box', name: id + '-object-name'}, {box: id + '-person-box', name: id + '-name'},
+  {box: id + '-object-box', name: id + '-object-name', icon: id + '-object'},
+  {box: id + '-person-box', name: id + '-name', icon: id + '-person'},
 ]);
 
 const leftDash = graph[0].x + graph[0].width / 2;
 const rightDash = graph[1].x - graph[1].width / 2;
 const identityX = (leftDash + rightDash) / 2;
 const dashY = nameY;
-const flagY = 848, flagWidth = 230, flagHeight = 108;
-const flagPort = flagY - 58;
+const flagX = identityX + 1, flagY = 850, flagWidth = 202, flagHeight = 98;
+const flagPort = flagY - 47;
+const flagPath = 'M-101 -47H101L96 -44L101 -37V51H-101Z';
+const followupFlag = {
+  ...enclosure('identity-flag', flagX, flagY, flagWidth, flagHeight, boardInk, [], false, flagPath),
+  draw: (p: number) => <g transform={`translate(${flagX} ${flagY})`}>
+    <Trace d={flagPath} p={p} color={boardInk} width={3.5}/>
+  </g>,
+};
 function identity(resolvedLater: boolean): Stroke[] {
   const color = resolvedLater ? boardAccent : boardInk;
-  const dashes = [`M${leftDash} ${dashY}h42`, `M${leftDash + 62} ${dashY}h49`,
-    `M${rightDash - 111} ${dashY}h49`, `M${rightDash - 42} ${dashY}h42`].join('');
+  const dashes = [`M${leftDash} ${dashY}h40`, `M${leftDash + 57} ${dashY}h30`,
+    `M${rightDash - 94} ${dashY}h37`, `M${rightDash - 40} ${dashY}h40`].join('');
   return [pen('possible-identity', dashes, color, 6),
     letter('identity-question', '＝？', identityX, dashY, 96, color),
     ...resolvedLater ? [
-      connector('identity-followup', point(rightDash - 88, dashY), point(identityX, flagPort),
-        {bend: point(rightDash - 88, 737)}),
-      enclosure('identity-flag', identityX, flagY, flagWidth, flagHeight, boardInk, [], false,
-        'M-115 -58Q-8 -61 115 -58L100 0L115 50Q-3 54 -115 50Z'),
-      letter('identity-signpost', '後の章', identityX - 8, flagY - 4, 50),
+      connector('identity-followup', point(rightDash - 72, dashY), point(flagX + 46, flagPort),
+        {bend: point(rightDash - 72, 745)}),
+      followupFlag,
+      letter('identity-signpost', '後の章', flagX, flagY + 1, 49),
     ] : [],
   ];
 }

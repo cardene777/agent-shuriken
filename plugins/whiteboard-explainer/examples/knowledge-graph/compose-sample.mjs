@@ -89,7 +89,8 @@ function checkSameGraph(first, second) {
     if (x < 763 || x > 1250 || y < 607 || y > 906) {
       throw new Error(`The shared graph moved or changed at (${x}, ${y})`);
     }
-    if (y > 670) b.copy(additions, at, at, at + 3);
+    const wasBlank = a[at] + a[at + 1] + a[at + 2] > 540;
+    if (wasBlank && b[at] - b[at + 1] < 35) b.copy(additions, at, at, at + 3);
   }
   const names = samples.at(-2).groups.flatMap(sampleStrokes).filter(stroke => /^(left|right)-name$/.test(stroke.id))
     .map(stroke => ({id: stroke.id, ...ink(a, collect([stroke]))}));
@@ -111,7 +112,7 @@ function minimumPairGap(items) {
   };
 }
 
-function spacing(sample, strokes, marks, lines, outlines) {
+function spacing(sample, strokes, marks, outlines) {
   const text = marks.filter(mark => mark.text);
   const quoteIds = new Set((sample.textUnits ?? []).flat());
   const textUnits = (sample.textUnits ?? []).map(ids => {
@@ -124,19 +125,30 @@ function spacing(sample, strokes, marks, lines, outlines) {
     const {left, top, right, bottom} = collect([stroke]);
     return {id: stroke.id, ...ink(outlines, {left: left - 12, top: top - 12, right: right + 12, bottom: bottom + 12})};
   });
+  const paddingOf = (box, mark, required) => {
+    const card = boxes.find(item => item.id === box);
+    const distance = minimumClearance(outlines, [mark], card).distance;
+    const contained = mark.left >= card.left && mark.right <= card.right && mark.top >= card.top && mark.bottom <= card.bottom;
+    return {mark: mark.id, distance, required, contained};
+  };
   const padding = (sample.entities ?? []).map(({box, name}) => {
-    const card = boxes.find(item => item.id === box), label = text.find(item => item.id === name);
-    const distance = minimumClearance(lines, [label]).distance;
-    const contained = label.left >= card.left && label.right <= card.right && label.top >= card.top && label.bottom <= card.bottom;
-    return {name, distance, required: label.height / 2, contained};
+    const label = text.find(item => item.id === name);
+    return paddingOf(box, label, label.height / 2);
   });
+  const entityIcons = (sample.entities ?? []).map(({box, icon}) => paddingOf(box, marks.find(item => item.id === icon), 24));
+  const pairMarks = marks.filter(mark => /^turn-.*-(person|tag|cross)$/.test(mark.id));
+  const pairIcons = pairMarks.filter(mark => !mark.id.endsWith('-cross'));
+  const glyphPadding = pairMarks.map(mark => paddingOf(mark.id.slice(0, mark.id.lastIndexOf('-')), mark, mark.height / 2));
   const boxSpacing = minimumPairGap(boxes);
   const textSpacing = minimumPairGap([...text.filter(mark => !quoteIds.has(mark.id)), ...textUnits]);
   return {
     boxGap: boxSpacing.min, textGap: textSpacing.min,
     padding: padding.length ? Math.min(...padding.map(item => item.distance)) : null,
+    pairIconHeight: pairIcons.length ? Math.min(...pairIcons.map(icon => icon.height)) : null,
+    pairPadding: glyphPadding.length ? Math.min(...glyphPadding.map(item => item.distance)) : null,
     problems: {boxes: boxSpacing.failed, text: textSpacing.failed,
-      padding: padding.filter(item => !item.contained || item.distance < item.required)},
+      padding: [...padding, ...entityIcons, ...glyphPadding].filter(item => !item.contained || item.distance < item.required),
+      pairIcons: pairIcons.filter(icon => icon.height < 44).map(({id, height}) => ({id, height}))},
   };
 }
 
@@ -157,7 +169,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes) {
   const clearance = nearest.distance;
   const boxes = sample.groups.map(group => ink(picture, collect(sampleStrokes(group))));
   const between = Math.min(...pairs(boxes).map(([a, b]) => gap(a, b)));
-  const measuredSpacing = spacing(sample, strokes, marks, linePixels, pixels(isolatedBoxes));
+  const measuredSpacing = spacing(sample, strokes, marks, pixels(isolatedBoxes));
   const inside = Math.max(...sample.groups.flatMap(group => {
     const items = group.items.map(collect);
     return items.length === 1 ? [0] : items.map((item, i) =>
@@ -236,6 +248,8 @@ try {
         <dt>Min. box gap</dt><dd>${fmt(m.boxGap)} px</dd>
         <dt>Min. text gap</dt><dd>${m.textGap === null ? 'One label' : fmt(m.textGap) + ' px'}</dd>
         ${m.padding === null ? '' : `<dt>Min. entity padding</dt><dd>${fmt(m.padding)} px</dd>`}
+        ${m.pairIconHeight === null ? '' : `<dt>Smallest pair icon</dt><dd>${m.pairIconHeight} px</dd>
+        <dt>Min. pair glyph padding</dt><dd>${fmt(m.pairPadding)} px</dd>`}
         ${signpost ? `<dt>Signpost to names</dt><dd>${Object.values(signpost).map(distance => fmt(distance) + ' px').join(' / ')}</dd>` : ''}
         <dt>Inside / between groups</dt><dd>${fmt(m.inside)} / ${fmt(m.between)} px</dd>
         <dt>Group proportions</dt><dd>${m.ratios.map(r => fmt(r, 2) + ':1').join(' / ')}</dd>
