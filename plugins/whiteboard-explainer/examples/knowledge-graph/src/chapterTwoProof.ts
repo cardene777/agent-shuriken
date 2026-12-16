@@ -1,4 +1,5 @@
 import story from '../story.json';
+import {sourceDocumentPage} from './videos/whiteboard/board/teachingParts';
 import type {ContinuousProof, Overview, SheetArt, SheetWindow} from './videos/whiteboard/board/continuousSheet';
 import {bubble, computer, connector, connectorLabel, documentStack, graphEdge, graphNode, highlightedSentence, letter,
   pairMark, paperSheet, patternSlot, researcher, resultMark, symbol, toolPart, type Hair, type Pose} from './videos/whiteboard/board/teachingDrawingParts';
@@ -158,53 +159,95 @@ const overview: Overview = {
   ],
 };
 
-const study = ['graph-marie', 'graph-university', 'graph-subject', 'study-edges'];
-const discovery = ['discovery-pattern', 'graph-pierre', 'graph-radium', 'discovery-edge', 'discovery-to-graph'];
-const loop = ['known-pair', 'learned-pattern', 'learning-loop'];
-const extra = ['wrong-sentences'];
-const errors = ['learned-pattern', 'wrong-pattern-shapes', 'wrong-pairs', 'learned-to-wrong', ...extra];
+const study = ['study-nodes', 'study-edges'];
+const discovery = ['discovery', 'pierre', 'radium', 'discovery-edge', 'pattern-to-graph'];
+const pattern = ['sentence', 'research-pattern', 'sentence-to-pattern'];
+const pairs = ['radium', 'known', 'new-pattern', 'graph-to-pair'];
 const names = ['limits-names'];
+const documentPage = sourceDocumentPage('three-documents', '3つの文書', story.example.material.slice(0, 3).map(words => words.join('')),
+  p(725, 123), '#283330', '#283330', 1, {first: 158, spacing: 160, width: 1250, textSize: 42});
+const searchDocument = sourceDocumentPage('search-document', '', [chapter.teachingMaterial![0].join('')],
+  p(2410, 1140), '#283330', '#283330', 1, {first: 167, spacing: 0, width: 1230, textSize: 48}).documents[0];
+const windowAt = (x: number, y: number, width: number) => ({x, y, width, height: width * 9 / 16});
+const strokeIds = (id: string, filter: (id: string) => boolean) =>
+  art.find(item => item.id === id)!.strokes.filter(stroke => filter(stroke.id)).map(stroke => stroke.id);
+const isSource = new Set([...hearst, ...spacy].map(stroke => stroke.id));
+const pairSources = new Set([...dipre, ...snowball].map(stroke => stroke.id));
+
 const animation: NonNullable<ContinuousProof['animation']> = {
   enclosures: ['patterns', 'pairs'],
-  stages: {'graph-edges': {
-    'study-edges': ['studied-at', 'studied-at-label', 'studied', 'studied-label'],
-    'discovery-edge': ['discovered', 'discovered-label'],
-  }},
+  windows: {
+    'pattern-close': windowAt(104, 354, 1260),
+    'pattern-example': windowAt(40, 520, 1370),
+    'study-graph': windowAt(1755, 326, 1270),
+    'known-pair': windowAt(2180, 778, 1070),
+    'matching-sentence': windowAt(1650, 780, 1510),
+    'award-example': windowAt(95, 1205, 1260),
+  },
+  stages: {
+    patterns: {
+      'research-pattern': strokeIds('patterns', id => !isSource.has(id)),
+      'pattern-sources': [...isSource],
+    },
+    graph: {
+      'study-nodes': strokeIds('graph', id => /^(marie|university|subject)-/.test(id)),
+      'study-edges': strokeIds('graph', id => id.startsWith('studied')),
+      pierre: strokeIds('graph', id => id.startsWith('pierre-')),
+      'discovery-edge': strokeIds('graph', id => id.startsWith('discovered')),
+    },
+    pairs: {
+      'learning-loop': strokeIds('pairs', id => !pairSources.has(id)),
+      'pair-sources': [...pairSources],
+    },
+    wrong: {
+      'wrong-sentence-one': strokeIds('wrong', id => id.startsWith('other-0-')),
+      'wrong-sentence-two': strokeIds('wrong', id => id.startsWith('other-1-')),
+      'wrong-pairs': strokeIds('wrong', id => /^(bad|cross)-/.test(id)),
+    },
+    limits: {
+      'limits-names': art.find(item => item.id === 'limits')!.strokes.slice(0, 5).map(stroke => stroke.id),
+      'limits-pattern': ['pattern-outline', 'pattern-kind', 'outside-label', 'outside'],
+      'limits-handoff': ['next-chapter'],
+    },
+  },
   temporary: [
-    place('source-documents', story.example.material.slice(0, 3).flatMap((words, i) =>
-      highlightedSentence('document-' + i, words, 728, 600 + 78 * i, [], 41))),
-    place('filled-words', highlightedSentence('names', [terms.marie, '　', terms.university, '　', terms.radioactivity], 1800, 691, [terms.marie, terms.university, terms.radioactivity])),
-    place('nonmatch', [letter('found', '発見した', 1825, 690), resultMark('no', '×', 1994, 690)]),
-    place('award-example', [...highlightedSentence('award', story.example.material[1], 740, 1225, [], 42),
-      ...patternSlot('person', '人', 450, 1331), letter('particle', 'は', 550, 1331, 40),
-      ...patternSlot('year', '年', 658, 1331), letter('signed', 'に', 751, 1331, 40),
-      ...patternSlot('award', '物', 846, 1331), letter('received', 'を受けた', 1020, 1331, 42)]),
+    place('source-documents', [...documentPage.title, ...documentPage.documents.flatMap(({outline, words}) => [...outline, ...words])]),
+    place('filled-words', highlightedSentence('names', [terms.marie, '　', terms.university, '　', terms.radioactivity],
+      722, 1020, [terms.marie, terms.university, terms.radioactivity], 46)),
+    place('nonmatch', [letter('found', '発見した', 478, 1100), resultMark('no', '×', 660, 1100)]),
+    place('search-example', [symbol('search', 'search', 2410, 1080, 155), ...searchDocument.outline, ...searchDocument.words]),
+    place('award-example', [...highlightedSentence('award', story.example.material[1], 720, 1502, [], 46),
+      ...patternSlot('person', '人', 404, 1622), letter('particle', 'は', 504, 1622, 40),
+      ...patternSlot('year', '年', 611, 1622), letter('signed', 'に', 704, 1622, 40),
+      ...patternSlot('award', '物', 799, 1622), letter('received', 'を受けた', 973, 1622, 46)]),
   ],
   beats: [
-    {line: 'read-by-pattern-caption-1', show: ['source-documents'], draw: ['source-documents']},
-    {line: 'read-by-pattern-caption-2', show: ['reading-machine', 'reading-sentence'], erase: 'source-documents',
-      draw: ['reading-machine', 'reading-sentence']},
-    {line: 'read-by-pattern-caption-3', show: ['reading-sentence', 'method-pattern', 'reading-to-pattern'],
-      draw: ['method-pattern', 'reading-to-pattern'], requires: ['reading-sentence']},
-    {line: 'read-by-pattern-caption-4', show: ['reading-sentence', 'method-pattern'], requires: ['method-pattern']},
-    {line: 'fill-the-pattern-caption-1', show: ['method-pattern', 'filled-words'], draw: ['filled-words']},
-    {line: 'fill-the-pattern-caption-2', show: study, draw: study},
-    {line: 'fill-the-pattern-caption-3', show: ['method-pattern', 'nonmatch'], erase: 'filled-words', draw: ['nonmatch']},
-    {line: 'fill-the-pattern-caption-4', show: discovery, draw: discovery},
-    {line: 'fill-the-pattern-caption-5', show: ['method-pattern', 'discovery-pattern', 'method-sources'],
-      draw: ['method-sources']},
-    {line: 'bootstrap-patterns-caption-1', show: ['method-pattern', 'discovery-pattern', 'method-sources'], erase: 'nonmatch'},
-    {line: 'bootstrap-patterns-caption-2', show: ['graph-radium', 'known-pair', 'radium-to-known'],
-      draw: ['known-pair', 'radium-to-known']},
-    {line: 'bootstrap-patterns-caption-3', show: extra, draw: extra},
-    {line: 'bootstrap-patterns-caption-4', show: ['known-pair', 'learned-pattern'], draw: ['learned-pattern']},
-    {line: 'bootstrap-patterns-caption-5', show: loop, draw: ['learning-loop'], requires: ['learned-pattern']},
-    {line: 'bootstrap-patterns-caption-6', show: [...loop, 'dipre-source', 'snowball-source'], draw: ['dipre-source', 'snowball-source']},
-    {line: 'bootstrap-patterns-caption-7', show: errors, draw: ['wrong-pattern-shapes', 'wrong-pairs', 'learned-to-wrong']},
-    {line: 'where-patterns-stop-caption-1', show: ['award-example'], draw: ['award-example']},
-    {line: 'where-patterns-stop-caption-2', show: ['award-example', ...names], draw: names, requires: ['award-example']},
-    {line: 'where-patterns-stop-caption-3', show: names, erase: 'award-example', requires: names},
-    {line: 'where-patterns-stop-caption-4', show: [], overview: true, draw: ['limits-handoff', 'whole-handoff']},
+    {line: 'read-by-pattern-caption-1', afterTitle: true, window: 'reading', show: ['source-documents'], draw: ['source-documents']},
+    {line: 'read-by-pattern-caption-2', window: 'reading', erase: 'source-documents', draw: ['reading', 'sentence']},
+    {line: 'read-by-pattern-caption-3', window: 'pattern-close', show: pattern,
+      draw: ['research-pattern', 'sentence-to-pattern'], requires: ['sentence']},
+    {line: 'read-by-pattern-caption-4', window: 'pattern-close', show: pattern, requires: ['research-pattern']},
+    {line: 'fill-the-pattern-caption-1', window: 'pattern-example', show: [...pattern, 'filled-words'], draw: ['filled-words']},
+    {line: 'fill-the-pattern-caption-2', window: 'study-graph', show: study, draw: study},
+    {line: 'fill-the-pattern-caption-3', window: 'pattern-example', show: [...pattern, 'nonmatch'], erase: 'filled-words', draw: ['nonmatch']},
+    {line: 'fill-the-pattern-caption-4', window: 'graph', draw: discovery},
+    {line: 'fill-the-pattern-caption-5', window: 'patterns', draw: ['pattern-sources']},
+    {line: 'bootstrap-patterns-caption-1', window: 'patterns', erase: 'nonmatch'},
+    {line: 'bootstrap-patterns-caption-2', window: 'known-pair', show: ['radium', 'known', 'graph-to-pair'],
+      draw: ['known', 'graph-to-pair']},
+    {line: 'bootstrap-patterns-caption-3', window: 'matching-sentence', show: ['search-example'], draw: ['search-example']},
+    {line: 'bootstrap-patterns-caption-4', window: 'matching-sentence', show: pairs, erase: 'search-example', draw: ['new-pattern']},
+    {line: 'bootstrap-patterns-caption-5', window: 'matching-sentence', show: [...pairs, 'learning-loop'],
+      draw: ['learning-loop'], requires: ['new-pattern']},
+    {line: 'bootstrap-patterns-caption-6', window: 'pairs', draw: ['pair-sources']},
+    {line: 'bootstrap-patterns-caption-7', window: 'wrong',
+      draw: ['wrong-pattern', 'wrong-sentence-one', 'wrong-sentence-two', 'wrong-pairs', 'new-to-wrong']},
+    {line: 'where-patterns-stop-caption-1', window: 'award-example', show: ['award-example'], draw: ['award-example']},
+    {line: 'where-patterns-stop-caption-2', window: 'limits', show: ['award-example', ...names], draw: names, requires: ['award-example']},
+    {line: 'where-patterns-stop-caption-3', window: 'limits', show: [...names, 'limits-pattern'],
+      erase: 'award-example', draw: ['limits-pattern'], requires: names},
+    {line: 'where-patterns-stop-caption-4', window: 'limits', draw: ['limits-handoff', 'to-next-chapter']},
+    {line: 'where-patterns-stop-caption-4', window: 'whole', overview: true, offset: 3.2},
   ],
 };
 export const chapterTwoProof: ContinuousProof = {

@@ -1,4 +1,4 @@
-import {Composition, registerRoot} from 'remotion';
+import {Composition, registerRoot, useCurrentFrame} from 'remotion';
 import {boards, FPS} from './boards';
 import {videoBoards} from './videoBoards';
 import {BoardPlayer} from './videos/whiteboard/board/boardKit';
@@ -6,7 +6,7 @@ import {PageLook} from './videos/whiteboard/board/PageLook';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
 import {galleryEntries, galleryFrame, PartsGallery} from './videos/whiteboard/board/partsGallery';
 import {ContinuousChapter, planContinuousChapter} from './videos/whiteboard/board/ContinuousChapter';
-import {ContinuousSheet, type GroupingLook} from './videos/whiteboard/board/continuousSheet';
+import {ContinuousSheet, SheetStill, type GroupingLook} from './videos/whiteboard/board/continuousSheet';
 import type {PeopleLook} from './videos/whiteboard/board/pictureStoryboard';
 import type {CreditLook, PageLook as Look} from './videos/whiteboard/board/pageLayout';
 import type {PageRelation} from './videos/whiteboard/board/pageRelations';
@@ -31,13 +31,25 @@ function Whiteboard() {
       calculateMetadata={({props}) => ({durationInFrames: timeNarration(timeline, props.narration, FPS).timeline.duration})}
       component={({narration}: NarrationProps) => {
         const timed = timeNarration(timeline, narration, FPS);
-        if (continuousProof?.animation && timed.cues.length === continuousProof.animation.beats.length + 1) {
-          return <ContinuousChapter beats={planContinuousChapter(continuousProof, timed.cues, FPS)}
+        if (continuousProof?.animation && timed.cues.length === timeline.slides.length) {
+          return <ContinuousChapter beats={planContinuousChapter(continuousProof, timed, FPS)}
             ink={ink} timeline={timed.timeline} narration={narration} cues={timed.cues} fps={FPS}/>;
         }
         return <BoardPlayer inkById={ink} timeline={timed.timeline} showWholeCaption />;
       }} />
     )}
+    {videoBoards.flatMap(({id, timeline, continuousProof}) => continuousProof?.animation ? [
+      <Composition key={id} id={id + '-resting'} {...videoFrame} fps={FPS}
+        durationInFrames={continuousProof.animation.beats.length}
+        defaultProps={{narration: {} as NarrationTiming}}
+        component={({narration}: NarrationProps) => {
+          const beatIndex = useCurrentFrame();
+          const timed = timeNarration(timeline, narration, FPS);
+          if (!timed.cues.length) return null;
+          const beat = planContinuousChapter(continuousProof, timed, FPS)[beatIndex];
+          return <SheetStill camera={beat.camera} art={beat.restingArt}/>;
+        }}/>,
+    ] : [])}
     {videoBoards.flatMap(({id, continuousProof}) => continuousProof ? [
       <Composition key={id} id={id + '-proof'} {...videoFrame} fps={FPS} durationInFrames={1}
         defaultProps={{screenId: '', grouping: undefined as GroupingLook | undefined}}

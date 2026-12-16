@@ -18,9 +18,10 @@ export type Overview = {
   links: readonly {from: Anchor; to: Anchor; stroke: ConnectorStroke}[];
   labels: readonly {label: Anchor; own: Anchor; above?: boolean}[];
 };
-export type ChapterBeat = {line: string; show: readonly string[]; draw?: readonly string[]; erase?: string;
-  requires?: readonly string[]; overview?: true};
+export type ChapterBeat = {line: string; window: string; show?: readonly string[]; draw?: readonly string[]; erase?: string;
+  requires?: readonly string[]; overview?: true; offset?: number; afterTitle?: true};
 export type ContinuousProof = {animation?: {beats: readonly ChapterBeat[]; temporary: readonly SheetArt[];
+  windows: Readonly<Record<string, BoardRect>>;
   enclosures: readonly string[]; stages?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>}; art: readonly SheetArt[]; screens: readonly SheetWindow[]; overview?: Overview;
   links: readonly {showIn: string; reason: string; from: Anchor; to: Anchor; stroke: ConnectorStroke}[]};
 export const sheetInk = '#283330';
@@ -60,6 +61,14 @@ function overlap(a: BoardRect, b: BoardRect) {
 
 function included(screen: SheetWindow, id: string) {
   return screen.focus === id || screen.include?.includes(id);
+}
+
+export function screenArtwork(proof: ContinuousProof, screen: SheetWindow): SheetArt[] {
+  return [
+    ...proof.links.filter(link => screen.id === link.showIn).map(({stroke}) =>
+      ({id: stroke.id, x: 0, y: 0, scale: 1, strokes: [stroke]})),
+    ...proof.art.filter(art => included(screen, art.id)),
+  ];
 }
 
 function collectMarks(art: readonly SheetArt[], links: readonly {stroke: Stroke}[]) {
@@ -332,6 +341,7 @@ function groupingStrokes(look: GroupingLook, art: readonly SheetArt[], clusters:
 export function ContinuousSheet({proof, screenId, grouping}: {proof: ContinuousProof; screenId: string; grouping?: GroupingLook}) {
   const screen = screenId ? proof.screens.find(view => view.id === screenId) : undefined;
   if (screenId && !screen) throw new Error('Unknown screen ' + screenId);
+  if (screen && !grouping) return <SheetStill camera={screen.camera} art={screenArtwork(proof, screen)}/>;
   const overview = !screen && proof.overview;
   const links = overview ? overview.links : proof.links.filter(link => !screen || screen.id === link.showIn);
   const art = overview ? overview.art : proof.art.filter(art => !screen || included(screen, art.id));
@@ -350,6 +360,17 @@ export function ContinuousSheet({proof, screenId, grouping}: {proof: ContinuousP
       {arranged.links.map(({stroke}) => <g key={stroke.id}>{stroke.draw(1)}</g>)}
       {arranged.art.map(art => <g key={art.id} transform={`translate(${art.x} ${art.y}) scale(${art.scale})`}>
         {art.strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
+      </g>)}
+    </g>
+  </Stage>;
+}
+
+export function SheetStill({camera, art}: {camera: BoardRect; art: readonly SheetArt[]}) {
+  const zoom = videoFrame.width / camera.width;
+  return <Stage background="#fffef8">
+    <g transform={`scale(${zoom}) translate(${-camera.x} ${-camera.y})`}>
+      {art.map(item => <g key={item.id} transform={`translate(${item.x} ${item.y}) scale(${item.scale})`}>
+        {item.strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
       </g>)}
     </g>
   </Stage>;

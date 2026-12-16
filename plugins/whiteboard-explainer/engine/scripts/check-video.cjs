@@ -248,7 +248,7 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   const {timeline, cues} = timeNarration(original, narration, FPS);
   if (board.continuousProof?.animation && cues.length && !frameRange) {
     const {checkAnimatedPlan} = require('./check-animated-chapter.cjs');
-    checkAnimatedPlan(board, cues, lines, FPS);
+    checkAnimatedPlan(board, {timeline, cues}, lines, FPS);
     return;
   }
   const range = frameRange ?? [0, timeline.duration - 1];
@@ -384,7 +384,7 @@ if (require.main === module) {
         if (!scene) {
           const board = videoBoards.find(board => board.id === chapter.id);
           if (board.continuousProof?.animation) {
-            require('./check-animated-chapter.cjs').checkAnimatedFrames(file, board, cues, FPS);
+            require('./check-animated-chapter.cjs').checkAnimatedFrames(file, board, {timeline, cues}, FPS);
           } else {
             require('./check-rendered-view.cjs').checkRenderedViews(file, timeline, FPS);
           }

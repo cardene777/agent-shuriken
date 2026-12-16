@@ -35,8 +35,10 @@ try {
   const output = join(staging, name);
   let timing = {};
   let clips;
+  let approvedAudio;
   if (lines.length && reuse && board.continuousProof?.animation && !scene) {
-    const report = JSON.parse(await readFile(narration.sidecar(join(dir, name))));
+    const file = join(dir, name);
+    const report = JSON.parse(await readFile(narration.sidecar(file)));
     if (report.voice !== voice) throw new Error('Approved narration belongs to another voice');
     clips = report.clips;
     timing = narration.narrationTiming(lines, clips);
@@ -44,6 +46,7 @@ try {
       const trial = clips[line.id].trials.at(-1);
       if (trial.status !== 'match' || !['whole', 'split'].includes(trial.method)) throw new Error('Unverified audio for ' + line.id);
     }
+    approvedAudio = {file, report};
   } else if (lines.length) {
     const input = join(staging, 'lines.json');
     const result = join(staging, 'clips.json');
@@ -63,6 +66,9 @@ try {
     timing = narration.narrationTiming(lines, clips);
   }
   const {timeline, cues} = timeNarration(original, timing, FPS);
+  if (approvedAudio && JSON.stringify(approvedAudio.report.cues) !== JSON.stringify(cues)) {
+    throw new Error('The picture-only render must use the verified audio cue times');
+  }
   const frameRange = scene ? sceneRange(scene.id, timeline).frameRange : undefined;
   videoCheck.checkVideo(chapter.id, frameRange, timing, lines);
   const inputProps = {narration: timing};
@@ -76,18 +82,22 @@ try {
     const [start, end] = frameRange ?? [0, timeline.duration - 1];
     const frames = end - start + 1;
     const duration = frames / FPS;
-    const samples = Math.round(duration * 48000);
-    const mix = join(staging, 'mix.json');
-    const wav = join(staging, 'narration.wav');
-    await writeFile(mix, JSON.stringify({fps: FPS, frames, cues: cues.map(cue => ({
-      id: cue.id, start: cue.start - start, file: clips[cue.id].file,
-    }))}));
-    execFileSync('python3', [script('./voice_mix.py'), mix, wav], {stdio: 'inherit'});
-    // Loudness normalization and resampling can add samples beyond the picture.
-    const filters = `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=${samples}`;
-    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', renderFile, '-i', wav,
-      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', filters, '-t', String(duration),
-      '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', output], {stdio: 'inherit'});
+    let audioFile = approvedAudio?.file;
+    let audioOptions = ['-c:a', 'copy'];
+    if (!audioFile) {
+      const mix = join(staging, 'mix.json');
+      audioFile = join(staging, 'narration.wav');
+      await writeFile(mix, JSON.stringify({fps: FPS, frames, cues: cues.map(cue => ({
+        id: cue.id, start: cue.start - start, file: clips[cue.id].file,
+      }))}));
+      execFileSync('python3', [script('./voice_mix.py'), mix, audioFile], {stdio: 'inherit'});
+      // Loudness normalization and resampling can add samples beyond the picture.
+      const samples = Math.round(duration * 48000);
+      const filters = `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=${samples}`;
+      audioOptions = ['-af', filters, '-t', String(duration), '-c:a', 'aac', '-b:a', '160k'];
+    }
+    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', renderFile, '-i', audioFile,
+      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', ...audioOptions, '-movflags', '+faststart', output], {stdio: 'inherit'});
     const localCues = cues.map(cue => ({...cue, start: cue.start - start, end: cue.end - start}));
     videoCheck.checkAudioSilence(output, lines, localCues, FPS);
     const report = {voice, clips, cues: localCues, fps: FPS, duration};

@@ -1,14 +1,16 @@
 const {execFileSync} = require('node:child_process');
+const {join} = require('node:path');
 
-function animatedPlan(board, cues, fps) {
+function animatedPlan(board, timed, fps) {
   const {planContinuousChapter, enclosureProblems} = require('../src/videos/whiteboard/board/ContinuousChapter');
   const issues = enclosureProblems(board.continuousProof);
   if (issues.length) throw new Error(issues.join('\n'));
-  return planContinuousChapter(board.continuousProof, cues, fps);
+  return planContinuousChapter(board.continuousProof, timed, fps);
 }
 
-function checkAnimatedPlan(board, cues, lines, fps) {
-  const beats = animatedPlan(board, cues, fps);
+function checkAnimatedPlan(board, timed, lines, fps) {
+  const {cues} = timed;
+  const beats = animatedPlan(board, timed, fps);
   const problems = [...require('./check-titles.cjs').checkTitles(board)];
   const final = beats.at(-1);
   const enclosures = final.draw.filter(item => item.art.id.startsWith('enclosure-'));
@@ -20,7 +22,7 @@ function checkAnimatedPlan(board, cues, lines, fps) {
       problems.push('Narration cue order does not match the approved script: ' + cue.id);
     }
     const line = lines[index];
-    if (line?.text.includes('この図') && !board.continuousProof.animation.beats[index - 1]?.requires?.length) {
+    if (line?.text.includes('この図') && !board.continuousProof.animation.beats.some(beat => beat.line === cue.id && beat.requires?.length)) {
       problems.push('Finish the drawing before the pointing phrase: ' + cue.id);
     }
   }
@@ -28,14 +30,13 @@ function checkAnimatedPlan(board, cues, lines, fps) {
   console.log(`Video check passed for ${board.id} (${beats.length} fixed-speed drawing beats, ${cues.length} timed audio cues)`);
 }
 
-function checkAnimatedFrames(file, board, cues, fps) {
-  const beats = animatedPlan(board, cues, fps);
-  for (const beat of beats) {
-    const frame = Math.max(beat.start, beat.end - 2);
-    const pixels = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-ss', String(frame / fps), '-i', file,
-      '-frames:v', '1', '-vf', 'scale=192:108,format=gray', '-f', 'rawvideo', '-']);
-    const ink = pixels.subarray(0, 192 * 96).filter(level => level < 160).length;
-    if (pixels.length !== 192 * 108 || ink < 30) throw new Error(beat.line + ': rendered resting frame has no readable board ink');
+function checkAnimatedFrames(file, board, timed, fps) {
+  const beats = animatedPlan(board, timed, fps);
+  const audit = join(__dirname, 'check-storyboard-frames.mjs');
+  try {
+    execFileSync(process.execPath, [audit, file, board.id, file + '.narration.json'], {stdio: 'inherit'});
+  } catch {
+    throw new Error('Rendered frames did not pass the storyboard check');
   }
   for (const {wipe, line} of beats) {
     if (!wipe) continue;
@@ -48,6 +49,6 @@ function checkAnimatedFrames(file, board, cues, fps) {
     }
     if (eraser < 20) throw new Error(line + ': rendered frame is missing the eraser');
   }
-  console.log('Rendered resting views and eraser passes verified');
+  console.log('Rendered eraser passes verified');
 }
 module.exports = {animatedPlan, checkAnimatedPlan, checkAnimatedFrames};
