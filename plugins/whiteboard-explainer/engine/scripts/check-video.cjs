@@ -348,8 +348,8 @@ if (require.main === module) {
       const original = videoBoards.find(board => board.id === chapter.id).timeline;
       const lines = visualOnly ? [] : narrationLines(story, chapter, scene);
       const file = join(__dirname, '..', 'out', 'video', videoName(story, chapter, scene, voice));
-      if (!visualOnly && !scene && existsSync(file)) verifyRenderedOpening(file, story, chapter);
       let timing = {};
+      let storyboard;
       if (lines.length) {
         const reportFile = sidecar(file);
         let report;
@@ -359,6 +359,8 @@ if (require.main === module) {
           if (error.code !== 'ENOENT') throw error;
           throw new Error('Missing narration report for ' + chapter.id + ' (' + voice + '). Render it first.');
         }
+        storyboard = report.storyboard;
+        if (!scene && !storyboard && existsSync(file)) verifyRenderedOpening(file, story, chapter);
         if (report.voice !== voice) throw new Error('Narration report voice does not match ' + voice);
         timing = narrationTiming(lines, report.clips);
         const unverified = lines.filter(line => {
@@ -383,13 +385,29 @@ if (require.main === module) {
         checkAudioSilence(file, lines, expectedCues, FPS);
         if (!scene) {
           const board = videoBoards.find(board => board.id === chapter.id);
-          if (board.continuousProof?.animation) {
+          if (storyboard) {
+            const {continuousCaption} = require('../src/videos/whiteboard/board/ContinuousChapter');
+            const expected = [];
+            let last = '';
+            for (let frame = 0; frame < timeline.duration; frame++) {
+              const text = continuousCaption(frame, cues, timing, FPS) ?? '';
+              if (text && text !== last) expected.push({frame, text});
+              last = text;
+            }
+            if (lines.some(line => line.caption && line.caption !== line.text) ||
+                JSON.stringify(storyboard.captions) !== JSON.stringify(expected)) {
+              throw new Error('Storyboard captions do not match the verified narration');
+            }
+            require('./check-approved-storyboard.cjs').checkApprovedStoryboard(file, join(__dirname, '../out/review'), report);
+          } else if (board.continuousProof?.animation) {
             require('./check-animated-chapter.cjs').checkAnimatedFrames(file, board, {timeline, cues}, FPS);
           } else {
             require('./check-rendered-view.cjs').checkRenderedViews(file, timeline, FPS);
           }
         }
       }
+      if (storyboard) continue;
+      if (!lines.length && !visualOnly && !scene && existsSync(file)) verifyRenderedOpening(file, story, chapter);
       const {timeline} = timeNarration(original, timing, FPS);
       checkVideo(chapter.id, scene && sceneRange(scene.id, timeline).frameRange, timing, lines);
     }

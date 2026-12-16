@@ -350,6 +350,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     edgeRun: edgeParallelRun(relationArrows.map(stroke => pathSamples(arrowShaft(stroke))), bbox), relationLengths,
     ...measuredSpacing, nearest: nearest.id, nearestPoint: nearest.point,
     labelAttachments: audit.labelAttachments, mainSubjects: audit.mainSubjects,
+    textBounds: marks.filter(mark => mark.text).map(({id, left, top, right, bottom}) => ({id, left, top, right, bottom})),
     inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
   };
   console.log(sample.title, JSON.stringify(metrics));

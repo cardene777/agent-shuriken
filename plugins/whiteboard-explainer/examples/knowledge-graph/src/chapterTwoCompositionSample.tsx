@@ -235,11 +235,32 @@ function SampleFrame({caption, layer, chapterLayout}: {caption: string; layer: L
   </Stage>;
 }
 
+type Picture = {sample: number; caption: string; progress: number};
+function ApprovedChapter({pictures}: {pictures: Picture[]}) {
+  const {sample, caption, progress} = pictures[useCurrentFrame()];
+  const view = chapterSamples[sample];
+  const strokes = [...view.groups.flatMap(sampleStrokes), ...view.links ?? []];
+  const end = progress * strokes.reduce((total, stroke) => total + Math.max(.75, stroke.weight), 0);
+  let position = 0;
+  return <Stage background="#fffef8">
+    {strokes.map(stroke => {
+      const length = Math.max(.75, stroke.weight);
+      const amount = progress === 1 ? 1 : Math.max(0, Math.min(1, (end - position) / length));
+      position += length;
+      return amount > 0 ? <g key={stroke.id}>{stroke.draw(amount)}</g> : null;
+    })}
+    {caption && <CaptionBand caption={caption}/>}
+  </Stage>;
+}
+
 export function SampleRoot() {
   return <>
     <Composition id="chapter-two-composition-sample" {...videoFrame} fps={30} durationInFrames={samples.length}
       component={SampleFrame} defaultProps={{caption: '', layer: 'all' as Layer, chapterLayout: false}}/>
     <Composition id="chapter-two-caption-designs" {...videoFrame} fps={30} durationInFrames={chapterSamples.length}
       component={SampleFrame} defaultProps={{caption: '', layer: 'all' as Layer, chapterLayout: true}}/>
+    <Composition id="chapter-two-approved" {...videoFrame} fps={30} durationInFrames={1}
+      component={ApprovedChapter} defaultProps={{pictures: [{sample: 0, caption: '', progress: 1}]}}
+      calculateMetadata={({props}) => ({durationInFrames: props.pictures.length})}/>
   </>;
 }
