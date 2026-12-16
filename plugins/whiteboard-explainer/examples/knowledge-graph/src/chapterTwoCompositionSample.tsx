@@ -11,6 +11,8 @@ import {boardAccent, boardInk, connector, letter, symbol}
 import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {enclosure, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
 import {designedStills} from './chapterTwoCaptionDesigns';
+import {frameRegions, layoutView, type RelationShape} from './videos/whiteboard/board/compositionLayout.cjs';
+import approvedInk from './chapterTwoApprovedInk.json';
 
 const {material, terms} = story.example;
 const chapter = story.chapters.find(chapter => chapter.id === 'extract-with-rules')!;
@@ -35,7 +37,7 @@ type Sample = {
   shape?: string;
   treeLevels?: string[][];
   containment?: [string, string][];
-  bodyOffset?: number;
+  layoutShape?: RelationShape;
   heading?: {id: string; text: string};
 };
 
@@ -214,18 +216,35 @@ export const sampleStrokes = (group: Group) => group.items.flat();
 
 const orderedIds = ['opening', ...chapter.scenes.flatMap(scene => scene.captions.map((_, i) =>
   scene.id + '-caption-' + (i + 1))), 'whole-captioned'];
-// Place the original stroke groups in the body area, without scaling their text or ink.
-const bodyOffsets = [0, -10, 69, 44, 44, 44, 109, 84, 39, 117, 102, 114, 58, 45, 43, 67, 101, 105, 84, 84, 27, 40];
+const approvedShapes: Record<string, RelationShape> = {
+  'bootstrap-patterns-caption-7': 'tree',
+  'where-patterns-stop-caption-1': 'correspondence',
+  'where-patterns-stop-caption-2': 'comparison',
+  'where-patterns-stop-caption-3': 'comparison',
+};
+const measuredInk = new Map(approvedInk.map(({id, ink, alignment}) => [id, {ink, alignment}]));
+
+export function compositionFor(sample: Sample, headingShift = 0) {
+  const data = measuredInk.get(sample.id);
+  if (!data || !sample.layoutShape) throw new Error('Missing artwork geometry or relation shape for ' + sample.id);
+  const [x, y, width, height] = data.ink;
+  const regions = frameRegions({headed: !!sample.heading, headingShift});
+  const compound = {id: sample.id, x, y, width, height};
+  return {...layoutView(sample.layoutShape, [[compound]], regions.art, {compound, alignment: data.alignment}), regions};
+}
+
+const transform = ({x, y, scale}: ReturnType<typeof compositionFor>) =>
+  `translate(${x} ${y}) scale(${scale})`;
 const otherTreeLevels: Record<string, string[][]> = {
   'read-by-pattern-caption-1': [['few-count-outline'], ['many-0', 'many-1', 'many-2']],
   'bootstrap-patterns-caption-1': [['author'], ['variant-0-outline', 'variant-1-outline', 'variant-2-outline']],
 };
 export const titleCard = chapterTitleCard(chapter, story.chapters.indexOf(chapter) + 1, story.lang);
-export const chapterSamples: Sample[] = orderedIds.map((id, i) => {
+export const chapterSamples: Sample[] = orderedIds.map(id => {
   const scene = id === 'whole-captioned' ? chapter.scenes.at(-1) : chapter.scenes.find(scene => id.startsWith(scene.id + '-caption-'));
-  const placement = {bodyOffset: bodyOffsets[i], heading: scene && {id: scene.id, text: scene.title}};
+  const heading = scene && {id: scene.id, text: scene.title};
   const approved = samples.find(sample => sample.id === id);
-  if (approved) return {...approved, ...placement};
+  if (approved) return {...approved, heading, layoutShape: approvedShapes[id]};
   const design = designedStills.find(still => still.id === id);
   if (!design) throw new Error('Missing composition for ' + id);
   const title = chapter.scenes.flatMap(scene => scene.captions.map((caption, i) => ({
@@ -233,8 +252,11 @@ export const chapterSamples: Sample[] = orderedIds.map((id, i) => {
   }))).find(item => item.id === id)?.title ?? (id === 'opening' ? captions.chapterOpening : captions.chapterOverview);
   const compositeIllustrations = design.strokes.filter(stroke => /-(top|screen|rim)$/.test(stroke.id))
     .map(stroke => stroke.id.replace(/-(top|screen|rim)$/, ''));
+  const layoutShape = id === 'opening' || id === 'whole-captioned' ? 'focus'
+    : design.shape === 'mirror' ? 'comparison' : design.shape === 'slots' ? 'correspondence'
+    : design.shape === 'cycle' || design.shape === 'tree' ? design.shape : 'flow';
   return {
-    ...placement,
+    heading, layoutShape,
     id, title, template: design.relation, relation: design.relation, shape: design.shape,
     groups: [{items: [design.strokes]}], textUnits: design.textUnits,
     mainIllustrations: design.strokes.filter(stroke => stroke.mark?.kind === 'icon').map(stroke => stroke.id),
@@ -244,13 +266,16 @@ export const chapterSamples: Sample[] = orderedIds.map((id, i) => {
 
 type Layer = 'all' | 'body' | 'marks' | 'lines' | 'boxes' | 'non-pair-lines';
 
-function SampleFrame({caption, layer, chapterLayout}: {caption: string; layer: Layer; chapterLayout: boolean}) {
+function SampleFrame({caption, layer, chapterLayout, headingShift = 0}: {
+  caption: string; layer: Layer; chapterLayout: boolean; headingShift?: number;
+}) {
   const sample = (chapterLayout ? chapterSamples : samples)[useCurrentFrame()];
   const strokes = [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
   const marks = (stroke: Stroke) => stroke.mark?.kind === 'text' || stroke.mark?.kind === 'icon';
   return <Stage background="#fffef8">
-    {layer === 'all' && sample.heading && <PresentationInk strokes={sectionHeading(sample.heading)} progress={1}/>}
-    <g transform={layer === 'all' ? `translate(0 ${sample.bodyOffset ?? 0})` : undefined}>
+    {layer === 'all' && sample.heading && <g transform={`translate(0 ${headingShift})`}>
+      <PresentationInk strokes={sectionHeading(sample.heading)} progress={1}/></g>}
+    <g transform={layer === 'all' && chapterLayout ? transform(compositionFor(sample, headingShift)) : undefined}>
     {strokes.filter(stroke => layer === 'all' || layer === 'body' || (layer === 'boxes' ? stroke.mark?.kind === 'enclosure' : marks(stroke) === (layer === 'marks'))
       && (layer !== 'non-pair-lines' || !/^turn-/.test(stroke.id)))
       .map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
@@ -259,14 +284,15 @@ function SampleFrame({caption, layer, chapterLayout}: {caption: string; layer: L
   </Stage>;
 }
 
-type Picture = {sample: number; caption: string; progress: number; headingProgress?: number};
+type Picture = {sample: number; caption: string; progress: number; headingProgress?: number; headingShift?: number};
 function ApprovedChapter({pictures}: {pictures: Picture[]}) {
-  const {sample, caption, progress, headingProgress = progress} = pictures[useCurrentFrame()];
+  const {sample, caption, progress, headingProgress = progress, headingShift = 0} = pictures[useCurrentFrame()];
   const view = chapterSamples[sample];
   const strokes = view ? [...view.groups.flatMap(sampleStrokes), ...view.links ?? []] : titleCard.strokes;
   return <Stage background="#fffef8">
-    {view?.heading && <PresentationInk strokes={sectionHeading(view.heading)} progress={headingProgress}/>}
-    <g transform={`translate(0 ${view?.bodyOffset ?? 0})`}>
+    {view?.heading && <g transform={`translate(0 ${headingShift})`}>
+      <PresentationInk strokes={sectionHeading(view.heading)} progress={headingProgress}/></g>}
+    <g transform={view ? transform(compositionFor(view, headingShift)) : undefined}>
       <PresentationInk strokes={strokes} progress={progress}/>
     </g>
     {caption && <CaptionBand caption={caption}/>}

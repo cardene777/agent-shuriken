@@ -19,18 +19,17 @@ const {narrationLines, narrationTiming, sidecar, videoName} = require('./scripts
 const {continuousCaption} = require('./src/videos/whiteboard/board/ContinuousChapter');
 const {captionBandTop} = require('./src/videos/whiteboard/board/BoardStage');
 const {pathSamples} = require('./src/videos/whiteboard/kit');
-for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns.ts']) {
+for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns.ts', 'chapterTwoApprovedInk.json']) {
   await copyFile(new URL('./src/' + file, import.meta.url), join(project, 'src', file));
 }
-const {samples, chapterSamples, sampleStrokes, titleCard} = require('./src/chapterTwoCompositionSample');
+const {samples, chapterSamples, sampleStrokes, titleCard, compositionFor} = require('./src/chapterTwoCompositionSample');
 const {captionMetrics, headingMetrics, presentationPixels, presentationProblems, headingBottom} = require('./scripts/check-presentation.cjs');
+const {frame, frameRegions} = require('./src/videos/whiteboard/board/compositionLayout.cjs');
+const {makeContactSheet, requireCompositionReview} = require('./scripts/composition-review.cjs');
 const chapterLayout = process.argv.includes('--chapter-stills');
 const auditOnly = process.argv.includes('--audit-only');
-const selectedIds = process.argv.find(arg => arg.startsWith('--redraw='))?.slice(9).split(',');
+const headingShift = Number(process.argv.find(arg => arg.startsWith('--heading-shift='))?.slice(16) ?? 0);
 const auditIds = process.argv.find(arg => arg.startsWith('--audit-ids='))?.slice(12).split(',');
-const frame = {width: 1920, height: 1080};
-const safe = {left: 96, top: 54, right: 1824, bottom: captionBandTop};
-const safeWidth = safe.right - safe.left, safeHeight = safe.bottom - safe.top;
 const base = chapterLayout ? 'ch2-storyboard' : 'ch2-compose-sample';
 const story = readStory();
 const chapter = story.chapters.find(chapter => chapter.id === 'extract-with-rules');
@@ -296,9 +295,12 @@ function semantics(sample, strokes, marks, composites, boxes, lines, shaft) {
 
 function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, nonPairLines) {
   const picture = pixels(image);
-  const dy = sample.bodyOffset ?? 0;
-  const bodyTop = sample.heading ? headingBottom : safe.top;
-  const bodyHeight = captionBandTop - bodyTop;
+  const plan = chapterLayout ? compositionFor(sample, headingShift) :
+    {x: 0, y: 0, scale: 1, regions: frameRegions({headed: false})};
+  const {art} = plan.regions;
+  const dy = plan.y;
+  const safe = {left: art.x, right: art.x + art.width, bottom: art.y + art.height};
+  const bodyTop = art.y, bodyHeight = art.height, safeWidth = art.width;
   const bbox = ink(picture, {left: 0, top: 0, right: frame.width, bottom: frame.height});
   const isolated = pixels(isolatedMarks);
   const strokes = [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
@@ -386,6 +388,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   }));
   const metrics = {
     bbox: [bbox.left, bbox.top + dy, bbox.width, bbox.height],
+    layoutShape: sample.layoutShape, art, placement: {x: plan.x, y: dy, scale: plan.scale},
     margins: [bbox.left, bbox.top + dy, frame.width - bbox.right, frame.height - bbox.bottom - dy],
     captionGap: captionBandTop - bbox.bottom - dy,
     fill: [100 * bbox.width / safeWidth, 100 * bbox.height / bodyHeight],
@@ -402,7 +405,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   console.log(sample.title, JSON.stringify(metrics));
   const comparison = metrics.comparison;
   const failures = stillProblems({...metrics, clipped: bbox.left < safe.left || bbox.right > safe.right ||
-    bbox.top + dy < bodyTop || bbox.bottom + dy > safe.bottom - 14,
+    bbox.top + dy < bodyTop || bbox.bottom + dy > safe.bottom - frame.artCaptionClearance,
     centre: [metrics.offset[0] / safeWidth, metrics.offset[1] / bodyHeight],
     supportingHeight: tallestSupporting, bodyHeight: 48, relation: sample.relation, shape: sample.shape,
   }, {comparison: !!comparison});
@@ -449,7 +452,7 @@ try {
     title = join(scratch, 'title-card.png');
     const openingCaption = narrationLines(story, chapter)[0].text;
     const probe = (sample, caption, progress, headingProgress = progress) =>
-      ({sample, caption, progress, headingProgress});
+      ({sample, caption, progress, headingProgress, headingShift});
     const inputProps = {pictures: [probe(-1, openingCaption, 1), probe(-1, '', 0), probe(-1, '', .18),
       probe(1, '', 0), probe(1, '', .12, 1)]};
     const composition = await selectComposition({...renderer, id: 'chapter-two-approved', inputProps});
@@ -461,14 +464,15 @@ try {
     const failures = [...presentationProblems({opening: titlePixels.body && opening, expectedOpening: opening,
       start: presentationPixels(pixels(join(scratch, 'title-start.png'))),
       drawing: presentationPixels(pixels(join(scratch, 'title-pen.png')))}),
-    ...presentationProblems({start: presentationPixels(pixels(join(scratch, 'scene-start.png'))),
-      drawing: presentationPixels(pixels(join(scratch, 'scene-pen.png'))), expectedHeading: true,
-      still: presentationPixels(pixels(join(scratch, 'scene-pen.png')))})];
+    ...presentationProblems({start: presentationPixels(pixels(join(scratch, 'scene-start.png')), headingShift),
+      drawing: presentationPixels(pixels(join(scratch, 'scene-pen.png')), headingShift), expectedHeading: true,
+      still: presentationPixels(pixels(join(scratch, 'scene-pen.png')), headingShift), headingShift})];
     if (failures.length) throw new Error(failures.join('\n'));
     const referencePixels = pixels(captionReference);
     headingReference = headingMetrics(presentationPixels(referencePixels).heading);
     if (!headingReference) throw new Error('Chapter 1 reference frame must show its heading');
-    const titleInfo = {opening, headingBottom, headingReference, reference: captionMetrics(referencePixels),
+    headingReference.top += headingShift;
+    const titleInfo = {opening, headingBottom: headingBottom + headingShift, headingReference, reference: captionMetrics(referencePixels),
       blankTitle: 'title-start.png', drawingTitle: 'title-pen.png', blankScene: 'scene-start.png', drawingScene: 'scene-pen.png'};
     await writeFile(join(scratch, 'presentation-checks.json'), JSON.stringify(titleInfo, null, 2) + '\n');
     panels.push(`<section><h2 lang="ja">${escape(opening.number + ' ' + opening.title)}</h2>
@@ -491,20 +495,17 @@ try {
     if (chapterLayout && !hasBefore) await copyFile(oldFrame, savedBefore);
     await copyFile(chapterLayout || hasBefore ? savedBefore : oldFrame, before);
     const nonPairLines = sample.pairBoxPadding ? join(scratch, sample.id + '-non-pair-lines.png') : null;
-    const shouldRedraw = !chapterLayout || !selectedIds || selectedIds.includes(sample.id);
-    if (!shouldRedraw) await copyFile(oldFrame, after);
-    const layers = [[body, 'body'], [marks, 'marks'], [lines, 'lines'], [boxes, 'boxes']];
-    if (shouldRedraw) layers.unshift([after, 'all']);
+    const layers = [[after, 'all'], [body, 'body'], [marks, 'marks'], [lines, 'lines'], [boxes, 'boxes']];
     if (nonPairLines) layers.push([nonPairLines, 'non-pair-lines']);
     for (const [output, layer] of layers) {
-      const inputProps = {caption, layer, chapterLayout};
+      const inputProps = {caption, layer, chapterLayout, headingShift};
       const composition = await selectComposition({...renderer, id: chapterLayout ? 'chapter-two-caption-designs' : 'chapter-two-composition-sample', inputProps});
       await renderStill({...renderer, composition, inputProps, frame: index, output, imageFormat: 'png'});
     }
     const m = measure(sample, body, marks, lines, boxes, nonPairLines);
     if (sample.heading) {
-      const chrome = presentationPixels(pixels(after));
-      m.failures.push(...presentationProblems({expectedHeading: sample.heading, headingReference, still: chrome}));
+      const chrome = presentationPixels(pixels(after), headingShift);
+      m.failures.push(...presentationProblems({expectedHeading: sample.heading, headingReference, still: chrome, headingShift}));
       m.heading = sample.heading;
       m.headingBounds = chrome.heading;
       m.invalid = m.failures.length > 0;
@@ -569,7 +570,17 @@ try {
     await writeFile(join(review, base + (auditIds ? '-audit-selection' : '-audit-baseline') + '.json'), JSON.stringify(report, null, 2) + '\n');
     process.exitCode = invalid.length ? 1 : 0;
   } else {
-  if (!chapterLayout && invalid.length) throw new Error('Outside the requested layout limits: ' + invalid.join(', '));
+  if (invalid.length) {
+    await writeFile(join(review, base + '-failed-checks.json'), JSON.stringify(report, null, 2) + '\n');
+    throw new Error('Outside the requested layout limits: ' + invalid.join(', '));
+  }
+  const chapterNumber = story.chapters.indexOf(chapter) + 1;
+  const contactName = `ch${chapterNumber}-contact.png`;
+  if (chapterLayout) {
+    requireCompositionReview(chapterSamples.map(({id}) => id), report);
+    await makeContactSheet([title, ...chapterSamples.map(({id}) => join(scratch, id + '-after.png'))],
+      scratch, join(scratch, contactName));
+  }
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chapter 2 composition sample</title><style>
 body{font:16px/1.5 system-ui;color:var(--foreground,#243431);margin:0}main{max-width:1250px;margin:auto}
@@ -581,6 +592,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.05rem .65rem;margi
 dt{font-weight:600}dd{margin:0}a{color:inherit}</style>
 <main class="${chapterLayout ? 'chapter' : 'comparison'}"><h1>${chapterLayout ? 'Chapter 2 captioned storyboard' : 'Chapter 2 composition sample'}</h1>
 <p>Body measurements exclude the scene heading and caption bands. Illustration share divides the drawings’ bounding rectangle by the body ink bounds. Comparison frames may fill up to the safe area.</p>
+${chapterLayout ? `<p><a href="${contactName}">Contact sheet of all stills</a></p>` : ''}
 ${panels.join('\n')}</main></html>`;
   const images = join(review, base);
   await mkdir(images, {recursive: true});
@@ -590,7 +602,7 @@ ${panels.join('\n')}</main></html>`;
   }
   for (const sample of chapterLayout ? chapterSamples : samples) {
     if (chapterLayout) {
-      if (!selectedIds || selectedIds.includes(sample.id)) await rename(join(scratch, sample.id + '-after.png'), join(images, sample.id + '.png'));
+      await rename(join(scratch, sample.id + '-after.png'), join(images, sample.id + '.png'));
     }
     else for (const side of ['before', 'after']) {
       const name = sample.id + '-' + side + '.png';
@@ -598,7 +610,7 @@ ${panels.join('\n')}</main></html>`;
     }
   }
   await writeFile(join(review, base + '-checks.json'), JSON.stringify(report, null, 2) + '\n');
-  if (chapterLayout && invalid.length) process.exitCode = 1;
+  if (chapterLayout) await rename(join(scratch, contactName), join(review, contactName));
   await writeFile(join(scratch, base + '.html'), html);
   await rename(join(scratch, base + '.html'), join(review, base + '.html'));
   }
