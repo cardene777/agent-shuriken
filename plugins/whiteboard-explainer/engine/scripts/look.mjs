@@ -20,6 +20,7 @@ if (!board.reviewPages) throw new Error(chapter.id + ' has no review pages');
 // Load TypeScript after the board model installs the same loader used by the other checks.
 const require = createRequire(import.meta.url);
 const {checkPageLayout} = require('../src/videos/whiteboard/board/pageLayout');
+const {planPageRelations} = require('../src/videos/whiteboard/board/pageRelations');
 const number = story.chapters.indexOf(chapter) + 1;
 const base = `ch${number}-look`;
 const report = resolve('out', 'video', narrator.videoName(story, chapter, undefined, 'female') + '.narration.json');
@@ -29,13 +30,23 @@ const narration = existsSync(report)
 const {timeline} = timeNarration(board.timeline, narration, FPS);
 const frame = timeline.duration - 1;
 const state = boardModel.boardInkFrame(timeline, board.ink, frame);
-checkPageLayout(board.reviewPages, new Map(state.drawings.filter(item => item.strokes.length).map(item => [item.id, item.strokes])));
+const relations = chapter.pageRelations ?? [];
+checkPageLayout(board.reviewPages, new Map(state.drawings.filter(item => item.strokes.length).map(item => [item.id, item.strokes])),
+  relations.length > 0);
+const spoken = new Map(narrator.narrationLines(story, chapter).map(line => [line.id, line.text]));
+const transitions = planPageRelations(board.reviewPages, relations, spoken);
 
 const folder = resolve('out', 'review');
 const images = join(folder, base);
 await mkdir(images, {recursive: true});
 const ja = story.lang === 'ja';
-const alternatives = ja ? [
+const alternatives = relations.length ? (ja ? [
+  ['framed', '現行A', 'ページを四辺の枠で囲み、右下に出典を置く。'],
+  ['connected', '新しいA', 'ページを矢印でつなぎ、出典と「組から型を探す」の配置を整える。'],
+] : [
+  ['framed', 'Current A', 'Closed frames with credits in the lower right.'],
+  ['connected', 'Revised A', 'Connects the pages and reorganizes credits and the pattern example.'],
+]) : ja ? [
   ['current', '現行', '今のページ配置と出典カード。'],
   ['framed', '提案A', '四辺を囲み、出典を右下の欄にそろえる。'],
   ['rail', '提案B', '上辺と左辺で区切り、出典を右上の見出し欄にそろえる。'],
@@ -49,7 +60,7 @@ const views = [{id: 'whole', title: ja ? '章末の全体図' : 'Final overview'
 await withRenderer(async renderer => {
   for (const [style] of alternatives) {
     for (const {id} of views) {
-      const inputProps = {narration, style, page: id === 'whole' ? '' : id};
+      const inputProps = {narration, style, relations, page: id === 'whole' ? '' : id};
       const composition = await selectComposition({...renderer, id: chapter.id + '-look', inputProps});
       await renderStill({...renderer, composition, frame, inputProps,
         imageFormat: 'png', output: join(images, `${style}-${id}.png`)});
@@ -65,6 +76,11 @@ const rows = views.map(({id, title}) => `<tr><th scope="row">${escape(title)}</t
   return `<td><a href="${image}"><img src="data:image/jpeg;base64,${preview}" width="768" height="432" alt="${escape(title + ' ' + name)}"></a></td>`;
 }).join('')}</tr>`).join('\n');
 const heading = ja ? `第${number}章の見た目を比べる` : `Chapter ${number} layout comparison`;
+const cueNames = new Map(chapter.scenes.flatMap((scene, i) =>
+  scene.captions.map((_, j) => [storyModel.captionId(scene, j), `${number}-${i + 1} / ${j + 1}`])));
+const timing = transitions.length ? `<details><summary>${ja ? '矢印を描き始める語り' : 'Narration cues for drawing the arrows'}</summary>
+<ul>${transitions.map(({line, label, phrase}) =>
+  `<li>${cueNames.get(line)}　${escape(label)}「${escape(phrase)}」</li>`).join('')}</ul></details>` : '';
 const html = `<!doctype html>
 <html lang="${ja ? 'ja' : 'en'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${heading}</title>
@@ -84,9 +100,9 @@ a {display: block; border-radius: 7px; overflow: hidden;}
 a:focus-visible {outline: 3px solid #356d71; outline-offset: 2px;}
 </style>
 <main><h1>${heading}</h1><div class="scroll"><table>
-<colgroup><col class="label"><col span="3"></colgroup>
+<colgroup><col class="label"><col span="${alternatives.length}"></colgroup>
 <thead><tr><th scope="col">${ja ? '画面' : 'View'}</th>${alternatives.map(([, name, line]) =>
   `<th scope="col">${name}<span>${line}</span></th>`).join('')}</tr></thead>
-<tbody>${rows}</tbody></table></div></main></html>`;
+<tbody>${rows}</tbody></table></div>${timing}</main></html>`;
 await writeFile(join(folder, base + '.html'), html);
 console.log(`Wrote out/review/${base}.html (${views.length * alternatives.length} stills)`);

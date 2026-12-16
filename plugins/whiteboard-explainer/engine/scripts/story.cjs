@@ -49,6 +49,12 @@ function readStory() {
     }
     if (chapter.point !== undefined) text(chapter.point, 'Chapter point');
     group(chapter.scenes, 'Scenes in ' + chapter.id);
+    if (chapter.pageRelations !== undefined) {
+      group(chapter.pageRelations, 'Page relations in ' + chapter.id);
+      for (const relation of chapter.pageRelations) {
+        for (const key of ['from', 'to', 'label', 'line', 'phrase']) text(relation?.[key], 'Page relation ' + key);
+      }
+    }
     if (chapter.persistentSheet !== undefined && typeof chapter.persistentSheet !== 'boolean') {
       throw new Error('Persistent sheet must be a boolean');
     }

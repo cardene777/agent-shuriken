@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Connect framed page previews with checked arrows and narration cues. Align content-sized source cards on the lower-right edge of each page.
+
 - Compare chapter layouts in Remotion stills using a shared page grid, meaningful icons, and consistent paper and software credits.
 
 - Keep a worked example on one source-document line with brackets for its phrases. Verify centered coverage and stationary ink in the rendered MP4.

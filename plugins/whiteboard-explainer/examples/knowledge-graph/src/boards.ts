@@ -12,7 +12,7 @@ import {colors} from './videos/whiteboard/board/boardKit';
 import {FPS} from './videos/whiteboard/board/WholeSample';
 import {createBoardTimeline, splitCaption, type BoardSlide, type CameraRect} from './videos/whiteboard/board/timeline';
 import {MarkerTip, PathArrow, Writing, writingWidth, type Point} from './videos/whiteboard/kit';
-import {icon, label, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
+import {enclosure, icon, label, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
 
 export {FPS};
 
@@ -488,11 +488,36 @@ const ruleScenes = ruleChapter.scenes.map(scene => ({
 const patternOpening = ['documents-heading', 'pattern-doc-1', 'pattern-doc-2-outline'];
 const framedPattern = frameTeachingSlides(ruleScenes.flatMap(({slides}) => slides), patternInk, leftView, patternOpening);
 
+const revisedPairs = [
+  icon('review-paper', 'paper', 42, 55, 52, other),
+  leftLabel('review-other-docs-title', 'ほかの文書', 80, 55, 48, other),
+  label('review-wrong-type-title', '誤った型', 1175, 55, 48, wrong, [], undefined, undefined, 'heading'),
+  label('review-wrong-pairs-title', '誤った組', 1423, 55, 48, wrong, [], undefined, undefined, 'heading'),
+  enclosure('review-other-docs', 510, 248, 1020, 274, other),
+  ...ruleChapter.teachingMaterial!.map((lines, i) =>
+    label('review-source-' + i, lines.join(''), 510, 198 + i * 104, 48, colors.ink, ['review-other-docs'])),
+  enclosure('review-wrong-type', 1173, 248, 176, 274, wrong),
+  enclosure('review-type-person', 1173, 166, 108, 68, wrong, ['review-wrong-type']),
+  enclosure('review-type-object', 1173, 330, 108, 68, wrong, ['review-wrong-type']),
+  ...['人', 'と', '物'].map((word, i) =>
+    label('review-type-' + i, word, 1173, 166 + i * 82, 48, wrong, ['review-wrong-type'])),
+  enclosure('review-wrong-pairs', 1431, 248, 224, 274, wrong),
+  ...[191, 305].flatMap((y, i) => [
+    icon('review-person-' + i, 'person', 1365, y, 45, people, ['review-wrong-pairs']),
+    pen('review-pair-' + i, `M1392 ${y}h15`, wrong, 5),
+    icon('review-object-' + i, 'topic', 1435, y, 45, documentColor, ['review-wrong-pairs']),
+    icon('review-cross-' + i, 'cross', 1501, y, 46, wrong, ['review-wrong-pairs']),
+  ]),
+  teachingArrow('review-docs-to-type', 'M1020 248H1085', wrong, ['review-other-docs', 'review-wrong-type']),
+  teachingArrow('review-type-to-pairs', 'M1261 248H1319', wrong, ['review-wrong-type', 'review-wrong-pairs']),
+];
+
 const reviewPages: ReviewPage[] = [
   {id: 'documents', title: '3つの文書', icon: 'paper',
     rows: [['pattern-doc-1'], ['pattern-doc-2-outline', 'pattern-doc-2'], ['pattern-doc-3']],
     legacyOnly: ['documents-heading']},
   {id: 'pairs', title: '組から型を探す', icon: 'search',
+    revisedContent: revisedPairs,
     rows: [['extra-heading', 'other-doc-1', seedHighlights, 'other-doc-2', learnedHighlights,
       'wrong-template', 'wrong-pair-path', 'wrong-pairs']],
     legacyOnly: ['known-pair-heading', dipreCard, snowballCard],

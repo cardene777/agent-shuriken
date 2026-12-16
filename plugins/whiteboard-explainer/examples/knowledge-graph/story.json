@@ -401,6 +401,12 @@
     },
     {
       "id": "extract-with-rules",
+      "pageRelations": [
+        {"from": "documents", "to": "patterns", "label": "形を読む", "line": "read-by-pattern-caption-3", "phrase": "言い回しに目を付けます"},
+        {"from": "patterns", "to": "graph", "label": "図にする", "line": "fill-the-pattern-caption-2", "phrase": "入った言葉を箱にし"},
+        {"from": "graph", "to": "pairs", "label": "組から探す", "line": "bootstrap-patterns-caption-2", "phrase": "もう分かっている組から、型を見つけさせます"},
+        {"from": "pairs", "to": "patterns", "label": "型を増やす", "line": "bootstrap-patterns-caption-4", "phrase": "新しい型になります"}
+      ],
       "title": "文の型で抜き出す",
       "openingNarration": "第2章、文の型で抜き出す。言い回しの形を教えると、コンピューターが名前とつながりを拾えます。",
       "point": "言い回しの形を教えると、コンピューターが名前とつながりを拾えます。",
