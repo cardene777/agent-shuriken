@@ -19,12 +19,15 @@ const {narrationLines, narrationTiming, sidecar, videoName} = require('./scripts
 const {continuousCaption} = require('./src/videos/whiteboard/board/ContinuousChapter');
 const {captionBandTop} = require('./src/videos/whiteboard/board/BoardStage');
 const {pathSamples} = require('./src/videos/whiteboard/kit');
-await copyFile(new URL('./src/chapterTwoCompositionSample.tsx', import.meta.url), join(project, 'src/chapterTwoCompositionSample.tsx'));
-const {samples, sampleStrokes} = require('./src/chapterTwoCompositionSample');
+for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns.ts']) {
+  await copyFile(new URL('./src/' + file, import.meta.url), join(project, 'src', file));
+}
+const {samples, chapterSamples, sampleStrokes} = require('./src/chapterTwoCompositionSample');
+const chapterLayout = process.argv.includes('--chapter-stills');
 const frame = {width: 1920, height: 1080};
 const safe = {left: 96, top: 54, right: 1824, bottom: captionBandTop};
 const safeWidth = safe.right - safe.left, safeHeight = safe.bottom - safe.top;
-const base = 'ch2-compose-sample';
+const base = chapterLayout ? 'ch2-storyboard' : 'ch2-compose-sample';
 const story = readStory();
 const chapter = story.chapters.find(chapter => chapter.id === 'extract-with-rules');
 const board = videoBoards.find(board => board.id === chapter.id);
@@ -61,30 +64,9 @@ function ink(data, bounds) {
   return {...box, width: box.right - box.left, height: box.bottom - box.top};
 }
 
-function gap(a, b) {
-  return Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
-}
+const {boxGap: gap, pairGaps: minimumPairGap, edgeParallelRun, stillProblems} = require('./scripts/still-layout.cjs');
 
-function longestParallelEdgeRun(strokes, bbox) {
-  let longest = 0;
-  for (const stroke of strokes.filter(stroke => stroke.connector)) {
-    const points = pathSamples(stroke.arrowShaft ?? stroke.path.d);
-    for (const [edge, axis] of [[bbox.left, 'x'], [bbox.right, 'x'], [bbox.top, 'y'], [bbox.bottom, 'y']]) {
-      const along = axis === 'x' ? 'y' : 'x';
-      let run = 0;
-      for (let i = 1; i < points.length; i++) {
-        const first = points[i - 1], last = points[i];
-        const advance = Math.abs(last[along] - first[along]);
-        const near = Math.max(Math.abs(first[axis] - edge), Math.abs(last[axis] - edge)) <= 120;
-        run = near && Math.abs(last[axis] - first[axis]) <= .21 * advance ? run + advance : 0;
-        longest = Math.max(longest, run);
-      }
-    }
-  }
-  return longest;
-}
-
-function minimumClearance(data, bounds, region = {left: 0, top: 0, right: frame.width, bottom: captionBandTop}, skip) {
+function minimumClearance(data, bounds, region = {left: 0, top: 0, right: frame.width, bottom: captionBandTop}, skip, artPixels) {
   let nearest = {id: '', distance: Infinity};
   for (let y = region.top; y < region.bottom; y++) {
     for (let x = region.left; x < region.right; x++) {
@@ -95,7 +77,19 @@ function minimumClearance(data, bounds, region = {left: 0, top: 0, right: frame.
         const dx = Math.max(0, box.left - x - 1, x - box.right);
         const dy = Math.max(0, box.top - y - 1, y - box.bottom);
         const distance = Math.hypot(dx, dy);
-        if (distance < nearest.distance) nearest = {id: box.id, distance, point: [x, y]};
+        if (distance >= nearest.distance) continue;
+        if (artPixels && !box.text && distance < 24) {
+          let local = 24;
+          for (let yy = Math.max(box.top, y - 23); yy < Math.min(box.bottom, y + 24); yy++) {
+            for (let xx = Math.max(box.left, x - 23); xx < Math.min(box.right, x + 24); xx++) {
+              const offset = (yy * frame.width + xx) * 3;
+              if (artPixels[offset] + artPixels[offset + 1] + artPixels[offset + 2] <= 540) {
+                local = Math.min(local, Math.hypot(x - xx, y - yy));
+              }
+            }
+          }
+          if (local < nearest.distance) nearest = {id: box.id, distance: local, point: [x, y]};
+        } else nearest = {id: box.id, distance, point: [x, y]};
       }
     }
   }
@@ -108,7 +102,7 @@ function checkSameGraph(first, second) {
   for (let y = 0; y < captionBandTop; y++) for (let x = 0; x < frame.width; x++) {
     const at = (y * frame.width + x) * 3;
     if (a[at] === b[at] && a[at + 1] === b[at + 1] && a[at + 2] === b[at + 2]) continue;
-    if (x < 820 || x > 1100 || y < 490 || y > 945) {
+    if (x < 753 || x > 1168 || y < 490 || y > 960) {
       throw new Error(`The shared graph moved or changed at (${x}, ${y})`);
     }
     const wasBlank = a[at] + a[at + 1] + a[at + 2] > 540;
@@ -126,14 +120,6 @@ function pairs(items) {
   return items.flatMap((first, i) => items.slice(i + 1).map(second => [first, second]));
 }
 
-function minimumPairGap(items, requiredGap = (a, b) => Math.max(a.height, b.height)) {
-  const distances = pairs(items).map(([a, b]) => ({distance: gap(a, b), required: requiredGap(a, b), ids: [a.id, b.id]}));
-  return {
-    min: distances.length ? Math.min(...distances.map(pair => pair.distance)) : null,
-    failed: distances.filter(pair => pair.distance < pair.required),
-  };
-}
-
 function measureComparison(strokes, marks, boxes, entities) {
   const strokeById = new Map(strokes.map(stroke => [stroke.id, stroke]));
   const markById = new Map([...marks, ...boxes].map(mark => [mark.id, mark]));
@@ -147,7 +133,7 @@ function measureComparison(strokes, marks, boxes, entities) {
     };
     const left = bounds('left'), right = bounds('right');
     return {part, yDiff: Math.abs(left.top - right.top),
-      sizeDiff: Math.max(sizeDiff(left.width, right.width), sizeDiff(left.height, right.height)),
+      sizeDiff: Math.max(part === 'person-box' ? 0 : sizeDiff(left.width, right.width), sizeDiff(left.height, right.height)),
       mirrorOffset: Math.abs(centerX(left) + centerX(right) - frame.width)};
   });
   const labelBaselineDiff = ['name', 'object-name', 'edge-label'].map(part =>
@@ -200,7 +186,13 @@ function spacing(sample, strokes, marks, outlines) {
   const flag = boxes.find(box => box.id === 'identity-flag');
   const personBoxes = boxes.filter(box => box.id.endsWith('-person-box'));
   const personGaps = unitGaps.filter(item => item.mark.endsWith('-person')).map(item => item.distance);
+  const middleGap = sample.comparison ? gap(...personBoxes) : null;
   const bannerGap = flag ? Math.min(...personBoxes.map(box => gap(flag, box))) : null;
+  const verticalArrow = strokes.find(stroke => stroke.id === 'identity-followup');
+  const middleArrowClearance = verticalArrow ? Math.min(...personBoxes.map(box => {
+    const x = verticalArrow.connector.from.x;
+    return Math.max(x - box.right, box.left - x) - 4;
+  })) : null;
   const boxSpacing = minimumPairGap(boxes, (a, b) =>
     (a === flag && personBoxes.includes(b)) || (b === flag && personBoxes.includes(a)) ||
       (sample.comparison && personBoxes.includes(a) && personBoxes.includes(b))
@@ -213,6 +205,7 @@ function spacing(sample, strokes, marks, outlines) {
     personGap: personGaps.length ? Math.min(...personGaps) : null,
     maxPersonGap: personGaps.length ? Math.max(...personGaps) : null,
     bannerGap,
+    middleGap, middleArrowClearance,
     comparison: sample.comparison ? measureComparison(strokes, marks, boxes, sample.entities) : null,
     pairIconHeight: pairIcons.length ? Math.min(...pairIcons.map(icon => icon.height)) : null,
     pairPadding: glyphPadding.length ? Math.min(...glyphPadding.map(item => item.distance)) : null,
@@ -235,16 +228,23 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
   }));
   const linePixels = pixels(isolatedLines);
   const minText = Math.min(...marks.filter(mark => mark.text).map(mark => mark.height));
-  const illustrations = marks.filter(mark => !mark.text);
-  const main = illustrations.filter(mark => sample.mainIllustrations.includes(mark.id));
-  const supporting = illustrations.filter(mark => !sample.mainIllustrations.includes(mark.id));
-  const illustrationWidth = Math.max(...illustrations.map(mark => mark.right)) - Math.min(...illustrations.map(mark => mark.left));
-  const illustrationHeight = Math.max(...illustrations.map(mark => mark.bottom)) - Math.min(...illustrations.map(mark => mark.top));
+  const icons = marks.filter(mark => !mark.text);
+  const composites = (sample.compositeIllustrations ?? []).map(id => ({
+    id, ...ink(picture, collect(strokes.filter(stroke => stroke.path && !stroke.mark && stroke.id.startsWith(id + '-')))),
+  }));
+  const illustrations = [...icons, ...composites];
+  const main = [...icons.filter(mark => sample.mainIllustrations.includes(mark.id)), ...composites];
+  const supporting = icons.filter(mark => !sample.mainIllustrations.includes(mark.id));
+  const illustrationWidth = illustrations.length ?
+    Math.max(...illustrations.map(mark => mark.right)) - Math.min(...illustrations.map(mark => mark.left)) : 0;
+  const illustrationHeight = illustrations.length ?
+    Math.max(...illustrations.map(mark => mark.bottom)) - Math.min(...illustrations.map(mark => mark.top)) : 0;
   const illustrationShare = 100 * illustrationWidth * illustrationHeight / (bbox.width * bbox.height);
   const mainHeights = Object.fromEntries(main.map(mark => [mark.id, mark.height]));
   const tallestSupporting = Math.max(0, ...supporting.map(mark => mark.height));
-  const relationLengths = Object.fromEntries(strokes.filter(stroke => stroke.arrowTargets)
-    .map(stroke => [stroke.id, getLength(stroke.arrowShaft)]));
+  const arrowShaft = stroke => stroke.arrowShaft ?? stroke.path.d.match(/^M[^LQ]+[LQ][^L]+/)?.[0];
+  const relationArrows = strokes.filter(stroke => stroke.connector);
+  const relationLengths = Object.fromEntries(relationArrows.map(stroke => [stroke.id, getLength(arrowShaft(stroke))]));
   const regularMarks = nonPairLines ? marks.filter(mark => !mark.id.startsWith('turn-')) : marks;
   const connectorPixels = nonPairLines ? pixels(nonPairLines) : null;
   const pairClearance = nonPairLines ? marks.filter(mark => mark.id.startsWith('turn-')).map(mark => {
@@ -260,10 +260,12 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     [stroke.arrowTargets[0], {tip: stroke.connector.to, shaft: pathSamples(stroke.arrowShaft)}]));
   const atAttachment = (mark, x, y) => {
     const arrow = attachedArrows.get(mark.id);
+    if (sample.comparison && /^(left|right)-person$/.test(mark.id) && Math.abs(y - 568) <= 5 &&
+        ((x >= 766 && x <= 803) || (x >= 1117 && x <= 1154))) return true;
     return arrow && (Math.hypot(x - arrow.tip.x, y - arrow.tip.y) <= 28 ||
       arrow.shaft.some(point => Math.hypot(x - point.x, y - point.y) <= 8));
   };
-  const distances = [minimumClearance(linePixels, regularMarks, undefined, atAttachment), ...pairClearance, ...illustrations.map(icon =>
+  const distances = [minimumClearance(linePixels, regularMarks, undefined, atAttachment, isolated), ...pairClearance, ...icons.map(icon =>
     minimumClearance(isolated, marks.filter(mark => mark !== icon), icon))];
   const nearest = distances.reduce((a, b) => a.distance <= b.distance ? a : b);
   const clearance = nearest.distance;
@@ -282,24 +284,25 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     fill: [100 * bbox.width / safeWidth, 100 * bbox.height / safeHeight],
     offset: [(bbox.left + bbox.right - safe.left - safe.right) / 2, (bbox.top + bbox.bottom - safe.top - safe.bottom) / 2],
     minText, mainHeights, illustrationShare, tallestSupporting, clearance,
-    edgeRun: longestParallelEdgeRun(strokes, bbox), relationLengths,
+    edgeRun: edgeParallelRun(relationArrows.map(stroke => pathSamples(arrowShaft(stroke))), bbox), relationLengths,
     ...measuredSpacing, nearest: nearest.id, nearestPoint: nearest.point,
     inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
   };
   console.log(sample.title, JSON.stringify(metrics));
-  const [w, h] = metrics.fill;
   const comparison = metrics.comparison;
-  const invalidComparison = comparison && (comparison.maxYDiff > 2 || comparison.maxSizeDiff > 3 ||
-    comparison.maxMirrorOffset > 4 || comparison.maxLabelOffset > 4 || !comparison.sameFontSize ||
-    comparison.wraps.length > 0 || comparison.dashes < 6 || metrics.maxPersonGap > 32);
-  const invalid = bbox.left < safe.left || bbox.right > safe.right || bbox.top < safe.top || bbox.bottom >= safe.bottom ||
-      w < 60 || h < 50 || (!comparison && (w > 80 || h > 75)) || Math.abs(metrics.offset[0]) > safeWidth * .05 ||
-      Math.abs(metrics.offset[1]) > safeHeight * .05 || minText < 43 || tallestSupporting > 144 ||
-      illustrationShare < (sample.minimumIllustrationShare ?? 0) ||
-      invalidComparison || metrics.edgeRun > 150 || Object.values(relationLengths).some(length => length < (comparison ? 150 : 120)) ||
-      clearance < 24 || inside * 2 > between || metrics.ratios.some(r => r > 4) ||
-      Object.values(measuredSpacing.problems).some(items => items.length);
-  return {...metrics, invalid};
+  const failures = stillProblems({...metrics, clipped: bbox.left < safe.left || bbox.right > safe.right ||
+    bbox.top < safe.top || bbox.bottom >= safe.bottom,
+    centre: [metrics.offset[0] / safeWidth, metrics.offset[1] / safeHeight],
+    supportingHeight: tallestSupporting, bodyHeight: 48, relation: sample.relation, shape: sample.shape,
+  }, {comparison: !!comparison});
+  if (inside * 2 > between) failures.push('items in a group are too far apart');
+  if (illustrationShare < (sample.minimumIllustrationShare ?? 0)) failures.push('illustration share too small');
+  const tightArrow = metrics.middleArrowClearance !== null && metrics.middleArrowClearance < 40;
+  if (comparison && (comparison.dashes < 6 || metrics.maxPersonGap > 32 || metrics.middleGap < 120 || tightArrow)) {
+    failures.push('comparison dashes or name-box gap');
+  }
+  const invalid = failures.length > 0;
+  return {...metrics, invalid, failures};
 }
 
 const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -319,30 +322,38 @@ try {
   browser = await openBrowser('chrome', {browserExecutable: process.env.WHITEBOARD_CHROME || null});
   const renderer = {serveUrl, puppeteerInstance: browser};
   const panels = [];
+  const report = [];
+  const beforeFolder = join(review, base + '-before');
+  if (chapterLayout) await mkdir(beforeFolder, {recursive: true});
   const invalid = [];
   const graphFrames = [];
-  for (const [index, sample] of samples.entries()) {
-    const beat = beats.find(beat => beat.line === sample.id);
-    const caption = continuousCaption(beat.end - 1, timed.cues, timing, FPS);
+  for (const [index, sample] of (chapterLayout ? chapterSamples : samples).entries()) {
+    const beat = beats.find(beat => sample.id === 'whole-captioned' ? beat.whole : beat.line === sample.id && !beat.whole);
+    const caption = sample.id === 'opening' ? narrationLines(story, chapter)[0].text
+      : continuousCaption(beat.end - 1, timed.cues, timing, FPS);
     const before = join(scratch, sample.id + '-before.png');
     const after = join(scratch, sample.id + '-after.png');
     const marks = join(scratch, sample.id + '-marks.png');
     const lines = join(scratch, sample.id + '-lines.png');
     const boxes = join(scratch, sample.id + '-boxes.png');
-    const savedBefore = join(review, base, sample.id + '-before.png');
-    await copyFile(await access(savedBefore).then(() => savedBefore, () =>
-      join(review, 'ch2-storyboard', sample.id + '.png')), before);
+    const savedBefore = chapterLayout ? join(beforeFolder, sample.id + '.png') : join(review, base, sample.id + '-before.png');
+    const oldFrame = join(review, 'ch2-storyboard', sample.id + '.png');
+    const hasBefore = await access(savedBefore).then(() => true, () => false);
+    if (chapterLayout && !hasBefore) await copyFile(oldFrame, savedBefore);
+    await copyFile(chapterLayout || hasBefore ? savedBefore : oldFrame, before);
     const nonPairLines = sample.pairBoxPadding ? join(scratch, sample.id + '-non-pair-lines.png') : null;
     const layers = [[after, 'all'], [marks, 'marks'], [lines, 'lines'], [boxes, 'boxes']];
     if (nonPairLines) layers.push([nonPairLines, 'non-pair-lines']);
     for (const [output, layer] of layers) {
-      const inputProps = {caption, layer};
-      const composition = await selectComposition({...renderer, id: 'chapter-two-composition-sample', inputProps});
+      const inputProps = {caption, layer, chapterLayout};
+      const composition = await selectComposition({...renderer, id: chapterLayout ? 'chapter-two-caption-designs' : 'chapter-two-composition-sample', inputProps});
       await renderStill({...renderer, composition, inputProps, frame: index, output, imageFormat: 'png'});
     }
     const m = measure(sample, after, marks, lines, boxes, nonPairLines);
-    if (index >= 2) graphFrames.push(after);
-    const signpost = index === 3 ? checkSameGraph(...graphFrames) : undefined;
+    report.push({id: sample.id, title: sample.title, caption,
+      timeSeconds: sample.id === 'opening' ? 0 : (beat.end - 1) / FPS, ...m});
+    if (sample.comparison) graphFrames.push(after);
+    const signpost = graphFrames.length === 2 && sample.comparison ? checkSameGraph(...graphFrames) : undefined;
     if (m.invalid) invalid.push(sample.title);
     const heights = sample.pairBoxPadding
       ? ['person', 'flask', 'cross'].map(part => {
@@ -351,58 +362,66 @@ try {
         return `${part} ${min === max ? min : min + '–' + max} px`;
       })
       : Object.entries(m.mainHeights).map(([id, height]) => `${id} ${height} px`);
-    const panel = (view, file, detail) => `<figure><a href="${base}/${sample.id}-${view}.png"><img
+    const panel = (view, file, detail) => `<figure><a href="${chapterLayout ? `${base}${view === 'before' ? '-before' : ''}/${sample.id}.png` : `${base}/${sample.id}-${view}.png`}"><img
       src="data:image/jpeg;base64,${jpeg(file)}" alt="${escape(sample.title)} ${view}" width="960" height="540"></a>
       <figcaption><strong>${view === 'before' ? 'Before' : 'After'}</strong>${detail}</figcaption></figure>`;
     panels.push(`<section><h2 lang="ja">${escape(sample.title)}</h2><div class="pair">
-      ${panel('before', before, '')}
-      ${panel('after', after, `<p>${sample.template}</p><dl>
+      ${chapterLayout ? '' : panel('before', before, '')}
+      ${panel('after', after, `<p lang="ja">${escape(caption)}</p><p>${escape(m.failures.join(', ') || 'Checks passed')}</p><dl>
         <dt>Ink bounds</dt><dd>${m.bbox[2]} × ${m.bbox[3]} px at (${m.bbox[0]}, ${m.bbox[1]})</dd>
         <dt>Fill</dt><dd>${fmt(m.fill[0])}% wide × ${fmt(m.fill[1])}% high</dd>
         <dt>Center offset</dt><dd>${m.offset[0]} px horizontal, ${m.offset[1]} px vertical</dd>
         <dt>Margins</dt><dd>${m.margins.join(' / ')} px (left, top, right, bottom)</dd>
         <dt>Space above caption</dt><dd>${m.captionGap} px</dd>
         <dt>Smallest text ink</dt><dd>${m.minText} px</dd>
-        <dt>Main subject heights</dt><dd>${heights.join(' / ')}</dd>
+        ${heights.length ? `<dt>Main subject heights</dt><dd>${heights.join(' / ')}</dd>` : ''}
         <dt>Illustration area</dt><dd>${fmt(m.illustrationShare)}% of content bounds</dd>
         <dt>Min. line clearance</dt><dd>${fmt(m.clearance)} px</dd>
         <dt>Edge-parallel run</dt><dd>${fmt(m.edgeRun)} px (150 px limit)</dd>
         ${Object.keys(m.relationLengths).length ? `<dt>Relation arrows</dt><dd>${Object.values(m.relationLengths).map(length => fmt(length) + ' px').join(' / ')}</dd>` : ''}
-        <dt>Min. box gap</dt><dd>${fmt(m.boxGap)} px</dd>
+        <dt>Min. box gap</dt><dd>${m.boxGap === null ? '—' : fmt(m.boxGap)} px</dd>
         <dt>Min. text gap</dt><dd>${m.textGap === null ? 'One label' : fmt(m.textGap) + ' px'}</dd>
         ${m.padding === null ? '' : `<dt>Min. entity padding</dt><dd>${fmt(m.padding)} px</dd>`}
         ${m.unitGap === null ? '' : `<dt>Min. art-to-own-label gap</dt><dd>${fmt(m.unitGap)} px</dd>`}
         ${m.personGap === null ? '' : `<dt>Min. bust-to-name gap</dt><dd>${fmt(m.personGap)} px</dd>`}
         ${m.bannerGap === null ? '' : `<dt>Banner to name boxes</dt><dd>${fmt(m.bannerGap)} px</dd>`}
+        ${m.middleGap === null ? '' : `<dt>Gap between name boxes</dt><dd>${fmt(m.middleGap)} px</dd>`}
+        ${m.middleArrowClearance === null ? '' : `<dt>Signpost arrow to name boxes</dt><dd>${fmt(m.middleArrowClearance)} px</dd>`}
         ${m.comparison ? `<dt>Comparison alignment</dt><dd>Y difference ${fmt(m.comparison.maxYDiff)} px, size difference ${fmt(m.comparison.maxSizeDiff, 2)}%, mirror offset ${fmt(m.comparison.maxMirrorOffset)} px</dd>
         <dt>Label alignment</dt><dd>Max. label offset ${fmt(m.comparison.maxLabelOffset)} px, one font size, ${m.comparison.wraps.length} wrapped labels</dd>
         <dt>Identity dashes</dt><dd>${m.comparison.dashes}</dd>` : ''}
         ${m.pairIconHeight === null ? '' : `<dt>Smallest pair icon</dt><dd>${m.pairIconHeight} px</dd>
         <dt>Min. pair glyph padding</dt><dd>${fmt(m.pairPadding)} px</dd>`}
         ${signpost ? `<dt>Signpost to names</dt><dd>${Object.values(signpost).map(distance => fmt(distance) + ' px').join(' / ')}</dd>` : ''}
-        <dt>Inside / between groups</dt><dd>${fmt(m.inside)} / ${fmt(m.between)} px</dd>
+        <dt>Inside / between groups</dt><dd>${fmt(m.inside)} / ${Number.isFinite(m.between) ? fmt(m.between) : '—'} px</dd>
         <dt>Group proportions</dt><dd>${m.ratios.map(r => fmt(r, 2) + ':1').join(' / ')}</dd>
       </dl>`)}
-    </div></section>`);
+    </div>${chapterLayout ? `<details><summary>Before</summary>${panel('before', before, '')}</details>` : ''}</section>`);
   }
-  if (invalid.length) throw new Error('Outside the requested layout limits: ' + invalid.join(', '));
+  if (!chapterLayout && invalid.length) throw new Error('Outside the requested layout limits: ' + invalid.join(', '));
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chapter 2 composition sample</title><style>
 body{font:16px/1.5 system-ui;color:var(--foreground,#243431);margin:0}main{max-width:1250px;margin:auto}
 h1{font-size:1.35rem}h2{font-size:1.05rem}section{padding-bottom:1.25rem}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(235px,1fr));gap:16px;overflow-x:auto}
+.chapter .pair{display:block}.chapter h2{margin-top:1.8rem}
 figure{margin:0}img{display:block;width:100%;height:auto}figcaption{padding-top:.4rem}p{margin:.2rem 0}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.05rem .65rem;margin:.35rem 0;font-size:.82rem}
 dt{font-weight:600}dd{margin:0}a{color:inherit}</style>
-<main><h1>Chapter 2 composition sample</h1>
+<main class="${chapterLayout ? 'chapter' : 'comparison'}"><h1>${chapterLayout ? 'Chapter 2 captioned storyboard' : 'Chapter 2 composition sample'}</h1>
 <p>Ink measurements exclude the caption. Illustration share divides the drawings’ bounding rectangle by all ink bounds. Line clearance allows an arrow to touch the drawing it starts from. The edge check measures parallel runs within 120 px of the content bounds. Fill and center use the 1728 × 922 px area above the band. Comparison frames may fill up to the safe area. Their relation arrows must be at least 150 px long.</p>
 ${panels.join('\n')}</main></html>`;
   const images = join(review, base);
   await mkdir(images, {recursive: true});
-  for (const sample of samples) for (const side of ['before', 'after']) {
-    const name = sample.id + '-' + side + '.png';
-    await rename(join(scratch, name), join(images, name));
+  for (const sample of chapterLayout ? chapterSamples : samples) {
+    if (chapterLayout) await rename(join(scratch, sample.id + '-after.png'), join(images, sample.id + '.png'));
+    else for (const side of ['before', 'after']) {
+      const name = sample.id + '-' + side + '.png';
+      await rename(join(scratch, name), join(images, name));
+    }
   }
+  await writeFile(join(review, base + '-checks.json'), JSON.stringify(report, null, 2) + '\n');
+  if (chapterLayout && invalid.length) process.exitCode = 1;
   await writeFile(join(scratch, base + '.html'), html);
   await rename(join(scratch, base + '.html'), join(review, base + '.html'));
 } finally {

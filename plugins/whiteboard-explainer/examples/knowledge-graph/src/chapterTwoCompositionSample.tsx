@@ -1,5 +1,6 @@
 import {Composition, useCurrentFrame} from 'remotion';
 import story from '../story.json';
+const captions = story.stillWords;
 import {Stage} from './videos/styles-v2/frame';
 import {CaptionBand} from './videos/whiteboard/board/BoardStage';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
@@ -8,6 +9,7 @@ import {boardAccent, boardInk, connector, letter, symbol}
   from './videos/whiteboard/board/teachingDrawingParts';
 import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {enclosure, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
+import {designedStills} from './chapterTwoCaptionDesigns';
 
 const {material, terms} = story.example;
 const chapter = story.chapters.find(chapter => chapter.id === 'extract-with-rules')!;
@@ -23,9 +25,12 @@ type Sample = {
   textUnits?: string[][];
   entities?: {box: string; labels: string[]; illustration: string; gap: number}[];
   mainIllustrations: readonly string[];
+  compositeIllustrations?: readonly string[];
   pairBoxPadding?: number;
   minimumIllustrationShare?: number;
   comparison?: boolean;
+  relation?: string;
+  shape?: string;
 };
 
 type Node = {x: number; y: number; width: number; height: number; ink: Stroke[]};
@@ -44,7 +49,7 @@ function patternRoot(): Node {
   const x = 960, y = 204, width = 320, height = 106;
   return {x, y, width, height, ink: [
     roundedBox('wrong-pattern', x, y, width, height, boardAccent),
-    letter('wrong-rule', '人 と 物', x, y - 2, 55, boardAccent),
+    letter('wrong-rule', captions.wrongRule, x, y - 2, 55, boardAccent),
   ]};
 }
 
@@ -78,7 +83,7 @@ const treeLinks = turns.flatMap((row, level) => row.map((child, i) => {
   return connector('branch-' + level + '-' + i, from, to, level === 0 ? {} : {bend: point(to.x, to.y - 42)});
 }));
 
-const phrase = [terms.alias, 'は', '1903年', 'に', terms.prize, 'を受けた。'];
+const phrase = [terms.alias, captions.topic, captions.awardYear, captions.inYear, terms.prize, captions.receivedFull];
 if (phrase.join('') !== material[1].join('')) throw new Error('Award example must match the source document');
 const sentenceSize = 56;
 let left = (videoFrame.width - writingWidth(phrase.join(''), sentenceSize)) / 2;
@@ -88,7 +93,7 @@ const words = phrase.map((text, index) => {
   left += width;
   return {text, index, x, center: x + width / 2, width};
 });
-const slots = new Map([[0, '人'], [2, '年'], [4, '賞']]);
+const slots = new Map([[0, captions.person], [2, captions.year], [4, captions.prize]]);
 const sentenceY = 401;
 const slotY = 717;
 const underlineY = 460;
@@ -111,19 +116,20 @@ const lastSlot = awardSlots.at(-1)!;
 const awardParticles = words.filter(word => !slots.has(word.index)).flatMap(({index, text, x}, i) => [
   leftLabel('award-word-' + index, text, x, sentenceY, sentenceSize, boardInk),
   i < slotGaps.length ? letter('award-particle-' + index, text, (slotGaps[i].left + slotGaps[i].right) / 2, slotY, 67)
-    : leftLabel('award-particle-' + index, 'を受けた', lastSlot.center + lastSlot.slotWidth / 2 + tailGap, slotY, 65, boardAccent),
+    : leftLabel('award-particle-' + index, captions.receivedObject, lastSlot.center + lastSlot.slotWidth / 2 + tailGap, slotY, 65, boardAccent),
 ]);
 
 const centerX = videoFrame.width / 2;
 const mirror = (x: number) => videoFrame.width - x;
-const nameY = 734, nameHeight = 102, labelWidth = 468, labelSize = 52;
-const peopleY = 501, objectY = 227, objectLabelY = 388, objectLabelHeight = 108;
-const leftRelation = {from: point(634, 516), bend: point(422, 516), to: point(340, 442)};
+const nameY = 748, nameHeight = 102, labelWidth = 468, labelSize = 52;
+const personX = 678, objectX = 336;
+const peopleY = 515, objectY = 213, objectLabelY = 374, objectLabelHeight = 108;
+const leftRelation = {from: point(612, 530), bend: point(405, 510), to: point(objectX, 428)};
 const graph = [
   {id: 'left', place: (x: number) => x, name: terms.marie, person: 'peep-bun',
-    object: terms.polonium, symbol: 'flask', relation: '発見した'},
+    object: terms.polonium, symbol: 'flask', relation: captions.discovered},
   {id: 'right', place: mirror, name: terms.alias, person: 'peep-curls',
-    object: terms.prize, symbol: 'medal', relation: '受けた'},
+    object: terms.prize, symbol: 'medal', relation: captions.received},
 ] as const;
 
 function relationArrow(g: typeof graph[number]) {
@@ -134,14 +140,14 @@ function relationArrow(g: typeof graph[number]) {
     arrowTargets: [g.id + '-person', g.id + '-object-box']};
 }
 const branches: Group[] = graph.map(g => ({items: [[
-  referenceIllustration(g.id + '-object', g.symbol, g.place(340), objectY, 150),
-  roundedBox(g.id + '-object-box', g.place(340), objectLabelY, labelWidth, objectLabelHeight, boardInk, 4.5),
-  letter(g.id + '-object-name', g.object, g.place(340), objectLabelY - 1, labelSize),
-  referenceIllustration(g.id + '-person', g.person, g.place(700), peopleY, 300),
-  roundedBox(g.id + '-person-box', g.place(700), nameY, labelWidth, nameHeight, boardInk, 4.5),
-  letter(g.id + '-name', g.name, g.place(700), nameY - 1, labelSize),
+  referenceIllustration(g.id + '-object', g.symbol, g.place(objectX), objectY, 150),
+  roundedBox(g.id + '-object-box', g.place(objectX), objectLabelY, labelWidth, objectLabelHeight, boardInk, 4.5),
+  letter(g.id + '-object-name', g.object, g.place(objectX), objectLabelY - 1, labelSize),
+  referenceIllustration(g.id + '-person', g.person, g.place(personX), peopleY, 300),
+  roundedBox(g.id + '-person-box', g.place(personX), nameY, Math.ceil(writingWidth(g.name, labelSize)) + 52, nameHeight, boardInk, 4.5),
+  letter(g.id + '-name', g.name, g.place(personX), nameY - 1, labelSize),
   relationArrow(g),
-  letter(g.id + '-edge-label', g.relation, g.place(461), 573, labelSize),
+  letter(g.id + '-edge-label', g.relation, g.place(405), 582, labelSize),
 ]]}));
 const entities = graph.flatMap(({id}) => [
   {box: id + '-object-box', labels: [id + '-object-name'], illustration: id + '-object', gap: 24},
@@ -149,8 +155,8 @@ const entities = graph.flatMap(({id}) => [
 ]);
 const graphIllustrations = graph.flatMap(({id}) => [id + '-person', id + '-object']);
 
-const dashY = 554;
-const flagX = centerX, flagY = 884, flagWidth = 214, flagHeight = 100;
+const dashY = 568;
+const flagX = centerX, flagY = 898, flagWidth = 214, flagHeight = 100;
 const flagPort = flagY - 50;
 const flagPath = 'M-108 -50H105L92 0L105 50H-108Q-112 0 -108 -50Z';
 const followupFlag = {
@@ -161,16 +167,16 @@ const followupFlag = {
 };
 function identity(resolvedLater: boolean): Stroke[] {
   const color = resolvedLater ? boardAccent : boardInk;
-  const dashLength = 12;
-  const leftDashes = [822, 839, 856];
+  const dashLength = 24;
+  const leftDashes = [770, 810, 850];
   const dashes = [...leftDashes, ...leftDashes.map(x => mirror(x + dashLength))]
     .map(x => `M${x} ${dashY}h${dashLength}`).join('');
   return [pen('possible-identity', dashes, color, 7),
-    letter('identity-question', '＝？', centerX, dashY, 76, color),
+    letter('identity-question', '＝？', centerX, dashY, 67, color),
     ...resolvedLater ? [
       connector('identity-followup', point(centerX, dashY + 56), point(centerX, flagPort)),
       followupFlag,
-      letter('identity-signpost', '後の章', flagX - 6, flagY - 1, 49),
+      letter('identity-signpost', captions.laterChapter, flagX - 6, flagY - 1, 49),
     ] : [],
   ];
 }
@@ -195,10 +201,30 @@ export const samples: Sample[] = [
 
 export const sampleStrokes = (group: Group) => group.items.flat();
 
+const orderedIds = ['opening', ...chapter.scenes.flatMap(scene => scene.captions.map((_, i) =>
+  scene.id + '-caption-' + (i + 1))), 'whole-captioned'];
+export const chapterSamples: Sample[] = orderedIds.map(id => {
+  const approved = samples.find(sample => sample.id === id);
+  if (approved) return approved;
+  const design = designedStills.find(still => still.id === id);
+  if (!design) throw new Error('Missing composition for ' + id);
+  const title = chapter.scenes.flatMap(scene => scene.captions.map((caption, i) => ({
+    id: scene.id + '-caption-' + (i + 1), title: caption.label ?? scene.title,
+  }))).find(item => item.id === id)?.title ?? (id === 'opening' ? captions.chapterOpening : captions.chapterOverview);
+  const compositeIllustrations = design.strokes.filter(stroke => /-(top|screen|rim)$/.test(stroke.id))
+    .map(stroke => stroke.id.replace(/-(top|screen|rim)$/, ''));
+  return {
+    id, title, template: design.relation, relation: design.relation, shape: design.shape,
+    groups: [{items: [design.strokes]}], textUnits: design.textUnits,
+    mainIllustrations: design.strokes.filter(stroke => stroke.mark?.kind === 'icon').map(stroke => stroke.id),
+    compositeIllustrations,
+  };
+});
+
 type Layer = 'all' | 'marks' | 'lines' | 'boxes' | 'non-pair-lines';
 
-function SampleFrame({caption, layer}: {caption: string; layer: Layer}) {
-  const sample = samples[useCurrentFrame()];
+function SampleFrame({caption, layer, chapterLayout}: {caption: string; layer: Layer; chapterLayout: boolean}) {
+  const sample = (chapterLayout ? chapterSamples : samples)[useCurrentFrame()];
   const strokes = [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
   const marks = (stroke: Stroke) => stroke.mark?.kind === 'text' || stroke.mark?.kind === 'icon';
   return <Stage background="#fffef8">
@@ -210,6 +236,10 @@ function SampleFrame({caption, layer}: {caption: string; layer: Layer}) {
 }
 
 export function SampleRoot() {
-  return <Composition id="chapter-two-composition-sample" {...videoFrame} fps={30}
-    durationInFrames={samples.length} component={SampleFrame} defaultProps={{caption: '', layer: 'all' as Layer}}/>;
+  return <>
+    <Composition id="chapter-two-composition-sample" {...videoFrame} fps={30} durationInFrames={samples.length}
+      component={SampleFrame} defaultProps={{caption: '', layer: 'all' as Layer, chapterLayout: false}}/>
+    <Composition id="chapter-two-caption-designs" {...videoFrame} fps={30} durationInFrames={chapterSamples.length}
+      component={SampleFrame} defaultProps={{caption: '', layer: 'all' as Layer, chapterLayout: true}}/>
+  </>;
 }
