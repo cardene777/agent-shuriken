@@ -1,8 +1,8 @@
 const {pageFrameProblems, singlePageCamera, videoFrame} = require('../src/videos/whiteboard/board/pageFrame');
 const {sourceCamera} = require('../src/videos/whiteboard/board/sourcePages');
 
-function planMethodCues(chapter, timeline, pages, tools) {
-  const {captions, introductions, authoredPageSize} = chapter.methodPreview;
+function methodCues(chapter, timeline, pages) {
+  const {captions, introductions} = chapter.methodPreview;
   const slides = new Map(timeline.slides.map(slide => [slide.id, slide]));
   const cues = introductions.map(intro => {
     const slide = slides.get(intro.line);
@@ -25,6 +25,12 @@ function planMethodCues(chapter, timeline, pages, tools) {
     cue.end = Math.min(cue.end, ...cues.filter(item => item.line === cue.line && item.start > cue.start).map(item => item.start));
     if (cue.end <= cue.start) throw new Error(cue.source + ': illustration has no drawing interval');
   }
+  return cues;
+}
+
+function planMethodCues(chapter, timeline, pages, tools) {
+  const cues = methodCues(chapter, timeline, pages);
+  const {authoredPageSize} = chapter.methodPreview;
   const look = {cues, rows: chapter.methodPreview.pageRows, heading: chapter.methodPreview.heading,
     arrowLabel: chapter.methodPreview.arrowLabel};
   const frames = tools.peopleFrames(pages, look);
@@ -69,4 +75,4 @@ function checkMethodInk(groups) {
   }
 }
 
-module.exports = {planMethodCues, checkMethodInk};
+module.exports = {methodCues, planMethodCues, checkMethodInk};

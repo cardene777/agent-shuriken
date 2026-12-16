@@ -8,19 +8,27 @@ import boardModel from './board-model.cjs';
 import {withRenderer} from './render-project.mjs';
 
 const require = createRequire(import.meta.url);
-const {planMethodCues} = require('./check-method-introductions.cjs');
+const {methodCues, planMethodCues} = require('./check-method-introductions.cjs');
+const {checkContinuousProof} = require('./check-continuous-proof.cjs');
 const tools = require('../src/videos/whiteboard/board/pictureStoryboard');
 const story = storyModel.readStory();
-const {chapters} = storyModel.selectStory(story, process.argv.slice(2), 'picture-proof');
+const args = process.argv.slice(2);
+const framed = args.includes('--framed');
+const {chapters} = storyModel.selectStory(story, args.filter(arg => arg !== '--framed'), 'picture-proof');
 const chapter = chapters[0];
 const board = boardModel.videoBoards.find(item => item.id === chapter?.id);
-if (chapters.length !== 1 || !chapter.methodPreview || !board?.reviewPages) {
-  throw new Error('Use picture-proof --chapter <chapter-id> with a method introduction review');
+const proof = !framed && board?.continuousProof;
+if (chapters.length !== 1 || (!proof && (!framed || !chapter.methodPreview || !board?.reviewPages))) {
+  throw new Error('Use picture-proof --chapter <chapter-id> with a continuous drawing');
 }
-const peopleLook = planMethodCues(chapter, board.timeline, board.reviewPages, tools);
-const methods = peopleLook.cues;
+if (proof) {
+  const problems = checkContinuousProof(board, chapter);
+  if (problems.length) throw new Error(problems.join('\n'));
+}
+const peopleLook = !proof && planMethodCues(chapter, board.timeline, board.reviewPages, tools);
+const methods = peopleLook ? peopleLook.cues : chapter.methodPreview ? methodCues(chapter, board.timeline, proof.screens) : [];
 const captions = new Map(board.timeline.slides.map(slide => [slide.id, slide.caption]));
-for (const [line, caption] of Object.entries(chapter.methodPreview.captions)) {
+for (const [line, caption] of Object.entries(chapter.methodPreview?.captions ?? {})) {
   if (!captions.has(line)) throw new Error('Unknown draft narration line ' + line);
   captions.set(line, caption);
 }
@@ -30,23 +38,24 @@ const folder = resolve('out', 'review');
 const images = join(folder, base);
 await mkdir(images, {recursive: true});
 const last = board.timeline.slides.at(-1).id;
-const methodsOnSheet = tools.peoplePageIds(peopleLook);
-const names = new Map(board.reviewPages.map(page => [page.id, page.title]));
+const methodsOnSheet = peopleLook ? tools.peoplePageIds(peopleLook) : [];
+const names = new Map((board.reviewPages ?? []).map(page => [page.id, page.title]));
 const methodViews = methodsOnSheet.map(id => {
   const lines = [...new Set(methods.filter(cue => cue.page === id).map(cue => cue.line))];
   const name = names.get(id);
   return {id, lines, title: name + 'と' + peopleLook.heading,
     solo: {id: tools.peopleId(id), lines, title: peopleLook.heading + '（' + name + '）'}};
 });
-const views = [...methodViews, ...methodViews.map(view => view.solo),
+const views = [...(proof ? proof.screens : [...methodViews, ...methodViews.map(view => view.solo)]),
   {id: 'whole', lines: [last], title: story.lang === 'ja' ? '章末の全体図' : 'Final overview'}];
 await withRenderer(async renderer => {
   for (const view of views) {
-    const inputProps = {narration: {}, style: 'connected', page: view.id === 'whole' ? '' : view.id,
+    const page = view.id === 'whole' ? '' : view.id;
+    const inputProps = proof ? {screenId: page} : {narration: {}, style: 'connected', page,
       relations: chapter.pageRelations ?? [], peopleLook};
-    const composition = await selectComposition({...renderer, id: chapter.id + '-look', inputProps});
-    await renderStill({...renderer, composition, frame: board.timeline.duration - 1, inputProps, imageFormat: 'png',
-      scale: view.id === 'whole' ? 1.5 : 1,
+    const composition = await selectComposition({...renderer, id: chapter.id + (proof ? '-proof' : '-look'), inputProps});
+    await renderStill({...renderer, composition, frame: proof ? 0 : board.timeline.duration - 1, inputProps, imageFormat: 'png',
+      scale: view.id === 'whole' ? 2 : 1,
       output: join(images, view.id + '.png')});
   }
 });

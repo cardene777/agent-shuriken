@@ -6,6 +6,7 @@ const {checkWritingOrder} = require('./check-writing-order.cjs');
 const {checkSheet, verbatimCaptionProblems} = require('./check-sheet.cjs');
 const {checkTitles, openingCaptionProblems} = require('./check-titles.cjs');
 const {planMethodCues} = require('./check-method-introductions.cjs');
+const {checkContinuousProof} = require('./check-continuous-proof.cjs');
 const {gridPage} = require('../src/videos/whiteboard/board/pageLayout');
 const {pageFrameProblems, singlePageCamera} = require('../src/videos/whiteboard/board/pageFrame');
 const people = require('../src/videos/whiteboard/board/pictureStoryboard');
@@ -465,9 +466,13 @@ for (const board of videoBoards.filter(board => selectedIds.has(board.id))) {
       }
     }
   }
-  if (chapterData.methodPreview && board.reviewPages) {
+  if (board.continuousProof || (chapterData.methodPreview && board.reviewPages)) {
     try {
-      planMethodCues(chapterData, board.timeline, board.reviewPages, people);
+      if (board.continuousProof) {
+        for (const issue of checkContinuousProof(board, chapterData)) problems.add('Chapter ' + board.id + ' ' + issue);
+      } else {
+        planMethodCues(chapterData, board.timeline, board.reviewPages, people);
+      }
     } catch (error) {
       for (const issue of error.message.split('\n')) problems.add('Chapter ' + board.id + ' ' + issue);
     }

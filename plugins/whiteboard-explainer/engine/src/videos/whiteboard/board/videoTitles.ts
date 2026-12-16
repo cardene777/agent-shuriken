@@ -2,6 +2,7 @@ import {ink, teal, gold, writingWidth} from '../kit';
 import {label, pen, type Stroke} from '../part1/chapterCore';
 import {paceSlides} from './boardInk';
 import type {ReviewPage} from './pageLayout';
+import type {ContinuousProof} from './continuousSheet';
 import {createBoardTimeline, splitCaption, type BoardTimeline, type BoardSlide} from './timeline';
 
 type Scene = {id: string; title: string; captions: {text: string; narration?: string}[]};
@@ -9,7 +10,7 @@ type Chapter = {id: string; title: string; point?: string; openingNarration?: st
   verbatimCaptions?: boolean; sourceDocuments?: string[]; scenes: Scene[]};
 type Sheet = {id: string; title: string; ink: Record<string, readonly Stroke[]>;
   timeline: BoardTimeline; persistentSheet?: boolean; openingInk?: string[]; byScene: Record<string, string[]>;
-  reviewPages?: readonly ReviewPage[]};
+  reviewPages?: readonly ReviewPage[]; continuousProof?: ContinuousProof};
 
 export const headingText = (title: string) => title.replace(/[\u3001\u3002]/gu, '');
 export const chapterNumber = (number: number, lang?: string) =>

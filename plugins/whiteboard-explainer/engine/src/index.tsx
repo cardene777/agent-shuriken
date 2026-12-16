@@ -4,6 +4,7 @@ import {videoBoards} from './videoBoards';
 import {BoardPlayer} from './videos/whiteboard/board/boardKit';
 import {PageLook} from './videos/whiteboard/board/PageLook';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
+import {ContinuousSheet} from './videos/whiteboard/board/continuousSheet';
 import type {PeopleLook} from './videos/whiteboard/board/pictureStoryboard';
 import type {CreditLook, PageLook as Look} from './videos/whiteboard/board/pageLayout';
 import type {PageRelation} from './videos/whiteboard/board/pageRelations';
@@ -27,6 +28,11 @@ function Whiteboard() {
       component={({narration}: NarrationProps) => <BoardPlayer inkById={ink}
         timeline={timeNarration(timeline, narration, FPS).timeline} showWholeCaption />} />
     )}
+    {videoBoards.flatMap(({id, continuousProof}) => continuousProof ? [
+      <Composition key={id} id={id + '-proof'} {...videoFrame} fps={FPS} durationInFrames={1}
+        defaultProps={{screenId: ''}}
+        component={({screenId}: {screenId: string}) => <ContinuousSheet proof={continuousProof} screenId={screenId}/>}/>,
+    ] : [])}
     {videoBoards.flatMap(({id, ink, timeline, reviewPages}) => reviewPages ? [
       <Composition key={id} id={id + '-look'} {...videoFrame} fps={FPS}
         durationInFrames={timeline.duration}

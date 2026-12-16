@@ -30,6 +30,25 @@ export function researcherCharacter(id: string, source: string, name: string, x:
   ];
 }
 
+export function researcherWithPaper(source: string, names: readonly string[], title: string, year: number,
+  x: number, y: number, color: string, accent: string, leadHair: 'arc' | 'wave' | 'round'): PictureInk[] {
+  const spacing = 310;
+  const speaker = x + (names.length - 1) * spacing;
+  const paperX = speaker + 176;
+  const paperY = y - 150;
+  const right = paperX + 265;
+  return [
+    ...names.flatMap((name, i) => researcherCharacter(source + '-' + i, source, name,
+      x + i * spacing, y, 1, color, i ? 'round' : leadHair, 46)),
+    // The last speaker gestures toward the sheet while the group stays together.
+    pen(source + '-gesture', `M${speaker + 79} ${y + 67} Q${speaker + 119} ${y + 78} ${paperX - 33} ${y + 22} l29 -12 m-22 9 l7 9`, color, 8),
+    {...pen(source + '-sheet', `M${paperX} ${paperY} H${right - 46} L${right} ${paperY + 46} V${y + 103} H${paperX} Z`, color, 8), paperFor: source},
+    pen(source + '-fold', `M${right - 46} ${paperY} v46 h46`, color, 5),
+    label(source + '-title', title, paperX + 132, y - 48, 49, accent),
+    label(source + '-year', year + '年', paperX + 132, y + 35, 47, color),
+  ];
+}
+
 function paperIllustration(source: string, shortTitle: string, year: number, x: number, y: number,
   width: number, color: string) {
   const right = x + width;

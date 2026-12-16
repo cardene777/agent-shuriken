@@ -23,6 +23,10 @@ const {chapters} = selectStory(story, args, 'look');
 if (chapters.length !== 1) throw new Error('Use look --chapter <chapter-id>');
 const [chapter] = chapters;
 const board = videoBoards.find(item => item.id === chapter.id);
+if (board.continuousProof && !survey && !creditPage) {
+  await import('./picture-proof.mjs');
+  process.exit(0);
+}
 if (!board.reviewPages) throw new Error(chapter.id + ' has no review pages');
 // Load TypeScript after the board model installs the same loader used by the other checks.
 const require = createRequire(import.meta.url);
