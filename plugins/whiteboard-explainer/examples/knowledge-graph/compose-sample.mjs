@@ -461,7 +461,7 @@ const jpeg = file => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', fi
   '-c:v', 'mjpeg', '-f', 'image2pipe', '-']).toString('base64');
 
 function sampleTextContrast() {
-  const {entityPalette, sourceHighlightOpacity} = require('./src/videos/whiteboard/board/entityPalette');
+  const {entityPalette, sourceHighlightColor, sourceHighlightOpacity} = require('./src/videos/whiteboard/board/entityPalette');
   const {boardInk, boardAccent} = require('./src/videos/whiteboard/board/teachingDrawingParts');
   const {caption} = require('./src/videos/whiteboard/board/presentation-layout.json');
   const rgb = hex => hex.slice(1).match(/../g).map(channel => parseInt(channel, 16));
@@ -476,8 +476,70 @@ function sampleTextContrast() {
   const inUse = [...new Set(Object.values(entityPalette))];
   return Math.min(contrast('#ffffff', rgb(caption.background)),
     ...[boardInk, boardAccent, ...inUse].map(color => contrast(color, board)),
-    ...inUse.map(color => contrast(boardInk, rgb(color).map((channel, i) =>
+    ...Object.keys(entityPalette).map(kind => contrast(boardInk, rgb(sourceHighlightColor(kind)).map((channel, i) =>
       Math.round(channel * sourceHighlightOpacity + board[i] * (1 - sourceHighlightOpacity))))));
+}
+
+const {labelKinds, sourceKinds} = require('./src/chapterTwoCaptionDesigns');
+const {entityPalette, sourceHighlightColor, sourceHighlightOpacity} = require('./src/videos/whiteboard/board/entityPalette');
+const {boardAccent} = require('./src/videos/whiteboard/board/teachingDrawingParts');
+const {createElement} = require('react');
+const {renderToStaticMarkup} = require('react-dom/server');
+const svgOf = stroke => renderToStaticMarkup(createElement('svg', null, stroke.draw(1)));
+const matchesPaint = (svg, color) => svg.includes('stroke="' + color + '"') || svg.includes('fill="' + color + '"');
+
+function auditViewColor(sample) {
+  const strokes = [...sample.groups.flatMap(sampleStrokes), ...sample.links ?? []];
+  const expectedEdges = new Map([
+    ['research-at', 'place'], ['research-studied', 'thing'], ['known-edge', 'thing'], ['known-rel', 'thing'],
+    ['new-edge', 'thing'], ['left-edge', 'thing'], ['right-edge', 'award'], ['found-pick-0', 'person'], ['found-pick-1', 'thing'],
+  ]);
+  const redFocus = new Map([
+    ['bootstrap-patterns-caption-7', ['wrong-pattern']],
+    ['where-patterns-stop-caption-1', ['award-particle-5']],
+    ['where-patterns-stop-caption-3', ['possible-identity', 'identity-question']],
+  ]);
+  const failures = [];
+  const highlights = sample.highlights ?? [];
+  let typed = 0;
+  for (const stroke of strokes) {
+    const svg = svgOf(stroke);
+    const text = stroke.mark?.text;
+    const material = stroke.mark?.material || stroke.id.startsWith('award-word-');
+    const kind = !material && (labelKinds.get(text) ?? (/^\d{4}\u5e74$/.test(text) ? 'year' : undefined));
+    const edge = expectedEdges.get(stroke.id.replace(/-label$/, ''));
+    const glyph = /^turn-.*-person$/.test(stroke.id) ? 'person' : /^turn-.*-flask$/.test(stroke.id) ? 'thing' : undefined;
+    const expected = kind || edge || glyph;
+    if (expected) {
+      typed++;
+      if (!matchesPaint(svg, entityPalette[expected])) failures.push(stroke.id + ': incorrect entity ink');
+    }
+    if (kind) {
+      const box = strokes.find(candidate => candidate.mark?.kind === 'enclosure' &&
+        (stroke.id.replace(/-(text|label)$/, '') === candidate.id ||
+        stroke.id.replace(/-text$/, '-outline') === candidate.id ||
+        stroke.id.replace(/-name$/, '-box') === candidate.id ||
+        stroke.id.replace(/-name$/, '-person-box') === candidate.id));
+      if (box && !matchesPaint(svgOf(box), entityPalette[kind])) failures.push(box.id + ': incorrect box ink');
+    }
+    if (material) {
+      const required = [...sourceKinds].filter(([term]) => text?.includes(term)).map(([, kind]) => kind).sort();
+      const actual = highlights.filter(highlight => highlight.word === stroke.id).map(highlight => highlight.kind).sort();
+      if (required.join() !== actual.join()) failures.push(stroke.id + ': missing source highlight');
+    }
+    if (matchesPaint(svg, boardAccent) && !stroke.judge && !redFocus.get(sample.id)?.includes(stroke.id)) {
+      failures.push(stroke.id + ': red ink outside the judgment or focus');
+    }
+  }
+  for (const highlight of highlights) {
+    const svg = svgOf(highlight);
+    if (!matchesPaint(svg, sourceHighlightColor(highlight.kind)) || !svg.includes('opacity="' + sourceHighlightOpacity + '"')) {
+      failures.push(highlight.id + ': incorrect source highlight paint');
+    }
+  }
+  const contrast = sampleTextContrast();
+  if (contrast < 4.5) failures.push('Text contrast below 4.5:1');
+  return {typed, highlights: highlights.length, contrast, failures};
 }
 
 async function saveColorSample(panels, report) {
@@ -492,6 +554,7 @@ async function saveColorSample(panels, report) {
     entities: every(view => !view.problems.detachedLabels.length && !view.problems.freeText.length),
     arrows: every(view => !view.problems.facingPorts.length && !view.problems.arrowObstructions.length),
     spacing: every(view => !view.problems.neighbouringGroups.length && !view.problems.partClearance.length && !view.invalid),
+    entityColors: every(view => !view.color?.failures.length),
   }, 'proof');
   const images = join(review, base);
   await mkdir(images, {recursive: true});
@@ -628,6 +691,11 @@ try {
       m.failures.push(...captionProblems(m.captionMetrics));
       m.invalid = m.failures.length > 0;
     }
+    if (chapterLayout) {
+      m.color = auditViewColor(sample);
+      m.failures.push(...m.color.failures);
+      m.invalid = m.failures.length > 0;
+    }
     report.push({id: sample.id, title: sample.title, caption,
       timeSeconds: sample.id === 'opening' ? 0 : (beat.end - 1) / FPS, ...m});
     if (sample.comparison) graphFrames.push(body);
@@ -750,6 +818,7 @@ try {
       entities: every(view => !view.problems.detachedLabels.length && !view.problems.freeText.length),
       arrows: every(view => !view.problems.facingPorts.length && !view.problems.arrowObstructions.length),
       spacing: every(view => !view.problems.neighbouringGroups.length && !view.problems.partClearance.length && !view.invalid),
+    entityColors: every(view => !view.color?.failures.length),
       assetOrigins: ['Open Peeps', 'Tabler'].every(library => comparisons.some(stroke => stroke.referenceLibrary === library)),
       smallCount: !countedItemsProblems({count: 3, drawings: count.filter(stroke => /^few-\d+-top$/.test(stroke.id))
         .map(({id}) => id), labels: wordsOf(count)}).length,

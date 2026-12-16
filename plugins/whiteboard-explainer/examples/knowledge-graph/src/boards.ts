@@ -3,7 +3,7 @@ import {reversePath} from '@remotion/paths';
 import story from '../story.json';
 import {chapterTwoProof} from './chapterTwoProof';
 import {sideAttachment} from './videos/whiteboard/board/boardParts';
-import {legacyMaterialHighlight, SourceHighlight} from './videos/whiteboard/board/entityPalette';
+import {sourceHighlightColor, SourceHighlight} from './videos/whiteboard/board/entityPalette';
 import {
   closeView, graphArrow, graphBox, graphBoxSize, jobLabel, liftedWord, pageCell, phraseRow, phraseSlot,
   sheetView, sourceDocumentPage, teachingArrow, teachingCard, teachingColors, teachingHeading, teachingLabel, type PhraseSlot,
@@ -36,8 +36,8 @@ const graphNodes = {
 } as const;
 const terms = [
   {text: names.marie, color: people}, {text: names.prize, color: violet},
-  {text: names.radioactivity, color: legacyMaterialHighlight.thing}, {text: names.university, color: colors.teal},
-  {text: names.pierre, color: people}, {text: names.radium, color: legacyMaterialHighlight.thing},
+  {text: names.radioactivity, color: sourceHighlightColor('thing')}, {text: names.university, color: colors.teal},
+  {text: names.pierre, color: people}, {text: names.radium, color: sourceHighlightColor('thing')},
   {text: names.alias, color: people},
 ];
 export const sourceSentences = documentLines.map(lines => lines.join(''));

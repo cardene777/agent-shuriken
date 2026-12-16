@@ -19,6 +19,7 @@
     {"id":"bound-arrows","decision":"Bind arrows; use facing center ports for a directed tree or flow.","check":"arrows","phase":"proof","legacyBaseline":true},
     {"id":"spacing","decision":"Measure text and drawing clearance, including 48 px between research groups.","check":"spacing","phase":"proof","legacyBaseline":true},
     {"id":"illustrations","decision":"Use the licensed Open Peeps and Tabler parts in the illustrated comparisons.","check":"assetOrigins","phase":"proof","legacyBaseline":true},
+    {"id":"entity-colors","decision":"Use the shared type ink and source highlights. Reserve red for judgments or the one focus and maintain text contrast of at least 4.5:1.","check":"entityColors","phase":"proof","legacyBaseline":true},
     {"id":"small-counts","decision":"Draw individually counted sets of up to five items.","check":"smallCount","phase":"proof","legacyBaseline":true}
   ]
 }

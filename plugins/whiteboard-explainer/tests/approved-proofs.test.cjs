@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const {join} = require('node:path');
 const test = require('node:test');
 const {verifyApprovals} = require('../engine/scripts/approved-proofs.cjs');
+const {colorMatch} = require('../engine/scripts/check-color-match.cjs');
 const {artBalance, countedItemsProblems, stillGeometry} = require('../engine/scripts/still-layout.cjs');
 const {eraseEvents, eraserPixels, planFixedPen, fixedPenProblems, penPathProblems} =
   require('../engine/src/videos/whiteboard/board/presentationMotion.cjs');
@@ -14,6 +15,15 @@ test('approval phases fail closed on missing evidence', () => {
   assert.throws(() => verifyApprovals(ledger, {...evidence, fixedPenCadence: true, browserDelivery: true}, 'video'),
     /eraserEvents/);
   assert.throws(() => verifyApprovals(ledger, {...evidence, centering: false}, 'proof'), /centering/);
+  assert.throws(() => verifyApprovals(ledger, {...evidence, entityColors: false}, 'proof'), /entityColors/);
+});
+
+test('delivery detects when one entity color disappears even if another is preserved', () => {
+  const palette = Buffer.from([...Array(40).fill([153, 102, 33]), ...Array(20).fill([22, 127, 140])].flat());
+  const noTeal = Buffer.from(palette);
+  noTeal.fill(104, 120);
+  assert.equal(colorMatch(palette, palette, 10, 0, 6), 1);
+  assert.equal(colorMatch(noTeal, palette, 10, 0, 6), 0);
 });
 
 test('art balance measures both edges of the actual art region', () => {

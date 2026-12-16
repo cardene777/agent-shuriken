@@ -5,6 +5,7 @@ const {captionMetrics, captionProblems, headingBottom, presentationPixels, prese
 const {frame, frameRegions} = require('../src/videos/whiteboard/board/compositionLayout.cjs');
 const {eraseEvents, eraserPixels, fixedPenProblems} = require('../src/videos/whiteboard/board/presentationMotion.cjs');
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
+const {colorMatch} = require('./check-color-match.cjs');
 
 const width = frame.width / 4, height = frame.height / 4, band = Math.floor(frameRegions().caption.y / 4);
 const boardSize = width * band;
@@ -60,8 +61,8 @@ function selectExpression(frames) {
 const filterFor = frames => 'select=' + selectExpression(frames);
 const ff = args => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', ...args],
   {maxBuffer: 32 * 1024 * 1024});
-function decode(file, frames) {
-  const filter = [...frames ? [filterFor(frames)] : [], `scale=${width}:${height},format=gray`].join(',');
+function decode(file, frames, format = 'gray') {
+  const filter = [...frames ? [filterFor(frames)] : [], `scale=${width}:${height},format=${format}`].join(',');
   return ff(['-i', file, '-an', '-vf', filter, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-']);
 }
 
@@ -95,6 +96,10 @@ function checkApprovedStoryboard(file, review, report, extract) {
   const decoded = decode(file, frames);
   if (decoded.length !== frames.length * frameSize) throw new Error('Incomplete storyboard samples');
   const frameAt = frame => decoded.subarray(frames.indexOf(frame) * frameSize, (frames.indexOf(frame) + 1) * frameSize);
+  const checkColor = story.every(view => view.color?.contrast >= 4.5 && !view.color.failures.length);
+  const colorFrames = [...new Set(views.flatMap(view => [view.rest, view.checkpoint]))].sort((a, b) => a - b);
+  const colorVideo = checkColor ? decode(file, colorFrames, 'rgb24') : null;
+  if (colorVideo && colorVideo.length !== colorFrames.length * frameSize * 3) throw new Error('Incomplete color samples');
   const actualTitle = inkMask(frameAt(title.rest));
   const expectedTitle = inkMask(decode(join(presentationFolder, 'title-card.png')));
   const titleDelta = maskDelta(actualTitle, expectedTitle);
@@ -140,19 +145,27 @@ function checkApprovedStoryboard(file, review, report, extract) {
       if (hasLedger) {
         const evidence = JSON.parse(readFileSync(approvals, 'utf8'));
         require('./approved-proofs.cjs').verifyApprovals(ledger,
-          {...evidence, fixedPenCadence: speedIssues.length === 0, eraserEvents: true, browserDelivery}, 'video');
+          {...evidence, ...Object.hasOwn(evidence, 'entityColors') && {entityColors: checkColor},
+            fixedPenCadence: speedIssues.length === 0, eraserEvents: true, browserDelivery}, 'video');
       }
     }
   }
   const results = views.map((view, i) => {
-    const approved = decode(join(presentationFolder, view.id + '.png'));
+    const still = join(presentationFolder, view.id + '.png');
+    const approved = decode(still);
+    const colorStill = colorVideo && decode(still, undefined, 'rgb24');
     const reference = inkMask(approved, view.heading);
     const expected = bounds(reference);
     const checkpoints = [...new Set([view.rest, view.checkpoint])];
     if (!story[i].textBounds?.length) throw new Error(view.id + ': missing approved text bounds');
-    let maxDelta = 0, maxScale = 0, maxInkDifference = 0, minText = Infinity;
+    let maxDelta = 0, maxScale = 0, maxInkDifference = 0, minText = Infinity, minColorMatch = 1;
     for (const checkpoint of checkpoints) {
       const actual = inkMask(frameAt(checkpoint), view.heading);
+      if (colorVideo) {
+        const offset = colorFrames.indexOf(checkpoint) * frameSize * 3;
+        minColorMatch = Math.min(minColorMatch, colorMatch(colorVideo.subarray(offset, offset + frameSize * 3),
+          colorStill, width, view.heading ? Math.floor(headingBottom / 4) : 0, band));
+      }
       const box = bounds(actual);
       maxDelta = Math.max(maxDelta, ...Object.keys(box).map(key => Math.abs(box[key] - expected[key]) * 4));
       for (const [low, high] of [['left', 'right'], ['top', 'bottom']]) {
@@ -214,7 +227,8 @@ function checkApprovedStoryboard(file, review, report, extract) {
       }
       previous = {ink, marker};
     }
-    return {id: view.id, frame: view.checkpoint, maxDelta, maxScale, maxInkDifference, minText};
+    if (minColorMatch < .7) failures.push(view.id + ': rendered colors differ from the storyboard');
+    return {id: view.id, frame: view.checkpoint, maxDelta, maxScale, maxInkDifference, minText, minColorMatch};
   });
   for (const {frame, text} of captions) {
     failures.push(...captionProblems(captionMetrics(chrome(frame), text))

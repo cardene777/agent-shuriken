@@ -8,11 +8,11 @@ import {videoFrame} from './videos/whiteboard/board/pageFrame';
 import {entityPalette} from './videos/whiteboard/board/entityPalette';
 import {chapterTitleCard, PresentationInk, sectionHeading} from './videos/whiteboard/board/PresentationChrome';
 import {illustrationInkWidth, referenceIllustration} from './videos/whiteboard/board/referenceIllustrations';
-import {boardAccent, boardInk, connector, facingConnector, letter, symbol}
+import {boardAccent, boardInk, connector, facingConnector, letter, sentenceTypeHighlights, symbol}
   from './videos/whiteboard/board/teachingDrawingParts';
 import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {enclosure, leftLabel, pen, type Stroke} from './videos/whiteboard/part1/chapterCore';
-import {colorDesigns, designedStills, type CompactRows} from './chapterTwoCaptionDesigns';
+import {designedStills, sourceKinds, type CompactRows, type SourceHighlights} from './chapterTwoCaptionDesigns';
 import {frameRegions, layoutView, type RelationShape} from './videos/whiteboard/board/compositionLayout.cjs';
 import approvedInk from './chapterTwoApprovedInk.json';
 
@@ -43,7 +43,7 @@ type Sample = {
   compact?: CompactRows & {ink: {x: number; y: number; width: number; height: number}};
   sentenceRows?: CompactRows[];
   heading?: {id: string; text: string};
-  highlights?: Stroke[];
+  highlights?: SourceHighlights;
 };
 
 type Node = {x: number; y: number; width: number; height: number; ink: Stroke[]};
@@ -58,7 +58,7 @@ function roundedBox(id: string, x: number, y: number, width: number, height: num
   </g>};
 }
 
-function patternRoot(typed = false): Node {
+function patternRoot(): Node {
   const x = 960, y = 253, width = 320, height = 100;
   const size = 50, text = captions.wrongRule;
   const rule = letter('wrong-rule', text, x, y - 1, size, boardAccent);
@@ -70,7 +70,7 @@ function patternRoot(typed = false): Node {
     });
   return {x, y, width, height, ink: [
     roundedBox('wrong-pattern', x, y, width, height, boardAccent, 4.5),
-    typed ? {...rule, draw: p => pieces.map(piece => <g key={piece.id}>{piece.draw(p)}</g>)} : rule,
+    {...rule, draw: p => pieces.map(piece => <g key={piece.id}>{piece.draw(p)}</g>)},
   ]};
 }
 
@@ -82,8 +82,8 @@ function rejected(id: string, x: number, y: number): Node {
     boardInk, 7.5);
   return {x, y, width, height, ink: [
     roundedBox(id, x, y, width, height, boardInk, 4.5),
-    referenceIllustration(id + '-person', 'peep-bun-head', x - 66, y, 56),
-    referenceIllustration(id + '-flask', 'flask', x + 10, y, 56),
+    referenceIllustration(id + '-person', 'peep-bun-head', x - 66, y, 56, entityPalette.person),
+    referenceIllustration(id + '-flask', 'flask', x + 10, y, 56, entityPalette.thing),
     {...cross, mark: {id: cross.id, x: crossX, y: y + 4, w: 46, h: 72, kind: 'icon', parents: []}},
   ]};
 }
@@ -124,7 +124,7 @@ const awardGroups = awardSlots.map(({index, text, x, center, width, name, slotWi
   leftLabel('award-word-' + index, text, x, sentenceY, sentenceSize, boardInk),
   pen('award-underline-' + index, `M${x + 5} ${underlineY}q${(width - 10) / 2} 4 ${width - 10} 0`, boardInk, 5),
   pen('award-stem-' + index, `M${center} ${underlineY + 2}v${slotY - 70 - underlineY - 2}`, boardInk, 5),
-  ...slot('award-slot-' + index, name, center, slotY, slotWidth, 140),
+  ...slot('award-slot-' + index, name, center, slotY, slotWidth, 140, entityPalette[sourceKinds.get(text)!]),
 ]]}));
 const slotGaps = awardSlots.slice(1).map(({center, slotWidth}, i) => {
   const previous = awardSlots[i];
@@ -159,9 +159,9 @@ function relationArrow(g: typeof graph[number], color = boardInk) {
   return {...connector(g.id + '-edge', from, to, {bend, color}), arrowShaft,
     arrowTargets: [g.id + '-person', g.id + '-object-box']};
 }
-const graphBranches = (typed = false): Group[] => graph.map(g => {
-  const person = typed ? entityPalette.person : boardInk;
-  const object = typed ? entityPalette[g.symbol === 'medal' ? 'award' : 'thing'] : boardInk;
+const branches: Group[] = graph.map(g => {
+  const person = entityPalette.person;
+  const object = entityPalette[g.symbol === 'medal' ? 'award' : 'thing'];
   return {items: [[
     referenceIllustration(g.id + '-object', g.symbol, g.place(objectX), objectY, 156 * graphSize),
     roundedBox(g.id + '-object-box', g.place(objectX), objectLabelY, labelWidth, objectLabelHeight, object, 4.5),
@@ -173,7 +173,6 @@ const graphBranches = (typed = false): Group[] => graph.map(g => {
     letter(g.id + '-edge-label', g.relation, g.place(467), 582, labelSize, object),
   ]]};
 });
-const branches = graphBranches();
 const entities = graph.flatMap(({id}) => [
   {box: id + '-object-box', labels: [id + '-object-name'], illustration: id + '-object', gap: 24},
   {box: id + '-person-box', labels: [id + '-name'], illustration: id + '-person', gap: 24},
@@ -222,6 +221,8 @@ export const samples: Sample[] = [
       ...awardParticles,
     ],
     mainIllustrations: ['award-document', 'award-medal'],
+    highlights: sentenceTypeHighlights(awardGroups.flatMap(group => group.items.flat())
+      .filter(stroke => stroke.id.startsWith('award-word-')), sourceKinds),
     sentenceRows: [{rows: [['award-slot-0', 'award-particle-1', 'award-slot-2', 'award-particle-3',
       'award-slot-4', 'award-particle-5']], text: ['award-particle-1', 'award-particle-3', 'award-particle-5']}],
     textUnits: [words.map(({index}) => 'award-word-' + index),
@@ -283,18 +284,13 @@ export const chapterSamples: Sample[] = orderedIds.map(id => {
     id, title, template: design.relation, relation: design.relation, shape: design.shape,
     groups: [{items: [design.strokes]}], textUnits: design.textUnits,
     mainIllustrations: design.strokes.filter(stroke => stroke.mark?.kind === 'icon').map(stroke => stroke.id),
-    compositeIllustrations, treeLevels: otherTreeLevels[id], compact: design.compact,
+    compositeIllustrations, treeLevels: otherTreeLevels[id], compact: design.compact, highlights: design.highlights,
   };
 });
 
-export const chapterColorSamples = chapterSamples.flatMap(sample => {
-  if (sample.id === 'where-patterns-stop-caption-2') return [{...sample, groups: graphBranches(true)}];
-  if (sample.id === 'bootstrap-patterns-caption-7') {
-    return [{...sample, groups: [{items: [patternRoot(true).ink]}, ...tree.slice(1)]}];
-  }
-  const design = colorDesigns.find(still => still.id === sample.id);
-  return design ? [{...sample, groups: [{items: [design.strokes]}], highlights: design.highlights}] : [];
-});
+const colorSampleIds = new Set(['fill-the-pattern-caption-1', 'fill-the-pattern-caption-2', 'fill-the-pattern-caption-3',
+  'bootstrap-patterns-caption-7', 'where-patterns-stop-caption-2']);
+export const chapterColorSamples = chapterSamples.filter(sample => colorSampleIds.has(sample.id));
 
 type Layer = 'all' | 'body' | 'marks' | 'lines' | 'boxes' | 'non-pair-lines';
 
@@ -322,7 +318,14 @@ type Picture = {sample: number; caption: string; progress: number; headingProgre
 function ApprovedChapter({pictures}: {pictures: Picture[]}) {
   const {sample, caption, progress, headingProgress = progress, headingShift = 0, erase, legacyPace} = pictures[useCurrentFrame()];
   const view = chapterSamples[sample];
-  const strokes = view ? [...view.groups.flatMap(sampleStrokes), ...view.links ?? []] : titleCard.strokes;
+  const strokes = view ? [...view.groups.flatMap(sampleStrokes), ...view.links ?? []].map(stroke => {
+    const highlights = view.highlights?.filter(highlight => highlight.word === stroke.id);
+    if (!highlights?.length) return stroke;
+    return {...stroke, draw: (p: number) => <>
+      {highlights.map(highlight => <g key={highlight.id}>{highlight.draw(p)}</g>)}
+      {stroke.draw(p)}
+    </>};
+  }) : titleCard.strokes;
   const plan = view && compositionFor(view, headingShift);
   const box = plan?.items[0] ?? {x: 505, y: 385, width: 910, height: 250};
   const body = <g transform={plan ? transform(plan) : undefined}>

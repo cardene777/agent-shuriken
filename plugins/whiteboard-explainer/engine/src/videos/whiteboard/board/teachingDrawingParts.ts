@@ -2,7 +2,7 @@ import {createElement} from 'react';
 import {enclosure, icon, label, leftLabel, pen, type Stroke} from '../part1/chapterCore';
 import {writingWidth, type IconName, type Point} from '../kit';
 import {researcherCharacter, type PictureInk} from './pictureStoryboard';
-import {entityPalette, SourceHighlight, type EntityKind} from './entityPalette';
+import {sourceHighlightColor, SourceHighlight, type EntityKind} from './entityPalette';
 
 export const bodySize = 48;
 export const drawingClearance = 12;
@@ -74,7 +74,7 @@ export function bubble(id: string, words: string, x: number, y: number, size = b
 
 export function paperSheet(id: string, title: string, year: number, x: number, y: number,
   width = Math.max(220, writingWidth(title, 38) + 44), height = 200, textSize = 38,
-  titleColor = boardAccent, textLayout?: {titleOffset: number; lineSpacing: number}): PictureInk[] {
+  titleColor = boardAccent, textLayout?: {titleOffset?: number; lineSpacing?: number; yearColor?: string}): PictureInk[] {
   const left = x - width / 2, right = x + width / 2;
   const top = y - height / 2, bottom = y + height / 2;
   const titleY = y + (textLayout?.titleOffset ?? -height * .12);
@@ -82,7 +82,7 @@ export function paperSheet(id: string, title: string, year: number, x: number, y
     {...pen(id + '-sheet', `M${left} ${top} H${right-36} L${right} ${top+36} V${bottom} H${left} Z`, boardInk, 7), paperFor: id},
     pen(id + '-fold', `M${right-36} ${top} v36 h36`, boardInk, 5),
     letter(id + '-title', title, x, titleY, textSize, titleColor),
-    letter(id + '-year', year + '年', x, textLayout ? titleY + textLayout.lineSpacing : y + height * .24, textSize),
+    letter(id + '-year', year + '年', x, textLayout?.lineSpacing === undefined ? y + height * .24 : titleY + textLayout.lineSpacing, textSize, textLayout?.yearColor),
   ];
 }
 
@@ -123,14 +123,26 @@ export function highlightedSentence(id: string, words: readonly string[], x: num
   });
 }
 
-export function sentenceTypeHighlights(words: readonly Stroke[], types: Partial<Record<number, EntityKind>>): Stroke[] {
-  return words.flatMap((word, i) => {
-    const kind = types[i];
-    if (!kind) return [];
-    const {text, textSize: size, textLeft: left, y} = word.mark!;
-    const width = writingWidth(text!, size!);
-    return [{id: word.id + '-type-highlight', weight: 1, draw: (progress: number) =>
-      createElement(SourceHighlight, {left: left!, y, width, size: size!, color: entityPalette[kind], progress})}];
+export function sentenceTypeHighlights(words: readonly Stroke[], kinds: ReadonlyMap<string, EntityKind>) {
+  return words.flatMap(word => {
+    const {text = '', textSize: size, textLeft: left, y} = word.mark!;
+    if (size === undefined || left === undefined) return [];
+    return [...kinds].flatMap(([term, kind]) => {
+      const index = text.indexOf(term);
+      if (index < 0) return [];
+      const offset = writingWidth(text.slice(0, index), size);
+      const width = writingWidth(term, size);
+      const ratio = writingWidth(text, size) / width;
+      return [{
+        id: word.id + '-type-highlight-' + index,
+        word: word.id, kind, weight: 1,
+        draw: (progress: number) => createElement(SourceHighlight, {
+          left: left + offset, y, width, size, color: sourceHighlightColor(kind),
+          progress: Math.max(0, Math.min(1, progress * ratio - offset / width)),
+          showTip: false,
+        }),
+      }];
+    });
   });
 }
 

@@ -42,6 +42,10 @@ Inspect every captioned still, including the opening and the overview, and show 
 
 Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a legacy PNG. For new compositions, also pass measured labels, parts and relation arrows to `scripts/still-layout.cjs` as in the knowledge graph sample. Bounding boxes alone cannot identify an arrow's subject or label.
 
+### Entity colors
+
+Use the shared palette in `entityPalette.tsx` in every chapter. People use ochre, places teal, things blue-gray, and awards and years violet. An entity box and its name share the same ink. A relation arrow and its label take the destination type. Use the same typed outlines for the person and flask in wrong-pair glyphs. Draw source words in dark ink over the shared 20% wash. Thing words use the chapter one teal wash, while their entity boxes and relation arrows use blue-gray. Keep headings violet. Reserve red for judgments or one focus per view. Verify text contrast of at least 4.5:1 in the proof and compare the video’s rendered color to the storyboard.
+
 ### Chapter title, scene headings, and drawing
 
 Begin every chapter with the chapter number and title written on an empty board, followed by a hand-drawn highlighter underline. Draw the purple scene heading and its underline in the top band and keep them visible in that scene. Measure body fill and centering inside the remaining area from the bottom of the heading band to the top of the caption. Start each view with empty body artwork and show the marker at the active stroke tip. The storyboard video check compares the title and headings to the approved stills, verifies the opening report, checks empty view starts, and samples the marker during writing.

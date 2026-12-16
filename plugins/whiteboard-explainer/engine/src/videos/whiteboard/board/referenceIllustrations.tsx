@@ -20,7 +20,7 @@ const drawings = {
 export const illustrationInkWidth = 4.5;
 
 export function referenceIllustration(
-  id: string, drawing: keyof typeof drawings, x: number, y: number, outlineHeight: number,
+  id: string, drawing: keyof typeof drawings, x: number, y: number, outlineHeight: number, color = boardInk,
 ): Stroke & {referenceLibrary: 'Open Peeps' | 'Tabler'} {
   const source = drawings[drawing].join(' ');
   const {x1, x2, y1, y2} = getBoundingBox(source);
@@ -40,8 +40,8 @@ export function referenceIllustration(
       const path = paths[i];
       const start = pathSamples(path)[0];
       return <g key={i}>
-        <Trace d={path} p={progress} color={boardInk} width={illustrationInkWidth} tip/>
-        <circle cx={start.x} cy={start.y} r={illustrationInkWidth * .4} fill={boardInk}/>
+        <Trace d={path} p={progress} color={color} width={illustrationInkWidth} tip/>
+        <circle cx={start.x} cy={start.y} r={illustrationInkWidth * .4} fill={color}/>
       </g>;
     }),
   };
