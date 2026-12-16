@@ -5,6 +5,7 @@ import {BoardPlayer} from './videos/whiteboard/board/boardKit';
 import {PageLook} from './videos/whiteboard/board/PageLook';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
 import {galleryEntries, galleryFrame, PartsGallery} from './videos/whiteboard/board/partsGallery';
+import {ContinuousChapter, planContinuousChapter} from './videos/whiteboard/board/ContinuousChapter';
 import {ContinuousSheet, type GroupingLook} from './videos/whiteboard/board/continuousSheet';
 import type {PeopleLook} from './videos/whiteboard/board/pictureStoryboard';
 import type {CreditLook, PageLook as Look} from './videos/whiteboard/board/pageLayout';
@@ -23,13 +24,19 @@ function Whiteboard() {
       defaultProps={{partId: galleryEntries[0].id as typeof galleryEntries[number]['id']}} component={PartsGallery}/>
     <Composition id="whole-whiteboard" {...videoFrame} fps={FPS}
       durationInFrames={wholeSampleDuration(boards)} component={() => <WholeSample sheets={boards}/>}/>
-    {videoBoards.map(({id, ink, timeline}) =>
+    {videoBoards.map(({id, ink, timeline, continuousProof}) =>
     <Composition key={id} id={id} {...videoFrame} fps={FPS}
       durationInFrames={timeline.duration}
       defaultProps={{narration: {} as NarrationTiming}}
       calculateMetadata={({props}) => ({durationInFrames: timeNarration(timeline, props.narration, FPS).timeline.duration})}
-      component={({narration}: NarrationProps) => <BoardPlayer inkById={ink}
-        timeline={timeNarration(timeline, narration, FPS).timeline} showWholeCaption />} />
+      component={({narration}: NarrationProps) => {
+        const timed = timeNarration(timeline, narration, FPS);
+        if (continuousProof?.animation && timed.cues.length === continuousProof.animation.beats.length + 1) {
+          return <ContinuousChapter beats={planContinuousChapter(continuousProof, timed.cues, FPS)}
+            ink={ink} timeline={timed.timeline} narration={narration} cues={timed.cues} fps={FPS}/>;
+        }
+        return <BoardPlayer inkById={ink} timeline={timed.timeline} showWholeCaption />;
+      }} />
     )}
     {videoBoards.flatMap(({id, continuousProof}) => continuousProof ? [
       <Composition key={id} id={id + '-proof'} {...videoFrame} fps={FPS} durationInFrames={1}

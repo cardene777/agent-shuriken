@@ -246,6 +246,11 @@ function checkVideo(compositionId, frameRange, narration = {}, lines = []) {
   const board = videoBoards.find(board => board.id === compositionId);
   const {timeline: original, ink} = board;
   const {timeline, cues} = timeNarration(original, narration, FPS);
+  if (board.continuousProof?.animation && cues.length && !frameRange) {
+    const {checkAnimatedPlan} = require('./check-animated-chapter.cjs');
+    checkAnimatedPlan(board, cues, lines, FPS);
+    return;
+  }
   const range = frameRange ?? [0, timeline.duration - 1];
   const {problems, sampled} = checkFrames(frame => boardInkFrame(timeline, ink, frame), FPS, range);
   problems.push(...checkRestingViews(timeline, ink, FPS, range));
@@ -376,7 +381,14 @@ if (require.main === module) {
           throw new Error('Rendered cue report does not match the verified timeline: ' + file);
         }
         checkAudioSilence(file, lines, expectedCues, FPS);
-        if (!scene) require('./check-rendered-view.cjs').checkRenderedViews(file, timeline, FPS);
+        if (!scene) {
+          const board = videoBoards.find(board => board.id === chapter.id);
+          if (board.continuousProof?.animation) {
+            require('./check-animated-chapter.cjs').checkAnimatedFrames(file, board, cues, FPS);
+          } else {
+            require('./check-rendered-view.cjs').checkRenderedViews(file, timeline, FPS);
+          }
+        }
       }
       const {timeline} = timeNarration(original, timing, FPS);
       checkVideo(chapter.id, scene && sceneRange(scene.id, timeline).frameRange, timing, lines);

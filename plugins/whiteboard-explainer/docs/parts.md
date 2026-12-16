@@ -87,3 +87,15 @@ Pass endpoints, optionally one control point, and whether to draw a head. Draw t
 Pass the words, centre and optional size and ink. Write the short label from left to right at body size by default. Keep it next to the mark it names. The engine uses its current Japanese font.
 
 ![Board label](assets/parts/label.webp)
+
+## Open enclosure
+
+Draw a loose, unfilled outline with deliberate openings around a cluster that needs grouping. Pull back to the whole board first, then draw the outline in reading order with the closing narration. Keep clearance from other outlines, labels, and boxes.
+
+![Open enclosure](assets/parts/enclosure.webp)
+
+## Blackboard eraser
+
+Sweep the small block across the affected marks. The ink disappears along its path, with adjacent ink preserved. Use an on-screen eraser for changes and remove temporary ink before the final pullback.
+
+![Blackboard eraser](assets/parts/eraser.webp)

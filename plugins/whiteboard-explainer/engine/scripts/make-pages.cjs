@@ -80,6 +80,9 @@ function writeSceneList(story) {
   const point = value => value ? '<p class="point">' + sentence(value) + '</p>' : '';
   const numbered = (number, title) => '<span class="number">' + number + '</span> ' + heading(title);
   const chapterPlayer = chapter => {
+    const matches = report => chapter.scenes.every(scene => scene.captions.every((line, index) =>
+      !line.narration || report?.clips?.[captionId(scene, index)]?.text === line.narration));
+
     const video = chapter.video || chapter.maleVideo;
     if (!video) return '';
     const source = (src, voice, report) => {
@@ -90,7 +93,8 @@ function writeSceneList(story) {
     };
     const button = (action, label, icon) => '<button type="button" data-' + action + ' aria-label="' +
       ui[label] + '" title="' + ui[label] + '">' + icon + '</button>';
-    const hasBoth = chapter.video && chapter.maleVideo && chapter.report?.cues?.length && chapter.maleReport?.cues?.length;
+    const hasBoth = chapter.video && chapter.maleVideo && chapter.report?.cues?.length && chapter.maleReport?.cues?.length &&
+      (!chapter.methodPreview || matches(chapter.maleReport));
     const defaultVoice = chapter.video ? 'female' : 'male';
     const voices = hasBoth ? source(chapter.maleVideo, 'male', chapter.maleReport) : '';
     const picker = hasBoth ? '<button type="button" data-voice aria-keyshortcuts="V">' +

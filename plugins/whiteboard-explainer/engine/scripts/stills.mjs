@@ -1,10 +1,12 @@
-import {renameSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {existsSync, readFileSync, renameSync} from 'node:fs';
 import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {renderStill, selectComposition} from '@remotion/renderer';
 import storyModel from './story.cjs';
 import boardModel from './board-model.cjs';
 import fingerprints from './scene-hashes.cjs';
+import narration from './narration.cjs';
 import review from './make-pages.cjs';
 import {withRenderer} from './render-project.mjs';
 
@@ -17,9 +19,29 @@ await mkdir(stillsDir, {recursive: true});
 const staging = await mkdtemp(resolve(stillsDir, '..', '..', '.stills-'));
 const rendered = [];
 try {
-  await withRenderer(async (renderer) => {
+  const renderScenes = [];
+  for (const scene of scenes) {
+    const board = boardModel.sceneBoard(scene.id);
+    const chapter = selected.chapters.find(chapter => chapter.id === board.id);
+    const video = resolve(stillsDir, '../../video', narration.videoName(story, chapter, undefined, 'female'));
+    if (!board.continuousProof?.animation || !existsSync(video) || !existsSync(narration.sidecar(video))) {
+      renderScenes.push(scene);
+      continue;
+    }
+    const report = JSON.parse(readFileSync(narration.sidecar(video), 'utf8'));
+    for (const [index, line] of scene.captions.entries()) {
+      const id = storyModel.captionId(scene, index);
+      const cue = report.cues.find(cue => cue.id === id);
+      if (!cue || report.clips[id]?.text !== line.narration) throw new Error('Render the current narration before extracting ' + id);
+      const file = id + '.png';
+      execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-ss', String((cue.end - 2) / report.fps),
+        '-i', video, '-frames:v', '1', join(staging, file)]);
+      rendered.push(file);
+    }
+  }
+  if (renderScenes.length)  await withRenderer(async (renderer) => {
     const compositions = new Map();
-    for (const scene of scenes) {
+    for (const scene of renderScenes) {
       const {id} = boardModel.sceneBoard(scene.id);
       if (!compositions.has(id)) compositions.set(id, await selectComposition({...renderer, id}));
       const composition = compositions.get(id);

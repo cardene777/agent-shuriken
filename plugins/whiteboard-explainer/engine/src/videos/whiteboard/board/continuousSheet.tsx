@@ -18,12 +18,15 @@ export type Overview = {
   links: readonly {from: Anchor; to: Anchor; stroke: ConnectorStroke}[];
   labels: readonly {label: Anchor; own: Anchor; above?: boolean}[];
 };
-export type ContinuousProof = {art: readonly SheetArt[]; screens: readonly SheetWindow[]; overview?: Overview;
+export type ChapterBeat = {line: string; show: readonly string[]; draw?: readonly string[]; erase?: string;
+  requires?: readonly string[]; overview?: true};
+export type ContinuousProof = {animation?: {beats: readonly ChapterBeat[]; temporary: readonly SheetArt[];
+  enclosures: readonly string[]; stages?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>}; art: readonly SheetArt[]; screens: readonly SheetWindow[]; overview?: Overview;
   links: readonly {showIn: string; reason: string; from: Anchor; to: Anchor; stroke: ConnectorStroke}[]};
 export const sheetInk = '#283330';
 export const sheetAccent = '#a63f23';
 
-function worldBounds(art: SheetArt, stroke: Stroke) {
+export function worldBounds(art: SheetArt, stroke: Stroke) {
   const box = inkBounds(stroke, 1);
   if (!box) return [];
   const {x, y, scale} = art;
@@ -35,14 +38,14 @@ function fits(frame: BoardRect, box: BoardRect, inset = 0) {
     box.y >= frame.y + frame.height * inset && box.y + box.height <= frame.y + frame.height * (1 - inset);
 }
 
-function joinBounds(bounds: readonly BoardRect[]): BoardRect {
+export function joinBounds(bounds: readonly BoardRect[]): BoardRect {
   const x = Math.min(...bounds.map(box => box.x));
   const y = Math.min(...bounds.map(box => box.y));
   return {x, y, width: Math.max(...bounds.map(box => box.x + box.width)) - x,
     height: Math.max(...bounds.map(box => box.y + box.height)) - y};
 }
 
-function wholeCamera(proof: Pick<ContinuousProof, 'art'> & {links: readonly {stroke: Stroke}[]}) {
+export function wholeCamera(proof: Pick<ContinuousProof, 'art'> & {links: readonly {stroke: Stroke}[]}) {
   const bounds = joinBounds([...proof.art.flatMap(art => art.strokes.flatMap(stroke => worldBounds(art, stroke))),
     ...proof.links.flatMap(({stroke}) => inkBounds(stroke, 1) ?? [])]);
   const size = pageSize(Math.max(bounds.width / videoFrame.width, bounds.height / videoFrame.height) / .90);
@@ -253,7 +256,7 @@ type Group = Overview['clusters'][number];
 type Link = Overview['links'][number];
 const quietInk = '#8e9387';
 
-function clusterBounds(art: readonly SheetArt[], parts: readonly string[]) {
+export function clusterBounds(art: readonly SheetArt[], parts: readonly string[]) {
   return joinBounds(art.filter(item => parts.includes(item.id))
     .flatMap(item => item.strokes.flatMap(stroke => worldBounds(item, stroke))));
 }
@@ -281,10 +284,7 @@ function compactGroups(art: readonly SheetArt[], clusters: readonly Group[], lin
   };
 }
 
-function groupingStrokes(look: GroupingLook, art: readonly SheetArt[], clusters: readonly Group[]) {
-  const boxes = clusters.map(group => ({id: group.id, ...clusterBounds(art, group.parts)}));
-  if (look === 'open-enclosures') {
-    return boxes.map(({id, x, y, width, height}, i) => {
+export function openEnclosure(id: string, {x, y, width, height}: BoardRect, i = 0) {
       const top = y - 38, bottom = y + height + 31;
       const left = x - 27, right = x + width + 28;
       const midX = x + width / 2, midY = y + height / 2;
@@ -292,7 +292,7 @@ function groupingStrokes(look: GroupingLook, art: readonly SheetArt[], clusters:
       const lift = i % 2 ? 15 : -14;
       const start = midX - width * (i % 2 ? .20 : .07);
       const gap = Math.min(150, width * .28);
-      return pen(id, `M${start} ${top + 4}
+  return pen(id, `M${start} ${top + 4}
         C${left + shoulder * 1.6} ${top - 12} ${left + shoulder * .6} ${top - 17} ${left + 9} ${top + shoulder * .5}
         C${left - 24} ${top + shoulder * 1.1} ${left - 16} ${midY - 34} ${left - 4} ${midY + 19}
         Q${left + 4} ${bottom + 3} ${left + shoulder} ${bottom - 2}
@@ -301,8 +301,11 @@ function groupingStrokes(look: GroupingLook, art: readonly SheetArt[], clusters:
         M${right + 3} ${midY + height * .18}
         C${right + 19} ${midY - 4} ${right + 11} ${top + shoulder * .51} ${right - shoulder * .55} ${top + 7}
         C${right - shoulder} ${top - 12} ${midX + width * .20} ${top + lift} ${start + gap} ${top - 5}`, quietInk, 6);
-    });
-  }
+}
+
+function groupingStrokes(look: GroupingLook, art: readonly SheetArt[], clusters: readonly Group[]) {
+  const boxes = clusters.map(group => ({id: group.id, ...clusterBounds(art, group.parts)}));
+  if (look === 'open-enclosures') return boxes.map((box, i) => openEnclosure(box.id, box, i));
   return boxes.slice(1).flatMap((b, i) => {
     const a = boxes[i];
     const dx = b.x + b.width / 2 - (a.x + a.width / 2);

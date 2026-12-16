@@ -25,7 +25,8 @@ const scene = args[0] === '--scene' ? chapter.scenes[0] : undefined;
 const name = narration.videoName(story, chapter, scene, voice);
 const lines = narration.narrationLines(story, chapter, scene);
 const {videoBoards, FPS, sceneRange, timeNarration} = boardModel;
-const original = videoBoards.find(board => board.id === chapter.id).timeline;
+const board = videoBoards.find(board => board.id === chapter.id);
+const original = board.timeline;
 const dir = script('../out/video/');
 await mkdir(dir, {recursive: true});
 const staging = await mkdtemp(join(dir, '.render-'));
@@ -34,7 +35,16 @@ try {
   const output = join(staging, name);
   let timing = {};
   let clips;
-  if (lines.length) {
+  if (lines.length && reuse && board.continuousProof?.animation && !scene) {
+    const report = JSON.parse(await readFile(narration.sidecar(join(dir, name))));
+    if (report.voice !== voice) throw new Error('Approved narration belongs to another voice');
+    clips = report.clips;
+    timing = narration.narrationTiming(lines, clips);
+    for (const line of lines) {
+      const trial = clips[line.id].trials.at(-1);
+      if (trial.status !== 'match' || !['whole', 'split'].includes(trial.method)) throw new Error('Unverified audio for ' + line.id);
+    }
+  } else if (lines.length) {
     const input = join(staging, 'lines.json');
     const result = join(staging, 'clips.json');
     await writeFile(input, JSON.stringify(lines));

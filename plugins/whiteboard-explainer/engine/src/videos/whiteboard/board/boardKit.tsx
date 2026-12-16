@@ -78,7 +78,7 @@ type BoardProps = {
   showWholeCaption?: boolean;
 };
 
-export function BoardAt({timeline, inkById, showWholeCaption, frame, part = 'all'}: BoardProps & {frame: number; part?: 'all' | 'sheet'}) {
+export function BoardAt({timeline, inkById, showWholeCaption, frame, sketchedWipe, part = 'all'}: BoardProps & {frame: number; sketchedWipe?: boolean; part?: 'all' | 'sheet'}) {
   const state = boardInkFrame(timeline, inkById, frame);
   const draw = ({id, strokes}: typeof state.drawings[number]) =>
     <g key={id}>{strokes.map(stroke => <DrawMark key={stroke.id} {...stroke}/>)}</g>;
@@ -92,7 +92,7 @@ export function BoardAt({timeline, inkById, showWholeCaption, frame, part = 'all
     >
       {state.drawings.filter(item => !item.erased || !state.wipe).map(draw)}
       {state.wipe && <BoardWipe area={state.wipe.area} p={state.wipe.progress}
-        camera={state.camera}>{state.drawings.filter(item => item.erased).map(draw)}</BoardWipe>}
+        camera={state.camera} sketched={sketchedWipe}>{state.drawings.filter(item => item.erased).map(draw)}</BoardWipe>}
     </BoardStage>
   );
 }

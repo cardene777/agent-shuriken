@@ -1,3 +1,4 @@
+const {enclosureProblems} = require('../src/videos/whiteboard/board/ContinuousChapter');
 const {continuousProblems} = require('../src/videos/whiteboard/board/continuousSheet');
 const {inkBounds} = require('../src/videos/whiteboard/board/boardInk');
 const {methodCues, checkMethodInk} = require('./check-method-introductions.cjs');
@@ -26,7 +27,7 @@ function checkPaperSpacing(source, strokes) {
 
 function checkContinuousProof(board, chapter) {
   const {continuousProof: proof, timeline} = board;
-  const problems = continuousProblems(proof);
+  const problems = [...continuousProblems(proof), ...enclosureProblems(proof)];
   const lineIds = new Set(timeline.slides.map(slide => slide.id));
   const cues = chapter.methodPreview ? methodCues(chapter, timeline, proof.screens) : [];
   for (const screen of proof.screens) {

@@ -1,6 +1,7 @@
 import {useId, type ReactNode} from 'react';
 import {useCurrentFrame} from 'remotion';
 import {Eraser, type Area} from '../kit';
+import {blackboardEraser} from './teachingDrawingParts';
 import {wipeSweep} from './boardInk';
 import type {CameraRect} from './timeline';
 
@@ -17,8 +18,8 @@ const shakeAt = (shake: WipeShake, frame: number) => {
   return {x: 10 * wave(frame, 7), y: 8 * wave(frame, 5), angle: 11 * wave(frame, 6)};
 };
 
-export function BoardWipe({area, p, camera, shake = 'updown', children}: {
-  area: Area; p: number; camera: CameraRect; shake?: WipeShake; children: ReactNode;
+export function BoardWipe({area, p, camera, shake = 'updown', sketched, children}: {
+  area: Area; p: number; camera: CameraRect; shake?: WipeShake; sketched?: boolean; children: ReactNode;
 }) {
   const id = useId();
   const frame = useCurrentFrame();
@@ -38,7 +39,8 @@ export function BoardWipe({area, p, camera, shake = 'updown', children}: {
     </clipPath></defs>
     <g clipPath={`url(#${id})`}>{children}</g>
     <g transform={`rotate(${move.angle * (1 - exit)} ${x} ${y}) translate(${x} ${y}) scale(${scale})`}>
-      <Eraser x={0} y={0} w={ERASER.w} h={ERASER.h}/>
+      {sketched ? blackboardEraser('moving-eraser', 0, 0, ERASER.w, ERASER.h).map(stroke =>
+        <g key={stroke.id}>{stroke.draw(1)}</g>) : <Eraser x={0} y={0} w={ERASER.w} h={ERASER.h}/>}
     </g>
   </>;
 }

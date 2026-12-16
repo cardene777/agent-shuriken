@@ -1,5 +1,6 @@
+import {openEnclosure} from './continuousSheet';
 import {inkBounds} from './boardInk';
-import {bubble, computer, connector, documentStack, graphEdge, graphNode, highlightedSentence, letter,
+import {blackboardEraser, bubble, computer, connector, documentStack, graphEdge, graphNode, highlightedSentence, letter,
   pairMark, paperSheet, patternSlot, researcher, resultMark, symbol, toolPart} from './teachingDrawingParts';
 
 export const galleryFrame = {width: 960, height: 540};
@@ -17,6 +18,8 @@ export const galleryEntries = [
   {id: 'marks', ja: '結果の記号', en: 'Result marks'},
   {id: 'tool', ja: 'ツール', en: 'Tool'},
   {id: 'connector', ja: '短い接続線', en: 'Short connector'},
+  {id: 'enclosure', ja: '開いた囲み線', en: 'Open enclosure'},
+  {id: 'eraser', ja: '黒板消し', en: 'Blackboard eraser'},
   {id: 'label', ja: '添え書き', en: 'Board label'},
 ] as const;
 
@@ -49,6 +52,9 @@ const drawings = {
     symbol('below', 'person', 1085, 590, 130), connector('curve', {x: 1175, y: 590}, {x: 1470, y: 510}, {bend: {x: 1340, y: 582}}),
     symbol('above', 'tag', 1557, 510, 130),
   ],
+  enclosure: () => [...documentStack('documents', 690, 536, '1万'), ...computer('computer', 1220, 522, 'ready', .75),
+    openEnclosure('boundary', {x: 510, y: 417, width: 840, height: 254})],
+  eraser: () => blackboardEraser('eraser', 960, 540, 148, 245),
   label: () => [letter('large', '研究した場所', 960, 445, 69), letter('small', 'パリ大学', 960, 602, 48)],
 };
 

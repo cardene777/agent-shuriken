@@ -1,3 +1,4 @@
+import {createElement} from 'react';
 import {icon, label, leftLabel, pen, type Stroke} from '../part1/chapterCore';
 import {writingWidth, type IconName, type Point} from '../kit';
 import {researcherCharacter, type PictureInk} from './pictureStoryboard';
@@ -150,4 +151,18 @@ export function resultMark(id: string, mark: '×' | '✓' | '＝？', x: number,
 export function toolPart(id: string, name: string, x: number, y: number): PictureInk[] {
   return [{...symbol(id + '-tool', 'tool', x - 84, y, 90), toolFor: id},
     letter(id + '-name', name, x + 43, y, bodySize, boardAccent)];
+}
+
+export function blackboardEraser(id: string, x: number, y: number, width = 92, height = 190): Stroke[] {
+  const l = x - width / 2, r = x + width / 2, t = y - height / 2, b = y + height / 2;
+  const outline = `M${l + 8} ${t + 1} Q${x} ${t - 6} ${r - 10} ${t + 2}
+    Q${r + 2} ${t + 5} ${r} ${t + 21} L${r - 2} ${b - 12}
+    Q${r - 2} ${b + 4} ${r - 14} ${b - 1} H${l + 8} Q${l - 2} ${b} ${l} ${b - 12}
+    L${l - 1} ${t + 17} Q${l - 2} ${t + 3} ${l + 8} ${t + 1}Z`;
+  return [
+    {id: id + '-face', weight: 0, draw: () => createElement('path', {d: outline, fill: '#e6bd83'})},
+    pen(id + '-rim', outline, boardInk, 7),
+    pen(id + '-felt', `M${l + 21} ${t + 12} Q${l + 15} ${y} ${l + 23} ${b - 11}`, boardInk, 7),
+    pen(id + '-grain', `M${r - 15} ${t + 32} v${height * .49}`, '#a96d3d', 4),
+  ];
 }

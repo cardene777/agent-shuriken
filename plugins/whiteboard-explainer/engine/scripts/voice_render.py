@@ -104,16 +104,23 @@ def verify_line(runtime, recognizer, refs, voice, line, text, expected, correcti
         if attempt(text, base_seed + trial * SEED_STEP, []):
             return
 
+    if line.get("speechInput"):
+        # A validated phonetic spelling can still be unstable across takes.
+        for trial in range(6):
+            if attempt(text, 3525 + trial * SEED_STEP, []):
+                return
+
     def distance(trial):
         return sum(
             max(len(diff["expected"]), len(diff["observed"])) for diff in trial["mismatches"]
         )
 
-    spelling, overrides = override_words(text, expected, trials, corrections)
+    spelling, overrides = override_words(text, expected, trials, corrections) if not line.get("speechInput") else (text, [])
     if overrides and attempt(spelling, min(trials, key=distance)["seed"], overrides):
         return
     best = min(trials, key=distance)
-    raise ValueError(f'{line["id"]} ({line["text"]}): phonemes differ after {ATTEMPTS} seeds'
+    seed_count = ATTEMPTS + 6 if line.get("speechInput") else ATTEMPTS
+    raise ValueError(f'{line["id"]} ({line["text"]}): phonemes differ after {seed_count} seeds'
                      + (" and a kana retry" if overrides else "") + ": "
                      + json.dumps(best["mismatches"], ensure_ascii=False))
 
@@ -141,6 +148,11 @@ def build(root, voice, lines, output):
         for line in lines:
             try:
                 speech, expected = prepare(line["text"], table)
+                if line.get("speechInput"):
+                    speech, input_words = prepare(line["speechInput"], table)
+                    if [token for word in input_words for token in word_phones(word)] != [
+                            token for word in expected for token in word_phones(word)]:
+                        raise ValueError("Speech spelling changes the approved reading")
                 named_readings = {word.surface: table["expected"][word.surface] for word in expected
                                   if word.surface.isascii() and word.surface.isalpha()
                                   and word.surface in table["expected"]}

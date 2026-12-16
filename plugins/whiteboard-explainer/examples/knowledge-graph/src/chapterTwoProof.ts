@@ -158,8 +158,57 @@ const overview: Overview = {
   ],
 };
 
+const study = ['graph-marie', 'graph-university', 'graph-subject', 'study-edges'];
+const discovery = ['discovery-pattern', 'graph-pierre', 'graph-radium', 'discovery-edge', 'discovery-to-graph'];
+const loop = ['known-pair', 'learned-pattern', 'learning-loop'];
+const extra = ['wrong-sentences'];
+const errors = ['learned-pattern', 'wrong-pattern-shapes', 'wrong-pairs', 'learned-to-wrong', ...extra];
+const names = ['limits-names'];
+const animation: NonNullable<ContinuousProof['animation']> = {
+  enclosures: ['patterns', 'pairs'],
+  stages: {'graph-edges': {
+    'study-edges': ['studied-at', 'studied-at-label', 'studied', 'studied-label'],
+    'discovery-edge': ['discovered', 'discovered-label'],
+  }},
+  temporary: [
+    place('source-documents', story.example.material.slice(0, 3).flatMap((words, i) =>
+      highlightedSentence('document-' + i, words, 728, 600 + 78 * i, [], 41))),
+    place('filled-words', highlightedSentence('names', [terms.marie, '　', terms.university, '　', terms.radioactivity], 1800, 691, [terms.marie, terms.university, terms.radioactivity])),
+    place('nonmatch', [letter('found', '発見した', 1825, 690), resultMark('no', '×', 1994, 690)]),
+    place('award-example', [...highlightedSentence('award', story.example.material[1], 740, 1225, [], 42),
+      ...patternSlot('person', '人', 450, 1331), letter('particle', 'は', 550, 1331, 40),
+      ...patternSlot('year', '年', 658, 1331), letter('signed', 'に', 751, 1331, 40),
+      ...patternSlot('award', '物', 846, 1331), letter('received', 'を受けた', 1020, 1331, 42)]),
+  ],
+  beats: [
+    {line: 'read-by-pattern-caption-1', show: ['source-documents'], draw: ['source-documents']},
+    {line: 'read-by-pattern-caption-2', show: ['reading-machine', 'reading-sentence'], erase: 'source-documents',
+      draw: ['reading-machine', 'reading-sentence']},
+    {line: 'read-by-pattern-caption-3', show: ['reading-sentence', 'method-pattern', 'reading-to-pattern'],
+      draw: ['method-pattern', 'reading-to-pattern'], requires: ['reading-sentence']},
+    {line: 'read-by-pattern-caption-4', show: ['reading-sentence', 'method-pattern'], requires: ['method-pattern']},
+    {line: 'fill-the-pattern-caption-1', show: ['method-pattern', 'filled-words'], draw: ['filled-words']},
+    {line: 'fill-the-pattern-caption-2', show: study, draw: study},
+    {line: 'fill-the-pattern-caption-3', show: ['method-pattern', 'nonmatch'], erase: 'filled-words', draw: ['nonmatch']},
+    {line: 'fill-the-pattern-caption-4', show: discovery, draw: discovery},
+    {line: 'fill-the-pattern-caption-5', show: ['method-pattern', 'discovery-pattern', 'method-sources'],
+      draw: ['method-sources']},
+    {line: 'bootstrap-patterns-caption-1', show: ['method-pattern', 'discovery-pattern', 'method-sources'], erase: 'nonmatch'},
+    {line: 'bootstrap-patterns-caption-2', show: ['graph-radium', 'known-pair', 'radium-to-known'],
+      draw: ['known-pair', 'radium-to-known']},
+    {line: 'bootstrap-patterns-caption-3', show: extra, draw: extra},
+    {line: 'bootstrap-patterns-caption-4', show: ['known-pair', 'learned-pattern'], draw: ['learned-pattern']},
+    {line: 'bootstrap-patterns-caption-5', show: loop, draw: ['learning-loop'], requires: ['learned-pattern']},
+    {line: 'bootstrap-patterns-caption-6', show: [...loop, 'dipre-source', 'snowball-source'], draw: ['dipre-source', 'snowball-source']},
+    {line: 'bootstrap-patterns-caption-7', show: errors, draw: ['wrong-pattern-shapes', 'wrong-pairs', 'learned-to-wrong']},
+    {line: 'where-patterns-stop-caption-1', show: ['award-example'], draw: ['award-example']},
+    {line: 'where-patterns-stop-caption-2', show: ['award-example', ...names], draw: names, requires: ['award-example']},
+    {line: 'where-patterns-stop-caption-3', show: names, erase: 'award-example', requires: names},
+    {line: 'where-patterns-stop-caption-4', show: [], overview: true, draw: ['limits-handoff', 'whole-handoff']},
+  ],
+};
 export const chapterTwoProof: ContinuousProof = {
-  art, overview,
+  art, overview, animation,
   screens: [
     view('reading', '読みきれない', ['read-by-pattern-caption-2'], ['sentence'], 0, 0, 1450),
     view('patterns', '文の型', ['read-by-pattern-caption-4', 'fill-the-pattern-caption-5'], ['sentence', 'discovery'], 68, 492, 1810),
