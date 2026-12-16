@@ -1,12 +1,12 @@
 import {getLength, getPointAtLength} from '@remotion/paths';
 import {Stage} from '../../styles-v2/frame';
 import {pen, type Stroke} from '../part1/chapterCore';
-import {inkBounds} from './boardInk';
+import {inkBounds, teachingViewport} from './boardInk';
 import {pageFrameProblems, pageSize, videoFrame} from './pageFrame';
 import type {PictureInk} from './pictureStoryboard';
 import type {BoardRect} from './timeline';
 import {connector, drawingClearance, type ConnectorStroke} from './teachingDrawingParts';
-import {CaptionBand, captionBandTop} from './BoardStage';
+import {CaptionBand} from './BoardStage';
 
 export type SheetArt = {id: string; x: number; y: number; scale: number; strokes: readonly Stroke[];
   introductions?: Readonly<Record<string, readonly PictureInk[]>>};
@@ -55,7 +55,7 @@ export function restingArtworkProblems(art: readonly SheetArt[], camera: BoardRe
   }
   const safeArea = {
     x: camera.x + camera.width * .05, y: camera.y + camera.height * .05,
-    width: camera.width * .90, height: (captionBandTop - 14) / scale - camera.height * .05,
+    width: camera.width * .90, height: (teachingViewport.height - 14) / scale - camera.height * .05,
   };
   const endpoints = art.flatMap(part => part.strokes.flatMap(stroke => {
     if (!('connector' in stroke)) return [];

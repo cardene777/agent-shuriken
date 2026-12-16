@@ -23,7 +23,7 @@ for (const file of ['chapterTwoCompositionSample.tsx', 'chapterTwoCaptionDesigns
   await copyFile(new URL('./src/' + file, import.meta.url), join(project, 'src', file));
 }
 const {samples, chapterSamples, sampleStrokes, titleCard, compositionFor} = require('./src/chapterTwoCompositionSample');
-const {captionMetrics, headingMetrics, presentationPixels, presentationProblems, headingBottom} = require('./scripts/check-presentation.cjs');
+const {captionMetrics, captionProblems, headingMetrics, presentationPixels, presentationProblems, headingBottom} = require('./scripts/check-presentation.cjs');
 const {frame, frameRegions} = require('./src/videos/whiteboard/board/compositionLayout.cjs');
 const {makeContactSheet, requireCompositionReview} = require('./scripts/composition-review.cjs');
 const chapterLayout = process.argv.includes('--chapter-stills');
@@ -429,7 +429,9 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes, non
     bbox.top + dy < bodyTop || bbox.bottom + dy > safe.bottom - frame.artCaptionClearance,
     centre: [metrics.offset[0] / safeWidth, metrics.offset[1] / bodyHeight],
     supportingHeight: tallestSupporting, bodyHeight: 48, relation: sample.relation, shape: sample.shape,
-  }, {comparison: !!comparison});
+  }, {comparison: !!comparison, centreLimit: comparison ? .08 : .05,
+    // Interpret the approved chapter's upper ink budget in pixels when caption space grows.
+    maxHeight: Math.max(80, 80 * (976 - bodyTop) / bodyHeight)});
   if (inside * 2 > between) failures.push('items in a group are too far apart');
   if (illustrationShare < (sample.minimumIllustrationShare ?? 0)) failures.push('illustration share too small');
   const tightArrow = metrics.middleArrowClearance !== null && metrics.middleArrowClearance < 40;
@@ -493,7 +495,7 @@ try {
     headingReference = headingMetrics(presentationPixels(referencePixels).heading);
     if (!headingReference) throw new Error('Chapter 1 reference frame must show its heading');
     headingReference.top += headingShift;
-    const titleInfo = {opening, headingBottom: headingBottom + headingShift, headingReference, reference: captionMetrics(referencePixels),
+    const titleInfo = {opening, headingBottom: headingBottom + headingShift, headingReference,
       blankTitle: 'title-start.png', drawingTitle: 'title-pen.png', blankScene: 'scene-start.png', drawingScene: 'scene-pen.png'};
     await writeFile(join(scratch, 'presentation-checks.json'), JSON.stringify(titleInfo, null, 2) + '\n');
     panels.push(`<section><h2 lang="ja">${escape(opening.number + ' ' + opening.title)}</h2>
@@ -531,10 +533,9 @@ try {
       m.headingBounds = chrome.heading;
       m.invalid = m.failures.length > 0;
     }
-    if (chapterLayout && sample.id === 'read-by-pattern-caption-1') {
-      const reference = captionMetrics(pixels(captionReference));
+    if (chapterLayout) {
       m.captionMetrics = captionMetrics(pixels(after));
-      m.failures.push(...presentationProblems({caption: m.captionMetrics, reference}));
+      m.failures.push(...captionProblems(m.captionMetrics));
       m.invalid = m.failures.length > 0;
     }
     report.push({id: sample.id, title: sample.title, caption,

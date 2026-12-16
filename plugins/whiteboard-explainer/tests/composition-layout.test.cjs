@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {frameRegions, layoutView} = require('../engine/src/videos/whiteboard/board/compositionLayout.cjs');
+const {frame, frameRegions, layoutView} = require('../engine/src/videos/whiteboard/board/compositionLayout.cjs');
 const {compositionScope, requireCompositionReview} = require('../engine/scripts/composition-review.cjs');
 const approved = require('../examples/knowledge-graph/src/chapterTwoApprovedInk.json');
 
@@ -9,10 +9,15 @@ test('a 40 px heading move recomputes placement for every approved view without 
   for (const {id, ink: [x, y, width, height], alignment} of approved) {
     const headed = id !== 'opening';
     const compound = {id, x, y, width, height};
-    const place = headingShift => layoutView('focus', [[compound]], frameRegions({headed, headingShift}).art,
-      {compound, alignment});
+    const anchored = id === 'where-patterns-stop-caption-3';
+    const place = headingShift => {
+      const {art} = frameRegions({headed, headingShift});
+      const offsets = anchored ? [alignment[0], Math.min(alignment[1], (art.height - height) / 2 - frame.artCaptionClearance)] : alignment;
+      return layoutView('focus', [[compound]], art, {compound, alignment: offsets});
+    };
     const normal = place(0), moved = place(-40);
-    assert.equal(moved.y - normal.y, headed ? -20 : 0, id);
+    if (anchored) assert.ok(moved.y <= normal.y && moved.y > normal.y - 20, id);
+    else assert.equal(moved.y - normal.y, headed ? -20 : 0, id);
     assert.equal(moved.scale, 1, id);
     assert.equal(moved.x, normal.x, id);
   }

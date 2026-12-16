@@ -4,8 +4,17 @@
   "safeInset": 0.05,
   "headingBottom": 224,
   "headingUnderlineTop": 200,
-  "captionTop": 976,
-  "captionHeight": 64,
-  "captionWidth": 1800,
+  "caption": {
+    "bottom": 40,
+    "padX": 32,
+    "padY": 7,
+    "linePitch": 45,
+    "glyphHeight": 41,
+    "maxLines": 2,
+    "maxLineWidth": 1500,
+    "radius": 20,
+    "background": "#68747c",
+    "weight": 650
+  },
   "artCaptionClearance": 14
 }

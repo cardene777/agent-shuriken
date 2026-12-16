@@ -1,6 +1,8 @@
 const {execFileSync} = require('node:child_process');
-const {width, height, captionTop, captionWidth, captionHeight, headingBottom, headingUnderlineTop} =
+const {width, height, caption: style, headingBottom, headingUnderlineTop} =
   require('../src/videos/whiteboard/board/presentation-layout.json');
+const {captionRegion} = require('../src/videos/whiteboard/board/captionLayout.cjs');
+const captionTop = captionRegion.y;
 const rgbFrame = file => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', file, '-frames:v', '1',
   '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], {maxBuffer: width * height * 3 + 4096});
 
@@ -19,18 +21,42 @@ function inkStats(data, region, test) {
 }
 const dark = (r, g, b) => r + g + b < 530;
 
+const background = style.background.slice(1).match(/../g).map(value => parseInt(value, 16));
+function captionContrast(rgb) {
+  const linear = rgb.map(channel => {
+    const value = channel / 255;
+    return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (.05 + .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2]);
+}
+
 function captionMetrics(data) {
-  const left = (width - captionWidth) / 2, right = left + captionWidth;
-  const centerY = captionTop + captionHeight / 2;
-  const vertical = inkStats(data, {left: left + 25, right: left + 26, top: captionTop - 10,
-    bottom: Math.min(height, captionTop + captionHeight + 10)}, dark);
-  const horizontal = inkStats(data, {left: left - 12, right: right + 12, top: centerY, bottom: centerY + 1}, dark);
-  if (!vertical || !horizontal) return null;
-  const text = inkStats(data, {left: left + 25, right: right - 25, top: vertical.y + 2,
-    bottom: vertical.y + vertical.height - 2}, (r, g, b) => Math.min(r, g, b) >= 208);
-  if (!text) return null;
-  return {x: horizontal.x, y: vertical.y, width: horizontal.width, height: vertical.height,
-    textY: text.y, textHeight: text.height};
+  const band = inkStats(data, {left: captionRegion.x - 4, right: captionRegion.x + captionRegion.width + 4,
+    top: captionTop, bottom: height - style.bottom + 1},
+    (r, g, b) => [r, g, b].every((value, i) => Math.abs(value - background[i]) <= 5));
+  if (!band) return null;
+  const count = Math.round((band.height - style.glyphHeight - 2 * style.padY) / style.linePitch) + 1;
+  const lines = Array.from({length: Math.max(0, count)}, (_, index) => inkStats(data, {
+    left: band.x + style.radius, right: band.x + band.width - style.radius,
+    top: band.y + style.padY - 2 + index * style.linePitch,
+    bottom: band.y + style.padY + style.glyphHeight + 2 + index * style.linePitch,
+  }, (r, g, b) => Math.min(r, g, b) >= 208));
+  const textWidth = Math.max(0, ...lines.map(line => line?.width ?? 0));
+  const sample = (Math.round(width / 2) + (band.y + 4) * width) * 3;
+  return {...band, count, lines, padding: (band.width - textWidth) / 2,
+    contrast: captionContrast(Array.from(data.subarray(sample, sample + 3)))};
+}
+
+function captionProblems(metrics) {
+  if (!metrics) return ['Caption background is missing'];
+  const p = [];
+  if (metrics.count < 1 || metrics.count > style.maxLines || metrics.lines.some(line =>
+    !line || line.width > style.maxLineWidth + 1)) p.push('Caption must fit within two 1500 px lines');
+  if (metrics.lines.some(line => !line || line.height < 40 || line.height > 42)) p.push('Caption glyph height must be 40–42 px');
+  if (Math.abs(metrics.padding - style.padX) > 2) p.push('Caption width differs from text plus padding by more than 4 px');
+  if (metrics.contrast < 4.5) p.push('Caption contrast is below 4.5:1');
+  if (Math.abs(height - metrics.y - metrics.height - style.bottom) > 1) p.push('Caption bottom margin differs from 40 px');
+  return p;
 }
 
 function presentationPixels(data, headingShift = 0) {
@@ -48,7 +74,7 @@ function presentationPixels(data, headingShift = 0) {
 const headingMetrics = bounds => bounds && ({centerX: bounds.x + bounds.width / 2,
   top: bounds.y, glyphHeight: bounds.height});
 
-function presentationProblems({opening, expectedOpening, expectedHeading, headingReference, still, start, drawing, caption, reference, headingShift = 0}) {
+function presentationProblems({opening, expectedOpening, expectedHeading, headingReference, still, start, drawing, headingShift = 0}) {
   const p = [];
   if (expectedOpening && (!opening || JSON.stringify(opening) !== JSON.stringify(expectedOpening))) {
     p.push('Missing opening title card or title differs from opening metadata');
@@ -65,10 +91,7 @@ function presentationProblems({opening, expectedOpening, expectedHeading, headin
   }
   if (start && start.body) p.push('View starts with visible body ink');
   if (drawing && !drawing.marker) p.push('No visible pen while the view is drawn');
-  if (reference && (!caption || Object.keys(reference).some(key => Math.abs(caption[key] - reference[key]) > 1))) {
-    p.push('Caption position or size differs from chapter 1 by more than 1 px');
-  }
   return p;
 }
 
-module.exports = {rgbFrame, captionMetrics, headingMetrics, presentationPixels, presentationProblems, headingBottom};
+module.exports = {rgbFrame, captionMetrics, captionProblems, captionContrast, headingMetrics, presentationPixels, presentationProblems, headingBottom};

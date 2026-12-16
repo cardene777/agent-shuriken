@@ -1,12 +1,11 @@
 const frame = require('./presentation-layout.json');
+const {captionRegion: caption} = require('./captionLayout.cjs');
 
 function frameRegions({headed = true, headingShift = 0} = {}) {
   const left = frame.width * frame.safeInset, top = frame.height * frame.safeInset;
   const safe = {x: left, y: top, width: frame.width - 2 * left, height: frame.height - 2 * top};
   const heading = headed ? {x: left, y: top + headingShift, width: safe.width, height: frame.headingBottom - top} : null;
   const artTop = heading ? heading.y + heading.height : safe.y;
-  const caption = {x: (frame.width - frame.captionWidth) / 2, y: frame.captionTop,
-    width: frame.captionWidth, height: frame.captionHeight};
   if (!Number.isFinite(artTop) || artTop < safe.y || artTop >= caption.y) throw new Error('Invalid whiteboard regions');
   return {safe, heading, art: {x: left, y: artTop, width: safe.width, height: caption.y - artTop}, caption};
 }

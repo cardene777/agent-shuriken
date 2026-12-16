@@ -233,13 +233,16 @@ const approvedShapes: Record<string, RelationShape> = {
 const measuredInk = new Map(approvedInk.map(({id, ink, alignment}) => [id, {ink, alignment}]));
 
 export function compositionFor(sample: Sample, headingShift = 0) {
-  const data = measuredInk.get(sample.id);
+  // Both comparisons use the same placement, including the space needed by the follow-up flag.
+  const data = measuredInk.get(sample.comparison ? 'where-patterns-stop-caption-3' : sample.id);
   if (!data || !sample.layoutShape) throw new Error('Missing artwork geometry or relation shape for ' + sample.id);
   const [x, y, width, height] = data.ink;
   const regions = frameRegions({headed: !!sample.heading, headingShift});
   const compound = {id: sample.id, ...(sample.compact?.ink ?? {x, y, width, height})};
+  const alignment = sample.comparison ? [data.alignment[0],
+    Math.min(data.alignment[1], (regions.art.height - height) / 2 - 14)] : data.alignment;
   return {...layoutView(sample.layoutShape, [[compound]], regions.art, {compound,
-    alignment: sample.compact ? undefined : data.alignment}), regions};
+    alignment: sample.compact ? undefined : alignment}), regions};
 }
 
 const transform = ({x, y, scale}: ReturnType<typeof compositionFor>) =>

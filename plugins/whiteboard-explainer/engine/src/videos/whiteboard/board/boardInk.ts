@@ -6,7 +6,8 @@ import layout from './presentation-layout.json';
 
 export type DrawStroke = Stroke & {progress: number; scheduled: number; opacity: number};
 type Rect = BoardRect;
-export const teachingViewport = {width: layout.width, height: layout.captionTop};
+// Preserve the approved camera geometry of the legacy teaching board.
+export const teachingViewport = {width: layout.width, height: 976};
 type Ink = Readonly<Record<string, readonly Stroke[]>>;
 const clamp = (value: number) => Math.max(0, Math.min(value, 1));
 const rectangle = ({x, y, w, h}: Area): Rect => ({x: x - w / 2, y: y - h / 2, width: w, height: h});

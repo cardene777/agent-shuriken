@@ -1,9 +1,9 @@
-import {useId, type ReactNode} from 'react';
+import {useId, useMemo, type ReactNode} from 'react';
 import {Label, Stage} from '../../styles-v2/frame';
-import {writingWidth} from '../kit';
 import {videoFrame} from './pageFrame';
 import type {CameraRect} from './timeline';
 import layout from './presentation-layout.json';
+import {captionLayout, captionRegion} from './captionLayout.cjs';
 
 type BoardStageProps = {
   board: {width: number; height: number};
@@ -30,16 +30,30 @@ function BoardFrame() {
   </>;
 }
 
-export const captionBandTop = layout.captionTop;
+export const captionBandTop = captionRegion.y;
 
 export function CaptionBand({caption}: {caption: string}) {
-  const width = layout.captionWidth;
-  const x = videoFrame.width / 2;
-  const fontSize = Math.min(38, (width - 96) / writingWidth(caption, 1));
+  const style = layout.caption;
+  const fontSize = 48;
+  const band = useMemo(() => {
+    if (!caption.trim()) return null;
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.font = `${style.weight} ${fontSize}px system-ui, sans-serif`;
+    return captionLayout(caption, text => {
+      const m = ctx.measureText(text);
+      return {left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight,
+        ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent};
+    });
+  }, [caption, style, fontSize]);
+  if (!band) return null;
   return <g>
-    <rect x={x - width / 2} y={captionBandTop} width={width} height={layout.captionHeight} rx="20" fill="#273940" opacity=".78"/>
-    <Label x={x} y={captionBandTop + layout.captionHeight / 2} fontSize={fontSize}
-      fontWeight={650} fill="#fffff9">{caption}</Label>
+    <rect x={band.x} y={band.y} width={band.width} height={band.height} rx={style.radius} fill={style.background}/>
+    {band.lines.map((line, index) => <text key={index} xmlSpace="preserve"
+      fontSize={fontSize} fontWeight={style.weight} fill="white"
+      style={{fontFamily: 'system-ui, sans-serif'}}
+      transform={`translate(${videoFrame.width / 2 + (line.left - line.right) * line.scale / 2} ${band.y + style.padY + index * style.linePitch + line.ascent * line.scale}) scale(${line.scale})`}>
+      {line.text}
+    </text>)}
   </g>;
 }
 

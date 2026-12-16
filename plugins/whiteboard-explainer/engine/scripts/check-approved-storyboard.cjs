@@ -1,10 +1,10 @@
 const {execFileSync} = require('node:child_process');
 const {readFileSync, mkdirSync, renameSync} = require('node:fs');
 const {join, dirname} = require('node:path');
-const {captionMetrics, headingBottom, presentationPixels, presentationProblems} = require('./check-presentation.cjs');
+const {captionMetrics, captionProblems, headingBottom, presentationPixels, presentationProblems} = require('./check-presentation.cjs');
 const {frame, frameRegions} = require('../src/videos/whiteboard/board/compositionLayout.cjs');
 
-const width = frame.width / 4, height = frame.height / 4, band = frame.captionTop / 4;
+const width = frame.width / 4, height = frame.height / 4, band = Math.floor(frameRegions().caption.y / 4);
 const boardSize = width * band;
 const frameSize = width * height;
 const inkMask = (pixels, heading) => Uint8Array.from(pixels.subarray(0, boardSize),
@@ -117,7 +117,9 @@ function checkApprovedStoryboard(file, review, report, extract) {
           box.top < Math.floor(art.y / 4) || box.bottom > band) failures.push(view.id + ': unsafe resting ink');
       const fill = [(box.right - box.left) / (art.width / 4), (box.bottom - box.top) / (art.height / 4)];
       // Quarter-resolution sampling can move an ink edge by one pixel.
-      if (fill[0] < .59 || fill[1] < .49 || !story[i].comparison && fill.some(value => value > .81)) {
+      const approvedHeight = Math.max(.8, story[i].fill[1] / 100);
+      if (fill[0] < .59 || fill[1] < .49 || !story[i].comparison &&
+          (fill[0] > .81 || fill[1] > approvedHeight + .01)) {
         failures.push(view.id + ': resting ink fill is outside the storyboard range');
       }
       for (const mark of story[i].textBounds) {
@@ -141,11 +143,10 @@ function checkApprovedStoryboard(file, review, report, extract) {
         failures.push(view.id + ': scene heading differs from the approved artwork');
       }
     }
-    const compareCaption = view.id === 'read-by-pattern-caption-1';
+    failures.push(...captionProblems(captionMetrics(chrome(view.checkpoint))).map(problem => view.id + ': ' + problem));
     failures.push(...presentationProblems({expectedHeading, headingReference: presentation.headingReference,
       still: expectedHeading && presentationPixels(chrome(view.checkpoint)),
-      start: presentationPixels(chrome(view.start)),
-      caption: compareCaption && captionMetrics(chrome(view.checkpoint)), reference: compareCaption ? presentation.reference : null})
+      start: presentationPixels(chrome(view.start))})
       .map(problem => view.id + ': ' + problem));
     for (const [index, drawing] of drawingEvidence.entries()) {
       failures.push(...presentationProblems({expectedHeading, still: drawing, drawing})

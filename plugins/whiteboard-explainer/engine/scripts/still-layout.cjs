@@ -166,13 +166,14 @@ function edgeParallelRun(paths, bbox) {
 
 // Numbers are in output pixels. An evidence field may be absent when the input
 // is a legacy bitmap, which cannot identify individual parts or their roles.
-function stillProblems(m, {comparison = false, minHeight = 50, minWidth = 60} = {}) {
+function stillProblems(m, {comparison = false, minHeight = 50, minWidth = 60,
+  maxHeight = LIMITS.fillMax, centreLimit = LIMITS.centreOffset} = {}) {
   const p = [];
   const fail = (condition, message) => { if (condition) p.push(message); };
   fail(m.clipped, 'ink outside the safe area');
   fail(m.fill && (m.fill[0] < minWidth || m.fill[1] < minHeight ||
-    (!comparison && (m.fill[0] > LIMITS.fillMax || m.fill[1] > LIMITS.fillMax))), 'fill outside the limits');
-  fail(m.centre && m.centre.some(fraction => Math.abs(fraction) > LIMITS.centreOffset), 'content off centre');
+    (!comparison && (m.fill[0] > LIMITS.fillMax || m.fill[1] > maxHeight))), 'fill outside the limits');
+  fail(m.centre && m.centre.some(fraction => Math.abs(fraction) > centreLimit), 'content off centre');
   fail(m.minText < LIMITS.minText, 'text below 43 px');
   fail(m.clearance < LIMITS.clearance, 'line clearance below 24 px');
   fail(m.edgeRun > LIMITS.edgeRun, 'arrow follows an outer edge');
