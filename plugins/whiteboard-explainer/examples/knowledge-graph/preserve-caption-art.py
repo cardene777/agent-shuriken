@@ -3,6 +3,12 @@ import argparse
 import json
 import subprocess
 from contextlib import ExitStack
+from pathlib import Path
+
+
+def browser_encode():
+    defaults = Path(__file__).resolve().parents[2] / "engine/scripts/browser-encode.json"
+    return json.loads(defaults.read_text(encoding="utf-8"))
 
 
 def probe(path):
@@ -54,17 +60,17 @@ def preserve(previous, rendered, output, marker_regions=None):
             if not (0 <= left < right <= width and 0 <= top < bottom <= height
                     and all(value % 2 == 0 for value in (left, top, right, bottom))):
                 raise ValueError("Marker regions must follow the frame and its chroma grid")
+    encoding = browser_encode()
+    video = list(encoding["video"])
+    video[1] += ",setsar=" + legacy["sample_aspect_ratio"].replace(":", "/")
     with ExitStack() as stack:
         old = decode(previous, legacy["pix_fmt"], stack)
         new = decode(rendered, legacy["pix_fmt"], stack)
         encoder = stack.enter_context(subprocess.Popen([
             "ffmpeg", "-nostdin", "-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", legacy["pix_fmt"],
             "-s", f"{width}x{height}", "-framerate", legacy["r_frame_rate"], "-i", "-",
-            "-i", previous, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264",
-            "-qp", "0", "-preset", "ultrafast", "-threads", "4", "-g", "60", "-pix_fmt", legacy["pix_fmt"],
-            "-vf", "setsar=" + legacy["sample_aspect_ratio"].replace(":", "/"),
-            "-color_range", legacy["color_range"], "-colorspace", legacy["color_space"],
-            "-c:a", "copy", "-movflags", "+faststart", output,
+            "-i", previous, "-map", "0:v:0", "-map", "1:a:0", *video,
+            "-colorspace", legacy["color_space"], "-c:a", "copy", *encoding["container"], output,
         ], stdin=subprocess.PIPE))
         for frame, rectangles in enumerate(marker_regions):
             source, update = bytearray(old.read(size)), new.read(size)
@@ -99,6 +105,29 @@ def verify(previous, output, regions):
     print(json.dumps({"verifiedFrames": count, "changedFrames": changed, "outsideAuthorizedPixelDifferences": 0}))
 
 
+def verify_transcode(previous, output):
+    source, exported = probe(previous), probe(output)
+    keys = ("width", "height", "r_frame_rate", "nb_frames", "sample_aspect_ratio")
+    if any(source.get(key) != exported.get(key) for key in keys):
+        raise ValueError("Browser encode changed the legacy frame count, timing or geometry")
+    normalize = "scale=out_range=tv,format=yuv420p,setsar=1"
+    stats = subprocess.check_output([
+        "ffmpeg", "-nostdin", "-v", "error", "-i", previous, "-i", output,
+        "-filter_complex", f"[0:v]{normalize}[a];[1:v]{normalize}[b];[a][b]psnr=stats_file=-:shortest=1",
+        "-an", "-f", "null", "-",
+    ], text=True)
+    frames = [dict(field.split(":", 1) for field in line.split()) for line in stats.splitlines()]
+    if len(frames) != int(source["nb_frames"]):
+        raise ValueError("Encode verification must compare every frame")
+    min_luma = min(float(frame["psnr_y"]) for frame in frames)
+    min_picture = min(float(frame["psnr_avg"]) for frame in frames)
+    if min_luma < 42 or min_picture < 43:
+        raise ValueError(f"Encode noise exceeds the luma / picture limits: {min_luma:.2f} / {min_picture:.2f} dB")
+    print(json.dumps({"verifiedFrames": len(frames),
+                      "changedFrames": sum(float(frame["mse_avg"]) > 0 for frame in frames),
+                      "minimumLumaPsnr": min_luma, "minimumPicturePsnr": min_picture}))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous")
@@ -106,9 +135,12 @@ if __name__ == "__main__":
     parser.add_argument("output")
     parser.add_argument("--marker-regions", type=argparse.FileType("r"))
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--verify-transcode", action="store_true")
     args = parser.parse_args()
     regions = json.load(args.marker_regions) if args.marker_regions else None
-    if args.verify:
+    if args.verify_transcode:
+        verify_transcode(args.previous, args.output)
+    elif args.verify:
         if regions is None:
             parser.error("--verify requires --marker-regions")
         verify(args.previous, args.output, regions)

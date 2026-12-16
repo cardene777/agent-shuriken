@@ -10,7 +10,9 @@ test('approval phases fail closed on missing evidence', () => {
   const ledger = join(__dirname, '../examples/knowledge-graph/approved.json');
   const evidence = Object.fromEntries(require(ledger).decisions.filter(item => item.phase === 'proof').map(item => [item.check, true]));
   assert.doesNotThrow(() => verifyApprovals(ledger, evidence, 'proof'));
-  assert.throws(() => verifyApprovals(ledger, {...evidence, fixedPenCadence: true}, 'video'), /eraserEvents/);
+  assert.throws(() => verifyApprovals(ledger, {...evidence, fixedPenCadence: true}, 'video'), /browserDelivery/);
+  assert.throws(() => verifyApprovals(ledger, {...evidence, fixedPenCadence: true, browserDelivery: true}, 'video'),
+    /eraserEvents/);
   assert.throws(() => verifyApprovals(ledger, {...evidence, centering: false}, 'proof'), /centering/);
 });
 

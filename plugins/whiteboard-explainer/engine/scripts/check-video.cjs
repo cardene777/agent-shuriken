@@ -338,6 +338,7 @@ if (require.main === module) {
   const {videoBoards, FPS, sceneRange, timeNarration} = require('./board-model.cjs');
   const {voiceOption, narrationLines, narrationTiming, videoName, sidecar, trackDuration} = require('./narration.cjs');
   const {verifyRenderedOpening} = require('./check-titles.cjs');
+  const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
   const args = process.argv.slice(2);
   try {
     const visualOnly = args.includes('--visual-only');
@@ -349,6 +350,7 @@ if (require.main === module) {
       const original = videoBoards.find(board => board.id === chapter.id).timeline;
       const lines = visualOnly ? [] : narrationLines(story, chapter, scene);
       const file = join(__dirname, '..', 'out', 'video', videoName(story, chapter, scene, voice));
+      if (!visualOnly && existsSync(file)) checkDeliveryEncode(file, {requireAudio: lines.length > 0});
       let timing = {};
       let storyboard;
       if (lines.length) {

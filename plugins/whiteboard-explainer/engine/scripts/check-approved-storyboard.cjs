@@ -4,6 +4,7 @@ const {join, dirname} = require('node:path');
 const {captionMetrics, captionProblems, headingBottom, presentationPixels, presentationProblems} = require('./check-presentation.cjs');
 const {frame, frameRegions} = require('../src/videos/whiteboard/board/compositionLayout.cjs');
 const {eraseEvents, eraserPixels, fixedPenProblems} = require('../src/videos/whiteboard/board/presentationMotion.cjs');
+const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 
 const width = frame.width / 4, height = frame.height / 4, band = Math.floor(frameRegions().caption.y / 4);
 const boardSize = width * band;
@@ -65,6 +66,7 @@ function decode(file, frames) {
 }
 
 function checkApprovedStoryboard(file, review, report, extract) {
+  const browserDelivery = !!checkDeliveryEncode(file);
   const {views, captions, title, wipes} = report.storyboard;
   const story = JSON.parse(readFileSync(join(review, 'ch2-storyboard-checks.json'), 'utf8'));
   if (!views.length || story.map(view => view.id).join() !== views.map(view => view.id).join() ||
@@ -138,7 +140,7 @@ function checkApprovedStoryboard(file, review, report, extract) {
       if (hasLedger) {
         const evidence = JSON.parse(readFileSync(approvals, 'utf8'));
         require('./approved-proofs.cjs').verifyApprovals(ledger,
-          {...evidence, fixedPenCadence: speedIssues.length === 0, eraserEvents: true}, 'video');
+          {...evidence, fixedPenCadence: speedIssues.length === 0, eraserEvents: true, browserDelivery}, 'video');
       }
     }
   }

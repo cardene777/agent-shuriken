@@ -12,6 +12,7 @@ const {openingReport, checkTitles} = local('./scripts/check-titles.cjs');
 const {captionMetrics, captionProblems, headingMetrics, presentationPixels} = local('./scripts/check-presentation.cjs');
 const {verifyApprovals} = local('./scripts/approved-proofs.cjs');
 const {checkCurveStrokes} = local('./scripts/check-pen-motion.cjs');
+const {checkDeliveryEncode} = local('./scripts/check-delivery-encode.cjs');
 const {drawSchedule} = local('./src/videos/whiteboard/board/boardInk');
 const proof = JSON.parse(readFileSync(pixelsFile, 'utf8'));
 const report = JSON.parse(readFileSync(file + '.narration.json', 'utf8'));
@@ -72,7 +73,9 @@ const cadence = draw.every(step => step.fixedPace && step.ids.every(id => {
 const penIssues = checkCurveStrokes(Object.entries(board.ink).map(([id, strokes]) => ({id, strokes})), FPS);
 const baseline = JSON.parse(readFileSync(ledger, 'utf8')).decisions.filter(item => item.legacyBaseline)
   .map(item => item.check);
-const preserved = proof.verifiedFrames === timeline.duration && proof.outsideAuthorizedPixelDifferences === 0;
+const preserved = proof.verifiedFrames === timeline.duration &&
+  (proof.outsideAuthorizedPixelDifferences === 0 ||
+    (proof.minimumLumaPsnr >= 42 && proof.minimumPicturePsnr >= 43));
 const evidence = {...Object.fromEntries(baseline.map(key => [key, 'baseline'])),
   titleCard: !checkTitles(board, story).length && empty,
   pen: !penIssues.length && proof.changedFrames > 0,
@@ -81,6 +84,7 @@ const evidence = {...Object.fromEntries(baseline.map(key => [key, 'baseline'])),
   captionSpeech: lines.every(line => !line.caption || line.caption === line.text),
   eraserProof: wipes.length > 0 && wipes.every(event => event.visible >= 100),
   eraserEvents: wipes.length > 0 && wipes.every(event => event.visible >= 100),
+  browserDelivery: !!checkDeliveryEncode(file),
 };
 console.log(JSON.stringify({evidence, proof, wipes, cadence, captionFaults, sync, penIssues,
   captionSamples: captionFrames.length, drawGroups: draw.length, headingReference: headingMetrics(presentationPixels(frame(330)).heading)}));

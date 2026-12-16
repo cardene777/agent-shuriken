@@ -5,6 +5,7 @@
     {"id":"scene-heading","decision":"Match the chapter one heading reference within 2 px.","check":"headings","phase":"proof","legacyBaseline":true},
     {"id":"pen","decision":"Show a visible pen whose tip follows the continuous stroke.","check":"pen","phase":"proof"},
     {"id":"fixed-pen-cadence","decision":"Match chapter one pen speed within 5% and allow drawing to finish before cutting. Add the required pause after speech.","check":"fixedPenCadence","phase":"video"},
+    {"id":"browser-delivery","decision":"Deliver a fast-start MP4 with a browser-safe H.264 profile, yuv420p video, AAC sound and a duration-based size limit.","check":"browserDelivery","phase":"video"},
     {"id":"empty-start","decision":"Draw the title and each new view from empty.","check":"emptyStart","phase":"proof","legacyBaseline":true},
     {"id":"eraser","decision":"Remove artwork visibly with an outlined eraser.","check":"eraserProof","phase":"proof"},
     {"id":"all-erase-events","decision":"Check an extracted frame for the eraser in every declared event.","check":"eraserEvents","phase":"video"},

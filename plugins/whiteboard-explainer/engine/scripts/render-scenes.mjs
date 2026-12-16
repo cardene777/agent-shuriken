@@ -2,12 +2,13 @@ import {execFileSync} from 'node:child_process';
 import {mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {renderMedia, selectComposition} from '@remotion/renderer';
+import {renderFrames, selectComposition} from '@remotion/renderer';
 import storyModel from './story.cjs';
 import boardModel from './board-model.cjs';
 import videoCheck from './check-video.cjs';
 import titles from './check-titles.cjs';
 import narration from './narration.cjs';
+import deliveryCheck from './check-delivery-encode.cjs';
 import {withRenderer} from './render-project.mjs';
 
 const options = process.argv.slice(2);
@@ -19,6 +20,7 @@ if (!args.length) {
 }
 
 const script = name => fileURLToPath(new URL(name, import.meta.url));
+const encoding = JSON.parse(await readFile(script('./browser-encode.json'), 'utf8'));
 const story = storyModel.readStory();
 const [chapter] = storyModel.selectStory(story, args, 'render').chapters;
 const scene = args[0] === '--scene' ? chapter.scenes[0] : undefined;
@@ -76,12 +78,14 @@ try {
   const frameRange = scene ? sceneRange(scene.id, timeline).frameRange : undefined;
   videoCheck.checkVideo(chapter.id, frameRange, timing, lines);
   const inputProps = {narration: timing};
-  const renderFile = lines.length ? join(staging, 'picture.mp4') : output;
-  await withRenderer(async renderer => {
+  const {assetsInfo, frameCount} = await withRenderer(async renderer => {
     const composition = await selectComposition({...renderer, id: chapter.id, inputProps});
-    await renderMedia({...renderer, composition, inputProps, concurrency: 2, codec: 'h264',
-      scale: scene ? 0.5 : 1, muted: true, frameRange, outputLocation: renderFile});
+    return renderFrames({...renderer, composition, inputProps, concurrency: 2, imageFormat: 'png',
+      scale: scene ? 0.5 : 1, muted: true, frameRange, outputDir: join(staging, 'frames'),
+      onStart: () => {}, onFrameUpdate: () => {}});
   });
+  const picture = ['-framerate', String(FPS), '-start_number', String(assetsInfo.firstFrameIndex),
+    '-i', assetsInfo.imageSequenceName];
   if (lines.length) {
     const [start, end] = frameRange ?? [0, timeline.duration - 1];
     const frames = end - start + 1;
@@ -100,13 +104,18 @@ try {
       const filters = `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=${samples}`;
       audioOptions = ['-af', filters, '-t', String(duration), '-c:a', 'aac', '-b:a', '160k'];
     }
-    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', renderFile, '-i', audioFile,
-      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', ...audioOptions, '-movflags', '+faststart', output], {stdio: 'inherit'});
+    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', ...picture, '-i', audioFile,
+      '-map', '0:v:0', '-map', '1:a:0', '-frames:v', String(frameCount),
+      ...encoding.video, ...audioOptions, ...encoding.container, output], {stdio: 'inherit'});
     const localCues = cues.map(cue => ({...cue, start: cue.start - start, end: cue.end - start}));
     videoCheck.checkAudioSilence(output, lines, localCues, FPS);
     const report = {voice, clips, cues: localCues, fps: FPS, duration};
     await writeFile(narration.sidecar(output), JSON.stringify(report, null, 2) + '\n');
+  } else {
+    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', ...picture, '-an', '-frames:v', String(frameCount),
+      ...encoding.video, ...encoding.container, output], {stdio: 'inherit'});
   }
+  deliveryCheck.checkDeliveryEncode(output, {requireAudio: lines.length > 0});
   const destination = join(dir, name);
   if (!scene) await writeFile(titles.openingReportPath(output), JSON.stringify(titles.openingReport(output, story, chapter)) + '\n');
   await rename(output, destination);

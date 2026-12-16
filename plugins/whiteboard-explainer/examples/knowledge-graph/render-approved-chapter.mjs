@@ -15,6 +15,9 @@ const require = createRequire(join(project, 'package.json'));
 const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
 const narr = require('./scripts/narration.cjs');
+const encoding = require('./scripts/browser-encode.json');
+const [filterOption, videoFilters, ...videoEncoding] = encoding.video;
+const {checkDeliveryEncode} = require('./scripts/check-delivery-encode.cjs');
 const {FPS, timeNarration, videoBoards} = require('./scripts/board-model.cjs');
 const {continuousCaption} = require('./src/videos/whiteboard/board/ContinuousChapter');
 const {writingProgress} = require('./src/videos/whiteboard/board/PresentationChrome');
@@ -138,8 +141,9 @@ try {
     ...(changed.length ? ['-af', `loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,atrim=end_sample=${Math.round(frames * 48000 / FPS)}`] : []),
     '-c:a', 'aac', '-b:a', '160k'];
   execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', concat, '-i', audio,
-    '-map', '0:v:0', '-map', '1:a:0', '-vf', `fps=${FPS},format=yuv420p`, '-frames:v', String(frames),
-    '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', ...encode, '-movflags', '+faststart', output], {stdio: 'inherit'});
+    '-map', '0:v:0', '-map', '1:a:0', filterOption, `fps=${FPS},${videoFilters}`, '-frames:v', String(frames),
+    ...videoEncoding, ...encode, ...encoding.container, output], {stdio: 'inherit'});
+  checkDeliveryEncode(output);
   if (Math.abs(narr.trackDuration(output, 'v:0') - frames / FPS) > 1 / FPS) throw new Error('Picture duration differs from cues');
   checkAudioSilence(output, lines, cues, FPS, pauses);
   const report = {voice, clips, cues, fps: FPS, duration: frames / FPS, storyboard: {views, captions, title, wipes, pauses}};

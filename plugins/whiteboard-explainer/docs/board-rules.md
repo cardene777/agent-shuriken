@@ -14,6 +14,8 @@ Keep the chapter one drawing cadence within 5% in every scene, including importe
 
 For the preserved chapter one export, identify ledger checks that inherit approved legacy artwork. Verify the preserved pixels independently of the new pen and audit its actual captions, title, eraser events and drawing schedule.
 
+Deliver H.264 High video in `yuv420p` at CRF 17 with the fast preset. Keep AAC sound and place the MP4 metadata before the media data. Check the delivered file's profile, pixel format, atom order and duration-based size, then confirm playback advances and presents decoded frames in the review player.
+
 Declare an erase event when a view replaces outgoing artwork. Show the outlined eraser and remove ink along the sweep. Clear temporary ink before the final overview and draw its enclosures after the overview is in view. In the full export, check a frame inside every declared event.
 
 Choose the caption’s relation shape. Declare the items, lay them out with the matching function in `compositionLayout.cjs`, then audit the result. The engine defines the safe area, heading band, art area and caption band in `presentation-layout.json`. Author items in their own coordinates and let the layout compute their positions and arrow ports. Never place parts by hand against the full frame.
