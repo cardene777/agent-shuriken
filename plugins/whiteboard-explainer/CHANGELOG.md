@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Preview methods beside framed source pages and check bibliographic fields against the selected survey.
+
 - Preview ink cards, handwritten footnotes, and tilted notes as source credits with one layout shared by close and whole-sheet stills.
 
 - Connect framed page previews with checked arrows and narration cues. Align content-sized source cards on the lower-right edge of each page.

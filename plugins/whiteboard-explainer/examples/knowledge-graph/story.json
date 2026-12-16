@@ -401,6 +401,25 @@
     },
     {
       "id": "extract-with-rules",
+      "sourcePageRows": [["documents", "patterns", "patterns-sources"], ["pairs-sources", "pairs", "graph"]],
+      "sourcePages": [
+        {
+          "page": "patterns", "id": "patterns-sources", "title": "出典",
+          "line": "fill-the-pattern-caption-5", "phrase": "自分で書いた型を試せます",
+          "entries": [
+            {"row": "Hearst patterns", "kind": "paper", "name": "Hearst patterns", "year": "1992", "venue": "COLING"},
+            {"row": "spaCy Matcher / DependencyMatcher", "kind": "tool", "name": "spaCy Matcher / DependencyMatcher", "detail": "語の並びや係り受けの型を書いて当てる。"}
+          ]
+        },
+        {
+          "page": "pairs", "id": "pairs-sources", "title": "出典",
+          "line": "bootstrap-patterns-caption-6", "phrase": "この繰り返しを使った研究です",
+          "entries": [
+            {"row": "DIPRE / Snowball", "kind": "paper", "name": "DIPRE", "authors": "Brin", "year": "1998"},
+            {"row": "DIPRE / Snowball", "kind": "paper", "name": "Snowball", "authors": "Agichtein & Gravano", "year": "2000"}
+          ]
+        }
+      ],
       "pageRelations": [
         {"from": "documents", "to": "patterns", "label": "形を読む", "line": "read-by-pattern-caption-3", "phrase": "言い回しに目を付けます"},
         {"from": "patterns", "to": "graph", "label": "図にする", "line": "fill-the-pattern-caption-2", "phrase": "入った言葉を箱にし"},

@@ -16,6 +16,9 @@ const args = process.argv.slice(2);
 const creditsAt = args.indexOf('--credits');
 const creditPage = creditsAt < 0 ? undefined : args.splice(creditsAt, 2)[1];
 if (creditsAt >= 0 && !creditPage) throw new Error('Use --credits <page-id>');
+const surveyAt = args.indexOf('--survey');
+const survey = surveyAt < 0 ? undefined : args.splice(surveyAt, 2)[1];
+if (surveyAt >= 0 && !survey) throw new Error('Use --survey <local-html-file>');
 const {chapters} = selectStory(story, args, 'look');
 if (chapters.length !== 1) throw new Error('Use look --chapter <chapter-id>');
 const [chapter] = chapters;
@@ -25,6 +28,7 @@ if (!board.reviewPages) throw new Error(chapter.id + ' has no review pages');
 const require = createRequire(import.meta.url);
 const {checkPageLayout, checkInkCredits} = require('../src/videos/whiteboard/board/pageLayout');
 const {planPageRelations} = require('../src/videos/whiteboard/board/pageRelations');
+const {sourceFrames, planSourceCamera, sourceRelations} = require('../src/videos/whiteboard/board/sourcePages');
 const number = story.chapters.indexOf(chapter) + 1;
 const base = `ch${number}-look`;
 const report = resolve('out', 'video', narrator.videoName(story, chapter, undefined, 'female') + '.narration.json');
@@ -39,6 +43,25 @@ checkPageLayout(board.reviewPages, new Map(state.drawings.filter(item => item.st
   relations.length > 0);
 const spoken = new Map(narrator.narrationLines(story, chapter).map(line => [line.id, line.text]));
 const transitions = planPageRelations(board.reviewPages, relations, spoken);
+const sourceLook = survey && {pages: chapter.sourcePages, rows: chapter.sourcePageRows,
+  label: story.lang === 'ja' ? '出典' : 'Sources'};
+if (sourceLook) {
+  if (!sourceLook.pages?.length || !sourceLook.rows) throw new Error('This chapter has no source page layout');
+  require('./survey-facts.cjs').checkSurveyFacts(sourceLook.pages, survey);
+  const frames = sourceFrames(board.reviewPages, sourceLook.pages, sourceLook.rows);
+  planPageRelations(board.reviewPages, [...relations, ...sourceRelations(sourceLook.pages, sourceLook.label)], spoken, frames);
+  for (const source of sourceLook.pages) {
+    const {page, id} = source;
+    const {from, to: camera} = planSourceCamera(frames, source);
+    const pair = [frames.get(page), frames.get(id)];
+    const left = Math.min(...pair.map(rect => rect.x));
+    const right = Math.max(...pair.map(rect => rect.x + rect.width));
+    if (from.width >= camera.width || (right - left) / camera.width < .85 || pair.some(rect => rect.y < camera.y ||
+        rect.y + rect.height > camera.y + camera.width * 976 / 1920)) {
+      throw new Error(id + ': both pages must fill a centered reading view');
+    }
+  }
+}
 const sample = creditPage && board.reviewPages.find(page => page.id === creditPage);
 if (creditPage) {
   if (!sample || !sample.credits?.length || !relations.length) {
@@ -81,8 +104,8 @@ const creditChoices = ja ? [
 ];
 const creditViews = sample ? [sample, views[0]] : [];
 await withRenderer(async renderer => {
-  async function still(key, id, style, creditLook) {
-    const inputProps = {narration, style, relations, creditLook, page: id === 'whole' ? '' : id};
+  async function still(key, id, style, creditLook, sources) {
+    const inputProps = {narration, style, relations, creditLook, sourceLook: sources, page: id === 'whole' ? '' : id};
     const composition = await selectComposition({...renderer, id: chapter.id + '-look', inputProps});
     await renderStill({...renderer, composition, frame, inputProps,
       imageFormat: 'png', output: join(images, `${key}-${id}.png`)});
@@ -93,15 +116,23 @@ await withRenderer(async renderer => {
   for (const [key] of creditChoices.slice(1)) {
     for (const {id} of creditViews) await still(key, id, 'connected', key.slice('credit-'.length));
   }
+  if (sourceLook) {
+    for (const id of [...sourceLook.pages.map(source => source.page), 'whole']) {
+      await still('source-pages', id, 'connected', undefined, sourceLook);
+    }
+  }
 });
 
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-const rows = (views, choices) => views.map(({id, title}) => `<tr><th scope="row">${escape(title)}</th>${choices.map(([style, name]) => {
-  const image = `${base}/${style}-${id}.png`;
+const shot = (key, id, label) => {
+  const image = `${base}/${key}-${id}.png`;
   const preview = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', join(folder, image), '-vf',
     'scale=768:432', '-frames:v', '1', '-c:v', 'mjpeg', '-f', 'image2pipe', '-']).toString('base64');
-  return `<td><a href="${image}"><img src="data:image/jpeg;base64,${preview}" width="768" height="432" alt="${escape(title + ' ' + name)}"></a></td>`;
-}).join('')}</tr>`).join('\n');
+  return `<a href="${image}"><img src="data:image/jpeg;base64,${preview}" width="768" height="432" alt="${escape(label)}"></a>`;
+};
+const rows = (views, choices) => views.map(({id, title}) =>
+  `<tr><th scope="row">${escape(title)}</th>${choices.map(([style, name]) =>
+    `<td>${shot(style, id, title + ' ' + name)}</td>`).join('')}</tr>`).join('\n');
 const table = (views, choices, className = '') => `<div class="scroll"><table class="${className}">
 <colgroup><col class="label"><col span="${choices.length}"></colgroup>
 <thead><tr><th scope="col">${ja ? '画面' : 'View'}</th>${choices.map(([, name, line]) =>
@@ -110,6 +141,17 @@ const table = (views, choices, className = '') => `<div class="scroll"><table cl
 const heading = ja ? `第${number}章の見た目を比べる` : `Chapter ${number} layout comparison`;
 const cueNames = new Map(chapter.scenes.flatMap((scene, i) =>
   scene.captions.map((_, j) => [storyModel.captionId(scene, j), `${number}-${i + 1} / ${j + 1}`])));
+const sourceShots = sourceLook ? `<section><h2>${sourceLook.label}</h2>
+<p>${ja ? '調査資料に正式な論文名がないものは、資料にある項目名を記載しています。' :
+  'Where the survey omits a paper title, the board uses its entry name.'}</p>
+<div class="source-shots">${sourceLook.pages.map(source => {
+  const title = board.reviewPages.find(page => page.id === source.page).title;
+  return `<figure>${shot('source-pages', source.page, title + ' / ' + source.title)}
+  <figcaption>${escape(title)}${ja ? 'と出典' : ' and sources'}<br>${ja ?
+    `${cueNames.get(source.line)}「${escape(source.phrase)}」の後で両ページを映す` :
+    `Pull back after “${escape(source.phrase)}” (${cueNames.get(source.line)}).`}</figcaption></figure>`;
+}).join('')}<figure class="source-whole">${shot('source-pages', 'whole', views[0].title)}<figcaption>${views[0].title}</figcaption></figure>
+</div></section>` : '';
 const timing = transitions.length ? `<details><summary>${ja ? '矢印を描き始める語り' : 'Narration cues for drawing the arrows'}</summary>
 <ul>${transitions.map(({line, label, phrase}) =>
   `<li>${cueNames.get(line)}　${escape(label)}「${escape(phrase)}」</li>`).join('')}</ul></details>` : '';
@@ -129,12 +171,18 @@ th[scope=row] {padding: 10px 4px;}
 thead th {padding: 12px; background: var(--secondary, #e1ece7); border-radius: 8px;}
 thead span {display: block; font-size: .85em; font-weight: 400;}
 img {display: block; width: 100%; height: auto; background: white;}
+.source-shots {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr)); gap: 12px;}
+.source-shots figure {margin: 0;}
+.source-shots figcaption {padding: 4px 0 8px;}
+.source-whole {grid-column: 1 / -1;}
 a {display: block; border-radius: 7px; overflow: hidden;}
 a:focus-visible {outline: 3px solid #356d71; outline-offset: 2px;}
 </style>
 <main><h1>${heading}</h1>
+${sourceShots}
 ${sample ? `<section><h2>${ja ? '出典欄の三案' : 'Three ways to draw source credits'}</h2>
 ${table(creditViews, creditChoices, 'credits')}</section><h2>${ja ? 'ページ構成' : 'Page layout'}</h2>` : ''}
 ${table(views, alternatives)}${timing}</main></html>`;
 await writeFile(join(folder, base + '.html'), html);
-console.log(`Wrote out/review/${base}.html (${views.length * alternatives.length + creditViews.length * 3} stills)`);
+console.log(`Wrote out/review/${base}.html (${views.length * alternatives.length + creditViews.length * 3 +
+  (sourceLook ? sourceLook.pages.length + 1 : 0)} stills)`);

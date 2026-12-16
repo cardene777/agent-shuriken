@@ -1,5 +1,5 @@
 import {useCurrentFrame} from 'remotion';
-import {icon, leftLabel, type Stroke} from '../part1/chapterCore';
+import {icon, leftLabel, pen, type Stroke} from '../part1/chapterCore';
 import {boardInkFrame, type DrawStroke} from './boardInk';
 import {BOARD, BoardAt} from './boardKit';
 import {BoardStage} from './BoardStage';
@@ -7,11 +7,46 @@ import {CreditInk} from './CreditInk';
 import {creditDetails, creditMetrics, gridPage, pageInkBounds, pageZones, placePageRows, type Credit, type PageLook as Look,
   type CreditLook, type ReviewPage} from './pageLayout';
 import {planPageRelations, type PageRelation} from './pageRelations';
+import {planSourceCamera, sourceCamera, sourceFrames, sourceHeading, sourceMetadata, sourceRelations, sourceSheet, sourceInset, sourceTextInset,
+  type SourcePage, type SourcePageLook} from './sourcePages';
 import type {BoardRect, BoardTimeline} from './timeline';
 
 const ink = '#24343a';
 const accent = '#356d71';
 const secondary = '#53626a';
+
+function FramedBorder({rect, ruleY}: {rect: BoardRect; ruleY: number}) {
+  return <>
+    <rect {...rect} rx={22} fill="#fbfcf9" fillOpacity={.94} stroke="#718b88" strokeWidth={6}/>
+    <path d={`M${rect.x + 28} ${ruleY}H${rect.x + rect.width - 28}`} stroke="#bac9c3" strokeWidth={3}/>
+  </>;
+}
+
+function SourceFrame({rect, page}: {rect: BoardRect; page: SourcePage}) {
+  const x = rect.x + sourceInset;
+  const titleY = rect.y + 62;
+  return <g>
+    <FramedBorder rect={rect} ruleY={rect.y + 105}/>
+    {icon('sources-icon', 'book', x + 34, titleY, 74, accent).draw(1)}
+    {leftLabel('sources-title', page.title, x + 92, titleY, 72, ink).draw(1)}
+    {page.entries.map((entry, index) => {
+      const y = rect.y + 285 + index * 484;
+      const {heading, size} = sourceHeading(entry);
+      return <g key={entry.name}>
+        {index > 0 && pen('source-separator', `M${x} ${y - 144}h${rect.width - 2 * sourceInset}`, '#8da49f', 4).draw(1)}
+        {icon('record-icon', entry.kind === 'paper' ? 'book' : 'tool', x + 42, y, 68, accent).draw(1)}
+        {leftLabel('record-title', heading, x + sourceTextInset, y, size, ink).draw(1)}
+        {sourceMetadata(entry).map(({icon: symbol, text, size: typeSize}, i) => {
+          const baseline = y + 99 + i * 90;
+          return <g key={text}>
+            {symbol && icon('record-detail-icon', symbol, x + 45, baseline, 54, accent).draw(1)}
+            {leftLabel('record-detail', text, x + sourceTextInset, baseline, typeSize, secondary).draw(1)}
+          </g>;
+        })}
+      </g>;
+    })}
+  </g>;
+}
 
 function Plate({strokes}: {strokes: readonly DrawStroke[]}) {
   return <>{strokes.map(stroke => <g key={stroke.id} opacity={stroke.opacity}>{stroke.draw(stroke.progress)}</g>)}</>;
@@ -50,10 +85,7 @@ function GridPage({rect, page, rows, style, overview, creditLook}: {rect: BoardR
   const bounds = rows.map(pageInkBounds);
   const placements = placePageRows(bounds, content);
   return <g>
-    {style !== 'rail' ? <>
-      <rect {...rect} rx={22} fill="#fbfcf9" fillOpacity={.94} stroke="#718b88" strokeWidth={6}/>
-      <path d={`M${rect.x + 28} ${content.y - 16}H${rect.x + rect.width - 28}`} stroke="#bac9c3" strokeWidth={3}/>
-    </> : <>
+    {style !== 'rail' ? <FramedBorder rect={rect} ruleY={content.y - 16}/> : <>
       <rect {...rect} fill="#f9fbf7" fillOpacity={.9}/>
       <path d={`M${rect.x} ${rect.y + rect.height}V${rect.y}H${rect.x + rect.width}`}
         fill="none" stroke="#839e97" strokeWidth={5}/>
@@ -81,9 +113,9 @@ function closeCamera(box: BoardRect, minimumWidth = 1920) {
     width, height: width * 9 / 16};
 }
 
-export function PageLook({timeline, inkById, pages, style, page, relations, creditLook}: {
+export function PageLook({timeline, inkById, pages, style, page, relations, creditLook, sourceLook}: {
   timeline: BoardTimeline; inkById: Readonly<Record<string, readonly Stroke[]>>; pages: readonly ReviewPage[];
-  style: Look; page: string; relations: readonly PageRelation[]; creditLook?: CreditLook;
+  style: Look; page: string; relations: readonly PageRelation[]; creditLook?: CreditLook; sourceLook?: SourcePageLook;
 }) {
   const frame = useCurrentFrame();
   if (style === 'current' && !page) return <BoardAt frame={frame} timeline={timeline} inkById={inkById} showWholeCaption/>;
@@ -94,6 +126,28 @@ export function PageLook({timeline, inkById, pages, style, page, relations, cred
     if (!strokes?.length) throw new Error('The review frame is missing completed ink ' + id);
     return strokes;
   });
+  if (sourceLook) {
+    const frames = sourceFrames(pages, sourceLook.pages, sourceLook.rows);
+    const paired = page && sourceLook.pages.find(source => source.page === page);
+    if (page && !paired) throw new Error('Unknown source pair ' + page);
+    const ids = paired ? [paired.page, paired.id] : [...frames.keys()];
+    const arrows = planPageRelations(pages, [...relations, ...sourceRelations(sourceLook.pages, sourceLook.label)],
+      new Map(timeline.slides.map(slide => [slide.id, slide.caption])), frames)
+      .filter(({from, to}) => ids.includes(from) && ids.includes(to));
+    const camera = paired ? planSourceCamera(frames, paired).to : sourceCamera(frames, ids);
+    return <BoardStage board={sourceSheet(frames)} camera={camera}
+      caption={paired ? '' : state.caption} showWholeCaption>
+      {pages.filter(spec => ids.includes(spec.id)).map(spec => {
+        const rows = spec.revisedContent
+          ? [spec.revisedContent.map(stroke => ({...stroke, progress: 1, opacity: 1, scheduled: 1}))] : spec.rows.map(collect);
+        return <GridPage key={spec.id} style="connected" page={{...spec, credits: []}}
+          rect={frames.get(spec.id)!} rows={rows} overview={!paired}/>;
+      })}
+      {sourceLook.pages.filter(source => ids.includes(source.id)).map(source =>
+        <SourceFrame key={source.id} rect={frames.get(source.id)!} page={source}/>)}
+      {arrows.flatMap(({strokes}) => strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>))}
+    </BoardStage>;
+  }
   const selected = pages.map((spec, index) => ({spec, rect: gridPage(index, style)})).filter(({spec}) => !page || spec.id === page);
   if (!selected.length) throw new Error('Unknown review page ' + page);
   if (style === 'current') {

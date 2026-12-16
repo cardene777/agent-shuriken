@@ -5,11 +5,13 @@ import {BoardPlayer} from './videos/whiteboard/board/boardKit';
 import {PageLook} from './videos/whiteboard/board/PageLook';
 import type {CreditLook, PageLook as Look} from './videos/whiteboard/board/pageLayout';
 import type {PageRelation} from './videos/whiteboard/board/pageRelations';
+import type {SourcePageLook} from './videos/whiteboard/board/sourcePages';
 import {WholeSample, wholeSampleDuration} from './videos/whiteboard/board/WholeSample';
 import {timeNarration, type NarrationTiming} from './videos/whiteboard/board/timeline';
 
 type NarrationProps = {narration: NarrationTiming};
-type LookProps = NarrationProps & {style: Look; page: string; relations: PageRelation[]; creditLook?: CreditLook};
+type LookProps = NarrationProps & {style: Look; page: string; relations: PageRelation[]; creditLook?: CreditLook;
+  sourceLook?: SourcePageLook};
 
 function Whiteboard() {
   return <>
@@ -28,8 +30,8 @@ function Whiteboard() {
         durationInFrames={timeline.duration}
         defaultProps={{narration: {} as NarrationTiming, style: 'current' as Look, page: '', relations: [] as PageRelation[]}}
         calculateMetadata={({props}) => ({durationInFrames: timeNarration(timeline, props.narration, FPS).timeline.duration})}
-        component={({narration, style, page, relations, creditLook}: LookProps) => <PageLook inkById={ink}
-          pages={reviewPages} relations={relations} creditLook={creditLook}
+        component={({narration, style, page, relations, creditLook, sourceLook}: LookProps) => <PageLook inkById={ink}
+          pages={reviewPages} relations={relations} creditLook={creditLook} sourceLook={sourceLook}
           timeline={timeNarration(timeline, narration, FPS).timeline} style={style} page={page}/>} />,
     ] : []
   )}</>;

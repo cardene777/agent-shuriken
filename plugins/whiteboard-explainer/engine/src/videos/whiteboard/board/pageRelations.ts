@@ -41,8 +41,8 @@ const touches = ({x, y}: Point, r: BoardRect) =>
   ((y === r.y || y === bottom(r)) && x > r.x && x < right(r));
 
 export function planPageRelations(pages: readonly ReviewPage[], relations: readonly PageRelation[],
-  narration: ReadonlyMap<string, string>) {
-  const frames = new Map(pages.map(({id}, index) => [id, gridPage(index, 'connected')]));
+  narration: ReadonlyMap<string, string>,
+  frames: ReadonlyMap<string, BoardRect> = new Map(pages.map(({id}, index) => [id, gridPage(index, 'connected')]))) {
   const laid: Segment[] = [];
   const labels: BoardRect[] = [];
   return relations.map(relation => {
