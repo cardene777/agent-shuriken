@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {resolve, join} from 'node:path';
 import {renderStill, selectComposition} from '@remotion/renderer';
@@ -14,7 +14,8 @@ const tools = require('../src/videos/whiteboard/board/pictureStoryboard');
 const story = storyModel.readStory();
 const args = process.argv.slice(2);
 const framed = args.includes('--framed');
-const {chapters} = storyModel.selectStory(story, args.filter(arg => arg !== '--framed'), 'picture-proof');
+const captioned = args.includes('--captioned');
+const {chapters} = storyModel.selectStory(story, args.filter(arg => !['--framed', '--captioned'].includes(arg)), 'picture-proof');
 const chapter = chapters[0];
 const board = boardModel.videoBoards.find(item => item.id === chapter?.id);
 const proof = !framed && board?.continuousProof;
@@ -46,15 +47,38 @@ const methodViews = methodsOnSheet.map(id => {
   return {id, lines, title: name + 'と' + peopleLook.heading,
     solo: {id: tools.peopleId(id), lines, title: peopleLook.heading + '（' + name + '）'}};
 });
-const views = [...(proof ? proof.screens : [...methodViews, ...methodViews.map(view => view.solo)]),
+let views = [...(proof ? proof.screens : [...methodViews, ...methodViews.map(view => view.solo)]),
   {id: 'whole', lines: [last], title: story.lang === 'ja' ? '章末の全体図' : 'Final overview'}];
+let captionedProps;
+if (captioned) {
+  if (!proof?.animation) throw new Error('Captioned proof needs an animated chapter');
+  const {narrationLines, narrationTiming, sidecar, videoName} = require('./narration.cjs');
+  const {animatedPlan} = require('./check-animated-chapter.cjs');
+  const lines = narrationLines(story, chapter);
+  const report = JSON.parse(await readFile(sidecar(resolve('out', 'video', videoName(story, chapter, undefined, 'female'))), 'utf8'));
+  const narration = narrationTiming(lines, report.clips);
+  const {FPS, timeNarration} = boardModel;
+  const timed = timeNarration(board.timeline, narration, FPS);
+  const beats = animatedPlan(board, timed, FPS);
+  const opening = timed.timeline.steps.find(step => step.slideId === lines[0].id && step.type === 'hold');
+  captions.set(lines[0].id, lines[0].text);
+  const titles = new Map(chapter.scenes.flatMap(scene => scene.captions.map((caption, i) =>
+    [storyModel.captionId(scene, i), caption.label ?? scene.title])));
+  captionedProps = {narration, showCaption: true};
+  views = [{id: 'opening', opening: true, frame: opening.start + 1, lines: [lines[0].id],
+    title: story.lang === 'ja' ? '章の冒頭' : 'Chapter opening'},
+  ...beats.map((beat, frame) => ({id: beat.whole ? 'whole-captioned' : beat.line, frame, lines: [beat.line],
+    title: beat.whole ? (story.lang === 'ja' ? '章末の全体図' : 'Final overview') : titles.get(beat.line)}))];
+}
 await withRenderer(async renderer => {
+  const captionedComposition = captioned && await selectComposition({...renderer, id: chapter.id + '-resting', inputProps: captionedProps});
   for (const view of views) {
     const page = view.id === 'whole' ? '' : view.id;
-    const inputProps = proof ? {screenId: page} : {narration: {}, style: 'connected', page,
+    const inputProps = captioned ? captionedProps : proof ? {screenId: page} : {narration: {}, style: 'connected', page,
       relations: chapter.pageRelations ?? [], peopleLook};
-    const composition = await selectComposition({...renderer, id: chapter.id + (proof ? '-proof' : '-look'), inputProps});
-    await renderStill({...renderer, composition, frame: proof ? 0 : board.timeline.duration - 1, inputProps, imageFormat: 'png',
+    const composition = (captioned && !view.opening && captionedComposition) ||
+      await selectComposition({...renderer, id: chapter.id + (view.opening ? '' : proof ? '-proof' : '-look'), inputProps});
+    await renderStill({...renderer, composition, frame: view.frame ?? (proof ? 0 : board.timeline.duration - 1), inputProps, imageFormat: 'png',
       scale: view.id === 'whole' ? 2 : 1,
       output: join(images, view.id + '.png')});
   }

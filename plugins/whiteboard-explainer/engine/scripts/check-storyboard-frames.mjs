@@ -12,10 +12,11 @@ const {readStory} = require('./story.cjs');
 const {videoBoards, FPS, timeNarration} = require('./board-model.cjs');
 const {narrationLines, narrationTiming} = require('./narration.cjs');
 const {worldBounds} = require('../src/videos/whiteboard/board/continuousSheet');
+const {captionBandTop} = require('../src/videos/whiteboard/board/BoardStage');
 const {videoFrame} = require('../src/videos/whiteboard/board/pageFrame');
 const width = 480;
 const height = 270;
-const boardBottom = 256;
+const boardBottom = Math.floor(captionBandTop * height / videoFrame.height);
 const frameBytes = width * height;
 const threshold = 164;
 

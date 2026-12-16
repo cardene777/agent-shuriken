@@ -1,11 +1,12 @@
 import {getLength, getPointAtLength} from '@remotion/paths';
 import {useCurrentFrame} from 'remotion';
-import {Stage, Label} from '../../styles-v2/frame';
+import {Stage} from '../../styles-v2/frame';
 import type {Stroke} from '../part1/chapterCore';
 import {drawSchedule, inkBounds} from './boardInk';
 import {BoardAt} from './boardKit';
 import {BoardWipe} from './BoardWipe';
-import {clusterBounds, joinBounds, openEnclosure, screenArtwork, wholeCamera, worldBounds, type ContinuousProof, type SheetArt} from './continuousSheet';
+import {CaptionBand} from './BoardStage';
+import {clusterBounds, joinBounds, openEnclosure, restingArtworkProblems, screenArtwork, wholeCamera, worldBounds, type ContinuousProof, type SheetArt} from './continuousSheet';
 import {videoFrame} from './pageFrame';
 import {splitCaption, type BoardRect, type BoardTimeline, type NarrationTiming} from './timeline';
 
@@ -63,6 +64,7 @@ export function planContinuousChapter(proof: ContinuousProof, {cues, timeline}: 
   const drawn = new Map<string, number>();
   const erased = new Set<string>();
   const completed = new Set<string>();
+  const artworkProblems: string[] = [];
   for (const [index, entry] of animation.beats.entries()) {
     const cue = cues.find(cue => cue.id === entry.line);
     if (!cue) throw new Error('Missing narration cue ' + entry.line);
@@ -124,6 +126,7 @@ export function planContinuousChapter(proof: ContinuousProof, {cues, timeline}: 
       restingArt = screenArt;
       completed.add(screen.id);
     }
+    artworkProblems.push(...restingArtworkProblems(restingArt, camera).map(problem => entry.line + ': ' + problem));
     beats.push({line: entry.line, start, end, camera, from: motion ? previous.camera : undefined,
       panEnd, show: [...show, ...entry.overview ? whole.enclosures.map(item => item.id) : []], restingArt, draw, wipe, whole: entry.overview});
   }
@@ -132,7 +135,15 @@ export function planContinuousChapter(proof: ContinuousProof, {cues, timeline}: 
   }
   const missingScreens = proof.screens.filter(screen => !completed.has(screen.id));
   if (missingScreens.length) throw new Error('Chapter video never rests on storyboard screens: ' + missingScreens.map(screen => screen.id).join(', '));
+  if (artworkProblems.length) throw new Error(artworkProblems.join('\n'));
   return beats;
+}
+
+export function continuousCaption(frame: number, cues: readonly Cue[], narration: NarrationTiming, fps: number) {
+  const cue = cues.find(cue => frame >= cue.start && frame < cue.end);
+  const audio = cue && narration[cue.id];
+  return cue && audio && splitCaption(audio.caption ?? audio.text ?? '')
+    .filter((_, i) => !i || frame >= cue.start + Math.round((audio.pointing?.['caption:' + i] ?? 0) * fps)).at(-1);
 }
 
 export function enclosureProblems(proof: ContinuousProof) {
@@ -198,10 +209,7 @@ export function ContinuousChapter({beats, timeline, ink, narration, cues, fps}: 
     .filter(item => (shown.has(item.art.id) || item.art.id === wipe?.art.id) && !erased.has(item.art.id) && frame >= item.start);
   const paint = (item: Draw) => <g key={item.art.id + '/' + item.stroke.id}
     transform={`translate(${item.art.x} ${item.art.y}) scale(${item.art.scale})`}>{item.stroke.draw(clamp((frame - item.start + 1) / (item.end - item.start)))}</g>;
-  const cue = cues.find(cue => frame >= cue.start && frame < cue.end);
-  const audio = cue && narration[cue.id];
-  const caption = cue && audio && splitCaption(audio.caption ?? audio.text ?? '')
-    .filter((_, i) => !i || frame >= cue.start + Math.round((audio.pointing?.['caption:' + i] ?? 0) * fps)).at(-1);
+  const caption = continuousCaption(frame, cues, narration, fps);
   const scale = videoFrame.width / camera.width;
   const wipeBox = wipe && joinBounds(wipe.art.strokes.flatMap(stroke => worldBounds(wipe.art, stroke)));
   return <Stage background="#fffef8">
@@ -215,7 +223,6 @@ export function ContinuousChapter({beats, timeline, ink, narration, cues, fps}: 
         w: wipeBox.width + 16, h: wipeBox.height + 16}} p={(frame - wipe.start + 1) / (wipe.end - wipe.start + 1)}
         camera={camera} sketched>{strokes.filter(item => item.art.id === wipe.art.id).map(paint)}</BoardWipe>}
     </g>
-    {caption && <><rect x={70} y={1026} width={1780} height={54} rx={15} fill="#293531"/>
-      <Label x={960} y={1053} fill="#fffef8" fontSize={36}>{caption}</Label></>}
+    {caption && <CaptionBand caption={caption}/>}
   </Stage>;
 }

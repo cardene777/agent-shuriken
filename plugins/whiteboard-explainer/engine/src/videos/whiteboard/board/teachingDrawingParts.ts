@@ -1,5 +1,5 @@
 import {createElement} from 'react';
-import {icon, label, leftLabel, pen, type Stroke} from '../part1/chapterCore';
+import {enclosure, icon, label, leftLabel, pen, type Stroke} from '../part1/chapterCore';
 import {writingWidth, type IconName, type Point} from '../kit';
 import {researcherCharacter, type PictureInk} from './pictureStoryboard';
 
@@ -19,6 +19,13 @@ export type ConnectorStroke = Stroke & {connector: {from: Point; to: Point}};
 
 export function letter(id: string, text: string, x: number, y: number, size = bodySize, color = boardInk) {
   return label(id, text, x, y, size, color);
+}
+
+export function extractedValue(id: string, text: string, at: Point, from: Point, size = bodySize) {
+  const width = writingWidth(text, size) + 32;
+  const box = enclosure(id + '-box', at.x, at.y, width, size * 1.6, boardAccent);
+  const arrow = connector(id + '-arrow', from, {x: at.x, y: at.y - size * .8 - 9}, {accent: true});
+  return [arrow, box, label(id + '-value', text, at.x, at.y, size, boardAccent, [box.id])];
 }
 
 export function symbol(id: string, name: IconName, x: number, y: number, size = bodySize * 1.6,
@@ -101,6 +108,7 @@ export function highlightedSentence(id: string, words: readonly string[], x: num
   let left = x - writingWidth(words.join(''), size) / 2;
   return words.map((word, i) => {
     const stroke = leftLabel(id + '-' + i, word, left, y, size, highlighted.includes(word) ? boardAccent : boardInk);
+    stroke.mark!.material = true;
     left += writingWidth(word, size);
     return highlighted.includes(word) ? {...stroke, connectorAnchor: true as const} : stroke;
   });
@@ -108,8 +116,8 @@ export function highlightedSentence(id: string, words: readonly string[], x: num
 
 export function patternSlot(id: string, kind: Kind | '型', x: number, y: number, width = kind === '場所' ? 150 : 112) {
   const left = x - width / 2, right = x + width / 2;
-  return [{...pen(id + '-outline', `M${left+9} ${y-32} Q${x} ${y-35} ${right-9} ${y-32} Q${right} ${y-31} ${right} ${y-22}
-    V${y+23} Q${right} ${y+32} ${right-9} ${y+32} H${left+9} Q${left} ${y+32} ${left} ${y+23} V${y-22} Q${left} ${y-31} ${left+9} ${y-32}Z`, boardAccent, 5), connectorAnchor: true as const},
+  return [{...pen(id + '-outline', `M${left+9} ${y-38} Q${x} ${y-41} ${right-9} ${y-38} Q${right} ${y-37} ${right} ${y-28}
+    V${y+29} Q${right} ${y+38} ${right-9} ${y+38} H${left+9} Q${left} ${y+38} ${left} ${y+29} V${y-28} Q${left} ${y-37} ${left+9} ${y-38}Z`, boardAccent, 5), connectorAnchor: true as const},
     letter(id + '-kind', kind, x, y, bodySize * .76, boardAccent)];
 }
 

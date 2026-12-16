@@ -6,6 +6,7 @@ import {pageFrameProblems, pageSize, videoFrame} from './pageFrame';
 import type {PictureInk} from './pictureStoryboard';
 import type {BoardRect} from './timeline';
 import {connector, drawingClearance, type ConnectorStroke} from './teachingDrawingParts';
+import {CaptionBand, captionBandTop} from './BoardStage';
 
 export type SheetArt = {id: string; x: number; y: number; scale: number; strokes: readonly Stroke[];
   introductions?: Readonly<Record<string, readonly PictureInk[]>>};
@@ -44,6 +45,42 @@ export function joinBounds(bounds: readonly BoardRect[]): BoardRect {
   const y = Math.min(...bounds.map(box => box.y));
   return {x, y, width: Math.max(...bounds.map(box => box.x + box.width)) - x,
     height: Math.max(...bounds.map(box => box.y + box.height)) - y};
+}
+
+export function restingArtworkProblems(art: readonly SheetArt[], camera: BoardRect) {
+  const issues: string[] = [];
+  const scale = videoFrame.width / camera.width;
+  if (!Number.isFinite(scale) || scale <= 0 || Math.abs(scale - videoFrame.height / camera.height) > scale * 1e-6) {
+    issues.push('The camera must use the same scale on both axes');
+  }
+  const safeArea = {
+    x: camera.x + camera.width * .05, y: camera.y + camera.height * .05,
+    width: camera.width * .90, height: (captionBandTop - 14) / scale - camera.height * .05,
+  };
+  const endpoints = art.flatMap(part => part.strokes.flatMap(stroke => {
+    if (!('connector' in stroke)) return [];
+    const {from, to} = (stroke as ConnectorStroke).connector;
+    return [from, to].map(point => ({x: part.x + point.x * part.scale, y: part.y + point.y * part.scale}));
+  }));
+  for (const part of art) {
+    if (!Number.isFinite(part.scale) || part.scale <= 0) issues.push(part.id + ': use one positive scale for both axes');
+    const strokes = part.strokes.flatMap(stroke => worldBounds(part, stroke).map(bounds => ({stroke, bounds})));
+    for (const {stroke, bounds} of strokes) {
+      if (!fits(safeArea, bounds)) issues.push(part.id + '/' + stroke.id + ': resting window cuts into a part or the caption margin');
+      if (stroke.mark?.kind !== 'text' || stroke.mark.material) continue;
+      const anchors = strokes.filter(candidate => candidate.stroke.mark?.kind !== 'text');
+      const limit = Math.max(66, (stroke.mark.textSize ?? 48) * 1.65) * part.scale;
+      const linked = 'connectorAnchor' in stroke && endpoints.some(point => distance(point, bounds) <= 37 * part.scale);
+      const relation = /^[×✓＝？]+$/u.test(stroke.mark.text ?? '') && strokes.some(other =>
+        other.stroke !== stroke && rectangleGap(bounds, other.bounds) < limit * 1.5 &&
+        (other.stroke.mark?.kind !== 'text' || other.stroke.mark.material ||
+          anchors.some(anchor => rectangleGap(other.bounds, anchor.bounds) <= limit)));
+      if (!linked && !relation && !anchors.some(anchor => rectangleGap(bounds, anchor.bounds) <= limit)) {
+        issues.push(part.id + '/' + stroke.id + ': text needs an adjacent drawing or connector');
+      }
+    }
+  }
+  return issues;
 }
 
 export function wholeCamera(proof: Pick<ContinuousProof, 'art'> & {links: readonly {stroke: Stroke}[]}) {
@@ -365,7 +402,7 @@ export function ContinuousSheet({proof, screenId, grouping}: {proof: ContinuousP
   </Stage>;
 }
 
-export function SheetStill({camera, art}: {camera: BoardRect; art: readonly SheetArt[]}) {
+export function SheetStill({camera, art, caption}: {camera: BoardRect; art: readonly SheetArt[]; caption?: string}) {
   const zoom = videoFrame.width / camera.width;
   return <Stage background="#fffef8">
     <g transform={`scale(${zoom}) translate(${-camera.x} ${-camera.y})`}>
@@ -373,5 +410,6 @@ export function SheetStill({camera, art}: {camera: BoardRect; art: readonly Shee
         {item.strokes.map(stroke => <g key={stroke.id}>{stroke.draw(1)}</g>)}
       </g>)}
     </g>
+    {caption && <CaptionBand caption={caption}/>}
   </Stage>;
 }

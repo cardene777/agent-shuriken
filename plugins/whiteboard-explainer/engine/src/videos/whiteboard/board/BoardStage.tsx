@@ -29,11 +29,13 @@ function BoardFrame() {
   </>;
 }
 
-function CaptionBand({caption}: {caption: string}) {
+export const captionBandTop = 976;
+
+export function CaptionBand({caption}: {caption: string}) {
   const width = 1800;
   const fontSize = Math.min(38, (width - 96) / writingWidth(caption, 1));
   return <g>
-    <rect x={960 - width / 2} y="976" width={width} height="64" rx="20" fill="#273940" opacity=".78"/>
+    <rect x={960 - width / 2} y={captionBandTop} width={width} height="64" rx="20" fill="#273940" opacity=".78"/>
     <Label x={960} y={1008} fontSize={fontSize}
       fontWeight={650} fill="#fffff9">{caption}</Label>
   </g>;

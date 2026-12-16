@@ -965,6 +965,21 @@ try {
     assert.ok(states.researchNames.includes('marie'));
     assert.ok(states.awardNames.includes('alias'));
   });
+  await check('resting-artwork-rejects-stretched-cameras-clipping-and-loose-text', () => {
+    run('node', ['-e', `
+      require('./scripts/board-model.cjs');
+      const assert = require('node:assert/strict');
+      const {restingArtworkProblems} = require('./src/videos/whiteboard/board/continuousSheet');
+      const {letter, patternSlot} = require('./src/videos/whiteboard/board/teachingDrawingParts');
+      const camera = {x: 0, y: 0, width: 1920, height: 1080};
+      const part = {id: 'slot', x: 0, y: 0, scale: 1, strokes: patternSlot('slot', 'Person', 960, 500)};
+      assert.deepEqual(restingArtworkProblems([part], camera), []);
+      assert.match(restingArtworkProblems([part], {...camera, height: 940}).join(), /same scale/);
+      assert.match(restingArtworkProblems([{...part, y: 455}], camera).join(), /caption margin/);
+      assert.match(restingArtworkProblems([{...part, strokes: [...part.strokes, letter('loose', 'Word', 400, 700)]}], camera)
+        .join(), /loose: text needs/);
+    `], example);
+  });
   await check('scene-list-keeps-previously-rendered-chapters', async () => {
     const {chapters} = await json(path.join(example, 'story.json'));
     const [first, second] = chapters;

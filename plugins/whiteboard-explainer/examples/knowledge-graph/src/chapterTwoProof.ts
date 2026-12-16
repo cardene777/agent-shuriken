@@ -1,7 +1,7 @@
 import story from '../story.json';
 import {sourceDocumentPage} from './videos/whiteboard/board/teachingParts';
 import type {ContinuousProof, Overview, SheetArt, SheetWindow} from './videos/whiteboard/board/continuousSheet';
-import {bubble, computer, connector, connectorLabel, documentStack, graphEdge, graphNode, highlightedSentence, letter,
+import {bubble, computer, connector, connectorLabel, documentStack, extractedValue, graphEdge, graphNode, highlightedSentence, letter,
   pairMark, paperSheet, patternSlot, researcher, resultMark, symbol, toolPart, type Hair, type Pose} from './videos/whiteboard/board/teachingDrawingParts';
 
 const {terms} = story.example;
@@ -64,7 +64,7 @@ const drawings: Omit<SheetArt, 'x' | 'y' | 'scale'>[] = [
     ...pairMark('known', 2651, 1131), letter('known-label', '分かっている組', 2651, 1220, 42),
   ]},
   {id: 'pairs', introductions: {dipre, snowball}, strokes: [
-    connector('pair-to-pattern', p(2485, 1149), p(2108, 1317), {bend: p(2225, 1135), accent: true}),
+    connector('pair-to-pattern', p(2485, 1149), p(2108, 1310), {bend: p(2225, 1135), accent: true}),
     connector('pattern-to-pair', p(2406, 1378), p(2815, 1131), {bend: p(3010, 1360), accent: true}),
     ...dipre, ...snowball,
   ]},
@@ -212,9 +212,15 @@ const animation: NonNullable<ContinuousProof['animation']> = {
   },
   temporary: [
     place('source-documents', [...documentPage.title, ...documentPage.documents.flatMap(({outline, words}) => [...outline, ...words])]),
-    place('filled-words', highlightedSentence('names', [terms.marie, '　', terms.university, '　', terms.radioactivity],
-      722, 1020, [terms.marie, terms.university, terms.radioactivity], 46)),
-    place('nonmatch', [letter('found', '発見した', 478, 1100), resultMark('no', '×', 660, 1100)]),
+    place('filled-words', [
+      ...extractedValue('person-value', terms.marie, p(378, 1000), p(538, 837), 46),
+      ...extractedValue('place-value', terms.university, p(750, 1000), p(751, 837), 46),
+      ...extractedValue('subject-value', terms.radioactivity, p(1040, 1000), p(962, 837), 46),
+    ]),
+    place('nonmatch', [
+      connector('contrast', p(1159, 829), p(1049, 900), {accent: true}),
+      letter('found', '発見した', 1030, 938), resultMark('no', '×', 1175, 938, 54),
+    ]),
     place('search-example', [symbol('search', 'search', 2410, 1080, 155), ...searchDocument.outline, ...searchDocument.words]),
     place('award-example', [...highlightedSentence('award', story.example.material[1], 720, 1502, [], 46),
       ...patternSlot('person', '人', 404, 1622), letter('particle', 'は', 504, 1622, 40),
@@ -256,13 +262,13 @@ export const chapterTwoProof: ContinuousProof = {
     view('reading', '読みきれない', ['read-by-pattern-caption-2'], ['sentence'], 0, 0, 1450),
     view('patterns', '文の型', ['read-by-pattern-caption-4', 'fill-the-pattern-caption-5'], ['sentence', 'discovery'], 68, 492, 1810),
     view('graph', '図になる', ['fill-the-pattern-caption-2', 'fill-the-pattern-caption-4'], ['discovery', 'radium'], 1230, 340, 1820),
-    view('pairs', '型を増やす', ['bootstrap-patterns-caption-4', 'bootstrap-patterns-caption-6'], ['radium', 'known', 'new-pattern'], 1860, 779, 1810),
+    view('pairs', '型を増やす', ['bootstrap-patterns-caption-4', 'bootstrap-patterns-caption-6'], ['radium', 'known', 'new-pattern'], 1805, 786, 1920),
     view('wrong', '間違いも増える', ['bootstrap-patterns-caption-7'], ['new-pattern', 'wrong-pattern'], 850, 1100, 1680),
     view('limits', '届かない所', ['where-patterns-stop-caption-3', 'where-patterns-stop-caption-4'], [], 0, 1050, 1460),
   ],
   links: [
     {showIn: 'patterns', reason: '文の場所を型に入れる', from: {art: 'sentence', stroke: 'research-2'},
-      to: {art: 'patterns', stroke: 'where-outline'}, stroke: connector('sentence-to-pattern', p(737, 659), p(751, 738), {accent: true})},
+      to: {art: 'patterns', stroke: 'where-outline'}, stroke: connector('sentence-to-pattern', p(737, 659), p(751, 731), {accent: true})},
     {showIn: 'graph', reason: '発見の型から人物を図に入れる', from: {art: 'discovery', stroke: 'what-outline'},
       to: {art: 'graph', stroke: 'pierre-outline'}, stroke: connector('pattern-to-graph', p(1660, 877), p(1810, 877), {accent: true})},
     {showIn: 'pairs', reason: '図のラジウムを分かっている組に戻す', from: {art: 'radium', stroke: 'radium-outline'},
