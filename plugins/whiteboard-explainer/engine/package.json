@@ -11,6 +11,7 @@
     "check:video": "node scripts/check-video.cjs",
     "stills": "node scripts/stills.mjs",
     "look": "node scripts/look.mjs",
+    "parts-gallery": "node scripts/parts-gallery.mjs",
     "picture-proof": "node scripts/picture-proof.mjs",
     "scene-list": "node scripts/make-pages.cjs",
     "render": "node scripts/render-scenes.mjs",

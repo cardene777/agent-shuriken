@@ -1,0 +1,137 @@
+import {icon, label, leftLabel, pen, type Stroke} from '../part1/chapterCore';
+import {writingWidth, type IconName, type Point} from '../kit';
+import {researcherCharacter, type PictureInk} from './pictureStoryboard';
+
+export const bodySize = 48;
+export const drawingClearance = 12;
+export const boardInk = '#283330';
+export const boardAccent = '#a63f23';
+export type Pose = 'pointing' | 'holding' | 'thinking' | 'waving';
+export type Hair = 'arc' | 'wave' | 'round';
+export type Kind = '人' | '場所' | '物' | '年';
+export type ConnectorStroke = Stroke & {connector: {from: Point; to: Point}};
+
+export function letter(id: string, text: string, x: number, y: number, size = bodySize, color = boardInk) {
+  return label(id, text, x, y, size, color);
+}
+
+export function symbol(id: string, name: IconName, x: number, y: number, size = bodySize * 1.6,
+  color = boardInk) {
+  return icon(id, name, x, y, size, color);
+}
+
+export function researcher(id: string, source: string, name: string, x: number, y: number,
+  pose: Pose, hair: Hair, scale = .84): PictureInk[] {
+  const point = (dx: number, dy: number) => `${x + dx * scale} ${y + dy * scale}`;
+  const gesture: Record<Pose, string> = {
+    pointing: `M${point(87,74)} Q${point(122,78)} ${point(149,24)} l18 -7`,
+    holding: `M${point(87,74)} Q${point(131,110)} ${point(166,88)}`,
+    thinking: `M${point(91,82)} Q${point(52,66)} ${point(50,25)} l10 -11`,
+    waving: `M${point(-87,74)} Q${point(-133,59)} ${point(-145,0)} m0 4 l-13 -15 m14 12 l-1 -18`,
+  };
+  return [...researcherCharacter(id, source, name, x, y, scale, boardInk, hair, bodySize * .89),
+    pen(id + '-gesture', gesture[pose], boardInk, 6 * scale)];
+}
+
+export function bubble(id: string, words: string, x: number, y: number, size = bodySize * .75) {
+  const w = writingWidth(words, size) / 2 + 26;
+  const height = Math.max(30, size * .74);
+  const top = y - height, bottom = y + height;
+  return [pen(id + '-outline', `M${x-w} ${y} Q${x-w} ${top} ${x} ${top} Q${x+w} ${top} ${x+w} ${y}
+    Q${x+w} ${bottom} ${x+18} ${bottom} l-20 16 3 -16 Q${x-w} ${bottom} ${x-w} ${y}Z`, boardInk, 5),
+    letter(id + '-words', words, x, y, size)];
+}
+
+export function paperSheet(id: string, title: string, year: number, x: number, y: number,
+  width = Math.max(220, writingWidth(title, 38) + 44)): PictureInk[] {
+  const left = x - width / 2, right = x + width / 2;
+  return [
+    {...pen(id + '-sheet', `M${left} ${y-100} H${right-36} L${right} ${y-64} V${y+100} H${left} Z`, boardInk, 7), paperFor: id},
+    pen(id + '-fold', `M${right-36} ${y-100} v36 h36`, boardInk, 5),
+    letter(id + '-title', title, x, y - 24, 38, boardAccent),
+    letter(id + '-year', year + '年', x, y + 48, 38),
+  ];
+}
+
+export function documentStack(id: string, x: number, y: number, count = '', scale = 1, sheets = 4) {
+  const point = (dx: number, dy: number) => `${x + dx * scale} ${y + dy * scale}`;
+  return [
+    pen(id + '-top', `M${point(-150,-92)} L${point(100,-94)} L${point(149,7)} L${point(-100,12)} Z`, boardInk, 8 * scale),
+    ...Array.from({length: sheets}, (_, i) => {
+      const offset = (i + 1) * 16;
+      return pen(id + '-sheet-' + i, `M${point(-150,-92 + offset)} L${point(-100,12 + offset)} L${point(149,7 + offset)} L${point(141,-9 + offset)}`, boardInk, 7 * scale);
+    }),
+    pen(id + '-writing', `M${point(-97,-68)} L${point(67,-68)} M${point(-86,-40)} L${point(78,-40)} M${point(-72,-16)} L${point(38,-16)}`, boardInk, 5 * scale),
+    ...(count ? [letter(id + '-count', count, x, y + (99 + sheets * 5) * scale, bodySize * scale, boardAccent)] : []),
+  ];
+}
+
+export function computer(id: string, x: number, y: number, expression: 'question' | 'ready' = 'question', scale = 1) {
+  const point = (dx: number, dy: number) => `${x + dx * scale} ${y + dy * scale}`;
+  return [
+    pen(id + '-screen', `M${point(-132,-95)} Q${point(0,-104)} ${point(131,-95)} Q${point(150,-93)} ${point(149,-75)}
+      L${point(149,65)} Q${point(149,81)} ${point(131,82)} H${x-134*scale}
+      Q${point(-150,81)} ${point(-149,65)} L${point(-149,-75)} Q${point(-150,-93)} ${point(-132,-95)}Z`, boardInk, 9 * scale),
+    pen(id + '-stand', `M${point(-32,84)} L${point(-43,133)} H${x+43*scale} L${point(32,84)} M${point(-64,134)} H${x+64*scale}`, boardInk, 8 * scale),
+    pen(id + '-face', `M${point(-65,-34)} L${point(-65,-24)} M${point(65,-34)} L${point(65,-24)}
+      M${point(-20,25)} Q${point(0,expression === 'question' ? 5 : 45)} ${point(20,25)}`, boardInk, 9 * scale),
+    ...(expression === 'question' ? [letter(id + '-question', '？', x + 127 * scale, y - 154 * scale, bodySize * 1.4 * scale, boardAccent)] : []),
+  ];
+}
+
+export function highlightedSentence(id: string, words: readonly string[], x: number, y: number,
+  highlighted: readonly string[] = [], size = bodySize) {
+  let left = x - writingWidth(words.join(''), size) / 2;
+  return words.map((word, i) => {
+    const stroke = leftLabel(id + '-' + i, word, left, y, size, highlighted.includes(word) ? boardAccent : boardInk);
+    left += writingWidth(word, size);
+    return stroke;
+  });
+}
+
+export function patternSlot(id: string, kind: Kind, x: number, y: number, width = kind === '場所' ? 150 : 112) {
+  const left = x - width / 2, right = x + width / 2;
+  return [pen(id + '-outline', `M${left+9} ${y-32} Q${x} ${y-35} ${right-9} ${y-32} Q${right} ${y-31} ${right} ${y-22}
+    V${y+23} Q${right} ${y+32} ${right-9} ${y+32} H${left+9} Q${left} ${y+32} ${left} ${y+23} V${y-22} Q${left} ${y-31} ${left+9} ${y-32}Z`, boardAccent, 5),
+    letter(id + '-kind', kind, x, y, bodySize * .76, boardAccent)];
+}
+
+export function graphNode(id: string, name: string, kind: Kind, x: number, y: number,
+  width = Math.max(220, writingWidth(name, bodySize) + 52)) {
+  const left = x - width / 2, right = x + width / 2;
+  return [
+    pen(id + '-outline', `M${left+12} ${y-38} Q${x} ${y-39} ${right-12} ${y-38} Q${right} ${y-37} ${right} ${y-24}
+      V${y+24} Q${right} ${y+38} ${right-12} ${y+38} H${left+12} Q${left} ${y+38} ${left} ${y+24} V${y-24} Q${left} ${y-37} ${left+12} ${y-38}Z`, boardInk, 6),
+    letter(id + '-name', name, x, y), letter(id + '-kind', kind, right - 33, y - 68, 28, boardAccent),
+  ];
+}
+
+export function connector(id: string, from: Point, to: Point, options: {bend?: Point; arrow?: boolean; accent?: boolean} = {}): ConnectorStroke {
+  const start = options.bend ?? from;
+  const length = Math.hypot(to.x - start.x, to.y - start.y);
+  const dx = (to.x - start.x) / length, dy = (to.y - start.y) / length;
+  const tip = `${to.x} ${to.y}`;
+  const shaft = options.bend ? `Q${start.x} ${start.y} ${tip}` : `L${tip}`;
+  const head = options.arrow === false ? '' :
+    ` L${to.x - 18*dx - 12*dy} ${to.y - 18*dy + 12*dx} L${tip} L${to.x - 18*dx + 12*dy} ${to.y - 18*dy - 12*dx}`;
+  return {...pen(id, `M${from.x} ${from.y} ${shaft}${head}`, options.accent ? boardAccent : boardInk, 7), connector: {from, to}};
+}
+
+export function graphEdge(id: string, from: Point, to: Point, words: string, labelAt: Point) {
+  return [connector(id, from, to, {accent: true}), letter(id + '-label', words, labelAt.x, labelAt.y, 36)];
+}
+
+export function pairMark(id: string, x: number, y: number, scale = 1) {
+  return [symbol(id + '-person', 'person', x - 104 * scale, y, 75 * scale),
+    connector(id + '-link', {x: x - 43 * scale, y}, {x: x + 43 * scale, y}, {arrow: false}),
+    symbol(id + '-tag', 'tag', x + 104 * scale, y, 75 * scale)];
+}
+
+export function resultMark(id: string, mark: '×' | '✓' | '＝？', x: number, y: number, size = bodySize * 1.5) {
+  return letter(id, mark, x, y, size, boardAccent);
+}
+
+export function toolPart(id: string, name: string, x: number, y: number): PictureInk[] {
+  return [{...symbol(id + '-tool', 'tool', x - 84, y, 90), toolFor: id},
+    letter(id + '-name', name, x + 43, y, bodySize, boardAccent)];
+}

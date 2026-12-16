@@ -4,6 +4,7 @@ import {videoBoards} from './videoBoards';
 import {BoardPlayer} from './videos/whiteboard/board/boardKit';
 import {PageLook} from './videos/whiteboard/board/PageLook';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
+import {galleryEntries, galleryFrame, PartsGallery} from './videos/whiteboard/board/partsGallery';
 import {ContinuousSheet} from './videos/whiteboard/board/continuousSheet';
 import type {PeopleLook} from './videos/whiteboard/board/pictureStoryboard';
 import type {CreditLook, PageLook as Look} from './videos/whiteboard/board/pageLayout';
@@ -18,6 +19,8 @@ type LookProps = NarrationProps & {style: Look; page: string; relations: PageRel
 
 function Whiteboard() {
   return <>
+    <Composition id="drawing-part" {...galleryFrame} fps={FPS} durationInFrames={1}
+      defaultProps={{partId: galleryEntries[0].id as typeof galleryEntries[number]['id']}} component={PartsGallery}/>
     <Composition id="whole-whiteboard" {...videoFrame} fps={FPS}
       durationInFrames={wholeSampleDuration(boards)} component={() => <WholeSample sheets={boards}/>}/>
     {videoBoards.map(({id, ink, timeline}) =>

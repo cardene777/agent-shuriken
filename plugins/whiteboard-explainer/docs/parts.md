@@ -1,0 +1,89 @@
+# Whiteboard drawing parts
+
+Body text defaults to 48 px. When scaling a drawing, measure its outline and lettering together in the resting view. Use neutral outlines and gestures to distinguish researchers without modelling real faces.
+
+Run `npm run parts-gallery` to render the same parts together.
+
+## Researcher
+
+Name, position, pose, neutral hair and scale. Draw head, hair, shoulders, face, name and gesture. The figure is about 3.3 body lines tall. Leave space below the shoulder line for the name. The available poses are pointing, holding paper, thinking and waving.
+
+![Researcher](assets/parts/researcher.webp)
+
+## Speech bubble
+
+Pass a few words and the position. Draw the contour and tail first, then letter at 0.75× body size. The width comes from the text plus 26 px of padding per side.
+
+![Speech bubble](assets/parts/bubble.webp)
+
+## Paper sheet
+
+Pass a short title, verified year and position. Draw the sheet and fold before lettering the two lines at 0.8× body size. Keep the title at least 10 px below the fold.
+
+![Paper sheet](assets/parts/paper.webp)
+
+## Document stack
+
+Pass position, optional count, scale and sheet count. Draw the top outline, exposed edges and writing, then label the count. The top is about six body lines wide.
+
+![Document stack](assets/parts/stack.webp)
+
+## Computer
+
+Pass a position, expression and scale. Draw screen, stand and face. The question variant ends with a question mark about 1.4× body size above the screen.
+
+![Computer](assets/parts/computer.webp)
+
+## Highlighted sentence
+
+Pass exact text as ordered spans, the centre, and which spans to emphasize. Write from left to right at body size and keep the sentence on one line.
+
+![Highlighted sentence](assets/parts/sentence.webp)
+
+## Pattern slots
+
+Choose 人, 場所, 物, or 年 and pass the centre and optional width. Draw the outline first, then the kind at 0.76× body size. Spread out labels and particles beside the slots.
+
+![Pattern slots](assets/parts/slots.webp)
+
+## Graph node
+
+Pass name, kind, centre and optional width. Draw outline, name at body size and kind at about 0.6×. Automatic width leaves about 26 px of padding per side.
+
+![Graph node](assets/parts/node.webp)
+
+## Labelled edge
+
+Give source and target points plus a label position. Draw the shaft and head, then the label at 0.75× body size. Preserve 12 px of clearance along the arrow.
+
+![Labelled edge](assets/parts/edge.webp)
+
+## Pair mark
+
+Pass centre and scale. Draw a person, linking line and tag in that order. Icons are about 1.6 body lines high with clear space on both ends of the line.
+
+![Pair mark](assets/parts/pair.webp)
+
+## Result marks
+
+Choose ×, ✓ or ＝？ and pass the position. Write the mark at 1.5× body size. Leave room around it so it identifies one result.
+
+![Result marks](assets/parts/marks.webp)
+
+## Tool
+
+Pass the tool name and centre. Draw a wrench about 1.9 body lines high, then its name at body size with space after the icon.
+
+![Tool](assets/parts/tool.webp)
+
+## Short connector
+
+Pass endpoints, optionally one control point, and whether to draw a head. Draw the shaft first, then the head. Keep the entire line and endpoints inside one resting view, with 12 px of clearance from other marks.
+
+![Short connector](assets/parts/connector.webp)
+
+## Board label
+
+Pass the words, centre and optional size and ink. Write the short label from left to right at body size by default. Keep it next to the mark it names. The engine uses its current Japanese font.
+
+![Board label](assets/parts/label.webp)

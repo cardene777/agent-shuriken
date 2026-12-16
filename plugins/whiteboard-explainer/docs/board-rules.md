@@ -1,6 +1,6 @@
 # Board rules
 
-Compose one illustration along a flowing path, with large and small drawings that feed into each other. Continue an existing underline, outline or arrow as part of the next drawing. Place overlapping 16:9 camera windows after drawing the composition. Keep the focal idea inside a 5% inset and let shared drawing strokes continue across the window edge. Place short labels near the mark they describe. Use mostly ink colour with one accent. See the [visual references](references.md).
+Compose one illustration, then place overlapping 16:9 camera windows around its ideas. Centre each focal drawing and keep text and marks inside a 5% inset. A short straight or gently curved line can show how two nearby drawings relate. Keep its ends and shaft fully visible in every resting view that contains it, and at least 12 px from other strokes and text. Use the [drawing parts](parts.md) for recurring marks and the [visual references](references.md) for pacing ideas.
 
 ## Use words and pictures where they teach the method
 
@@ -20,7 +20,7 @@ Pull back at the end to fit the illustration to the frame using its ink bounds. 
 
 ## Lay out the marks
 
-For the storyboard, place `continuousProof.art` and its attached `links`, then define `screens` with an overlapping camera, focal drawing and approved caption IDs. Declare introduction cues in `chapter.methodPreview`. Run `npm run picture-proof -- --chapter <chapter-id>` before audio or video. The board check verifies the screen aspect ratio, the resting view, the 5% safe area, and the illustrations in the naming line, repeated heading positions, equal cells, detached links and the overall fill.
+For the storyboard, place `continuousProof.art` and its attached `links`, then define `screens` with an overlapping camera, focal drawing and approved caption IDs. Declare introduction cues in `chapter.methodPreview`. Run `npm run picture-proof -- --chapter <chapter-id>` before audio or video. The board check verifies the screen aspect ratio, the resting view, the 5% safe area, and the illustrations in the naming line, repeated heading positions, clipped strokes, lines too close to other ink, detached links and the overall fill.
 
 For the animated reading views, use `teachingView` to select complete regions on a sheet and `frameTeachingSlides` to zoom and center their ink above the caption band. The ink must fill at least 75% of the usable height or 85% of the width. Keep each blank band above and below the ink within 15% and each vertical gap within the ink within 16% of the usable height. Stack wide drawings vertically or give them separate reading views. The board and video checks also flag ink clipped at a settled camera position. When showing a deliberately wrong pair, draw generic person and object marks with a cross.
 
