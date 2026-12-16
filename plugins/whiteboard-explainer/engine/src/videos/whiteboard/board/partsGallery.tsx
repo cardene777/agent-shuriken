@@ -1,5 +1,6 @@
 import {openEnclosure} from './continuousSheet';
 import {inkBounds} from './boardInk';
+import {referenceIllustration} from './referenceIllustrations';
 import {blackboardEraser, bubble, computer, connector, documentStack, graphEdge, graphNode, highlightedSentence, letter,
   pairMark, paperSheet, patternSlot, researcher, resultMark, symbol, toolPart} from './teachingDrawingParts';
 
@@ -21,6 +22,22 @@ export const galleryEntries = [
   {id: 'enclosure', ja: '開いた囲み線', en: 'Open enclosure'},
   {id: 'eraser', ja: '黒板消し', en: 'Blackboard eraser'},
   {id: 'label', ja: '添え書き', en: 'Board label'},
+  {id: 'peep-bun', ja: 'お団子髪の人物と顔', en: 'Peep with bun, bust and head', source: {
+    name: 'Open Peeps 16', license: 'CC0 1.0',
+    url: 'https://cdn.prod.website-files.com/5e51c674258ffe10d286d30a/5e535216550b76cb4af21e3d_peep-16.svg',
+  }},
+  {id: 'peep-curls', ja: '巻き髪の人物', en: 'Peep with curls', source: {
+    name: 'Open Peeps 23', license: 'CC0 1.0',
+    url: 'https://cdn.prod.website-files.com/5e51c674258ffe10d286d30a/5e535367f5fa1a2eedf59e1d_peep-23.svg',
+  }},
+  {id: 'flask', ja: 'フラスコ', en: 'Flask', source: {
+    name: 'Tabler Icons', license: 'MIT',
+    url: 'https://github.com/tabler/tabler-icons/blob/v3.46.0/icons/outline/flask.svg',
+  }},
+  {id: 'medal', ja: 'メダル', en: 'Medal', source: {
+    name: 'Tabler Icons', license: 'MIT',
+    url: 'https://github.com/tabler/tabler-icons/blob/v3.46.0/icons/outline/medal-2.svg',
+  }},
 ] as const;
 
 const drawings = {
@@ -56,6 +73,11 @@ const drawings = {
     openEnclosure('boundary', {x: 510, y: 417, width: 840, height: 254})],
   eraser: () => blackboardEraser('eraser', 960, 540, 148, 245),
   label: () => [letter('large', '研究した場所', 960, 445, 69), letter('small', 'パリ大学', 960, 602, 48)],
+  'peep-bun': () => [referenceIllustration('bust', 'peep-bun', 840, 540, 218),
+    referenceIllustration('head', 'peep-bun-head', 1080, 540, 126)],
+  'peep-curls': () => [referenceIllustration('bust', 'peep-curls', 960, 540, 218)],
+  flask: () => [referenceIllustration('flask', 'flask', 960, 540, 191)],
+  medal: () => [referenceIllustration('medal', 'medal', 960, 540, 191)],
 };
 
 export function PartsGallery({partId}: {partId: keyof typeof drawings}) {

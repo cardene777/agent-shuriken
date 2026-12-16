@@ -4,6 +4,19 @@
 
 同じ部品の静止画をまとめるには `npm run parts-gallery` を使います。
 
+## 外部の線画
+
+`referenceIllustration`に絵の種類、中心、輪郭の高さを渡します。輪郭を順に描き、色と線の太さをそろえます。枠に入れる時は描画後の輪郭で余白を測り、補助の絵は本文3行分の高さまでに収めます。
+
+| 部品 | 出典とライセンス |
+| --- | --- |
+| お団子髪の人物と顔 | [パブロ・スタンリーのOpen Peeps 16](https://cdn.prod.website-files.com/5e51c674258ffe10d286d30a/5e535216550b76cb4af21e3d_peep-16.svg)、CC0 1.0。髪、顔、肩を線画にしました。 |
+| 巻き髪の人物 | [パブロ・スタンリーのOpen Peeps 23](https://cdn.prod.website-files.com/5e51c674258ffe10d286d30a/5e535367f5fa1a2eedf59e1d_peep-23.svg)、CC0 1.0。髪、顔、シャツの輪郭を線画にしました。 |
+| フラスコ | [Tabler Iconsのフラスコ](https://github.com/tabler/tabler-icons/blob/v3.46.0/icons/outline/flask.svg)、MIT。 |
+| メダル | [Tabler Iconsのメダル](https://github.com/tabler/tabler-icons/blob/v3.46.0/icons/outline/medal-2.svg)、MIT。 |
+
+人物は髪の輪郭で描き分けます。元の絵のファイルとライセンス本文は[外部素材の記録](../NOTICE.md)にあります。
+
 ## 研究者
 
 名前、位置、しぐさ、髪の輪郭、倍率を指定します。頭、髪、肩、表情、名前、腕の順に描きます。頭から肩まで本文の約3.3行分を使い、名前は肩の線から離します。指す、持つ、考える、手を振るしぐさを切り替えます。

@@ -3,6 +3,7 @@ import story from '../story.json';
 import {Stage} from './videos/styles-v2/frame';
 import {CaptionBand} from './videos/whiteboard/board/BoardStage';
 import {videoFrame} from './videos/whiteboard/board/pageFrame';
+import {illustrationInkWidth, referenceIllustration} from './videos/whiteboard/board/referenceIllustrations';
 import {boardAccent, boardInk, connector, letter, symbol}
   from './videos/whiteboard/board/teachingDrawingParts';
 import {Trace, writingWidth} from './videos/whiteboard/kit';
@@ -42,15 +43,15 @@ function patternRoot(): Node {
 
 function rejected(id: string, x: number, y: number): Node {
   const width = 249, height = 104;
-  const tagX = x + 31, crossX = x + 84;
-  const tag = symbol(id + '-tag', 'tag', tagX, y, 48);
+  const crossX = x + 81;
   const cross = pen(id + '-cross',
-    `M${crossX - 9} ${y - 15}l18 30 M${crossX + 9} ${y - 15}l-18 30`, boardInk, 7);
+    `M${crossX - 10} ${y - 15}q10 13 20 30 M${crossX + 10} ${y - 15}q-10 13 -20 30`,
+    boardInk, illustrationInkWidth);
   return {x, y, width, height, ink: [
     roundedBox(id, x, y, width, height),
-    symbol(id + '-person', 'person', x - 70, y, 54),
-    pen(id + '-link', `M${x - 21} ${y}h9`, boardInk, 5),
-    {...tag, draw: p => <g transform={`rotate(90 ${tagX} ${y})`}>{tag.draw(p)}</g>},
+    referenceIllustration(id + '-person', 'peep-bun-head', x - 73, y, 43),
+    pen(id + '-link', `M${x - 27} ${y}h11`, boardInk, illustrationInkWidth),
+    referenceIllustration(id + '-flask', 'flask', x + 28, y, 40),
     {...symbol(cross.id, 'cross', crossX, y, 58), draw: cross.draw},
   ]};
 }
@@ -111,19 +112,19 @@ const nameY = 664, nameHeight = 105;
 const thingY = 285, thingHeight = 126;
 const graph = [
   {id: 'left', x: 537, width: 536, name: terms.marie, objectX: 520, objectWidth: 450,
-    object: terms.polonium, symbol: 'tag', rail: 407, relation: '発見した', labelX: 570},
+    object: terms.polonium, symbol: 'flask', person: 'peep-bun', rail: 407, relation: '発見した', labelX: 570},
   {id: 'right', x: 1420, width: 440, name: terms.alias, objectX: 1295, objectWidth: 645,
-    object: terms.prize, symbol: 'trophy', rail: 1510, relation: '受けた', labelX: 1380},
+    object: terms.prize, symbol: 'medal', person: 'peep-curls', rail: 1510, relation: '受けた', labelX: 1380},
 ] as const;
 
-const branches: Group[] = graph.map(({id, x, width, name, objectX, objectWidth, object, symbol: kind, rail, relation, labelX}) => ({items: [[
+const branches: Group[] = graph.map(({id, x, width, name, objectX, objectWidth, object, symbol: kind, person, rail, relation, labelX}) => ({items: [[
   enclosure(id + '-object-box', objectX, thingY, objectWidth, thingHeight, boardInk),
-  symbol(id + '-object', kind, objectX - objectWidth / 2 + 68, thingY, 63),
+  referenceIllustration(id + '-object', kind, objectX - objectWidth / 2 + 68, thingY, 54),
   letter(id + '-object-name', object, objectX + 42, thingY, 56),
   connector(id + '-edge', point(rail, nameY - nameHeight / 2), point(rail, thingY + thingHeight / 2)),
   letter(id + '-edge-label', relation, labelX, 447, 56),
   roundedBox(id + '-person-box', x, nameY, width, nameHeight),
-  symbol(id + '-person', 'person', x - width / 2 + 52, nameY, 50),
+  referenceIllustration(id + '-person', person, x - width / 2 + 52, nameY - 1, 42),
   letter(id + '-name', name, x + 34, nameY - 1, 52),
 ]]}));
 const entities = graph.flatMap(({id}) => [
@@ -137,7 +138,7 @@ const identityX = (leftDash + rightDash) / 2;
 const dashY = nameY;
 const flagX = identityX + 1, flagY = 850, flagWidth = 202, flagHeight = 98;
 const flagPort = flagY - 47;
-const flagPath = 'M-101 -47H101L96 -44L101 -37V51H-101Z';
+const flagPath = 'M-101 -47H101L89 -42L101 -25V51H-101Z';
 const followupFlag = {
   ...enclosure('identity-flag', flagX, flagY, flagWidth, flagHeight, boardInk, [], false, flagPath),
   draw: (p: number) => <g transform={`translate(${flagX} ${flagY})`}>
@@ -163,7 +164,11 @@ export const samples: Sample[] = [
   {id: 'bootstrap-patterns-caption-7', title: wrong.label!, template: 'A tree of wrong pairs',
     groups: tree, links: treeLinks},
   {id: 'where-patterns-stop-caption-1', title: closing[0].label!, template: 'Words mapped to slots',
-    groups: awardGroups, links: [symbol('award-document', 'paper', 960, 244, 188), ...awardParticles],
+    groups: awardGroups, links: [
+      symbol('award-document', 'paper', 858, 232, 153),
+      referenceIllustration('award-medal', 'medal', 1080, 232, 130),
+      ...awardParticles,
+    ],
     textUnits: [words.map(({index}) => 'award-word-' + index)]},
   {id: 'where-patterns-stop-caption-2', title: closing[1].label!, template: 'Boxed entities and bound relations',
     groups: branches, links: identity(false), entities},

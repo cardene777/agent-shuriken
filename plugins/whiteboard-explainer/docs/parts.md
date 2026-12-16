@@ -4,6 +4,19 @@ Body text defaults to 48 px. When scaling a drawing, measure its outline and let
 
 Run `npm run parts-gallery` to render the same parts together.
 
+## Reference illustrations
+
+Pass the drawing, centre and outline height to `referenceIllustration`. The board brush draws the selected contours in order with the same ink and stroke width. Measure the rendered ink when fitting a drawing in a box. Keep supporting illustrations within three body text lines.
+
+| Part | Artwork and license |
+| --- | --- |
+| Peep with a bun, bust and head | [Open Peeps 16 by Pablo Stanley](https://cdn.prod.website-files.com/5e51c674258ffe10d286d30a/5e535216550b76cb4af21e3d_peep-16.svg), CC0 1.0. Traced hair, face and shoulders. |
+| Peep with curls, bust | [Open Peeps 23 by Pablo Stanley](https://cdn.prod.website-files.com/5e51c674258ffe10d286d30a/5e535367f5fa1a2eedf59e1d_peep-23.svg), CC0 1.0. Traced hair, face and shirt contours. |
+| Flask | [Tabler Icons flask](https://github.com/tabler/tabler-icons/blob/v3.46.0/icons/outline/flask.svg), MIT. |
+| Medal | [Tabler Icons medal](https://github.com/tabler/tabler-icons/blob/v3.46.0/icons/outline/medal-2.svg), MIT. |
+
+The peeps are generic characters. Use hair silhouettes to tell them apart. See the [third-party notices](../NOTICE.md) for the source files and the Tabler license.
+
 ## Researcher
 
 Name, position, pose, neutral hair and scale. Draw head, hair, shoulders, face, name and gesture. The figure is about 3.3 body lines tall. Leave space below the shoulder line for the name. The available poses are pointing, holding paper, thinking and waving.

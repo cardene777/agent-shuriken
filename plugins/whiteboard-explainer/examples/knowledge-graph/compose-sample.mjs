@@ -136,7 +136,7 @@ function spacing(sample, strokes, marks, outlines) {
     return paddingOf(box, label, label.height / 2);
   });
   const entityIcons = (sample.entities ?? []).map(({box, icon}) => paddingOf(box, marks.find(item => item.id === icon), 24));
-  const pairMarks = marks.filter(mark => /^turn-.*-(person|tag|cross)$/.test(mark.id));
+  const pairMarks = marks.filter(mark => /^turn-.*-(person|flask|cross)$/.test(mark.id));
   const pairIcons = pairMarks.filter(mark => !mark.id.endsWith('-cross'));
   const glyphPadding = pairMarks.map(mark => paddingOf(mark.id.slice(0, mark.id.lastIndexOf('-')), mark, mark.height / 2));
   const boxSpacing = minimumPairGap(boxes);
@@ -163,6 +163,7 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes) {
   }));
   const linePixels = pixels(isolatedLines);
   const minText = Math.min(...marks.filter(mark => mark.text).map(mark => mark.height));
+  const tallestIllustration = Math.max(...marks.filter(mark => !mark.text).map(mark => mark.height));
   const distances = [minimumClearance(linePixels, marks), ...marks.filter(mark => !mark.text).map(icon =>
     minimumClearance(isolated, marks.filter(mark => mark !== icon), icon))];
   const nearest = distances.reduce((a, b) => a.distance <= b.distance ? a : b);
@@ -181,14 +182,15 @@ function measure(sample, image, isolatedMarks, isolatedLines, isolatedBoxes) {
     captionGap: captionBandTop - bbox.bottom,
     fill: [100 * bbox.width / safeWidth, 100 * bbox.height / safeHeight],
     offset: [(bbox.left + bbox.right - safe.left - safe.right) / 2, (bbox.top + bbox.bottom - safe.top - safe.bottom) / 2],
-    minText, clearance, ...measuredSpacing, nearest: nearest.id, nearestPoint: nearest.point,
+    minText, tallestIllustration, clearance, ...measuredSpacing, nearest: nearest.id, nearestPoint: nearest.point,
     inside, between, ratios: boxes.map(box => Math.max(box.width / box.height, box.height / box.width)),
   };
   console.log(sample.title, JSON.stringify(metrics));
   const [w, h] = metrics.fill;
   const invalid = bbox.left < safe.left || bbox.right > safe.right || bbox.top < safe.top || bbox.bottom >= safe.bottom ||
       w < 60 || w > 80 || h < 50 || h > 75 || Math.abs(metrics.offset[0]) > safeWidth * .05 ||
-      Math.abs(metrics.offset[1]) > safeHeight * .05 || minText < 43 || clearance < 24 || inside * 2 > between || metrics.ratios.some(r => r > 4) ||
+      Math.abs(metrics.offset[1]) > safeHeight * .05 || minText < 43 || tallestIllustration > 144 ||
+      clearance < 24 || inside * 2 > between || metrics.ratios.some(r => r > 4) ||
       Object.values(measuredSpacing.problems).some(items => items.length);
   return {...metrics, invalid};
 }
@@ -244,6 +246,7 @@ try {
         <dt>Margins</dt><dd>${m.margins.join(' / ')} px (left, top, right, bottom)</dd>
         <dt>Space above caption</dt><dd>${m.captionGap} px</dd>
         <dt>Smallest text ink</dt><dd>${m.minText} px</dd>
+        <dt>Tallest illustration</dt><dd>${m.tallestIllustration} px</dd>
         <dt>Min. line clearance</dt><dd>${fmt(m.clearance)} px</dd>
         <dt>Min. box gap</dt><dd>${fmt(m.boxGap)} px</dd>
         <dt>Min. text gap</dt><dd>${m.textGap === null ? 'One label' : fmt(m.textGap) + ' px'}</dd>
