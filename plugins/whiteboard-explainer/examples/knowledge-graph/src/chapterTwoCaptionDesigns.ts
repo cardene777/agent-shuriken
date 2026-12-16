@@ -25,9 +25,8 @@ const edgeLabel = (id: string, text: string, x: number, y: number, relationFor: 
 const boundArrow = (id: string, from: ReturnType<typeof point>, to: ReturnType<typeof point>, boundDrawings: string[]) =>
   ({...connector(id, from, to), boundDrawings});
 
-function entity(id: string, text: string, x: number, y: number, size = 56) {
+function entity(id: string, text: string, x: number, y: number, size = 56, height = 118) {
   const width = writingWidth(text, size) + 68;
-  const height = 118;
   return {x, y, width, height, drawing: [
     enclosure(id + '-outline', x, y, width, height, boardInk), words(id + '-text', text, x, y - 1, size),
   ]};
@@ -38,10 +37,22 @@ function sentence(id: string, parts: readonly string[], y: number, size = 58) {
     ids: parts.map((_, i) => id + '-' + i)};
 }
 
-function nameBelow(id: string, text: string, drawing: string, x: number, bottom: number, size = 56, baselineOffset = -1) {
-  const [box, label] = entity(id, text, x, bottom + 94, size).drawing;
+function quoteUnderline(id: string, parts: readonly string[], y: number, size: number) {
+  const width = writingWidth(parts.join(''), size) - 12;
+  return stroke(id + '-underline', `M${960 - width / 2} ${y + size}q${width / 2} 7 ${width} 0`);
+}
+
+function quotedSentence(id: string, parts: readonly string[], y: number, size: number) {
+  const quote = sentence(id, parts, y, size);
+  return {...quote, drawing: [...quote.drawing, quoteUnderline(id, parts, y, size)]};
+}
+
+function nameBelow(id: string, text: string, drawing: string, x: number, bottom: number, size = 56,
+  baselineOffset = -1, height = 118) {
+  const y = bottom + 35 + height / 2;
+  const [box, label] = entity(id, text, x, y, size, height).drawing;
   return [{...box, attachment: {drawing, label: box.id}},
-    baselineOffset === -1 ? label : words(label.id, text, x, bottom + 94 + baselineOffset, size)];
+    baselineOffset === -1 ? label : words(label.id, text, x, y + baselineOffset, size)];
 }
 
 function pictured(id: string, label: string, drawing: Parameters<typeof referenceIllustration>[1],
@@ -108,8 +119,11 @@ function foundPair() {
   })], ids: quote.ids};
 }
 
-function extract(id: string, parts: readonly string[], indices: number[], slots: string[]) {
-  const size = 59, y = 354, bottom = 788;
+function extract(id: string, parts: readonly string[], indices: number[], slots: string[],
+  discovery = false) {
+  const size = discovery ? 68 : 59, y = discovery ? 223 : 354, bottom = 788;
+  const underlineY = y + size - 1;
+  const slotHeight = discovery ? 126 : 118;
   const sentence = highlightedSentence(id, parts, 960, y, [], size);
   const total = writingWidth(parts.join(''), size);
   let next = 960 - total / 2;
@@ -120,36 +134,26 @@ function extract(id: string, parts: readonly string[], indices: number[], slots:
     return {x, width};
   });
   return {strokes: [
-    symbol(id + '-page', 'paper', 960, 229, 125),
+    ...(discovery ? [quoteUnderline(id, parts, y - 1, size)] : [symbol(id + '-page', 'paper', 960, 229, 125)]),
     ...sentence,
     ...indices.flatMap((index, i) => {
       const {x, width} = spans[index], cx = x + width / 2;
-      const lane = indices.length === 2 ? [530, 1390][i] : [484, 1018, 1468][i];
+      const lane = discovery ? [462, 1458][i] : indices.length === 2 ? [530, 1390][i] : [484, 1018, 1468][i];
       return [
-        stroke(id + '-underline-' + i, `M${x + 8} 412q${(width - 16) / 2} 6 ${width - 16} 0`),
-        arrow(id + '-maps-' + i, cx, 416, lane, bottom - 59),
-        ...entity(id + '-slot-' + i, slots[i], lane, bottom, 54).drawing,
+        ...(discovery ? [] : [stroke(id + '-underline-' + i, `M${x + 8} ${underlineY}q${(width - 16) / 2} 6 ${width - 16} 0`)]),
+        arrow(id + '-maps-' + i, cx, underlineY + 4, lane, bottom - slotHeight / 2),
+        ...entity(id + '-slot-' + i, slots[i], lane, bottom, discovery ? 66 : 54, slotHeight).drawing,
       ];
     }),
   ], textUnits: [parts.map((_, i) => id + '-' + i)]};
 }
 
-function pair(id: string, left: string, right: string, kind: 'flask' | 'medal' = 'flask', relation?: string) {
+function newPair() {
+  const baseline = 694;
   return [
-    referenceIllustration(id + '-person', 'peep-bun', 505, 400, 300),
-    referenceIllustration(id + '-thing', kind, 1415, 400, 270),
-    ...entity(id + '-who', left, 505, 735, 56).drawing,
-    ...entity(id + '-what', right, 1415, 735, 56).drawing,
-    arrow(id + '-edge', 649, 427, 1275, 427),
-    ...(relation ? [words(id + '-rel', relation, 960, 337, 58)] : []),
-  ];
-}
-
-function graph() {
-  return [
-    ...pair('study', terms.marie, terms.radioactivity, 'flask', captions.studied),
-    ...entity('place', terms.university, 960, 219, 58).drawing,
-    arrow('place-line', 655, 325, 811, 265),
+    ...pictured('new-person', terms.marie, 'peep-bun', 505, baseline, 312, 'new-who'),
+    ...pictured('new-thing', terms.polonium, 'flask', 1415, baseline, 270, 'new-what'),
+    boundArrow('new-edge', point(594, 578), point(1352, 578), ['new-person', 'new-thing']),
   ];
 }
 
@@ -205,9 +209,9 @@ const correspondence = (id: string, args: Parameters<typeof extract>) => {
   const {strokes, textUnits} = extract(...args);
   return design(id, 'correspondence', 'slots', strokes, textUnits);
 };
-const discovery = sentence('different', material[2], 240, 54);
+const discovery = quotedSentence('different', material[2], 252, 66);
 const found = foundPair();
-const added = sentence('added', chapter.teachingMaterial![1], 189, 59);
+const added = quotedSentence('added', chapter.teachingMaterial![1], 234, 64);
 const outside = sentence('outside-example', material[2], 800, 68);
 
 export const designedStills: DesignedStill[] = [
@@ -220,11 +224,12 @@ export const designedStills: DesignedStill[] = [
     words('opening-title', captions.openingHeading, 960, 260, 76),
   ]),
   design('read-by-pattern-caption-1', 'growth', 'tree', [
-    ...documentStack('few', 960, 290, '', .95, 1), words('few-count', captions.three, 960, 394, 59),
+    ...documentStack('few', 960, 289, '', 1.12, 1),
+    ...nameBelow('few-count', captions.three, 'few', 960, 320, 58, -1, 106),
     ...[465, 960, 1455].flatMap((x, i) => [
-      arrow('grow-' + i, 960 + (i - 1) * 85, 454, x, 620),
-      ...documentStack('many-' + i, x, 722, '', 1.05, 5),
-      ...(i === 1 ? [words('many-count', captions.tenThousand, x, 867, 59)] : []),
+      arrow('grow-' + i, 960 + (i - 1) * 34, 461, x, 582),
+      ...documentStack('many-' + i, x, 669, '', .94, 5),
+      ...(i === 1 ? nameBelow('many-count', captions.tenThousand, 'many-1', x, 757, 58, -4, 110) : []),
     ]),
   ]),
   design('read-by-pattern-caption-2', 'flow', 'horizontal', [
@@ -239,12 +244,12 @@ export const designedStills: DesignedStill[] = [
   correspondence('read-by-pattern-caption-3', ['research-shape', researchWords, [0, 2, 4], [captions.person, captions.place, captions.thing]]),
   correspondence('read-by-pattern-caption-4', ['pattern-shape', researchWords, [0, 2, 4], [captions.person, captions.place, captions.thing]]),
   correspondence('fill-the-pattern-caption-1', ['filled-shape', researchWords, [0, 2, 4], [terms.marie, terms.university, terms.radioactivity]]),
-  design('fill-the-pattern-caption-2', 'flow', 'horizontal', graph()),
+  design('fill-the-pattern-caption-2', 'flow', 'horizontal', researchGraph()),
   design('fill-the-pattern-caption-3', 'comparison', 'mirror', [
-    ...discovery.drawing, ...patternRow('rejected-pattern', captions.person, captions.thing, captions.studiedObject, 700),
-    resultMark('reject', '×', 960, 438, 132),
+    ...discovery.drawing, ...patternRow('rejected-pattern', captions.person, captions.thing, captions.studiedObject, 747),
+    resultMark('reject', '×', 960, 484, 132),
   ], [discovery.ids]),
-  design('fill-the-pattern-caption-4', 'flow', 'horizontal', researchGraph()),
+  correspondence('fill-the-pattern-caption-4', ['discovery', discoveryWords, [0, 2], [captions.person, captions.thing], true]),
   design('fill-the-pattern-caption-5', 'flow', 'horizontal', toolScene()),
   design('bootstrap-patterns-caption-1', 'growth', 'tree', [
     {...referenceIllustration('author', 'peep-bun', 960, 322, 310), mainSubject: 'person'},
@@ -258,7 +263,7 @@ export const designedStills: DesignedStill[] = [
   design('bootstrap-patterns-caption-3', 'correspondence', 'slots', found.strokes, [found.ids]),
   correspondence('bootstrap-patterns-caption-4', ['learned', learnedWords, [0, 2], [captions.person, captions.thing]]),
   design('bootstrap-patterns-caption-5', 'correspondence', 'slots', [
-    ...added.drawing, ...pair('new', terms.marie, terms.polonium),
+    ...added.drawing, ...newPair(),
   ], [added.ids]),
   design('bootstrap-patterns-caption-6', 'flow', 'cycle', sources()),
   design('where-patterns-stop-caption-4', 'cause', 'vertical', [
