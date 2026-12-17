@@ -25,7 +25,7 @@
     ["person",["example","slots"],["arrow","M418 251 Q414 320 400 384","arc","person"]],
     ["place",["example","slots"],["arrow","M670 251 Q662 315 650 384","straight","place"]],
     ["thing",["example","slots"],["arrow","M832 251 Q842 316 914 384","arc","thing"]],
-    ["type",["slots"],["text","文の型",738,548,41,"award"],["line","M340 490 Q390 510 738 510 Q1075 510 1182 490","award"]]
+    ["type",["slots"],["text","文の型",738,574,41,"award"],["line","M340 505 Q390 525 738 525 Q1075 525 1182 505","award"]]
   ]},
   {"title":"空欄に入った語を図にする","lines":["2:1-2"],"structure":"文書1に型を当てて名前を拾う。三つの箱を書き終えてから、マリー・キュリーからパリ大学と放射能にそれぞれ矢印を引く。","art":[
     ["source",[],["doc","文書1","$research",686,149,1330]],
@@ -35,10 +35,10 @@
     ["place-edge",["person","place"],["arrow","M511 394 Q710 341 928 341","branch","place",["研究した場所",698,299]]],
     ["thing-edge",["person","thing"],["arrow","M511 431 Q725 437 944 548","branch","thing",["研究した",727,526]]]
   ]},
-  {"title":"発見した文には発見の型を足す","lines":["2:3-4"],"structure":"同じ原文を上に置き、研究した型との不一致と、発見した型で拾える組を上下に比べる。赤い×は違う動詞の比較だけに添える。","art":[
+  {"title":"発見した文には発見の型を足す","lines":["2:3-4"],"structure":"原文の「発見した」を示し、「研究した」の型には×を添える。下に「発見した」の型と拾った組を並べる。","art":[
     ["source",[],["doc","文書3","$discovery",695,108,1315]],
-    ["mismatch",["source"],["box","研究した",560,267,240,"thing"],["text","発見した",870,267,38,"thing"],
-      ["line","M694 267 H779","thing"],["cross",735,267,21]],
+    ["mismatch",["source"],["cross",251,263,22],["box","研究した",423,263,240,"thing"],
+      ["text","の型では拾えない",731,263,40,"thing"]],
     ["pattern",["mismatch"],["box","人",288,410,154,"person"],["text","は",418,410,36],["box","物",548,410,154,"thing"],
       ["text","を発見した",751,410,39]],
     ["pair-person",["pattern"],["box","ピエール・キュリー",400,550,445,"person"]],
@@ -53,23 +53,22 @@
     ["try",["proposal","tool"],["arrow","M762 246 H1013","straight","ink",["自分の型を試す",887,193]]]
   ]},
   {"title":"分かっている組で別の文を探す","lines":["3:1-3"],"structure":"ピエール・キュリーとラジウムの分かっている組を起点にする。両方の名で別の文書を探し、見つかった一文を下に置く。","art":[
-    ["search",[],["icon","search",660,325,100]],
     ["known",[],["box","ピエール・キュリー",413,89,443,"person"],["box","ラジウム",969,89,245,"thing"],
       ["line","M650 89 Q753 84 833 89","thing"],["text","発見した",748,42,37,"thing"]],
-    ["down",["known","search"],["arrow","M660 132 V263","straight","ink",["両方の名前で探す",433,216]]],
-    ["example",["search"],["doc","別の文書","$found",660,491,1265]],
-    ["result",["search","example"],["line","M660 382 V413"]]
+    ["example",[],["doc","別の文書","$found",660,455,1265]],
+    ["search",["known","example"],["arrow","M660 108 V375","straight"],["icon","search",456,208,76],
+      ["text","両方の名前で探す",456,281,39]]
   ]},
   {"title":"新しい型でもう一つの組を拾う","lines":["3:4-5"],"structure":"「見つけた」が残る位置をそろえて、元の文、新しい型、別の文を上から順に示す。別の文に入った二つの名前を下の組に結ぶ。","art":[
     ["top",[],["quote","$found",670,112,40]],
-    ["pattern",["top"],["box","人",306,240,154,"person"],["text","は",453,240,36],["box","物",610,240,154,"thing"],
-      ["text","を見つけた",836,240,39],["line","M306 143 V193","person"],["line","M610 143 V193","thing"]],
+    ["pattern",["top"],["box","人",384,240,154,"person"],["text","は",561,240,36],["box","物",738,240,154,"thing"],
+      ["text","を見つけた",936,240,39],["line","M384 143 V193","person"],["line","M738 143 V193","thing"]],
     ["new-source",["pattern"],["quote","$polonium",670,367,40]],
-    ["pair-person",[],["box","マリー・キュリー",355,546,390,"person"]],
-    ["pair-object",[],["box","ポロニウム",1024,546,263,"thing"]],
-    ["left",["new-source","pair-person"],["line","M355 402 V498","person"]],
-    ["right",["new-source","pair-object"],["line","M812 402 Q956 439 1024 498","thing"]],
-    ["relation",["pair-person","pair-object"],["arrow","M564 546 H879","straight","thing",["見つけた",724,496]]]
+    ["pair-person",[],["box","マリー・キュリー",306,547,390,"person"]],
+    ["pair-object",[],["box","ポロニウム",807,547,263,"thing"]],
+    ["left",["new-source","pair-person"],["line","M306 402 V500","person"]],
+    ["right",["new-source","pair-object"],["line","M807 402 V500","thing"]],
+    ["relation",["pair-person","pair-object"],["arrow","M515 547 H662","straight","thing",["見つけた",588,492]]]
   ]},
   {"title":"組と型を繰り返し増やす","lines":["3:6"],"structure":"組から型、型から新しい組という二つの矢印で繰り返しを表す。繰り返しを使った論文を下に年代順に添える。","art":[
     ["known",[],["box","組",352,196,200,"person","person"]],
@@ -93,7 +92,7 @@
     ["source",[],["doc","文書2","$award",685,167,1320]],
     ["slots",[],["box","人",330,454,156,"person"],["text","は",449,454,37],
       ["box","年",562,454,156,"year"],["text","に",698,454,37],
-      ["box","賞",833,454,156,"award"],["text","を受けた",1065,454,37]],
+      ["box","賞",833,454,156,"award"],["text","を受けた",1018,454,37]],
     ["person",["source","slots"],["arrow","M356 250 Q351 330 330 403","arc","person"]],
     ["time",["source","slots"],["arrow","M559 250 Q562 322 562 403","straight","year"]],
     ["award",["source","slots"],["arrow","M798 250 Q807 327 833 403","straight","award"]]
@@ -105,8 +104,8 @@
     ["meet-place",["marie","paris"],["arrow","M477 159 Q649 110 869 110","branch","place",["研究した場所",676,82]]],
     ["meet-thing",["marie","matter"],["arrow","M477 191 Q676 237 883 237","branch","thing",["研究した",677,258]]],
     ["wife",[],["box","キュリー夫人",271,418,351,"person"]],
-    ["question",["marie","wife"],["line","M271 222 v32 M271 339 v29","person"],["text","＝？",271,296,51,"person"],
-      ["text","後の章で解く",484,296,34]],
+    ["question",["marie","wife"],["line","M271 219 Q267 298 271 373","person"],["text","＝？",361,312,51,"person"],
+      ["text","後の章で解く",550,312,34]],
     ["prize",[],["box","ノーベル物理学賞",1006,418,401,"award"]],
     ["award",["wife","prize"],["arrow","M461 418 H791","straight","award",["1903年に受けた",628,370]]],
     ["pierre",["wife"],["box","ピエール・キュリー",271,566,436,"person"]],
@@ -115,11 +114,11 @@
   ]},
   {"title":"型に無い言い回しは拾えない","lines":["4:4"],"structure":"見つけた型と、型に無い「見いだした」の文を上下で比べる。合わない動詞に×を添え、言い回しを決めずに拾う方法へつなぐ。","art":[
     ["sentence",[],["quote","$identified",665,123,41]],
-    ["different",["sentence"],["cross",880,245,27],["line","M880 163 V204","thing"],["line","M880 283 V326","thing"]],
-    ["pattern",["different"],["box","人",362,385,156,"person"],["text","は",490,385,37],
-      ["box","物",621,385,157,"thing"],["text","を見つけた",879,385,42]],
-    ["next",["pattern"],["text","次の章　型を決めずに拾う",710,497,41,"award"],
-      ["line","M540 539 Q710 548 880 539","award"]]
+    ["different",["sentence"],["line","M880 158 V280","thing"],["cross",936,219,27]],
+    ["pattern",["different"],["box","人",362,315,156,"person"],["text","は",490,315,37],
+      ["box","物",621,315,157,"thing"],["text","を見つけた",879,315,42]],
+    ["next",["pattern"],["text","次の章　型を決めずに拾う",710,427,41,"award"],
+      ["line","M540 469 Q710 478 880 469","award"]]
   ]}
 ]
 ~~~

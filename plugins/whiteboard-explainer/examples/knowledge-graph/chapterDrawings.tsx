@@ -17,9 +17,9 @@ type Ink = EntityKind | 'ink';
 type Quote = Array<[string, EntityKind?]>;
 type Mark =
   | ['text', string, number, number, number?, Ink?]
-  | ['box', string, number, number, number, Ink?, IconName?]
+  | ['box', string, number, number, number, Ink?, IconName?, {size: number; height: number}]
   | ['quote', Quote, number, number, number]
-  | ['doc', string, Quote, number, number, number]
+  | ['doc', string, Quote, number, number, number, string?]
   | ['arrow', string, 'straight' | 'arc' | 'branch' | 'merge' | 'return', Ink?, [string, number, number]?]
   | ['line', string, Ink?]
   | ['icon', IconName, number, number, number, Ink?]
@@ -48,17 +48,21 @@ function makeMark(id: string, mark: Mark): Piece[] {
   switch (mark[0]) {
     case 'text': return [letter(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5]))];
     case 'box': {
-      const [, text, x, y, width, kind, icon] = mark;
-      return [...(icon ? [symbol(id + '-icon', icon, x, y - 106, 102, color(kind))] : []),
-        enclosure(id + '-rim', x, y, width, 74, color(kind)), letter(id, text, x, y, 37, color(kind))];
+      const [, text, x, y, width, kind, icon, {size, height} = {size: 37, height: 74}] = mark;
+      const lines = text.split('\n');
+      return [...(icon ? [symbol(id + '-icon', icon, x, y - height / 2 - 69, 102, color(kind))] : []),
+        enclosure(id + '-rim', x, y, width, height, color(kind)),
+        ...lines.map((line, i) => letter(lines.length === 1 ? id : id + '-line-' + i,
+          line, x, y + (i - (lines.length - 1) / 2) * size * 1.12, size, color(kind)))];
     }
     case 'quote': return sentence(id, mark[1], mark[2], mark[3], mark[4]);
     case 'doc': {
-      const [, label, pieces, x, y, width] = mark;
+      const [, label, pieces, x, y, width, note] = mark;
       const left = x - width / 2, right = x + width / 2, top = y - 67;
       return [pen(id + '-rim', path('M', left, top, 'H', right - 38, 'L', right, top + 38, 'V', y + 67, 'H', left, 'Z'), boardInk, 6),
         pen(id + '-fold', path('M', right - 38, top, 'v38h38'), boardInk, 4),
         leftLabel(id + '-name', label, left + 23, y - 34, 28, entityPalette.award),
+        ...(note ? [leftLabel(id + '-note', note, right - 56 - writingWidth(note, 32), y - 34, 32, entityPalette.thing)] : []),
         ...sentence(id + '-quote', pieces, x, y + 23, 36)];
     }
     case 'arrow': {
@@ -98,17 +102,37 @@ function audit(groups: ReturnType<typeof part>[], source: Group[], name: string)
     id: group.id, attachesTo: group.attachesTo,
     bounds: group.ink.map(stroke => ({id: stroke.id, box: bounds(stroke)})),
   })));
-  const texts = groups.flatMap(({id, ink}) => ink.filter(stroke => stroke.mark?.kind === 'text')
-    .map(stroke => ({group: id, id: stroke.id, box: bounds(stroke)})));
-  for (const [i, {id, group, box: a}] of texts.entries()) {
-    for (const {id: other, group: otherGroup, box: b} of texts.slice(i + 1)) {
-      if (group !== otherGroup && a.x < b.x + b.width - 2 && b.x < a.x + a.width - 2 &&
+  const texts = groups.flatMap(({ink}) => ink.filter(stroke => stroke.mark?.kind === 'text')
+    .map(stroke => ({id: stroke.id, box: bounds(stroke),
+      sentence: stroke.mark?.material ? stroke.id.slice(0, stroke.id.lastIndexOf('-')) : undefined})));
+  const rims = groups.flatMap(({ink}) => ink.filter(stroke => stroke.id.endsWith('-rim'))
+    .map(stroke => ({id: stroke.id, box: bounds(stroke)})));
+  for (const {id, box: a} of texts) {
+    for (const {id: rim, box: b} of rims) {
+      const clearance = 10;
+      const contained = a.x >= b.x + clearance && a.x + a.width <= b.x + b.width - clearance &&
+        a.y >= b.y + clearance && a.y + a.height <= b.y + b.height - clearance;
+      const outside = a.x >= b.x + b.width + clearance || b.x >= a.x + a.width + clearance ||
+        a.y >= b.y + b.height + clearance || b.y >= a.y + a.height + clearance;
+      if (!contained && !outside) problems.push(id + ': too close to the outline of ' + rim);
+      if (contained && id !== rim.slice(0, -4) && !id.startsWith(rim.slice(0, -4) + '-')) {
+        problems.push(id + ': inside unrelated outline ' + rim);
+      }
+    }
+  }
+  for (const [i, {id, sentence, box: a}] of texts.entries()) {
+    for (const {id: other, sentence: otherSentence, box: b} of texts.slice(i + 1)) {
+      if (sentence && sentence === otherSentence) continue;
+      if (a.x < b.x + b.width - 2 && b.x < a.x + a.width - 2 &&
           a.y < b.y + b.height - 2 && b.y < a.y + a.height - 2) problems.push(id + ': overlaps ' + other);
     }
   }
   for (const [id,, ...marks] of source) for (const mark of marks) {
-    if (mark[0] !== 'arrow') continue;
+    if (mark[0] !== 'arrow' && mark[0] !== 'line') continue;
     const route = mark[1], length = getLength(route);
+    if (mark[0] === 'line' && (length < 42 || (route.match(/m/ig) ?? []).length !== 1)) {
+      problems.push(id + ': the leader must be one continuous stroke, at least 42 px long');
+    }
     for (let distance = 0; distance < length; distance += 5) {
       const point = getPointAtLength(route, distance);
       if (!point) continue;
@@ -138,8 +162,10 @@ export function chapterDrawing(title: string, chapterNumber: string, heading: st
       narration: undefined, captionParts: undefined, documentSheet: false}, 960, 488, 1.55);
   }
   const a = union(strokes.map(bounds));
-  const unit = Math.max(a.width / 1690, a.height / 900, source ? 1 / 1.5 : 1);
+  const unit = Math.max(a.width / 1690, a.height / 900, source ? 1 / 1.6 : 1);
   const width = 1920 * unit, height = 1080 * unit;
+  const coverage = [a.width / width, a.height / height];
+  if (source && Math.max(...coverage) < .7) throw new Error(heading + ': drawing uses less than 70% of both frame dimensions');
   const size = Math.min(...strokes.flatMap(stroke => stroke.mark?.textSize ? [stroke.mark.textSize / unit] : []));
   if (size < 32) throw new Error(heading + ': displayed text is only ' + size.toFixed(1) + ' px');
   const lowContrast = strokes.find(stroke => stroke.mark?.kind === 'text' &&
@@ -150,5 +176,5 @@ export function chapterDrawing(title: string, chapterNumber: string, heading: st
     width={1920} height={1080} viewBox={viewBox} style={{background: '#fffef8', fontFamily: 'system-ui, sans-serif'}}>
     {strokes.map(stroke => <Fragment key={stroke.id}>{stroke.draw(1)}</Fragment>)}
   </svg>);
-  return {svg, smallestText: size, coverage: [a.width / width, a.height / height]};
+  return {svg, smallestText: size, coverage};
 }

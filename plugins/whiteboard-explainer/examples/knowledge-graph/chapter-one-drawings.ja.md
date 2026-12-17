@@ -12,8 +12,7 @@
   ]},
   {"title":"1903年を手がかりに文書を読む","lines":["1:1-3"],"structure":"問いを上に置き、原文3枚を番号順に読む。1903年とキュリー夫人が載る文書2を強調し、同じ文書に研究先が書かれていない箇所を示す。","art":[
     ["documents",[],["text","1903年に賞を受けた人は、どこで研究した？",680,104,45],
-      ["doc","文書1","$research",680,252,1230],["doc","文書2","$award",680,417,1230],["doc","文書3","$discovery",680,582,1230]],
-    ["missing",["documents"],["text","研究先の記載なし",1080,383,32,"thing"]]
+      ["doc","文書1","$research",680,252,1230],["doc","文書2","$award",680,417,1230,"研究先の記載なし"],["doc","文書3","$discovery",680,582,1230]]
   ]},
   {"title":"二つの名前が同じ人を指す","lines":["1:4-6"],"structure":"文書1のマリー・キュリーと文書2のキュリー夫人を上下に対応させる。原文に書かれていない同一人物という関係を、文書の外で示す。","art":[
     ["documents",[],["doc","文書1","$research",680,131,1200],["doc","文書2","$award",680,300,1200]],
@@ -23,30 +22,30 @@
     ["left",["documents","names"],["line","M365 378 V448","person"]],
     ["right",["documents","names"],["line","M1005 378 V448","person"]]
   ]},
-  {"title":"文書の名前と動詞を図にする","lines":["2:1-3"],"structure":"上の例文から種類の付いた箱と矢印を描く。下の文書も同じように図にし、二人分の箱が離れている状態を見せる。","art":[
-    ["source-top",[],["quote","$research",680,114,40]],
-    ["source-bottom",["research-thing"],["quote","$award",680,427,40]],
-    ["marie",["source-top"],["box","マリー・キュリー",290,253,392,"person"],["text","人",290,192,32,"person"]],
-    ["place",[],["box","パリ大学",1075,216,240,"place"],["text","場所",1075,154,32,"place"]],
-    ["matter",[],["box","放射能",1075,325,220,"thing"],["text","物",1075,380,32,"thing"]],
-    ["research-place",["marie","place"],["arrow","M498 240 Q663 215 940 216","branch","place",["研究した場所",720,183]]],
-    ["research-thing",["marie","matter"],["arrow","M498 269 Q668 329 952 325","branch","thing",["研究した",712,355]]],
-    ["wife",["source-bottom"],["box","キュリー夫人",290,575,350,"person"],["text","人",290,514,32,"person"]],
-    ["prize",["source-bottom"],["box","ノーベル物理学賞",1075,575,402,"award"],["text","賞",1075,514,32,"award"]],
-    ["award-edge",["wife","prize"],["arrow","M478 575 H860","straight","award",["1903年に受けた",671,526]]]
+  {"title":"文書の名前と動詞を図にする","lines":["2:1-3"],"structure":"上段は研究の文から図へ、下段は受賞の文から図へ進む。文と図を一組にし、種類はそれぞれの箱の外に付ける。","art":[
+    ["source-top",[],["quote","$research",680,100,44]],
+    ["source-bottom",["research-thing"],["quote","$award",680,510,44]],
+    ["marie",["source-top"],["box","マリー・キュリー",290,296,400,"person"],["text","人",290,223,34,"person"]],
+    ["place",[],["box","パリ大学",1075,235,240,"place"],["text","場所",1075,166,34,"place"]],
+    ["matter",[],["box","放射能",1075,387,220,"thing"],["text","物",1075,318,34,"thing"]],
+    ["research-place",["marie","place"],["arrow","M504 278 Q690 232 940 235","branch","place",["研究した場所",720,206]]],
+    ["research-thing",["marie","matter"],["arrow","M504 312 Q683 385 952 387","branch","thing",["研究した",715,412]]],
+    ["wife",["source-bottom"],["box","キュリー夫人",290,654,350,"person"],["text","人",290,586,34,"person"]],
+    ["prize",["source-bottom"],["box","ノーベル物理学賞",1075,654,402,"award"],["text","賞",1075,586,34,"award"]],
+    ["award-edge",["wife","prize"],["arrow","M478 654 H860","straight","award",["1903年に受けた",671,607]]]
   ]},
   {"title":"同じ人の箱だけをまとめる","lines":["2:4-6"],"structure":"上の二つの人物名をマリー・キュリーの箱にまとめ、研究先と賞を一人につなぐ。ピエール・キュリーの箱は下の別の関係に残す。","art":[
-    ["names",[],["box","マリー・キュリー",160,135,388,"person"],["box","キュリー夫人",160,273,346,"person"]],
-    ["person",[],["box","マリー・キュリー",740,203,388,"person"]],
-    ["combine",["names","person"],["arrow","M366 134 Q478 134 534 184","merge","person"],["arrow","M345 273 Q464 270 534 223","merge","person"]],
-    ["place",[],["box","パリ大学",1340,125,244,"place"]],
-    ["award",[],["box","ノーベル物理学賞",1340,312,406,"award"]],
-    ["place-link",["person","place"],["arrow","M947 183 Q1055 125 1204 125","branch","place",["研究した場所",1020,102]]],
-    ["award-link",["person","award"],["arrow","M947 222 Q1060 260 1124 312","branch","award",["1903年に受けた",968,344]]],
-    ["pierre",[],["box","ピエール・キュリー",160,440,426,"person"]],
-    ["radium",[],["box","ラジウム",740,440,232,"thing"]],
-    ["different-person",["names","pierre"],["cross",161,356,19]],
-    ["discovery",["pierre","radium"],["arrow","M386 440 H609","straight","thing",["発見した",538,394]]]
+    ["names",[],["box","マリー・キュリー",240,128,420,"person",null,{"size":45,"height":90}],
+      ["box","キュリー夫人",240,285,420,"person",null,{"size":45,"height":90}]],
+    ["person",[],["box","マリー・キュリー",815,207,420,"person",null,{"size":45,"height":90}]],
+    ["combine",["names","person"],["arrow","M463 128 Q541 129 592 181","merge","person"],["arrow","M463 285 Q542 285 592 233","merge","person"]],
+    ["place",[],["box","パリ大学",1362,115,272,"place",null,{"size":45,"height":90}]],
+    ["award",[],["box","ノーベル物理学賞",1362,322,418,"award",null,{"size":45,"height":90}]],
+    ["place-link",["person","place"],["arrow","M1039 184 Q1116 118 1213 115","branch","place",["研究した場所",1014,108]]],
+    ["award-link",["person","award"],["arrow","M1039 230 Q1100 246 1141 313","branch","award",["1903年に受けた",983,334]]],
+    ["pierre",["names"],["box","ピエール・キュリー",240,456,448,"person",null,{"size":45,"height":90}]],
+    ["radium",[],["box","ラジウム",815,456,267,"thing",null,{"size":45,"height":90}]],
+    ["discovery",["pierre","radium"],["arrow","M478 456 H668","straight","thing",["発見した",578,399]]]
   ]},
   {"title":"図をたどってパリ大学に着く","lines":["3:1-2"],"structure":"1903年の賞を起点に矢印を逆にたどり、マリー・キュリーから研究先へ進む。視線は左から右へそろえる。","art":[
     ["prize",[],["box","ノーベル物理学賞",220,379,402,"award","trophy"],["text","1903年の賞",220,453,35,"award"]],
@@ -56,15 +55,17 @@
     ["where",["person","place"],["arrow","M1021 283 Q1124 296 1239 388","arc","place",["研究した場所",1141,214]]]
   ]},
   {"title":"四つの作業が答えにつながる","lines":["4:1-3"],"structure":"名前を抜くところから図をたどるところまでを一列で追う。同じ人をまとめる作業の下には、箱が二つのままでは進めない例を置く。","art":[
-    ["extract",[],["box","名前を抜き出す",190,260,294,"person","search"]],
-    ["types",[],["box","種類を付ける",625,260,260,"place","tag"]],
-    ["merge",[],["box","同じ人をまとめる",1095,260,348,"person","person"]],
-    ["read",[],["box","図をたどる",1575,260,250,"award","graph"]],
-    ["a",["extract","types"],["arrow","M352 260 H481","straight"]],
-    ["b",["types","merge"],["arrow","M773 260 H907","straight"]],
-    ["c",["merge","read"],["arrow","M1283 260 H1436","straight"]],
-    ["stalled",["merge"],["box","キュリー夫人",835,405,304,"person"],["box","マリー・キュリー",1292,405,375,"person"],
-      ["cross",1039,405,22],["text","箱が離れたまま",1047,501,37,"thing"]]
+    ["extract",[],["box","名前を\n抜き出す",152,235,245,"person","search",{"size":47,"height":144}]],
+    ["types",[],["box","種類を\n付ける",548,235,245,"place","tag",{"size":47,"height":144}]],
+    ["merge",[],["box","同じ人を\nまとめる",944,235,245,"person","person",{"size":47,"height":144}]],
+    ["read",[],["box","図を\nたどる",1340,235,245,"award","graph",{"size":47,"height":144}]],
+    ["a",["extract","types"],["arrow","M288 235 H412","straight"]],
+    ["b",["types","merge"],["arrow","M684 235 H808","straight"]],
+    ["c",["merge","read"],["arrow","M1080 235 H1204","straight"]],
+    ["stalled",["merge"],["line","M723 386 Q725 367 764 367 H907 Q937 368 944 337 Q951 368 981 367 H1124 Q1163 367 1165 386","person"],
+      ["box","キュリー夫人",721,455,343,"person",null,{"size":41,"height":88}],
+      ["box","マリー・キュリー",1167,455,397,"person",null,{"size":41,"height":88}],
+      ["text","箱が離れたまま",944,551,42,"thing"]]
   ]},
   {"title":"同じ文書から名前を抜き出す","lines":["4:4"],"structure":"同じ3枚の原文をもう一度使い、次章で文書から名前を抜き出すところに焦点を当てる。","art":[
     ["documents",[],["icon","paper",135,144,123],["icon","paper",293,144,123],["icon","paper",451,144,123],
