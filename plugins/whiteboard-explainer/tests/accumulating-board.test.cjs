@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {fitRest, planBoard, previewFrames} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
+const {arrowProblems, eraserForFrame, fitRest, planBoard, previewFrames, relationArrows, relationPath} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
 
 const areas = {left: {x: 0, y: 0}, right: {x: 1660, y: 0}};
 const ink = {
@@ -54,4 +54,35 @@ test('the rest camera centres the ink and fits it above the caption without movi
   assert.ok(Math.abs((top + bottom) / 2 - (area.y + area.height / 2)) < .01);
   assert.ok(bottom < 937);
   assert.ok((bottom - top) / area.height < .8);
+});
+
+test('a wipe over multiple discards yields one moving copy of the outlined eraser', () => {
+  const stop = {erase: ['draft', 'cross']};
+  const marks = {draft: {bounds: {x: 40, y: 70, width: 90, height: 40}},
+    cross: {bounds: {x: 170, y: 65, width: 30, height: 65}}};
+  const wipe = eraserForFrame(stop, {erase: .5}, marks);
+  assert.deepEqual(wipe, {asset: 'outlined-board-eraser', area: {x: 120, y: 97.5, w: 172, h: 77}});
+  assert.equal(eraserForFrame(stop, {erase: 0}, marks), null);
+  assert.equal(eraserForFrame(stop, {erase: 1}, marks), null);
+  assert.equal(eraserForFrame(stop, {erase: .5, moving: true}, marks), null);
+});
+
+test('relation arrows use distinct routes with a pen trace, visible symmetric heads and clearance', () => {
+  const from = {x: 0, y: 0}, to = {x: 240, y: 170};
+  const shafts = new Set(Object.values(relationArrows).map(kind => relationPath(kind, from, to)));
+  assert.equal(shafts.size, 6);
+  const arrow = {relation: 'relation', kind: 'curve', shaft: relationPath('curve', from, to), style: 'pen',
+    sourceGap: 16, targetGap: 13, head: {tip: {x: 124, y: 0}, left: {x: 100, y: -14}, right: {x: 100, y: 14}}};
+  assert.deepEqual(arrowProblems(arrow), []);
+  assert.match(arrowProblems({...arrow, kind: 'elbow'}).join(), /kind/);
+  assert.match(arrowProblems({...arrow, style: 'vector', sourceGap: 0}).join(), /pen.*touches/);
+  assert.match(arrowProblems({...arrow, head: {...arrow.head, right: {x: 100, y: 2}}}).join(), /arrowhead/);
+});
+
+test('a sweeping continuation needs to be new ink on a camera move justified by the caption', () => {
+  const drafted = {...ink, example: {...ink.example, arrow: {kind: 'sweep'}}};
+  const linked = cues.map((cue, i) => i === 1 ? {...cue, duringPan: ['example'], text: 'Continue here', evidence: 'Continue'} : cue);
+  assert.doesNotThrow(() => planBoard(areas, drafted, linked));
+  assert.throws(() => planBoard(areas, ink, linked), /continuation/);
+  assert.throws(() => planBoard(areas, drafted, linked.map((cue, i) => i === 1 ? {...cue, evidence: 'unspoken'} : cue)), /caption phrase/);
 });

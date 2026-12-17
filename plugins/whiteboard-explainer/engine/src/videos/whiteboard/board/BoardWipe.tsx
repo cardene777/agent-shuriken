@@ -5,6 +5,7 @@ import {blackboardEraser} from './teachingDrawingParts';
 import {wipeSweep} from './boardInk';
 import type {CameraRect} from './timeline';
 
+export const sketchedEraserAsset = 'outlined-board-eraser';
 const ERASER = {w: 92, h: 190} as const;
 
 export type WipeShake = 'scrub' | 'updown' | 'tilt';
@@ -38,7 +39,7 @@ export function BoardWipe({area, p, camera, shake = 'updown', sketched, children
       {clips.map(rect => <rect key={rect.y} {...rect}/>)}
     </clipPath></defs>
     <g clipPath={`url(#${id})`}>{children}</g>
-    <g transform={`rotate(${move.angle * (1 - exit)} ${x} ${y}) translate(${x} ${y}) scale(${scale})`}>
+    <g data-eraser-asset={sketched ? sketchedEraserAsset : 'legacy-board-eraser'} transform={`rotate(${move.angle * (1 - exit)} ${x} ${y}) translate(${x} ${y}) scale(${scale})`}>
       {sketched ? blackboardEraser('moving-eraser', 0, 0, ERASER.w, ERASER.h).map(stroke =>
         <g key={stroke.id}>{stroke.draw(1)}</g>) : <Eraser x={0} y={0} w={ERASER.w} h={ERASER.h}/>}
     </g>

@@ -116,3 +116,5 @@ Draw a loose, unfilled outline with deliberate openings around a cluster that ne
 Sweep the small block across the affected marks. The ink disappears along its path, with adjacent ink preserved. Use an on-screen eraser for changes and remove temporary ink before the final pullback.
 
 ![Blackboard eraser](assets/parts/eraser.webp)
+
+Trace relation arrows with the board pen at the drawing's usual stroke width. Keep the fixed symmetric wings and leave 16 board pixels from the source and 13 from the target. Put each relation name alongside the middle of its path. Use a shallow curve for a relation in a row, a rounded elbow for table or process links, a shared trunk and fan for one-to-many branches, a return curve for repetition, and converging curves for inputs that merge. A sweeping continuation can be drawn during a pan when the caption links two areas. Use one outlined eraser throughout. Sweep the declared discard marks together while leaving unrelated ink intact.

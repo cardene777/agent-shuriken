@@ -9,6 +9,8 @@ Talk to the user in the language they write in.
 
 ## Composition first
 
+Match the arrow to what the narration relates. Use the named arrow parts in the parts reference, with the same pen as the drawings and clear space between arrowheads and bound parts. Lay out the chapter's areas in a scene-order zigzag with headings. Use a single outlined eraser for each wipe, and check its identity and the arrow geometry in the approval ledger.
+
 Use the shared entity palette across chapters. Color an entity’s label and box by type, and use the destination type for a relation arrow and its label. Keep source wording in dark ink over the matching 20% wash. Thing words have the chapter one teal wash and gray entity ink. Reserve red for judgments and the view’s single focus. Check text contrast at 4.5:1 or higher.
 
 Show one chapter at a time in the review. Use a keyboard-accessible chapter disclosure and segmented language buttons in the header. In the sidebar, show the open chapter as `1. Chapter title`, followed by its unnumbered scene headings. Use a dot for each scene and mark the scene at the current playback time. Keep the voice selector on each chapter. Record narration credits in [NOTICE.md](../../NOTICE.md) and follow any publication-specific license terms.

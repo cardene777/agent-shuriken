@@ -1,9 +1,11 @@
 import {createElement} from 'react';
 import {getLength, getTangentAtLength} from '@remotion/paths';
 import {enclosure, icon, label, leftLabel, pen, type Stroke} from '../part1/chapterCore';
-import {PathArrow, Trace, arrowStrokePath, writingWidth, type IconName, type Point} from '../kit';
+import {PathArrow, Trace, arrowGeometry, arrowStrokePath, boxBoundary, writingWidth, type IconName, type Point} from '../kit';
 import {researcherCharacter, type PictureInk} from './pictureStoryboard';
 import {sourceHighlightColor, SourceHighlight, type EntityKind} from './entityPalette';
+
+import {relationArrows, relationPath, type Relation} from './accumulatingBoard.cjs';
 
 export const bodySize = 48;
 export const drawingClearance = 12;
@@ -188,6 +190,19 @@ export function connector(id: string, from: Point, to: Point,
   const color = options.color ?? (options.accent ? boardAccent : boardInk);
   return options.arrow === false ? {...pen(id, shaft, color, 7), connector: {from, to}, arrowShaft: shaft, headless: true}
     : directedConnector(id, from, to, shaft, color);
+}
+
+type ArrowPort = {point: Point; boundary: ReturnType<typeof boxBoundary>};
+
+export function relationArrow(id: string, relation: Relation, from: ArrowPort, to: ArrowPort, color = boardInk) {
+  const kind = relationArrows[relation];
+  const shaft = relationPath(kind, from.point, to.point);
+  const geometry = arrowGeometry(shaft, from.boundary, to.boundary);
+  const centerline = geometry.centerline.map(({x, y}, i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+  const d = arrowStrokePath(centerline, geometry);
+  return {stroke: pen(id, d, color), proof: {shaft, relation, kind, style: 'pen',
+    sourceGap: from.boundary(geometry.centerline[0]), targetGap: to.boundary(geometry.tip),
+    head: {tip: geometry.tip, left: geometry.left, right: geometry.right}}};
 }
 
 export function signpostBanner(id: string, x: number, y: number, width: number, height: number) {

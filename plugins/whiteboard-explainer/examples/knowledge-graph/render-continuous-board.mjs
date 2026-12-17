@@ -15,7 +15,7 @@ const {openBrowser, renderStill, renderMedia, selectComposition} = require('@rem
 const {captionMetrics, captionProblems} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {stillProblems, artBalance} = require(join(engine, 'scripts/still-layout.cjs'));
 const {frameRegions} = require(join(engine, 'src/videos/whiteboard/board/compositionLayout.cjs'));
-const {fitRest} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
+const {arrowProblems, eraserForFrame, fitRest, previewFrames} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const baseline = JSON.parse(await readFile(resolve(baselineArg), 'utf8'));
 if (!baseline.approved) throw new Error('Approved chapter 3 parts are required');
@@ -23,7 +23,7 @@ await mkdir(out, {recursive: true});
 for (const name of ['chapterThreeStoryboard.tsx', 'chapterThreeContinuous.tsx']) {
   await copyFile(join(source, 'src', name), join(project, 'src', name));
 }
-for (const name of ['accumulatingBoard.cjs', 'accumulatingBoard.d.cts']) {
+for (const name of ['accumulatingBoard.cjs', 'accumulatingBoard.d.cts', 'teachingDrawingParts.ts', 'BoardWipe.tsx']) {
   const path = join('src/videos/whiteboard/board', name);
   await copyFile(join(engine, path), join(project, path));
 }
@@ -107,7 +107,7 @@ try {
     for (let attempt = 0; attempt < 3 && result.issues.length; attempt++) {
       const old = cameras[frame];
       const candidate = fitRest(old, result.art, result.box, ['compare', 'overview'].includes(stop.mode));
-      if (candidate.width < 1000 || candidate.width > (stop.mode === 'overview' ? 6800 : stop.mode === 'compare' ? 3550 : 2250)) break;
+      if (candidate.width < 1000 || candidate.width > (stop.mode === 'overview' ? 6800 : stop.mode === 'compare' ? 3550 : 2450)) break;
       cameras[frame] = candidate;
       await render(trial);
       const next = measure(stop, candidate, trial);
@@ -186,7 +186,24 @@ const motionAudit = await access(moviePath).then(() => {
   }
   return {frames: raw.length / size, longestNearBlankSeconds: longest / motion.fps};
 }, () => null);
-const evidence = {...baseline.approvals, retainedCanvas: failures.length === 0 &&
+const arrows = Object.entries(plan.ink).flatMap(([id, item]) =>
+  item.arrow ? [{id, problems: arrowProblems(item.arrow)}] : []);
+const wipeFrames = previewFrames(plan.stops, () => 1, plan.stops.length);
+const erasers = wipeFrames.flatMap(frame => {
+  const wipe = eraserForFrame(plan.stops[frame.i], frame, plan.ink);
+  return wipe ? [{cue: plan.stops[frame.i].id, asset: wipe.asset}] : [];
+});
+const eraseEvents = plan.stops.filter(stop => stop.erase?.length);
+const evidence = {...baseline.approvals, retainedArrows: arrows.length > 0 && arrows.every(arrow => !arrow.problems.length),
+  retainedEraser: erasers.every(eraser => eraser.asset === plan.eraserAsset) &&
+    eraseEvents.every(event => erasers.filter(eraser => eraser.cue === event.id).length === 13),
+  retainedOrder: ['source', 'papers', 'wording', 'facts', 'learning', 'scoring'].every((id, i, order) => {
+    const area = plan.areas[id];
+    return area && (i % 2 ? area.x === plan.areas[order[i - 1]].x && area.y > plan.areas[order[i - 1]].y :
+      !i || area.x > plan.areas[order[i - 2]].x && area.y === plan.areas[order[i - 2]].y);
+  }) && ['heading-0', 'heading-0-papers', 'heading-1', 'heading-2-facts', 'heading-2', 'heading-3']
+    .every(id => plan.stops.at(-1).active.includes(id)),
+  retainedCanvas: failures.length === 0 &&
   motionAudit?.frames === motion.durationInFrames && motionAudit.longestNearBlankSeconds <= .5};
 let approvalError;
 try {
@@ -195,7 +212,7 @@ try {
   approvalError = error.message;
 }
 await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, plan,
-  motionAudit}, null, 2) + '\n');
+  motionAudit, arrows, erasers, evidence}, null, 2) + '\n');
 const style = (await readFile(join(project, 'templates/scene-list.html'), 'utf8')).match(/<style>[\s\S]*?<\/style>/u)[0];
 const dir = encodeURIComponent(out.split('/').at(-1));
 const still = (file, label) => `<figure><a href="${dir}/${file}"><img src="${dir}/${file}" width="1920" height="1080"

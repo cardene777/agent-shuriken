@@ -2,17 +2,26 @@ type Point = {x: number; y: number};
 export type Camera = Point & {width: number; height: number};
 type BoardCue = {
   id: string; text: string; area: string; mode: string; add: string[];
-  focus?: Point; reuse?: string[]; erase?: string[]; compare?: string[]; evidence?: string; extent?: Camera;
+  duringPan?: string[]; focus?: Point; reuse?: string[]; erase?: string[]; compare?: string[]; evidence?: string; extent?: Camera;
 };
 type BoardStop<T extends BoardCue> = T & {camera: Camera; before: string[]; active: string[]};
 
-export type PreviewFrame = {i: number; camera: Camera; progress: number; moving?: boolean; erase?: number};
+export type PreviewFrame = {i: number; camera: Camera; progress: number; moving?: boolean; transition?: number; erase?: number};
 
 export function planBoard<T extends BoardCue>(
-  areas: Record<string, Point>, ink: Record<string, {anchor: Point; discardable?: boolean; frame?: boolean}>,
+  areas: Record<string, Point>, ink: Record<string, {anchor: Point; discardable?: boolean; frame?: boolean; arrow?: ArrowProof}>,
   cues: T[],
 ): BoardStop<T>[];
 
 export function previewFrames<T extends BoardCue>(
   stops: BoardStop<T>[], penFrames: (stop: BoardStop<T>, width: number) => number, limit: number,
 ): PreviewFrame[];
+
+export type Relation = 'relation' | 'table' | 'flow' | 'branching' | 'repetition' | 'merging' | 'continuation';
+export type ArrowKind = 'curve' | 'elbow' | 'fan' | 'return' | 'converge' | 'sweep';
+export type ArrowProof = {shaft: string; relation: Relation; kind: ArrowKind; style: string; sourceGap: number; targetGap: number;
+  head: {tip: Point; left: Point; right: Point}};
+export const relationArrows: Record<Relation, ArrowKind>;
+export function relationPath(kind: ArrowKind, from: Point, to: Point): string;
+export function eraserForFrame(stop: {erase?: string[]}, frame: PreviewFrame, ink: Record<string, {bounds?: Camera}>):
+  {asset: string; area: Point & {w: number; h: number}} | null;

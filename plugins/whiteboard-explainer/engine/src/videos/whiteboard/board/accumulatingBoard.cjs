@@ -11,6 +11,49 @@ const boundsCamera = (areas, pad = 30) => {
   return {x: (left + right - width) / 2, y: (top + bottom - height) / 2, width, height};
 };
 
+const relationArrows = Object.freeze({
+  relation: 'curve', table: 'elbow', flow: 'elbow', branching: 'fan',
+  repetition: 'return', merging: 'converge', continuation: 'sweep',
+});
+const routeKinds = new Set(Object.values(relationArrows));
+function relationPath(kind, from, to) {
+  if (!routeKinds.has(kind)) throw new Error('Unknown arrow kind: ' + kind);
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const middleX = (from.x + to.x) / 2, middleY = (from.y + to.y) / 2;
+  const start = `M${from.x} ${from.y}`, end = `${to.x} ${to.y}`;
+  if (kind === 'curve') return `${start} Q${middleX} ${middleY - 42} ${end}`;
+  if (kind === 'return') return `${start} C${from.x + dx * .21} ${from.y + 78} ${to.x - dx * .21} ${to.y + 72} ${end}`;
+  if (kind === 'sweep') return `${start} C${from.x + dx * .42} ${from.y + 24} ${to.x - dx * .39} ${to.y - 70} ${end}`;
+  if (kind === 'fan') return `${start} C${from.x + dx * .62} ${from.y} ${to.x} ${from.y + dy * .28} ${end}`;
+  if (kind === 'converge') return `${start} C${from.x + dx * .44} ${from.y} ${to.x - dx * .48} ${to.y} ${end}`;
+  if (!dx || !dy) return `${start} L${end}`;
+  const sign = Math.sign(dx), rise = Math.sign(dy), radius = Math.min(30, Math.abs(dx) / 4, Math.abs(dy) / 4);
+  return `${start} H${middleX - sign * radius} Q${middleX} ${from.y} ${middleX} ${from.y + rise * radius} V${to.y - rise * radius} Q${middleX} ${to.y} ${middleX + sign * radius} ${to.y} L${end}`;
+}
+
+function arrowProblems(arrow) {
+  const {shaft, relation, kind, style, sourceGap, targetGap, head} = arrow;
+  const problems = [];
+  if (!Object.hasOwn(relationArrows, relation) || relationArrows[relation] !== kind) problems.push('arrow kind does not match relation');
+  if (style !== 'pen' || !shaft) problems.push('arrow does not use board pen');
+  if (!(sourceGap >= 15.9) || !(targetGap >= 12.9)) problems.push('arrow touches a bound part');
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const left = distance(head.tip, head.left), right = distance(head.tip, head.right);
+  const angle = 2 * Math.asin(distance(head.left, head.right) / (left + right)) * 180 / Math.PI;
+  if (![left, right, angle].every(Number.isFinite) || Math.min(left, right) < 27 ||
+      Math.abs(left - right) > .5 || angle < 57 || angle > 63) problems.push('squashed or asymmetric arrowhead');
+  return problems;
+}
+
+const eraserAsset = 'outlined-board-eraser';
+function eraserForFrame(stop, frame, ink) {
+  if (frame.moving || !(frame.erase > 0 && frame.erase < 1) || !stop.erase?.length) return null;
+  const targets = stop.erase.map(id => ink[id].bounds);
+  const x = Math.min(...targets.map(b => b.x)), y = Math.min(...targets.map(b => b.y));
+  const maxX = Math.max(...targets.map(b => b.x + b.width)), maxY = Math.max(...targets.map(b => b.y + b.height));
+  return {asset: eraserAsset, area: {x: (x + maxX) / 2, y: (y + maxY) / 2, w: maxX - x + 12, h: maxY - y + 12}};
+}
+
 function planBoard(areas, ink, cues) {
   const used = new Set();
   const active = new Set();
@@ -30,6 +73,11 @@ function planBoard(areas, ink, cues) {
       if (Math.abs(prior.x - next.x) > WIDTH * 1.36 || Math.abs(prior.y - next.y) > HEIGHT * 1.12) {
         throw new Error('New drawing must be in adjacent free space: ' + cue.id);
       }
+    }
+    if (cue.duringPan?.some(id => !['pan', 'compare', 'return'].includes(cue.mode) ||
+        !cue.add?.includes(id) || ink[id]?.arrow?.kind !== 'sweep' ||
+        !cue.evidence || !cue.text?.includes(cue.evidence))) {
+      throw new Error('A drawn continuation needs a camera move, a sweep and a caption phrase: ' + cue.id);
     }
     const camera = overview ? boundsCamera(cue.extent ? [cue.extent] : Object.values(areas).map(readingCamera), 86) :
       compare ? boundsCamera(cue.extent ? [cue.extent] : cue.compare.map(id => ({x: areas[id].x + 190, y: areas[id].y + 110,
@@ -65,7 +113,7 @@ function previewFrames(stops, penFrames, limit) {
     for (let tick = 1; tick <= move; tick++) {
       const t = tick / move, ease = t * t * (3 - 2 * t);
       const camera = Object.fromEntries(Object.keys(previous).map(key => [key, previous[key] + (stop.camera[key] - previous[key]) * ease]));
-      frames.push({i, camera, progress: 0, moving: true});
+      frames.push({i, camera, progress: 0, moving: true, transition: ease});
     }
     if (stop.erase?.length) for (let j = 1; j <= 14; j++) frames.push({i, camera: stop.camera, progress: 0, erase: j / 14});
     const draw = Math.max(1, penFrames(stop, width));
@@ -89,4 +137,4 @@ function fitRest(camera, art, bounds, comparison = false) {
     y: camera.y + ((bounds.top + bounds.bottom) / 2) * map - (art.y + art.height / 2) * scale};
 }
 
-module.exports = {planBoard, previewFrames, fitRest};
+module.exports = {planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame};
