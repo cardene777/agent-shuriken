@@ -12,7 +12,7 @@ const digest = async file => createHash('sha256').update(await readFile(file)).d
 const entranceOrder = {
   1: [
     ['chapter-title'], ['docs person join answer result'],
-    ['documents/documents-0* documents/documents-1* documents/documents-3*', 'documents/documents-2*', ''],
+    ['documents', '', ''],
     ['documents/documents-0* names/names-0* left', 'documents/documents-1* names/names-1* right', 'names/names-2* names/names-3*'],
     ['source-top marie place matter', 'research-place research-thing source-bottom wife prize award-edge', ''],
     ['names person combine place award', 'pierre radium discovery', 'place-link award-link'],
@@ -101,7 +101,11 @@ export async function approvedChapterMotion(example, engine, number, voice, cach
     })};
   });
   if (Object.keys(clips).some(id => id !== 'overview' && !used.has(id))) throw new Error('Drawing omitted approved speech');
-  return {chapter: {...chapter, number, openingCaptions}, chapterArt, headings, paths, clips, references,
+  const headlines = drawings.map(({art, questionHeading}) => {
+    const firstMark = art?.[0]?.[2];
+    return {questionHeading, leading: firstMark?.[0] === 'text' ? [firstMark[1]] : []};
+  });
+  return {chapter: {...chapter, number, openingCaptions}, chapterArt, headings, paths, clips, references, headlines,
     lines: [...used].map(id => ({id, text: clips[id].text}))};
 }
 
@@ -117,8 +121,11 @@ export function chapterMarkerPhrases(number, geometry, {paths, references}, clip
         return name === group.id && (!prefix || word.id.startsWith(prefix.slice(0, -1)));
       }));
       if (first < 0) throw new Error('No drawing cue for ' + word.id);
-      const exact = lines.slice(first).map(([id]) => id).find(id => clips[id].text.includes(word.text.content));
-      const id = exact ?? lines[first][0];
+      const override = references.deferred?.[lines[first][0]]?.find(entry => word.id.startsWith(entry.prefix))?.cue;
+      const eligible = lines.slice(first).map(([id]) => id).filter(id => !override || id === override);
+      const exact = eligible.find(id => clips[id].text.includes(word.text.content));
+      const id = exact ?? eligible[0];
+      if (!id) throw new Error('No eligible marker cue for ' + word.id);
       const reference = Object.entries(references[id] ?? {}).find(([prefix]) => word.id.startsWith(prefix))?.[1]
         ?? references[number].find(phrase => clips[id].text.includes(phrase));
       const phrase = exact ? word.text.content : reference ??

@@ -33,6 +33,13 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   for (const key of ['moves', 'wipes', 'markers', 'cameraAudit', 'typography', 'listBullets']) {
     if (JSON.stringify(plan[key]) !== JSON.stringify(freeDrawing[key])) throw new Error('Unreviewed ' + key);
   }
+  if (plan.readingOrder || freeDrawing.readingOrder) {
+    if (!plan.readingOrder?.groups || plan.readingOrder.problems.length || !Array.isArray(plan.headingsAudit) ||
+        plan.headingsAudit.length || JSON.stringify(plan.readingOrder) !== JSON.stringify(freeDrawing.readingOrder) ||
+        JSON.stringify(plan.headingsAudit) !== JSON.stringify(freeDrawing.headingsAudit)) {
+      throw new Error('Missing or failing reading-order and heading review');
+    }
+  }
   if (!Array.isArray(plan.listBullets) || (chapter.number === 3 && !plan.listBullets.length) ||
       plan.listBullets.some(count => !Number.isInteger(count) || count < 2)) {
     throw new Error('Missing proof of the stacked board lists');

@@ -36,7 +36,7 @@ learn-from-facts-1 learn-from-facts-2 learn-from-facts-3 learn-from-facts-4 lear
 
 動画にする場合は、上の表から中央の文へ下り、文から集まる矢印を追う。
 
-## 同じ名前でも別のことを言う
+## 同じ名前でも意味の違う文がある
 
 learn-from-facts-7 score-triples-1
 
@@ -50,7 +50,7 @@ score-triples-2 score-triples-3 score-triples-4 score-triples-5
 
 動画にする場合は、左から順に三つの仕組みを見せる。
 
-## 組が集まっても名前は別々
+## 同じ人の名前が別々に残る
 
 score-triples-6 score-triples-7
 

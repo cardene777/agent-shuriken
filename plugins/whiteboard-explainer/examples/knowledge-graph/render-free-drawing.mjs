@@ -7,6 +7,8 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {auditListBullets, cameraTimeline, connectorPhrases, fps, markerPhrases} from './free-drawing-camera.mjs';
 import {approvedChapterMotion, chapterMarkerPhrases, phraseAlignment} from './chapter-drawing-motion.mjs';
+import {readingSeries} from './reading-series.mjs';
+import {checkReadingOrder, headingProblems} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
 const example = dirname(fileURLToPath(import.meta.url));
 const engine = resolve(example, '../../engine');
@@ -14,8 +16,8 @@ const {voiceOption, voiceVideoName} = createRequire(import.meta.url)(join(engine
 const {voice: name, selection} = voiceOption(process.argv.slice(2));
 const [projectArg, previousArg, outputArg, audio, mode, flag, value] = selection;
 const number = flag === '--chapter' && ['1', '2'].includes(value) ? Number(value) : null;
-if (audio !== '--reuse-audio' || !['--proof', '--render'].includes(mode) || (flag && !number)) {
-  throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --proof|--render [--chapter 1|2] [--voice <name>]');
+if (audio !== '--reuse-audio' || !['--audit', '--proof', '--render'].includes(mode) || (flag && !number)) {
+  throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --audit|--proof|--render [--chapter 1|2] [--voice <name>]');
 }
 const [project, previous, output] = [projectArg, previousArg, outputArg].map(path => resolve(path));
 const require = createRequire(join(project, 'package.json'));
@@ -84,7 +86,24 @@ try {
     cached[key] = phrases[id];
   }
   await writeFile(phraseCache, JSON.stringify(cached));
-  const timeline = cameraTimeline(geometry, lines, clips, phrases, motion && {paths: motion.paths, markers});
+  const series = readingSeries(chapter.number);
+  const timeline = cameraTimeline(geometry, lines, clips, phrases, motion && {paths: motion.paths, markers, series});
+  const readingOrder = checkReadingOrder(geometry, timeline.actions, series);
+  const headingsAudit = headings.flatMap((heading, i) => {
+    const {leading = [], questionHeading} = motion?.headlines[i] ?? {};
+    return headingProblems(heading, leading, questionHeading).map(problem => ({heading, problem}));
+  });
+  if (mode === '--audit') {
+    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit}));
+    if (readingOrder.problems.length || headingsAudit.length) process.exitCode = 1;
+  } else {
+    if (readingOrder.problems.length || headingsAudit.length) {
+      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit}));
+    }
+    await render(timeline, clips, readingOrder, headingsAudit);
+  }
+
+  async function render(timeline, clips, readingOrder, headingsAudit) {
   const listBullets = auditListBullets(geometry, timeline.actions);
   const typography = {
     family: boardFont,
@@ -98,6 +117,8 @@ try {
       typography.minimumSize >= minimumBoardText,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
     stackedLists: motion ? true : listBullets.length > 0,
+    visibleReadingOrder: readingOrder.problems.length === 0,
+    singleNaturalHeading: headingsAudit.length === 0,
   }, 'sample', {features: ['free-drawing-delivery']});
   const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions,
     ...(motion && {chapterArt: motion.chapterArt})};
@@ -145,7 +166,7 @@ try {
     }
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
-      cameraAudit: timeline.cameraAudit, typography, listBullets}, null, 2));
+      cameraAudit: timeline.cameraAudit, typography, listBullets, readingOrder, headingsAudit}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');
@@ -173,8 +194,9 @@ try {
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
         ...(motion && {cueTexts: lines.map(line => line.text)}),
-        cameraAudit, typography, listBullets, phraseRanges: phrases}}, null, 2) + '\n');
+        cameraAudit, typography, listBullets, readingOrder, headingsAudit, phraseRanges: phrases}}, null, 2) + '\n');
     console.log(file);
+  }
   }
 } finally {
   await browser?.close({silent: true});

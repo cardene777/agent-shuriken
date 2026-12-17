@@ -1,5 +1,6 @@
 import {auditDrawingCameras, blendCamera, containsBoardInk, inkEdges as edges, planDrawingCamera, viewport}
   from '../../engine/scripts/free-drawing-camera.cjs';
+import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
 export const fps = 30;
 export const settleFrames = 18;
@@ -167,6 +168,9 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion) {
   };
   for (const [part, {path, whole, lines: visitLines}] of visits.entries()) {
     const art = geometry[part];
+    const strokeGroups = new Map(art.map(group => [group.id, group.strokes]));
+    const completeBeforePointing = (chapterMotion?.series ?? []).filter(group => group.part === part && group.pointAfterAll)
+      .map(group => group.items.flatMap(item => readingItem(strokeGroups, item)));
     const all = art.flatMap(group => group.strokes);
     const byId = new Map(all.map(stroke => [stroke.id, stroke]));
     const scheduled = new Map();
@@ -236,6 +240,14 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion) {
       const windows = markerWindows(activePhrases, phrases[id], chapterMotion);
       if (chapterMotion && windows.length) {
         const targets = new Map(windows.map(window => [byId.get(window.id).highlightFor, window.start]));
+        for (const peers of completeBeforePointing) {
+          const starts = windows.filter(window => peers.some(stroke => stroke.id === window.id)).map(window => window.start);
+          if (!starts.length) continue;
+          const last = Math.min(...starts);
+          for (const stroke of peers.filter(stroke => !stroke.marker && !stroke.connector)) {
+            if (!scheduled.has(stroke.id)) targets.set(stroke.id, Math.min(targets.get(stroke.id) ?? last, last));
+          }
+        }
         // A preceding swipe can occupy the pen when the next word was meant to
         // be written. Move spoken playback back only as far as these windows need.
         while (true) {

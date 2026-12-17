@@ -7,8 +7,12 @@
   "1": ["1903年", "キュリー夫人", "この文書", "パリ大学", "同じ人", "名前を抜き出して", "箱と箱を矢印で結びます", "種類を付けます"],
   "2": ["言い回しに目を付けます", "1つ目の文書", "人と場所と物", "マリー・キュリー、パリ大学、放射能", "研究した", "3つ目の文書", "発見した", "ピエール・キュリーとラジウム"],
   "split-answer-caption-1": {
-    "documents-1-": "3つの文書",
-    "documents-3-": "答えを探します"
+    "documents-0-": "3つの文書",
+    "documents-2-": "答えを探します"
+  },
+  "split-answer-caption-2": {"documents-1-": "賞を受けた"},
+  "deferred": {
+    "split-answer-caption-1": [{"prefix": "documents-1-", "cue": "split-answer-caption-2"}]
   }
 }
 ~~~
