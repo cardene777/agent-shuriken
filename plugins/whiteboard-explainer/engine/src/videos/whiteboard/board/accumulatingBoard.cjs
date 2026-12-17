@@ -27,13 +27,13 @@ function planBoard(areas, ink, cues) {
     if (cue.mode === 'pan' && seen.has(cue.area)) throw new Error('Use a return when revisiting an area');
     if (cue.mode === 'pan' && i) {
       const prior = areas[cues[i - 1].area], next = areas[cue.area];
-      if (Math.abs(prior.x - next.x) > WIDTH * 1.36 || Math.abs(prior.y - next.y) > HEIGHT) {
+      if (Math.abs(prior.x - next.x) > WIDTH * 1.36 || Math.abs(prior.y - next.y) > HEIGHT * 1.12) {
         throw new Error('New drawing must be in adjacent free space: ' + cue.id);
       }
     }
-    const camera = overview ? boundsCamera(Object.values(areas).map(readingCamera), 293) :
-      compare ? boundsCamera(cue.compare.map(id => ({x: areas[id].x + 190, y: areas[id].y + 110,
-        width: 1500, height: 845})), 147) : readingCamera(cue.focus ?? areas[cue.area]);
+    const camera = overview ? boundsCamera(cue.extent ? [cue.extent] : Object.values(areas).map(readingCamera), 86) :
+      compare ? boundsCamera(cue.extent ? [cue.extent] : cue.compare.map(id => ({x: areas[id].x + 190, y: areas[id].y + 110,
+        width: 1500, height: 845})), 50) : readingCamera(cue.focus ?? areas[cue.area]);
     for (const key of cue.reuse ?? []) {
       if (!active.has(key) || !inside(camera, ink[key].anchor)) throw new Error('Reused ink must already exist in the view: ' + key);
     }
@@ -60,8 +60,8 @@ function previewFrames(stops, penFrames, limit) {
     const previous = stops[i - 1]?.camera;
     const moving = previous && Object.keys(previous).some(k => previous[k] !== stop.camera[k]);
     const width = previous?.width ?? stop.camera.width;
-    const move = moving ? Math.min(15, Math.max(13,
-      Math.ceil(Math.hypot(previous.x - stop.camera.x, previous.y - stop.camera.y) / 88))) : 0;
+    const move = moving ? Math.min(13, Math.max(11,
+      Math.ceil(Math.hypot(previous.x - stop.camera.x, previous.y - stop.camera.y) / 94))) : 0;
     for (let tick = 1; tick <= move; tick++) {
       const t = tick / move, ease = t * t * (3 - 2 * t);
       const camera = Object.fromEntries(Object.keys(previous).map(key => [key, previous[key] + (stop.camera[key] - previous[key]) * ease]));
@@ -75,4 +75,18 @@ function previewFrames(stops, penFrames, limit) {
   return frames;
 }
 
-module.exports = {planBoard, previewFrames};
+function fitRest(camera, art, bounds, comparison = false) {
+  const w = bounds.right - bounds.left, h = bounds.bottom - bounds.top;
+  const min = Math.max(.603 * art.width / w, .505 * art.height / h);
+  const max = comparison ? Math.min(.989 * art.width / w, .90 * art.height / h)
+    : Math.min(.795 * art.width / w, .795 * art.height / h);
+  const factor = min <= max ? Math.max(min, Math.min(1, max)) : max;
+  const map = camera.width / WIDTH;
+  const width = camera.width / factor;
+  const scale = width / WIDTH;
+  return {width, height: width * HEIGHT / WIDTH,
+    x: camera.x + ((bounds.left + bounds.right) / 2) * map - (art.x + art.width / 2) * scale,
+    y: camera.y + ((bounds.top + bounds.bottom) / 2) * map - (art.y + art.height / 2) * scale};
+}
+
+module.exports = {planBoard, previewFrames, fitRest};

@@ -13,8 +13,9 @@ const require = createRequire(join(project, 'package.json'));
 const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderStill, renderMedia, selectComposition} = require('@remotion/renderer');
 const {captionMetrics, captionProblems} = require(join(engine, 'scripts/check-presentation.cjs'));
-const {stillProblems} = require(join(engine, 'scripts/still-layout.cjs'));
+const {stillProblems, artBalance} = require(join(engine, 'scripts/still-layout.cjs'));
 const {frameRegions} = require(join(engine, 'src/videos/whiteboard/board/compositionLayout.cjs'));
+const {fitRest} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const baseline = JSON.parse(await readFile(resolve(baselineArg), 'utf8'));
 if (!baseline.approved) throw new Error('Approved chapter 3 parts are required');
@@ -36,24 +37,24 @@ const pick = id => selectComposition({...browserArgs, id});
 const plan = (await pick('continuous-plan')).defaultProps.data;
 const stops = await pick('continuous-stops');
 const whole = await pick('continuous-whole');
-const motion = await pick('continuous-motion');
+let motion;
 const moviePath = join(out, 'scenes-1-2.mp4');
 const measures = [];
+const cameras = plan.stops.map(stop => stop.camera);
 try {
   const decode = file => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', file, '-frames:v', '1',
     '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], {maxBuffer: 1920 * 1080 * 3 + 1024});
-  for (const [frame, stop] of plan.stops.entries()) {
-    const file = join(out, stop.id + '.png');
-    await renderStill({...browserArgs, composition: stops, frame, output: file});
+  function measure(stop, camera, file) {
     const pixels = decode(file);
     const caption = captionMetrics(pixels, stop.text);
     const captionIssues = captionProblems(caption);
-    const sceneHeadings = {source: 'heading-0', wording: 'heading-1', learning: 'heading-2', scoring: 'heading-3'};
-    const headed = !['compare', 'overview'].includes(stop.mode) && stop.active.includes(sceneHeadings[stop.area]);
-    const {art, safe} = frameRegions({headed});
+    const scale = 1920 / camera.width;
+    // The title and headings are board ink, so they share the same safe area as the diagrams.
+    const {art: base, safe} = frameRegions({headed: false});
+    const art = {...base, height: base.height - 43};
     const box = {left: 1920, top: 980, right: 0, bottom: 0};
     let clipped = false;
-    for (let y = 0; y < art.y + art.height; y++) for (let x = 0; x < 1920; x++) {
+    for (let y = 0; y < 980; y++) for (let x = 0; x < 1920; x++) {
       const n = (y * 1920 + x) * 3;
       if (pixels[n] + pixels[n + 1] + pixels[n + 2] > 540) continue;
       if (x < safe.x - 1 || x >= safe.x + safe.width + 1 || y < safe.y - 1) clipped = true;
@@ -63,15 +64,72 @@ try {
     }
     if (box.right <= box.left || box.bottom <= box.top) throw new Error('Empty frame: ' + stop.id);
     const fill = [(box.right - box.left) / art.width * 100, (box.bottom - box.top) / art.height * 100];
-    const centre = [(box.right + box.left - 2 * art.x - art.width) / (2 * art.width),
-      (box.top + box.bottom - 2 * art.y - art.height) / (2 * art.height)];
-    const issues = stillProblems({fill, centre, clipped}, {comparison: ['compare', 'overview'].includes(stop.mode)});
-    measures.push({id: stop.id, box, fill, centre, issues, captionIssues});
-    console.log(stop.id + ': ' + [...issues, ...captionIssues].join(', '));
+    const balance = artBalance(art, {x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top});
+    const centre = [balance.horizontal, balance.vertical];
+    const comparing = ['compare', 'overview'].includes(stop.mode);
+    const issues = stillProblems({fill, centre, clipped}, {comparison: comparing, centreLimit: .03});
+    if (Math.abs(balance.topGap - balance.bottomGap) > .05 * art.height) issues.push('top and bottom gaps differ by over 5%');
+    const captionGap = 980 - box.bottom;
+    if (captionGap < 43) issues.push('less than one text line above caption');
+    let comparisonText;
+    if (stop.mode === 'compare') {
+      comparisonText = [];
+      for (const id of stop.active) for (const mark of plan.ink[id].text) {
+        const b = mark.bounds;
+        if (!stop.extent || b.x < stop.extent.x || b.y < stop.extent.y ||
+          b.x + b.width > stop.extent.x + stop.extent.width || b.y + b.height > stop.extent.y + stop.extent.height) continue;
+        const x1 = Math.max(0, Math.ceil((b.x - camera.x) * scale));
+        const x2 = Math.min(1920, Math.floor((b.x + b.width - camera.x) * scale));
+        const y1 = Math.max(0, Math.ceil((b.y - camera.y) * scale));
+        const y2 = Math.min(980, Math.floor((b.y + b.height - camera.y) * scale));
+        let top = y2, bottom = y1;
+        for (let y = y1; y < y2; y++) for (let x = x1; x < x2; x++) {
+          const n = (y * 1920 + x) * 3;
+          if (pixels[n] + pixels[n + 1] + pixels[n + 2] < 490) {
+            top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
+          }
+        }
+        comparisonText.push({text: mark.text, px: Math.max(0, bottom - top)});
+      }
+      if (!comparisonText.length || comparisonText.some(mark => mark.px < 14)) issues.push('comparison text below 14 px');
+    }
+    return {id: stop.id, box, art, fill, centre, captionGap, comparisonText, issues, captionIssues};
   }
-  await renderStill({...browserArgs, composition: whole, frame: 0, output: join(out, 'whole-board.png')});
+  for (const [frame, stop] of plan.stops.entries()) {
+    const file = join(out, stop.id + '.png');
+    const trial = join(out, '.trial.png');
+    const render = output => {
+      const props = {view: 'stops', cameras};
+      return renderStill({...browserArgs, composition: {...stops, props}, frame, output, inputProps: props});
+    };
+    await render(file);
+    let result = measure(stop, cameras[frame], file);
+    for (let attempt = 0; attempt < 3 && result.issues.length; attempt++) {
+      const old = cameras[frame];
+      const candidate = fitRest(old, result.art, result.box, ['compare', 'overview'].includes(stop.mode));
+      if (candidate.width < 1000 || candidate.width > (stop.mode === 'overview' ? 6800 : stop.mode === 'compare' ? 3550 : 2250)) break;
+      cameras[frame] = candidate;
+      await render(trial);
+      const next = measure(stop, candidate, trial);
+      const score = m => m.issues.length * 100 + Math.abs(m.centre[0] * 100) + Math.abs(m.centre[1] * 100);
+      if (score(next) >= score(result)) {
+        cameras[frame] = old;
+        break;
+      }
+      result = next;
+      await copyFile(trial, file);
+    }
+    stop.camera = cameras[frame];
+    measures.push(result);
+    console.log(stop.id + ': ' + [...result.issues, ...result.captionIssues].join(', '));
+  }
+  const wholeProps = {view: 'whole', cameras};
+  await renderStill({...browserArgs, composition: {...whole, props: wholeProps}, frame: 0,
+    output: join(out, 'whole-board.png'), inputProps: wholeProps});
+  const inputProps = {view: 'motion', cameras};
+  motion = await selectComposition({...browserArgs, id: 'continuous-motion', inputProps});
   if (!process.argv.includes('--stills-only')) {
-    await renderMedia({...browserArgs, composition: motion, codec: 'h264', pixelFormat: 'yuv420p',
+    await renderMedia({...browserArgs, composition: motion, inputProps, codec: 'h264', pixelFormat: 'yuv420p',
       outputLocation: moviePath, concurrency: 3, crf: 19, muted: true,
       onProgress: ({renderedFrames}) => { if (renderedFrames % 120 === 0) console.log('Motion frames ' + renderedFrames); }});
   }

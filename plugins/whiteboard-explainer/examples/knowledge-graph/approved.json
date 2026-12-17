@@ -26,6 +26,6 @@
     {"id":"arrowheads","decision":"Keep symmetric arrow wings fully visible on the true terminal tangent and clear of boxes.","check":"arrowheads","phase":"proof","legacyBaseline":true},
     {"id":"complete-rest","decision":"Keep every part complete through the final resting frame. Erase only after the corresponding narration ends.","check":"completeRest","phase":"video","legacyBaseline":true},
     {"id":"small-counts","decision":"Draw individually counted sets of up to five items.","check":"smallCount","phase":"proof","legacyBaseline":true},
-    {"id":"accumulating-board","decision":"Write each mark once on an unframed board. Reuse the same ink on a return. Pull back for a narrated comparison between two existing areas or the chapter ending. Erase only declared discards. Audit the rendered stops and inspect the drawing and camera in motion.","check":"retainedCanvas","phase":"canvas"}
+    {"id":"accumulating-board","decision":"Write each mark once on an unframed board. Reuse the same ink on a return. Pull back for a narrated comparison between two existing areas or the chapter ending. Erase only declared discards. Audit occupied area, 3 percent centering, balanced vertical gaps, caption clearance and 14 px comparison lettering at rendered stops.","check":"retainedCanvas","phase":"canvas"}
   ]
 }

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {planBoard, previewFrames} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
+const {fitRest, planBoard, previewFrames} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
 
 const areas = {left: {x: 0, y: 0}, right: {x: 1660, y: 0}};
 const ink = {
@@ -41,4 +41,17 @@ test('pull-backs require two already drawn areas and explicit caption evidence',
   assert.throws(() => planBoard(areas, ink, modify({mode: 'overview'})), /ending/);
   assert.throws(() => planBoard(areas, ink, modify({evidence: 'different'})), /caption/);
   assert.throws(() => planBoard(areas, ink, modify({compare: ['left', 'left']})), /two/);
+});
+
+test('the rest camera centres the ink and fits it above the caption without moving board marks', () => {
+  const area = {x: 96, y: 54, width: 1728, height: 883};
+  const camera = {x: 200, y: 50, width: 1920, height: 1080};
+  const ink = {left: 350, top: 85, right: 1510, bottom: 900};
+  const result = fitRest(camera, area, ink);
+  const scale = 1920 / result.width;
+  const top = (ink.top + camera.y - result.y) * scale;
+  const bottom = (ink.bottom + camera.y - result.y) * scale;
+  assert.ok(Math.abs((top + bottom) / 2 - (area.y + area.height / 2)) < .01);
+  assert.ok(bottom < 937);
+  assert.ok((bottom - top) / area.height < .8);
 });

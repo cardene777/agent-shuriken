@@ -68,6 +68,8 @@ Stay at reading zoom as the pen draws. Pan into neighbouring free space when the
 
 Run the existing still checks at reading stops and verify the rendered comparison remains legible. Inspect the camera path and pen in motion at neighbouring areas and returns. Erase only marks declared as drafts or rejected examples and keep everything else in the same place.
 
+At rest, centre the visible board ink within 3% of the usable area and keep the top and bottom clearances within 5% of its height. Reserve one full line of space above the caption. Measure the comparison lettering in the released frame at 1920 × 1080 and keep it at least 14 px high. Adjust the lens around the current group, and move the world-space areas closer when the comparison needs more room.
+
 To compare visual grouping, run `npm run grouping:proof -- --chapter <chapter-id>`. An open outline hugs its drawing without fill. A divider marks only the space between neighbours. The short connector can cross either stroke and still ends at the drawings. The comparison uses these marks only in its optional previews.
 
 ## Use words and pictures where they teach the method

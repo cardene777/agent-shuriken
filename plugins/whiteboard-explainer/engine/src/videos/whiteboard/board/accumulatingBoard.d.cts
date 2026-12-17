@@ -1,8 +1,8 @@
 type Point = {x: number; y: number};
-type Camera = Point & {width: number; height: number};
+export type Camera = Point & {width: number; height: number};
 type BoardCue = {
   id: string; text: string; area: string; mode: string; add: string[];
-  focus?: Point; reuse?: string[]; erase?: string[]; compare?: string[]; evidence?: string;
+  focus?: Point; reuse?: string[]; erase?: string[]; compare?: string[]; evidence?: string; extent?: Camera;
 };
 type BoardStop<T extends BoardCue> = T & {camera: Camera; before: string[]; active: string[]};
 
