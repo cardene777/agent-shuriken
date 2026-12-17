@@ -41,6 +41,10 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
       throw new Error('Missing or failing reading-order and heading review');
     }
   }
+  if (!plan.connectorEnds?.connectors || plan.connectorEnds.problems.length ||
+      JSON.stringify(plan.connectorEnds) !== JSON.stringify(freeDrawing.connectorEnds)) {
+    throw new Error('Missing or failing replay of authored connector endpoints');
+  }
   if (!Array.isArray(plan.listBullets) || (chapter.number === 3 && !plan.listBullets.length) ||
       plan.listBullets.some(count => !Number.isInteger(count) || count < 2)) {
     throw new Error('Missing proof of the stacked board lists');

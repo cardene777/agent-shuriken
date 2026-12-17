@@ -34,8 +34,8 @@ function source(id: string, w: Words, verb: string, x: number, y: number, size =
 function compactTriple(id: string, subject: string, relation: string, object: string, x: number, y: number,
   targetColor = thing): Piece[] {
   return [
-    ...label(id + '-subject', subject, x, y, 254, person, 27),
-    ...label(id + '-object', object, x + 430, y, 250, targetColor, 27),
+    ...label(id + '-subject', subject, x, y, 254, person, 27).map(stroke => ({...stroke, item: id + '-subject'})),
+    ...label(id + '-object', object, x + 430, y, 250, targetColor, 27).map(stroke => ({...stroke, item: id + '-object'})),
     letter(id + '-verb', relation, x + 216, y - 28, 27, targetColor),
     arrow(id + '-relation', `M${x+139} ${y} H${x+292}`, 'straight', targetColor),
   ];
@@ -45,7 +45,7 @@ function opening(w: Words): DrawingPart[] {
   return [
     part('documents', [], ...documentStack('intro-docs', 130, 100, '', .62),
       letter('intro-docs-label', w.documents, 130, 175, 32)),
-    part('extraction', ['documents', 'triple'], arrow('intro-result', 'M235 103 H371')),
+    part('extraction', ['documents', 'triple'], arrow('intro-result', 'M235 103 H386')),
     part('triple', [], ...label('intro-person', w.person, 450, 100, 100, person),
       ...label('intro-verb', w.relation, 600, 100, 154),
       ...label('intro-object', w.thing, 755, 100, 100, thing),
@@ -65,7 +65,7 @@ function extract(w: Words): DrawingPart[] {
       ...label('pierre-name', w.pierre, 245, 403, 307, person)),
     part('radium', ['quote'], referenceIllustration('radium', 'flask', 680, 253, 150, thing),
       ...label('radium-name', w.radium, 680, 403, 196, thing)),
-    part('discover', ['pierre', 'radium'], arrow('extract-discover', 'M365 262 Q463 233 581 262', 'arc', thing),
+    part('discover', ['pierre', 'radium'], arrow('extract-discover', 'M327 254 Q461 236 612 254', 'arc', thing),
       letter('discover-edge', w.discovered, 469, 207, 38)),
     part('research', ['pierre', 'radium'], ...compactTriple('research', w.marie, w.research, w.radioactivity, 245, 523)),
     part('prize', ['research'], ...compactTriple('prize', w.alias, w.received, w.prize, 245, 610, award)),
@@ -111,7 +111,7 @@ function learn(w: Words): DrawingPart[] {
       pen('fact-heading-line', 'M480 76 Q564 80 648 75', award, 3.5)),
     part('source-tag', ['heading'],
       ...paperSheet('mintz-paper', w.mintz, 2009, 776, 36, 194, 108, 24, boardInk, {titleOffset: 0, lineSpacing: 30})),
-    part('collect', ['fact-table', 'example-0'], arrow('fact-to-examples', 'M564 219 V339'),
+    part('collect', ['fact-table', 'example-0'], arrow('fact-to-examples', 'M564 219 V356'),
       letter('pick-by-name', w.sameNames, 382, 280, 32)),
     ...variants.map((verb, i) => {
       const y = 386 + 70 * i;
@@ -120,7 +120,7 @@ function learn(w: Words): DrawingPart[] {
       return {...part(id, ['merge'], listBullet(ink[0]), ...ink), list: 'training-examples'};
     }),
     part('merge', ['result'], ...[386, 456, 526].map((y, i) =>
-      arrow('learn-merge-' + i, `M709 ${y} Q816 ${y} 917 ${438 + i * 18}`, 'merge', thing))),
+      arrow('learn-merge-' + i, `M${[689, 689, 723][i]} ${y} Q816 ${y} 917 ${438 + i * 18}`, 'merge', thing))),
     part('result', [], ...label('learned-relation', w.discovered, 1036, 456, 210, thing, 34)),
   ];
 }
@@ -133,7 +133,6 @@ function caveat(w: Words): DrawingPart[] {
     part('sentence', [], ...ink),
     part('mismatch', ['sentence', 'expected-verb'],
       pen('different-verb-mark', `M${box.x} 127 Q${center} 131 ${box.x+box.width} 127`, boardAccent, 4),
-      pen('different-verb-stem', `M${center} 130 V173`, boardAccent, 4),
       judgmentStroke('lecture-cross-down', `M${center - 14} 168 L${center + 14} 196`, 6),
       judgmentStroke('lecture-cross-up', `M${center + 14} 168 L${center - 14} 196`, 6)),
     part('expected-verb', [], ...label('suspect-label', w.discovered, center, 251, 223, thing, 35)),
@@ -182,8 +181,9 @@ function names(w: Words): DrawingPart[] {
     part('alias', [], referenceIllustration('alias', 'peep-curls', 594, 175, 222, person),
       ...label('alias-name', w.alias, 594, 332, 280, person)),
     part('question', ['marie', 'alias'],
-      ...[298, 323, 439, 464].map((x, i) => pen('unresolved-' + i, `M${x} 215 h14`, boardInk, 5)),
-      resultMark('same-person-question', '＝？', 388, 215, 50)),
+      {...pen('unresolved-link', 'M330 332 Q392 327 454 332', boardInk, 5),
+        connector: true as const, connectorRoute: 'M330 332 Q392 327 454 332'},
+      resultMark('same-person-question', '＝？', 392, 266, 50)),
   ];
 }
 

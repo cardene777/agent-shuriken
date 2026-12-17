@@ -25,6 +25,7 @@ const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const {authoredLines} = require(join(engine, 'scripts/authored-chapter.cjs'));
+const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
 const {frameIsCentered, minimumBoardText} = require(join(engine, 'scripts/free-drawing-camera.cjs'));
@@ -95,22 +96,24 @@ try {
   await writeFile(phraseCache, JSON.stringify(cached));
   const series = readingSeries(chapter.number);
   const timeline = cameraTimeline(geometry, lines, clips, phrases, motion && {paths: motion.paths, markers, series}, annotations);
+  const connectorEnds = checkConnectorEnds(geometry, timeline.actions,
+    (await json(join(example, 'connector-ends.json')))[chapter.number]);
   const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, phrases, fps);
   const headingsAudit = headings.flatMap((heading, i) => {
     const {leading = [], questionHeading} = motion?.headlines[i] ?? {};
     return headingProblems(heading, leading, questionHeading).map(problem => ({heading, problem}));
   });
   if (mode === '--audit') {
-    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit}));
-    if (readingOrder.problems.length || headingsAudit.length) process.exitCode = 1;
+    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit, connectorEnds}));
+    if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length) process.exitCode = 1;
   } else {
-    if (readingOrder.problems.length || headingsAudit.length) {
-      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit}));
+    if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length) {
+      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit, connectorEnds}));
     }
-    await render(timeline, clips, readingOrder, headingsAudit);
+    await render(timeline, clips, readingOrder, headingsAudit, connectorEnds);
   }
 
-  async function render(timeline, clips, readingOrder, headingsAudit) {
+  async function render(timeline, clips, readingOrder, headingsAudit, connectorEnds) {
   const listBullets = auditListBullets(geometry, timeline.actions);
   const typography = {
     family: boardFont,
@@ -123,6 +126,7 @@ try {
     boardLettering: typography.family === 'system-ui, sans-serif' && typography.minimumContrast >= minimumBoardContrast &&
       typography.minimumSize >= minimumBoardText,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
+    boundDrawnConnectors: connectorEnds.connectors > 0 && !connectorEnds.problems.length,
     fullFrameCentering: timeline.rests.every(({camera, bounds}) => frameIsCentered(camera, bounds)),
     stackedLists: motion ? true : listBullets.length > 0,
     visibleReadingOrder: readingOrder.problems.length === 0,
@@ -131,7 +135,7 @@ try {
   }, 'sample', {features: ['free-drawing-delivery']});
   const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions,
     ...(motion && {chapterArt: motion.chapterArt})};
-  const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography,
+  const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography, connectorEnds,
     clips: Object.values(clips).map(clip => clip.sha256)})).digest('hex');
   const review = await readFile(join(example, `review/ch${chapter.number}-free-drawing.html`), 'utf8');
   const approvalArt = [...review.matchAll(/<img src="([^"]+\.svg)"/gu)].map(([, file]) => file);
@@ -175,7 +179,7 @@ try {
     }
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
-      cameraAudit: timeline.cameraAudit, typography, listBullets, readingOrder, headingsAudit}, null, 2));
+      cameraAudit: timeline.cameraAudit, typography, listBullets, readingOrder, headingsAudit, connectorEnds}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');
@@ -203,7 +207,7 @@ try {
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
         ...(motion && {cueTexts: lines.map(line => line.text)}),
-        cameraAudit, typography, listBullets, readingOrder, headingsAudit, phraseRanges: phrases}}, null, 2) + '\n');
+        cameraAudit, typography, listBullets, readingOrder, headingsAudit, connectorEnds, phraseRanges: phrases}}, null, 2) + '\n');
     console.log(file);
   }
   }

@@ -12,8 +12,8 @@ export const paths = [
   {lines: [['opening', 'documents', 'triple', 'extraction']]},
   {path: 'source sentence, extracted edge, example pairs', whole: true, lines: [
     ['verb-triples-1', 'quote', 'source'],
-    ['verb-triples-2', 'pierre/pierre', 'radium/radium', 'discover'],
-    ['verb-triples-3', 'pierre', 'radium'],
+    ['verb-triples-2', 'pierre/pierre', 'radium/radium'],
+    ['verb-triples-3', 'pierre', 'radium', 'discover'],
     ['verb-triples-4', 'research', 'prize'],
   ]},
   {path: 'left-to-right method history', lines: [
@@ -100,32 +100,6 @@ export function auditListBullets(geometry, actions) {
 export const connectorPhrases = {
   'learn-from-facts-5': {'\u300c\u767a\u898b\u3057\u305f\u300d\u3060\u3068\u898b\u5206\u3051\u3089\u308c\u307e\u3059': ['learn-merge-0', 'learn-merge-1', 'learn-merge-2']},
   'score-triples-4': {'\u7d44\u3054\u3068\u306b\u4fe1\u983c\u5ea6\u3092\u6c42\u3081\u307e\u3057\u305f': ['merge-reading-0', 'merge-reading-1', 'merge-reading-2']},
-};
-
-const required = {
-  'intro-result': ['intro-docs-label', 'intro-person'],
-  'extract-discover': ['pierre', 'radium'],
-  'research-relation': ['research-subject', 'research-object'],
-  'prize-relation': ['prize-subject', 'prize-object'],
-  'reverb-follows': ['textrunner-title', 'reverb-title'],
-  'corenlp-follows': ['reverb-title', 'corenlp-tool'],
-  'variant-one': ['ambiguous-question', 'discovered-variant'],
-  'variant-two': ['ambiguous-question', 'found-variant'],
-  'variant-three': ['ambiguous-question', 'identified-variant'],
-  'fact-to-examples': ['fact-table', 'example-0-5'],
-  'learn-merge-0': ['example-0-5', 'learned-relation'],
-  'learn-merge-1': ['example-1-5', 'learned-relation'],
-  'learn-merge-2': ['example-2-5', 'learned-relation'],
-  'certain-arrow': ['scored-person', 'scored-object'],
-  'verify-arrow': ['scored-person', 'scored-object'],
-  'read-to-certain': ['read-web', 'certain-examples'],
-  'iterate-nell': ['certain-examples', 'read-web'],
-  'merge-reading-0': ['reading-0-top', 'vault-confidence'],
-  'merge-reading-1': ['reading-1-top', 'vault-confidence'],
-  'merge-reading-2': ['reading-2-top', 'vault-confidence'],
-  'calculate-confidence': ['rules-label', 'deepdive-confidence'],
-  'model-input': ['whole-document-label', 'next-model-screen'],
-  'model-output': ['next-model-screen', 'output-subject'],
 };
 
 function markerWindows(activePhrases, phrases, chapterMotion) {
@@ -322,19 +296,6 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
         const next = selected[i + 1];
         const span = stroke.duration + (stroke.bulletFor === next?.id && next ? 1 + next.duration : 0);
         cursor = clearOfMarker(cursor, span, reserved);
-        const group = chapterMotion && art.find(item => item.strokes.includes(stroke));
-        const ends = group && stroke.connector
-          ? group.attachesTo.flatMap(key => {
-            const members = art.find(item => item.id === key).strokes;
-            const written = members.filter(item => !item.marker && !item.connector && !noteIds.has(item.id) &&
-              (scheduled.has(item.id) || selected.includes(item))).map(item => item.id);
-            if (!written.length) throw new Error(stroke.id + ': missing endpoint ' + key);
-            return written;
-          }) : required[stroke.id];
-        if (stroke.connector && !ends?.length && !chapterMotion) throw new Error('Missing connector endpoints: ' + stroke.id);
-        for (const end of ends ?? []) {
-          if (!(scheduled.get(end)?.end <= cursor)) throw new Error(stroke.id + ': endpoint not yet written: ' + end);
-        }
         if (phrase && cursor >= phrase.until) throw new Error('Connector misses its spoken phrase: ' + stroke.id);
         if (chapterMotion && stroke.connector && cursor >= speechEnd) {
           throw new Error(stroke.id + ': connector falls after ' + id);

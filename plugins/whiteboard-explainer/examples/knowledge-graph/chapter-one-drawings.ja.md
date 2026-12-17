@@ -6,21 +6,21 @@
   {"title":"同じ人を手がかりに文書をつなぐ","lines":["opening"],"structure":"別々の文書から同じ人へ矢印を集め、その人から答えにつなぐ。","art":[
     ["docs",[],["icon","paper",145,145,112],["text","文書1",145,220,35],["icon","paper",145,365,112],["text","文書2",145,440,35]],
     ["person",[],["person","peep-curls","同じ人",650,237]],
-    ["join",["docs","person"],["arrow","M218 145 Q421 146 553 216","merge"],["arrow","M218 360 Q407 348 553 267","merge"]],
+    ["join",["docs","person"],["arrow","M218 145 Q421 146 585 216","merge"],["arrow","M218 360 Q407 348 585 267","merge"]],
     ["answer",[],["box","答え",1130,238,172,"place","answer"]],
-    ["result",["person","answer"],["arrow","M750 237 H1026","straight","place"]]
+    ["result",["person","answer"],["arrow","M718 237 H1026","straight","place"]]
   ]},
   {"title":"1903年に賞を受けた人は、どこで研究した？","questionHeading":true,"lines":["1:1-3"],"structure":"問いを上に置き、原文3枚を番号順に読む。1903年とキュリー夫人が載る文書2を強調し、同じ文書に研究先が書かれていない箇所を示す。","art":[
     ["documents",[],
       ["doc","文書1","$research",680,252,1230],["doc","文書2","$award",680,417,1230,"研究先の記載なし"],["doc","文書3","$discovery",680,582,1230]]
   ]},
-  {"title":"二つの名前が同じ人を指す","lines":["1:4-6"],"structure":"文書1のマリー・キュリーと文書2のキュリー夫人を上下に対応させる。原文に書かれていない同一人物という関係を、文書の外で示す。","art":[
-    ["documents",[],["doc","文書1","$research",680,131,1200],["doc","文書2","$award",680,300,1200]],
-    ["names",["documents"],["box","マリー・キュリー",365,495,390,"person"],
-      ["box","キュリー夫人",1005,495,340,"person"],["line","M573 495 Q675 489 822 495","person"],
-      ["text","同じ人",687,444,38,"person"]],
-    ["left",["documents","names"],["line","M365 378 V448","person"]],
-    ["right",["documents","names"],["line","M1005 378 V448","person"]]
+  {"title":"二つの名前が同じ人を指す","lines":["1:4-6"],"structure":"文書1のマリー・キュリーと文書2のキュリー夫人を左右に分け、各文書の真下にその文書の名前をつなぐ。原文に書かれていない同一人物という関係を、文書の外で示す。","art":[
+    ["documents",[],["doc","文書1","$research",420,200,746,null,2],["doc","文書2","$award",1210,200,746,null,4]],
+    ["names",["documents"],["box","マリー・キュリー",420,410,390,"person"],
+      ["box","キュリー夫人",1210,410,340,"person"],["line","M615 410 Q830 400 1040 410","person"],
+      ["text","同じ人",815,349,38,"person"]],
+    ["left",["documents","names"],["line","M420 299 V373","person"]],
+    ["right",["documents","names"],["line","M1210 299 V373","person"]]
   ]},
   {"title":"名前と動詞から図を作る","lines":["2:1-3"],"structure":"上段は研究の文から図へ、下段は受賞の文から図へ進む。文と図を一組にし、種類はそれぞれの箱の外に付ける。","art":[
     ["source-top",[],["quote","$research",680,100,44]],
@@ -62,7 +62,7 @@
     ["a",["extract","types"],["arrow","M288 235 H412","straight"]],
     ["b",["types","merge"],["arrow","M684 235 H808","straight"]],
     ["c",["merge","read"],["arrow","M1080 235 H1204","straight"]],
-    ["stalled",["merge"],["line","M723 386 Q725 367 764 367 H907 Q937 368 944 337 Q951 368 981 367 H1124 Q1163 367 1165 386","person"],
+    ["stalled",["merge"],["line","M723 411 Q725 367 764 367 H907 Q937 368 944 307 Q951 368 981 367 H1124 Q1163 367 1165 411","person"],
       ["box","キュリー夫人",721,455,343,"person",null,{"size":41,"height":88}],
       ["box","マリー・キュリー",1167,455,397,"person",null,{"size":41,"height":88}],
       ["text","箱が離れたまま",944,551,42,"thing"]]
@@ -71,7 +71,7 @@
     ["documents",[],["icon","paper",135,144,123],["icon","paper",293,144,123],["icon","paper",451,144,123],
       ["text","同じ三つの文書",293,263,39]],
     ["names",[],["box","名前を抜き出す",1020,145,345,"person","search"]],
-    ["handoff",["documents","names"],["arrow","M537 145 H832","straight"]]
+    ["handoff",["documents","names"],["arrow","M523 145 H832","straight"]]
   ]}
 ]
 ~~~

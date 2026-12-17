@@ -4,7 +4,7 @@ const series = {
   1: [
     [1, 'opening documents', 'y', 'docs/docs-0 docs/docs-2'],
     [2, 'three numbered documents', 'y', 'documents/documents-0 documents/documents-1 documents/documents-2', true],
-    [3, 'two numbered documents', 'y', 'documents/documents-0 documents/documents-1'],
+    [3, 'two numbered documents', 'x', 'documents/documents-0 documents/documents-1'],
     [3, 'paired names', 'x', 'names/names-0 names/names-1'],
     [4, 'research and award sentences', 'y', 'source-top source-bottom'],
     [4, 'research targets', 'y', 'place matter'],

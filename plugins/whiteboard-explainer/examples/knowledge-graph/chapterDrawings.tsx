@@ -20,9 +20,9 @@ type Mark =
   | ['text', string, number, number, number?, Ink?]
   | ['box', string, number, number, number, Ink?, IconName?, {size: number; height: number}]
   | ['quote', Quote, number, number, number]
-  | ['doc', string, Quote, number, number, number, string?]
+  | ['doc', string, Quote, number, number, number, string?, number?]
   | ['arrow', string, 'straight' | 'arc' | 'branch' | 'merge' | 'return', Ink?, [string, number, number]?]
-  | ['line', string, Ink?]
+  | ['line' | 'underline', string, Ink?]
   | ['icon', IconName, number, number, number, Ink?]
   | ['person', 'peep-bun' | 'peep-curls', string, number, number]
   | ['paper', string, number, number, number, number]
@@ -34,8 +34,9 @@ type Rect = {x: number; y: number; width: number; height: number};
 const color = (kind: Ink = 'ink') => kind === 'ink' ? boardInk : entityPalette[kind];
 const path = (...commands: (string | number)[]) => commands.join(' ');
 
-function sentence(id: string, pieces: Quote, x: number, y: number, size: number) {
-  const text = highlightedSentence(id, pieces.map(([word]) => word), x, y, [], size);
+function sentence(id: string, pieces: Quote, x: number, y: number, size: number, start = 0) {
+  const text = highlightedSentence(id, pieces.map(([word]) => word), x, y, [], size)
+    .map((stroke, i) => ({...stroke, id: id + '-' + (start + i)}));
   const typed = new Map(pieces.flatMap(([word, kind]) => kind ? [[word, kind] as const] : []));
   const washes = sentenceTypeHighlights(text, typed, true).map(wash => {
     const parent = text.find(stroke => stroke.id === wash.word)!;
@@ -58,19 +59,25 @@ function makeMark(id: string, mark: Mark): Piece[] {
     }
     case 'quote': return sentence(id, mark[1], mark[2], mark[3], mark[4]);
     case 'doc': {
-      const [, label, pieces, x, y, width, note] = mark;
-      const left = x - width / 2, right = x + width / 2, top = y - 67;
-      return [pen(id + '-rim', path('M', left, top, 'H', right - 38, 'L', right, top + 38, 'V', y + 67, 'H', left, 'Z'), boardInk, 6),
+      const [, label, pieces, x, y, width, note, breakAfter] = mark;
+      const half = breakAfter ? 99 : 67;
+      const left = x - width / 2, right = x + width / 2, top = y - half;
+      const text = breakAfter ? [
+        ...sentence(id + '-quote', pieces.slice(0, breakAfter), x, y - 8, 36),
+        ...sentence(id + '-quote', pieces.slice(breakAfter), x, y + 44, 36, breakAfter),
+      ] : sentence(id + '-quote', pieces, x, y + 23, 36);
+      return [pen(id + '-rim', path('M', left, top, 'H', right - 38, 'L', right, top + 38, 'V', y + half, 'H', left, 'Z'), boardInk, 6),
         pen(id + '-fold', path('M', right - 38, top, 'v38h38'), boardInk, 4),
-        leftLabel(id + '-name', label, left + 23, y - 34, 28, entityPalette.award),
+        leftLabel(id + '-name', label, left + 23, top + 33, breakAfter ? 32 : 28, entityPalette.award),
         ...(note ? [{...leftLabel(id + '-note', note, right - 56 - writingWidth(note, 32), y - 34, 32, entityPalette.thing),
           annotation: true as const}] : []),
-        ...sentence(id + '-quote', pieces, x, y + 23, 36)];
+        ...text];
     }
     case 'arrow': {
       const [, d, kind, ink, label] = mark;
       return [...(label ? [letter(id + '-label', ...label, 36, color(ink))] : []), arrow(id, d, kind, color(ink))];
     }
+    case 'underline':
     case 'line': return [pen(id, mark[1], color(mark[2]), 5)];
     case 'icon': return [symbol(id, mark[1], mark[2], mark[3], mark[4], color(mark[5]))];
     case 'person': {
@@ -150,7 +157,8 @@ export function chapterDrawingParts(title: string, chapterNumber: string, headin
   if (source) {
     const groups = source.map(([id, attaches, ...marks]) =>
       part(id, attaches, ...marks.flatMap((mark, i) => makeMark(id + '-' + i, mark).map(stroke =>
-        mark[0] === 'line' && attaches.length ? {...stroke, connector: true as const} : stroke))));
+        ({...stroke, item: id + '-' + i,
+          ...(mark[0] === 'line' ? {connector: true as const, connectorRoute: mark[1]} : {})})))));
     audit(groups, source, heading);
     const art = union(groups.flatMap(group => group.ink.map(bounds)));
     const center = art.x + art.width / 2;

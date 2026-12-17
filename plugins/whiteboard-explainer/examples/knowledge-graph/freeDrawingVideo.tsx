@@ -1,3 +1,4 @@
+import {getLength, getPointAtLength} from '@remotion/paths';
 import {AbsoluteFill, Composition, registerRoot, useCurrentFrame} from 'remotion';
 import {useMemo} from 'react';
 import {CaptionBand} from '../../engine/src/videos/whiteboard/board/BoardStage';
@@ -51,6 +52,17 @@ export function videoDrawings(words: Props['words'], title: string, chapterLabel
   return art;
 }
 
+function anchorOutline(stroke: ReturnType<typeof part>['ink'][number]) {
+  const route = stroke.path?.d ?? stroke.outlinePath;
+  if (!route) return;
+  const length = getLength(route);
+  const origin = stroke.outlinePath && stroke.mark ? stroke.mark : {x: 0, y: 0};
+  return Array.from({length: Math.ceil(length / 3) + 1}, (_, i) => {
+    const point = getPointAtLength(route, Math.min(length, 3 * i));
+    return {x: point.x + origin.x, y: point.y + origin.y};
+  });
+}
+
 export function drawingGeometry(words: Props['words'], title: string, chapterLabel: string, headings: string[], chapterArt?: Props['chapterArt']) {
   return videoDrawings(words, title, chapterLabel, headings, chapterArt).map(parts => parts.map(({id, ink, list, attachesTo}) => ({
     id, list, attachesTo, strokes: drawSchedule(ink, 0).map(({stroke, start, end}) => ({
@@ -58,6 +70,11 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
       bounds: stroke.extent ?? inkBounds(stroke, 1),
       marker: stroke.tool === kinds.reference || !!stroke.highlightFor,
       connector: stroke.connector,
+      item: stroke.item ?? id,
+      route: stroke.connectorRoute && [getPointAtLength(stroke.connectorRoute, 0),
+        getPointAtLength(stroke.connectorRoute, getLength(stroke.connectorRoute))],
+      arrow: Boolean(stroke.connectorRoute && !stroke.path),
+      outlinePoints: anchorOutline(stroke),
       annotation: stroke.annotation,
       bulletFor: stroke.bulletFor,
       highlightFor: stroke.highlightFor ?? (stroke.tool === kinds.reference ? stroke.id.replace(/-marker$/u, '') : undefined),
