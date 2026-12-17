@@ -238,8 +238,16 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
   function keepArrowClear(key: string, ...obstacles: string[]) {
     ink[key].obstacles = obstacles;
   }
+  function labelEdge(key: string, arrow: string, text: string, lift: number, shift = 0) {
+    const target = ink[arrow];
+    if (!target.arrow) throw new Error('Expected an arrow for label: ' + key);
+    const origin = areas[target.area];
+    words(key, target.area, text, target.anchor.x - origin.x + shift, target.anchor.y - origin.y - lift, 49);
+    ink[key].requires = [arrow];
+    return key;
+  }
   function bindLabel(key: string, area: string, parent: string, child: string, side: 'bottom' | 'left' = 'bottom') {
-    const a = ink[parent].bounds!, b = ink[child].bounds!;
+    const a = ink[parent].portBounds ?? ink[parent].bounds!, b = ink[child].portBounds ?? ink[child].bounds!;
     const x = side === 'left' ? b.x + b.width : b.x + b.width / 2;
     const y = side === 'left' ? b.y + b.height / 2 : a.y + a.height;
     const width = side === 'left' ? a.x - x : 0;
@@ -254,7 +262,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     addStrokes(key, area, x - origin.x, y - origin.y,
       [pen(key, `M0 0 Q${width / 2 - 3} ${height / 2 - 3} ${width} ${height}`, boardInk, 5)]);
     ink[key].bounds = {x: x - 4, y: y - 4, width: width + 8, height: height + 8};
-    if (titleCenter !== undefined) ink[key].requires = [parent, child];
+    if (titleCenter !== undefined || wholeCamera) ink[key].requires = [parent, child];
     return key;
   }
   function initialize() {
@@ -306,6 +314,13 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       ...drawingClearanceProblems(ink, stop.active, drawingGaps),
     ]
       .map(problem => ({cue: stop.id, ...problem})));
+    const routeLabels = Object.values(ink).reduce<Record<string, Ink['text']>>((labels, mark) => {
+      const [route] = mark.requires ?? [];
+      if (!mark.arrow && ink[route]?.arrow && mark.requires?.length === 1 && mark.text.length) {
+        (labels[route] ??= []).push(...mark.text);
+      }
+      return labels;
+    }, {});
     const evidence = {areas, stops, order, layoutProblems, spacingProblems, chapter: script.id, title: script.title, expectedCaptions:
       lines.flatMap(({id, text}) => captionParts(text).map((part, i) => ({
         id: id + (i ? '-part-' + (i + 1) : ''), text: part,
@@ -314,7 +329,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       [id, {anchor: item.anchor, area: item.area, role: item.role, bounds: item.bounds, discardable: item.discardable, text: item.text, arrow: item.arrow?.proof, ports: item.ports, relation: item.relation,
         arrowArea: item.arrowArea, shaft: item.arrow?.shaft, routeOrigin: item.routeOrigin, obstacles: item.obstacles, requires: item.requires,
         kind: item.kind ?? 'ink', tools: item.strokes.map(stroke => stroke.tool ?? kinds.ink), pointedText: item.pointedText,
-        arrowLabels: item.arrowArea ? item.text.map(({bounds: b, text}) => ({
+        arrowLabels: item.arrowArea ? [...item.text, ...(routeLabels[id] ?? [])].map(({bounds: b, text}) => ({
           id: text, x: b.x + b.width / 2 - areas[item.arrowArea!].x,
           y: b.y + b.height / 2 - areas[item.arrowArea!].y, w: b.width, h: b.height,
         })) : [],
@@ -399,5 +414,5 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     return {ContinuousRoot};
   }
   return {ink, cues, addStrokes, place, words, edge, fan, shaft, head, cue, titleCard, teaser, overview,
-    bindLabel, spaceLabels, spaceBoxes, separateLabelsAndDrawings, keepArrowClear, pointAt, discard, initialize};
+    bindLabel, labelEdge, spaceLabels, spaceBoxes, separateLabelsAndDrawings, keepArrowClear, pointAt, discard, initialize};
 }

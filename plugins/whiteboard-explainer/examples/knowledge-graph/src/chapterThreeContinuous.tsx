@@ -10,7 +10,7 @@ const {boxed, illustrated, illustratedIcon, document, sentence, publication, fac
   judgment, pier, flask, discovery, terms} = boardParts;
 const order = ['intro', 'extract', 'wording', 'facts', 'certainty', 'aliases'];
 const areas = readingAreas(order, 3);
-const {cues, addStrokes, place, words, edge, fan, head, cue, teaser, spaceBoxes,
+const {cues, addStrokes, place, words, edge, fan, head, cue, teaser, spaceBoxes, bindLabel, labelEdge,
   pointAt, initialize} = makeAccumulatingChapter(chapterThree, areas, order, undefined,
   {x: -135, y: -480, width: 5700, height: 3206.25});
 
@@ -27,21 +27,28 @@ cues.push({id: 'opening', area: 'intro', mode: 'read', text: chapterThree.openin
 
 cue(0, 0, 'extract', 'pan', [head(0, 'extract', '', -14),
   place('quotation', 'extract', sentence('quotation', discovery, 1410), 935, 353, .87),
-  words('previous-method', 'extract', '型に無い言い回し', 935, 481, 58)]);
+  words('previous-method', 'extract', '型に無い言い回し', 1150, 475, 54),
+  bindLabel('type-mismatch-note', 'extract', 'quotation', 'previous-method')]);
 cue(0, 1, 'extract', 'read', [
-  place('pierre', 'extract', pier('pierre'), 414, 578, .69),
+  place('pierre', 'extract', pier('pierre'), 454, 578, .69),
   place('radium', 'extract', flask('radium'), 1410, 578, .71),
   edge('discovery-edge', 'extract', 'relation', ['pierre', 'right'], ['radium', 'left'], '発見した', entityPalette.thing, 94),
 ]);
 cue(0, 2, 'extract', 'read', [], {reuse: ['discovery-edge', 'pierre', 'radium']});
 cue(0, 3, 'extract', 'read', [place('other-docs', 'extract', document('other-docs', 2, .83), 1490, 217, .75)]);
 cue(0, 4, 'extract', 'read', [
-  place('text-runner', 'extract', publication('text-runner', 'TextRunner', 2007, 490, 244), 350, 868, .79),
-  place('banko', 'extract', illustrated('banko', 'バンコたち', 'peep-bun', 170), 707, 868, .67),
+  place('text-runner', 'extract', publication('text-runner', 'TextRunner', 2007, 455, 230), 512, 864, .80),
+  place('banko', 'extract', illustrated('banko', 'バンコたち', 'peep-bun', 170), 183, 847, .63),
+  bindLabel('text-runner-author', 'extract', 'text-runner', 'banko', 'left'),
 ]);
-cue(0, 5, 'extract', 'read', [place('reverb', 'extract', publication('reverb', 'ReVerb', 2011, 441, 244), 1080, 868, .79)]);
-cue(0, 6, 'extract', 'read', [place('corenlp', 'extract',
-  illustratedIcon('corenlp', 'CoreNLP', 'robot', 155), 1496, 868, .80)]);
+cue(0, 5, 'extract', 'read', [
+  place('reverb', 'extract', publication('reverb', 'ReVerb', 2011, 416, 230), 1061, 864, .80),
+  edge('text-runner-to-reverb', 'extract', 'straight', ['text-runner', 'right'], ['reverb', 'left']),
+]);
+cue(0, 6, 'extract', 'read', [
+  place('corenlp', 'extract', illustratedIcon('corenlp', 'CoreNLP', 'robot', 155), 1585, 825, .80),
+  edge('reverb-to-corenlp', 'extract', 'straight', ['reverb', 'right'], ['corenlp', 'left']),
+]);
 
 cue(1, 0, 'wording', 'pan', [
   head(1, 'wording', '', -42),
@@ -66,7 +73,7 @@ cue(2, 3, 'facts', 'read', [
   place('example-docs', 'facts', document('example-docs', 3, 1.09), 1055, 770, .92),
   edge('gather-examples', 'facts', 'relation', ['examples', 'right', 18], ['example-docs', 'left', 0], undefined),
 ]);
-cue(2, 4, 'facts', 'read', [words('recognize', 'facts', '発見したと判断', 463, 942, 61)]);
+cue(2, 4, 'facts', 'read', [labelEdge('recognize', 'gather-examples', '発見したと判断', 127, -55)]);
 cue(2, 5, 'facts', 'read', [place('mintz', 'facts', publication('mintz', 'ミンツたち', 2009, 490, 247), 1519, 711, .80)]);
 cue(2, 6, 'facts', 'read', [
   place('false-example', 'facts', sentence('false-example', [terms.radium, 'について講演した'], 1060), 1170, 962, .98),
