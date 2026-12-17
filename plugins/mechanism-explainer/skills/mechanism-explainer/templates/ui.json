@@ -2,11 +2,17 @@
   "en": {
     "title": "Outline of {title}",
     "open": "Open all chapters",
-    "close": "Close all chapters"
+    "close": "Close all chapters",
+    "row_open": "Open",
+    "row_label": "Open {name}",
+    "rows": "Topics"
   },
   "ja": {
     "title": "{title}の構成案",
     "open": "すべての章を開く",
-    "close": "すべての章を閉じる"
+    "close": "すべての章を閉じる",
+    "row_open": "開く",
+    "row_label": "{name}を開く",
+    "rows": "話題"
   }
 }

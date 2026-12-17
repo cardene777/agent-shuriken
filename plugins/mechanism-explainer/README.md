@@ -53,7 +53,10 @@ The explainer is written in the language you write in, in that one language.
 Ask for English as well, and the agent adds an English page that the header switches to; ask for the explainer in English, and it writes only English.
 Each page ends with links to the previous and next pages.
 The topics are ordered so the mechanism comes first and the records and the reference material come last.
-Pressing a box of the overview figure opens the topic that explains it, and each topic page opens with a map: the overview with that topic's boxes in color, and the one-sentence answers of its questions.
+The overview lists one row per topic with its icon on a tile in the topic's color, its name, its first sentence, and an Open button.
+Pressing a box of the overview figure opens the topic that explains it.
+Each topic page opens with the overview with that topic's boxes in color, the topic's answer in one sentence, a figure of the topic whose boxes open its pages, and a short paragraph.
+Figures that need no motion, such as judge tables and graphs, are drawn still with their cards under them.
 Under each question, its one-sentence answer comes first, then `####` headings divide the page, and the figure has one sentence before it on what to look at and a short paragraph after it on what it shows.
 Each question gets one of nine types by what the reader asks: mechanism, exchange, decision, comparison, state, structure, record, procedure, or terms.
 The page of a question follows the template of its type in `skills/mechanism-explainer/references/templates.json`, which names the `####` headings in order, the figure structure from article-diagram-styles with the dragon kind that draws it, and the tables or code.
@@ -67,7 +70,7 @@ By default the files are kept in `explainer/<name>/` of the folder you work in.
 | Tool | When it's needed |
 |---|---|
 | Node.js 20 or later with `npx` | Always. The agent runs `npx -y @cardenelabs/dragon@0.93.0`, which fetches dragon into npm's cache on first use |
-| `python3` | To draw the outline page and print the PDF. The one that ships with macOS works |
+| `python3` | To draw the outline page, finish the exported page, and print the PDF. The one that ships with macOS works |
 | Chrome, Chromium, Edge, Brave, or Playwright's headless shell | To print the PDF. Without one, you still get the HTML, and any browser can print it |
 | The dragon plugin | Optional. When its `dragon` skill is installed, the agent plans and writes the figures on its `plan`, `page`, `notation`, and `cheatsheet` formats |
 | The explaining plugin | Optional. When its `explaining` skill is installed, the agent builds the explainer on its `structure` format |

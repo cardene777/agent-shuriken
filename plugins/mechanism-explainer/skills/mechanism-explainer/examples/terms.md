@@ -15,7 +15,7 @@ The words of DNS name the servers of one lookup, the records they hold, and how 
 
 #### Terms
 
-Each term is listed with its meaning and the question of this explainer where it first appears.
+TTL sets how long a resolver may reuse a cached DNS answer before asking again.
 
 | Term | Meaning | First appears in |
 |---|---|---|
