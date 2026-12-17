@@ -50,8 +50,7 @@
   [hidden],.toc-toggle{display:none}
   .chapter-player{--player-radius:16px;--player-inset-radius:calc(var(--player-radius) - 1px);min-width:0;max-width:100%;margin-top:12px;border:1px solid #cfcfda;border-radius:var(--player-radius);background:#242435;color:#fff;box-shadow:var(--shadow)}
   .video-stage{position:relative;isolation:isolate;overflow:hidden;border-radius:var(--player-inset-radius) var(--player-inset-radius) 0 0;aspect-ratio:16/9;background:#fffef8;cursor:pointer}
-  .video-stage video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:fill;opacity:0;pointer-events:none}
-  [data-player="female"] [data-track="female"],[data-player="male"] [data-track="male"]{opacity:1;z-index:1}
+  .video-stage video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
   .playback{display:flex;flex:none;align-items:center;flex-wrap:wrap;gap:8px;padding:8px;border-radius:0 0 var(--player-inset-radius) var(--player-inset-radius)}
   .playback button,.speed-picker summary{background:#38384b;color:#fff;font-size:.9rem;margin:0;padding:.28rem .55rem}
   .speed-picker{position:relative;flex:none}
@@ -66,8 +65,6 @@
   [data-seek]{flex:1;min-width:90px}
   [data-volume]{width:65px}
   [data-position]{font-size:.82rem;font-variant-numeric:tabular-nums}
-  [data-voice] span{display:inline-block;padding:.12rem .36rem;border-radius:4px}
-  [data-player="female"] [data-choice="female"],[data-player="male"] [data-choice="male"]{background:#eeedff;color:#272051}
   .chapter-player:fullscreen{--player-radius:0px;--player-inset-radius:0px;display:flex;flex-direction:column;justify-content:center;border:0;margin:0;background:#10181b}
   .chapter-player:fullscreen .video-stage{flex:1;min-height:0;aspect-ratio:auto;background:#10181b}
   .chapter-player:fullscreen video{object-fit:contain}
@@ -138,28 +135,6 @@
 </dialog>
 <script>
   const labels = {{labels}};
-  const voiceKey = 'whiteboard-explainer.voice';
-  let preference = 'female';
-  try { if (localStorage.getItem(voiceKey) === 'male') preference = 'male'; } catch {}
-
-  function equivalentTime(from, to, time, oldDuration, newDuration) {
-    const interpolate = (value, start, end, fromStart, fromEnd) => {
-      const fraction = end > start ? Math.min(1, Math.max(0, (value - start) / (end - start))) : 0;
-      return fromStart + fraction * (fromEnd - fromStart);
-    };
-    let previous = {end: 0};
-    let previousTarget = {end: 0};
-    for (const cue of from) {
-      const target = to.find(item => item.id === cue.id);
-      if (!target) continue;
-      if (time < cue.start) return interpolate(time, previous.end, cue.start, previousTarget.end, target.start);
-      if (time < cue.end) return interpolate(time, cue.start, cue.end, target.start, target.end);
-      previous = cue;
-      previousTarget = target;
-    }
-    return interpolate(time, previous.end, oldDuration, previousTarget.end, newDuration);
-  }
-
   const toc = document.querySelector('#toc');
   const sceneMenus = new Map(Array.from(toc.querySelectorAll('[data-toc-chapter]'), group =>
     [group.dataset.tocChapter, {group, links: [...group.querySelectorAll('a')]}]));
@@ -169,13 +144,13 @@
       else link.removeAttribute('aria-current');
     }
   }
-  const sceneStart = (link, voice) => voice === 'male' ? link.dataset.startMale : link.dataset.startFemale;
-  function syncMenu(section, voice, time) {
+  const sceneStart = link => link.dataset.start;
+  function syncMenu(section, time) {
     if (section.hidden) return;
     const {links} = sceneMenus.get(section.dataset.chapter);
-    const current = links.findLast(link => sceneStart(link, voice) !== '' && Number(sceneStart(link, voice)) <= time + .035);
+    const current = links.findLast(link => sceneStart(link) !== '' && Number(sceneStart(link)) <= time + .035);
     if (current) markScene(links, current);
-    else if (links[0] && sceneStart(links[0], voice) !== '') markScene(links, links[0]);
+    else if (links[0] && sceneStart(links[0]) !== '') markScene(links, links[0]);
   }
 
   function bindDisclosure(disclosure, choices) {
@@ -202,12 +177,8 @@
 
   const players = [];
   for (const player of document.querySelectorAll('[data-player]')) {
-    const tracks = Object.fromEntries(Array.from(player.querySelectorAll('[data-track]'), video =>
-      [video.dataset.track, {video, cues: JSON.parse(video.dataset.cues)}]));
+    const video = player.querySelector('video');
     const section = player.closest('[data-chapter]');
-    const picker = player.querySelector('[data-voice]');
-    if (tracks[preference]) player.dataset.player = preference;
-    const active = () => tracks[player.dataset.player];
     const play = player.querySelector('[data-play]');
     const fullscreen = player.querySelector('[data-fullscreen]');
     const seek = player.querySelector('[data-seek]');
@@ -217,12 +188,8 @@
     const rates = [...speed.querySelectorAll('[data-rate]')];
     const volume = player.querySelector('[data-volume]');
     const position = player.querySelector('[data-position]');
-    let changing = false;
     const time = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
-    const opposite = () => player.dataset.player === 'female' ? 'male' : 'female';
-    const jp = {female: '\u5973\u6027', male: '\u7537\u6027'};
     function update() {
-      const {video} = active();
       const ui = labels[document.documentElement.lang];
       const setLabel = (button, text) => {
         button.title = text;
@@ -245,75 +212,19 @@
       seek.value = video.currentTime;
       volume.value = video.volume;
       position.value = time(video.currentTime) + ' / ' + time(duration);
-      if (picker) setLabel(picker, jp[opposite()] + ' (V)');
-      syncMenu(section, player.dataset.player, video.currentTime);
+      syncMenu(section, video.currentTime);
     }
     function togglePlay() {
-      if (changing) return;
-      const {video} = active();
       if (video.paused) video.play().catch(update);
       else video.pause();
     }
-    function waitFor(video, type) {
-      return new Promise((resolve, reject) => {
-        const finish = error => {
-          clearTimeout(timeout);
-          video.removeEventListener(type, done);
-          video.removeEventListener('error', fail);
-          if (error) reject(error);
-          else resolve();
-        };
-        const done = () => finish();
-        const fail = () => finish(new Error('Video failed to load'));
-        const timeout = setTimeout(fail, 5000);
-        video.addEventListener(type, done);
-        video.addEventListener('error', fail);
-      });
-    }
-    async function setVoice(voice) {
-      const from = active();
-      const to = tracks[voice];
-      if (!to || from === to || changing) return false;
-      changing = true;
-      const previous = from.video;
-      const next = to.video;
-      const wasPlaying = !previous.paused && !previous.ended;
-      const at = previous.currentTime;
-      previous.pause();
-      try {
-        if (!Number.isFinite(next.duration)) await waitFor(next, 'loadedmetadata');
-        const target = Number.isFinite(previous.duration) && at > 0
-          ? equivalentTime(from.cues, to.cues, at, previous.duration, next.duration) : 0;
-        next.playbackRate = previous.playbackRate;
-        next.volume = previous.volume;
-        next.muted = previous.muted;
-        if (Math.abs(next.currentTime - target) > .001) next.currentTime = target;
-        if (next.seeking) await waitFor(next, 'seeked');
-        if (next.readyState < 2) await waitFor(next, 'loadeddata');
-        player.dataset.player = voice;
-        if (wasPlaying) next.play().catch(update);
-      } catch {
-        if (wasPlaying) previous.play().catch(update);
-      } finally {
-        changing = false;
-        update();
-      }
-      return active() === to;
-    }
-    async function toggleVoice() {
-      const voice = opposite();
-      if (!picker || !(await setVoice(voice))) return;
-      preference = voice;
-      try { localStorage.setItem(voiceKey, voice); } catch {}
-      for (const other of players) if (other.setVoice !== setVoice) other.setVoice(voice);
-    }
     play.addEventListener('click', togglePlay);
     player.querySelector('.video-stage').addEventListener('click', togglePlay);
-    seek.addEventListener('input', () => { if (!changing) active().video.currentTime = Number(seek.value); });
+    seek.addEventListener('input', () => { video.currentTime = Number(seek.value); });
     speed.addEventListener('click', event => {
       const option = event.target.closest('[data-rate]');
       if (!option) return;
-      active().video.playbackRate = Number(option.dataset.rate);
+      video.playbackRate = Number(option.dataset.rate);
       speed.open = false;
       speedTrigger.focus();
       update();
@@ -325,27 +236,18 @@
       speed.style.setProperty('--speed-offset', offset + 'px');
     });
     bindDisclosure(speed, rates);
-    volume.addEventListener('input', () => { active().video.volume = Number(volume.value); });
+    volume.addEventListener('input', () => { video.volume = Number(volume.value); });
     fullscreen.addEventListener('click', () => {
       if (document.fullscreenElement === player) document.exitFullscreen().catch(update);
       else player.requestFullscreen?.().catch(update);
     });
-    picker?.addEventListener('click', toggleVoice);
-    player.addEventListener('keydown', event => {
-      if (event.key.toLowerCase() === 'v' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && picker) {
-        event.preventDefault();
-        toggleVoice();
-      }
-    });
-    for (const {video} of Object.values(tracks)) {
-      for (const event of ['loadedmetadata', 'timeupdate', 'play', 'pause', 'ended', 'seeked', 'ratechange', 'volumechange']) {
-        video.addEventListener(event, update);
-      }
+    for (const event of ['loadedmetadata', 'timeupdate', 'play', 'pause', 'ended', 'seeked', 'ratechange', 'volumechange']) {
+      video.addEventListener(event, update);
     }
     document.addEventListener('fullscreenchange', update);
-    players.push({setVoice, update, section, seekScene(link) {
-      const start = sceneStart(link, player.dataset.player);
-      if (start !== '') active().video.currentTime = Number(start);
+    players.push({update, section, seekScene(link) {
+      const start = sceneStart(link);
+      if (start !== '') video.currentTime = Number(start);
     }});
     update();
   }

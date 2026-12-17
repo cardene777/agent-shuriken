@@ -15,7 +15,7 @@ const options = process.argv.slice(2);
 const reuse = options.includes('--reuse-audio');
 const {voice, selection: args} = narration.voiceOption(options.filter(arg => arg !== '--reuse-audio'));
 if (!args.length) {
-  console.error('Usage: npm run render -- (--scene <scene-id> | --chapter <chapter-id>) [--voice female|male] [--reuse-audio]');
+  console.error('Usage: npm run render -- (--scene <scene-id> | --chapter <chapter-id>) [--reuse-audio]');
   process.exit(2);
 }
 

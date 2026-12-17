@@ -6,15 +6,14 @@ import {join, resolve} from 'node:path';
 
 const [projectPath, ...voiceInputs] = process.argv.slice(2);
 if (!projectPath) {
-  throw new Error('Pass the scaffolded project and one or both VOICE=VERIFIED_CLIPS_JSON arguments');
+  throw new Error('Pass the scaffolded project and female=VERIFIED_CLIPS_JSON');
 }
 const project = resolve(projectPath);
-const voices = [];
-for (const input of voiceInputs) {
-  const match = /^(female|male)=(.+)$/.exec(input);
-  if (!match || voices.some(item => item.voice === match[1])) throw new Error('Expected distinct female and male inputs');
-  voices.push({voice: match[1], clips: JSON.parse(await readFile(resolve(match[2]), 'utf8'))});
-}
+const match = /^female=(.+)$/.exec(voiceInputs[0] ?? '');
+if (!match || voiceInputs.length !== 1) throw new Error('Pass one verified narration input as female=<report.json>');
+const input = JSON.parse(await readFile(resolve(match[1]), 'utf8'));
+if (input.voice && input.voice !== 'female') throw new Error('The report uses an unsupported reference voice');
+const voiceInput = {voice: 'female', clips: input.clips ?? input};
 process.chdir(project);
 const require = createRequire(join(project, 'package.json'));
 const {authoredChapter, authoredArtwork, authoredLines, checkAuthoredBoards, planAuthoredVideo, withAuthoredChapter} =
@@ -111,7 +110,7 @@ function prepareArtwork() {
 try {
   prepareArtwork();
   const stillCount = shots.length;
-  const plans = voices.map(prepare);
+  const plans = [prepare(voiceInput)];
   if (shots.length !== stillCount) throw new Error('The voice timeline added a frame to the fixed artwork');
   const key = createHash('sha256').update(JSON.stringify(shots)).digest('hex');
   const ready = join(cache, 'shots.sha256');

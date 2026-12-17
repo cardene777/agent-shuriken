@@ -14,10 +14,8 @@ from voice_reading import KANJI, load_readings, prepare, words
 from voice_setup import ASSET_DIR, CODE_REVISION, MODEL_REVISION, REF_DIR, REFERENCE_FILES, voice_home
 
 STYLE = "落ち着いたナレーション。ふつうの速さで、聞き取りやすく、穏やかに読む。"
-VOICE = {
-    "female": (None, 53),
-    "male": ("日本語を母語とする成人男性の、落ち着いた語り。明瞭な標準日本語。", 54),
-}
+VOICE = "female"
+BASE_SEED = 53
 SEED_STEP = 7919
 ATTEMPTS = 4
 STEPS = 40
@@ -45,12 +43,10 @@ class VoiceRuntime:
         if not self.runtime.watermarker.ready:
             raise ValueError("SilentCipher is missing. Run npm run voice:setup.")
 
-    def synthesize(self, text, voice, refs, seed, wav):
+    def synthesize(self, text, refs, seed, wav):
         # Irodori v5 takes speaker identity from either references or a voice caption.
-        description, _ = VOICE[voice]
-        style = STYLE + description if description else STYLE
         result = self.runtime.synthesize(self.request(
-            text=text, style_caption=style,
+            text=text, style_caption=STYLE,
             ref_wavs=[str(ref) for ref in refs], seed=seed, num_steps=STEPS,
         ))
         self.save_wav(wav, result.audio.float(), result.sample_rate)
@@ -90,10 +86,9 @@ def override_words(text, expected, trials, corrections):
 
 def verify_line(runtime, recognizer, refs, voice, line, text, expected, corrections, wav, trials):
     groups = [word_phones(word) for word in expected]
-    _, base_seed = VOICE[voice]
 
     def attempt(spelling, seed, overrides):
-        runtime.synthesize(spelling, voice, refs, seed, wav)
+        runtime.synthesize(spelling, refs, seed, wav)
         verdict = {"seed": seed, "voiceInput": spelling, "overrides": overrides,
                    **reading_verdict(recognizer, wav, groups)}
         trials.append(verdict)
@@ -101,7 +96,7 @@ def verify_line(runtime, recognizer, refs, voice, line, text, expected, correcti
         return verdict["status"] == "match"
 
     for trial in range(ATTEMPTS):
-        if attempt(text, base_seed + trial * SEED_STEP, []):
+        if attempt(text, BASE_SEED + trial * SEED_STEP, []):
             return
 
     if line.get("speechInput"):
@@ -137,7 +132,7 @@ def build(root, voice, lines, output):
         raise ValueError("Voice assets are missing. Run npm run voice:setup.")
     fingerprint = [
         CACHE_VERSION, CODE_REVISION, MODEL_REVISION, REVISION,
-        voice, VOICE[voice], STYLE, SEED_STEP, ATTEMPTS, STEPS, *map(file_digest, refs),
+        voice, (None, BASE_SEED), STYLE, SEED_STEP, ATTEMPTS, STEPS, *map(file_digest, refs),
     ]
     cache = root / "clips"
     cache.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -222,7 +217,7 @@ def time_pointing(root, lines, clips):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--voice", choices=VOICE, required=True)
+    parser.add_argument("--voice", choices=(VOICE,), default=VOICE)
     parser.add_argument("--reuse-report", type=Path)
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)

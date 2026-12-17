@@ -10,8 +10,8 @@ const picture = (file, name, selection, count) => {
     '-frames:v', '1', join(dir, 'review', name)], {stdio: 'inherit'});
 };
 const names = process.argv.slice(3);
-for (const name of names.length ? names : ['ch1', 'ch1-male', 'ch2', 'ch2-male']) {
-  if (!/^ch\d+(?:-male)?$/.test(name)) throw new Error('Invalid video filename: ' + name);
+for (const name of names.length ? names : ['ch1', 'ch2']) {
+  if (!/^ch\d+$/.test(name)) throw new Error('Invalid video filename: ' + name);
   const file = join(dir, 'video', name + '.mp4');
   const {fps, storyboard, retainedBoard} = JSON.parse(await readFile(file + '.narration.json', 'utf8'));
   picture(file, name + '-first-20s.png', `not(mod(n\\,${fps}))*lt(n\\,${fps * 20})`, 20);

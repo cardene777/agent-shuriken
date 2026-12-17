@@ -26,7 +26,7 @@
     {"id":"spacing","decision":"Measure text and drawing clearance, including 48 px between research groups.","check":"spacing","phase":"proof","legacyBaseline":true},
     {"id":"illustrations","decision":"Use the licensed Open Peeps and Tabler parts in the illustrated comparisons.","check":"assetOrigins","phase":"proof","legacyBaseline":true},
     {"id":"entity-colors","decision":"Use the shared type ink and source highlights. Reserve red for judgments or the one focus and maintain text contrast of at least 4.5:1.","check":"entityColors","phase":"proof","legacyBaseline":true},
-    {"id":"review-chapter-pages","decision":"Show exactly one chapter at a time with chapter navigation and per-chapter voice controls.","check":"reviewChapterPages","phase":"proof"},
+    {"id":"review-chapter-pages","decision":"Show exactly one chapter at a time with chapter navigation, one narrated video per chapter and playback controls below it.","check":"reviewChapterPages","phase":"proof"},
     {"id":"review-menu-format","decision":"Show only the open chapter in the sidebar. Number its title and mark its unnumbered scene links with dots.","check":"reviewMenuFormat","phase":"proof"},
     {"id":"review-presentation","decision":"Use a labelled chapter disclosure and segmented language buttons. Keep the scene-list eyebrow and narration footer out of the review.","check":"reviewPresentation","phase":"proof"},
     {"id":"arrowheads","decision":"Keep symmetric arrow wings fully visible on the true terminal tangent and clear of boxes.","check":"arrowheads","phase":"proof","legacyBaseline":true},

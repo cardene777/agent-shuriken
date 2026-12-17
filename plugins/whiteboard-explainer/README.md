@@ -21,9 +21,9 @@ Pass `-- --scene <scene-id>` or `-- --chapter <chapter-id>` to `npm run stills` 
 
 Chapter 3 of the example has a stills-only storyboard. From the plugin directory, run `node examples/knowledge-graph/chapter-three-stills.mjs <project> <scratch-output> <chapter-1-heading-reference.png>` against the scaffolded example. The command writes the stills, contact sheet, and check report to the scratch directory. Review the contact sheet before moving the storyboard page and its images into the chapter review folder.
 
-For an approved chapter 3 delivery, install `chapter-three-delivery.json` as `authored-chapter.json` in the project. Run `render-authored-chapter.mjs` with the project directory and the verified local narration reports as `female=<report.json>` and `male=<report.json>`. Both tracks share the same fixed-speed drawing frames. Run the scene-list command with `--require-voices` and check both renders with `check:video`.
+For an approved chapter 3 delivery, install `chapter-three-delivery.json` as `authored-chapter.json` in the project. Run `render-authored-chapter.mjs` with the project directory and the verified narration as `female=<report.json>`. Regenerate the scene list with `--require-narration`, then run `check:video`.
 
-For Japanese narration, install uv and FFmpeg (including ffprobe), start AivisSpeech locally, and run `npm run voice:setup` in the project. Render with `npm run render -- --chapter what-is-a-graph` for the female voice or append `--voice male` for the male voice. Rebuild the scene list after both renders to enable its voice selector.
+For Japanese narration, install uv and FFmpeg (including ffprobe), start AivisSpeech locally, and run `npm run voice:setup` in the project. Render with `npm run render -- --chapter what-is-a-graph` and regenerate the scene list to play the narrated video.
 
 ## Skills
 

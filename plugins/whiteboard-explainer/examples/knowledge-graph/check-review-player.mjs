@@ -30,56 +30,48 @@ try {
       const panels = [...document.querySelectorAll('[data-chapter]:not([hidden])')];
       const menus = [...document.querySelectorAll('[data-toc-chapter]:not([hidden])')];
       const player = panels[0].querySelector('[data-player]');
-      const female = player.querySelector('[data-track="female"]');
-      const male = player.querySelector('[data-track="male"]');
+      const video = player.querySelector('video');
       if (panels.length !== 1 || panels[0].dataset.chapter !== chapter || menus.length !== 1 ||
-          menus[0].dataset.tocChapter !== chapter || !female || !male) throw new Error('Chapter or voice selector is incomplete');
-      const cues = JSON.parse(female.dataset.cues);
-      if (JSON.stringify(cues.map(cue => cue.id)) !== JSON.stringify(JSON.parse(male.dataset.cues).map(cue => cue.id))) {
-        throw new Error('Voice cues are out of sync');
-      }
+          menus[0].dataset.tocChapter !== chapter || player.querySelectorAll('video').length !== 1 ||
+          player.querySelector('[data-voice]')) throw new Error('Expected one video in the visible chapter');
+      const cues = JSON.parse(video.dataset.cues);
       const cue = cues[Math.floor(cues.length / 2)];
-      female.muted = male.muted = true;
-      female.currentTime = cue.start + .12;
+      video.muted = true;
+      video.currentTime = cue.start + .12;
       player.scrollIntoView({block: 'center'});
       return cue.id;
     }, authored);
-    const results = [];
-    for (const voice of ['female', 'male']) {
-      const result = await page.evaluate(async ({chapter, voice, cueId}) => {
-        const player = document.querySelector(`[data-chapter="${chapter}"] [data-player]`);
-        if (player.dataset.player !== voice) player.querySelector('[data-voice]').click();
-        const track = player.querySelector(`[data-track="${voice}"]`);
-        const cues = JSON.parse(track.dataset.cues);
-        const cue = cues.find(cue => cue.id === cueId);
-        for (let i = 0; i < 160 && (track.readyState < 2 || track.seeking || track.currentTime < cue.start ||
-            track.currentTime >= cue.end); i++) await new Promise(resolve => setTimeout(resolve, 50));
-        if (track.currentTime < cue.start || track.currentTime >= cue.end) throw new Error('Voice switch lost its cue');
-        const epoch = track.currentTime;
-        const decoded = track.getVideoPlaybackQuality().totalVideoFrames;
-        let presented = 0, callback;
-        const count = () => {presented++; callback = track.requestVideoFrameCallback(count);};
-        callback = track.requestVideoFrameCallback(count);
-        try {
-          await track.play();
-          for (let i = 0; i < 80; i++) {
-            const frames = track.getVideoPlaybackQuality().totalVideoFrames - decoded;
-            if (track.currentTime > epoch + .15 && presented >= 2 && frames >= 2) {
-              if (track.videoWidth !== 1920 || track.videoHeight !== 1080) throw new Error('Video dimensions differ');
-              return {voice, cueId, frames, presented, elapsed: track.currentTime - epoch};
-            }
-            await new Promise(resolve => setTimeout(resolve, 50));
+    const result = await page.evaluate(async ({chapter, cueId}) => {
+      const player = document.querySelector(`[data-chapter="${chapter}"] [data-player]`);
+      const track = player.querySelector('video');
+      const cues = JSON.parse(track.dataset.cues);
+      const cue = cues.find(cue => cue.id === cueId);
+      for (let i = 0; i < 160 && (track.readyState < 2 || track.seeking || track.currentTime < cue.start ||
+          track.currentTime >= cue.end); i++) await new Promise(resolve => setTimeout(resolve, 50));
+      if (track.currentTime < cue.start || track.currentTime >= cue.end) throw new Error('Video seek missed its cue');
+      const epoch = track.currentTime;
+      const decoded = track.getVideoPlaybackQuality().totalVideoFrames;
+      let presented = 0, callback;
+      const count = () => {presented++; callback = track.requestVideoFrameCallback(count);};
+      callback = track.requestVideoFrameCallback(count);
+      try {
+        await track.play();
+        for (let i = 0; i < 80; i++) {
+          const frames = track.getVideoPlaybackQuality().totalVideoFrames - decoded;
+          if (track.currentTime > epoch + .15 && presented >= 2 && frames >= 2) {
+            if (track.videoWidth !== 1920 || track.videoHeight !== 1080) throw new Error('Video dimensions differ');
+            return {cueId, frames, presented, elapsed: track.currentTime - epoch};
           }
-          throw new Error('Video failed to decode after switching to ' + voice);
-        } finally {
-          track.cancelVideoFrameCallback(callback);
+          await new Promise(resolve => setTimeout(resolve, 50));
         }
-      }, {chapter: authored, voice, cueId: start});
-      const {value: {data}} = await page._client().send('Page.captureScreenshot', {format: 'png'});
-      await writeFile(join(reviewPath, 'ch3-player-' + voice + '.png'), Buffer.from(data, 'base64'));
-      results.push(result);
-    }
-    console.log(JSON.stringify(results));
+        throw new Error('Video failed to decode');
+      } finally {
+        track.cancelVideoFrameCallback(callback);
+      }
+    }, {chapter: authored, cueId: start});
+    const {value: {data}} = await page._client().send('Page.captureScreenshot', {format: 'png'});
+    await writeFile(join(reviewPath, 'ch3-player.png'), Buffer.from(data, 'base64'));
+    console.log(JSON.stringify(result));
     process.exitCode = 0;
   } else {
   async function press(key, windowsVirtualKeyCode) {
@@ -116,16 +108,16 @@ try {
       throw new Error(message);
     };
     const players = [...document.querySelectorAll('[data-player]')];
-    if (players.length !== 2) throw new Error('Expected both chapter players');
+    if (players.length < 2) throw new Error('Expected both chapter players');
     if (document.querySelectorAll('main > section[data-chapter]:not([hidden])').length !== 1 ||
         document.querySelector('#chapter-extract-with-rules').hidden) throw new Error('Only the linked chapter should be visible');
     for (const player of players) {
       const tracks = [...player.querySelectorAll('video')];
-      if (tracks.length !== 2 || !player.querySelector('[data-voice]')) throw new Error('Missing voice switch');
-      await until(() => tracks.every(track => track.readyState >= 2), 'A review video could not be loaded');
+      if (tracks.length !== 1 || player.querySelector('[data-voice]')) throw new Error('Expected one video per chapter');
+      await until(() => tracks[0].readyState >= 1, 'A review video could not be loaded');
     }
     const player = players[1];
-    const active = () => player.querySelector(`[data-track="${player.dataset.player}"]`);
+    const active = () => player.querySelector('video');
     const stage = player.querySelector('.video-stage');
     const controls = player.querySelector('.playback');
     player.scrollIntoView({block: 'center'});
@@ -140,16 +132,15 @@ try {
     await until(() => !active().seeking, 'The mid-chapter seek timed out');
     player.querySelector('[data-play]').click();
     await until(() => !active().paused, 'The female track did not play');
-    return {voice: player.dataset.player, cueId, time: active().currentTime, pictureBottom: bounds.bottom, controlsTop: bar.top};
+    return {cueId, time: active().currentTime, pictureBottom: bounds.bottom, controlsTop: bar.top};
   });
-  assert.equal(played.voice, 'female');
   async function screenshot(name) {
     const {value: {data}} = await page._client().send('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
     await writeFile(join(reviewPath, name + '.png'), Buffer.from(data, 'base64'));
   }
-  async function checkPlayback(chapter, voice) {
-    return page.evaluate(async ({chapter, voice}) => {
-      const track = document.querySelector(`#chapter-${chapter} [data-track="${voice}"]`);
+  async function checkPlayback(chapter) {
+    return page.evaluate(async ({chapter}) => {
+      const track = document.querySelector(`#chapter-${chapter} [data-player] video`);
       const start = track.currentTime;
       const initial = track.getVideoPlaybackQuality().totalVideoFrames;
       let presentedFrames = 0;
@@ -169,13 +160,13 @@ try {
           }
           await new Promise(resolve => setTimeout(resolve, 50));
         }
-        throw new Error(chapter + ' ' + voice + ' did not advance and decode video frames');
+        throw new Error(chapter + ' did not advance and decode video frames');
       } finally {
         track.cancelVideoFrameCallback(callback);
       }
-    }, {chapter, voice});
+    }, {chapter});
   }
-  const chapterTwoFemalePlayback = await checkPlayback('extract-with-rules', 'female');
+  const chapterTwoFemalePlayback = await checkPlayback('extract-with-rules');
   if (!chapterOneScreenshotsOnly) {
     assert.equal(await page.evaluate(() => document.querySelector('#toc a[aria-current="location"]:not([hidden])' +
       '[href="#scene-bootstrap-patterns"]')?.hash), '#scene-bootstrap-patterns');
@@ -184,37 +175,10 @@ try {
     await screenshot('review-ch2');
     await captureMenu('extract-with-rules', 2);
   }
-  const switched = await page.evaluate(async () => {
-    const players = [...document.querySelectorAll('[data-player]')];
-    const player = players[1];
-    player.querySelector('[data-voice]').click();
-    for (let i = 0; i < 160; i++) {
-      const video = player.querySelector('[data-track="male"]');
-      if (players.every(player => player.dataset.player === 'male') && !video.paused && !video.seeking) {
-        const cue = JSON.parse(video.dataset.cues).find(cue => cue.start <= video.currentTime && video.currentTime < cue.end);
-        return {voice: 'male', cueId: cue?.id, time: video.currentTime};
-      }
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-    throw new Error('Both chapter players did not switch to the male track');
-  });
-  assert.equal(switched.cueId, played.cueId);
-  const chapterTwoMalePlayback = await checkPlayback('extract-with-rules', 'male');
-  if (!chapterOneScreenshotsOnly) await screenshot('ch2-player-male');
-  const switchedBack = await page.evaluate(async () => {
-    const players = [...document.querySelectorAll('[data-player]')];
-    players[0].querySelector('[data-voice]').click();
-    for (let i = 0; i < 160; i++) {
-      if (players.every(player => player.dataset.player === 'female')) return true;
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-    return false;
-  });
-  assert.ok(switchedBack, 'Chapter 1 did not switch both players back to the female track');
   await page.goto({url: url + '#chapter-what-is-a-graph', timeout: 15000});
   const chapterOne = await page.evaluate(async () => {
     const player = document.querySelector('#chapter-what-is-a-graph [data-player]');
-    const track = player.querySelector('[data-track="female"]');
+    const track = player.querySelector('video');
     const cues = JSON.parse(track.dataset.cues);
     const cue = cues[Math.floor(cues.length / 2)];
     player.scrollIntoView({block: 'center'});
@@ -235,27 +199,11 @@ try {
     }
     throw new Error('Chapter 1 mid-chapter seek timed out');
   });
-  const chapterOneFemalePlayback = await checkPlayback('what-is-a-graph', 'female');
+  const chapterOneFemalePlayback = await checkPlayback('what-is-a-graph');
   await screenshot('ch1-player');
   await page.evaluate(() => window.scrollTo(0, 0));
   await screenshot('review-ch1');
   await captureMenu('what-is-a-graph', 1);
-  const chapterOneMale = await page.evaluate(async cueId => {
-    const player = document.querySelector('#chapter-what-is-a-graph [data-player]');
-    player.querySelector('[data-track="male"]').muted = true;
-    player.querySelector('[data-voice]').click();
-    for (let i = 0; i < 160; i++) {
-      const track = player.querySelector('[data-track="male"]');
-      const cue = JSON.parse(track.dataset.cues).find(cue => cue.start <= track.currentTime && track.currentTime < cue.end);
-      if (player.dataset.player === 'male' && cue?.id === cueId && !track.paused && !track.seeking) {
-        return {cueId: cue.id, time: track.currentTime};
-      }
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-    throw new Error('Chapter 1 did not switch to the same cue in the male track');
-  }, chapterOne.cueId);
-  const chapterOneMalePlayback = await checkPlayback('what-is-a-graph', 'male');
-  await screenshot('ch1-player-male');
   const activeChapter = () => page.evaluate(() =>
     [...document.querySelectorAll('main > section[data-chapter]:not([hidden])')].map(section => section.dataset.chapter));
   const before = await activeChapter();
@@ -277,8 +225,8 @@ try {
     const menu = document.querySelector('#toc [data-toc-chapter]:not([hidden])');
     const link = menu.querySelector('a[href="#scene-bootstrap-patterns"]');
     const player = document.querySelector('main section:not([hidden]) [data-player]');
-    const track = player.querySelector('[data-track="' + player.dataset.player + '"]');
-    const start = Number(link.dataset[player.dataset.player === 'male' ? 'startMale' : 'startFemale']);
+    const track = player.querySelector('video');
+    const start = Number(link.dataset.start);
     link.click();
     document.querySelector('[data-language="en"]').click();
     const english = document.documentElement.lang === 'en' &&
@@ -309,7 +257,7 @@ try {
     const showPlayer = () => page.evaluate(() => window.scrollTo(0, 0));
     await page.evaluate(async cueId => {
       const player = document.querySelector('main section:not([hidden]) [data-player]');
-      const video = player.querySelector('[data-track="' + player.dataset.player + '"]');
+      const video = player.querySelector('video');
       const cue = JSON.parse(video.dataset.cues).find(item => item.id === cueId);
       video.pause();
       const at = cue.start + .65 * (cue.end - cue.start);
@@ -334,7 +282,7 @@ try {
     await press('Enter', 13);
     assert.deepEqual(await page.evaluate(() => {
       const player = document.querySelector('main section:not([hidden]) [data-player]');
-      const video = player.querySelector('[data-track="' + player.dataset.player + '"]');
+      const video = player.querySelector('video');
       return [video.playbackRate, player.querySelector('[data-rate][aria-pressed="true"]').textContent,
         player.querySelector('[data-speed]').open];
     }), [1.25, '1.25×', false]);
@@ -344,7 +292,7 @@ try {
       const frame = await page.evaluate(() => {
         const player = document.querySelector('main section:not([hidden]) [data-player]');
         const stage = player.querySelector('.video-stage');
-        const track = player.querySelector('[data-track="' + player.dataset.player + '"]');
+        const track = player.querySelector('video');
         const controls = player.querySelector('.playback');
         const box = player.getBoundingClientRect(), picture = stage.getBoundingClientRect();
         const video = track.getBoundingClientRect(), bar = controls.getBoundingClientRect();
@@ -373,8 +321,7 @@ try {
       return menu.left >= 0 && menu.right <= innerWidth && menu.top >= 0;
     }), true);
   }
-  console.log(JSON.stringify({played, switched, switchedBack, chapterOne, chapterOneMale,
-    chapterOneFemalePlayback, chapterOneMalePlayback, chapterTwoFemalePlayback, chapterTwoMalePlayback, paged, mobile, playerFrames}));
+  console.log(JSON.stringify({played, chapterOne, chapterOneFemalePlayback, chapterTwoFemalePlayback, paged, mobile, playerFrames}));
   }
 } finally {
   await browser.close({silent: true});

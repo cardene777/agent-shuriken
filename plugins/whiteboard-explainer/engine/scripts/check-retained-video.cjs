@@ -137,9 +137,9 @@ function checkRetainedVideo(file, board, ledger, voice, checkAudioSilence) {
     throw new Error('Opening data does not match the approved title and video');
   }
   const html = readFileSync(join(dirname(board), 'index.html'), 'utf8');
-  const panels = [...html.matchAll(/<section data-chapter="([^"]+)"[^>]*>/g)];
+  const panels = [...html.matchAll(/<section data-chapter="([^"]+)"([^>]*)>([\s\S]*?)<\/section>/g)];
   const menu = [...html.matchAll(/<div data-toc-chapter="([^"]+)"[^>]*><h2>(\d+)\. /g)];
-  const player = html.match(new RegExp('<section data-chapter="' + proof.plan.chapter + '"[^>]*>([\\s\\S]*?)</section>'))?.[1] ?? '';
+  const player = panels.find(([, chapter]) => chapter === proof.plan.chapter)?.[3] ?? '';
   checkDeliveryEncode(file);
   const unitBoard = Boolean(approval.unitBoards?.[proof.plan.chapter]);
   verifyApprovals(ledger, proof.evidence, 'canvas', {boardStillsOnly: true, retainedBoard: true,
@@ -212,8 +212,8 @@ function checkRetainedVideo(file, board, ledger, voice, checkAudioSilence) {
     arrows: proof.evidence.handDrawnArrows, spacing: proof.evidence.captionAreaOwnership, assetOrigins: boardMatch,
     entityColors: boardMatch, arrowheads: boardMatch && proof.evidence.handDrawnArrows, smallCount: boardMatch,
     reviewChapterPages: panels.length === Object.keys(approval.chapters).length &&
-      panels.filter(panel => !/\shidden>/.test(panel[0])).length === 1 &&
-      ['female', 'male'].every(track => player.includes('data-track="' + track + '"')),
+      panels.filter(([, , attributes]) => !/\shidden(?:\s|$)/.test(attributes)).length === 1 &&
+      panels.every(([, , , body]) => (body.match(/<video\b/g) ?? []).length === 1 && !body.includes('data-voice')),
     reviewMenuFormat: menu.length === panels.length && menu.every((row, index) =>
       row[1] === panels[index][1] && Number(row[2]) === index + 1) && html.includes('class="scene-marker"'),
     reviewPresentation: html.includes('id="chapter-options"') && html.includes('class="language-switch"') &&

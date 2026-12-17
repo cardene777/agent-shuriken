@@ -11,8 +11,8 @@ function voiceOption(args) {
   const index = args.indexOf('--voice');
   if (index < 0) return {voice: 'female', selection: args};
   const voice = args[index + 1];
-  if (!['female', 'male'].includes(voice) || args.lastIndexOf('--voice') !== index) {
-    throw new Error('Use --voice female or --voice male');
+  if (voice !== 'female' || args.lastIndexOf('--voice') !== index) {
+    throw new Error('Use --voice female or omit --voice');
   }
   return {voice, selection: [...args.slice(0, index), ...args.slice(index + 2)]};
 }
@@ -39,11 +39,9 @@ function narrationLines(story, chapter, scene) {
     pointsTo: chapter.openingPointsTo, gap: board.openingInk?.length ? 1 / 3 : .15}, ...lines];
 }
 
-function videoName(story, chapter, scene, voice) {
-  if (!scene) return chapterVideoName(story, story.chapters.findIndex(item => item.id === chapter.id), voice);
-  const basename = scene.id + (voice === 'male' ? '-male' : '');
-  const collides = voice === 'male' && story.chapters.some(item => item.scenes.some(candidate => candidate.id === basename));
-  return basename + (collides ? '.scene' : '') + '.mp4';
+function videoName(story, chapter, scene) {
+  if (!scene) return chapterVideoName(story, story.chapters.findIndex(item => item.id === chapter.id));
+  return scene.id + '.mp4';
 }
 
 const sidecar = video => video + '.narration.json';

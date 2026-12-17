@@ -148,7 +148,7 @@ The box outline is a 7 px pen in the 1920 px composition. Draw the shaft and bot
 
 For board arrows, project the sampled shaft used for drawing through each final resting camera in its reading area. Measure the visible part of that path without the wings. Check the 120 px minimum at reading zoom and give each direction of a rounded elbow at least 90 px. The final chapter pull-back shows the same shared ink at overview scale. Keep labels connected to the parts they name, related text one text height apart, and neighboring boxes in one family at least the taller box's height apart.
 
-Leave at least one label text height from a label box outline to an unrelated illustration. Use the same approved resting cameras for both voices. Reuse local verified recordings at their measured speech boundaries, then check each decoded cue against its WAV and each rendered rest against the approved still.
+Leave at least one label text height from a label box outline to an unrelated illustration. Render from the approved resting cameras. Reuse local verified recordings at their measured speech boundaries, then check each decoded cue against its WAV and each rendered rest against the approved still.
 
 Highlight the lower half of the exact words being spoken with a stronger translucent chisel stroke. Start no more than 0.15 s from the verified word onset and finish within the phrase. Audit both ends within 8 px and keep contrast at 4.5:1 or higher. Preserve text and ruling lines through the sweep. Wait at least 0.6 s after speech and drawing are complete before moving.
 

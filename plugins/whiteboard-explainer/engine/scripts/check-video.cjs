@@ -348,7 +348,7 @@ if (require.main === module) {
       const {boardReview} = JSON.parse(readFileSync(ledger, 'utf8'));
       const review = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '../out/review');
       const outputs = Object.keys(boardReview?.chapters ?? {}).map((id, index) => ({
-        id, file: join(review, '../video', `ch${index + 1}${voice === 'male' ? '-male' : ''}.mp4`),
+        id, file: join(review, '../video', `ch${index + 1}.mp4`),
         board: join(review, `ch${index + 1}${boardReview.unitBoards?.[id] ? '-unit' : ''}-board`),
       })).filter(({id}) => !selection.length || id === selection[1]);
       if (outputs.length && outputs.every(({file}) => existsSync(sidecar(file)) &&
@@ -363,7 +363,7 @@ if (require.main === module) {
     const {authoredChapter, checkAuthoredVideo} = require('./authored-chapter.cjs');
     const authored = authoredChapter();
     if (!visualOnly && selection[0] === '--chapter' && selection.length === 2 && authored?.chapter.id === selection[1]) {
-      const filename = `ch${authored.chapter.number}${voice === 'male' ? '-male' : ''}.mp4`;
+      const filename = `ch${authored.chapter.number}.mp4`;
       checkAuthoredVideo(authored, join(__dirname, '../out/video', filename), join(__dirname, '../out/review'), voice, checkAudioSilence);
       return;
     }

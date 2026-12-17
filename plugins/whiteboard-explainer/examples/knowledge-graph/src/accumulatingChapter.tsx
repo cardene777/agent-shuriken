@@ -439,7 +439,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       const window = recap || view === 'whole' && wholeCamera || shot.moving && !settledPage || stop.mode === 'overview' || stop.id.startsWith('title') ? undefined
         : stop.mode === 'compare' ? stop.extent : {...area, width: 1810, height: 1100};
       const headingCamera = wholeCamera && window && stop.mode !== 'compare' ? shot.camera : undefined;
-      const pageStop = wholeCamera ? plan.findLast(item => item.area === stop.area) ?? stop : stop;
+      const pageStop = wholeCamera ? [...plan].reverse().find(item => item.area === stop.area) ?? stop : stop;
       const content = pageStop.active.flatMap(id => {
         const item = ink[id];
         return item.area === stop.area && !item.heading && !item.headingNote && item.bounds ? [item.bounds] : [];

@@ -275,8 +275,8 @@ function selectStory(story, args, command) {
   return {...story, chapters};
 }
 
-function chapterVideoName(story, index, voice = 'female') {
-  const basename = 'ch' + (index + 1) + (voice === 'male' ? '-male' : '');
+function chapterVideoName(story, index) {
+  const basename = 'ch' + (index + 1);
   const usedByScene = story.chapters.some(chapter => chapter.scenes.some(scene => scene.id === basename));
   return basename + (usedByScene ? '.chapter' : '') + '.mp4';
 }

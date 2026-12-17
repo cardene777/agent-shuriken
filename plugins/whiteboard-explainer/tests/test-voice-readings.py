@@ -108,16 +108,12 @@ class ReadingsTest(unittest.TestCase):
     def test_v5_references_use_style_captions(self):
         runtime = VoiceRuntime.__new__(VoiceRuntime)
         runtime.request, runtime.runtime, runtime.save_wav = Mock(), Mock(), Mock()
-        for voice in ("female", "male"):
-            runtime.synthesize("文章です。", voice, ["one.wav", "two.wav", "three.wav"], 53, None)
-            request = runtime.request.call_args.kwargs
-            self.assertEqual(request["ref_wavs"], ["one.wav", "two.wav", "three.wav"])
-            self.assertEqual(request["num_steps"], 40)
-            self.assertNotIn("voice_caption", request)
-            if voice == "female":
-                self.assertEqual(request["style_caption"], STYLE)
-            else:
-                self.assertIn("成人男性", request["style_caption"])
+        runtime.synthesize("文章です。", ["one.wav", "two.wav", "three.wav"], 53, None)
+        request = runtime.request.call_args.kwargs
+        self.assertEqual(request["ref_wavs"], ["one.wav", "two.wav", "three.wav"])
+        self.assertEqual(request["num_steps"], 40)
+        self.assertNotIn("voice_caption", request)
+        self.assertEqual(request["style_caption"], STYLE)
 
     def test_four_original_seeds_before_a_local_override(self):
         table = {**self.table, "expected": {**self.table["expected"], "明日": "あした"}}
@@ -143,7 +139,7 @@ class ReadingsTest(unittest.TestCase):
         recognizer.split.return_value = []
         trials = []
         with self.assertRaisesRegex(ValueError, "missing-word.*after 4 seeds"):
-            verify_line(runtime, recognizer, [], "male", line, text, expected, {}, None, trials)
+            verify_line(runtime, recognizer, [], "female", line, text, expected, {}, None, trials)
         self.assertEqual(len(trials), 4)
         self.assertTrue(all(not trial["overrides"] for trial in trials))
 

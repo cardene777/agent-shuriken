@@ -87,7 +87,7 @@ async function reviewPage() {
     }).join('');
     return `<article id="scene-${scene.id}"><h2>${escape(scene.title)}</h2><p class="point">${escape(scene.point)}</p>
       ${scene.captions.map(cue => still(cue.id, cue.text)).join('')}
-      ${links ? '<nav class="sources" aria-label="参考資料">' + links + '</nav>' : ''}</article>`;
+      ${links ? '<nav class="sources" aria-label="出典">' + links + '</nav>' : ''}</article>`;
   }).join('');
   return `<!doctype html><html lang="ja" id="top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${escape(chapterThree.title)}</title>${style}<style>

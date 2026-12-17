@@ -61,7 +61,7 @@ Pass exact text as ordered spans, the centre, and which spans to emphasize. Writ
 
 ## Pattern slots
 
-Choose 人, 場所, 物, or 年 and pass the centre and optional width. Draw the outline first, then the kind at 0.76× body size. Spread out labels and particles beside the slots.
+Choose the person, place, thing, or year kind and pass the centre and optional width. Draw the outline first, then the kind at 0.76× body size. Spread out labels and particles beside the slots.
 
 ![Pattern slots](assets/parts/slots.webp)
 

@@ -149,7 +149,7 @@ const heading = ja ? `第${number}章の見た目を比べる` : `Chapter ${numb
 const cueNames = new Map(chapter.scenes.flatMap((scene, i) =>
   scene.captions.map((_, j) => [storyModel.captionId(scene, j), `${number}-${i + 1} / ${j + 1}`])));
 const sourceShots = sourceLook ? `<section><h2>${sourceLook.label}</h2>
-<p>${ja ? '調査資料に正式な論文名がないものは、資料にある項目名を記載しています。' :
+<p>${ja ? '調査で論文の正式名を確認できない項目は、出典の項目名を記載しています。' :
   'Where the survey omits a paper title, the board uses its entry name.'}</p>
 <div class="source-shots">${sourceLook.pages.map(source => {
   const title = board.reviewPages.find(page => page.id === source.page).title;

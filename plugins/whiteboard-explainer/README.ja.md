@@ -27,13 +27,11 @@ npm run stills
 一覧画像を目で確かめてから、絵コンテのページと画像を確認用フォルダに移します。
 
 第3章の動画を作る時は、`chapter-three-delivery.json`をプロジェクトに`authored-chapter.json`として置きます。
-`render-authored-chapter.mjs`にプロジェクトのフォルダ、手元で音素を照合した女性音声の`female=<report.json>`と男性音声の`male=<report.json>`を渡します。
-両方の音声で同じ筆速の描画を使います。
-場面一覧は`--require-voices`を指定して作り直し、両方の動画を`check:video`で確かめます。
+`render-authored-chapter.mjs`にプロジェクトのフォルダと、手元で音素を照合した音声を`female=<report.json>`で渡します。
+場面一覧は`--require-narration`を指定して作り直し、動画を`check:video`で確かめます。
 
 日本語の音声を付けるには、uvとFFmpeg（ffprobeを含む）を導入し、手元でAivisSpeechを起動して、プロジェクト内で`npm run voice:setup`を実行します。
-`npm run render -- --chapter what-is-a-graph`で女性の声を書き出します。男性の声には`--voice male`を足します。
-両方を書き出して場面一覧を作り直すと、声を切り替えられます。
+`npm run render -- --chapter what-is-a-graph`で女性の声を書き出します。
 
 ## スキル
 

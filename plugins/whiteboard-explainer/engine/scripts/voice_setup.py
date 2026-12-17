@@ -19,10 +19,8 @@ REFERENCE_FILES = ("1.wav", "3.wav", "4.wav")
 SOURCE = f"git+https://github.com/Aratako/Irodori-TTS@{CODE_REVISION}"
 DACVAE = "dacvae @ git+https://github.com/facebookresearch/dacvae@414c20785fc3a28373073ea8ef7a1316eeeaca6e"
 MODEL = "Aratako/Irodori-TTS-v5-Small"
-VOICES = {
-    "female": (1388823424, "f5017410-fbb5-49e1-97cb-e785f42e15f5"),
-    "male": (5306848, "70a875a9-feae-41e6-a586-8cf9e47c6c0b"),
-}
+AIVIS_STYLE = 1388823424
+AIVIS_MODEL = "f5017410-fbb5-49e1-97cb-e785f42e15f5"
 REFERENCES = (
     "今日も聞いてくれてありがとうございます。",
     "もうひとつ、気になる話があります。",
@@ -42,38 +40,37 @@ def aivis(route, query=None, data=None, content_type="application/json"):
 def refs(root):
     from voice_reading import compare, engine_reading, Word
 
-    for voice, (style, model) in VOICES.items():
-        folder = root / REF_DIR / voice
-        folder.mkdir(parents=True, exist_ok=True)
-        files = [folder / name for name in REFERENCE_FILES]
-        if all(file.is_file() for file in files):
-            continue
-        if model not in json.loads(aivis("/aivm_models")):
-            url = f"https://api.aivis-project.com/v1/aivm-models/{model}/download?model_type=AIVMX"
-            aivis("/aivm_models/install", data=urlencode({"url": url}).encode(),
-                  content_type="application/x-www-form-urlencoded")
+    folder = root / REF_DIR / "female"
+    folder.mkdir(parents=True, exist_ok=True)
+    files = [folder / name for name in REFERENCE_FILES]
+    if all(file.is_file() for file in files):
+        return
+    if AIVIS_MODEL not in json.loads(aivis("/aivm_models")):
+        url = f"https://api.aivis-project.com/v1/aivm-models/{AIVIS_MODEL}/download?model_type=AIVMX"
+        aivis("/aivm_models/install", data=urlencode({"url": url}).encode(),
+              content_type="application/x-www-form-urlencoded")
 
-        for text, file in zip(REFERENCES, files, strict=True):
-            if file.is_file():
-                continue
-            query = {"speaker": style}
-            for variant in dict.fromkeys((text, text.replace("次の話題", "つぎの話題"))):
-                settings = json.loads(aivis("/audio_query", {**query, "text": variant}, b""))
-                mismatches = compare(text, [Word("", engine_reading(settings))])
-                if not mismatches:
-                    break
-            if mismatches:
-                raise ValueError(f"AivisSpeech reference for {voice}: {text}: {mismatches}")
-            settings.update(prePhonemeLength=0, postPhonemeLength=0, speedScale=1, intonationScale=1, tempoDynamicsScale=1, outputStereo=False, outputSamplingRate=44100)
-            wav = aivis("/synthesis", query, json.dumps(settings).encode())
-            with tempfile.NamedTemporaryFile(dir=folder, delete=False) as pending:
-                path = Path(pending.name)
-                try:
-                    pending.write(wav)
-                    pending.close()
-                    path.replace(file)
-                finally:
-                    path.unlink(missing_ok=True)
+    for text, file in zip(REFERENCES, files, strict=True):
+        if file.is_file():
+            continue
+        query = {"speaker": AIVIS_STYLE}
+        for variant in dict.fromkeys((text, text.replace("次の話題", "つぎの話題"))):
+            settings = json.loads(aivis("/audio_query", {**query, "text": variant}, b""))
+            mismatches = compare(text, [Word("", engine_reading(settings))])
+            if not mismatches:
+                break
+        if mismatches:
+            raise ValueError(f"AivisSpeech reference: {text}: {mismatches}")
+        settings.update(prePhonemeLength=0, postPhonemeLength=0, speedScale=1, intonationScale=1, tempoDynamicsScale=1, outputStereo=False, outputSamplingRate=44100)
+        wav = aivis("/synthesis", query, json.dumps(settings).encode())
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as pending:
+            path = Path(pending.name)
+            try:
+                pending.write(wav)
+                pending.close()
+                path.replace(file)
+            finally:
+                path.unlink(missing_ok=True)
 
 
 def assets(root):
@@ -111,7 +108,7 @@ def main():
         return
     if sys.argv[1:]:
         raise ValueError("Usage: npm run voice:setup")
-    if not all((root / REF_DIR / voice / name).is_file() for voice in VOICES for name in REFERENCE_FILES):
+    if not all((root / REF_DIR / "female" / name).is_file() for name in REFERENCE_FILES):
         try:
             aivis("/version")
         except URLError as error:

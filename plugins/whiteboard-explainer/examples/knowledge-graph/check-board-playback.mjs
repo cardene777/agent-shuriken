@@ -48,48 +48,46 @@ try {
   const chapters = ['what-is-a-graph', 'extract-with-rules', 'extract-without-patterns'];
   const checks = [];
   for (const [index, chapter] of chapters.entries()) {
-    for (const voice of ['female', 'male']) {
-      const name = 'ch' + (index + 1) + (voice === 'male' ? '-male' : '');
-      const report = JSON.parse(await readFile(join(review, '../video', name + '.mp4.narration.json'), 'utf8'));
-      const cue = report.cues[Math.floor(report.cues.length / 2)];
-      const at = closing ? report.duration - 1.5 :
-        (cue.start + Math.min(report.fps, (cue.end - cue.start) / 2)) / report.fps;
-      const result = await evaluate(`(async () => {
-        const wait = async condition => {
-          for (let i=0;i<120;i++) {
-            if (condition()) return;
-            await new Promise(resolve => setTimeout(resolve, 50));
-          }
-          throw new Error('Review state did not load');
-        };
-        const chapter = ${JSON.stringify(chapter)}, voice = ${JSON.stringify(voice)};
-        await wait(() => document.querySelector('[data-chapter-option="' + chapter + '"]'));
-        document.querySelector('[data-chapter-option="' + chapter + '"]').click();
-        const section = document.querySelector('[data-chapter="' + chapter + '"]');
-        await wait(() => !section.hidden);
-        const player = section.querySelector('[data-player]');
-        if (player.dataset.player !== voice) player.querySelector('[data-voice]').click();
-        await wait(() => player.dataset.player === voice);
-        const video = player.querySelector('[data-track="' + voice + '"]');
-        if (!video) throw new Error('Voice track missing');
-        video.muted = true;
-        await wait(() => video.readyState > 0);
-        video.currentTime = ${at};
-        await wait(() => !video.seeking);
-        const start = video.currentTime;
-        const frames = video.getVideoPlaybackQuality().totalVideoFrames;
-        await video.play();
-        await wait(() => video.currentTime > start + .25 && video.getVideoPlaybackQuality().totalVideoFrames >= frames + 2);
-        const below = player.querySelector('.playback').getBoundingClientRect().top >=
-          player.querySelector('.video-stage').getBoundingClientRect().bottom - 1;
-        if (!below) throw new Error('Playback controls cover the video');
-        player.scrollIntoView({block: 'center'});
-        return {chapter, voice, advance: video.currentTime - start, frames: video.getVideoPlaybackQuality().totalVideoFrames - frames};
-      })()`);
-      const png = await call('Page.captureScreenshot', {format: 'png'});
-      await writeFile(join(review, name + (closing ? '-closing' : '') + '-player.png'), Buffer.from(png.data, 'base64'));
-      checks.push(result);
-    }
+    const name = 'ch' + (index + 1);
+    const report = JSON.parse(await readFile(join(review, '../video', name + '.mp4.narration.json'), 'utf8'));
+    const cue = report.cues[Math.floor(report.cues.length / 2)];
+    const at = closing ? report.duration - 1.5 :
+      (cue.start + Math.min(report.fps, (cue.end - cue.start) / 2)) / report.fps;
+    const result = await evaluate(`(async () => {
+      const wait = async condition => {
+        for (let i=0;i<120;i++) {
+          if (condition()) return;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        throw new Error('Review state did not load');
+      };
+      const chapter = ${JSON.stringify(chapter)};
+      await wait(() => document.querySelector('[data-chapter-option="' + chapter + '"]'));
+      document.querySelector('[data-chapter-option="' + chapter + '"]').click();
+      const section = document.querySelector('[data-chapter="' + chapter + '"]');
+      await wait(() => !section.hidden);
+      const player = section.querySelector('[data-player]');
+      const video = player.querySelector('video');
+      if (!video || player.querySelectorAll('video').length !== 1 || player.querySelector('[data-voice]')) {
+        throw new Error('Expected one video per chapter');
+      }
+      video.muted = true;
+      await wait(() => video.readyState > 0);
+      video.currentTime = ${at};
+      await wait(() => !video.seeking);
+      const start = video.currentTime;
+      const frames = video.getVideoPlaybackQuality().totalVideoFrames;
+      await video.play();
+      await wait(() => video.currentTime > start + .25 && video.getVideoPlaybackQuality().totalVideoFrames >= frames + 2);
+      const below = player.querySelector('.playback').getBoundingClientRect().top >=
+        player.querySelector('.video-stage').getBoundingClientRect().bottom - 1;
+      if (!below) throw new Error('Playback controls cover the video');
+      player.scrollIntoView({block: 'center'});
+      return {chapter, advance: video.currentTime - start, frames: video.getVideoPlaybackQuality().totalVideoFrames - frames};
+    })()`);
+    const png = await call('Page.captureScreenshot', {format: 'png'});
+    await writeFile(join(review, name + (closing ? '-closing' : '') + '-player.png'), Buffer.from(png.data, 'base64'));
+    checks.push(result);
   }
   socket.close();
   console.log(JSON.stringify(checks, null, 2));

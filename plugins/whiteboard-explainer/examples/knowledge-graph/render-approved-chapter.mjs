@@ -5,8 +5,8 @@ import {dirname, join, resolve} from 'node:path';
 
 const restStills = process.argv.includes('--rest-stills');
 const [projectPath, outputPath, voice, replacementsPath] = process.argv.slice(2).filter(arg => arg !== '--rest-stills');
-if (!projectPath || !outputPath || !['female', 'male'].includes(voice)) {
-  throw new Error('Pass the scaffolded project, output directory, female or male, and optional replacement clips JSON.');
+if (!projectPath || !outputPath || voice !== 'female') {
+  throw new Error('Pass the scaffolded project, output directory, female, and optional replacement clips JSON.');
 }
 const project = resolve(projectPath), out = resolve(outputPath);
 const review = resolve(process.env.WHITEBOARD_APPROVAL_REVIEW ?? join(dirname(out), 'review'));

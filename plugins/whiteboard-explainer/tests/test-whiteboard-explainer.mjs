@@ -20,6 +20,7 @@ const wordList = process.argv[2];
 const stillsOnly = process.argv.includes('--stills-only');
 const require = createRequire(import.meta.url);
 const {checkReadability, checkSelection} = require('./readability-checks.cjs');
+const {voiceOption} = require('../engine/scripts/narration.cjs');
 const {checkFrames, frameProblems} = require('../engine/scripts/check-video.cjs');
 
 const exists = async (file) => access(file).then(() => true, () => false);
@@ -1035,7 +1036,7 @@ try {
     const before = await timestamps();
     command(example, 'stills', '--chapter', second.id);
     const html = await readFile(index, 'utf8');
-    assert.match(html, /<option data-label="all" value="all">\u5168\u7ae0<\/option>/);
+    assert.doesNotMatch(html, /data-chapter-option="all"/);
     checkChapterFilter(html, chapters);
     assert.deepEqual([...html.matchAll(/href="(https?:[^"]+)"/g)].map(([, url]) => url),
       second.sources.map(source => source.url));
@@ -1053,17 +1054,20 @@ try {
   await check('numbered-scene-list-handout', async () => {
     const html = await readFile(path.join(example, 'out/review/index.html'), 'utf8');
     const story = await json(path.join(example, 'story.json'));
-    const levels = [...html.matchAll(/<h([1-4])>([\s\S]*?)<\/h\1>/g)];
-    assert.deepEqual([...new Set(levels.map(([, level]) => level))], ['1', '2', '3', '4']);
+    const main = html.match(/<main>([\s\S]*?)<\/main>/)?.[1];
+    assert.ok(main, 'missing review content');
+    const levels = [...main.matchAll(/<h([2-4])>([\s\S]*?)<\/h\1>/g)];
+    assert.match(html, /<header>\s*<h1>[^<]+<\/h1>/);
+    assert.deepEqual([...new Set(levels.map(([, level]) => level))], ['2', '3', '4']);
     assert.ok(levels.every(([, , heading]) => !/[\u3001\u3002]/u.test(heading)));
     const numbering = level => levels.filter(([, n]) => n === level)
       .map(([, , heading]) => heading.match(/<span class="number">([^<]+)<\/span>/)?.[1]);
     assert.deepEqual(numbering('2'), story.chapters.map((_, i) => '\u7b2c' + (i + 1) + '\u7ae0'));
     assert.deepEqual(numbering('3'), story.chapters.flatMap((chapter, i) =>
       chapter.scenes.map((_, j) => (i + 1) + '-' + (j + 1))));
-    const sentences = [...html.matchAll(/<p(?: class="point")?>([^<]+)<\/p>/g)].map(([, value]) => value);
+    const sentences = [...main.matchAll(/<p(?: class="point")?>([^<]+)<\/p>/g)].map(([, value]) => value);
     const scenes = story.chapters.flatMap(chapter => chapter.scenes);
-    assert.equal(sentences.length, 1 + story.chapters.length + scenes.length +
+    assert.equal(sentences.length, story.chapters.length + scenes.length +
       scenes.reduce((sum, scene) => sum + scene.captions.length, 0));
     assert.ok(sentences.every(value => value.endsWith('\u3002')));
     assert.ok(levels.filter(([, level]) => level === '4').every(([, , time]) => /^\d+:\d{2}$/.test(time)));
@@ -1137,17 +1141,19 @@ try {
     checkChapterFilter(html, [first, {...second, scenes: []}]);
     assert.equal([...html.matchAll(/<video\b/g)].length, 1);
     assert.match(html, /<section data-chapter="another-chapter"[^>]*><h2>.*?<\/h2><p class="point">See the whole chapter\.<\/p><div class="chapter-player"[^>]*><div class="video-stage"><video [^>]*src="\.\.\/video\/ch2\.mp4"><\/video>/);
-    await writeFile(path.join(videoDir, 'ch2-male.mp4'), video);
-    assert.doesNotMatch(html, /<button[^>]+data-voice/);
-    for (const [name, end] of [['ch2.mp4', 60], ['ch2-male.mp4', 45]]) {
-      await writeFile(path.join(videoDir, name + '.narration.json'),
-        JSON.stringify({fps: 30, cues: [{id: 'caption-1', start: 0, end}]}));
-    }
+    await writeFile(path.join(videoDir, 'ch2.mp4.narration.json'),
+      JSON.stringify({voice: 'female', fps: 30, cues: [{id: 'caption-1', start: 0, end: 60}]}));
     command(fresh, 'scene-list');
-    const withVoices = await readFile(index, 'utf8');
-    assert.match(withVoices, /<button[^>]+data-voice aria-keyshortcuts="V"><span data-choice="female">\u5973\u6027<\/span><span data-choice="male">\u7537\u6027/);
-    assert.match(withVoices, /data-track="male" data-cues="[^"]*1.5[^"]*" src="\.\.\/video\/ch2-male\.mp4"/);
-    assert.doesNotMatch(withVoices, /<footer>[^<]*(?:Irodori-TTS|AivisSpeech|ACML)/);
+    const narrated = await readFile(index, 'utf8');
+    assert.equal([...narrated.matchAll(/<video\b/g)].length, 1);
+    assert.doesNotMatch(narrated, /data-voice|data-choice|aria-keyshortcuts="V"/);
+    assert.match(narrated, /data-cues="[^"]*&quot;end&quot;:2[^"]*" src="\.\.\/video\/ch2\.mp4"/);
+    assert.doesNotMatch(narrated, /<footer>[^<]*(?:Irodori-TTS|AivisSpeech|ACML)/);
+  });
+  await check('accept only the supported reference voice', () => {
+    assert.equal(voiceOption([]).voice, 'female');
+    assert.equal(voiceOption(['--voice', 'female']).voice, 'female');
+    assert.throws(() => voiceOption(['--voice', 'unsupported']), /Use --voice female/);
   });
   await check('privacy-check-detects-blocked-words', async () => {
     assert.ok(await exists(audit), 'the privacy audit command is missing');

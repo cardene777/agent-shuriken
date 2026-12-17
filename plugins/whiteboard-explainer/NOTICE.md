@@ -16,4 +16,4 @@ The stroke data and [Tabler MIT license](engine/src/videos/whiteboard/board/refe
 
 ## Knowledge Graph narration
 
-The narration uses Irodori-TTS (MIT). Reference clips were synthesized with AivisSpeech using Rinne Eru (Normal) and Shoujou Hakase (Chat), both under ACML 1.0. The narration is synthesized for this example.
+The narration uses Irodori-TTS (MIT). Reference clips were synthesized with AivisSpeech using Rinne Eru (Normal) under ACML 1.0. The narration is synthesized for this example.
