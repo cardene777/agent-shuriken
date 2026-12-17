@@ -6,7 +6,7 @@ const {authoredLines} = require('./authored-chapter.cjs');
 const {captionMetrics, captionProblems, rgbFrame} = require('./check-presentation.cjs');
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
-const {boardFont} = require('../src/videos/styles-v2/board-typography.cjs');
+const {boardFont, minimumBoardContrast} = require('../src/videos/styles-v2/board-typography.cjs');
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -30,10 +30,9 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     if (JSON.stringify(plan[key]) !== JSON.stringify(freeDrawing[key])) throw new Error('Unreviewed ' + key);
   }
   const {typography} = plan;
-  if (typography?.family !== boardFont.family ||
-      typography.sha256 !== digest(join(__dirname, '..', 'public', boardFont.asset)) ||
-      !(typography.minimumContrast >= boardFont.minimumContrast && typography.minimumSize >= 32)) {
-    throw new Error('Board lettering does not match the bundled readable font');
+  if (typography?.family !== boardFont ||
+      !(typography.minimumContrast >= minimumBoardContrast && typography.minimumSize >= 32)) {
+    throw new Error('Board lettering does not match the readable system Gothic proof');
   }
   if (plan.moves.some(move => !move.reason || move.end <= move.start ||
       !rests.some(rest => rest.id === move.id && rest.part === move.part))) throw new Error('Unmotivated camera move');

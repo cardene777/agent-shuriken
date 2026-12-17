@@ -1,10 +1,5 @@
 # Third-party notices
 
-## Board lettering
-
-Yomogi Regular. Copyright 2020 The Yomogi Project Authors, all rights reserved.
-The unmodified font and its [SIL Open Font License 1.1](engine/public/fonts/Yomogi-OFL.txt) ship together.
-
 ## Illustration assets
 
 | Vendored stroke data | Source | License and attribution |

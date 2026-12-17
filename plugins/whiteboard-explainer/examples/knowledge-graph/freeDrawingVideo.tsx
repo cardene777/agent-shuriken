@@ -9,7 +9,7 @@ import {pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
 import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
 import {BoardWipe} from '../../engine/src/videos/whiteboard/board/BoardWipe';
 import {kinds} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
-import {boardContrast, boardFont, boardTextInk} from '../../engine/src/videos/styles-v2/board-typography.cjs';
+import {boardContrast, boardFont} from '../../engine/src/videos/styles-v2/board-typography.cjs';
 import {part} from '../free-drawing/drawings';
 import {drawings} from './freeDrawing';
 
@@ -58,7 +58,7 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
       highlightFor: stroke.highlightFor ?? (stroke.tool === kinds.reference ? stroke.id.replace(/-marker$/u, '') : undefined),
       text: stroke.mark?.kind === 'text' ? {
         size: stroke.mark.textSize ?? 0,
-        contrast: boardContrast(boardTextInk(stroke.textColor), boardFont.darkestBoard),
+        contrast: boardContrast(stroke.textColor ?? '#283330', '#fffef8'),
       } : undefined,
     })),
   })));
@@ -78,7 +78,7 @@ function Video({words, title, chapterLabel, headings, frames, actions}: Props) {
       {stroke.draw(stroke.progressAt?.(amount) ?? amount)}
     </ActiveDrawingTool.Provider>;
   }));
-  return <AbsoluteFill style={{background: '#fffef8', fontFamily: 'system-ui, sans-serif'}}>
+  return <AbsoluteFill style={{background: '#fffef8', fontFamily: boardFont}}>
     <svg width={1920} height={1080}>
       <g transform={`scale(${scale}) translate(${-scene.camera.x} ${-scene.camera.y})`}>
         <PresentationMarker.Provider value>

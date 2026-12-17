@@ -1,11 +1,5 @@
-const boardFont = {
-  family: 'Yomogi',
-  asset: 'fonts/Yomogi-Regular.ttf',
-  weight: 400,
-  sizeScale: 1.12,
-  minimumContrast: 4.5,
-  darkestBoard: '#e9efeb',
-};
+const boardFont = 'system-ui, sans-serif';
+const minimumBoardContrast = 4.5;
 
 const channels = hex => hex.slice(1).match(/../gu).map(channel => parseInt(channel, 16));
 const luminance = rgb => rgb.map(value => {
@@ -17,15 +11,4 @@ function boardContrast(ink, paper) {
   return (luminance(channels(paper)) + .05) / (luminance(channels(ink)) + .05);
 }
 
-function boardTextInk(color = '#273940') {
-  if (!/^#[\da-f]{6}$/iu.test(color)) return color;
-  const rgb = channels(color);
-  let ink = color;
-  for (let factor = 1; boardContrast(ink, boardFont.darkestBoard) < boardFont.minimumContrast;) {
-    factor -= .04;
-    ink = '#' + rgb.map(value => Math.floor(value * factor).toString(16).padStart(2, '0')).join('');
-  }
-  return ink;
-}
-
-module.exports = {boardFont, boardContrast, boardTextInk};
+module.exports = {boardFont, boardContrast, minimumBoardContrast};

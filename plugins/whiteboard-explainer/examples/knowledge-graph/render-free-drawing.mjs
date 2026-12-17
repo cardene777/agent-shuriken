@@ -20,7 +20,7 @@ const {openBrowser, renderFrames, selectComposition} = require('@remotion/render
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const {authoredLines} = require(join(engine, 'scripts/authored-chapter.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
-const {boardFont} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
+const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
 const {video: [, filter, ...encode], container} = require(join(engine, 'scripts/browser-encode.json'));
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const hash = async path => {
@@ -57,7 +57,7 @@ try {
   const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel, headings);
   const phrases = {};
   for (const [id, wanted] of Object.entries({...markerPhrases, ...connectorPhrases})) {
-    const available = voice.retainedBoard?.phraseRanges?.[id] ?? {};
+    const available = voice.freeDrawing?.phraseRanges?.[id] ?? voice.retainedBoard?.phraseRanges?.[id] ?? {};
     phrases[id] = Object.keys(wanted).every(phrase => available[phrase]) ? available : JSON.parse(
       execFileSync(process.env.WHITEBOARD_PHONEME_PYTHON ?? 'python3',
         [join(engine, 'scripts/retained-voice-boundary.py'), process.env.WHITEBOARD_VOICE_HOME ?? ''],
@@ -66,18 +66,17 @@ try {
   }
   const timeline = cameraTimeline(geometry, lines, clips, phrases);
   const typography = {
-    family: boardFont.family,
-    sha256: await hash(join(engine, 'public', boardFont.asset)),
+    family: boardFont,
     minimumContrast: Math.min(...geometry.flatMap(page => page.flatMap(group =>
       group.strokes.flatMap(stroke => stroke.text ? [stroke.text.contrast] : [])))),
     minimumSize: Math.min(...timeline.rests.flatMap(rest => geometry[rest.part].flatMap(group =>
-      group.strokes.flatMap(stroke => stroke.text ? [stroke.text.size * boardFont.sizeScale * 1920 / rest.camera.width] : [])))),
+      group.strokes.flatMap(stroke => stroke.text ? [stroke.text.size * 1920 / rest.camera.width] : [])))),
   };
   verifyApprovals(join(example, 'approved.json'), {
-    boardLettering: typography.family === 'Yomogi' && typography.minimumContrast >= boardFont.minimumContrast &&
+    boardLettering: typography.family === 'system-ui, sans-serif' && typography.minimumContrast >= minimumBoardContrast &&
       typography.minimumSize >= 32,
     growingInkFrame: timeline.grows.length > 0 && timeline.grows.every(view => view.fromWidth < view.toWidth),
-  }, 'sample', {features: ['yomogi-growth']});
+  }, 'sample', {features: ['free-drawing-delivery']});
   const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions};
   const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography,
     clips: Object.values(clips).map(clip => clip.sha256)})).digest('hex');
@@ -89,7 +88,7 @@ try {
     throw new Error('Regenerate and inspect the contact sheet after changing the plan');
   }
   console.log(`${timeline.frames.length} unique frames, ${(timeline.length / fps).toFixed(2)} seconds`);
-  const serveUrl = await bundle({entryPoint: entry, publicDir: join(engine, 'public'), outDir: join(scratch, 'bundle'),
+  const serveUrl = await bundle({entryPoint: entry, outDir: join(scratch, 'bundle'),
     enableCaching: false, webpackOverride: config => ({
     ...config, resolve: {...config.resolve, modules: [join(project, 'node_modules'), 'node_modules']},
   })});
