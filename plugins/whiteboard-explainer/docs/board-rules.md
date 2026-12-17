@@ -6,11 +6,11 @@
 2. Split it at natural breaks in the explanation.
 3. State each part's structure in one or two lines. Name what relates to what and what changes.
 4. Draw that structure once, freely, at the size and aspect ratio its content needs. Keep a small idea small. Give a branch, comparison or other relationship room to show all the pieces it needs. Give unrelated parts their own drawings.
-5. Review the drawings with their narration. After approval, frame a small drawing in one screen or plan a camera path through a large one in explanation order.
+5. Review the drawings with their narration. After approval, use one fixed frame whenever the completed drawing fits at reading size.
 
 Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
 
-After approval, frame the full relevant group including its heading. Center it on both axes in the area above the caption and let it occupy about 70–85% of usable width or height. Start a large drawing close and centered on the first ink, then ease the camera wider as more ink appears. Pan only within a large drawing, with a reason recorded for each move. End on its centered whole view and allow 0.6 seconds after speech and drawing finish before moving. Compare the growing shots with their proof frames and audit the ink center on every decoded settled frame.
+Before the first stroke, center the completed drawing and its heading on both axes above the caption. Use one fixed frame for the whole drawing if the lettering remains at least 32 px at 1920×1080. An oversized drawing can pan at constant zoom along its declared explanation path between steps, with its heading inside the frame throughout. Keep the camera stationary while writing and while marking a phrase. Wait at least 0.6 seconds after speech and drawing finish before moving. Audit the zoom and heading bounds on every camera frame, compare decoded drawing samples with their proof, and measure centering when the drawing is complete.
 
 Set board text in the original system Gothic stack (`system-ui, sans-serif)), including chapter titles, headings, labels, box text and example sentences. Use the authored font sizes and weights and keep the contrast against the board at least 4.5:1. Use the existing shared caption type and bar.
 

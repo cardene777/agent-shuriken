@@ -7,6 +7,7 @@ const {captionMetrics, captionProblems, rgbFrame} = require('./check-presentatio
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
 const {boardFont, minimumBoardContrast} = require('../src/videos/styles-v2/board-typography.cjs');
+const {minimumBoardText} = require('./free-drawing-camera.cjs');
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -26,12 +27,12 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   if (plan.key !== freeDrawing.key || JSON.stringify(rests) !== JSON.stringify(freeDrawing.rests)) {
     throw new Error('The rendered video does not use the inspected camera plan');
   }
-  for (const key of ['moves', 'wipes', 'markers', 'grows', 'typography']) {
+  for (const key of ['moves', 'wipes', 'markers', 'cameraAudit', 'typography']) {
     if (JSON.stringify(plan[key]) !== JSON.stringify(freeDrawing[key])) throw new Error('Unreviewed ' + key);
   }
   const {typography} = plan;
   if (typography?.family !== boardFont ||
-      !(typography.minimumContrast >= minimumBoardContrast && typography.minimumSize >= 32)) {
+      !(typography.minimumContrast >= minimumBoardContrast && typography.minimumSize >= minimumBoardText)) {
     throw new Error('Board lettering does not match the readable system Gothic proof');
   }
   if (plan.moves.some(move => !move.reason || move.end <= move.start ||
@@ -103,16 +104,15 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
       restResults.push(match);
     }
   }
-  const growthSamples = plan.samples.filter(sample => sample.id.startsWith('grow-'));
-  if (!plan.grows?.length || growthSamples.length === 0 ||
-      plan.grows.some(view => view.fromWidth >= view.toWidth)) {
-    throw new Error('Missing proof that large drawings open on the growing ink');
+  const drawingSamples = plan.samples.filter(sample => sample.id.startsWith('draw-'));
+  if (plan.cameraAudit?.checkedFrames !== Math.round(report.duration * fps) || !drawingSamples.length) {
+    throw new Error('Missing frame-by-frame camera and heading audit');
   }
-  for (const sample of growthSamples) {
+  for (const sample of drawingSamples) {
     const reference = rgbFrame(join(folder, sample.id + '.png'));
     const match = restMatch(reference, at(file, sample.decoded, fps));
     if (match.edgeDelta > 5 || match.inkMatch < .94) {
-      throw new Error(sample.id + ': growing camera differs from its proof: ' + JSON.stringify(match));
+      throw new Error(sample.id + ': drawing frame differs from its fixed-camera proof: ' + JSON.stringify(match));
     }
   }
   for (const marker of freeDrawing.markers) {
@@ -150,7 +150,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     maxDriftPixels: Math.max(...restResults.map(sample => sample.edgeDelta)),
     minInkMatch: Math.min(...restResults.map(sample => sample.inkMatch)),
     timedMarkers: freeDrawing.markers.length, wipes: plan.wipes.length, motivatedMoves: plan.moves.length,
-    growingViews: plan.grows.length, growingSamples: growthSamples.length, typography,
+    cameraAudit: plan.cameraAudit, drawingSamples: drawingSamples.length, typography,
     centering, crossRatios, speechSync, lastSecond, deliveryFormat: true};
 }
 

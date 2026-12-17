@@ -13,11 +13,11 @@ Talk to the user in the language they write in.
 2. Split it at natural breaks in the explanation.
 3. State each part's structure in one or two lines. Name what relates to what and how it changes.
 4. Make one free whiteboard drawing per part at its natural size and aspect ratio. Give branches and other relationships room when they must be seen together. Keep a simple idea small. Put unrelated material in its own drawing and review each drawing with its narration and structure.
-5. Plan the camera after the drawings are approved. Give a small drawing one screen. Follow the explanation across a large drawing with the camera.
+5. Plan the camera after the drawings are approved. Frame the completed drawing on one screen whenever its lettering remains readable.
 
 Open with the shared chapter number, title and underline alone. Erase that card with the outlined eraser before the first content caption. Between separate illustrations, erase with that same tool and begin the next drawing in place. Pan within large drawings only and record which upcoming ink or step of the path needs the move.
 
-At reading zoom, frame the complete relevant group, including its heading, and center it on both axes of the safe area above the caption. Let the finished group occupy about 70–85% of the usable width or height. Start large drawings with a close view centered on the first ink. Widen smoothly as ink appears and finish on the centered whole view. Hold at least 0.6 seconds after speech and drawing finish. Compare growth samples with the rendered video, measure the ink center in every settled frame, and compare the last second with the reviewed frame.
+Center the completed drawing, including its heading, in the safe area above the caption before the first stroke. At 1920×1080, keep board text at 32 px or larger in the reading view. Keep one fixed camera frame for the entire drawing whenever it fits at that size. If it cannot fit, pan at constant zoom between steps on the declared explanation path and keep the heading fully visible. Leave the camera stationary while writing, including during marker strokes. Hold at least 0.6 seconds after speech and drawing finish. Audit every camera frame for constant zoom and heading visibility, verify rendered drawing samples, and measure the finished drawing's center.
 
 Use the original system Gothic stack (`system-ui, sans-serif`) for board text, including chapter titles, headings, labels, boxes and example sentences. Set the font size and weight for readability and keep at least 4.5:1 contrast. Keep the shared caption bar and its type unchanged.
 

@@ -21,6 +21,7 @@ const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const {authoredLines} = require(join(engine, 'scripts/authored-chapter.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
+const {minimumBoardText} = require(join(engine, 'scripts/free-drawing-camera.cjs'));
 const {video: [, filter, ...encode], container} = require(join(engine, 'scripts/browser-encode.json'));
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const hash = async path => {
@@ -74,8 +75,8 @@ try {
   };
   verifyApprovals(join(example, 'approved.json'), {
     boardLettering: typography.family === 'system-ui, sans-serif' && typography.minimumContrast >= minimumBoardContrast &&
-      typography.minimumSize >= 32,
-    growingInkFrame: timeline.grows.length > 0 && timeline.grows.every(view => view.fromWidth < view.toWidth),
+      typography.minimumSize >= minimumBoardText,
+    fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
   }, 'sample', {features: ['free-drawing-delivery']});
   const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions};
   const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography,
@@ -123,7 +124,7 @@ try {
     }
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
-      grows: timeline.grows, typography}, null, 2));
+      cameraAudit: timeline.cameraAudit, typography}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');
@@ -147,10 +148,10 @@ try {
     await writeFile(file + '.opening.json', JSON.stringify({
       opening: [chapterLabel, chapter.title], caption: lines[0].text, sha256: await hash(file),
     }) + '\n');
-    const {cues, rests, length, markers, moves, wipes, grows} = timeline;
+    const {cues, rests, length, markers, moves, wipes, cameraAudit} = timeline;
     await writeFile(file + '.narration.json', JSON.stringify({voice: 'female', fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: 'ch3-free-motion', key: proofKey, rests, markers, moves, wipes,
-        grows, typography, phraseRanges: phrases}}, null, 2) + '\n');
+        cameraAudit, typography, phraseRanges: phrases}}, null, 2) + '\n');
     console.log(file);
   }
 } finally {

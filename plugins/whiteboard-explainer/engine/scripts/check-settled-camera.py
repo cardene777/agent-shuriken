@@ -29,10 +29,11 @@ def check(file, ranges):
                 x_offset = abs((xs.min() + xs.max() + 1) / width - 1) / 2
                 y_offset = abs((ys.min() + ys.max() + 1) / art_height - 1) / 2
                 margin = min(xs.min(), ys.min(), width - 1 - xs.max(), art_height - 1 - ys.max())
-                if x_offset > .05 or y_offset > .065 or margin < 5:
+                if (rest.get("centerComplete", True) and (x_offset > .05 or y_offset > .065)) or margin < 5:
                     raise ValueError(f"{rest['id']}: frame {index} centre {x_offset:.3f}, {y_offset:.3f}")
-                maxima[0] = max(maxima[0], x_offset)
-                maxima[1] = max(maxima[1], y_offset)
+                if rest.get("centerComplete", True):
+                    maxima[0] = max(maxima[0], x_offset)
+                    maxima[1] = max(maxima[1], y_offset)
                 samples += 1
         if process.stdout.read(1) or process.wait():
             raise ValueError("Unexpected decoded settled frames")

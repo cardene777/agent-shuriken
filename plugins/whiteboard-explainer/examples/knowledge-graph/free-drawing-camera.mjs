@@ -1,10 +1,10 @@
-import {blendCamera, containsBoardInk, frameBoardInk as fit, growingBoardCamera, inkEdges as edges, viewport}
-  from '../../engine/scripts/growing-board-camera.cjs';
+import {auditDrawingCameras, blendCamera, containsBoardInk, inkEdges as edges, planDrawingCamera, viewport}
+  from '../../engine/scripts/free-drawing-camera.cjs';
 
 export const fps = 30;
 export const settleFrames = 18;
 export const finalHold = 75;
-const {width, height, usableHeight} = viewport;
+const {width} = viewport;
 
 export const paths = [
   {lines: [['title', 'chapter-title']]},
@@ -88,17 +88,8 @@ const required = {
   'model-output': ['next-model-screen', 'output-subject'],
 };
 
-const fits = (bounds, camera) => {
-  const scale = camera.width / width;
-  return bounds.left >= camera.x + 40 * scale && bounds.right <= camera.x + camera.width - 40 * scale &&
-    bounds.top >= camera.y + 30 * scale && bounds.bottom <= camera.y + (usableHeight - 30) * scale;
-};
-const balanced = (b, c) => Math.abs((b.left + b.right) / 2 - c.x - c.width / 2) <= c.width * .045 &&
-  Math.abs((b.top + b.bottom) / 2 - c.y - usableHeight * c.width / (2 * width)) <= c.width * .032;
-const shift = (a, b) => Math.max(...Object.keys(a).map(key => Math.abs(a[key] - b[key]))) * width / a.width;
-
 export function cameraTimeline(geometry, lines, clips, phrases) {
-  const frames = [], counts = [], actions = [], cues = [], rests = [], pathSamples = [], markers = [], moves = [], wipes = [], grows = [];
+  const frames = [], counts = [], actions = [], cues = [], rests = [], pathSamples = [], markers = [], moves = [], wipes = [], plans = [];
   const byLine = new Map(lines.map(line => [line.id, line.text]));
   let index = 0, lastCamera, lastBounds;
   const add = (camera, part, caption = '', count = 1, wipe) => {
@@ -111,8 +102,17 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
     const all = art.flatMap(group => group.strokes);
     const byId = new Map(all.map(stroke => [stroke.id, stroke]));
     const scheduled = new Map();
-    const full = edges(all.map(stroke => stroke.bounds));
-    const fixedCamera = part === 0 ? {x: 0, y: 0, width, height} : fit(full);
+    const headings = art.filter(group => ['heading', 'section-heading', 'chapter-title'].includes(group.id))
+      .flatMap(group => group.strokes);
+    const plan = planDrawingCamera(all, headings, path, part === 0);
+    plans.push(plan);
+    const select = selectors => [...new Map(selectors.flatMap(selector => {
+      const [group, strokeId] = selector.split('/');
+      const strokes = art.find(item => item.id === group)?.strokes.filter(stroke => !strokeId || stroke.id === strokeId);
+      if (!strokes?.length) throw new Error('Unknown drawing selection: ' + selector);
+      return strokes.map(stroke => [stroke.id, stroke]);
+    })).values()];
+    let camera = plan.view(select(visitLines[0].slice(1)));
     if (part) {
       const {left, right, top, bottom} = lastBounds;
       const area = {x: (left + right) / 2, y: (top + bottom) / 2, w: right - left + 14, h: bottom - top + 14};
@@ -124,45 +124,34 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
         add(lastCamera, part - 1, '', 1, {area, progress: t / wipeFrames});
       }
       const blankFrame = frames.length;
-      add(fixedCamera, part);
+      add(camera, part);
       wipes.push({start, blank: index - 1, end: index, part: part - 1});
       pathSamples.push({id: 'wipe-' + part, frame: sample}, {id: 'blank-' + part, frame: blankFrame});
-    } else add(fixedCamera, part);
-    let camera;
-    for (const [id, ...selectors] of visitLines) {
+    } else add(camera, part);
+    for (const [lineIndex, [id, ...selectors]] of visitLines.entries()) {
       const caption = byLine.get(id);
       if (!caption) throw new Error('Unknown narration cue: ' + id);
-      const selection = !camera && !selectors.includes('section-heading') && art.some(group => group.id === 'section-heading')
+      const selection = !lineIndex && !selectors.includes('section-heading') && art.some(group => group.id === 'section-heading')
         ? ['section-heading', ...selectors] : selectors;
-      const selected = [...new Map(selection.flatMap(selector => {
-        const [group, strokeId] = selector.split('/');
-        const strokes = art.find(item => item.id === group)?.strokes.filter(stroke => !strokeId || stroke.id === strokeId);
-        if (!strokes?.length) throw new Error('Unknown drawing selection: ' + selector);
-        return strokes.map(stroke => [stroke.id, stroke]);
-      })).values()].filter(stroke => !stroke.marker && !scheduled.has(stroke.id));
+      const selected = select(selection).filter(stroke => !stroke.marker && !scheduled.has(stroke.id));
       const before = [...scheduled.keys()].map(key => byId.get(key).bounds);
       const bounds = edges(before.concat(selected.map(stroke => stroke.bounds)));
-      let target = path ? fit(bounds) : fixedCamera;
-      if (camera && fits(bounds, camera) && balanced(bounds, camera)) target = camera;
-      const growing = Boolean(path && selected.length);
-      const seed = growing ? edges(before.concat(selected.slice(0, 2).map(stroke => stroke.bounds))) : bounds;
-      const entry = growing ? camera && containsBoardInk(camera, seed)
-        ? camera : fit(seed, target.width * .58) : target;
-      if (camera && shift(camera, entry) >= 4) {
-        if (!path) throw new Error('A separate illustration cannot pan: ' + id);
-        const reason = fits(seed, camera) ? path : 'next ink lies outside the current safe area';
+      const pointing = Object.values(markerPhrases[id] ?? {}).flat().map(key => byId.get(key));
+      const target = plan.view(selected.concat(pointing), camera);
+      if (target !== camera) {
         const start = index;
-        const duration = Math.max(15, Math.min(30, Math.ceil(shift(camera, entry) / 32)));
+        const offset = Math.hypot(camera.x - target.x, camera.y - target.y) * width / camera.width;
+        const duration = Math.max(15, Math.min(30, Math.ceil(offset / 32)));
         for (let t = 1; t <= duration; t++) {
           const x = t / duration, ease = x * x * (3 - 2 * x);
-          add(blendCamera(camera, entry, ease), part);
+          add(blendCamera(camera, target, ease), part);
           if (t === Math.floor(duration / 2)) pathSamples.push({id: 'pan-' + id, frame: frames.length - 1});
         }
-        moves.push({id, part, reason, start, end: index});
-      } else if (camera && !growing) target = camera;
+        moves.push({id, part, reason: path, start, end: index});
+      }
       camera = target;
       const start = index, speechEnd = start + Math.ceil(clips[id].seconds * fps);
-      const reserved = [], timed = new Map(), drawing = [], phraseMarks = [];
+      const reserved = [], timed = new Map(), phraseMarks = [];
       const schedule = action => { actions.push(action); scheduled.set(action.id, action); };
       for (const [phrase, ids] of Object.entries(markerPhrases[id] ?? {})) {
         const [onset, latest] = phrases[id][phrase];
@@ -197,7 +186,6 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
         }
         if (phrase && cursor >= phrase.until) throw new Error('Connector misses its spoken phrase: ' + stroke.id);
         schedule({part, id: stroke.id, start: cursor, end: cursor + stroke.duration});
-        drawing.push({start: cursor, bounds: stroke.bounds});
         cursor += stroke.duration + 1;
       }
       for (const marker of reserved) {
@@ -207,22 +195,13 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
       const finished = Math.max(cursor, ...reserved.map(marker => marker.end));
       const hold = id === lines.at(-1).id ? finalHold : settleFrames;
       const end = Math.max(speechEnd, finished) + hold;
-      const viewAt = growing ? growingBoardCamera({before, strokes: drawing, entry, finished: camera,
-        start, end: finished, markers: reserved}) : () => camera;
-      for (const marker of phraseMarks) markers.push({...marker, camera: viewAt(marker.start)});
-      if (growing && entry.width < camera.width * .94) {
-        grows.push({id, start, end: finished, fromWidth: entry.width, toWidth: camera.width});
-      }
+      for (const marker of phraseMarks) markers.push({...marker, camera});
       const drawFrame = text => {
         const age = index - start;
-        if (growing && [8, Math.floor((finished - start) / 2)].includes(age)) {
-          pathSamples.push({id: 'grow-' + id + '-' + age, frame: frames.length, decoded: index});
+        if ([8, Math.floor((finished - start) / 2)].includes(age)) {
+          pathSamples.push({id: 'draw-' + id + '-' + age, frame: frames.length, decoded: index});
         }
-        try {
-          add(viewAt(index), part, text);
-        } catch (error) {
-          throw new Error(id + ': ' + error.message);
-        }
+        add(camera, part, text);
       };
       while (index < Math.min(speechEnd, finished)) drawFrame(caption);
       if (index < speechEnd) add(camera, part, caption, speechEnd - index);
@@ -233,20 +212,22 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
         const ratio = (cross.right - cross.left) / (cross.bottom - cross.top);
         if (crossStrokes.length !== 2 || ratio < .9 || ratio > 1.1) throw new Error('Uneven red cross: ' + id);
       }
-      rests.push({id, decoded: index, frame: frames.length, part, camera, end, finished, bounds, cross});
+      const centerComplete = scheduled.size === all.length && containsBoardInk(camera, plan.complete);
+      rests.push({id, decoded: index, frame: frames.length, part, camera, end, finished, bounds, cross, centerComplete});
       add(camera, part, '', end - index);
       cues.push({id, start, end: speechEnd});
       lastBounds = bounds;
     }
-    if (whole) {
+    if (whole && plan.fixed) {
       // The final cue already shares this camera with the entire drawing.
       rests.push({id: 'part-' + part + '-whole', decoded: index, frame: frames.length, part, camera,
-        end: index + 35, bounds: full});
+        end: index + 35, bounds: plan.complete, centerComplete: true});
       add(camera, part, '', 35);
     }
     lastCamera = camera;
     if (scheduled.size !== all.length) throw new Error('Unscheduled strokes: ' + all.filter(s => !scheduled.has(s.id)).map(s => s.id));
   }
   if (cues.map(cue => cue.id).join() !== lines.map(line => line.id).join()) throw new Error('Wrong narration order');
-  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, grows, length: index};
+  const cameraAudit = auditDrawingCameras(frames, counts, plans, moves, actions);
+  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, cameraAudit, length: index};
 }
