@@ -1,16 +1,17 @@
 const {readFileSync} = require('node:fs');
 
-function verifyApprovals(file, evidence, scope, {legacy = false, preserved = false, boardStillsOnly = false} = {}) {
+function verifyApprovals(file, evidence, scope, {legacy = false, preserved = false, boardStillsOnly = false, retainedBoard = false} = {}) {
   if (boardStillsOnly && scope !== 'canvas') throw new Error('Board stills are checked only in the canvas phase');
   const {version, decisions} = JSON.parse(readFileSync(file, 'utf8'));
   if (version !== 1 || !Array.isArray(decisions) || !decisions.length) throw new Error('Invalid approval ledger');
   const ids = new Set(), checks = new Set();
-  for (const {id, decision, check, phase, legacyBaseline} of decisions) {
+  for (const {id, decision, check, phase, legacyBaseline, retainedBoardOnly} of decisions) {
     if (!id || !decision || !check || !['proof', 'video', 'canvas'].includes(phase) || ids.has(id) || checks.has(check)) {
       throw new Error('Invalid or repeated approval entry: ' + id);
     }
     ids.add(id);
     checks.add(check);
+    if (retainedBoardOnly && !retainedBoard) continue;
     if (phase !== scope && (phase !== 'proof' || boardStillsOnly)) continue;
     if (legacy && legacyBaseline && preserved && evidence[check] === 'baseline') continue;
     if (!Object.hasOwn(evidence, check) || evidence[check] !== true) throw new Error('Unverified owner approval: ' + id + ' (' + check + ')');

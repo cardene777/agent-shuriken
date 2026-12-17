@@ -138,6 +138,20 @@ function boxSpacingProblems(ink, active, groups) {
   });
 }
 
+function drawingClearanceProblems(ink, active, groups) {
+  const visible = new Set(active);
+  return groups.flatMap(({labels, drawings}) => labels.filter(id => visible.has(id)).flatMap(id => {
+    const label = ink[id].bounds;
+    const required = Math.max(...ink[id].text.map(mark => mark.bounds.height));
+    return drawings.filter(other => visible.has(other)).flatMap(other => {
+      const art = ink[other].bounds;
+      const gap = Math.hypot(Math.max(0, label.x - art.x - art.width, art.x - label.x - label.width),
+        Math.max(0, label.y - art.y - art.height, art.y - label.y - label.height));
+      return gap < required ? [{ids: [id, other], clearance: 'label to drawing', gap, required}] : [];
+    });
+  }));
+}
+
 function planBoard(areas, ink, cues) {
   const used = new Set();
   const active = new Set();
@@ -236,4 +250,4 @@ function fitRest(camera, art, bounds, comparison = false) {
     y: camera.y + ((bounds.top + bounds.bottom) / 2) * map - (art.y + art.height / 2) * scale};
 }
 
-module.exports = {readingAreas, boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame, narratedPreview};
+module.exports = {readingAreas, boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, drawingClearanceProblems, planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame, narratedPreview};

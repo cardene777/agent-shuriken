@@ -343,6 +343,22 @@ if (require.main === module) {
   try {
     const visualOnly = args.includes('--visual-only');
     const {voice, selection} = voiceOption(args.filter(arg => arg !== '--visual-only'));
+    const ledger = join(__dirname, '../approved.json');
+    if (!visualOnly && (!selection.length || selection[0] === '--chapter') && existsSync(ledger)) {
+      const {boardReview} = JSON.parse(readFileSync(ledger, 'utf8'));
+      const outputs = Object.keys(boardReview?.chapters ?? {}).map((id, index) => ({
+        id, file: join(__dirname, '../out/video', `ch${index + 1}${voice === 'male' ? '-male' : ''}.mp4`),
+        board: join(__dirname, '../out/review', `ch${index + 1}-board`),
+      })).filter(({id}) => !selection.length || id === selection[1]);
+      if (outputs.length && outputs.every(({file}) => existsSync(sidecar(file)) &&
+        JSON.parse(readFileSync(sidecar(file), 'utf8')).retainedBoard)) {
+        const {checkRetainedVideo} = require('./check-retained-video.cjs');
+        for (const {file, board} of outputs) {
+          console.log(JSON.stringify(checkRetainedVideo(file, board, ledger, voice, checkAudioSilence)));
+        }
+        return;
+      }
+    }
     const {authoredChapter, checkAuthoredVideo} = require('./authored-chapter.cjs');
     const authored = authoredChapter();
     if (!visualOnly && selection[0] === '--chapter' && selection.length === 2 && authored?.chapter.id === selection[1]) {

@@ -1,6 +1,14 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, readingAreas, arrowProblems, eraserForFrame, fitRest, planBoard, previewFrames, relationArrows, relationPath} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
+const {boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, drawingClearanceProblems, readingAreas, arrowProblems, eraserForFrame, fitRest, planBoard, previewFrames, relationArrows, relationPath} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
+
+test('a label box leaves a full text height between its outline and a separate drawing', () => {
+  const label = {bounds: {x: 20, y: 50, width: 40, height: 60}, text: [{bounds: {height: 45}}]};
+  const drawing = y => ({bounds: {x: 20, y, width: 40, height: 180}});
+  const group = [{labels: ['label'], drawings: ['person']}];
+  assert.equal(drawingClearanceProblems({label, person: drawing(151)}, ['label', 'person'], group)[0].gap, 41);
+  assert.deepEqual(drawingClearanceProblems({label, person: drawing(155)}, ['label', 'person'], group), []);
+});
 
 test('a family of neighboring boxes leaves one full box height between outlines', () => {
   const box = x => ({bounds: {x, y: 200, width: 300, height: 115}});

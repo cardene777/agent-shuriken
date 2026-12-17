@@ -1,5 +1,10 @@
 {
   "version": 1,
+  "boardReview": {
+    "revision": "6949b2fb",
+    "chapters": {"what-is-a-graph": 21, "extract-with-rules": 35, "extract-without-patterns": 27},
+    "approvedCorrection": "Separate the known-pair and new-pattern labels from the researchers below by at least one label text height."
+  },
   "decisions": [
     {"id":"title-card","decision":"Draw the numbered title card with its underline.","check":"titleCard","phase":"proof"},
     {"id":"scene-heading","decision":"Match the chapter one heading reference within 2 px.","check":"headings","phase":"proof","legacyBaseline":true},
@@ -32,6 +37,7 @@
     {"id":"scene-board-reading-order","decision":"Introduce areas in the order of the narration. Read left to right and restart each row at the left. Give each area one scene heading.","check":"retainedOrder","phase":"canvas"},
     {"id":"hand-drawn-arrow-part","decision":"Draw each board arrow with the same trace and pressure as boxes. Measure the visible shaft at the final reading camera for the 120 px minimum and the 90 px elbow legs. Check tangent wings, spacing, curvature and roughly equal ink statistics.","check":"handDrawnArrows","phase":"canvas"},
     {"id":"continuous-board-review","decision":"Compose the chapter as one unframed board and share an exact caption stop for every approved line plus the whole-board camera plan before rendering video.","check":"continuousReview","phase":"canvas"},
+    {"id":"approved-board-pages","decision":"Deliver all three approved board pages as videos. Match each captioned resting view to its approved board still and keep the one-label-height separation above the chapter two researchers.","check":"approvedBoardPages","phase":"video","retainedBoardOnly":true},
     {"id":"caption-area-ownership","decision":"Draw a mark in the area of the caption that introduces it. Center the title over the whole board and introduce a next-chapter teaser only in the last caption and area. Bind labels to their parts. Keep related independent labels one text height apart and sibling boxes at least the taller box's height apart.","check":"captionAreaOwnership","phase":"canvas"}
   ]
 }

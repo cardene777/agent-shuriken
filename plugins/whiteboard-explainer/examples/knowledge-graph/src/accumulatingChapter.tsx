@@ -8,7 +8,7 @@ import {BoardWipe, sketchedEraserAsset} from './videos/whiteboard/board/BoardWip
 import {openEnclosure} from './videos/whiteboard/board/continuousSheet';
 import {letter, boardInk} from './videos/whiteboard/board/teachingDrawingParts';
 import {type Stroke} from './videos/whiteboard/part1/chapterCore';
-import {boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, eraserForFrame, relationPath, planBoard, previewFrames, type Camera, type PreviewFrame, type Relation} from './videos/whiteboard/board/accumulatingBoard.cjs';
+import {boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, drawingClearanceProblems, eraserForFrame, relationPath, planBoard, previewFrames, type Camera, type PreviewFrame, type Relation} from './videos/whiteboard/board/accumulatingBoard.cjs';
 import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {boardParts} from './chapterThreeStoryboard';
 
@@ -31,6 +31,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
   const cues: Cue[] = [];
   const labelGroups: string[][] = [];
   const boxGroups: string[][] = [];
+  const drawingGaps: {labels: string[]; drawings: string[]}[] = [];
   const scaleStroke = (stroke: Stroke, x: number, y: number, scale: number) => ({
     ...stroke, draw: (progress: number) => <g transform={`translate(${x} ${y}) scale(${scale})`}>{stroke.draw(progress)}</g>,
   });
@@ -171,6 +172,9 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
   function spaceBoxes(...ids: string[]) {
     boxGroups.push(ids);
   }
+  function separateLabelsAndDrawings(labels: string[], drawings: string[]) {
+    drawingGaps.push({labels, drawings});
+  }
   function keepArrowClear(key: string, ...obstacles: string[]) {
     ink[key].obstacles = obstacles;
   }
@@ -220,6 +224,14 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       cueFrames ? Math.max(1, drawSchedule(cueStrokes(stop), 0, fps).at(-1)?.end ?? 0) :
         Math.max(22, stop.add.reduce((count, key) => count + ink[key].strokes.length * 4, 0)), endSceneTwo, cueFrames);
     const motion = animate(stops);
+    const deliveryFps = 30;
+    const paceFrames = stops.map(stop => Math.max(1, drawSchedule(cueStrokes(stop), 0, deliveryFps).at(-1)?.end ?? 0));
+    const deliveryPlan = (cameras?: Camera[]) => {
+      const plan = timeline(cameras);
+      const budgets = Object.fromEntries(plan.map(stop => [stop.id, 0]));
+      return [{i: 0, camera: plan[0].camera, progress: 0},
+        ...previewFrames(plan, stop => paceFrames[plan.findIndex(item => item.id === stop.id)], plan.length, budgets)];
+    };
     const boxProfile = traceBrushSeries(enclosure('brush-reference', 0, 0, 1180, 236).outlinePath!, 7);
     const openingLines = script.openingCaptions ?? (script.openingNarration ? [script.openingNarration] : []);
     const lines = [
@@ -229,6 +241,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     const spacingProblems = stops.flatMap(stop => [
       ...labelSpacingProblems(ink, stop.active, labelGroups),
       ...boxSpacingProblems(ink, stop.active, boxGroups),
+      ...drawingClearanceProblems(ink, stop.active, drawingGaps),
     ]
       .map(problem => ({cue: stop.id, ...problem})));
     const evidence = {areas, stops, order, layoutProblems, spacingProblems, chapter: script.id, title: script.title, expectedCaptions:
@@ -243,17 +256,17 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
           y: b.y + b.height / 2 - areas[item.arrowArea!].y, w: b.width, h: b.height,
         })) : [],
         brush: item.arrow?.traces.map(({d, phase}) => compareBrush(traceBrushSeries(d, arrowWidth, phase), [boxProfile]))}])),
-      eraserAsset: sketchedEraserAsset, previewCues: stops.slice(0, endSceneTwo).map(stop => stop.id)};
+      eraserAsset: sketchedEraserAsset, previewCues: stops.slice(0, endSceneTwo).map(stop => stop.id), paceFrames, deliveryFps};
 
     const sharedViewLinks = new Set(stops.filter(stop => stop.mode === 'compare').flatMap(stop => stop.duringPan ?? []));
     const draw = (ids: string[]) => ids.flatMap(id =>
       ink[id].strokes.map((stroke, i) => <g key={id + i}>{stroke.draw(1)}</g>));
-    type BoardProps = {view: 'stops' | 'motion' | 'whole'; cameras?: Camera[]; cueFrames?: Record<string, number>};
+    type BoardProps = {view: 'stops' | 'motion' | 'whole' | 'delivery'; cameras?: Camera[]; cueFrames?: Record<string, number>};
     function Board({view, cameras, cueFrames}: BoardProps) {
       const frame = useCurrentFrame();
       const plan = cameras ? timeline(cameras) : stops;
       const index = view === 'whole' ? plan.length - 1 : frame;
-      const shot: PreviewFrame = view === 'motion' ? (cameras || cueFrames ? animate(plan, cueFrames) : motion)[index]
+      const shot: PreviewFrame = view === 'delivery' ? deliveryPlan(cameras)[frame] : view === 'motion' ? (cameras || cueFrames ? animate(plan, cueFrames) : motion)[index]
         : {i: index, camera: plan[index].camera, progress: 1};
       const stop = plan[shot.i];
       const pending = shot.progress < 1 || shot.moving;
@@ -277,9 +290,12 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
           {wipe && <BoardWipe area={wipe.area} camera={shot.camera} p={erase!} sketched>{draw(erased)}</BoardWipe>}
           {shot.moving && stop.duringPan?.map(id => <g key={id}>{ink[id].strokes[0].draw(shot.transition ?? 0)}</g>)}
           {pending && !shot.moving && <PresentationInk strokes={(stop.add ?? []).filter(id => !stop.duringPan?.includes(id))
-            .flatMap((id: string) => ink[id].strokes)} progress={shot.progress} legacyPace paceFps={cueFrames ? fps : 30}/>}
+            .flatMap((id: string) => ink[id].strokes)} progress={view === 'delivery' && shot.progress > 0 && shot.progress < 1
+              ? Math.max(.001, shot.progress - .5 / paceFrames[shot.i]) : shot.progress}
+            legacyPace paceFps={cueFrames ? fps : deliveryFps}/>}
         </g>
-        {!shot.moving && view !== 'whole' && <CaptionBand caption={stop.text}/>}
+        {!shot.moving && view !== 'whole' && (view !== 'delivery' || frame > 0 && shot.erase === undefined) &&
+          <CaptionBand caption={stop.text}/>}
       </Stage>;
     }
 
@@ -294,6 +310,9 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
           calculateMetadata={({props}) => ({durationInFrames: props.cameras || props.cueFrames ? animate(timeline(props.cameras), props.cueFrames).length : motion.length})}/>
         <Composition id="continuous-whole" width={1920} height={1080} fps={fps} durationInFrames={1}
           component={Board} defaultProps={{view: 'whole' as const}}/>
+        <Composition id="continuous-delivery" width={1920} height={1080} fps={deliveryFps} durationInFrames={1}
+          component={Board} defaultProps={{view: 'delivery' as const}}
+          calculateMetadata={({props}) => ({durationInFrames: deliveryPlan(props.cameras).length})}/>
       </>;
     }
 
@@ -304,5 +323,5 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     return {ContinuousRoot};
   }
   return {ink, cues, addStrokes, place, words, edge, fan, shaft, head, cue, titleCard, teaser, overview,
-    bindLabel, spaceLabels, spaceBoxes, keepArrowClear, initialize};
+    bindLabel, spaceLabels, spaceBoxes, separateLabelsAndDrawings, keepArrowClear, initialize};
 }

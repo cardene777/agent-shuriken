@@ -1,12 +1,12 @@
 const {existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync} = require('node:fs');
-const {join} = require('node:path');
+const {join, resolve} = require('node:path');
 const {readStory, captionId, selectStory, chapterVideoName} = require('./story.cjs');
 const {escape} = require('./make-page.cjs');
 const {compositionRevision, sceneHashes} = require('./scene-hashes.cjs');
 const {chapterNumber, FPS, headingText, sceneBoard, sceneNumber} = require('./board-model.cjs');
 const {authoredLines, withAuthoredChapter} = require('./authored-chapter.cjs');
 
-const folder = join(__dirname, '..', 'out', 'review');
+const folder = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '..', 'out', 'review');
 const stillsDir = join(folder, 'stills');
 const manifest = join(stillsDir, 'scene-hashes.json');
 const stillPath = (scene, index) => 'stills/' + captionId(scene, index) + '.png';
@@ -114,6 +114,14 @@ function chapterBoardLink(directory, chapter, lang) {
   return `<p class="board-review"><a href="${filename}">${label}</a></p>`;
 }
 
+function retainedReviewLines(chapter) {
+  const proof = join(folder, `ch${chapter.number}-board`, 'checks.json');
+  if (!existsSync(proof)) throw new Error(chapter.id + ': missing retained board proof');
+  const {approved, plan} = JSON.parse(readFileSync(proof, 'utf8'));
+  if (!approved || plan.chapter !== chapter.id) throw new Error(chapter.id + ': retained board is unverified');
+  return plan.stops;
+}
+
 function linkBoardReviews(directory, story) {
   const file = join(directory, 'index.html');
   const before = readFileSync(file, 'utf8').replace(/<p class="board-review">[^<]*<a[^>]*>[^<]*<\/a><\/p>/g, '');
@@ -156,10 +164,13 @@ function writeSceneList(story, requireVoices = false) {
     const {narrationLines} = require('./narration.cjs');
     for (const chapter of chapters) {
       const original = story.chapters[chapter.number - 1];
-      const expected = original.approvedStills ? authoredLines(original) : narrationLines(story, original);
+      const retained = chapter.report?.retainedBoard || chapter.maleReport?.retainedBoard;
+      const expected = retained ? retainedReviewLines(chapter) :
+        original.approvedStills ? authoredLines(original) : narrationLines(story, original);
       if (!chapter.video || !chapter.maleVideo || !sameVoiceCues(chapter.report, chapter.maleReport) ||
           ![chapter.report, chapter.maleReport].every((report, i) =>
             report.voice === ['female', 'male'][i] && report.fps > 0 &&
+            Boolean(report.retainedBoard) === Boolean(retained) &&
             JSON.stringify(report.cues.map(cue => cue.id)) === JSON.stringify(expected.map(line => line.id)) &&
             expected.every(line => report.clips?.[line.id]?.text === line.text))) {
         throw new Error(chapter.id + ': both existing voice tracks must match the narration and cue IDs');
@@ -190,7 +201,7 @@ function writeSceneList(story, requireVoices = false) {
     const button = (action, label, icon) => '<button type="button" data-' + action + ' aria-label="' +
       ui[label] + '" title="' + ui[label] + '">' + icon + '</button>';
     const hasBoth = chapter.video && chapter.maleVideo && sameVoiceCues(chapter.report, chapter.maleReport) &&
-      (!chapter.methodPreview || matches(chapter.maleReport));
+      (!chapter.methodPreview || chapter.maleReport.retainedBoard || matches(chapter.maleReport));
     const defaultVoice = chapter.video ? 'female' : 'male';
     const voices = hasBoth ? source(chapter.maleVideo, 'male', chapter.maleReport) : '';
     const picker = hasBoth ? '<button type="button" data-voice aria-keyshortcuts="V">' +
@@ -229,14 +240,22 @@ function writeSceneList(story, requireVoices = false) {
     return '<li><a href="' + escape(source.url) + '"><span class="source-kind" data-label="' + source.kind + '">' +
       (ui[source.kind] ?? ui.implementation) + '</span> ' + escape(details) + '</a></li>';
   }).join('') + '</ul>' : '';
-  const scenePanel = (scene, report) => {
+  const scenePanel = (scene, report, number) => {
     const timeline = sceneBoard(scene.id)?.timeline;
     const starts = scene.captions.map((_, i) => {
       const id = reviewId(scene, i);
       return report?.cues.find(cue => cue.id === id)?.start ?? timeline?.slides.find(slide => slide.id === id)?.start ?? 0;
     });
-    const stills = scene.captions.map((caption, index) => {
+    const retained = report?.retainedBoard;
+    const stills = scene.captions.flatMap((caption, index) => {
       const id = reviewId(scene, index);
+      if (retained) return report.cues.filter(cue => cue.id === id || cue.id.startsWith(id + '-part-')).map(cue => {
+        const file = `ch${number}-board/${cue.id}.png`;
+        return '<figure><a href="' + file + '" data-still><img src="' + file + '" alt="' +
+          escape(report.clips[cue.id].text) + '" width="1920" height="1080" loading="lazy"></a><figcaption><h4>' +
+          timestamp((cue.start - starts[0]) / report.fps * FPS) + '</h4><p>' +
+          escape(report.clips[cue.id].text) + '</p></figcaption></figure>';
+      });
       const approved = 'ch2-storyboard/' + id + '.png';
       const file = report?.storyboard?.views?.some(view => view.id === id) && existsSync(join(folder, approved))
         ? approved : reviewStill(scene, index);
@@ -252,7 +271,7 @@ function writeSceneList(story, requireVoices = false) {
   const panels = visible.map((chapter, i) => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '"' + (i ? ' hidden' : '') + '>' +
     '<h2>' + numbered(chapterNumber(chapter.number, lang), chapter.title) + '</h2>' + point(chapter.point) +
     chapterPlayer(chapter) + chapterBoardLink(folder, chapter, lang) + sourceLinks(chapter.sources) +
-    chapter.scenes.map(scene => scenePanel(scene, chapter.report)).join('') + '</section>').join('\n');
+    chapter.scenes.map(scene => scenePanel(scene, chapter.report, chapter.number)).join('') + '</section>').join('\n');
   const first = visible[0];
   const slots = {...ui, lang, title: heading(story.title), options, contents, panels,
     firstChapterNumber: first?.number, firstChapterTitle: first ? heading(first.title) : '',

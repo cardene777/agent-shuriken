@@ -32,10 +32,12 @@ function captionContrast(rgb) {
 
 function captionMetrics(data, text = '') {
   const isBackground = (r, g, b) => [r, g, b].every((value, i) => Math.abs(value - background[i]) <= 5);
+  // Read subsampled chroma at the edge without changing the contrast test on the solid fill.
+  const isBandEdge = (r, g, b) => [r, g, b].every((value, i) => Math.abs(value - background[i]) <= 8);
   // Find the rows connected to the fitted band. Ink of a similar shade above
   // it, such as a graph box on the legacy board, isn't part of the caption.
   const search = {left: captionRegion.x - 4, right: captionRegion.x + captionRegion.width + 4};
-  const row = (y, span) => inkStats(data, {...span, top: y, bottom: y + 1}, isBackground);
+  const row = (y, span, test = isBackground) => inkStats(data, {...span, top: y, bottom: y + 1}, test);
   const bottomLimit = height - style.bottom + 1;
   let bottom = bottomLimit;
   let base;
@@ -47,8 +49,9 @@ function captionMetrics(data, text = '') {
   if (bottom === bottomLimit - 4) return null;
   const span = {left: base.x, right: base.x + base.width};
   let top = bottom - 1;
-  while (top > captionTop - 44 && (row(top - 1, span)?.count ?? 0) >= 16) top--;
-  const band = inkStats(data, {...search, top, bottom}, isBackground);
+  while (top > captionTop - 44 && (row(top - 1, span, isBandEdge)?.count ?? 0) >= 16) top--;
+  const solid = inkStats(data, {...search, top, bottom}, isBackground);
+  const band = solid && {...solid, y: top, height: bottom - top};
   if (!band) return null;
   // 4:2:0 compression can shift a soft horizontal edge by two luma rows.
   const bandFits = Math.abs(band.height - captionRegion.height) <= 2;

@@ -25,7 +25,7 @@ Show counts up to five by drawing the items once each. Give researcher and paper
 
 Update the pen on every frame at fractional stroke progress. Follow the actual curve and its tangent with the approved stroke timing. Keep completed lesson drawings on the board. Declare a discard only for a draft or wrong example the narration has set aside. Sweep the outlined eraser over that ink and preserve surrounding drawings.
 
-Keep the chapter one pen pace within 5% in each scene. When speech ends first, add only the pause needed to finish drawing. Move later narration and its captions together, and measure the rendered timing before delivery.
+Keep the chapter one pen pace within 5% in each scene. When speech ends first, add only the pause needed to finish drawing. Move later narration and its captions together, and measure the rendered timing before delivery. Export voiced continuous-board videos from the approved resting cameras. Reuse verified local WAV clips and use a verified speech boundary when a caption is one part of an existing recording. Compare the decoded audio to those clips and the resting frames to the approved stills.
 
 Decide the caption’s relation shape, declare the drawing parts, lay them out inside the art area with the matching layout function, then audit. Use the engine’s shared frame regions and each part’s own coordinates. Keep the heading and caption outside the artwork. Never place parts by hand against the full frame.
 

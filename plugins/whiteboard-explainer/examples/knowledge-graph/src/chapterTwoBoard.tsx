@@ -11,7 +11,7 @@ const script = story.chapters[1];
 const {boxed, document, illustrated, illustratedIcon, judgment, publication, sentence, research, discovery, award, terms} = boardParts;
 const order = ['documents', 'pattern', 'graph', 'cycle', 'wrong', 'limits'];
 const areas = readingAreas(order, 3);
-const {ink, place, words, addStrokes, head, cue, edge, overview, titleCard, teaser, bindLabel, spaceLabels, keepArrowClear, initialize} =
+const {ink, place, words, addStrokes, head, cue, edge, overview, titleCard, teaser, bindLabel, spaceLabels, separateLabelsAndDrawings, keepArrowClear, initialize} =
   makeAccumulatingChapter(script, areas, order);
 type Area = typeof order[number];
 const card = chapterTitleCard(script, 2, 'ja');
@@ -123,7 +123,7 @@ keepArrowClear('repeat-pattern', 'pair-discovery', 'pair-radium', 'new-rule');
 const papers = [
   ...[['brin', 'ブリン', 300], ['agichtein', 'アギッチェイン', 890], ['gravano', 'グラバーノ', 1560]].map(([id, name, x], i) =>
     place(String(id), 'cycle', illustrated(String(id), String(name), i === 1 ? 'peep-curls' : 'peep-bun', 274),
-      Number(x), 816, .82)),
+      Number(x), 822, .79)),
   place('dipre-1998', 'cycle', publication('dipre-1998', 'DIPRE', 1998, 335, 193), 557, 765, .78),
   place('snowball-2000', 'cycle', publication('snowball-2000', 'Snowball', 2000, 465, 193), 1254, 765, .78),
 ];
@@ -179,5 +179,7 @@ spaceLabels('research-slots-slot-0', 'research-slots-slot-1', 'research-slots-sl
   'research-slots-word-2', 'pattern-name', 'fill-0', 'fill-1', 'fill-2');
 spaceLabels('known-pair', 'pair-discovery', 'pair-radium', 'new-pattern', 'new-rule', 'find-pattern',
   'brin', 'agichtein', 'gravano', 'dipre-1998', 'snowball-2000');
+separateLabelsAndDrawings(['pair-discovery', 'pair-radium', 'new-rule'],
+  ['brin', 'agichtein', 'gravano', 'dipre-1998', 'snowball-2000']);
 overview(script.point, 'limits', {x: 0, y: -595, width: 5460, height: 2860}, 1065);
 export const {ContinuousRoot} = initialize();
