@@ -22,6 +22,7 @@ const {frameRegions} = require(join(engine, 'src/videos/whiteboard/board/composi
 const {eraserForFrame, fitRest, narratedPreview, previewFrames, relationArrows} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
 const {arrowDesignProblems, measureDrawnArrow, drawnArrowProblems} = require(join(engine, 'src/videos/whiteboard/board/arrowDesign.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
+const {maximumEmptyQuadrant} = require(join(engine, 'scripts/board-overview-layout.cjs'));
 const baseline = JSON.parse(await readFile(resolve(baselineArg), 'utf8'));
 if (number === 3 && !baseline.approved) throw new Error('Approved chapter 3 parts are required');
 await mkdir(out, {recursive: true});
@@ -264,10 +265,31 @@ const evidence = {...(!stillsOnly ? baseline.approvals : {}),
   continuousReview: plan.stops.at(-1).mode === 'overview' &&
     plan.expectedCaptions.every(line => plan.stops.filter(stop => stop.id === line.id && stop.text === line.text).length === 1),
 };
+let emptyQuadrant;
 if (plan.stops.at(-1).eraseBeforePan) {
   const ending = plan.stops.at(-1);
-  evidence.selectiveClosingBoard = ending.add.length < plan.order.length &&
-    ending.active.every(id => !plan.ink[id].discardable);
+  const keptInk = ending.active.map(id => plan.ink[id]).filter(mark => !['title', 'enclosure'].includes(mark.role));
+  const keptAreas = new Set(keptInk.map(mark => mark.area));
+  const contentAreas = new Set(ending.active.filter(id => !id.startsWith('heading-') &&
+    !['title', 'enclosure', 'teaser'].includes(plan.ink[id].role)).map(id => plan.ink[id].area));
+  const enclosures = ending.add.map(id => plan.ink[id]).filter(mark => mark.role === 'enclosure');
+  const enclosedAreas = new Set(enclosures.map(mark => mark.area));
+  const art = measures.at(-1).art, scale = 1920 / ending.camera.width;
+  const outlines = enclosures.map(mark => mark.bounds).filter(Boolean);
+  const groups = outlines.length ? outlines : keptInk.map(mark => mark.bounds).filter(Boolean);
+  const overlaps = outlines.some((a, i) => outlines.slice(i + 1).some(b =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height));
+  emptyQuadrant = maximumEmptyQuadrant(art, groups.map(bounds => ({
+    x: (bounds.x - ending.camera.x) * scale, y: (bounds.y - ending.camera.y) * scale,
+    width: bounds.width * scale, height: bounds.height * scale,
+  })));
+  evidence.selectiveClosingBoard = (!enclosedAreas.size ||
+    enclosedAreas.size === keptAreas.size && [...keptAreas].every(area => enclosedAreas.has(area))) &&
+    outlines.length === enclosures.length && enclosures.length === enclosedAreas.size &&
+    [...keptAreas].every(area => contentAreas.has(area)) && !overlaps && emptyQuadrant <= .15 &&
+    ending.active.every(id => !plan.ink[id].discardable) &&
+    plan.stops.every(stop => (stop.erase ?? []).every(id => !stop.active.includes(id)) &&
+      stop.active.every(id => (plan.ink[id].requires ?? []).every(anchor => stop.active.includes(anchor))));
 }
 let approvalError;
 try {
@@ -276,7 +298,7 @@ try {
 } catch (error) {
   approvalError = error.message;
 }
-await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, plan,
+await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, plan, emptyQuadrant,
   motionAudit, narratedTiming: !!narration, arrows, distinctRouteProblems, erasers, evidence}, null, 2) + '\n');
 const style = (await readFile(join(project, 'templates/scene-list.html'), 'utf8')).match(/<style>[\s\S]*?<\/style>/u)[0];
 const dir = encodeURIComponent(out.split('/').at(-1));

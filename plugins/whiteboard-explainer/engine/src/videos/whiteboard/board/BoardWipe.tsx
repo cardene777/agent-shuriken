@@ -19,8 +19,8 @@ const shakeAt = (shake: WipeShake, frame: number) => {
   return {x: 10 * wave(frame, 7), y: 8 * wave(frame, 5), angle: 11 * wave(frame, 6)};
 };
 
-export function BoardWipe({area, p, camera, shake = 'updown', sketched, children}: {
-  area: Area; p: number; camera: CameraRect; shake?: WipeShake; sketched?: boolean; children: ReactNode;
+export function BoardWipe({area, p, camera, shake = 'updown', sketched, wholeGroup, children}: {
+  area: Area; p: number; camera: CameraRect; shake?: WipeShake; sketched?: boolean; wholeGroup?: boolean; children: ReactNode;
 }) {
   const id = useId();
   const frame = useCurrentFrame();
@@ -38,7 +38,7 @@ export function BoardWipe({area, p, camera, shake = 'updown', sketched, children
     <defs><clipPath id={id}>
       {clips.map(rect => <rect key={rect.y} {...rect}/>)}
     </clipPath></defs>
-    <g clipPath={`url(#${id})`}>{children}</g>
+    {wholeGroup ? p < .65 && children : <g clipPath={`url(#${id})`}>{children}</g>}
     <g data-eraser-asset={sketched ? sketchedEraserAsset : 'legacy-board-eraser'} transform={`rotate(${move.angle * (1 - exit)} ${x} ${y}) translate(${x} ${y}) scale(${scale})`}>
       {sketched ? blackboardEraser('moving-eraser', 0, 0, ERASER.w, ERASER.h).map(stroke =>
         <g key={stroke.id}>{stroke.draw(1)}</g>) : <Eraser x={0} y={0} w={ERASER.w} h={ERASER.h}/>}

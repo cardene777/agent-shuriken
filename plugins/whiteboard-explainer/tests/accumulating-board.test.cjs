@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const {boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, drawingClearanceProblems, readingAreas, arrowProblems, eraserForFrame, fitRest, planBoard, previewFrames, relationArrows, relationPath} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
+const {maximumEmptyQuadrant} = require('../engine/scripts/board-overview-layout.cjs');
 
 test('a label box leaves a full text height between its outline and a separate drawing', () => {
   const label = {bounds: {x: 20, y: 50, width: 40, height: 60}, text: [{bounds: {height: 45}}]};
@@ -51,6 +52,30 @@ test('a reused mark cannot be drawn twice, framed or erased without a discard', 
   assert.throws(() => planBoard(areas, {...ink, person: {...ink.person, frame: true}}, cues), /no view frame/);
   assert.throws(() => planBoard(areas, ink, modify({erase: ['person']})), /discarded/);
   assert.throws(() => planBoard(areas, ink, modify({reuse: ['outline']})), /already exist/);
+});
+
+test('wiping an endpoint removes its connector and the connector label together', () => {
+  const marks = {...ink,
+    edge: {anchor: {x: 650, y: 420}, requires: ['person', 'draft']},
+    edgeLabel: {anchor: {x: 650, y: 400}, requires: ['edge']},
+  };
+  const timeline = cues.map((cue, i) => i === 0 ? {...cue, add: [...cue.add, 'edgeLabel', 'edge']} : cue);
+  const stops = planBoard(areas, marks, timeline);
+  assert.deepEqual(stops[2].erase, ['draft', 'edge', 'edgeLabel']);
+  assert.deepEqual(stops[2].active, ['person', 'example', 'match']);
+  assert.throws(() => planBoard(areas, marks,
+    timeline.map((cue, i) => i === 2 ? {...cue, add: ['match', 'edge']} : cue)), /uniquely/);
+  assert.throws(() => planBoard(areas, {...marks, match: {...marks.match, requires: ['draft']}}, timeline),
+    /missing endpoint or anchor/);
+});
+
+test('the overview flags an empty corner even when the total ink is centered', () => {
+  const frame = {x: 0, y: 0, width: 1000, height: 600};
+  const group = (x, y) => ({x, y, width: 240, height: 180});
+  const diagonal = [group(120, 45), group(640, 375)];
+  assert.equal(maximumEmptyQuadrant(frame, diagonal), .25);
+  const balanced = [...diagonal, group(640, 45), group(120, 375)];
+  assert.equal(maximumEmptyQuadrant(frame, balanced), .06);
 });
 
 test('pull-backs require two already drawn areas and explicit caption evidence', () => {

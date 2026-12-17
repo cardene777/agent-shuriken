@@ -88,7 +88,8 @@ function boardLayoutProblems(areas, order, ink, cues, titleCenter) {
       if (Math.abs(mark.anchor.x - boardCenter) > 2 || mark.anchor.y >= 0) problems.push(id + ': title must be centered above the board');
       continue;
     }
-    if (mark.role === 'teaser' && (cue !== final || cue.area !== order.at(-1) || !cue.text.includes('次の章'))) {
+    const closingArea = cues.findLast(item => item.mode === 'overview')?.area ?? order.at(-1);
+    if (mark.role === 'teaser' && (cue !== final || cue.area !== closingArea || !cue.text.includes('次の章'))) {
       problems.push(cue.id + ': teaser must be introduced in the final caption and area');
     }
     if (cue.duringPan?.includes(id)) continue;
@@ -161,7 +162,10 @@ function planBoard(areas, ink, cues) {
       throw new Error('A comparison must reference two previously drawn areas and its caption: ' + cue.id);
     }
     if (overview && i !== cues.length - 1) throw new Error('Whole board is reserved for the ending');
-    if (cue.mode === 'return' && (!seen.has(cue.area) || !cue.reuse?.length)) throw new Error('A return must reuse existing ink');
+    if (cue.mode === 'return' && (!seen.has(cue.area) || !cue.reuse?.length &&
+        (!cue.revisit || [...active].some(id => ink[id].area === cue.area)))) {
+      throw new Error('A return must reuse existing ink or reclaim an erased area');
+    }
     if (cue.mode === 'pan' && seen.has(cue.area)) throw new Error('Use a return when revisiting an area');
     if (cue.mode === 'pan' && i) {
       const prior = areas[cues[i - 1].area], next = areas[cue.area];
@@ -191,10 +195,16 @@ function planBoard(areas, ink, cues) {
       if (!cue.text.includes(point.phrase) || !active.has(point.target) || ink[point.target]?.area !== cue.area ||
           !point.markIds.every(id => cue.add.includes(id))) throw new Error('Pointing mark must name visible ink during its own caption: ' + cue.id);
     }
-    for (const key of cue.erase ?? []) {
+    const erased = new Set(cue.erase ?? []);
+    for (const key of erased) {
       if (!active.has(key) || !ink[key].discardable) throw new Error('Only discarded ink can be erased: ' + key);
-      active.delete(key);
     }
+    let size;
+    do {
+      size = erased.size;
+      for (const key of active) if (ink[key].requires?.some(id => erased.has(id))) erased.add(key);
+    } while (size !== erased.size);
+    for (const key of erased) active.delete(key);
     for (const key of cue.add ?? []) {
       if (!ink[key] || used.has(key) || ink[key].frame || !inside(camera, ink[key].anchor)) {
         throw new Error('Ink must be uniquely written on the board with no view frame: ' + key);
@@ -203,7 +213,10 @@ function planBoard(areas, ink, cues) {
       active.add(key);
     }
     seen.add(cue.area);
-    return {...cue, camera, before, active: [...active]};
+    for (const key of active) if (ink[key].requires?.some(id => !active.has(id))) {
+      throw new Error('Ink has a missing endpoint or anchor: ' + cue.id + ': ' + key);
+    }
+    return {...cue, erase: erased.size ? [...erased] : cue.erase, camera, before, active: [...active]};
   });
 }
 

@@ -39,6 +39,8 @@ Draw directly on one unframed board. Give each mark a stable ID, and let each ca
 
 Draw a new detail while its introduction is spoken, even when the detail belongs to a return visit. For a reference to existing ink, bind the spoken phrase to the exact text or box and draw a single accent underline on the phrase's verified audio interval. Leave the camera still for at least 0.6 seconds after both speech and drawing finish. Wipe temporary notes in the outgoing view with the single eraser before panning away. Reuse its space where useful and compose the chapter ending from the recurring artwork.
 
+Bind connectors and labels to the ink they refer to. Include those dependent marks in a wipe and remove the heading when nothing in its area remains. Verify the completed wipe against the surviving drawing in the first fully wiped frame. In the ending, use the same loose enclosure for every retained group or leave every group open. Keep the largest empty corner within 15% of the usable frame.
+
 Return when a cue refers to earlier ink and adds something to it. Only pull back when the caption links or compares two drawn areas, and fit those two areas. Keep the approved composition, safe margins, caption, spacing and arrowheads at every resting view. Report failures against the existing checks. Animate drawing and camera motion in a silent sample before rendering a full chapter.
 
 Add an arrow only when a caption at either end states the link. Record that caption ID and use its exact phrase as the label. Connect forward to an adjacent tile or consecutive scene block along a short gutter within 10° of horizontal or vertical. Leave the space clear when the narration supplies no link.

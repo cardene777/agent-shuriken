@@ -10,12 +10,14 @@ const source = dirname(fileURLToPath(import.meta.url));
 const engine = resolve(source, '../../engine');
 const require = createRequire(join(project, 'package.json'));
 const {bundle} = require('@remotion/bundler');
-const {openBrowser, renderMedia, selectComposition} = require('@remotion/renderer');
+const {openBrowser, renderMedia, renderStill, selectComposition} = require('@remotion/renderer');
 const {previewFrames} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
 const {speechBoardTiming} = require(join(engine, 'scripts/board-speech-plan.cjs'));
 const {checkDeliveryEncode} = require(join(engine, 'scripts/check-delivery-encode.cjs'));
 const {video, container} = require(join(engine, 'scripts/browser-encode.json'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
+const {overviewFrameDiff, overviewFrameProblems} = require(join(engine, 'scripts/retained-overview.cjs'));
+const {captionRegion} = require(join(engine, 'src/videos/whiteboard/board/captionLayout.cjs'));
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const ffmpeg = args => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args]);
 const proof = await json(join(board, 'checks.json'));
@@ -53,12 +55,13 @@ try {
   if (composition.durationInFrames !== shots.length) throw new Error('Preview timeline mismatch');
   const index = id => stops.findIndex(stop => stop.id === id);
   const samples = [
-    {name: 'fact-table', ranges: [['verb-triples-4'], ['learn-from-facts-1', 'learn-from-facts-3'], ['score-triples-7']]},
-    {name: 'ending', ranges: [['verb-triples-7', 'split-relations-1'], ['score-triples-2', 'overview']]},
+    {name: 'fact-table', ranges: [['verb-triples-4'], ['learn-from-facts-1', 'learn-from-facts-4'], ['score-triples-7']]},
+    {name: 'ending', ranges: [['verb-triples-7', 'split-relations-1'], ['score-triples-1', 'overview']]},
   ];
+  const exportedWipes = new Map(), spokenChecks = [];
   for (const {name, ranges} of samples) {
     let frames = 0;
-    const cues = [], segments = [];
+    const cues = [], segments = [], wipes = [];
     for (const [first, last = first] of ranges) {
       const from = index(first), until = index(last);
       const start = shots.findIndex(shot => shot.i === from);
@@ -67,6 +70,8 @@ try {
         const speech = shots.findIndex(shot => shot.i === i && shot.readingFrame === 0);
         const actualStart = frames + speech - start;
         cues.push({id: stops[i].id, start: actualStart, file: clips[stops[i].id].file});
+        const wipe = shots.findLastIndex(shot => shot.i === i && shot.erase === 1);
+        if (wipe !== -1) wipes.push({id: stops[i].id, frame: frames + wipe - start});
       }
       const file = join(work, name + '-' + segments.length + '.mp4');
       await renderMedia({...browserArgs, composition, inputProps, frameRange: [start, end], codec: 'h264',
@@ -108,11 +113,33 @@ try {
     const expected = Object.values(plan.pointing).filter(mark => cues.some(cue => cue.id === mark.cue)).length;
     const evidence = {spokenBoardActions: visiblePoints.length === expected && plan.settle / fps >= .6 &&
       sync.checkedCues === cues.length};
-    verifyApprovals(ledger, evidence, 'sample', {features: ['focused-board']});
+    for (const wipe of wipes) exportedWipes.set(wipe.id, {file, frame: wipe.frame});
+    spokenChecks.push(evidence.spokenBoardActions);
     await writeFile(join(board, name + '-preview.json'),
-      JSON.stringify({fps, frames, cues, sync, phraseRanges, visiblePoints, evidence, ...plan}, null, 2) + '\n');
+      JSON.stringify({fps, frames, cues, wipes, sync, phraseRanges, visiblePoints, evidence, ...plan}, null, 2) + '\n');
     console.log(name, frames / fps, sync);
   }
+  const auditedWipes = [];
+  const art = (source, frame) => execFileSync('ffmpeg', ['-nostdin', '-v', 'error',
+    ...(frame === undefined ? [] : ['-ss', (frame / fps).toFixed(6)]), '-i', source,
+    '-vf', `crop=1920:${captionRegion.y}:0:0`, '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
+    {maxBuffer: 1920 * 1080 * 3 + 4096});
+  for (const [i, stop] of stops.entries()) {
+    if (!stop.erase?.length) continue;
+    const at = shots.findLastIndex(shot => shot.i === i && shot.erase === 1);
+    if (at < 0) throw new Error('Erase has no completed frame: ' + stop.id);
+    const expected = join(work, 'survivors-' + i + '.png');
+    await renderStill({...browserArgs, composition, inputProps: {...inputProps, auditErase: true}, frame: at, output: expected});
+    const exported = exportedWipes.get(stop.id);
+    const actual = exported?.file ?? join(work, 'wipe-' + i + '.png');
+    if (!exported) await renderStill({...browserArgs, composition, inputProps, frame: at, output: actual});
+    const diff = overviewFrameDiff(art(expected), art(actual, exported?.frame), 1920, captionRegion.y);
+    if (overviewFrameProblems(diff).length) throw new Error('Ink remained after erase: ' + stop.id + ' ' + JSON.stringify(diff));
+    auditedWipes.push({id: stop.id, fromPreview: !!exported, ...diff});
+  }
+  const evidence = {spokenBoardActions: spokenChecks.every(Boolean), completeErasePasses: auditedWipes.length > 0};
+  verifyApprovals(ledger, evidence, 'sample', {features: ['focused-board']});
+  await writeFile(join(board, 'erase-checks.json'), JSON.stringify({auditedWipes, evidence}, null, 2) + '\n');
   const page = join(dirname(board), 'ch3-board.html');
   const directory = encodeURIComponent(board.split('/').at(-1));
   const section = `<section id="spoken-sample"><h2>音声付きの見本</h2>

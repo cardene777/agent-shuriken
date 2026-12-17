@@ -9,10 +9,11 @@ const {boxed, illustrated, illustratedIcon, document, sentence, publication, fac
 const order = ['source', 'facts', 'papers', 'wording', 'learning'];
 const areas = readingAreas(order, 3);
 areas.facts = {x: 1810, y: 95};
+areas.papers = {x: 3540, y: 475};
 areas.wording = {x: 0, y: 1070};
 areas.learning = {x: 1775, y: 1170};
 const {ink, cues, addStrokes, place, words, edge, fan, shaft, head, cue, overview, titleCard, teaser, bindLabel, spaceBoxes,
-  pointAt, discard, initialize} = makeAccumulatingChapter(chapterThree, areas, order, 1800);
+  pointAt, discard, initialize} = makeAccumulatingChapter(chapterThree, areas, order, 2585);
 
 titleCard(title.strokes, -248, 2.38, {x: 960, y: 488}, -765, chapterThree.openingCaptions[0]);
 cues.push({id: 'opening', text: chapterThree.openingCaptions[1], area: 'source', mode: 'read', add: [
@@ -45,7 +46,7 @@ cue(0, 6, 'papers', 'read', [
   place('corenlp-tool', 'papers', illustratedIcon('corenlp-tool', 'CoreNLP', 'robot', 210), 1540, 333, .85),
   edge('tool-link', 'papers', 'flow', ['reverb', 'right'], ['corenlp-tool', 'bottom'], undefined, boardInk, 70,
     (a, b) => `M${a.x} ${a.y} H${b.x - 55} Q${b.x} ${a.y} ${b.x} ${a.y - 55} V${b.y}`),
-]);
+], {erase: discard('heading-0-facts'), eraseBeforePan: true});
 const paperNotes = discard('heading-0-papers', 'banko', 'textrunner', 'authored', 'reverb', 'improve', 'corenlp-tool', 'tool-link');
 cue(1, 0, 'wording', 'pan', [
   head(1, 'wording', '', -58), place('meaning', 'wording', boxed('meaning', '同じ意味', 360), 1008, 239),
@@ -61,7 +62,7 @@ cue(1, 1, 'wording', 'compare', [
   {compare: ['source', 'wording'], evidence: 'どの矢印', extent: {x: 80, y: 668, width: 1740, height: 1283},
     duringPan: ['compare-link'], reuse: ['discovery-edge', 'verb-0', 'verb-1', 'verb-2']});
 ink.question.discardable = true;
-cue(2, 0, 'facts', 'return', [], {reuse: ['triple-table']});
+cue(2, 0, 'facts', 'return', [head(2, 'facts', '-facts')], {reuse: ['triple-table']});
 cue(2, 1, 'facts', 'read', [], {reuse: ['triple-table']});
 const tablePoints = [
   pointAt('triple-table', 'この2つの名前', [terms.pierre, terms.radium]),
@@ -89,54 +90,58 @@ ink['false-example'].discardable = true;
 ink['false-cross'].discardable = true;
 cue(3, 0, 'learning', 'read', [words('certainty', 'learning', '組ごとに確かさの点', 944, 882, 65)],
   {erase: ['false-example', 'false-cross'], reuse: ['examples']});
-const exampleNotes = discard('heading-2', 'examples', 'mintz', 'certainty', ...[0, 1, 2].map(i => 'sample-doc-' + i),
-  'example-branch-trunk', 'example-branch-joint', ...[0, 1, 2].map(i => 'example-branch-' + i));
-cue(3, 1, 'learning', 'read', [head(3, 'learning', '', -12), place('nell', 'learning', publication('nell', 'NELL', 2010, 510), 480, 460, .83),
-  place('certain', 'learning', boxed('certain', '確かさが高い組', 520), 1375, 568),
-  edge('learn-loop', 'learning', 'relation', ['nell', 'right', -25], ['certain', 'left', -16], '学ぶ', boardInk, 103),
-  edge('learn-return', 'learning', 'repetition', ['certain', 'bottom', -70], ['nell', 'right', 48])], {erase: exampleNotes});
-cue(3, 2, 'learning', 'read', [
-  place('vault', 'learning', publication('vault', 'Knowledge Vault', 2014, 665), 906, 530, .85),
+const exampleNotes = discard('mintz', 'certainty');
+cue(3, 1, 'papers', 'return', [head(3, 'papers', '', -12), place('nell', 'papers', publication('nell', 'NELL', 2010, 510), 480, 460, .83),
+  place('certain', 'papers', boxed('certain', '確かさが高い組', 520), 1375, 568),
+  edge('learn-loop', 'papers', 'relation', ['nell', 'right', -25], ['certain', 'left', -16], '学ぶ', boardInk, 103),
+  edge('learn-return', 'papers', 'repetition', ['certain', 'bottom', -70], ['nell', 'right', 48])],
+  {reuse: [], revisit: true, erase: exampleNotes, eraseBeforePan: true});
+cue(3, 2, 'papers', 'read', [
+  place('vault', 'papers', publication('vault', 'Knowledge Vault', 2014, 665), 906, 530, .85),
   ...[540, 710].map((y, i) => {
     const key = 'reading-' + i;
-    addStrokes(key, 'learning', 215, y - 63, [symbol(key, 'paper', 0, 0, 96)]);
+    addStrokes(key, 'papers', 215, y - 63, [symbol(key, 'paper', 0, 0, 96)]);
     ink[key].bounds = {x: ink[key].anchor.x - 36, y: ink[key].anchor.y - 38, width: 72, height: 76};
     return key;
   }),
   ...[540, 710].map((y, i) => {
     const id = 'merge-input-' + i;
-    return shaft(id, 'learning', 'merge', relationPath('converge', {x: 274, y: y - 63}, {x: 437, y: 530}), {x: 360, y: y - 63});
+    shaft(id, 'papers', 'merge', relationPath('converge', {x: 274, y: y - 63}, {x: 437, y: 530}), {x: 360, y: y - 63});
+    ink[id].requires = ['reading-' + i, 'vault'];
+    return id;
   }),
-  edge('combine', 'learning', 'merging', {x: 437, y: 530}, ['vault', 'left']),
-], {erase: discard('nell', 'certain', 'learn-loop', 'learn-return')});
-cue(3, 3, 'learning', 'read', [place('score', 'learning', boxed('score', '組ごとの点', 373), 1580, 530),
-  edge('scoring-edge', 'learning', 'straight', ['vault', 'right'], ['score', 'left'])]);
-cue(3, 4, 'learning', 'read', [place('deepdive', 'learning', boxed('deepdive', 'DeepDive', 540), 480, 560)],
-  {reuse: ['score'], erase: discard('vault', 'reading-0', 'reading-1', 'merge-input-0', 'merge-input-1', 'combine', 'scoring-edge')});
-function scoredSymbol(id: string, name: 'person' | 'tag', x: number) {
-  addStrokes(id, 'learning', x, 830, [symbol(id, name, 0, 0, 116, name === 'person' ? entityPalette.person : entityPalette.thing)]);
-  ink[id].bounds = {x: ink[id].anchor.x - 58, y: ink[id].anchor.y - 58, width: 116, height: 116};
-  return id;
-}
-cue(3, 5, 'learning', 'read', [place('result', 'learning', boxed('result', '点付きの組', 468), 1200, 830),
-  edge('deepdive-edge', 'learning', 'straight', ['deepdive', 'right'], ['result', 'top', -76], '計算する', boardInk, 112),
-  scoredSymbol('scored-person', 'person', 390), scoredSymbol('scored-object', 'tag', 678),
-  edge('scored-pair', 'learning', 'straight', ['scored-person', 'right'], ['scored-object', 'left']),
-  edge('pair-result', 'learning', 'straight', ['scored-object', 'right'], ['result', 'left']),
-], {reuse: ['score']});
+  edge('combine', 'papers', 'merging', {x: 437, y: 530}, ['vault', 'left']),
+], {erase: discard('nell', 'certain')});
+cue(3, 3, 'papers', 'read', [
+  place('score', 'papers', boxed('score', '組ごとの点', 373), 960, 323, .78),
+  place('rated-pierre', 'papers', boxed('rated-pierre', terms.pierre, 495), 455, 625, .87),
+  place('rated-radium', 'papers', boxed('rated-radium', terms.radium, 325), 1460, 625, .93),
+  edge('rated-discovery', 'papers', 'relation', ['rated-pierre', 'right', -25], ['rated-radium', 'left', -25],
+    '発見した　確か', entityPalette.thing, 101),
+  edge('rated-lecture', 'papers', 'repetition', ['rated-pierre', 'right', 32], ['rated-radium', 'left', 32],
+    '講演した　要確認', boardAccent, -147),
+], {erase: discard('vault', 'reading-0', 'reading-1'),
+  onDemand: [{phrase: '確からしさの点を出しました', ids: ['rated-pierre', 'rated-radium', 'rated-discovery', 'rated-lecture']}]});
+cue(3, 4, 'papers', 'read', [place('deepdive', 'papers', boxed('deepdive', 'DeepDive', 425), 960, 330, .86)],
+  {reuse: ['rated-pierre'], erase: discard('score')});
+cue(3, 5, 'papers', 'read', [place('result', 'papers', boxed('result', '点付きの組', 468), 960, 330, .84)],
+  {reuse: ['rated-pierre', 'rated-radium'], erase: discard('deepdive')});
 cue(3, 6, 'facts', 'return', [
   place('alias', 'facts', illustrated('alias', terms.alias, 'peep-curls', 279), 1465, 340, .66),
   place('marie', 'facts', illustrated('marie', terms.marie, 'peep-bun', 279), 455, 340, .66),
   words('separate', 'facts', '＝？', 960, 382, 69, boardAccent),
-], {reuse: ['triple-table'], erase: discard('deepdive', 'deepdive-edge'), eraseBeforePan: true,
+], {reuse: ['triple-table'], erase: discard('result'), eraseBeforePan: true,
   onDemand: [{phrase: 'キュリー夫人', ids: ['alias']}, {phrase: 'マリー・キュリー', ids: ['marie']}]});
-cue(3, 7, 'learning', 'return', [teaser('learning', 'following', '次の章　文を読むモデル', 320, .86)], {reuse: ['score']});
+cue(3, 7, 'papers', 'return', [teaser('papers', 'following', '次の章　文を読むモデル', 315, .86)], {reuse: ['rated-pierre']});
 
-overview(chapterThree.point, 'learning', {x: 90, y: -700, width: 3450, height: 3200}, 1045, {
+overview(chapterThree.point, 'papers', {x: 75, y: -595, width: 5210, height: 2905}, 1045, {
   erase: discard('following'),
   groups: [
+    {area: 'source', bounds: {x: 115, y: 72, width: 1570, height: 950}},
     {area: 'wording', bounds: {x: 158, y: 70, width: 1562, height: 954}},
     {area: 'facts', bounds: {x: 180, y: 89, width: 1480, height: 845}},
+    {area: 'learning', bounds: {x: 145, y: 64, width: 1535, height: 826}},
+    {area: 'papers', bounds: {x: 145, y: 65, width: 1535, height: 825}},
   ],
 });
 export const {ContinuousRoot} = initialize();
