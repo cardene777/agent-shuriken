@@ -10,6 +10,7 @@ import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
 import {enclosure, leftLabel, pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
 import {writingWidth, type IconName} from '../../engine/src/videos/whiteboard/kit';
 import {boardContrast} from '../../engine/src/videos/styles-v2/board-typography.cjs';
+import {kinds} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
 import {freeDrawingProblems} from '../../engine/scripts/free-drawing-artwork.cjs';
 import {arrow, part, type Piece} from '../free-drawing/drawings';
 
@@ -28,7 +29,7 @@ type Mark =
   | ['stack', number, number, number, number]
   | ['robot', number, number, 'question' | 'ready', number]
   | ['cross', number, number, number];
-type Group = [string, string[], ...Mark[]];
+export type Group = [string, string[], ...Mark[]];
 type Rect = {x: number; y: number; width: number; height: number};
 const color = (kind: Ink = 'ink') => kind === 'ink' ? boardInk : entityPalette[kind];
 const path = (...commands: (string | number)[]) => commands.join(' ');
@@ -36,9 +37,9 @@ const path = (...commands: (string | number)[]) => commands.join(' ');
 function sentence(id: string, pieces: Quote, x: number, y: number, size: number) {
   const text = highlightedSentence(id, pieces.map(([word]) => word), x, y, [], size);
   const typed = new Map(pieces.flatMap(([word, kind]) => kind ? [[word, kind] as const] : []));
-  const washes = sentenceTypeHighlights(text, typed).map(wash => {
+  const washes = sentenceTypeHighlights(text, typed, true).map(wash => {
     const parent = text.find(stroke => stroke.id === wash.word)!;
-    return {...wash, extent: inkBounds(parent, 1)!, highlightFor: parent.id};
+    return {...wash, tool: kinds.reference, extent: inkBounds(parent, 1)!, highlightFor: parent.id};
   });
   // The final proof layers the wash below lettering; highlightFor provides its drawing dependency.
   return [...washes, ...text];
@@ -81,8 +82,8 @@ function makeMark(id: string, mark: Mark): Piece[] {
     case 'robot': return computer(id, mark[1], mark[2], mark[3], mark[4]);
     case 'cross': {
       const [, x, y, r] = mark;
-      return [judgmentStroke(id + '-down', path('M', x-r, y-r, 'L', x+r, y+r), 8),
-        judgmentStroke(id + '-up', path('M', x+r, y-r, 'L', x-r, y+r), 8)];
+      return [judgmentStroke(id + '-cross-down', path('M', x-r, y-r, 'L', x+r, y+r), 8),
+        judgmentStroke(id + '-cross-up', path('M', x+r, y-r, 'L', x-r, y+r), 8)];
     }
   }
 }
@@ -144,23 +145,26 @@ function audit(groups: ReturnType<typeof part>[], source: Group[], name: string)
   if (problems.length) throw new Error(name + ': ' + problems.join('; '));
 }
 
-export function chapterDrawing(title: string, chapterNumber: string, heading: string, source?: Group[]) {
-  let strokes: Piece[];
+export function chapterDrawingParts(title: string, chapterNumber: string, heading: string, source?: Group[]) {
   if (source) {
     const groups = source.map(([id, attaches, ...marks]) =>
-      part(id, attaches, ...marks.flatMap((mark, i) => makeMark(id + '-' + i, mark))));
+      part(id, attaches, ...marks.flatMap((mark, i) => makeMark(id + '-' + i, mark).map(stroke =>
+        mark[0] === 'line' && attaches.length ? {...stroke, connector: true as const} : stroke))));
     audit(groups, source, heading);
-    strokes = groups.flatMap(group => group.ink);
-    const art = union(strokes.map(bounds));
+    const art = union(groups.flatMap(group => group.ink.map(bounds)));
     const center = art.x + art.width / 2;
     const titleY = art.y - 67, half = writingWidth(heading, 47) * .51;
-    strokes.unshift(letter('board-heading', heading, center, titleY, 47, entityPalette.award),
+    groups.unshift(part('section-heading', [], letter('board-heading', heading, center, titleY, 47, entityPalette.award),
       pen('board-heading-line', path('M', center - half, titleY + 34, 'Q', center,
-        titleY + 41, center + half, titleY + 31), entityPalette.award, 5));
-  } else {
-    strokes = drawTitle({id: 'title', number: chapterNumber, title, point: '', caption: '',
-      narration: undefined, captionParts: undefined, documentSheet: false}, 960, 488, 1.55);
+        titleY + 41, center + half, titleY + 31), entityPalette.award, 5)));
+    return groups;
   }
+  return [part('chapter-title', [], ...drawTitle({id: 'title', number: chapterNumber, title, point: '', caption: '',
+    narration: undefined, captionParts: undefined, documentSheet: false}, 960, 488, 1.55))];
+}
+
+export function chapterDrawing(title: string, chapterNumber: string, heading: string, source?: Group[]) {
+  const strokes = chapterDrawingParts(title, chapterNumber, heading, source).flatMap(group => group.ink);
   const a = union(strokes.map(bounds));
   const unit = Math.max(a.width / 1690, a.height / 900, source ? 1 / 1.6 : 1);
   const width = 1920 * unit, height = 1080 * unit;

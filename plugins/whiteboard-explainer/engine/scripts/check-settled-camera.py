@@ -16,14 +16,23 @@ def check(file, ranges):
     ]
     samples = 0
     maxima = [0.0, 0.0]
+    max_ink_changes = 0
     with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
         for rest in ranges:
+            resting_ink = None
             for index in range(rest["decoded"], rest["end"]):
                 raw = process.stdout.read(width * height * 3)
                 if not raw:
                     raise ValueError("Missing settled frames")
                 pixels = np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 3)
-                ys, xs = np.nonzero(pixels[:art_height].sum(axis=2) < 540)
+                ink = pixels[:art_height].sum(axis=2) < 540
+                if resting_ink is None:
+                    resting_ink = ink
+                changed = int(np.count_nonzero(ink != resting_ink))
+                if changed > max(36, np.count_nonzero(resting_ink) * .025):
+                    raise ValueError(f"{rest['id']}: drift or unexpected ink at settled frame {index}")
+                max_ink_changes = max(max_ink_changes, changed)
+                ys, xs = np.nonzero(ink)
                 if not xs.size:
                     raise ValueError(f"{rest['id']}: empty settled frame {index}")
                 x_offset = abs((xs.min() + xs.max() + 1) / width - 1) / 2
@@ -37,7 +46,8 @@ def check(file, ranges):
                 samples += 1
         if process.stdout.read(1) or process.wait():
             raise ValueError("Unexpected decoded settled frames")
-    return {"frames": samples, "maxOffsetPercent": [round(item * 100, 2) for item in maxima]}
+    return {"frames": samples, "maxOffsetPercent": [round(item * 100, 2) for item in maxima],
+            "maxChangedInkPixels": max_ink_changes}
 
 
 if __name__ == "__main__":

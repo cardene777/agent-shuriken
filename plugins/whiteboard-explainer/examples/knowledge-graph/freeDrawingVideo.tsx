@@ -12,6 +12,7 @@ import {kinds} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
 import {boardContrast, boardFont} from '../../engine/src/videos/styles-v2/board-typography.cjs';
 import {part} from '../free-drawing/drawings';
 import {drawings} from './freeDrawing';
+import {chapterDrawingParts, type Group} from './chapterDrawings';
 
 type Rect = {x: number; y: number; width: number; height: number};
 type Action = {part: number; id: string; start: number; end: number};
@@ -20,6 +21,7 @@ type Frame = {camera: Rect; part: number; time: number; caption: string;
 type Props = {
   words: Record<string, string>; title: string; chapterLabel: string; headings: string[];
   frames: Frame[]; actions: Action[];
+  chapterArt?: Array<Group[] | null>;
 };
 
 function readingHeading(text: string, x: number, y: number) {
@@ -29,7 +31,8 @@ function readingHeading(text: string, x: number, y: number) {
     pen('part-heading-line', `M${x - half} ${y + 22} Q${x} ${y + 25} ${x + half} ${y + 21}`, color, 3.5)];
 }
 
-export function videoDrawings(words: Props['words'], title: string, chapterLabel: string, headings: string[]) {
+export function videoDrawings(words: Props['words'], title: string, chapterLabel: string, headings: string[], chapterArt?: Props['chapterArt']) {
+  if (chapterArt) return chapterArt.map((page, i) => chapterDrawingParts(title, chapterLabel, headings[i], page ?? undefined));
   const art = drawings(words);
   art.unshift([part('chapter-title', [], ...drawTitle({
     id: 'title', number: chapterLabel, title, point: '', caption: '', documentSheet: false,
@@ -48,9 +51,9 @@ export function videoDrawings(words: Props['words'], title: string, chapterLabel
   return art;
 }
 
-export function drawingGeometry(words: Props['words'], title: string, chapterLabel: string, headings: string[]) {
-  return videoDrawings(words, title, chapterLabel, headings).map(parts => parts.map(({id, ink, list}) => ({
-    id, list, strokes: drawSchedule(ink, 0).map(({stroke, start, end}) => ({
+export function drawingGeometry(words: Props['words'], title: string, chapterLabel: string, headings: string[], chapterArt?: Props['chapterArt']) {
+  return videoDrawings(words, title, chapterLabel, headings, chapterArt).map(parts => parts.map(({id, ink, list, attachesTo}) => ({
+    id, list, attachesTo, strokes: drawSchedule(ink, 0).map(({stroke, start, end}) => ({
       id: stroke.id, duration: end - start,
       bounds: stroke.extent ?? inkBounds(stroke, 1),
       marker: stroke.tool === kinds.reference || !!stroke.highlightFor,
@@ -58,6 +61,7 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
       bulletFor: stroke.bulletFor,
       highlightFor: stroke.highlightFor ?? (stroke.tool === kinds.reference ? stroke.id.replace(/-marker$/u, '') : undefined),
       text: stroke.mark?.kind === 'text' ? {
+        content: stroke.mark.text,
         size: stroke.mark.textSize ?? 0,
         ...boardTextMetrics(stroke.mark.text ?? '', stroke.mark.textSize ?? 0),
         contrast: boardContrast(stroke.textColor ?? '#283330', '#fffef8'),
@@ -66,10 +70,10 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
   })));
 }
 
-function Video({words, title, chapterLabel, headings, frames, actions}: Props) {
+function Video({words, title, chapterLabel, headings, chapterArt, frames, actions}: Props) {
   const scene = frames[useCurrentFrame()];
   const lookup = useMemo(() => new Map(actions.map(action => [action.part + ':' + action.id, action])), [actions]);
-  const drawing = useMemo(() => videoDrawings(words, title, chapterLabel, headings), [words, title, chapterLabel, headings]);
+  const drawing = useMemo(() => videoDrawings(words, title, chapterLabel, headings, chapterArt), [words, title, chapterLabel, headings, chapterArt]);
   if (!scene) return null;
   const scale = 1920 / scene.camera.width;
   const drawingInk = drawing[scene.part].flatMap(item => item.ink.map(stroke => {

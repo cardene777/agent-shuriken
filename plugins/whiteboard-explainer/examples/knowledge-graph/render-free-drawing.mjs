@@ -6,14 +6,16 @@ import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {auditListBullets, cameraTimeline, connectorPhrases, fps, markerPhrases} from './free-drawing-camera.mjs';
+import {approvedChapterMotion, chapterMarkerPhrases, phraseAlignment} from './chapter-drawing-motion.mjs';
 
 const example = dirname(fileURLToPath(import.meta.url));
 const engine = resolve(example, '../../engine');
 const {voiceOption, voiceVideoName} = createRequire(import.meta.url)(join(engine, 'scripts/narration.cjs'));
 const {voice: name, selection} = voiceOption(process.argv.slice(2));
-const [projectArg, previousArg, outputArg, audio, mode] = selection;
-if (audio !== '--reuse-audio' || !['--proof', '--render'].includes(mode)) {
-  throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --proof|--render [--voice <name>]');
+const [projectArg, previousArg, outputArg, audio, mode, flag, value] = selection;
+const number = flag === '--chapter' && ['1', '2'].includes(value) ? Number(value) : null;
+if (audio !== '--reuse-audio' || !['--proof', '--render'].includes(mode) || (flag && !number)) {
+  throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --proof|--render [--chapter 1|2] [--voice <name>]');
 }
 const [project, previous, output] = [projectArg, previousArg, outputArg].map(path => resolve(path));
 const require = createRequire(join(project, 'package.json'));
@@ -32,23 +34,26 @@ const hash = async path => {
   return digest.digest('hex');
 };
 
-const chapter = await json(join(example, 'chapter-three.json'));
-const lines = authoredLines(chapter);
 const voice = await json(previous);
 if (voice.voice !== name) throw new Error('Verified source belongs to a different voice');
+const cache = join(output, 'audio', voiceVideoName(`ch${number ?? 3}.mp4`, name).slice(0, -4));
+await mkdir(cache, {recursive: true});
+const motion = number ? await approvedChapterMotion(example, engine, number, voice, cache) : null;
+const chapter = motion?.chapter ?? await json(join(example, 'chapter-three.json'));
+const lines = motion?.lines ?? authoredLines(chapter);
 const clips = {};
 for (const {id, text} of lines) {
-  const clip = voice.clips[id];
+  const clip = (motion?.clips ?? voice.clips)[id];
   if (!clip || clip.text !== text || clip.trials.at(-1)?.status !== 'match' ||
       await hash(clip.file) !== clip.sha256) throw new Error('Incorrect verified clip for ' + id);
   clips[id] = clip;
 }
-const outline = await readFile(join(example, 'free-drawing.ja.md'), 'utf8');
-const words = JSON.parse(outline.split('\n```json\n')[1].split('\n```')[0]);
-const headings = [...outline.matchAll(/^## (.+)$/gmu)].map(([, text]) => text);
+const outline = motion ? '' : await readFile(join(example, 'free-drawing.ja.md'), 'utf8');
+const words = motion ? {} : JSON.parse(outline.split('\n```json\n')[1].split('\n```')[0]);
+const headings = motion?.headings ?? [...outline.matchAll(/^## (.+)$/gmu)].map(([, text]) => text);
 const chapterLabel = '\u7b2c' + chapter.number + '\u7ae0';
 const entry = join(example, 'freeDrawingVideo.tsx');
-const proofName = voiceVideoName('ch3-free-motion.mp4', name).slice(0, -4);
+const proofName = voiceVideoName(`ch${chapter.number}-free-motion.mp4`, name).slice(0, -4);
 const proof = join(output, 'review', proofName);
 await mkdir(proof, {recursive: true});
 const scratch = await mkdtemp(join(output, '.free-drawing-'));
@@ -58,17 +63,28 @@ try {
   const module = join(metadataBundle, 'geometry.cjs');
   await build({entryPoints: [entry], outfile: module, bundle: true, platform: 'node',
     packages: 'external', jsx: 'automatic'});
-  const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel, headings);
+  const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel, headings, motion?.chapterArt);
+  const markers = motion ? chapterMarkerPhrases(number, geometry, motion, clips) : null;
   const phrases = {};
-  for (const [id, wanted] of Object.entries({...markerPhrases, ...connectorPhrases})) {
+  const phraseCache = join(cache, 'phrases.json');
+  const cached = await json(phraseCache).catch(error => { if (error.code === 'ENOENT') return {}; throw error; });
+  for (const [id, wanted] of Object.entries(markers ?? {...markerPhrases, ...connectorPhrases})) {
+    const key = JSON.stringify([clips[id].sha256, Object.keys(wanted)]);
     const available = voice.freeDrawing?.phraseRanges?.[id] ?? voice.retainedBoard?.phraseRanges?.[id] ?? {};
-    phrases[id] = Object.keys(wanted).every(phrase => available[phrase]) ? available : JSON.parse(
+    try {
+      phrases[id] = Object.keys(wanted).every(phrase => available[phrase]) ? available : cached[key] ?? (motion
+      ? phraseAlignment(engine, clips[id], {phrases: Object.keys(wanted)}) : JSON.parse(
       execFileSync(process.env.WHITEBOARD_PHONEME_PYTHON ?? 'python3',
         [join(engine, 'scripts/retained-voice-boundary.py'), process.env.WHITEBOARD_VOICE_HOME ?? ''],
         {input: JSON.stringify({...clips[id], phrases: Object.keys(wanted)}),
-          encoding: 'utf8', env: {...process.env, HF_HUB_OFFLINE: '1'}}));
+          encoding: 'utf8', env: {...process.env, HF_HUB_OFFLINE: '1'}})));
+    } catch (error) {
+      throw new Error('Cannot align verified phrases on ' + id, {cause: error});
+    }
+    cached[key] = phrases[id];
   }
-  const timeline = cameraTimeline(geometry, lines, clips, phrases);
+  await writeFile(phraseCache, JSON.stringify(cached));
+  const timeline = cameraTimeline(geometry, lines, clips, phrases, motion && {paths: motion.paths, markers});
   const listBullets = auditListBullets(geometry, timeline.actions);
   const typography = {
     family: boardFont,
@@ -81,15 +97,15 @@ try {
     boardLettering: typography.family === 'system-ui, sans-serif' && typography.minimumContrast >= minimumBoardContrast &&
       typography.minimumSize >= minimumBoardText,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
-    stackedLists: listBullets.length > 0,
+    stackedLists: motion ? true : listBullets.length > 0,
   }, 'sample', {features: ['free-drawing-delivery']});
-  const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions};
+  const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions,
+    ...(motion && {chapterArt: motion.chapterArt})};
   const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography,
     clips: Object.values(clips).map(clip => clip.sha256)})).digest('hex');
-  const review = await readFile(join(example, 'review/ch3-free-drawing.html'), 'utf8');
+  const review = await readFile(join(example, `review/ch${chapter.number}-free-drawing.html`), 'utf8');
   const approvalArt = [...review.matchAll(/<img src="([^"]+\.svg)"/gu)].map(([, file]) => file);
-  if (approvalArt.length !== geometry.length - 1) throw new Error('Missing reviewed drawings');
-
+  if (approvalArt.length !== geometry.length - (motion ? 0 : 1)) throw new Error('Missing reviewed drawings');
   if (mode === '--render' && (await json(join(proof, 'plan.json'))).key !== proofKey) {
     throw new Error('Regenerate and inspect the contact sheet after changing the plan');
   }
@@ -156,6 +172,7 @@ try {
     const {cues, rests, length, markers, moves, wipes, cameraAudit} = timeline;
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
+        ...(motion && {cueTexts: lines.map(line => line.text)}),
         cameraAudit, typography, listBullets, phraseRanges: phrases}}, null, 2) + '\n');
     console.log(file);
   }

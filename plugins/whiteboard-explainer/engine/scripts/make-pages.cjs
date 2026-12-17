@@ -207,7 +207,9 @@ function writeSceneList(story, requireNarration = false) {
       const original = story.chapters[chapter.number - 1];
       const report = chapter.report;
       const expected = report?.retainedBoard ? retainedReviewLines(chapter) :
-        original.approvedStills ? authoredLines(original) : narrationLines(story, original);
+        original.approvedStills ? authoredLines(original) :
+          report?.freeDrawing ? require('./check-free-drawing-video.cjs').recordedLines(original, report.cues, report.clips) :
+            narrationLines(story, original);
       if (!chapter.video || report?.voice !== 'female' || !(report.fps > 0) ||
         JSON.stringify(report.cues?.map(cue => cue.id)) !== JSON.stringify(expected.map(line => line.id)) ||
         !expected.every(line => report.clips?.[line.id]?.text === line.text)) {

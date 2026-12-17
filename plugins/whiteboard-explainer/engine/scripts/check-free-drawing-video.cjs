@@ -7,6 +7,7 @@ const {captionMetrics, captionProblems, rgbFrame} = require('./check-presentatio
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
 const {voiceVideoName} = require('./narration.cjs');
+const {captionId} = require('./story.cjs');
 const {boardFont, minimumBoardContrast} = require('../src/videos/styles-v2/board-typography.cjs');
 const {minimumBoardText} = require('./free-drawing-camera.cjs');
 
@@ -20,7 +21,7 @@ const at = (file, index, fps) => execFileSync('ffmpeg', ['-nostdin', '-v', 'erro
 function checkFreeDrawingVideo(file, review, chapter, voice) {
   const report = json(file + '.narration.json');
   const {fps, cues, clips, freeDrawing} = report;
-  const proofName = voiceVideoName('ch3-free-motion.mp4', voice).slice(0, -4);
+  const proofName = voiceVideoName(`ch${chapter.number}-free-motion.mp4`, voice).slice(0, -4);
   if (report.voice !== voice || freeDrawing.chapter !== chapter.id || freeDrawing.proof !== proofName || fps !== 30) {
     throw new Error('Wrong chapter, spoken track or free-drawing review');
   }
@@ -32,7 +33,8 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   for (const key of ['moves', 'wipes', 'markers', 'cameraAudit', 'typography', 'listBullets']) {
     if (JSON.stringify(plan[key]) !== JSON.stringify(freeDrawing[key])) throw new Error('Unreviewed ' + key);
   }
-  if (!plan.listBullets?.length || plan.listBullets.some(count => !Number.isInteger(count) || count < 2)) {
+  if (!Array.isArray(plan.listBullets) || (chapter.number === 3 && !plan.listBullets.length) ||
+      plan.listBullets.some(count => !Number.isInteger(count) || count < 2)) {
     throw new Error('Missing proof of the stacked board lists');
   }
   const {typography} = plan;
@@ -42,7 +44,10 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   }
   if (plan.moves.some(move => !move.reason || move.end <= move.start ||
       !rests.some(rest => rest.id === move.id && rest.part === move.part))) throw new Error('Unmotivated camera move');
-  const lines = authoredLines(chapter);
+  const lines = chapter.openingCaptions ? authoredLines(chapter) : recordedLines(chapter, cues, clips);
+  if (!chapter.openingCaptions && JSON.stringify(lines.map(line => line.text)) !== JSON.stringify(freeDrawing.cueTexts)) {
+    throw new Error('The rendered cue text differs from the approved script');
+  }
   if (cues.length !== lines.length) throw new Error('Wrong number of narration cues');
   const opening = json(file + '.opening.json');
   if (opening.sha256 !== digest(file) || opening.caption !== lines[0].text ||
@@ -62,7 +67,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     const next = cues.find(cue => cue.start >= wipe.start);
     if (!next || next.start < wipe.end) throw new Error('Narration starts before erasing finishes');
   }
-  if (plan.wipes[0]?.part !== 0 || plan.wipes[0]?.end !== cues[1]?.start) {
+  if (plan.wipes[0]?.part !== 0 || plan.wipes[0].start < cues[0].end || plan.wipes[0].end > cues[1]?.start) {
     throw new Error('Content must start on a clean board after the chapter title');
   }
   for (const [i, line] of lines.entries()) {
@@ -122,7 +127,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   }
   for (const marker of freeDrawing.markers) {
     const {bounds: b, camera, start, end, onset, latest} = marker;
-    if (start < onset || start - onset > .15 * fps || end > latest) throw new Error('Marker timing: ' + marker.id);
+    if (Math.abs(start - onset) > .15 * fps || end > latest) throw new Error('Marker timing: ' + marker.id);
     const before = at(file, start - 1, fps), after = at(file, end, fps);
     const during = at(file, start + 1, fps);
     const scale = width / camera.width;
@@ -159,4 +164,25 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     centering, crossRatios, speechSync, lastSecond, deliveryFormat: true};
 }
 
-module.exports = {checkFreeDrawingVideo};
+function recordedLines(chapter, cues, clips) {
+  const boundary = chapter.openingNarration.indexOf('\u3002') + 1;
+  const narration = [
+    ['title', chapter.openingNarration.slice(0, boundary)],
+    ['title-part-2', chapter.openingNarration.slice(boundary)],
+    ...chapter.scenes.flatMap(scene => scene.captions.map((caption, i) => [captionId(scene, i), caption.narration])),
+  ];
+  const lines = [];
+  for (const [id, speech] of narration) {
+    const segments = [id];
+    for (let n = 2; id !== 'title' && cues[lines.length + segments.length]?.id === `${id}-part-${n}`; n++) {
+      segments.push(`${id}-part-${n}`);
+    }
+    if (segments.map(key => clips[key]?.text).join('') !== speech) {
+      throw new Error('Recorded captions do not reconstruct narration for ' + id);
+    }
+    for (const key of segments) lines.push({id: key, text: clips[key].text});
+  }
+  return lines;
+}
+
+module.exports = {checkFreeDrawingVideo, recordedLines};

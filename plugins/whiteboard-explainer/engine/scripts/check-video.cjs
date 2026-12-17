@@ -359,7 +359,11 @@ if (require.main === module) {
         const {checkRetainedVideo} = require('./check-retained-video.cjs');
         for (const {file, board, id} of outputs) {
           if (boardReport(file).freeDrawing) {
-            const chapter = require('./authored-chapter.cjs').authoredChapter()?.chapter;
+            const authored = require('./authored-chapter.cjs').authoredChapter()?.chapter;
+            const chapters = readStory().chapters;
+            const configured = chapters.findIndex(chapter => chapter.id === id);
+            const chapter = authored?.id === id ? authored :
+              configured >= 0 ? {...chapters[configured], number: configured + 1} : null;
             if (chapter?.id !== id) throw new Error('Missing authored chapter for free drawing: ' + id);
             const {checkFreeDrawingVideo} = require('./check-free-drawing-video.cjs');
             console.log(JSON.stringify(checkFreeDrawingVideo(file, review, chapter, voice)));

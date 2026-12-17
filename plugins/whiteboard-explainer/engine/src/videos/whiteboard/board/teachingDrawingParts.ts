@@ -161,7 +161,7 @@ export function highlightedSentence(id: string, words: readonly string[], x: num
   });
 }
 
-export function sentenceTypeHighlights(words: readonly Stroke[], kinds: ReadonlyMap<string, EntityKind>) {
+export function sentenceTypeHighlights(words: readonly Stroke[], kinds: ReadonlyMap<string, EntityKind>, showTip = false) {
   return words.flatMap(word => {
     const {text = '', textSize: size, textLeft: left, y} = word.mark!;
     if (size === undefined || left === undefined) return [];
@@ -177,7 +177,7 @@ export function sentenceTypeHighlights(words: readonly Stroke[], kinds: Readonly
         draw: (progress: number) => createElement(SourceHighlight, {
           left: left + offset, y, width, size, color: sourceHighlightColor(kind),
           progress: Math.max(0, Math.min(1, progress * ratio - offset / width)),
-          showTip: false,
+          showTip,
         }),
       }];
     });
