@@ -96,6 +96,7 @@ const isQuestion = text => /[?\uff1f]$/u.test(text.trim());
 function headingProblems(heading, leadingHeadlines, questionHeading = false) {
   const problems = [];
   if (!heading.trim() || /[\r\n]/u.test(heading)) problems.push('Use one line for the heading');
+  if (/[\u3001\u3002]/u.test(heading)) problems.push('Heading contains a Japanese comma or full stop');
   if (questionHeading && !isQuestion(heading)) problems.push('Use the opening question as the heading');
   for (const line of leadingHeadlines) {
     if (headingKey(heading) === headingKey(line)) problems.push('The next headline repeats the heading');

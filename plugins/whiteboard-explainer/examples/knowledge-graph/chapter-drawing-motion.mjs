@@ -7,6 +7,37 @@ import {join} from 'node:path';
 const authoredJSON = async file => JSON.parse((await readFile(file, 'utf8')).split('~~~json\n')[1].split('\n~~~')[0]);
 const digest = async file => createHash('sha256').update(await readFile(file)).digest('hex');
 
+function resolvedArt(art, quotes) {
+  return art?.map(([id, attached, ...marks]) => [id, attached, ...marks.map(mark => {
+    const field = mark[0] === 'doc' ? 2 : mark[0] === 'quote' ? 1 : -1;
+    if (field < 0 || typeof mark[field] !== 'string') return mark;
+    const quote = quotes[mark[field].slice(1)];
+    if (!quote) throw new Error('Unknown drawing quote: ' + mark[field]);
+    return mark.map((value, i) => i === field ? quote : value);
+  })]) ?? null;
+}
+
+export async function authoredDrawingMotion(example, entry, lines, clips) {
+  const plan = await authoredJSON(join(example, entry.plan));
+  const art = await authoredJSON(join(example, entry.artwork));
+  const quotes = await authoredJSON(join(example, 'chapter-document-drawings.ja.md'));
+  const {cues, markers, connectorEnds, series, annotations = [], readingHolds = {}} =
+    JSON.parse(await readFile(join(example, entry.motion), 'utf8'));
+  const ids = plan.flatMap(drawing => drawing.lines);
+  if (art.length !== plan.length || JSON.stringify(ids) !== JSON.stringify(lines.map(line => line.id)) ||
+      ids.some(id => !Array.isArray(cues[id])) || Object.keys(cues).length !== lines.length ||
+      Object.entries(readingHolds).some(([id, seconds]) => !ids.includes(id) || !Number.isFinite(seconds) || seconds <= 0)) {
+    throw new Error('The drawing and motion must cover every reviewed caption in order');
+  }
+  return {
+    chapter: entry.chapter, lines, clips, chapterArt: art.map(part => resolvedArt(part, quotes)),
+    headings: plan.map(part => part.title),
+    paths: plan.map(part => ({lines: part.lines.map(id => [id, ...cues[id]])})),
+    headlines: plan.map(({questionHeading}) => ({questionHeading})),
+    markers, connectorEnds, series, annotations, readingHolds,
+  };
+}
+
 // Each row is one approved drawing. Space-separated groups enter on the indicated
 // pre-existing recorded cue, including the sentence breaks in the narration sidecar.
 const entranceOrder = {
@@ -50,11 +81,7 @@ export async function approvedChapterMotion(example, engine, number, voice, cach
   const quotes = await authoredJSON(join(example, 'chapter-document-drawings.ja.md'));
   const references = await authoredJSON(join(example, 'chapter-marker-phrases.ja.md'));
   const headings = drawings.map(drawing => drawing.title);
-  const chapterArt = drawings.map(drawing => drawing.art?.map(([id, attached, ...marks]) =>
-    [id, attached, ...marks.map(mark => {
-      const field = mark[0] === 'doc' ? 2 : mark[0] === 'quote' ? 1 : null;
-      return field === null ? mark : mark.map((value, i) => i === field ? quotes[value.slice(1)] : value);
-    })]) ?? null);
+  const chapterArt = drawings.map(drawing => resolvedArt(drawing.art, quotes));
   const clips = {...voice.clips};
   const boundary = chapter.openingNarration.indexOf('\u3002') + 1;
   const openingCaptions = [chapter.openingNarration.slice(0, boundary), chapter.openingNarration.slice(boundary)];

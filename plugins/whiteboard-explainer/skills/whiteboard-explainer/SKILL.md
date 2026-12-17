@@ -37,7 +37,7 @@ Declare ordered peer items and draw each item to completion in its visible readi
 
 Declare the subject and spoken phrase for each supplementary annotation and each label taught separately from its drawing. Finish the subject's artwork and text first. Start introduced labels at the verified phrase onset or within 0.15 seconds after it. Write related labels in reading order before the phrase ends. Audit the complete schedule and compare frames before and after the pen work.
 
-Name what the drawing shows in a short, natural heading. Use the opening question as the only headline when the part answers it. Check repeated headline text and review paraphrases and phrasing by eye.
+Name what the drawing shows in a short, natural heading. Leave Japanese commas and full stops out of it. Use the opening question as the only headline when the part answers it. Check repeated headline text and review paraphrases and phrasing by eye.
 
 Use local ink coordinates. Align labels with their own subjects, keep related marks close, and keep a sequence moving in one reading direction. Check painted bounds for overlap, orphan strokes, nearest-subject labels, short clear leaders, arrow geometry and at least 4.5:1 text contrast. Give each free-drawing stroke an owning part and declare how the parts connect to the main drawing. The sample renderer checks reachability and measures the gap at each declared attachment. Inspect each drawing at full size before sharing.
 

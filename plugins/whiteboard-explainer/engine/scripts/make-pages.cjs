@@ -282,7 +282,7 @@ function writeSceneList(story, requireNarration = false) {
     const retained = report?.retainedBoard;
     const stills = scene.captions.flatMap((caption, index) => {
       const id = reviewId(scene, index);
-      if (report?.freeDrawing?.proof === 'ch3-free-motion') {
+      if (scene.approvedStills && report?.freeDrawing?.proof === `ch${number}-free-motion`) {
         const file = report.freeDrawing.proof + '/' + id + '.png';
         if (!existsSync(join(folder, file))) throw new Error('Missing free-drawing still: ' + file);
         return '<figure><a href="' + file + '" data-still><img src="' + file + '" width="1920" height="1080" loading="lazy" alt="' +

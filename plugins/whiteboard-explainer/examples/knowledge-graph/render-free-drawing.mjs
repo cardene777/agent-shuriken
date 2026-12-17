@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {auditListBullets, cameraTimeline, connectorPhrases, fps, markerPhrases} from './free-drawing-camera.mjs';
-import {approvedChapterMotion, chapterMarkerPhrases, phraseAlignment} from './chapter-drawing-motion.mjs';
+import {approvedChapterMotion, authoredDrawingMotion, chapterMarkerPhrases, phraseAlignment} from './chapter-drawing-motion.mjs';
 import {readingSeries} from './reading-series.mjs';
 import {checkReadingOrder, headingProblems, resolveAnnotations} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
@@ -15,17 +15,19 @@ const engine = resolve(example, '../../engine');
 const {voiceOption, voiceVideoName} = createRequire(import.meta.url)(join(engine, 'scripts/narration.cjs'));
 const {voice: name, selection} = voiceOption(process.argv.slice(2));
 const [projectArg, previousArg, outputArg, audio, mode, flag, value] = selection;
-const number = flag === '--chapter' && ['1', '2'].includes(value) ? Number(value) : null;
+const number = flag === '--chapter' && /^[1-9]\d*$/u.test(value ?? '') ? Number(value) : null;
 if (audio !== '--reuse-audio' || !['--audit', '--proof', '--render'].includes(mode) || (flag && !number)) {
-  throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --audit|--proof|--render [--chapter 1|2] [--voice <name>]');
+  throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --audit|--proof|--render [--chapter number] [--voice <name>]');
 }
 const [project, previous, output] = [projectArg, previousArg, outputArg].map(path => resolve(path));
 const require = createRequire(join(project, 'package.json'));
 const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
-const {authoredLines} = require(join(engine, 'scripts/authored-chapter.cjs'));
+const {authoredLines, freeDrawingChapters} = require(join(engine, 'scripts/authored-chapter.cjs'));
+const {requireStepReview} = require(join(engine, 'scripts/review-gate.cjs'));
 const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/check-final-drawings.cjs'));
+const {rgbFrame} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {afterPauseEdits} = require(join(engine, 'scripts/spoken-drawing.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
@@ -35,6 +37,10 @@ const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/style
 const {frameIsCentered, minimumBoardText} = require(join(engine, 'scripts/free-drawing-camera.cjs'));
 const {video: [, filter, ...encode], container} = require(join(engine, 'scripts/browser-encode.json'));
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
+const reviewed = freeDrawingChapters(example).find(item => item.chapter.number === number);
+if (number > 3 && !reviewed) throw new Error('No reviewed drawing chapter: ' + number);
+if (reviewed) requireStepReview(await readFile(join(example, 'review-log', reviewed.reviewLog), 'utf8'),
+  mode === '--render' ? 5 : 4);
 const hash = async path => {
   const digest = createHash('sha256');
   for await (const chunk of createReadStream(path)) digest.update(chunk);
@@ -45,7 +51,8 @@ const voice = await json(previous);
 if (voice.voice !== name) throw new Error('Verified source belongs to a different voice');
 const cache = join(output, 'audio', voiceVideoName(`ch${number ?? 3}.mp4`, name).slice(0, -4));
 await mkdir(cache, {recursive: true});
-const motion = number ? await approvedChapterMotion(example, engine, number, voice, cache) : null;
+const motion = reviewed ? await authoredDrawingMotion(example, reviewed, authoredLines(reviewed.chapter), voice.clips)
+  : number && number < 3 ? await approvedChapterMotion(example, engine, number, voice, cache) : null;
 const chapter = motion?.chapter ?? await json(join(example, 'chapter-three.json'));
 const lines = motion?.lines ?? authoredLines(chapter);
 let clips = {};
@@ -72,8 +79,9 @@ try {
     packages: 'external', jsx: 'automatic'});
   const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel, headings, motion?.chapterArt);
   const declarations = await readFile(join(example, 'board-annotations.ja.md'), 'utf8');
-  const annotations = resolveAnnotations(geometry, JSON.parse(declarations.split('~~~json\n')[1].split('\n~~~')[0])[chapter.number]);
-  const markers = motion ? chapterMarkerPhrases(number, geometry, motion, clips) : null;
+  const annotations = resolveAnnotations(geometry, motion?.annotations ??
+    JSON.parse(declarations.split('~~~json\n')[1].split('\n~~~')[0])[chapter.number]);
+  const markers = reviewed ? motion.markers : motion ? chapterMarkerPhrases(number, geometry, motion, clips) : null;
   const phrases = {};
   const phraseCache = join(cache, 'phrases.json');
   const cached = await json(phraseCache).catch(error => { if (error.code === 'ENOENT') return {}; throw error; });
@@ -104,9 +112,10 @@ try {
   const aligned = Object.fromEntries(Object.entries(phrases).map(([id, wanted]) => [id,
     Object.fromEntries(Object.entries(wanted).map(([phrase, range]) =>
       [phrase, range.map(seconds => afterPauseEdits(seconds, unpaced[id].speechEdit ? [] : clips[id].speechEdit?.removed ?? []))]))]));
-  const series = readingSeries(chapter.number);
-  const timeline = cameraTimeline(geometry, lines, clips, aligned, motion && {paths: motion.paths, markers, series}, annotations);
-  const connectorEnds = checkConnectorEnds(geometry, timeline.actions,
+  const series = motion?.series ?? readingSeries(chapter.number);
+  const timeline = cameraTimeline(geometry, lines, clips, aligned,
+    motion && {paths: motion.paths, markers, series, readingHolds: motion.readingHolds}, annotations);
+  const connectorEnds = checkConnectorEnds(geometry, timeline.actions, motion?.connectorEnds ??
     (await json(join(example, 'connector-ends.json')))[chapter.number]);
   const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, aligned, fps);
   const headingsAudit = headings.flatMap((heading, i) => {
@@ -145,7 +154,8 @@ try {
     visibleReadingOrder: readingOrder.problems.length === 0,
     spokenAnnotations: readingOrder.annotations.length === annotations.length && readingOrder.problems.every(problem => !problem.annotation),
     singleNaturalHeading: headingsAudit.length === 0,
-  }, 'sample', {features: ['free-drawing-delivery']});
+    ...(reviewed && {chapterStepReview: true}),
+  }, 'sample', {features: ['free-drawing-delivery', ...(reviewed ? ['step-reviewed-delivery'] : [])]});
   const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions,
     ...(motion && {chapterArt: motion.chapterArt})};
   const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography, connectorEnds,
@@ -191,7 +201,12 @@ try {
         '-tile', '4x', '-geometry', '320x180+6+11', '-background', '#e8e8e8',
         join(proof, 'contact-' + (i / 16 + 1) + '.png')]);
     }
-    const unchangedFinals = verifyFinalDrawings(proof, timeline.rests, expectedFinals);
+    if (reviewed && !expectedFinals) {
+      const candidates = Object.fromEntries(finalDrawingRests(timeline.rests).map(({id}) =>
+        [id, createHash('sha256').update(rgbFrame(join(proof, id + '.png'))).digest('hex')]));
+      await writeFile(join(proof, 'candidate-finals.json'), JSON.stringify(candidates, null, 2) + '\n');
+    }
+    const unchangedFinals = reviewed && !expectedFinals ? 0 : verifyFinalDrawings(proof, timeline.rests, expectedFinals);
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
       cameraAudit: timeline.cameraAudit, cameraProof: timeline.cameraProof, unchangedFinals, typography, listBullets, readingOrder, headingsAudit, connectorEnds}, null, 2));
@@ -222,7 +237,7 @@ try {
     const cameraProofHash = createHash('sha256').update(JSON.stringify(cameraProof)).digest('hex');
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
-        ...(motion && {cueTexts: lines.map(line => line.text)}),
+        ...(motion && !reviewed && {cueTexts: lines.map(line => line.text)}),
         cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, phraseRanges: aligned}}, null, 2) + '\n');
     console.log(file);
   }

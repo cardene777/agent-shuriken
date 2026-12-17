@@ -16,11 +16,25 @@ const story = readStory();
 require('./script-terms.cjs').checkProjectTerms(join(__dirname, '..'));
 if (process.argv[2] === '--chapter') {
   const {authoredChapter, checkAuthoredBoards} = require('./authored-chapter.cjs');
-  const authored = authoredChapter();
+  const authored = authoredChapter(process.argv[3]);
   if (authored?.chapter.id === process.argv[3] && process.argv.length === 4) {
     const {existsSync, readFileSync} = require('node:fs');
     const review = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '../out/review');
     const ledger = join(__dirname, '../approved.json');
+    if (authored.freeDrawing) {
+      const folder = join(review, authored.chapter.approvedStills);
+      const plan = JSON.parse(readFileSync(join(folder, 'plan.json'), 'utf8'));
+      const {verifyFinalDrawings} = require('./check-final-drawings.cjs');
+      const {requireStepReview} = require('./review-gate.cjs');
+      requireStepReview(readFileSync(join(__dirname, '../review-log', authored.reviewLog), 'utf8'), 4);
+      const hashes = JSON.parse(readFileSync(join(__dirname, '../approved-final-frames.json'), 'utf8'));
+      const count = verifyFinalDrawings(folder, plan.rests, hashes[authored.chapter.number]);
+      if (!plan.readingOrder.groups || plan.readingOrder.problems.length || plan.connectorEnds.problems.length) {
+        throw new Error('Free-drawing proof has open board findings');
+      }
+      console.log('Board checks passed for ' + count + ' completed free drawings');
+      process.exit(0);
+    }
     const unitRevision = existsSync(ledger) && JSON.parse(readFileSync(ledger, 'utf8')).boardReview?.unitBoards?.[authored.chapter.id];
     if (unitRevision) {
       const board = JSON.parse(readFileSync(join(review, `ch${authored.chapter.number}-unit-board`, 'checks.json'), 'utf8'));

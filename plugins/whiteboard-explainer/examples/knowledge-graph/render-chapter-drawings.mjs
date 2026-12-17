@@ -4,14 +4,18 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const [projectArg, ...args] = process.argv.slice(2);
-if (!projectArg || args.some(value => !['1', '2'].includes(value))) {
-  throw new Error('Usage: render-chapter-drawings.mjs <scaffolded-project> [1] [2]');
+if (!projectArg || args.some(value => !/^(?:[12]|[4-9]\d*|[1-3]\d+)$/u.test(value))) {
+  throw new Error('Usage: render-chapter-drawings.mjs <scaffolded-project> [chapter-number]');
 }
 
 const project = resolve(projectArg);
 const example = dirname(fileURLToPath(import.meta.url));
 const review = join(example, 'review');
 const rootRequire = createRequire(join(project, 'package.json'));
+const engine = resolve(example, '../../engine');
+const {freeDrawingChapters, authoredLines} = rootRequire(join(engine, 'scripts/authored-chapter.cjs'));
+const {headingProblems} = rootRequire(join(engine, 'scripts/free-drawing-reading-order.cjs'));
+const {requireStepReview} = rootRequire(join(engine, 'scripts/review-gate.cjs'));
 const {build} = createRequire(rootRequire.resolve('@remotion/bundler'))('esbuild');
 const story = JSON.parse(await readFile(join(example, 'story.json'), 'utf8'));
 const css = (await readFile(join(review, 'ch3-free-drawing.html'), 'utf8')).match(/<style>([\s\S]*?)<\/style>/u)?.[1];
@@ -82,15 +86,28 @@ try {
   const {chapterDrawing} = rootRequire(module);
   const problems = [];
   for (const number of (args.length ? args : ['1', '2'])) {
-    const chapter = story.chapters[Number(number) - 1];
-    const captions = captionsFor(chapter);
-    const parts = await jsonFrom(Number(number) === 1 ? 'chapter-one-drawings.ja.md' : 'chapter-two-drawings.ja.md');
+    const reviewed = freeDrawingChapters(example).find(item => item.chapter.number === Number(number));
+    const chapter = reviewed?.chapter ?? story.chapters[Number(number) - 1];
+    if (!chapter) throw new Error('No configured drawing chapter: ' + number);
+    if (reviewed) requireStepReview(await readFile(join(example, 'review-log', reviewed.reviewLog), 'utf8'), 3);
+    const captions = reviewed ? new Map(authoredLines(chapter).map(({id, text}) => [id, text])) : captionsFor(chapter);
+    let parts;
+    if (reviewed) {
+      const plan = await jsonFrom(reviewed.plan);
+      const art = await jsonFrom(reviewed.artwork);
+      if (art.length !== plan.length) throw new Error('Artwork does not cover the reviewed plan');
+      parts = plan.map((part, i) => ({...part, art: art[i]}));
+    } else {
+      parts = await jsonFrom(Number(number) === 1 ? 'chapter-one-drawings.ja.md' : 'chapter-two-drawings.ja.md');
+    }
     if (JSON.stringify(parts.flatMap(part => part.lines.flatMap(expand))) !== JSON.stringify([...captions.keys()])) {
       throw new Error('Chapter ' + number + ': narration cues must occur once in the approved order');
     }
     const start = problems.length;
     const rendered = parts.map((part, i) => {
       try {
+        const invalidHeading = headingProblems(part.title, [], part.questionHeading);
+        if (invalidHeading.length) throw new Error(invalidHeading.join('; '));
         const art = part.art?.map(([id, attachments, ...marks]) => [id, attachments, ...marks.map(resolveQuote)]);
         const frame = chapterDrawing(chapter.title, '\u7b2c' + number + '\u7ae0', part.title, art);
         console.log('Chapter ' + number + ' part ' + (i + 1) + ': min ' + frame.smallestText.toFixed(1) +

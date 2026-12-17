@@ -359,7 +359,7 @@ if (require.main === module) {
         const {checkRetainedVideo} = require('./check-retained-video.cjs');
         for (const {file, board, id} of outputs) {
           if (boardReport(file).freeDrawing) {
-            const authored = require('./authored-chapter.cjs').authoredChapter()?.chapter;
+            const authored = require('./authored-chapter.cjs').authoredChapter(id)?.chapter;
             const chapters = readStory().chapters;
             const configured = chapters.findIndex(chapter => chapter.id === id);
             const chapter = authored?.id === id ? authored :

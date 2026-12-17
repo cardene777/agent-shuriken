@@ -210,7 +210,9 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const clip = clips[id];
       const start = index, speechEnd = start + Math.ceil(clip.seconds * fps);
       const begin = Math.ceil((clip.speechEdit?.onset ?? 0) * fps);
+      const readingHold = Math.ceil((chapterMotion?.readingHolds?.[id] ?? 0) * fps);
       const ends = Math.min(Math.floor((clip.speechEdit?.ends ?? clip.seconds) * fps),
+        speechEnd - start - readingHold,
         id === lines.at(-1).id ? speechEnd - start - closingUnderSpeech : Infinity);
       const pauses = (clip.speechEdit?.pauses ?? []).map(([a, b]) =>
         ({start: Math.floor(a * fps), end: Math.ceil(b * fps)}));
@@ -302,6 +304,9 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       };
       while (index < Math.min(speechEnd, finished)) drawFrame(caption);
       sampleAnnotations();
+      if (readingHold) {
+        pathSamples.push({id: 'completed-' + id, frame: frames.length, decoded: index});
+      }
       if (index < speechEnd) add(camera, part, caption, speechEnd - index);
       const crossStrokes = selected.filter(stroke => /-cross-(down|up)$/u.test(stroke.id));
       const cross = crossStrokes.length ? edges(crossStrokes.map(stroke => stroke.bounds)) : undefined;

@@ -2,6 +2,12 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const {checkReadingOrder, headingProblems, resolveAnnotations} = require('../engine/scripts/free-drawing-reading-order.cjs');
 
+test('headings reject Japanese commas and full stops', () => {
+  for (const mark of ['\u3001', '\u3002']) {
+    assert.match(headingProblems('First' + mark + 'second', []).join(), /Japanese comma or full stop/);
+  }
+});
+
 const geometry = [[{id: 'docs', strokes: [
   ...[1, 2, 3].map((id, i) => ({id: 'page-' + id, bounds: {x: 10, y: i * 80, width: 90, height: 75}})),
   {id: 'page-2-marker', marker: true},

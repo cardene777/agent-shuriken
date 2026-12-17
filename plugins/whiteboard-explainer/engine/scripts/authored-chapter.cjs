@@ -7,7 +7,26 @@ const project = join(__dirname, '..');
 const configFile = join(project, 'authored-chapter.json');
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 
-function authoredChapter() {
+function freeDrawingChapters(root = project) {
+  const manifest = join(root, 'free-drawing-chapters.json');
+  if (!existsSync(manifest)) return [];
+  const configs = json(manifest);
+  if (!Array.isArray(configs)) throw new Error('The free-drawing chapter manifest must be a list');
+  return configs.map(config => {
+    for (const key of ['story', 'plan', 'artwork', 'motion', 'reviewLog']) {
+      if (typeof config[key] !== 'string' || !/^[a-z0-9][a-z0-9.-]+$/u.test(config[key])) {
+        throw new Error('Invalid free-drawing chapter filename: ' + key);
+      }
+    }
+    const chapter = json(join(root, config.story));
+    if (!Number.isSafeInteger(chapter.number) || chapter.number < 4 || !chapter.id) {
+      throw new Error('Invalid free-drawing chapter number or ID');
+    }
+    return {...config, freeDrawing: true, chapter: {...chapter, approvedStills: `ch${chapter.number}-free-motion`}};
+  });
+}
+
+function legacyAuthoredChapter() {
   if (!existsSync(configFile)) return null;
   const config = json(configFile);
   if (![config.story, config.source, config.stills, config.proof].every(name =>
@@ -17,13 +36,21 @@ function authoredChapter() {
   return {...config, chapter: {...chapter, approvedStills: config.stills}};
 }
 
+function authoredChapter(id) {
+  const legacy = legacyAuthoredChapter();
+  if (!id || legacy?.chapter.id === id) return legacy;
+  return freeDrawingChapters().find(entry => entry.chapter.id === id) ?? null;
+}
+
 function withAuthoredChapter(story) {
-  const authored = authoredChapter();
-  if (!authored) return story;
-  if (authored.chapter.number !== story.chapters.length + 1 || story.chapters.some(chapter => chapter.id === authored.chapter.id)) {
-    throw new Error('An authored chapter must follow the chapters already in the story');
+  const chapters = [...story.chapters];
+  for (const {chapter} of [legacyAuthoredChapter(), ...freeDrawingChapters()].filter(Boolean)) {
+    if (chapter.number !== chapters.length + 1 || chapters.some(existing => existing.id === chapter.id)) {
+      throw new Error('An authored chapter must follow the chapters already in the story');
+    }
+    chapters.push(chapter);
   }
-  return {...story, chapters: [...story.chapters, authored.chapter]};
+  return {...story, chapters};
 }
 
 function authoredLines(chapter) {
@@ -126,10 +153,10 @@ function checkAuthoredVideo(authored, file, review, voice, checkAudioSilence) {
         return verdict.status !== 'match' || !['whole', 'split'].includes(verdict.method);
       })) throw new Error('The authored video report does not match the verified speech and stroke schedule');
   const story = withAuthoredChapter(require('./story.cjs').readStory());
-  require('./check-titles.cjs').verifyRenderedOpening(file, story, story.chapters.at(-1));
+  require('./check-titles.cjs').verifyRenderedOpening(file, story, story.chapters.find(chapter => chapter.id === authored.chapter.id));
   checkAudioSilence(file, lines, report.cues, FPS, report.storyboard.pauses);
   return require('./check-approved-storyboard.cjs').checkApprovedStoryboard(file, review, report, undefined, authored);
 }
 
-module.exports = {authoredChapter, withAuthoredChapter, authoredLines, authoredArtwork, checkAuthoredBoards,
+module.exports = {authoredChapter, freeDrawingChapters, withAuthoredChapter, authoredLines, authoredArtwork, checkAuthoredBoards,
   planAuthoredVideo, checkAuthoredVideo};

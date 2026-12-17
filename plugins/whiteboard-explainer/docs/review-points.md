@@ -26,7 +26,7 @@ Keep a Markdown log at `review-log/<chapter>.md`. Use the columns Step, Round, P
 | Point | Review |
 |---|---|
 | `artwork` | Inspect every rendered still and its contact sheet. Use the approved illustrated parts, hand-drawn strokes and palette. Check that related marks stay close, drawings remain legible and well occupied, and the chapter starts with just its numbered title. |
-| `lettering` | Use the original Gothic font and check size and 4.5:1 contrast. Use a short heading that names the drawing. Use the opening question as the heading when the part answers it. Review for repeated headlines, unattached labels and natural wording. |
+| `lettering` | Use the original Gothic font and check size and 4.5:1 contrast. Use a short heading that names the drawing. Check headings for Japanese commas and full stops. Use the opening question as the heading when the part answers it. Review for repeated headlines, unattached labels and natural wording. |
 | `geometry` | Check actual painted bounds for collisions, orphan strokes, misplaced labels and compressed or stretched groups. Check arrow heads, endpoints, port spacing and natural curves. Use separate connected arrows for merges and splits. Compare both strokes of a red cross for length and aspect. Measure filled bullets at 40–50% of cap height and review their left alignment. |
 | `visual-reference` | Compare the rendered stills at reading size with approved chapters 1–3. Check the hierarchy, line weight, illustration quality, legibility and meaningful use of space. |
 
