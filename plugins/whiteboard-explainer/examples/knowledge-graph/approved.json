@@ -4,6 +4,7 @@
     "revision": "6949b2fb",
     "chapters": {"what-is-a-graph": 21, "extract-with-rules": 35, "extract-without-patterns": 26},
     "unitBoards": {"extract-without-patterns": "be1b9ed0"},
+    "freeDrawings": {"extract-without-patterns": {"revision":"11b280b8","drawings":9}},
     "approvedCorrection": "Separate the known-pair and new-pattern labels from the researchers below by at least one label text height."
   },
   "decisions": [

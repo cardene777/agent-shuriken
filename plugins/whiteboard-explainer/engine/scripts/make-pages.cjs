@@ -112,6 +112,11 @@ function finishedUnitArtwork(directory, chapter) {
 }
 
 function chapterBoardLink(directory, chapter, lang) {
+  const freeDrawing = `ch${chapter.number}-free-drawing.html`;
+  if (chapter.report?.freeDrawing && existsSync(join(directory, freeDrawing))) {
+    const label = lang === 'ja' ? '説明ごとの白板を見る' : 'View the drawings by explanation';
+    return `<p class="board-review"><a href="${freeDrawing}">${label}</a></p>`;
+  }
   const filename = `ch${chapter.number}-board.html`;
   if (chapter.unitArtwork && existsSync(join(directory, filename))) {
     const label = lang === 'ja' ? '説明ごとの白板を見る' : 'View the teaching pages';
@@ -244,6 +249,12 @@ function writeSceneList(story, requireNarration = false) {
     const retained = report?.retainedBoard;
     const stills = scene.captions.flatMap((caption, index) => {
       const id = reviewId(scene, index);
+      if (report?.freeDrawing?.proof === 'ch3-free-motion') {
+        const file = report.freeDrawing.proof + '/' + id + '.png';
+        if (!existsSync(join(folder, file))) throw new Error('Missing free-drawing still: ' + file);
+        return '<figure><a href="' + file + '" data-still><img src="' + file + '" width="1920" height="1080" loading="lazy" alt="' +
+          escape(caption.text) + '"></a><figcaption><p>' + escape(caption.text) + '</p></figcaption></figure>';
+      }
       const unitStop = unitArtwork?.stops.get(id);
       if (unitStop) {
         const file = `${unitArtwork.folder}/${id}.png`;

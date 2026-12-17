@@ -10,6 +10,10 @@
 
 Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
 
+After approval, frame each small or medium drawing in one settled view. Let the finished drawing occupy about 70–85% of the usable width or height and balance the margins. Move through a large drawing in narration order and finish with its whole view. Leave clear space between drawings so the resting camera sees only its own artwork. Pan to fresh space and erase only to redraw. Wait at least 0.6 seconds after speech and drawing finish before moving. Use verified phrase timing to begin pointing within 0.15 seconds. Review the contact sheet of all settled views and path samples before encoding. Compare decoded settled samples and the last second with those references.
+
+In the chapter 3 example, run `render-free-drawing.mjs <project> <verified-narration.json> <output> --reuse-audio --proof` to generate the sheets. After reviewing them, use `--render` in place of `--proof`. The renderer checks the reused audio against the verified clip hashes.
+
 ## Checks for earlier export paths
 
 The frame, page layout and continuous-board packing checks in the following sections preserve existing exports. A natural-size drawing has no assigned cell, aspect ratio, viewport fill target, or neighboring drawing to pack against. Apply typography, contact, arrow and ink checks to the drawing itself. Apply screen and timing checks later when an approved drawing is filmed.

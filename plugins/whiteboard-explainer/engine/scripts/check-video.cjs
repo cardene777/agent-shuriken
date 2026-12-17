@@ -351,11 +351,21 @@ if (require.main === module) {
         id, file: join(review, '../video', `ch${index + 1}.mp4`),
         board: join(review, `ch${index + 1}${boardReview.unitBoards?.[id] ? '-unit' : ''}-board`),
       })).filter(({id}) => !selection.length || id === selection[1]);
-      if (outputs.length && outputs.every(({file}) => existsSync(sidecar(file)) &&
-        JSON.parse(readFileSync(sidecar(file), 'utf8')).retainedBoard)) {
+      const boardReport = file => existsSync(sidecar(file)) && JSON.parse(readFileSync(sidecar(file), 'utf8'));
+      if (outputs.length && outputs.every(({file}) => {
+        const report = boardReport(file);
+        return report?.retainedBoard || report?.freeDrawing;
+      })) {
         const {checkRetainedVideo} = require('./check-retained-video.cjs');
-        for (const {file, board} of outputs) {
-          console.log(JSON.stringify(checkRetainedVideo(file, board, ledger, voice, checkAudioSilence)));
+        for (const {file, board, id} of outputs) {
+          if (boardReport(file).freeDrawing) {
+            const chapter = require('./authored-chapter.cjs').authoredChapter()?.chapter;
+            if (chapter?.id !== id) throw new Error('Missing authored chapter for free drawing: ' + id);
+            const {checkFreeDrawingVideo} = require('./check-free-drawing-video.cjs');
+            console.log(JSON.stringify(checkFreeDrawingVideo(file, review, chapter, voice)));
+          } else {
+            console.log(JSON.stringify(checkRetainedVideo(file, board, ledger, voice, checkAudioSilence)));
+          }
         }
         return;
       }

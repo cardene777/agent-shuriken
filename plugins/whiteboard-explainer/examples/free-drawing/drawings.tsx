@@ -25,10 +25,10 @@ export function arrow(id: string, d: string, kind = 'straight', color = boardInk
   const points = [...design.proof.samples, ...design.proof.wings];
   const x = Math.min(...points.map(point => point.x)) - 6;
   const y = Math.min(...points.map(point => point.y)) - 6;
-  return {id, weight: 1, extent: {
+  return {id, weight: 1, inkLength: design.proof.length, extent: {
     x, y, width: Math.max(...points.map(point => point.x)) + 6 - x,
     height: Math.max(...points.map(point => point.y)) + 6 - y,
-  }, draw: () => <ArrowPart design={design} color={color}/>};
+  }, draw: progress => <ArrowPart design={design} progress={progress} color={color}/>};
 }
 
 export function markedWord(id: string, text: string, x: number, y: number, size: number): Piece[] {
