@@ -7,10 +7,11 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 function arrowWings(tip, tangent, width = arrowWidth) {
   const backwards = Math.atan2(-tangent.y, -tangent.x), size = width * wingRatio;
-  return [-opening / 2, opening / 2].map(offset => ({
-    x: tip.x + Math.cos(backwards + radians(offset)) * size,
-    y: tip.y + Math.sin(backwards + radians(offset)) * size,
-  }));
+  return [-opening / 2, opening / 2].map((offset, i) => {
+    const length = size + (i === 0 ? -.2 : .2);
+    return {x: tip.x + Math.cos(backwards + radians(offset)) * length,
+      y: tip.y + Math.sin(backwards + radians(offset)) * length};
+  });
 }
 
 function boxGap(p, b) {

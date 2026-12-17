@@ -13,7 +13,7 @@ const require = createRequire(join(project, 'package.json'));
 const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderStill, selectComposition} = require('@remotion/renderer');
 await mkdir(assets, {recursive: true});
-for (const path of [board + '/ArrowPart.tsx', board + '/arrowDesign.cjs', board + '/arrowDesign.d.cts', 'src/videos/whiteboard/kit.tsx']) {
+for (const path of [board + '/ArrowPart.tsx', board + '/arrowDesign.cjs', board + '/arrowDesign.d.cts', board + '/brushProfile.cjs', board + '/brushProfile.d.cts', 'src/videos/whiteboard/kit.tsx']) {
   await copyFile(join(engine, path), join(project, path));
 }
 await copyFile(join(source, 'src/arrowGallery.tsx'), join(project, 'src/arrowGallery.tsx'));

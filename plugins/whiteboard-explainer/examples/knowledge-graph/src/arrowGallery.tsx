@@ -1,9 +1,9 @@
 import {Composition, useCurrentFrame} from 'remotion';
-import {writingWidth} from './videos/whiteboard/kit';
+import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {Stage} from './videos/styles-v2/frame';
-import {useMemo} from 'react';
-import {ArrowPart, designArrow} from './videos/whiteboard/board/ArrowPart';
-import {arrowDesignProblems, type ArrowBox} from './videos/whiteboard/board/arrowDesign.cjs';
+import {ArrowPart, designArrow, traceBrushSeries} from './videos/whiteboard/board/ArrowPart';
+import {arrowDesignProblems, arrowWidth, type ArrowBox} from './videos/whiteboard/board/arrowDesign.cjs';
+import {compareBrush} from './videos/whiteboard/board/brushProfile.cjs';
 import {boardInk, letter} from './videos/whiteboard/board/teachingDrawingParts';
 import {enclosure} from './videos/whiteboard/part1/chapterCore';
 
@@ -44,7 +44,7 @@ const examples: Example[] = [
   {id: 'straight', title: '直線', boxes: [box('a', '原文', 540, 540), box('b', '取り出した組', 1380, 540)],
     routes: [edge('extract', 'straight', 'M718 540 H1202', 'a', 'b')], labels: [note('拾う', 960, 443)]},
   {id: 'arc', title: '浅い弧', boxes: [box('a', 'ピエール・キュリー', 510, 555, 490), box('b', 'ラジウム', 1380, 555)],
-    routes: [edge('discover', 'arc', 'M768 555 Q1005 420 1202 555', 'a', 'b')], labels: [note('発見した', 990, 388)]},
+    routes: [edge('discover', 'arc', 'M768 555 Q1005 420 1202 555', 'a', 'b')], labels: [note('発見した', 990, 432)]},
   {id: 'elbow', title: '角を丸めた折れ線', boxes: [box('a', '事実の表', 550, 358), box('b', '学ぶ例', 1300, 788)],
     routes: [edge('read', 'elbow', 'M728 358 H1195 Q1300 358 1300 463 V708', 'a', 'b')]},
   fan,
@@ -61,27 +61,36 @@ const examples: Example[] = [
     routes: [edge('improve', 'straight', 'M638 397 H789', 'a', 'b'),
       edge('test', 'elbow', 'M1181 397 H1402 Q1510 397 1510 505 V677', 'b', 'c')]},
 ];
-const data = examples.map(example => ({
-  id: example.id, title: example.title,
-  problems: [
-    ...example.boxes.filter(item => item.w - writingWidth(item.label, 49) < 32)
-      .map(item => item.id + ': box text needs at least 16 px on each side'),
-    ...arrowDesignProblems(example.routes.map(arrow => arrow.proof), example.boxes,
-      example.labels ?? [], example.junctions ?? []),
-  ],
-}));
+const parts = examples.map(example => example.boxes.map(item => ({
+  outline: enclosure(item.id, item.x, item.y, item.w, item.h, boardInk),
+  text: letter(item.id + '-text', item.label, item.x, item.y, 49),
+})));
+const data = examples.map((example, frame) => {
+  const boxInk = parts[frame].map(({outline}) => traceBrushSeries(outline.outlinePath!, 7));
+  const ink = example.routes.flatMap(arrow => arrow.traces.map(({d, phase}, i) => ({
+    id: arrow.proof.id + (i ? '-wing-' + i : '-shaft'),
+    ...compareBrush(traceBrushSeries(d, arrow.proof.width, phase), boxInk),
+  })));
+  return {
+    id: example.id, title: example.title, ink,
+    problems: [
+      ...example.boxes.filter(item => item.w - writingWidth(item.label, 49) < 32)
+        .map(item => item.id + ': box text needs at least 16 px on each side'),
+      ...arrowDesignProblems(example.routes.map(arrow => arrow.proof), example.boxes,
+        example.labels ?? [], example.junctions ?? []),
+      ...ink.flatMap(trace => trace.problems.map(problem => trace.id + ': ' + problem)),
+    ],
+  };
+});
 
 function Gallery() {
   const frame = useCurrentFrame();
   const example = examples[frame];
-  const boxes = useMemo(() => example.boxes.map(item => ({
-    outline: enclosure(item.id, item.x, item.y, item.w, item.h, boardInk),
-    text: letter(item.id + '-text', item.label, item.x, item.y, 49),
-  })), [example]);
+  const boxes = parts[frame];
   return <Stage background="#fffef8">
     {boxes.map(({outline, text}) => <g key={outline.id}>{outline.draw(1)}{text.draw(1)}</g>)}
     {example.routes.map(design => <ArrowPart key={design.proof.id} design={design}/>)}
-    {example.junctions?.map(({x, y}) => <circle key={x} cx={x} cy={y} r={9} fill={boardInk}/>)}
+    {example.junctions?.map(({x, y}) => <Trace key={x} d={`M${x - 2} ${y - 2} l4 4`} color={boardInk} width={arrowWidth * 1.7}/>)}
     {example.labels?.map(item => <g key={item.id}>{letter(item.id, item.label, item.x, item.y, 49).draw(1)}</g>)}
   </Stage>;
 }

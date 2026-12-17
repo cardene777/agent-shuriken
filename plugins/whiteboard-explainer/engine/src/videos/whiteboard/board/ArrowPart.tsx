@@ -1,5 +1,6 @@
 import {getLength, getPointAtLength, getTangentAtLength} from '@remotion/paths';
-import {Trace, type Point} from '../kit';
+import {Trace, pathSamples} from '../kit';
+import {brushSides, brushSeries} from './brushProfile.cjs';
 import {arrowWidth, arrowWings, type ArrowRoute} from './arrowDesign.cjs';
 import {boardInk} from './teachingDrawingParts';
 
@@ -12,20 +13,27 @@ export function designArrow({id, kind, d, source, target}: Part) {
   const tangent = getTangentAtLength(d, length - .001)!;
   const proof: ArrowRoute = {id, kind, source, target, length, samples, width: arrowWidth,
     wings: target ? arrowWings(tip, tangent) : []};
-  return {proof, d, tip};
+  const traces = [{d, phase: 0}, ...proof.wings.map((end, i) => ({
+    d: `M${tip.x} ${tip.y} L${end.x} ${end.y}`, phase: i === 0 ? 4 : 7,
+  }))];
+  return {proof, traces};
 }
 
 export function ArrowPart({design, progress = 1, color = boardInk}: {
   design: ReturnType<typeof designArrow>; progress?: number; color?: string;
 }) {
-  const {d, tip, proof} = design;
-  const paths = [d, ...proof.wings.map((end: Point) => `M${tip.x} ${tip.y} L${end.x} ${end.y}`)];
-  const lengths = paths.map(getLength);
+  const {traces, proof} = design;
+  const lengths = traces.map(trace => getLength(trace.d));
   const traveled = progress * lengths.reduce((sum, length) => sum + length, 0);
   let before = 0;
-  return <g data-arrow-design={proof.kind}>{paths.map((path, i) => {
+  return <g data-arrow-design={proof.kind}>{traces.map(({d, phase}, i) => {
     const amount = progress >= 1 ? 1 : Math.max(0, Math.min(1, (traveled - before) / lengths[i]));
     before += lengths[i];
-    return <Trace key={i} d={path} p={amount} color={color} width={arrowWidth} quietInk tip/>;
+    return <Trace key={i} d={d} p={amount} color={color} width={proof.width} inkPhase={phase} tip/>;
   })}</g>;
+}
+
+export function traceBrushSeries(d: string, width: number, phase = 0) {
+  const points = pathSamples(d);
+  return brushSeries(points, brushSides(points, width, phase));
 }

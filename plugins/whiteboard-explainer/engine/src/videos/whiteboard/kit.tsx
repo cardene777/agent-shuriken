@@ -1,3 +1,4 @@
+import {brushSides} from './board/brushProfile.cjs';
 import {iconStrokes} from './board/icons';
 import {getLength, getPointAtLength, getTangentAtLength} from '@remotion/paths';
 import {createContext, useContext, useId, type ReactNode} from 'react';
@@ -12,7 +13,7 @@ export type Point = {x: number; y: number};
 export type Area = Point & {w: number; h: number};
 export const boardInterior: Area = {x: 960, y: 473.5, w: 1718, h: 797};
 type Timed = {p?: number; color?: string};
-type Pen = Timed & {width?: number; quietInk?: boolean; tip?: boolean; tipAngle?: number; tipInward?: boolean; opacity?: number};
+type Pen = Timed & {width?: number; inkPhase?: number; tip?: boolean; tipAngle?: number; tipInward?: boolean; opacity?: number};
 
 const clamp = (value: number) => Math.max(0, Math.min(value, 1));
 const sampleCache = new Map<string, Point[]>();
@@ -42,23 +43,8 @@ export function MarkerTip({x, y, color, angle = -48}: Point & {color: string; an
   </g>;
 }
 
-function brushSides(points: Point[], width: number, quietInk = false) {
-  return [1, -1].map(side => points.map((point, i) => {
-    const first = points[Math.max(i - 1, 0)];
-    const last = points[Math.min(i + 1, points.length - 1)];
-    const length = Math.hypot(last.x - first.x, last.y - first.y) || 1;
-    const pressure = quietInk ? width * (.47 + .035 * Math.sin(i * .09)) : width * (.34 + .20 * Math.sin(i * .095 + .5) ** 2 + .06 * Math.sin(i * .88));
-    const wobble = quietInk ? .82 * Math.sin(i * .068) : Math.sin(i * .21) * .75 + Math.sin(i * .078) * 1.25;
-    const offset = pressure * side + wobble;
-    return {
-      x: Number((point.x - (last.y - first.y) * offset / length).toFixed(1)),
-      y: Number((point.y + (last.x - first.x) * offset / length).toFixed(1)),
-    };
-  }));
-}
-
 function Brush({
-  samples, curve, p = 1, color = ink, width = 7, quietInk, tip = false, tipAngle, tipInward = false, opacity = 1,
+  samples, curve, p = 1, color = ink, width = 7, inkPhase, tip = false, tipAngle, tipInward = false, opacity = 1,
 }: Pen & {samples: Point[]; curve?: string}) {
   const smoothPath = useContext(SmoothMarkerPath);
   const smooth = useContext(PresentationMarker) || smoothPath;
@@ -71,7 +57,7 @@ function Brush({
   const end = exact?.point ?? {x: a.x + (b.x - a.x) * (distance - index), y: a.y + (b.y - a.y) * (distance - index)};
   const visible = samples.slice(0, Number.isInteger(distance) && distance > 0 ? index : index + 1);
   visible.push(end);
-  const [left, right] = brushSides(visible, width, quietInk);
+  const [left, right] = brushSides(visible, width, inkPhase);
   const previous = visible.at(-2) ?? a;
   const angle = tipInward ? Math.atan2(-end.y, -end.x) * 180 / Math.PI
     : tipAngle ?? exact?.angle ?? Math.atan2(previous.y - end.y, previous.x - end.x) * 180 / Math.PI;
@@ -314,7 +300,7 @@ export function StickyNote({w, h, p = 1, color = teal, children}: Timed & {
 const ring = 'M0 -49 C29 -51 49 -25 49 0 C51 29 26 49 0 49 C-29 50 -48 26 -49 0 C-48 -27 -28 -48 0 -49Z';
 
 export function Ring({diameter, p = 1, color = ink, width = 6, tip = false}: Timed & {
-  diameter: number; width?: number; quietInk?: boolean; tip?: boolean;
+  diameter: number; width?: number; inkPhase?: number; tip?: boolean;
 }) {
   return <g transform={`scale(${diameter / 104})`}><Trace d={ring} p={p} color={color} width={width} tip={tip} tipInward/></g>;
 }

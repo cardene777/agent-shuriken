@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {arrowDesignProblems, arrowWings} = require('../engine/src/videos/whiteboard/board/arrowDesign.cjs');
+const {brushSides, brushSeries, compareBrush} = require('../engine/src/videos/whiteboard/board/brushProfile.cjs');
 const {narratedPreview, planBoard, previewFrames} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
 
 const samples = [13, 60, 100, 150, 187].map(x => ({x, y: 0}));
@@ -25,6 +26,19 @@ test('arrow audit rejects path crossings and permits a declared fan junction', (
   const branch = {...route, source: undefined, samples: [cross, {x: 145, y: 30}, {x: 187, y: 65}],
     target: undefined, wings: [], length: 130, kind: 'fan'};
   assert.deepEqual(arrowDesignProblems([trunk, branch], [], [], [cross]), []);
+});
+
+test('the rounded edges of box and arrow traces have the same roughness and width variation', () => {
+  const outline = Array.from({length: 260}, (_, i) => ({x: i * 3, y: 0}));
+  const points = outline.slice(0, 101);
+  const boxInk = brushSeries(outline, brushSides(outline, 7));
+  assert.deepEqual(compareBrush(brushSeries(points, brushSides(points, 7)), [boxInk]).problems, []);
+  const wing = points.slice(0, 10);
+  assert.deepEqual(compareBrush(brushSeries(wing, brushSides(wing, 7, 7)), [boxInk]).problems, []);
+  const smooth = [-1, 1].map(side => points.map(({x}) => ({x, y: side * 3.5})));
+  assert.deepEqual(compareBrush(brushSeries(points, smooth), [boxInk]).problems, [
+    'deviationPer100 differs from the box outline', 'widthVariance differs from the box outline',
+  ]);
 });
 
 test('silent preview preserves narration gaps and extends a cue that needs more pen time', () => {
