@@ -63,22 +63,19 @@ function readingAreas(names, columns) {
     [area, {x: i % columns * AREA_WIDTH, y: Math.floor(i / columns) * AREA_HEIGHT}]));
 }
 
-function boardLayoutProblems(areas, order, ink, cues) {
-  const rows = new Map();
-  for (const point of Object.values(areas)) {
-    rows.set(point.y, Math.max(rows.get(point.y) ?? 0, point.x + AREA_WIDTH));
-  }
-  const columns = Math.max(...rows.values()) / AREA_WIDTH;
-  const expected = readingAreas(order, columns);
+function boardLayoutProblems(areas, order, ink, cues, titleCenter) {
   const problems = [];
-  if (Object.keys(areas).length !== order.length || order.some(id =>
-    areas[id]?.x !== expected[id].x || areas[id]?.y !== expected[id].y)) {
+  const ordered = order.every((id, i) => {
+    const point = areas[id], previous = areas[order[i - 1]];
+    return point && (!previous || (point.x > previous.x ? Math.abs(point.y - previous.y) < HEIGHT / 2 : point.y > previous.y + HEIGHT / 2));
+  });
+  if (Object.keys(areas).length !== order.length || !ordered) {
     problems.push('Areas must read left to right, restarting at the left on each row');
   }
   const final = cues.findLast(cue => cue.mode !== 'overview');
   const firstVisits = [...new Set(cues.filter(cue => cue.mode !== 'overview').map(cue => cue.area))];
   if (firstVisits.join() !== order.join()) problems.push('New areas must be introduced in board reading order');
-  const boardCenter = (Math.max(...Object.values(areas).map(p => p.x)) + AREA_WIDTH) / 2;
+  const boardCenter = titleCenter ?? (Math.max(...Object.values(areas).map(p => p.x)) + AREA_WIDTH) / 2;
   for (const cue of cues) for (const id of cue.add) {
     const mark = ink[id];
     if (!mark) continue;
@@ -168,7 +165,7 @@ function planBoard(areas, ink, cues) {
     if (cue.mode === 'pan' && seen.has(cue.area)) throw new Error('Use a return when revisiting an area');
     if (cue.mode === 'pan' && i) {
       const prior = areas[cues[i - 1].area], next = areas[cue.area];
-      const rowReset = next.x === 0 && next.y === prior.y + AREA_HEIGHT;
+      const rowReset = next.x < prior.x && next.y >= prior.y + HEIGHT / 2;
       if (!rowReset && (Math.abs(prior.x - next.x) > WIDTH * 1.36 || Math.abs(prior.y - next.y) > HEIGHT * 1.12)) {
         throw new Error('New drawing must be in adjacent free space: ' + cue.id);
       }
@@ -185,6 +182,15 @@ function planBoard(areas, ink, cues) {
       if (!active.has(key) || !inside(camera, ink[key].anchor)) throw new Error('Reused ink must already exist in the view: ' + key);
     }
     const before = [...active];
+    for (const claim of cue.onDemand ?? []) {
+      if (!cue.text.includes(claim.phrase) || claim.ids.some(id => active.has(id) || !cue.add.includes(id))) {
+        throw new Error('New ink belongs to the cue that introduces it: ' + cue.id);
+      }
+    }
+    for (const point of cue.pointsTo ?? []) {
+      if (!cue.text.includes(point.phrase) || !active.has(point.target) || ink[point.target]?.area !== cue.area ||
+          !point.markIds.every(id => cue.add.includes(id))) throw new Error('Pointing mark must name visible ink during its own caption: ' + cue.id);
+    }
     for (const key of cue.erase ?? []) {
       if (!active.has(key) || !ink[key].discardable) throw new Error('Only discarded ink can be erased: ' + key);
       active.delete(key);
@@ -222,16 +228,20 @@ function previewFrames(stops, penFrames, limit, cueFrames) {
     const width = previous?.width ?? stop.camera.width;
     const move = moving ? Math.min(13, Math.max(11,
       Math.ceil(Math.hypot(previous.x - stop.camera.x, previous.y - stop.camera.y) / 94))) : 0;
+    const eraseAtSource = move && stop.eraseBeforePan;
+    if (eraseAtSource && stop.erase?.length) for (let j = 1; j <= 14; j++) {
+      frames.push({i, camera: previous, progress: 0, erase: j / 14, sourceWipe: true});
+    }
     for (let tick = 1; tick <= move; tick++) {
       const t = tick / move, ease = t * t * (3 - 2 * t);
       const camera = Object.fromEntries(Object.keys(previous).map(key => [key, previous[key] + (stop.camera[key] - previous[key]) * ease]));
-      frames.push({i, camera, progress: 0, moving: true, transition: ease});
+      frames.push({i, camera, progress: 0, moving: true, transition: ease, sourceWipe: !!eraseAtSource});
     }
-    if (stop.erase?.length) for (let j = 1; j <= 14; j++) frames.push({i, camera: stop.camera, progress: 0, erase: j / 14});
+    if (!eraseAtSource && stop.erase?.length) for (let j = 1; j <= 14; j++) frames.push({i, camera: stop.camera, progress: 0, erase: j / 14});
     const draw = Math.max(1, penFrames(stop, width));
-    for (let j = 1; j <= draw; j++) frames.push({i, camera: stop.camera, progress: j / draw});
+    for (let j = 1; j <= draw; j++) frames.push({i, camera: stop.camera, progress: j / draw, readingFrame: j - 1});
     const hold = cueFrames ? Math.max(1, cueFrames[stop.id] - (frames.length - start)) : 13;
-    for (let j = 0; j < hold; j++) frames.push({i, camera: stop.camera, progress: 1});
+    for (let j = 0; j < hold; j++) frames.push({i, camera: stop.camera, progress: 1, readingFrame: draw + j});
   }
   return frames;
 }

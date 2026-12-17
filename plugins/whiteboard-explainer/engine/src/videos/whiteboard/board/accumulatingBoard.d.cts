@@ -6,7 +6,7 @@ type BoardCue = {
 };
 type BoardStop<T extends BoardCue> = T & {camera: Camera; before: string[]; active: string[]};
 
-export type PreviewFrame = {i: number; camera: Camera; progress: number; moving?: boolean; transition?: number; erase?: number};
+export type PreviewFrame = {i: number; camera: Camera; progress: number; moving?: boolean; transition?: number; erase?: number; sourceWipe?: boolean; readingFrame?: number};
 
 export function planBoard<T extends BoardCue>(
   areas: Record<string, Point>, ink: Record<string, {anchor: Point; discardable?: boolean; frame?: boolean; arrow?: {kind: string}}>,
@@ -31,7 +31,7 @@ export function narratedPreview(cues: {id: string; start: number; end: number}[]
 
 export function readingAreas(names: readonly string[], columns: number): Record<string, Point>;
 export function boardLayoutProblems(areas: Record<string, Point>, order: readonly string[],
-  ink: Record<string, {anchor: Point; area?: string; role?: string; bounds?: Camera}>, cues: BoardCue[]): string[];
+  ink: Record<string, {anchor: Point; area?: string; role?: string; bounds?: Camera}>, cues: BoardCue[], titleCenter?: number): string[];
 export function drawingClearanceProblems(
   ink: Record<string, {bounds?: Camera; text: {bounds: Camera}[]}>,
   active: string[],

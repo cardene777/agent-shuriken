@@ -16,7 +16,7 @@ For the preserved chapter one export, identify ledger checks that inherit approv
 
 Deliver H.264 High video in `yuv420p` at CRF 17 with the fast preset. Keep AAC sound and place the MP4 metadata before the media data. Check the delivered file's profile, pixel format, atom order and duration-based size, then confirm playback advances and presents decoded frames in the review player.
 
-On a retained canvas, declare an erase event for a draft or wrong example the narration discards. Show the outlined eraser and confine the sweep to the named ink. Retain the completed lesson drawings through scene changes and into the chapter pull-back. In a full export, check a frame inside every declared erase event.
+On a retained canvas, declare an erase event for drafts, rejected examples and one-use details when the narration moves on. Show the outlined eraser and confine the sweep to the named ink. Retain recurring drawings through scene changes and into the chapter pull-back. In a full export, check a frame inside every declared erase event.
 
 Choose the caption’s relation shape. Declare the items, lay them out with the matching function in `compositionLayout.cjs`, then audit the result. The engine defines the safe area, heading band, art area and caption band in `presentation-layout.json`. Author items in their own coordinates and let the layout compute their positions and arrow ports. Never place parts by hand against the full frame.
 
@@ -66,7 +66,7 @@ Compose adjacent areas on a single unframed drawing. Reuse the original marks wh
 
 Stay at reading zoom as the pen draws. Pan into neighbouring free space when the work moves on. When a caption refers to earlier marks, return to their existing coordinates. Pull back only for a caption that needs two drawn areas together. Record the caption phrase and the two areas. At the ending, frame the accumulated drawing and draw selective open enclosures. Hold the completed overview without the pen for at least 2.5 seconds and finish at least one second after the last caption's speech ends. Check the board ink in every decoded frame of the last second against the approved overview.
 
-Run the existing still checks at reading stops and verify the rendered comparison remains legible. Inspect the camera path and pen in motion at neighbouring areas and returns. Erase only marks declared as drafts or rejected examples and keep everything else in the same place.
+Run the existing still checks at reading stops and verify the rendered comparison remains legible. Inspect the camera path and pen in motion at neighbouring areas and returns. Erase only declared discards and keep recurring drawings in the same place.
 
 At rest, centre the visible board ink within 3% of the usable area and keep the top and bottom clearances within 5% of its height. Reserve one full line of space above the caption. Measure the comparison lettering in the released frame at 1920 × 1080 and keep it at least 14 px high. Adjust the lens around the current group, and move the world-space areas closer when the comparison needs more room.
 
@@ -145,6 +145,8 @@ The box outline is a 7 px pen in the 1920 px composition. Draw the shaft and bot
 For board arrows, project the sampled shaft used for drawing through each final resting camera in its reading area. Measure the visible part of that path without the wings. Check the 120 px minimum at reading zoom and give each direction of a rounded elbow at least 90 px. The final chapter pull-back shows the same shared ink at overview scale. Keep labels connected to the parts they name, related text one text height apart, and neighboring boxes in one family at least the taller box's height apart.
 
 Leave at least one label text height from a label box outline to an unrelated illustration. Use the same approved resting cameras for both voices. Reuse local verified recordings at their measured speech boundaries, then check each decoded cue against its WAV and each rendered rest against the approved still.
+
+Attach accent underlines to the exact existing labels named by the spoken phrase. Align each stroke to verified word boundaries. Add newly introduced details during their own cue, including portraits drawn on a return to an existing table. Wait at least 0.6 seconds after speech and drawing are complete before moving the camera. Wipe one-use citations and other temporary marks from the current view and redraw in that space where useful. Retain recurring ink at its original position and enclose only groups that benefit from it in the final overview.
 
 Use a straight path for aligned parts, a shallow arc for a relation on the same row, and an elbow with a rounded corner for a change of axis. A fan splits at a junction and drops perpendicular into each target. A merge brings separate inputs together at one junction and continues with a single head. A return path carries a feedback loop. Use a wide arc during a pan when the narration links two board areas. Preserve the curve's direction within each bend. Keep routes clear of boxes and other arrows except at declared junctions.
 

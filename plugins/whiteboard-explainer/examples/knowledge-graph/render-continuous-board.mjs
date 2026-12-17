@@ -25,6 +25,7 @@ const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const baseline = JSON.parse(await readFile(resolve(baselineArg), 'utf8'));
 if (number === 3 && !baseline.approved) throw new Error('Approved chapter 3 parts are required');
 await mkdir(out, {recursive: true});
+if (number === 3) await copyFile(join(source, 'chapter-three.json'), join(project, 'chapter-three.json'));
 for (const name of ['chapterThreeStoryboard.tsx', 'accumulatingChapter.tsx', moduleName + '.tsx']) {
   await copyFile(join(source, 'src', name), join(project, 'src', name));
 }
@@ -253,8 +254,8 @@ const evidence = {...(!stillsOnly ? baseline.approvals : {}),
     eraseEvents.every(event => erasers.filter(eraser => eraser.cue === event.id).length === 13),
   retainedOrder: !plan.layoutProblems.length && plan.order.every(area => {
     const {x, y} = plan.areas[area];
-    return plan.stops.at(-1).active.filter(id => id.startsWith('heading-') &&
-      plan.ink[id].area === area && plan.ink[id].anchor.x >= x && Math.abs(plan.ink[id].anchor.y - y) < 295).length === 1;
+    return plan.stops.some(stop => stop.add.some(id => id.startsWith('heading-') &&
+      plan.ink[id].area === area && plan.ink[id].anchor.x >= x && Math.abs(plan.ink[id].anchor.y - y) < 295));
   }),
   retainedCanvas: failures.length === 0 &&
     (stillsOnly || motionAudit?.frames === motion.durationInFrames && motionAudit.longestNearBlankSeconds <= .5),
@@ -263,9 +264,15 @@ const evidence = {...(!stillsOnly ? baseline.approvals : {}),
   continuousReview: plan.stops.at(-1).mode === 'overview' &&
     plan.expectedCaptions.every(line => plan.stops.filter(stop => stop.id === line.id && stop.text === line.text).length === 1),
 };
+if (plan.stops.at(-1).eraseBeforePan) {
+  const ending = plan.stops.at(-1);
+  evidence.selectiveClosingBoard = ending.add.length < plan.order.length &&
+    ending.active.every(id => !plan.ink[id].discardable);
+}
 let approvalError;
 try {
-  verifyApprovals(join(source, 'approved.json'), evidence, 'canvas', {boardStillsOnly: stillsOnly});
+  verifyApprovals(join(source, 'approved.json'), evidence, 'canvas', {boardStillsOnly: stillsOnly, retainedBoard: true,
+    features: plan.stops.at(-1).eraseBeforePan ? ['focused-board'] : []});
 } catch (error) {
   approvalError = error.message;
 }

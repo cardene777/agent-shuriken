@@ -1,0 +1,127 @@
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {mkdtemp, readFile, writeFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {dirname, join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const [project, board, delivered, revision] = process.argv.slice(2).map(path => resolve(path));
+const source = dirname(fileURLToPath(import.meta.url));
+const engine = resolve(source, '../../engine');
+const require = createRequire(join(project, 'package.json'));
+const {bundle} = require('@remotion/bundler');
+const {openBrowser, renderMedia, selectComposition} = require('@remotion/renderer');
+const {previewFrames} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
+const {speechBoardTiming} = require(join(engine, 'scripts/board-speech-plan.cjs'));
+const {checkDeliveryEncode} = require(join(engine, 'scripts/check-delivery-encode.cjs'));
+const {video, container} = require(join(engine, 'scripts/browser-encode.json'));
+const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
+const json = async file => JSON.parse(await readFile(file, 'utf8'));
+const ffmpeg = args => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args]);
+const proof = await json(join(board, 'checks.json'));
+if (!proof.approved || !proof.evidence.selectiveClosingBoard) throw new Error('Approve the sample board layout first');
+const ledger = join(source, 'approved.json');
+verifyApprovals(ledger, proof.evidence, 'canvas', {boardStillsOnly: true, retainedBoard: true, features: ['focused-board']});
+const {stops} = proof.plan;
+const work = await mkdtemp(join(board, '.motion-'));
+const release = await json(delivered), replacement = await json(revision);
+if (release.voice !== 'female') throw new Error('This sample needs the female narration');
+const clips = {...release.clips, ...replacement}, phraseRanges = {};
+for (const stop of stops) {
+  const clip = clips[stop.id];
+  if (createHash('sha256').update(await readFile(clip.file)).digest('hex') !== clip.sha256) throw new Error('Narration hash mismatch');
+  if (!stop.pointsTo?.length) continue;
+  phraseRanges[stop.id] = JSON.parse(execFileSync(process.env.WHITEBOARD_PHONEME_PYTHON ?? 'python3',
+    [join(engine, 'scripts/retained-voice-boundary.py'), process.env.WHITEBOARD_VOICE_HOME ?? ''],
+    {input: JSON.stringify({...clip, phrases: stop.pointsTo.map(point => point.phrase)}), encoding: 'utf8',
+      env: {...process.env, HF_HUB_OFFLINE: '1'}}));
+}
+const browser = await openBrowser('chrome', {browserExecutable: process.env.WHITEBOARD_CHROME || null});
+try {
+  const serveUrl = await bundle({entryPoint: join(project, 'src/accumulatingChapterEntry.ts')});
+  const browserArgs = {serveUrl, puppeteerInstance: browser};
+  const design = (await selectComposition({...browserArgs, id: 'continuous-plan'})).defaultProps.data;
+  if (JSON.stringify(design.ink) !== JSON.stringify(proof.plan.ink)) throw new Error('Sample must use the audited art');
+  const fps = design.deliveryFps;
+  const pace = stop => design.paceFrames[stops.indexOf(stop)];
+  const natural = [{i: 0}, ...previewFrames(stops, pace, stops.length, Object.fromEntries(stops.map(stop => [stop.id, 0])))];
+  const plan = speechBoardTiming(stops, natural, clips, phraseRanges, design.paceFrames, fps);
+  plan.budgets.overview += 3 * fps;
+  const shots = [{i: 0}, ...previewFrames(stops, pace, stops.length, plan.budgets)];
+  const inputProps = {view: 'delivery', cameras: stops.map(stop => stop.camera), cueFrames: plan.budgets, pointing: plan.pointing};
+  const composition = await selectComposition({...browserArgs, id: 'continuous-delivery', inputProps});
+  if (composition.durationInFrames !== shots.length) throw new Error('Preview timeline mismatch');
+  const index = id => stops.findIndex(stop => stop.id === id);
+  const samples = [
+    {name: 'fact-table', ranges: [['verb-triples-4'], ['learn-from-facts-1', 'learn-from-facts-3'], ['score-triples-7']]},
+    {name: 'ending', ranges: [['verb-triples-7', 'split-relations-1'], ['score-triples-2', 'overview']]},
+  ];
+  for (const {name, ranges} of samples) {
+    let frames = 0;
+    const cues = [], segments = [];
+    for (const [first, last = first] of ranges) {
+      const from = index(first), until = index(last);
+      const start = shots.findIndex(shot => shot.i === from);
+      const end = shots.findLastIndex(shot => shot.i === until);
+      for (let i = from; i <= until; i++) {
+        const speech = shots.findIndex(shot => shot.i === i && shot.readingFrame === 0);
+        const actualStart = frames + speech - start;
+        cues.push({id: stops[i].id, start: actualStart, file: clips[stops[i].id].file});
+      }
+      const file = join(work, name + '-' + segments.length + '.mp4');
+      await renderMedia({...browserArgs, composition, inputProps, frameRange: [start, end], codec: 'h264',
+        crf: 17, pixelFormat: 'yuv420p', muted: true, outputLocation: file, concurrency: 2});
+      segments.push(file);
+      frames += end + 1 - start;
+    }
+    const mix = join(work, name + '.json'), wav = join(work, name + '.wav'), concat = join(work, name + '.txt');
+    await writeFile(mix, JSON.stringify({fps, frames, cues}));
+    await writeFile(concat, segments.map(file => "file '" + file.replaceAll("'", "'\\''") + "'\n").join(''));
+    execFileSync('python3', [join(engine, 'scripts/voice_mix.py'), mix, wav]);
+    const file = join(board, name + '-preview.mp4');
+    ffmpeg(['-f', 'concat', '-safe', '0', '-i', concat, '-i', wav, ...video, '-c:a', 'aac',
+      '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000', ...container, file]);
+    checkDeliveryEncode(file);
+    const sync = JSON.parse(execFileSync('python3', [join(engine, 'scripts/check-retained-audio.py'), file],
+      {input: JSON.stringify({fps, cues, clips}), encoding: 'utf8'}));
+    const visiblePoints = [];
+    for (const [id, mark] of Object.entries(plan.pointing)) {
+      const cue = cues.find(item => item.id === mark.cue);
+      if (!cue) continue;
+      const {camera} = stops[index(mark.cue)], scale = 1920 / camera.width;
+      const box = proof.plan.ink[id].bounds;
+      const x = Math.max(0, Math.floor((box.x - camera.x) * scale) - 3);
+      const y = Math.max(0, Math.floor((box.y - camera.y) * scale) - 3);
+      const width = Math.ceil(box.width * scale) + 6, height = Math.ceil(box.height * scale) + 6;
+      function accentCount(at) {
+        const rgb = ffmpeg(['-ss', (at / fps).toFixed(6), '-i', file, '-frames:v', '1', '-vf',
+          `format=rgb24,crop=${width}:${height}:${x}:${y}`, '-f', 'rawvideo', '-']);
+        let count = 0;
+        for (let i = 0; i < rgb.length; i += 3) if (rgb[i] - rgb[i + 1] > 48 && rgb[i] - rgb[i + 2] > 45) count++;
+        return count;
+      }
+      const before = accentCount(cue.start + mark.start - 1);
+      const completed = cue.start + mark.start + mark.frames - 1;
+      if (accentCount(completed) <= before + 5) throw new Error('Missing visible accent mark during ' + mark.phrase);
+      visiblePoints.push({id, frame: completed, phrase: mark.phrase});
+    }
+    const expected = Object.values(plan.pointing).filter(mark => cues.some(cue => cue.id === mark.cue)).length;
+    const evidence = {spokenBoardActions: visiblePoints.length === expected && plan.settle / fps >= .6 &&
+      sync.checkedCues === cues.length};
+    verifyApprovals(ledger, evidence, 'sample', {features: ['focused-board']});
+    await writeFile(join(board, name + '-preview.json'),
+      JSON.stringify({fps, frames, cues, sync, phraseRanges, visiblePoints, evidence, ...plan}, null, 2) + '\n');
+    console.log(name, frames / fps, sync);
+  }
+  const page = join(dirname(board), 'ch3-board.html');
+  const directory = encodeURIComponent(board.split('/').at(-1));
+  const section = `<section id="spoken-sample"><h2>音声付きの見本</h2>
+    <h3>表の下線と、戻ってから描く人物</h3>
+    <video controls playsinline preload="metadata" src="${directory}/fact-table-preview.mp4"></video>
+    <h3>黒板消しと章末の全体図</h3>
+    <video controls playsinline preload="metadata" src="${directory}/ending-preview.mp4"></video></section>`;
+  const html = (await readFile(page, 'utf8')).replace(/<section id="spoken-sample">[\s\S]*?<\/section>/, '');
+  await writeFile(page, html.replace('<main>', '<main>\n' + section));
+} finally {
+  await browser.close({silent: true});
+}

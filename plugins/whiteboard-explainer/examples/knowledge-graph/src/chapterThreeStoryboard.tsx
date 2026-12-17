@@ -221,7 +221,7 @@ const scenes = [
   [
     () => view('flow', [[factTable('scored', '発見した')],
       [illustratedIcon('confidence', '確からしさ', 'table', 208)]]),
-    () => view('cycle', [[publication('nell', 'NELL', 2010, 573, 400), publication('known', '確かな組', null, 419, 400)]],
+    () => view('cycle', [[publication('nell', 'NELL', 2010, 573, 400), publication('known', '確かさが高い組', null, 520, 400)]],
       [right('nell', 'known'), {from: 'known', to: 'nell', direction: 'left', label: '学ぶ'}]),
     () => view('flow', [trio('reading', 1.18), [publication('vault', 'Knowledge Vault', 2014, 690)]],
       trio('reading').map(doc => down(doc.id, 'vault'))),
