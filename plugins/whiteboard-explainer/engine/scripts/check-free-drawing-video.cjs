@@ -6,6 +6,7 @@ const {authoredLines} = require('./authored-chapter.cjs');
 const {captionMetrics, captionProblems, rgbFrame} = require('./check-presentation.cjs');
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
+const {voiceVideoName} = require('./narration.cjs');
 const {boardFont, minimumBoardContrast} = require('../src/videos/styles-v2/board-typography.cjs');
 const {minimumBoardText} = require('./free-drawing-camera.cjs');
 
@@ -19,7 +20,8 @@ const at = (file, index, fps) => execFileSync('ffmpeg', ['-nostdin', '-v', 'erro
 function checkFreeDrawingVideo(file, review, chapter, voice) {
   const report = json(file + '.narration.json');
   const {fps, cues, clips, freeDrawing} = report;
-  if (report.voice !== voice || freeDrawing.chapter !== chapter.id || freeDrawing.proof !== 'ch3-free-motion' || fps !== 30) {
+  const proofName = voiceVideoName('ch3-free-motion.mp4', voice).slice(0, -4);
+  if (report.voice !== voice || freeDrawing.chapter !== chapter.id || freeDrawing.proof !== proofName || fps !== 30) {
     throw new Error('Wrong chapter, spoken track or free-drawing review');
   }
   const folder = join(review, freeDrawing.proof), plan = json(join(folder, 'plan.json'));

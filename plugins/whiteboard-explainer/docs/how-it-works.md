@@ -55,6 +55,8 @@ To render with a local voice, pass `--voice <name>`. Use a name of up to 64 lowe
 
 A named render appends `-<name>` to its MP4 filename. Use the same `--voice <name>` for `check:video` and for reuse of verified audio. The review generator offers alternate tracks when a local MP4 has a matching narration report and the same cue IDs and text as the default track. Switching tracks preserves the position within the current cue.
 
+The retained-board and free-drawing renderers also accept `--voice <name>` and use that voice's verified narration report. Generate and inspect a separate free-drawing proof for each voice because the timing can differ. To place an attribution beside the track switch, set `reviewCredit` in the local `voice.json` to an object with a `label` and an HTTPS `url` for the voice's source.
+
 Use `check:video -- --visual-only` to check drawings before audio exists. The timeline follows measured speech lengths and includes short gaps between lines and scenes. The mix targets −16 LUFS and contains speech and silence.
 
 The opening line starts as the chapter title is drawn. Scene numbers appear beside headings in the review body. The sidebar shows the open chapter, with a number and period on its title and a playback marker beside each unnumbered scene. The video continues directly between the teaching drawings. The renderer records the narration’s line bounds and aligns drawing and pointing phrases to phoneme onsets. A draw step's `at` can name one phrase or list one phrase per ink group. The schedule keeps the approved pen speed. The video check measures the encoded audio at −45 dBFS and allows 0.5 seconds of silence at the start or between lines and 0.8 seconds at scene changes.

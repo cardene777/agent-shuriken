@@ -7,13 +7,15 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {cameraTimeline, connectorPhrases, fps, markerPhrases} from './free-drawing-camera.mjs';
 
-const [projectArg, previousArg, outputArg, audio, mode] = process.argv.slice(2);
-if (audio !== '--reuse-audio' || !['--proof', '--render'].includes(mode)) {
-  throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --proof|--render');
-}
-const [project, previous, output] = [projectArg, previousArg, outputArg].map(path => resolve(path));
 const example = dirname(fileURLToPath(import.meta.url));
 const engine = resolve(example, '../../engine');
+const {voiceOption, voiceVideoName} = createRequire(import.meta.url)(join(engine, 'scripts/narration.cjs'));
+const {voice: name, selection} = voiceOption(process.argv.slice(2));
+const [projectArg, previousArg, outputArg, audio, mode] = selection;
+if (audio !== '--reuse-audio' || !['--proof', '--render'].includes(mode)) {
+  throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --proof|--render [--voice <name>]');
+}
+const [project, previous, output] = [projectArg, previousArg, outputArg].map(path => resolve(path));
 const require = createRequire(join(project, 'package.json'));
 const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
@@ -33,7 +35,7 @@ const hash = async path => {
 const chapter = await json(join(example, 'chapter-three.json'));
 const lines = authoredLines(chapter);
 const voice = await json(previous);
-if (voice.voice !== 'female') throw new Error('Chapter 3 uses the verified female voice');
+if (voice.voice !== name) throw new Error('Verified source belongs to a different voice');
 const clips = {};
 for (const {id, text} of lines) {
   const clip = voice.clips[id];
@@ -46,7 +48,8 @@ const words = JSON.parse(outline.split('\n```json\n')[1].split('\n```')[0]);
 const headings = [...outline.matchAll(/^## (.+)$/gmu)].map(([, text]) => text);
 const chapterLabel = '\u7b2c' + chapter.number + '\u7ae0';
 const entry = join(example, 'freeDrawingVideo.tsx');
-const proof = join(output, 'review/ch3-free-motion');
+const proofName = voiceVideoName('ch3-free-motion.mp4', name).slice(0, -4);
+const proof = join(output, 'review', proofName);
 await mkdir(proof, {recursive: true});
 const scratch = await mkdtemp(join(output, '.free-drawing-'));
 const metadataBundle = await mkdtemp(join(project, '.free-drawing-'));
@@ -136,7 +139,7 @@ try {
       cues: timeline.cues.map(cue => ({...cue, file: clips[cue.id].file}))}));
     execFileSync('python3', [join(engine, 'scripts/voice_mix.py'), mix, wav]);
     await mkdir(join(output, 'video'), {recursive: true});
-    const file = join(output, 'video', 'ch' + chapter.number + '.mp4');
+    const file = join(output, 'video', voiceVideoName('ch' + chapter.number + '.mp4', name));
     await new Promise((ok, fail) => {
       const ffmpeg = spawn('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', concat,
         '-i', wav, '-vf', `fps=${fps},${filter}`, '-frames:v', String(timeline.length), ...encode,
@@ -149,8 +152,8 @@ try {
       opening: [chapterLabel, chapter.title], caption: lines[0].text, sha256: await hash(file),
     }) + '\n');
     const {cues, rests, length, markers, moves, wipes, cameraAudit} = timeline;
-    await writeFile(file + '.narration.json', JSON.stringify({voice: 'female', fps, duration: length / fps, clips, cues,
-      freeDrawing: {chapter: chapter.id, proof: 'ch3-free-motion', key: proofKey, rests, markers, moves, wipes,
+    await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
+      freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
         cameraAudit, typography, phraseRanges: phrases}}, null, 2) + '\n');
     console.log(file);
   }
