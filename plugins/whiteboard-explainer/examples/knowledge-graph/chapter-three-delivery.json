@@ -1,0 +1,6 @@
+{
+  "story": "chapter-three.json",
+  "source": "chapterThreeStoryboard.tsx",
+  "stills": "ch3-stills",
+  "proof": "ch3-storyboard-checks.json"
+}

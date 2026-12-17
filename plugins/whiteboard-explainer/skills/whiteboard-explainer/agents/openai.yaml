@@ -1,0 +1,7 @@
+interface:
+  display_name: "Whiteboard Explainer"
+  short_description: "Make a hand-drawn whiteboard explainer and show me its scene list."
+  default_prompt: "Use $whiteboard-explainer to make a hand-drawn explainer and show me its scene list."
+
+policy:
+  allow_implicit_invocation: true

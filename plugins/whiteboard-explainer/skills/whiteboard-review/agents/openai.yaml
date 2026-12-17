@@ -1,0 +1,7 @@
+interface:
+  display_name: "Whiteboard Review"
+  short_description: "Review the storyboard and the scene list of this whiteboard explainer."
+  default_prompt: "Use $whiteboard-review to review this explainer's storyboard and scene list."
+
+policy:
+  allow_implicit_invocation: true

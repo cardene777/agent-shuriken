@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="{{lang}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>
+  :root{color:#181925;background:#f7f7f9;font:16px/1.55 system-ui,sans-serif;--accent:#5b52e0;--border:#e8e8e8;--secondary:#555663;--band:#f7f7f9;--tint:#eeedff;--shadow:0 1px 2px #18192506,0 8px 24px #18192508}
+  *{box-sizing:border-box}
+  html{scroll-padding-top:1rem}
+  body{max-width:1440px;margin:auto;padding:0 clamp(18px,3vw,44px) 36px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 0;border-bottom:1px solid var(--border)}
+  h1,h2,h3,h4,p,figure{margin:0}
+  h1{font-size:clamp(1.18rem,2.3vw,1.56rem);line-height:1.35;letter-spacing:-.03em}
+  h2{font-size:clamp(1.45rem,3vw,2rem);line-height:1.25;letter-spacing:-.025em}
+  h3{font-size:1.15rem;line-height:1.4}
+  h4{font-size:.82rem;font-weight:650;font-variant-numeric:tabular-nums;color:var(--accent)}
+  .number{color:var(--accent);font-weight:700;margin-right:.5em}
+  .point{margin-top:6px;max-width:68ch;color:var(--secondary);font-size:.93rem}
+  button,select,summary{font:inherit;color:inherit}
+  button,select{background:#fff;border:1px solid var(--border);border-radius:8px;padding:.35rem .65rem}
+  button,summary{cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .controls{display:flex;align-items:center;gap:12px;min-width:0}
+  .chapter-picker{position:relative;width:248px;min-width:0}
+  .chapter-picker summary{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 12px 6px 7px;border:1px solid var(--border);border-radius:12px;background:white;box-shadow:var(--shadow);list-style:none;font-size:.9rem;font-weight:650}
+  summary::-webkit-details-marker{display:none}
+  .chapter-picker summary:hover,.chapter-picker[open] summary{border-color:#bdb8f7}
+  .chapter-badge{display:grid;flex:none;place-items:center;width:29px;height:29px;border-radius:8px;background:var(--tint);color:var(--accent);font-size:.82rem;font-weight:700}
+  .chapter-current{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chevron{width:16px;height:16px;flex:none;margin-inline-start:auto;color:var(--secondary)}
+  details[open] .chevron{transform:rotate(180deg)}
+  .chapter-options{position:absolute;z-index:5;right:0;top:calc(100% + 8px);width:max-content;min-width:100%;max-width:min(26rem,calc(100vw - 36px));margin:0;padding:6px;list-style:none;background:white;border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 32px #18192520}
+  .chapter-options a{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;color:inherit;text-decoration:none;font-size:.9rem}
+  .chapter-options a:is(:hover,[aria-current]){background:var(--tint);color:#4338b8}
+  .chapter-options a[aria-current]::after{content:'✓';margin-inline-start:auto;padding-inline:8px;color:var(--accent)}
+  .language-switch{display:flex;flex:none;gap:2px;padding:3px;border:1px solid var(--border);border-radius:11px;background:#efeff3}
+  .language-switch button{min-height:36px;border:0;background:transparent;padding:4px 10px;color:var(--secondary);font-size:.83rem;font-weight:650;white-space:nowrap}
+  .language-switch button:hover{color:var(--accent)}
+  .language-switch [aria-pressed="true"]{background:#fff;color:var(--accent);box-shadow:0 1px 4px #18192516}
+  .layout{display:grid;grid-template-columns:minmax(180px,248px) minmax(0,1fr);gap:clamp(22px,3.2vw,44px);padding-top:30px}
+  .rail{position:sticky;top:20px;align-self:start;min-width:0}
+  .toc{max-height:calc(100vh - 40px);overflow:auto;background:#fff;border:1px solid var(--border);border-radius:16px;padding:17px 12px 12px;box-shadow:var(--shadow)}
+  .toc h2{font-weight:700;font-size:.94rem;letter-spacing:0;padding:0 8px 13px;margin:0 0 7px;border-bottom:1px solid var(--border)}
+  .toc ol{list-style:none;margin:0;padding:0}
+  .toc a{display:flex;align-items:center;gap:10px;min-height:38px;padding:7px 8px;border-radius:8px;color:var(--secondary);text-decoration:none;overflow-wrap:anywhere;font-size:.86rem}
+  .scene-marker{width:7px;height:7px;flex:none;border-radius:50%;background:#b8b7c5}
+  .toc a:hover{background:var(--band);color:inherit}
+  .toc a:hover .scene-marker,.toc a[aria-current] .scene-marker{background:var(--accent)}
+  .toc a[aria-current]{background:var(--tint);color:#4338b8;font-weight:680}
+  [hidden],.toc-toggle{display:none}
+  .chapter-player{--player-radius:16px;--player-inset-radius:calc(var(--player-radius) - 1px);min-width:0;max-width:100%;margin-top:12px;border:1px solid #cfcfda;border-radius:var(--player-radius);background:#242435;color:#fff;box-shadow:var(--shadow)}
+  .video-stage{position:relative;isolation:isolate;overflow:hidden;border-radius:var(--player-inset-radius) var(--player-inset-radius) 0 0;aspect-ratio:16/9;background:#fffef8;cursor:pointer}
+  .video-stage video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
+  .playback{display:flex;flex:none;align-items:center;flex-wrap:wrap;gap:8px;padding:8px;border-radius:0 0 var(--player-inset-radius) var(--player-inset-radius)}
+  .playback button,.speed-picker summary{background:#38384b;color:#fff;font-size:.9rem;margin:0;padding:.28rem .55rem}
+  .speed-picker{position:relative;flex:none}
+  .speed-picker summary{display:flex;align-items:center;gap:6px;min-width:62px;border:1px solid var(--border);border-radius:8px;list-style:none;font-variant-numeric:tabular-nums}
+  .speed-picker summary .chevron{width:13px;height:13px;color:inherit;margin-inline-start:auto}
+  .speed-picker summary:hover,.speed-picker[open] summary{border-color:#afa9ff}
+  .speed-options{position:absolute;z-index:5;bottom:calc(100% + 8px);right:var(--speed-offset,0px);width:106px;list-style:none;padding:5px;margin:0;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px #18192530}
+  .speed-options button{width:100%;border:0;background:transparent;color:#181925;text-align:start;min-height:30px;font-variant-numeric:tabular-nums}
+  .speed-options button:is(:hover,[aria-pressed="true"]){background:var(--tint);color:#4338b8}
+  .speed-options button[aria-pressed="true"]{font-weight:700}
+  .playback input{accent-color:#afa9ff}
+  [data-seek]{flex:1;min-width:90px}
+  [data-volume]{width:65px}
+  [data-position]{font-size:.82rem;font-variant-numeric:tabular-nums}
+  .chapter-player:fullscreen{--player-radius:0px;--player-inset-radius:0px;display:flex;flex-direction:column;justify-content:center;border:0;margin:0;background:#10181b}
+  .chapter-player:fullscreen .video-stage{flex:1;min-height:0;aspect-ratio:auto;background:#10181b}
+  .chapter-player:fullscreen video{object-fit:contain}
+  article{margin-top:24px}
+  .sources{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:12px 0}
+  .sources a{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:.38em;color:var(--secondary);background:#fff;border:1px solid var(--border);border-radius:8px;padding:.28rem .58rem;text-decoration:none;font-size:.88rem}
+  .sources a:hover{text-decoration:underline}
+  .source-kind{font-size:.8em;color:var(--accent);font-weight:700}
+  .stills{--columns:3;display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));justify-content:center;gap:14px;margin:12px auto 0;max-width:1050px}
+  figure{min-width:0;background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  figure img,.viewer img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+  figcaption{padding:9px 12px;font-size:.9rem}
+  figcaption p{margin-top:.25rem}
+  .viewer{width:min(1150px,96vw);max-height:94vh;padding:14px;border:1px solid var(--border);border-radius:12px;background:#fff;color:inherit}
+  .viewer::backdrop{background:#181925dc}
+  .viewer img{max-height:72vh;background:var(--band)}
+  .viewer-controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin:10px 0 0}
+  .viewer-controls button:disabled{opacity:.5}
+  @media(max-width:1050px){.stills{--columns:2}}
+  @media(max-width:860px){
+    header{align-items:flex-start;flex-direction:column;gap:12px;padding:14px 0}
+    .layout{display:block;padding-top:16px}
+    .rail{position:static}
+    .toc-toggle{display:inline-block;margin-bottom:12px}
+    .toc{display:none;position:relative;max-height:60vh;margin-bottom:16px}
+    .toc[data-open]{display:block}
+  }
+  @media(max-width:540px){
+    .stills{--columns:1}
+    .controls{width:100%;gap:8px}
+    .chapter-picker{flex:1;width:auto}
+    .chapter-options{right:auto;left:0}
+  }
+</style>
+<body>
+<header>
+  <h1>{{title}}</h1>
+  <div class="controls">
+    <details class="chapter-picker" id="chapter">
+      <summary aria-label="{{chapter}} {{firstChapterTitle}}" aria-controls="chapter-options">
+        <span class="chapter-badge" data-current-number>{{firstChapterNumber}}</span>
+        <span class="chapter-current" data-current-title>{{firstChapterTitle}}</span>
+        <svg class="chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 8 5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <ol class="chapter-options" id="chapter-options">{{options}}</ol>
+    </details>
+    <div class="language-switch" role="group" aria-label="{{language}}">
+      <button type="button" data-language="ja" lang="ja" aria-pressed="{{japaneseSelected}}">&#26085;&#26412;&#35486;</button>
+      <button type="button" data-language="en" lang="en" aria-pressed="{{englishSelected}}">English</button>
+    </div>
+  </div>
+</header>
+<div class="layout">
+  <aside class="rail">
+    <button type="button" id="toc-toggle" class="toc-toggle" aria-expanded="false" aria-controls="toc" data-label="toc">{{toc}}</button>
+    <nav id="toc" class="toc" aria-label="{{toc}}">{{contents}}</nav>
+  </aside>
+  <main>{{panels}}</main>
+</div>
+<dialog class="viewer" aria-labelledby="viewer-caption">
+  <img alt="">
+  <p id="viewer-caption" class="point"></p>
+  <div class="viewer-controls">
+    <button type="button" id="previous" data-label="previous">{{previous}}</button>
+    <button type="button" id="next" data-label="next">{{next}}</button>
+    <form method="dialog"><button data-label="close">{{close}}</button></form>
+  </div>
+</dialog>
+<script>
+  const labels = {{labels}};
+  const toc = document.querySelector('#toc');
+  const sceneMenus = new Map(Array.from(toc.querySelectorAll('[data-toc-chapter]'), group =>
+    [group.dataset.tocChapter, {group, links: [...group.querySelectorAll('a')]}]));
+  function markScene(links, current) {
+    for (const link of links) {
+      if (link === current) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+  const sceneStart = link => link.dataset.start;
+  function syncMenu(section, time) {
+    if (section.hidden) return;
+    const {links} = sceneMenus.get(section.dataset.chapter);
+    const current = links.findLast(link => sceneStart(link) !== '' && Number(sceneStart(link)) <= time + .035);
+    if (current) markScene(links, current);
+    else if (links[0] && sceneStart(links[0]) !== '') markScene(links, links[0]);
+  }
+
+  function bindDisclosure(disclosure, choices) {
+    const trigger = disclosure.querySelector('summary');
+    disclosure.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && disclosure.open) {
+        disclosure.open = false;
+        trigger.focus();
+        event.preventDefault();
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const i = choices.indexOf(document.activeElement);
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        const current = choices.find(item => item.hasAttribute('aria-current') || item.getAttribute('aria-pressed') === 'true');
+        disclosure.open = true;
+        (i < 0 ? current ?? choices[0] : choices[(i + step + choices.length) % choices.length]).focus();
+        event.preventDefault();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (disclosure.open && !disclosure.contains(event.target)) disclosure.open = false;
+    });
+  }
+
+  const players = [];
+  for (const player of document.querySelectorAll('[data-player]')) {
+    const video = player.querySelector('video');
+    const section = player.closest('[data-chapter]');
+    const play = player.querySelector('[data-play]');
+    const fullscreen = player.querySelector('[data-fullscreen]');
+    const seek = player.querySelector('[data-seek]');
+    const speed = player.querySelector('[data-speed]');
+    const speedTrigger = speed.querySelector('summary');
+    const speedValue = speed.querySelector('[data-speed-value]');
+    const rates = [...speed.querySelectorAll('[data-rate]')];
+    const volume = player.querySelector('[data-volume]');
+    const position = player.querySelector('[data-position]');
+    const time = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+    function update() {
+      const ui = labels[document.documentElement.lang];
+      const setLabel = (button, text) => {
+        button.title = text;
+        button.setAttribute('aria-label', text);
+      };
+      const duration = video.duration || 0;
+      play.textContent = video.paused ? '\u25b6' : '\u275a\u275a';
+      setLabel(play, video.paused ? ui.play : ui.pause);
+      setLabel(fullscreen, document.fullscreenElement === player ? ui.exitFullscreen : ui.fullscreen);
+      seek.setAttribute('aria-label', ui.seek);
+      const multiplier = video.playbackRate + '\u00d7';
+      if (speedValue.textContent !== multiplier) speedValue.textContent = multiplier;
+      speedTrigger.setAttribute('aria-label', ui.speed + ' ' + multiplier);
+      for (const rate of rates) {
+        rate.setAttribute('aria-pressed', String(Number(rate.dataset.rate) === video.playbackRate));
+      }
+      volume.setAttribute('aria-label', ui.volume);
+      volume.title = ui.volume;
+      seek.max = duration;
+      seek.value = video.currentTime;
+      volume.value = video.volume;
+      position.value = time(video.currentTime) + ' / ' + time(duration);
+      syncMenu(section, video.currentTime);
+    }
+    function togglePlay() {
+      if (video.paused) video.play().catch(update);
+      else video.pause();
+    }
+    play.addEventListener('click', togglePlay);
+    player.querySelector('.video-stage').addEventListener('click', togglePlay);
+    seek.addEventListener('input', () => { video.currentTime = Number(seek.value); });
+    speed.addEventListener('click', event => {
+      const option = event.target.closest('[data-rate]');
+      if (!option) return;
+      video.playbackRate = Number(option.dataset.rate);
+      speed.open = false;
+      speedTrigger.focus();
+      update();
+    });
+    speed.addEventListener('toggle', () => {
+      if (!speed.open) return;
+      const width = speed.querySelector('.speed-options').offsetWidth;
+      const offset = Math.min(0, speed.getBoundingClientRect().right - width - 8);
+      speed.style.setProperty('--speed-offset', offset + 'px');
+    });
+    bindDisclosure(speed, rates);
+    volume.addEventListener('input', () => { video.volume = Number(volume.value); });
+    fullscreen.addEventListener('click', () => {
+      if (document.fullscreenElement === player) document.exitFullscreen().catch(update);
+      else player.requestFullscreen?.().catch(update);
+    });
+    for (const event of ['loadedmetadata', 'timeupdate', 'play', 'pause', 'ended', 'seeked', 'ratechange', 'volumechange']) {
+      video.addEventListener(event, update);
+    }
+    document.addEventListener('fullscreenchange', update);
+    players.push({update, section, seekScene(link) {
+      const start = sceneStart(link);
+      if (start !== '') video.currentTime = Number(start);
+    }});
+    update();
+  }
+  const chapter = document.querySelector('#chapter');
+  const summary = chapter.querySelector('summary');
+  const options = [...chapter.querySelectorAll('[data-chapter-option]')];
+  const currentNumber = summary.querySelector('[data-current-number]');
+  const currentTitle = summary.querySelector('[data-current-title]');
+  const languageSwitch = document.querySelector('.language-switch');
+  const languages = [...languageSwitch.querySelectorAll('[data-language]')];
+  const toggle = document.querySelector('#toc-toggle');
+  const sections = [...document.querySelectorAll('main > section[data-chapter]')];
+
+  function show(id) {
+    for (const section of sections) {
+      section.hidden = section.dataset.chapter !== id;
+      sceneMenus.get(section.dataset.chapter).group.hidden = section.hidden;
+      if (section.hidden) for (const video of section.querySelectorAll('video')) video.pause();
+    }
+    for (const link of options) {
+      if (link.dataset.chapterOption !== id) {
+        link.removeAttribute('aria-current');
+        continue;
+      }
+      link.setAttribute('aria-current', 'page');
+      currentNumber.textContent = link.dataset.number;
+      currentTitle.textContent = link.querySelector('[data-option-title]').textContent;
+    }
+    summary.setAttribute('aria-label', labels[document.documentElement.lang].chapter + ' ' +
+      currentNumber.textContent + '. ' + currentTitle.textContent);
+    players.find(player => player.section.dataset.chapter === id)?.update();
+  }
+
+  function jump(hash) {
+    const target = document.getElementById(hash.slice(1));
+    const section = target?.closest('main > section[data-chapter]') ?? sections[0];
+    show(section.dataset.chapter);
+    if (target?.matches('article')) {
+      const {links} = sceneMenus.get(section.dataset.chapter);
+      const link = links.find(item => item.hash === hash);
+      if (link) {
+        players.find(player => player.section === section)?.seekScene(link);
+        markScene(links, link);
+      }
+      target.scrollIntoView();
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }
+
+  function visit(link, event) {
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+    event.preventDefault();
+    if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+    jump(link.hash);
+    return true;
+  }
+
+  chapter.addEventListener('click', event => {
+    if (!visit(event.target.closest('[data-chapter-option]'), event)) return;
+    chapter.open = false;
+    summary.focus();
+  });
+  bindDisclosure(chapter, options);
+  toc.addEventListener('click', event => {
+    if (!visit(event.target.closest('a'), event)) return;
+    toc.removeAttribute('data-open');
+    toggle.setAttribute('aria-expanded', 'false');
+  });
+  toggle.addEventListener('click', () => {
+    const open = toc.toggleAttribute('data-open');
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+  window.addEventListener('hashchange', () => jump(location.hash));
+  window.addEventListener('popstate', () => jump(location.hash));
+  jump(location.hash);
+
+  for (const button of languages) button.addEventListener('click', () => {
+    const lang = button.dataset.language;
+    document.documentElement.lang = lang;
+    for (const option of languages) option.setAttribute('aria-pressed', String(option === button));
+    for (const label of document.querySelectorAll('[data-label]')) label.textContent = labels[lang][label.dataset.label];
+    toc.setAttribute('aria-label', labels[lang].toc);
+    languageSwitch.setAttribute('aria-label', labels[lang].language);
+    summary.setAttribute('aria-label', labels[lang].chapter + ' ' + currentNumber.textContent + '. ' + currentTitle.textContent);
+    players.forEach(player => player.update());
+  });
+
+  const viewer = document.querySelector('.viewer');
+  const image = viewer.querySelector('img');
+  const caption = viewer.querySelector('p');
+  const previous = viewer.querySelector('#previous');
+  const next = viewer.querySelector('#next');
+  let visibleStills = [];
+  let position = 0;
+  function openStill(index) {
+    const link = visibleStills[index];
+    if (!link) return;
+    position = index;
+    image.src = link.href;
+    image.alt = link.querySelector('img').alt;
+    caption.textContent = link.closest('figure').querySelector('figcaption').innerText;
+    previous.disabled = index === 0;
+    next.disabled = index === visibleStills.length - 1;
+    if (!viewer.open) viewer.showModal();
+  }
+  document.querySelector('main').addEventListener('click', event => {
+    const link = event.target.closest('a[data-still]');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || typeof viewer.showModal !== 'function') return;
+    event.preventDefault();
+    visibleStills = Array.from(document.querySelectorAll('section:not([hidden]) a[data-still]'));
+    openStill(visibleStills.indexOf(link));
+  });
+  previous.addEventListener('click', () => openStill(position - 1));
+  next.addEventListener('click', () => openStill(position + 1));
+  viewer.addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft') openStill(position - 1);
+    if (event.key === 'ArrowRight') openStill(position + 1);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "units": [
+    {"title": "章の問い", "points": [
+      {"id": "intro", "statement": "型を決めずに文書から組を集める", "cues": ["title", "opening"]}]},
+    {"title": "動詞でつなぐ組", "points": [
+      {"id": "extract", "statement": "原文の二つの名前と動詞で一組を作る", "cues": ["verb-triples-1", "verb-triples-2", "verb-triples-3", "verb-triples-4"]},
+      {"id": "lineage", "statement": "動詞で組を作る手法の来歴をたどる", "cues": ["verb-triples-5", "verb-triples-6", "verb-triples-7"]}]},
+    {"title": "ばらばらになる矢印", "points": [
+      {"id": "wording", "statement": "同じ意味でも言い回しによって矢印が分かれる", "cues": ["split-relations-1", "split-relations-2"]}]},
+    {"title": "分かっている事実で教える", "points": [
+      {"id": "facts", "statement": "既知の事実に出る名前から学習例を集める", "cues": ["learn-from-facts-1", "learn-from-facts-2", "learn-from-facts-3", "learn-from-facts-4", "learn-from-facts-5", "learn-from-facts-6"]},
+      {"id": "caveat", "statement": "同じ名前を含む文でも別の内容を述べることがある", "cues": ["learn-from-facts-7"]}]},
+    {"title": "確かさを付ける", "points": [
+      {"id": "certainty", "statement": "同じ名前の組でも、読み取った関係によって判定が違う", "cues": ["score-triples-1", "score-triples-4"]},
+      {"id": "systems", "statement": "確かさを複数の手法が計算し、次の学びに使う", "cues": ["score-triples-2", "score-triples-3", "score-triples-5", "score-triples-6"]}]},
+    {"title": "別々の名前", "points": [
+      {"id": "aliases", "statement": "同じ人かどうかは別々に拾った名前だけでは決まらない", "cues": ["score-triples-7", "score-triples-8"]}]}
+  ]
+}

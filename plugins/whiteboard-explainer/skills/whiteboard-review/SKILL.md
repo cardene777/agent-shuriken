@@ -1,0 +1,48 @@
+---
+name: whiteboard-review
+description: Review a whiteboard explainer storyboard and its offline scene list with one still per caption.
+---
+
+# Whiteboard Review
+
+Talk to the user in the language they write in.
+
+## Composition first
+
+Match the arrow to what the narration relates. Use the named arrow parts in the parts reference, with the same pen as the drawings and clear space between arrowheads and bound parts. Lay out the chapter’s areas left to right and restart each row at the left. Give new marks to the caption’s area, center the title over the board, and keep the teaser in the final area. Use a single outlined eraser for each wipe, and check its identity and the arrow geometry in the approval ledger.
+
+Review new arrow designs in the full-size gallery before applying them to any chapter. Measure the 7 px board pen, 120 px minimum shaft, 22 px minimum wing, 40–50 degree opening and 10–14 px target clearance. Keep labels half a text height from the route, and allow shared junctions only where a fan or merge declares one. Compare the shaft and each wing with equal-length box strokes for high-frequency deviation and width variance. See the parts reference for all seven kinds.
+
+Run the project approval ledger before showing proofs. Review the pen-motion sample and the eraser sequence alongside the composed stills. Check each declared erase event again using a frame from the full export.
+
+For an accumulating board, review the full ink and the camera map together. Check that the same ink survives when a caption continues an idea or revisits it. Each heading is written once on the board. Pans reveal neighbouring free space at reading zoom. A comparison frames two existing areas and identifies the caption phrase that calls for both. Only the ending shows the complete board. Check the rendered stops for safe area, captions, composition and arrowheads, and inspect any declared discard against the narration.
+
+Check the pen speed against chapter one within 5%. Verify each early-ending cue leaves enough time to complete the drawing, and sample the exported audio and captions across the added pauses.
+
+Verify that each view declares the caption’s relation shape, places its parts with that layout inside the shared art area, then passes the audit. Never approve placement by hand against the full frame.
+
+Check maximum gaps as well as clearance. For compact correspondence, check that words read as a sentence, that the group was sized uniformly, and that each judgment mark touches its comparison line or is within 24 px of its declared target.
+
+Check that each rendered caption fits one 1664 px line at the shared glyph size. Verify the side padding, 40 px bottom margin and at least 4.5:1 contrast. Fix long cues in the script and keep artwork clear of the reserved one-line region.
+
+After a frame-region or shared-component edit, require a fresh audit of every chapter and inspect each `review/chN-contact.png` before sharing. Compare legacy chapter 1 to its approved output. Require the composition layouts in new chapters.
+
+1. Read the narration alone, from the opening to the last line, before looking at stills. Check that each line follows in meaning, the example answers the opening question, every introduced item returns, and each chapter takes up the previous handoff. Give the transcript and board words to a fresh reader who has never seen the topic. Ask for every word they cannot explain and review the narration with the Japanese speaking checklist when available. Check the term list and the preceding explanation independently of the recorded links. Flag claims that need evidence and lines that describe the pen without explaining the result.
+2. Run `npm run check:boards` in the project. Read each diagnostic with its scene and mark.
+3. Open `out/review/index.html`. Check every still against its caption. For video, compare the start and end frame of every spoken line with that line. Check that pointed-to ink is complete when its pointing phrase begins, except when a line announces the drawing. Check that each new element starts close to the phrase that mentions it and that the pen maintains its pace. Look for clipped marks and camera moves that hide a step.
+4. Check the transitions between chapters. Point to the chapter, scene, and caption when reporting a change. Follow the [board rules](../../docs/board-rules.md).
+5. Run the check again and regenerate the stills and scene list after edits. Review the regenerated page before any video render the user requests.
+
+Review every captioned still before showing the owner. Confirm that the drawing expresses the caption’s relation, then check safe area, spacing, arrow endpoints and length, label wrapping, and mirrored alignment. Review the opening and final overview too. Keep approved earlier chapters fixed and report any newly detected issues.
+
+- One big sheet. Follow one connected diagram across the scene. Check for a whole-sheet hold and use surrounding ink to tell whether the camera returns to the same mark. Flag repeated copies, unrelated mini-boards, or an invisible page change. Inspect the full video at two frames per second. After looking away, identify the current place, where the camera went, and the marks that changed.
+- Breathing room around arrows. Check the shaft leaves its source edge and the head meets and points into the target edge. Look again after a merge or other board change. Follow each highlight along the underlying arrow and check that labels clear neighboring lines.
+- Everything enters by being drawn. In the video, trace each box outline, follow each arrow from its tail, and watch words, icons, and highlights form in caption order. Flag ink that appears fully formed when a step swaps content or changes opacity. A camera pan can bring already drawn ink back into view.
+- Transitions. Run `npm run check:video` before reviewing motion. It checks each ink entrance and samples the board every 0.25 seconds for a caption over empty ink or two text marks above 20% opacity that overlap by more than 20% of the smaller area. Look for a single chapter opening followed by teaching drawings without scene title boards. Inspect at least four frames per second during the densest drawing to judge whether each mark follows the pen. Check that a rewrite visibly rubs out only the marks that must change. The 0.5-second limit applies to full wipes. Verify every marked source sentence and full outline, and check that graph names are centered, kind tags sit on the top-right border, and boxes keep their gap.
+- Terms at first use. Check that the caption or narration explains each unfamiliar term where it first appears.
+- Sources on the board. Check that each scene opens on the idea in the running example. Flag a name, source card, or corner credit that appears before the viewer sees what the idea does. Check that the caption introducing the source refers to the action or result just shown. Check that the corner credit appears on the method drawing only after that introduction.
+- Chapter references. Check that citations stay readable beside their method and that the scene list links to the references under the chapter title. Compare paper names, authors, venues, and years on the cards and in the scene list with the source notes.
+- Picture over text. Check that the mechanism is visible in the shapes, marks, arrows, and movement. Read the caption for the explanation.
+- Centered content. Check the margins to the left and right and above and below the drawing, using the area above the caption bar. Flag a drawing that leaves half the sheet empty.
+- Even rows and columns. Check that boxes of the same role share the width of the widest text in the group. Vertically stacked rows share a horizontal center within 1% of the frame width. Side labels hang outside the column and are excluded from its center. Check that card text is centered between the icon and the right edge of the card.
+- Stretched sideways. Flag boxes with excess room beyond the widest text in their group and columns joined by long arrows. Check that camera zoom or larger type makes the compact group fill the frame.

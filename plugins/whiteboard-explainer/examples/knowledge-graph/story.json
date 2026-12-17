@@ -1,0 +1,900 @@
+{
+  "lang": "ja",
+  "title": "文書からナレッジグラフを作る",
+  "point": "同じ3つの文書をつないで答えを出し、文書から関係を抜き出すやり方を比べます。",
+  "stillWords": {
+    "topic": "は",
+    "at": "で",
+    "studiedFull": "を研究した。",
+    "discoveredFull": "を発見した。",
+    "foundFull": "を見つけた。",
+    "studied": "研究した",
+    "brin": "ブリン",
+    "agichtein": "アギッチェイン",
+    "gravano": "グラバーノ",
+    "dipreYear": "DIPRE 1998年",
+    "snowballYear": "Snowball 2000年",
+    "documents": "文書",
+    "sentencePattern": "文の型",
+    "relations": "つながり",
+    "pairToPattern": "組から型へ",
+    "pair": "組",
+    "wrongPairs": "間違った組",
+    "separateNames": "別々の名前",
+    "openingHeading": "型で名前とつながりを拾う",
+    "hearstPaper": "下位語",
+    "tryPattern": "試す",
+    "openingFlow": "文書から図へ",
+    "three": "3つ",
+    "tenThousand": "1万",
+    "whereNames": "名前はどこ？",
+    "person": "人",
+    "place": "場所",
+    "thing": "物",
+    "studiedObject": "を研究した",
+    "hearst": "ハースト",
+    "hearstYear": "1992年",
+    "discovered": "発見した",
+    "found": "見つけた",
+    "foundObject": "を見つけた",
+    "laterChapter": "後の章",
+    "wrongRule": "人 と 物",
+    "awardYear": "1903年",
+    "inYear": "に",
+    "receivedFull": "を受けた。",
+    "year": "年",
+    "prize": "賞",
+    "receivedObject": "を受けた",
+    "received": "受けた",
+    "chapterOpening": "章の冒頭",
+    "chapterOverview": "章末の全体図"
+  },
+  "example": {
+    "material": [
+      [
+        "マリー・キュリーは",
+        "パリ大学で放射能を研究した。"
+      ],
+      [
+        "キュリー夫人は1903年に",
+        "ノーベル物理学賞を受けた。"
+      ],
+      [
+        "ピエール・キュリーは",
+        "ラジウムを発見した。"
+      ]
+    ],
+    "terms": {
+      "marie": "マリー・キュリー",
+      "alias": "キュリー夫人",
+      "prize": "ノーベル物理学賞",
+      "radioactivity": "放射能",
+      "university": "パリ大学",
+      "pierre": "ピエール・キュリー",
+      "radium": "ラジウム",
+      "polonium": "ポロニウム"
+    },
+    "relations": {
+      "prize": "受賞（1903年）",
+      "radioactivity": "研究した",
+      "university": "研究先",
+      "radium": "発見した"
+    }
+  },
+  "chapters": [
+    {
+      "id": "what-is-a-graph",
+      "title": "ナレッジグラフとは何か",
+      "point": "離れた文書を同じ人のところでつなぐと、1つの文書では出ない答えが出ます。",
+      "scenes": [
+        {
+          "id": "split-answer",
+          "title": "2つの文書に分かれた答え",
+          "point": "受賞と研究先の手がかりは、同じ人を別の名前で呼ぶ文書に分かれています。",
+          "captions": [
+            {
+              "text": "1903年に賞を受けた人は、どこで研究していたのでしょう。この3つの文書から答えを探します。",
+              "narration": "1903年に賞を受けた人は、どこで研究していたのでしょう。この3つの文書から答えを探します。",
+              "label": "受賞者の研究先",
+              "icon": "search",
+              "follows": {
+                "line": "what-is-a-graph:opening",
+                "relation": "example"
+              },
+              "pointsTo": [
+                {
+                  "phrase": "この3つの文書",
+                  "ink": [
+                    "read-1",
+                    "read-2",
+                    "read-3"
+                  ]
+                }
+              ],
+              "introduces": [
+                "three-documents",
+                "research-question"
+              ]
+            },
+            {
+              "text": "手がかりは1903年です。2つ目の文書に、キュリー夫人が賞を受けたとあります。",
+              "narration": "手がかりは1903年です。2つ目の文書に、キュリー夫人が賞を受けたとあります。",
+              "label": "1903年",
+              "icon": "paper",
+              "follows": {
+                "line": "split-answer-caption-1",
+                "relation": "answer"
+              },
+              "introduces": [
+                "award",
+                "curie-alias"
+              ],
+              "uses": [
+                "three-documents"
+              ],
+              "pointsTo": [
+                {
+                  "phrase": "2つ目の文書",
+                  "ink": [
+                    "read-2"
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "では、キュリー夫人はどこで研究していたのか。この文書には書かれていません。",
+              "narration": "では、キュリー夫人はどこで研究していたのか。この文書には書かれていません。",
+              "label": "受賞",
+              "icon": "paper",
+              "follows": {
+                "line": "split-answer-caption-2",
+                "relation": "next step"
+              },
+              "pointsTo": [
+                {
+                  "phrase": "この文書",
+                  "ink": [
+                    "read-2"
+                  ]
+                }
+              ],
+              "uses": [
+                "research-question",
+                "curie-alias"
+              ]
+            },
+            {
+              "text": "1つ目の文書には、パリ大学で研究した人が出てきます。ただ、名前はマリー・キュリーです。",
+              "narration": "1つ目の文書には、パリ大学で研究した人が出てきます。ただ、名前はマリー・キュリーです。",
+              "label": "パリ大学",
+              "icon": "paper",
+              "follows": {
+                "line": "split-answer-caption-3",
+                "relation": "contrast"
+              },
+              "introduces": [
+                "university",
+                "marie"
+              ]
+            },
+            {
+              "text": "キュリー夫人とはマリー・キュリーのことです。でも、3つの文書のどこにもそうは書かれていません。",
+              "narration": "キュリー夫人とはマリー・キュリーのことです。でも、3つの文書のどこにもそうは書かれていません。",
+              "label": "同じ人",
+              "icon": "person",
+              "follows": {
+                "line": "split-answer-caption-4",
+                "relation": "answer"
+              },
+              "uses": [
+                "curie-alias",
+                "marie"
+              ]
+            },
+            {
+              "text": "答えを出すには、この2つの文書を、同じ人のところでつなぐ必要があります。",
+              "narration": "答えを出すには、この2つの文書を、同じ人のところでつなぐ必要があります。",
+              "label": "文書をつなぐ",
+              "icon": "graph",
+              "follows": {
+                "line": "split-answer-caption-5",
+                "relation": "consequence"
+              },
+              "pointsTo": [
+                {
+                  "phrase": "この2つの文書",
+                  "ink": [
+                    "read-1",
+                    "read-2"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "documents-to-graph",
+          "title": "文書をつなぐ図",
+          "point": "文書から取り出した名前と関係を、同じ人の箱でつなぎます。",
+          "captions": [
+            {
+              "text": "つなぐために、まず文書から人や物の名前を抜き出して、箱にします。",
+              "narration": "つなぐために、まず文書から人や物の名前を抜き出して、箱にします。",
+              "label": "名前を抜き出す",
+              "icon": "paper",
+              "follows": {
+                "line": "split-answer-caption-6",
+                "relation": "next step"
+              },
+              "uses": [
+                "three-documents"
+              ],
+              "introduces": [
+                "extracted-names"
+              ]
+            },
+            {
+              "text": "誰が何をしたかも書いてあるので、箱と箱を矢印で結びます。",
+              "narration": "誰が何をしたかも書いてあるので、箱と箱を矢印で結びます。",
+              "label": "関係",
+              "icon": "graph",
+              "follows": {
+                "line": "documents-to-graph-caption-1",
+                "relation": "next step"
+              }
+            },
+            {
+              "text": "ただ、2つの文書は離れたままです。同じ人を探すため、箱に人、場所、賞などの種類を付けます。",
+              "narration": "ただ、2つの文書は離れたままです。同じ人を探すため、箱に人、場所、賞などの種類を付けます。",
+              "label": "種類を付ける",
+              "icon": "graph",
+              "follows": {
+                "line": "documents-to-graph-caption-2",
+                "relation": "contrast"
+              },
+              "introduces": [
+                "typed-boxes"
+              ]
+            },
+            {
+              "text": "人の箱は3つです。キュリー夫人とマリー・キュリーは同じ人なので、1つにまとめます。",
+              "narration": "人の箱は3つです。キュリー夫人とマリー・キュリーは同じ人なので、1つにまとめます。",
+              "label": "同じ人をまとめる",
+              "icon": "person",
+              "follows": {
+                "line": "documents-to-graph-caption-3",
+                "relation": "next step"
+              },
+              "introduces": [
+                "merged-person"
+              ]
+            },
+            {
+              "text": "ピエール・キュリーは、名字が同じでも別の人なので、まとめません。",
+              "narration": "ピエール・キュリーは、名字が同じでも別の人なので、まとめません。",
+              "label": "別の人",
+              "icon": "person",
+              "follows": {
+                "line": "documents-to-graph-caption-4",
+                "relation": "contrast"
+              },
+              "introduces": [
+                "pierre"
+              ]
+            },
+            {
+              "text": "これで、2つの文書が1人の箱でつながりました。この図をナレッジグラフと呼びます。",
+              "narration": "これで、2つの文書が1人の箱でつながりました。この図をナレッジグラフと呼びます。",
+              "label": "ナレッジグラフ",
+              "icon": "graph",
+              "follows": {
+                "line": "documents-to-graph-caption-5",
+                "relation": "consequence"
+              },
+              "pointsTo": [
+                {
+                  "phrase": "これで",
+                  "ink": [
+                    "graph"
+                  ]
+                },
+                {
+                  "phrase": "この図",
+                  "ink": [
+                    "graph"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "graph-answers-across-documents",
+          "title": "図をたどって出す答え",
+          "point": "賞から人を経由して研究先をたどると、パリ大学に着きます。",
+          "captions": [
+            {
+              "text": "では、最初の質問に戻ります。1903年の賞から矢印を逆にたどると、マリー・キュリーに着きます。",
+              "narration": "では、最初の質問に戻ります。1903年の賞から矢印を逆にたどると、マリー・キュリーに着きます。",
+              "label": "図をたどる",
+              "icon": "search",
+              "follows": {
+                "line": "documents-to-graph-caption-6",
+                "relation": "next step"
+              },
+              "uses": [
+                "award",
+                "marie",
+                "research-question"
+              ]
+            },
+            {
+              "text": "そこから研究先へ進むと、パリ大学です。1つの文書だけでは出なかった答えが出ました。",
+              "narration": "そこから研究先へ進むと、パリ大学です。1つの文書だけでは出なかった答えが出ました。",
+              "label": "パリ大学",
+              "icon": "check",
+              "follows": {
+                "line": "graph-answers-across-documents-caption-1",
+                "relation": "answer"
+              },
+              "pointsTo": [
+                {
+                  "phrase": "そこから",
+                  "ink": [
+                    "query-first"
+                  ]
+                }
+              ],
+              "uses": [
+                "university",
+                "research-question"
+              ],
+              "introduces": [
+                "walked-path"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "four-stages",
+          "title": "答えを左右する4つの作業",
+          "point": "4つの作業のどこかでつまずくと、答えに届きません。",
+          "captions": [
+            {
+              "text": "ここまでにしたことは4つです。名前を抜き出し、種類を付け、同じ人をまとめ、図をたどりました。",
+              "narration": "ここまでにしたことは4つです。名前を抜き出し、種類を付け、同じ人をまとめ、図をたどりました。",
+              "label": "4つの作業",
+              "icon": "graph",
+              "follows": {
+                "line": "graph-answers-across-documents-caption-2",
+                "relation": "consequence"
+              },
+              "uses": [
+                "extracted-names",
+                "typed-boxes",
+                "merged-person",
+                "walked-path"
+              ]
+            },
+            {
+              "text": "もし同じ人をまとめなかったら、どうなるでしょう。2つの箱は離れたままで、パリ大学まで進めません。",
+              "narration": "もし同じ人をまとめなかったら、どうなるでしょう。2つの箱は離れたままで、パリ大学まで進めません。",
+              "label": "同じ人をまとめる",
+              "icon": "graph",
+              "follows": {
+                "line": "four-stages-caption-1",
+                "relation": "example"
+              }
+            },
+            {
+              "text": "同じように、どこか1つでつまずくと、答えに届きません。だから、それぞれのやり方が大事です。",
+              "narration": "同じように、どこか1つでつまずくと、答えに届きません。だから、それぞれのやり方が大事です。",
+              "label": "答えまでの道",
+              "icon": "graph",
+              "follows": {
+                "line": "four-stages-caption-2",
+                "relation": "consequence"
+              }
+            },
+            {
+              "text": "次の章では、最初の、名前を抜き出すところを、同じ3つの文書で試します。",
+              "narration": "次の章では、最初の、名前を抜き出すところを、同じ3つの文書で試します。",
+              "label": "名前を抜き出す",
+              "icon": "paper",
+              "follows": {
+                "line": "four-stages-caption-3",
+                "relation": "next step"
+              },
+              "uses": [
+                "three-documents"
+              ],
+              "pointsTo": [
+                {
+                  "phrase": "同じ3つの文書",
+                  "ink": [
+                    "read-1",
+                    "read-2",
+                    "read-3"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openingNarration": "第1章、ナレッジグラフとは何か。離れた文書を同じ人のところでつなぐと、1つの文書では出ない答えが出ます。",
+      "openingFollows": {
+        "line": "question",
+        "relation": "answer"
+      },
+      "flow": {
+        "fromPrevious": null,
+        "toNext": "同じ3つの文書で、名前を抜き出す作業を文の型で試す。"
+      },
+      "terms": [
+        {
+          "word": "ナレッジグラフ",
+          "line": "documents-to-graph-caption-6",
+          "explanation": "2つの文書が1人の箱でつながりました"
+        }
+      ],
+      "persistentSheet": true,
+      "sourceDocuments": [
+        "read-1",
+        "read-2",
+        "read-3"
+      ],
+      "verbatimCaptions": true
+    },
+    {
+      "id": "extract-with-rules",
+      "methodPreview": {
+        "authoredPageSize": {"width": 1650, "height": 1540},
+        "pageRows": [["documents", "patterns", "patterns-people"], ["pairs-people", "pairs", "graph"]],
+        "heading": "考えた人",
+        "arrowLabel": "提案した人",
+        "captions": {
+          "fill-the-pattern-caption-5": "この仕組みを提案したのは、1992年にハーストが発表した論文です。いまはspaCyのツールで、自分で書いた型を試せます。",
+          "bootstrap-patterns-caption-6": "組から型を作り、その型でまた組を拾います。1998年にブリンが発表したDIPREの論文と、2000年にアギッチェインとグラバーノが発表したSnowballの論文は、この繰り返しを使いました。"
+        },
+        "introductions": [
+          {"page": "patterns", "line": "fill-the-pattern-caption-5", "source": "hearst", "phrase": "1992年にハースト", "people": ["ハースト"], "label": "下位語"},
+          {"page": "patterns", "line": "fill-the-pattern-caption-5", "source": "spacy", "phrase": "spaCy", "people": [], "label": "spaCy"},
+          {"page": "pairs", "line": "bootstrap-patterns-caption-6", "source": "dipre", "phrase": "1998年にブリン", "people": ["ブリン"], "label": "DIPRE"},
+          {"page": "pairs", "line": "bootstrap-patterns-caption-6", "source": "snowball", "phrase": "2000年にアギッチェインとグラバーノ", "people": ["アギッチェイン", "グラバーノ"], "label": "Snowball"}
+        ]
+      },
+      "sourcePageRows": [["documents", "patterns", "patterns-sources"], ["pairs-sources", "pairs", "graph"]],
+      "sourcePages": [
+        {
+          "page": "patterns", "id": "patterns-sources", "title": "出典",
+          "line": "fill-the-pattern-caption-5", "phrase": "自分で書いた型を試せます",
+          "entries": [
+            {"row": "Hearst patterns", "kind": "paper", "name": "Hearst patterns", "year": "1992", "venue": "COLING"},
+            {"row": "spaCy Matcher / DependencyMatcher", "kind": "tool", "name": "spaCy Matcher / DependencyMatcher", "detail": "語の並びや係り受けの型を書いて当てる。"}
+          ]
+        },
+        {
+          "page": "pairs", "id": "pairs-sources", "title": "出典",
+          "line": "bootstrap-patterns-caption-6", "phrase": "この繰り返しを使った研究です",
+          "entries": [
+            {"row": "DIPRE / Snowball", "kind": "paper", "name": "DIPRE", "authors": "Brin", "year": "1998"},
+            {"row": "DIPRE / Snowball", "kind": "paper", "name": "Snowball", "authors": "Agichtein & Gravano", "year": "2000"}
+          ]
+        }
+      ],
+      "pageRelations": [
+        {"from": "documents", "to": "patterns", "label": "形を読む", "line": "read-by-pattern-caption-3", "phrase": "言い回しに目を付けます"},
+        {"from": "patterns", "to": "graph", "label": "図にする", "line": "fill-the-pattern-caption-2", "phrase": "入った言葉を箱にし"},
+        {"from": "graph", "to": "pairs", "label": "組から探す", "line": "bootstrap-patterns-caption-2", "phrase": "もう分かっている組から、型を見つけさせます"},
+        {"from": "pairs", "to": "patterns", "label": "型を増やす", "line": "bootstrap-patterns-caption-4", "phrase": "新しい型になります"}
+      ],
+      "title": "文の型で抜き出す",
+      "openingNarration": "第2章、文の型で抜き出す。言い回しの形を教えると、コンピューターが名前とつながりを拾えます。",
+      "point": "言い回しの形を教えると、コンピューターが名前とつながりを拾えます。",
+      "sources": [
+        {
+          "id": "hearst",
+          "kind": "paper",
+          "name": "Automatic Acquisition of Hyponyms from Large Text Corpora",
+          "shortName": "Hearst",
+          "authors": "Marti A. Hearst",
+          "venue": "COLING",
+          "year": 1992,
+          "url": "https://aclanthology.org/C92-2082/"
+        },
+        {
+          "id": "dipre",
+          "kind": "paper",
+          "name": "Extracting Patterns and Relations from the World Wide Web",
+          "authors": "Sergey Brin",
+          "venue": "WebDB",
+          "year": 1998,
+          "url": "https://research.google/pubs/extracting-patterns-and-relations-from-the-world-wide-web/",
+          "shortName": "DIPRE"
+        },
+        {
+          "id": "snowball",
+          "kind": "paper",
+          "name": "Snowball: Extracting Relations from Large Plain-Text Collections",
+          "authors": "Agichtein & Gravano",
+          "venue": "ACM DL",
+          "year": 2000,
+          "url": "https://doi.org/10.1145/336597.336644",
+          "shortName": "Snowball"
+        },
+        {
+          "id": "roller",
+          "kind": "paper",
+          "name": "Hearst Patterns Revisited",
+          "shortName": "Roller et al.",
+          "authors": "Roller et al.",
+          "venue": "ACL",
+          "year": 2018,
+          "url": "https://aclanthology.org/P18-2057/"
+        },
+        {
+          "id": "spacy",
+          "kind": "implementation",
+          "name": "spaCy Matcher",
+          "detail": "DependencyMatcher",
+          "url": "https://spacy.io/usage/rule-based-matching"
+        }
+      ],
+      "scenes": [
+        {
+          "id": "read-by-pattern",
+          "title": "人の代わりに読む目印",
+          "point": "文書の言い回しから、名前を入れる場所が分かります。",
+          "captions": [
+            {
+              "text": "第1章では、3つの文書から、人の目で名前を抜き出しました。では、文書が1万あったらどうでしょう。",
+              "narration": "第1章では、3つの文書から、人の目で名前を抜き出しました。では、文書が1万あったらどうでしょう。",
+              "label": "文書の山",
+              "icon": "paper",
+              "follows": {
+                "line": "extract-with-rules:opening",
+                "relation": "example"
+              },
+              "uses": [
+                "three-documents"
+              ]
+            },
+            {
+              "text": "とても読みきれないので、コンピューターに任せます。ただ、コンピューターは、どこが名前でどこがつながりなのかを知りません。",
+              "narration": "とても読みきれないので、コンピューターに任せます。ただ、コンピューターは、どこが名前でどこがつながりなのかを知りません。",
+              "label": "読む機械",
+              "icon": "search",
+              "follows": {
+                "line": "read-by-pattern-caption-1",
+                "relation": "reason"
+              }
+            },
+            {
+              "text": "そこで、言い回しに目を付けます。1つ目の文書は「誰々は、どこどこで、何々を研究した」という形をしています。",
+              "narration": "そこで、言い回しに目を付けます。1つ目の文書は「誰々は、どこどこで、何々を研究した」という形をしています。",
+              "label": "言い回し",
+              "icon": "paper",
+              "follows": {
+                "line": "read-by-pattern-caption-2",
+                "relation": "next step"
+              },
+              "introduces": [
+                "research-pattern"
+              ],
+              "pointsTo": [
+                {
+                  "phrase": "1つ目の文書",
+                  "ink": [
+                    "pattern-doc-1"
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "この形を教えておけば、同じ形の文から、人と場所と物を拾えます。この形を、文の型と呼びます。",
+              "narration": "この形を教えておけば、同じ形の文から、人と場所と物を拾えます。この形を、文の型と呼びます。",
+              "label": "文の型",
+              "icon": "table",
+              "follows": {
+                "line": "read-by-pattern-caption-3",
+                "relation": "consequence"
+              },
+              "pointsTo": [
+                {
+                  "phrase": "この形",
+                  "ink": [
+                    "research-template"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fill-the-pattern",
+          "title": "型に当てはめて拾う名前",
+          "point": "型の空いた所に入る名前を抜き出し、つながりを矢印にします。",
+          "captions": [
+            {
+              "text": "では、1つ目の文書に型を当ててみます。空いた所に、マリー・キュリー、パリ大学、放射能が入ります。",
+              "narration": "では、1つ目の文書に型を当ててみます。空いた所に、マリー・キュリー、パリ大学、放射能が入ります。",
+              "label": "型に当てる",
+              "icon": "paper",
+              "follows": {
+                "line": "read-by-pattern-caption-4",
+                "relation": "example"
+              },
+              "uses": [
+                "research-pattern"
+              ]
+            },
+            {
+              "text": "入った言葉を箱にし、「研究した」を矢印にすると、第1章で人が描いた図と同じ形になります。",
+              "narration": "入った言葉を箱にし、「研究した」を矢印にすると、第1章で人が描いた図と同じ形になります。",
+              "label": "研究の矢印",
+              "icon": "graph",
+              "follows": {
+                "line": "fill-the-pattern-caption-1",
+                "relation": "consequence"
+              }
+            },
+            {
+              "text": "同じ型を、3つ目の文書にも当てます。でも、何も拾えません。こちらは「研究した」ではなく「発見した」だからです。",
+              "narration": "同じ型を、3つ目の文書にも当てます。でも、何も拾えません。こちらは「研究した」ではなく「発見した」だからです。",
+              "label": "型に合わない",
+              "icon": "cross",
+              "follows": {
+                "line": "fill-the-pattern-caption-2",
+                "relation": "contrast"
+              },
+              "pointsTo": [
+                {
+                  "phrase": "3つ目の文書",
+                  "ink": [
+                    "pattern-doc-3"
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "そこで「誰々は、何々を発見した」という型を足すと、ピエール・キュリーとラジウムも拾えます。",
+              "narration": "そこで「誰々は、何々を発見した」という型を足すと、ピエール・キュリーとラジウムも拾えます。",
+              "label": "発見の型",
+              "icon": "check",
+              "follows": {
+                "line": "fill-the-pattern-caption-3",
+                "relation": "next step"
+              },
+              "introduces": [
+                "discovery-pair"
+              ],
+              "uses": [
+                "pierre"
+              ]
+            },
+            {
+              "text": "この仕組みを提案したのは、1992年にハーストが発表した論文です。いまはspaCyのツールで、自分で書いた型を試せます。",
+              "narration": "この仕組みを提案したのは、1992年にハーストが発表した論文です。いまはspaCyのツールで、自分で書いた型を試せます。",
+              "speechInput": "この仕組みを提案したのは、1992年にハーストが発表した論文です。いまはすぺ・いしーのツールで、自分で書いた型を試せます。",
+              "label": "型を使うツール",
+              "icon": "paper",
+              "follows": {
+                "line": "fill-the-pattern-caption-4",
+                "relation": "example"
+              }
+            }
+          ],
+          "sources": [
+            "hearst",
+            "spacy"
+          ]
+        },
+        {
+          "id": "bootstrap-patterns",
+          "title": "型を自動で増やす方法",
+          "point": "分かっている組から型を作り、その型で別の組を拾います。",
+          "captions": [
+            {
+              "text": "ただ、言い回しが変わるたびに、人が型を書き足すのは大変です。",
+              "narration": "ただ、言い回しが変わるたびに、人が型を書き足すのは大変です。",
+              "label": "型を書き足す",
+              "icon": "paper",
+              "follows": {
+                "line": "fill-the-pattern-caption-5",
+                "relation": "contrast"
+              }
+            },
+            {
+              "text": "そこで、もう分かっている組から、型を見つけさせます。使うのは、いま拾ったピエール・キュリーとラジウムです。",
+              "narration": "そこで、もう分かっている組から、型を見つけさせます。使うのは、いま拾ったピエール・キュリーとラジウムです。",
+              "label": "分かっている組",
+              "icon": "table",
+              "follows": {
+                "line": "bootstrap-patterns-caption-1",
+                "relation": "next step"
+              },
+              "uses": [
+                "discovery-pair"
+              ]
+            },
+            {
+              "text": "この2つの名前が両方出てくる文を、ほかの文書から探します。すると「ピエール・キュリーはラジウムを見つけた」という文がありました。",
+              "narration": "この2つの名前が両方出てくる文を、ほかの文書から探します。すると「ピエール・キュリーはラジウムを見つけた」という文がありました。",
+              "label": "ほかの文書",
+              "icon": "search",
+              "follows": {
+                "line": "bootstrap-patterns-caption-2",
+                "relation": "example"
+              },
+              "introduces": [
+                "other-document-seed"
+              ]
+            },
+            {
+              "text": "名前の所を空けると、「誰々は、何々を見つけた」という新しい型になります。",
+              "narration": "名前の所を空けると、「誰々は、何々を見つけた」という新しい型になります。",
+              "label": "新しい型",
+              "icon": "paper",
+              "follows": {
+                "line": "bootstrap-patterns-caption-3",
+                "relation": "consequence"
+              },
+              "uses": [
+                "other-document-seed"
+              ],
+              "introduces": [
+                "learned-pattern"
+              ]
+            },
+            {
+              "text": "この型を別の文に当てると、今度はマリー・キュリーとポロニウムの組が拾えます。",
+              "narration": "この型を別の文に当てると、今度はマリー・キュリーとポロニウムの組が拾えます。",
+              "label": "新しい組",
+              "icon": "check",
+              "follows": {
+                "line": "bootstrap-patterns-caption-4",
+                "relation": "consequence"
+              },
+              "uses": [
+                "learned-pattern"
+              ],
+              "pointsTo": [
+                {
+                  "phrase": "この型",
+                  "ink": [
+                    "learned-template"
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "組から型を作り、その型でまた組を拾います。1998年にブリンが発表したDIPREの論文と、2000年にアギッチェインとグラバーノが発表したSnowballの論文は、この繰り返しを使いました。",
+              "narration": "組から型を作り、その型でまた組を拾います。1998年にブリンが発表したDIPREの論文と、2000年にアギッチェインとグラバーノが発表したSnowballの論文は、この繰り返しを使いました。",
+              "speechInput": "組から型を作り、その型でまた組を拾います。1998年にブリンが発表したディプレの論文と、2000年にアギッチェーンとグラバーノが発表したスノーボールの論文は、この繰り返しを使いました。",
+              "label": "型と組の繰り返し",
+              "icon": "graph",
+              "follows": {
+                "line": "bootstrap-patterns-caption-5",
+                "relation": "consequence"
+              }
+            },
+            {
+              "text": "ただし、間違った型が1つ混ざると、間違った組も増えていきます。",
+              "narration": "ただし、間違った型が1つ混ざると、間違った組も増えていきます。",
+              "label": "間違った組",
+              "icon": "cross",
+              "follows": {
+                "line": "bootstrap-patterns-caption-6",
+                "relation": "contrast"
+              }
+            }
+          ],
+          "sources": [
+            "dipre",
+            "snowball"
+          ]
+        },
+        {
+          "id": "where-patterns-stop",
+          "title": "文の型では届かない所",
+          "point": "型で名前を拾っても、別々の名前が同じ人を指すかは分かりません。",
+          "captions": [
+            {
+              "text": "では、第1章の質問に答えられるでしょうか。2つ目の文書に合う「誰々は、何年に何々を受けた」という型も足します。",
+              "narration": "では、第1章の質問に答えられるでしょうか。2つ目の文書に合う「誰々は、何年に何々を受けた」という型も足します。",
+              "label": "受賞の型",
+              "icon": "paper",
+              "follows": {
+                "line": "bootstrap-patterns-caption-7",
+                "relation": "contrast"
+              },
+              "uses": [
+                "research-question"
+              ],
+              "pointsTo": [
+                {
+                  "phrase": "2つ目の文書",
+                  "ink": [
+                    "pattern-doc-2"
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "これで、3つの文書の名前とつながりがそろいました。でも、キュリー夫人とマリー・キュリーは、別々の箱のままです。",
+              "narration": "これで、3つの文書の名前とつながりがそろいました。でも、キュリー夫人とマリー・キュリーは、別々の箱のままです。",
+              "label": "別々の名前",
+              "icon": "table",
+              "follows": {
+                "line": "where-patterns-stop-caption-1",
+                "relation": "consequence"
+              },
+              "pointsTo": [
+                {
+                  "phrase": "これで",
+                  "ink": [
+                    "award-graph"
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "型が見ているのは、文の形だけです。2つの名前が同じ人を指すことまでは分かりません。これは、後の章で解きます。",
+              "narration": "型が見ているのは、文の形だけです。2つの名前が同じ人を指すことまでは分かりません。これは、後の章で解きます。",
+              "label": "同じ人か",
+              "icon": "search",
+              "follows": {
+                "line": "where-patterns-stop-caption-2",
+                "relation": "reason"
+              }
+            },
+            {
+              "text": "もう1つ、型に無い言い回しは拾えません。次の章では、言い回しを前もって決めずに拾う方法を試します。",
+              "narration": "もう1つ、型に無い言い回しは拾えません。次の章では、言い回しを前もって決めずに拾う方法を試します。",
+              "label": "次の章",
+              "icon": "graph",
+              "follows": {
+                "line": "where-patterns-stop-caption-3",
+                "relation": "next step"
+              }
+            }
+          ]
+        }
+      ],
+      "flow": {
+        "fromPrevious": "同じ3つの文書で、名前を抜き出す作業を文の型で試す。",
+        "toNext": null
+      },
+      "openingFollows": {
+        "line": "four-stages-caption-4",
+        "relation": "next step"
+      },
+      "persistentSheet": true,
+      "verbatimCaptions": true,
+      "sourceDocuments": [
+        "pattern-doc-1",
+        "pattern-doc-2",
+        "pattern-doc-3"
+      ],
+      "terms": [
+        {
+          "word": "文の型",
+          "line": "read-by-pattern-caption-4",
+          "explanation": "同じ形の文から、人と場所と物を拾えます"
+        }
+      ],
+      "teachingMaterial": [
+        [
+          "ピエール・キュリーは",
+          "ラジウムを見つけた。"
+        ],
+        [
+          "マリー・キュリーは",
+          "ポロニウムを見つけた。"
+        ]
+      ]
+    }
+  ],
+  "question": "別々の文書にある情報をつないで、どうすれば1つの文書では出ない答えを出せるのでしょう。"
+}

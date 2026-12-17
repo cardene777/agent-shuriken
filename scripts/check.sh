@@ -34,6 +34,56 @@ JA_ALLOWED=(
   plugins/motion-explainer/skills/motion-explainer/templates/ui.json
   plugins/mechanism-explainer/skills/mechanism-explainer/templates/ui.json
   plugins/motion-explainer/examples/redelivery/script.json
+  plugins/whiteboard-explainer/examples/knowledge-graph/story.json
+  plugins/whiteboard-explainer/examples/knowledge-graph/chapter-three.json
+  plugins/whiteboard-explainer/examples/knowledge-graph/chapter-three-stills.mjs
+  plugins/whiteboard-explainer/examples/knowledge-graph/render-continuous-board.mjs
+  plugins/whiteboard-explainer/examples/knowledge-graph/src/chapterThreeContinuous.tsx
+  plugins/whiteboard-explainer/examples/knowledge-graph/src/chapterThreeStoryboard.tsx
+  plugins/whiteboard-explainer/examples/knowledge-graph/src/boards.ts
+  plugins/whiteboard-explainer/engine/scripts/voice_reading.py
+  plugins/whiteboard-explainer/engine/scripts/voice-readings.json
+  plugins/whiteboard-explainer/engine/scripts/voice_phonemes.py
+  plugins/whiteboard-explainer/tests/test-voice-readings.py
+  plugins/whiteboard-explainer/engine/scripts/voice_render.py
+  plugins/whiteboard-explainer/engine/scripts/voice_setup.py
+  plugins/whiteboard-explainer/examples/knowledge-graph/documents/document-1.txt
+  plugins/whiteboard-explainer/examples/knowledge-graph/documents/document-2.txt
+  plugins/whiteboard-explainer/examples/knowledge-graph/documents/document-3.txt
+  plugins/whiteboard-explainer/engine/scripts/check-animated-chapter.cjs
+  plugins/whiteboard-explainer/engine/scripts/check-method-introductions.cjs
+  plugins/whiteboard-explainer/engine/scripts/check-retained-video.cjs
+  plugins/whiteboard-explainer/engine/scripts/grouping-proof.mjs
+  plugins/whiteboard-explainer/engine/scripts/look.mjs
+  plugins/whiteboard-explainer/engine/scripts/make-pages.cjs
+  plugins/whiteboard-explainer/engine/scripts/parts-gallery.mjs
+  plugins/whiteboard-explainer/engine/scripts/picture-proof.mjs
+  plugins/whiteboard-explainer/engine/scripts/still-layout.cjs
+  plugins/whiteboard-explainer/engine/scripts/survey-facts.cjs
+  plugins/whiteboard-explainer/engine/src/videos/whiteboard/board/CreditInk.tsx
+  plugins/whiteboard-explainer/engine/src/videos/whiteboard/board/DrawingTools.tsx
+  plugins/whiteboard-explainer/engine/src/videos/whiteboard/board/accumulatingBoard.cjs
+  plugins/whiteboard-explainer/engine/src/videos/whiteboard/board/pageLayout.ts
+  plugins/whiteboard-explainer/engine/src/videos/whiteboard/board/partsGallery.tsx
+  plugins/whiteboard-explainer/engine/src/videos/whiteboard/board/pictureStoryboard.ts
+  plugins/whiteboard-explainer/engine/src/videos/whiteboard/board/teachingDrawingParts.ts
+  plugins/whiteboard-explainer/examples/knowledge-graph/chapter-three-unit-points.json
+  plugins/whiteboard-explainer/examples/knowledge-graph/plan-chapter-three.py
+  plugins/whiteboard-explainer/examples/knowledge-graph/render-arrow-gallery.mjs
+  plugins/whiteboard-explainer/examples/knowledge-graph/render-board-chapter.mjs
+  plugins/whiteboard-explainer/examples/knowledge-graph/render-board-sample.mjs
+  plugins/whiteboard-explainer/examples/knowledge-graph/render-layout-options.mjs
+  plugins/whiteboard-explainer/examples/knowledge-graph/render-unit-chapter.mjs
+  plugins/whiteboard-explainer/examples/knowledge-graph/src/arrowGallery.tsx
+  plugins/whiteboard-explainer/examples/knowledge-graph/src/chapterOneBoard.tsx
+  plugins/whiteboard-explainer/examples/knowledge-graph/src/chapterThreeLayoutOptions.tsx
+  plugins/whiteboard-explainer/examples/knowledge-graph/src/chapterTwoBoard.tsx
+  plugins/whiteboard-explainer/examples/knowledge-graph/src/chapterTwoCaptionDesigns.ts
+  plugins/whiteboard-explainer/examples/knowledge-graph/src/chapterTwoProof.ts
+  plugins/whiteboard-explainer/tests/accumulating-board.test.cjs
+  plugins/whiteboard-explainer/tests/page-artwork.test.cjs
+  plugins/whiteboard-explainer/tests/presentation-chrome.test.cjs
+  plugins/whiteboard-explainer/tests/test-whiteboard-explainer.mjs
   plugins/motion-explainer/examples/library-lending/script.json
   plugins/motion-explainer/examples/library-boards/small-sheets.json
   plugins/motion-explainer/examples/library-boards/large-sheet.json

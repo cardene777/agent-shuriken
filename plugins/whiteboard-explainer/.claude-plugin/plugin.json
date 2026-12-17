@@ -1,0 +1,19 @@
+{
+  "name": "whiteboard-explainer",
+  "version": "0.1.0",
+  "description": "Plan, draw, and review hand-drawn whiteboard explainers with an offline scene list and optional per-scene video rendering",
+  "author": {
+    "name": "cardene777",
+    "url": "https://github.com/cardene777"
+  },
+  "homepage": "https://github.com/cardene777/agent-shuriken/tree/main/plugins/whiteboard-explainer",
+  "repository": "https://github.com/cardene777/agent-shuriken",
+  "license": "MIT",
+  "keywords": [
+    "whiteboard",
+    "explainer",
+    "storyboard",
+    "video"
+  ],
+  "displayName": "Whiteboard Explainer"
+}
