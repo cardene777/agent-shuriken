@@ -468,7 +468,7 @@ export function Board({caption, children}: {caption: string; children: ReactNode
     </g>
     <rect x="254" y="891" width="1412" height="13" rx="5" fill={`url(#${id}-metal)`}/>
     <rect x="88" y="938" width="1744" height="96" rx="22" fill={ink}/>
-    <Label x={960} y={986} fontSize={Math.min(44, 1630 / writingWidth(caption, 1))}
+    <Label boardText={false} x={960} y={986} fontSize={Math.min(44, 1630 / writingWidth(caption, 1))}
       fontWeight={650} fill="#fffff9">{caption}</Label>
   </Stage>;
 }

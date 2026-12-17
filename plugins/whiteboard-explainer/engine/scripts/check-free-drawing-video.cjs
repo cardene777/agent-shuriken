@@ -6,6 +6,7 @@ const {authoredLines} = require('./authored-chapter.cjs');
 const {captionMetrics, captionProblems, rgbFrame} = require('./check-presentation.cjs');
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
+const {boardFont} = require('../src/videos/styles-v2/board-typography.cjs');
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -25,8 +26,14 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   if (plan.key !== freeDrawing.key || JSON.stringify(rests) !== JSON.stringify(freeDrawing.rests)) {
     throw new Error('The rendered video does not use the inspected camera plan');
   }
-  for (const key of ['moves', 'wipes', 'markers']) {
+  for (const key of ['moves', 'wipes', 'markers', 'grows', 'typography']) {
     if (JSON.stringify(plan[key]) !== JSON.stringify(freeDrawing[key])) throw new Error('Unreviewed ' + key);
+  }
+  const {typography} = plan;
+  if (typography?.family !== boardFont.family ||
+      typography.sha256 !== digest(join(__dirname, '..', 'public', boardFont.asset)) ||
+      !(typography.minimumContrast >= boardFont.minimumContrast && typography.minimumSize >= 32)) {
+    throw new Error('Board lettering does not match the bundled readable font');
   }
   if (plan.moves.some(move => !move.reason || move.end <= move.start ||
       !rests.some(rest => rest.id === move.id && rest.part === move.part))) throw new Error('Unmotivated camera move');
@@ -97,6 +104,18 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
       restResults.push(match);
     }
   }
+  const growthSamples = plan.samples.filter(sample => sample.id.startsWith('grow-'));
+  if (!plan.grows?.length || growthSamples.length === 0 ||
+      plan.grows.some(view => view.fromWidth >= view.toWidth)) {
+    throw new Error('Missing proof that large drawings open on the growing ink');
+  }
+  for (const sample of growthSamples) {
+    const reference = rgbFrame(join(folder, sample.id + '.png'));
+    const match = restMatch(reference, at(file, sample.decoded, fps));
+    if (match.edgeDelta > 5 || match.inkMatch < .94) {
+      throw new Error(sample.id + ': growing camera differs from its proof: ' + JSON.stringify(match));
+    }
+  }
   for (const marker of freeDrawing.markers) {
     const {bounds: b, camera, start, end, onset, latest} = marker;
     if (start < onset || start - onset > .15 * fps || end > latest) throw new Error('Marker timing: ' + marker.id);
@@ -132,6 +151,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     maxDriftPixels: Math.max(...restResults.map(sample => sample.edgeDelta)),
     minInkMatch: Math.min(...restResults.map(sample => sample.inkMatch)),
     timedMarkers: freeDrawing.markers.length, wipes: plan.wipes.length, motivatedMoves: plan.moves.length,
+    growingViews: plan.grows.length, growingSamples: growthSamples.length, typography,
     centering, crossRatios, speechSync, lastSecond, deliveryFormat: true};
 }
 

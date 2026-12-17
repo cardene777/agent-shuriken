@@ -9,6 +9,7 @@ import {pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
 import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
 import {BoardWipe} from '../../engine/src/videos/whiteboard/board/BoardWipe';
 import {kinds} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
+import {boardContrast, boardFont, boardTextInk} from '../../engine/src/videos/styles-v2/board-typography.cjs';
 import {part} from '../free-drawing/drawings';
 import {drawings} from './freeDrawing';
 
@@ -55,6 +56,10 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
       marker: stroke.tool === kinds.reference || !!stroke.highlightFor,
       connector: stroke.connector,
       highlightFor: stroke.highlightFor ?? (stroke.tool === kinds.reference ? stroke.id.replace(/-marker$/u, '') : undefined),
+      text: stroke.mark?.kind === 'text' ? {
+        size: stroke.mark.textSize ?? 0,
+        contrast: boardContrast(boardTextInk(stroke.textColor), boardFont.darkestBoard),
+      } : undefined,
     })),
   })));
 }

@@ -8,6 +8,8 @@
     "approvedCorrection": "Separate the known-pair and new-pattern labels from the researchers below by at least one label text height."
   },
   "decisions": [
+    {"id":"yomogi-board-lettering","decision":"Use the bundled Yomogi Regular for board headings, labels, boxes and source text. Enlarge the natural glyphs and keep at least 4.5:1 contrast without a synthetic outline. Keep subtitles in the existing face.","check":"boardLettering","phase":"sample","feature":"yomogi-growth"},
+    {"id":"growing-ink-camera","decision":"Start a large drawing framed on the first ink and progressively widen around the accumulated drawing. Keep completed views centered and hold the camera during a timed marker.","check":"growingInkFrame","phase":"sample","feature":"yomogi-growth"},
     {"id":"explanation-first-free-drawing","decision":"Start from the approved narration. Split at its natural breaks, state each part's structure in one or two lines, and draw that structure once at its natural size. Review the drawings before planning a single view for small drawings or a path across larger ones. Retire page and canvas packing for new drawings.","check":"freeDrawingPlan","phase":"sample","feature":"free-drawing"},
     {"id":"title-card","decision":"Draw the numbered title card with its underline.","check":"titleCard","phase":"proof"},
     {"id":"scene-heading","decision":"Match the chapter one heading reference within 2 px.","check":"headings","phase":"proof","legacyBaseline":true},

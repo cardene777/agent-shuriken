@@ -17,7 +17,9 @@ Talk to the user in the language they write in.
 
 Open with the shared chapter number, title and underline alone. Erase that card with the outlined eraser before the first content caption. Between separate illustrations, erase with that same tool and begin the next drawing in place. Pan within large drawings only and record which upcoming ink or step of the path needs the move.
 
-At reading zoom, frame the complete relevant group, including its heading, and center it on both axes of the safe area above the caption. Let the finished group occupy about 70–85% of the usable width or height. Follow a large drawing in speech order and end on its whole view. Hold at least 0.6 seconds after speech and drawing finish. Measure the rendered ink center in every settled frame and compare the last second with the reviewed frame.
+At reading zoom, frame the complete relevant group, including its heading, and center it on both axes of the safe area above the caption. Let the finished group occupy about 70–85% of the usable width or height. Start large drawings with a close view centered on the first ink. Widen smoothly as ink appears and finish on the centered whole view. Hold at least 0.6 seconds after speech and drawing finish. Compare growth samples with the rendered video, measure the ink center in every settled frame, and compare the last second with the reviewed frame.
+
+Use the bundled Yomogi Regular for every board inscription, including chapter titles, headings, labels, boxes and example sentences. Size the letters for the reading view and darken tinted lettering as needed to reach 4.5:1. Disable synthetic bold and outlining. Keep the shared caption bar and its type unchanged.
 
 Finish lettering before starting a marker or a colored name wash. Start the mark within 0.15 seconds of the verified spoken phrase. Draw connectors when their relationship is spoken and both endpoints are already present. Use individual hand-drawn arrows from distinct ports for splits and merges. Use two equal red-pen strokes for a cross and check its bounding aspect ratio at delivery. Before encoding, inspect a contact sheet of the settled views and camera paths.
 

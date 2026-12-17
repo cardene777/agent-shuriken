@@ -1,7 +1,10 @@
+import {blendCamera, containsBoardInk, frameBoardInk as fit, growingBoardCamera, inkEdges as edges, viewport}
+  from '../../engine/scripts/growing-board-camera.cjs';
+
 export const fps = 30;
 export const settleFrames = 18;
 export const finalHold = 75;
-const width = 1920, height = 1080, usableHeight = 966;
+const {width, height, usableHeight} = viewport;
 
 export const paths = [
   {lines: [['title', 'chapter-title']]},
@@ -85,16 +88,6 @@ const required = {
   'model-output': ['next-model-screen', 'output-subject'],
 };
 
-const edges = boxes => {
-  if (!boxes.length) throw new Error('Cannot frame empty ink');
-  return {left: Math.min(...boxes.map(b => b.x)), top: Math.min(...boxes.map(b => b.y)),
-    right: Math.max(...boxes.map(b => b.x + b.width)), bottom: Math.max(...boxes.map(b => b.y + b.height))};
-};
-const fit = ({left, top, right, bottom}, fill = .81) => {
-  const span = Math.max((right - left) / fill, (bottom - top) * width / (usableHeight * fill));
-  return {x: (left + right - span) / 2, y: (top + bottom) / 2 - usableHeight / 2 * span / width,
-    width: span, height: span * height / width};
-};
 const fits = (bounds, camera) => {
   const scale = camera.width / width;
   return bounds.left >= camera.x + 40 * scale && bounds.right <= camera.x + camera.width - 40 * scale &&
@@ -105,7 +98,7 @@ const balanced = (b, c) => Math.abs((b.left + b.right) / 2 - c.x - c.width / 2) 
 const shift = (a, b) => Math.max(...Object.keys(a).map(key => Math.abs(a[key] - b[key]))) * width / a.width;
 
 export function cameraTimeline(geometry, lines, clips, phrases) {
-  const frames = [], counts = [], actions = [], cues = [], rests = [], pathSamples = [], markers = [], moves = [], wipes = [];
+  const frames = [], counts = [], actions = [], cues = [], rests = [], pathSamples = [], markers = [], moves = [], wipes = [], grows = [];
   const byLine = new Map(lines.map(line => [line.id, line.text]));
   let index = 0, lastCamera, lastBounds;
   const add = (camera, part, caption = '', count = 1, wipe) => {
@@ -147,26 +140,29 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
         if (!strokes?.length) throw new Error('Unknown drawing selection: ' + selector);
         return strokes.map(stroke => [stroke.id, stroke]);
       })).values()].filter(stroke => !stroke.marker && !scheduled.has(stroke.id));
-      const bounds = edges([...scheduled.keys()].map(key => byId.get(key).bounds)
-        .concat(selected.map(stroke => stroke.bounds)));
+      const before = [...scheduled.keys()].map(key => byId.get(key).bounds);
+      const bounds = edges(before.concat(selected.map(stroke => stroke.bounds)));
       let target = path ? fit(bounds) : fixedCamera;
       if (camera && fits(bounds, camera) && balanced(bounds, camera)) target = camera;
-      if (camera && shift(camera, target) >= 4) {
+      const growing = Boolean(path && selected.length);
+      const seed = growing ? edges(before.concat(selected.slice(0, 2).map(stroke => stroke.bounds))) : bounds;
+      const entry = growing ? camera && containsBoardInk(camera, seed)
+        ? camera : fit(seed, target.width * .58) : target;
+      if (camera && shift(camera, entry) >= 4) {
         if (!path) throw new Error('A separate illustration cannot pan: ' + id);
-        const reason = fits(bounds, camera) ? path : 'next ink lies outside the current safe area';
+        const reason = fits(seed, camera) ? path : 'next ink lies outside the current safe area';
         const start = index;
-        const duration = Math.max(15, Math.min(30, Math.ceil(shift(camera, target) / 32)));
+        const duration = Math.max(15, Math.min(30, Math.ceil(shift(camera, entry) / 32)));
         for (let t = 1; t <= duration; t++) {
           const x = t / duration, ease = x * x * (3 - 2 * x);
-          add(Object.fromEntries(Object.entries(target).map(([key, value]) =>
-            [key, camera[key] + (value - camera[key]) * ease])), part);
+          add(blendCamera(camera, entry, ease), part);
           if (t === Math.floor(duration / 2)) pathSamples.push({id: 'pan-' + id, frame: frames.length - 1});
         }
         moves.push({id, part, reason, start, end: index});
-      } else if (camera) target = camera;
+      } else if (camera && !growing) target = camera;
       camera = target;
       const start = index, speechEnd = start + Math.ceil(clips[id].seconds * fps);
-      const reserved = [], timed = new Map();
+      const reserved = [], timed = new Map(), drawing = [], phraseMarks = [];
       const schedule = action => { actions.push(action); scheduled.set(action.id, action); };
       for (const [phrase, ids] of Object.entries(markerPhrases[id] ?? {})) {
         const [onset, latest] = phrases[id][phrase];
@@ -179,8 +175,8 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
           const action = {part, id: marker, start: first + i * slot, end: first + (i + 1) * slot};
           schedule(action);
           reserved.push(action);
-          markers.push({...action, onset: start + onset * fps, latest: start + latest * fps,
-            camera, bounds: stroke.bounds, tint: marker.includes('-type-highlight-')});
+          phraseMarks.push({...action, onset: start + onset * fps, latest: start + latest * fps,
+            bounds: stroke.bounds, tint: marker.includes('-type-highlight-')});
         }
       }
       for (const [phrase, ids] of Object.entries(connectorPhrases[id] ?? {})) {
@@ -192,7 +188,7 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
         const phrase = timed.get(stroke.id);
         cursor = Math.max(cursor, phrase?.at ?? cursor);
         for (const marker of reserved.sort((a, b) => a.start - b.start)) {
-          if (cursor < marker.end && cursor + stroke.duration > marker.start) cursor = marker.end;
+          if (cursor <= marker.end && cursor + stroke.duration >= marker.start - 1) cursor = marker.end + 1;
         }
         const ends = required[stroke.id];
         if (stroke.connector && !ends?.length) throw new Error('Missing connector endpoints: ' + stroke.id);
@@ -201,6 +197,7 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
         }
         if (phrase && cursor >= phrase.until) throw new Error('Connector misses its spoken phrase: ' + stroke.id);
         schedule({part, id: stroke.id, start: cursor, end: cursor + stroke.duration});
+        drawing.push({start: cursor, bounds: stroke.bounds});
         cursor += stroke.duration + 1;
       }
       for (const marker of reserved) {
@@ -210,9 +207,26 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
       const finished = Math.max(cursor, ...reserved.map(marker => marker.end));
       const hold = id === lines.at(-1).id ? finalHold : settleFrames;
       const end = Math.max(speechEnd, finished) + hold;
-      while (index < Math.min(speechEnd, finished)) add(camera, part, caption);
+      const viewAt = growing ? growingBoardCamera({before, strokes: drawing, entry, finished: camera,
+        start, end: finished, markers: reserved}) : () => camera;
+      for (const marker of phraseMarks) markers.push({...marker, camera: viewAt(marker.start)});
+      if (growing && entry.width < camera.width * .94) {
+        grows.push({id, start, end: finished, fromWidth: entry.width, toWidth: camera.width});
+      }
+      const drawFrame = text => {
+        const age = index - start;
+        if (growing && [8, Math.floor((finished - start) / 2)].includes(age)) {
+          pathSamples.push({id: 'grow-' + id + '-' + age, frame: frames.length, decoded: index});
+        }
+        try {
+          add(viewAt(index), part, text);
+        } catch (error) {
+          throw new Error(id + ': ' + error.message);
+        }
+      };
+      while (index < Math.min(speechEnd, finished)) drawFrame(caption);
       if (index < speechEnd) add(camera, part, caption, speechEnd - index);
-      while (index < finished) add(camera, part);
+      while (index < finished) drawFrame('');
       const crossStrokes = selected.filter(stroke => /-cross-(down|up)$/u.test(stroke.id));
       const cross = crossStrokes.length ? edges(crossStrokes.map(stroke => stroke.bounds)) : undefined;
       if (cross) {
@@ -234,5 +248,5 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
     if (scheduled.size !== all.length) throw new Error('Unscheduled strokes: ' + all.filter(s => !scheduled.has(s.id)).map(s => s.id));
   }
   if (cues.map(cue => cue.id).join() !== lines.map(line => line.id).join()) throw new Error('Wrong narration order');
-  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, length: index};
+  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, grows, length: index};
 }

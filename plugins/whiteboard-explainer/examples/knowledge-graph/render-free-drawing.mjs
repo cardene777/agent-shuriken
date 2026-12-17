@@ -19,6 +19,8 @@ const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const {authoredLines} = require(join(engine, 'scripts/authored-chapter.cjs'));
+const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
+const {boardFont} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
 const {video: [, filter, ...encode], container} = require(join(engine, 'scripts/browser-encode.json'));
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const hash = async path => {
@@ -63,8 +65,21 @@ try {
           encoding: 'utf8', env: {...process.env, HF_HUB_OFFLINE: '1'}}));
   }
   const timeline = cameraTimeline(geometry, lines, clips, phrases);
+  const typography = {
+    family: boardFont.family,
+    sha256: await hash(join(engine, 'public', boardFont.asset)),
+    minimumContrast: Math.min(...geometry.flatMap(page => page.flatMap(group =>
+      group.strokes.flatMap(stroke => stroke.text ? [stroke.text.contrast] : [])))),
+    minimumSize: Math.min(...timeline.rests.flatMap(rest => geometry[rest.part].flatMap(group =>
+      group.strokes.flatMap(stroke => stroke.text ? [stroke.text.size * boardFont.sizeScale * 1920 / rest.camera.width] : [])))),
+  };
+  verifyApprovals(join(example, 'approved.json'), {
+    boardLettering: typography.family === 'Yomogi' && typography.minimumContrast >= boardFont.minimumContrast &&
+      typography.minimumSize >= 32,
+    growingInkFrame: timeline.grows.length > 0 && timeline.grows.every(view => view.fromWidth < view.toWidth),
+  }, 'sample', {features: ['yomogi-growth']});
   const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions};
-  const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline,
+  const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography,
     clips: Object.values(clips).map(clip => clip.sha256)})).digest('hex');
   const review = await readFile(join(example, 'review/ch3-free-drawing.html'), 'utf8');
   const approvalArt = [...review.matchAll(/<img src="([^"]+\.svg)"/gu)].map(([, file]) => file);
@@ -74,7 +89,8 @@ try {
     throw new Error('Regenerate and inspect the contact sheet after changing the plan');
   }
   console.log(`${timeline.frames.length} unique frames, ${(timeline.length / fps).toFixed(2)} seconds`);
-  const serveUrl = await bundle({entryPoint: entry, outDir: join(scratch, 'bundle'), enableCaching: false, webpackOverride: config => ({
+  const serveUrl = await bundle({entryPoint: entry, publicDir: join(engine, 'public'), outDir: join(scratch, 'bundle'),
+    enableCaching: false, webpackOverride: config => ({
     ...config, resolve: {...config.resolve, modules: [join(project, 'node_modules'), 'node_modules']},
   })});
   browser = await openBrowser('chrome', {browserExecutable: process.env.WHITEBOARD_CHROME || null});
@@ -107,7 +123,8 @@ try {
         join(proof, 'contact-' + (i / 16 + 1) + '.png')]);
     }
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
-      moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers}, null, 2));
+      moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
+      grows: timeline.grows, typography}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');
@@ -131,9 +148,10 @@ try {
     await writeFile(file + '.opening.json', JSON.stringify({
       opening: [chapterLabel, chapter.title], caption: lines[0].text, sha256: await hash(file),
     }) + '\n');
-    const {cues, rests, length, markers, moves, wipes} = timeline;
+    const {cues, rests, length, markers, moves, wipes, grows} = timeline;
     await writeFile(file + '.narration.json', JSON.stringify({voice: 'female', fps, duration: length / fps, clips, cues,
-      freeDrawing: {chapter: chapter.id, proof: 'ch3-free-motion', key: proofKey, rests, markers, moves, wipes}}, null, 2) + '\n');
+      freeDrawing: {chapter: chapter.id, proof: 'ch3-free-motion', key: proofKey, rests, markers, moves, wipes,
+        grows, typography, phraseRanges: phrases}}, null, 2) + '\n');
     console.log(file);
   }
 } finally {

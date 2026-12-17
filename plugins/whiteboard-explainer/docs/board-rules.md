@@ -10,7 +10,9 @@
 
 Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
 
-After approval, frame the full relevant group including its heading. Center it on both axes in the area above the caption and let it occupy about 70–85% of usable width or height. Audit the ink center on every decoded settled frame. Pan only within a large drawing, with a reason recorded for each move. End a large drawing on its whole view, and allow 0.6 seconds after speech and drawing finish before moving.
+After approval, frame the full relevant group including its heading. Center it on both axes in the area above the caption and let it occupy about 70–85% of usable width or height. Start a large drawing close and centered on the first ink, then ease the camera wider as more ink appears. Pan only within a large drawing, with a reason recorded for each move. End on its centered whole view and allow 0.6 seconds after speech and drawing finish before moving. Compare the growing shots with their proof frames and audit the ink center on every decoded settled frame.
+
+Set all board text in the bundled Yomogi Regular, including chapter titles, headings, labels, box text and example sentences. Enlarge the lettering at reading zoom and darken type-colored text until its contrast against the board is at least 4.5:1. Keep the font's natural strokes and disable synthetic bold or outlines. Use the existing shared caption type and bar.
 
 Draw the chapter number and title alone using the shared title component. Wipe the title and confirm a clean frame before speaking the first content line. Use the single outlined eraser between separate drawings and start the next illustration in place.
 
