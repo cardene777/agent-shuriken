@@ -25,6 +25,11 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   if (plan.key !== freeDrawing.key || JSON.stringify(rests) !== JSON.stringify(freeDrawing.rests)) {
     throw new Error('The rendered video does not use the inspected camera plan');
   }
+  for (const key of ['moves', 'wipes', 'markers']) {
+    if (JSON.stringify(plan[key]) !== JSON.stringify(freeDrawing[key])) throw new Error('Unreviewed ' + key);
+  }
+  if (plan.moves.some(move => !move.reason || move.end <= move.start ||
+      !rests.some(rest => rest.id === move.id && rest.part === move.part))) throw new Error('Unmotivated camera move');
   const lines = authoredLines(chapter);
   if (cues.length !== lines.length) throw new Error('Wrong number of narration cues');
   const opening = json(file + '.opening.json');
@@ -33,6 +38,21 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     throw new Error('Wrong opening title or video digest');
   }
   checkDeliveryEncode(file);
+  const hasBoardInk = pixels => {
+    let count = 0;
+    for (let offset = 0; offset < width * 966 * 3; offset += 3) {
+      if (pixels[offset] + pixels[offset + 1] + pixels[offset + 2] < 525 && ++count > 12) return true;
+    }
+    return false;
+  };
+  for (const wipe of plan.wipes) {
+    if (hasBoardInk(at(file, wipe.blank, fps))) throw new Error('The eraser leaves old ink on the board');
+    const next = cues.find(cue => cue.start >= wipe.start);
+    if (!next || next.start < wipe.end) throw new Error('Narration starts before erasing finishes');
+  }
+  if (plan.wipes[0]?.part !== 0 || plan.wipes[0]?.end !== cues[1]?.start) {
+    throw new Error('Content must start on a clean board after the chapter title');
+  }
   for (const [i, line] of lines.entries()) {
     const cue = cues[i], clip = clips[line.id], rest = rests.find(view => view.id === line.id);
     if (cue.id !== line.id || clip.text !== line.text || clip.trials.at(-1)?.status !== 'match' ||
@@ -45,13 +65,31 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     const errors = captionProblems(captionMetrics(spoken, line.text));
     if (errors.length) throw new Error(line.id + ': ' + errors.join(', '));
   }
-  const restResults = [];
+  const restResults = [], crossRatios = [];
   for (const rest of rests) {
     const reference = rgbFrame(join(folder, rest.id + '.png'));
     // Compare the beginning, middle and end of each stationary interval to the clean camera proof.
     const indexes = [rest.decoded, Math.floor((rest.decoded + rest.end) / 2), rest.end - 1];
     for (const index of new Set(indexes)) {
       const actual = at(file, index, fps);
+      if (rest.cross && index === rest.decoded) {
+        const scale = width / rest.camera.width;
+        const {left, right, top, bottom} = rest.cross;
+        const crop = [(left - rest.camera.x) * scale, (top - rest.camera.y) * scale,
+          (right - rest.camera.x) * scale, (bottom - rest.camera.y) * scale];
+        let x0 = width, x1 = -1, y0 = height, y1 = -1;
+        for (let y = Math.max(0, Math.floor(crop[1])); y <= Math.min(height - 1, Math.ceil(crop[3])); y++) {
+          for (let x = Math.max(0, Math.floor(crop[0])); x <= Math.min(width - 1, Math.ceil(crop[2])); x++) {
+            const p = (y * width + x) * 3;
+            if (actual[p] > 120 && actual[p] - actual[p + 1] > 55 && actual[p + 1] < 115) {
+              x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+            }
+          }
+        }
+        const ratio = (x1 - x0 + 1) / (y1 - y0 + 1);
+        if (x1 < x0 || ratio < .85 || ratio > 1.15) throw new Error('Flattened red cross in ' + rest.id);
+        crossRatios.push(ratio);
+      }
       const match = restMatch(reference, actual);
       if (match.edgeDelta > 5 || match.inkMatch < .94) {
         throw new Error(rest.id + ': decoded still differs from the clear camera at frame ' + index + ' ' + JSON.stringify(match));
@@ -71,7 +109,10 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
       for (let row = Math.max(0, Math.floor(y) - 2); row < Math.min(height, y + b.height * scale + 2); row++) {
         for (let col = Math.max(0, Math.floor(x)); col < Math.min(width, endX); col++) {
           const offset = (row * width + col) * 3;
-          if (pixels[offset] > 225 && pixels[offset + 2] < before[offset + 2] - 26) count++;
+          if (marker.tint
+            ? before[offset] + before[offset + 1] + before[offset + 2] -
+                pixels[offset] - pixels[offset + 1] - pixels[offset + 2] > 30
+            : pixels[offset] > 225 && pixels[offset + 2] < before[offset + 2] - 26) count++;
         }
       }
       return count;
@@ -85,10 +126,13 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     cues.at(-1).end, fps, last.id + '.png');
   const speechSync = JSON.parse(execFileSync('python3', [join(__dirname, 'check-retained-audio.py'), file],
     {input: JSON.stringify({cues, clips, fps}), encoding: 'utf8'}));
+  const centering = JSON.parse(execFileSync('python3', [join(__dirname, 'check-settled-camera.py'), file],
+    {input: JSON.stringify(rests), encoding: 'utf8'}));
   return {duration: report.duration, cues: cues.length, stillViews: rests.length, decodedSamples: restResults.length,
     maxDriftPixels: Math.max(...restResults.map(sample => sample.edgeDelta)),
     minInkMatch: Math.min(...restResults.map(sample => sample.inkMatch)),
-    timedMarkers: freeDrawing.markers.length, speechSync, lastSecond, deliveryFormat: true};
+    timedMarkers: freeDrawing.markers.length, wipes: plan.wipes.length, motivatedMoves: plan.moves.length,
+    centering, crossRatios, speechSync, lastSecond, deliveryFormat: true};
 }
 
 module.exports = {checkFreeDrawingVideo};

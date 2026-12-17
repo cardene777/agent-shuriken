@@ -1,186 +1,238 @@
 export const fps = 30;
 export const settleFrames = 18;
 export const finalHold = 75;
-const panFrames = 36;
-const width = 1920;
-const height = 1080;
-const usableHeight = 960;
+const width = 1920, height = 1080, usableHeight = 966;
 
-// Consecutive cues share a camera until the explanation moves to another area of the drawing.
 export const paths = [
-  [{lines: [
-    ['title', 'chapter-title'], ['opening', 'documents', 'extraction', 'triple'],
-  ]}],
-  [{focus: ['quote', 'source', 'pierre', 'radium', 'discover'], lines: [
+  {lines: [['title', 'chapter-title']]},
+  {lines: [['opening', 'documents', 'triple', 'extraction']]},
+  {path: 'source sentence, extracted edge, example pairs', whole: true, lines: [
     ['verb-triples-1', 'quote', 'source'],
-    ['verb-triples-2', 'discover', 'pierre/pierre', 'radium/radium'],
+    ['verb-triples-2', 'pierre/pierre', 'radium/radium', 'discover'],
     ['verb-triples-3', 'pierre', 'radium'],
-  ]}, {focus: ['pierre', 'radium', 'discover', 'research', 'prize'], minY: 140, lines: [
     ['verb-triples-4', 'research', 'prize'],
-  ]}, {recap: true}],
-  [{lines: [
-    ['verb-triples-5', 'textrunner', 'author'], ['verb-triples-6', 'refinement', 'reverb'],
-    ['verb-triples-7', 'tool-link', 'corenlp'],
-  ]}],
-  [{lines: [
-    ['split-relations-1', 'question/questioner', 'junction', 'discover', 'find', 'identify'],
-    ['split-relations-2', 'question'],
-  ]}],
-  [{focus: ['fact-table', 'heading', 'source-tag'], lines: [
+  ]},
+  {path: 'left-to-right method history', lines: [
+    ['verb-triples-5', 'textrunner', 'author'], ['verb-triples-6', 'reverb', 'refinement'],
+    ['verb-triples-7', 'corenlp', 'tool-link'],
+  ]},
+  {lines: [
+    ['split-relations-1', 'question', 'discover', 'find', 'identify'], ['split-relations-2'],
+  ]},
+  {path: 'fact table, sentences, convergence', whole: true, lines: [
     ['learn-from-facts-1', 'heading', 'fact-table/fact-table', 'fact-table/column-one', 'fact-table/column-two'],
     ['learn-from-facts-2', 'fact-table'],
-  ]}, {focus: ['fact-table', 'collect', 'example-0', 'example-1', 'example-2'], lines: [
-    ['learn-from-facts-3', 'collect', 'example-0'],
+    ['learn-from-facts-3', 'example-0', 'collect'],
     ['learn-from-facts-4', 'example-1', 'example-2'],
-  ]}, {focus: ['fact-table', 'collect', 'example-0', 'example-1', 'example-2', 'merge', 'result'], minY: 105, lines: [
-    ['learn-from-facts-5', 'merge', 'result'],
-  ]}, {recap: true, lines: [['learn-from-facts-6', 'source-tag']]}],
-  [{lines: [
-    ['learn-from-facts-7', 'sentence', 'mismatch', 'expected-verb'],
+    ['learn-from-facts-5', 'result', 'merge'],
+    ['learn-from-facts-6', 'source-tag'],
+  ]},
+  {path: 'mismatch, then confidence on the same pair', lines: [
+    ['learn-from-facts-7', 'sentence', 'section-heading', 'expected-verb', 'mismatch'],
     ['score-triples-1', 'person', 'object', 'certain', 'verify'],
-  ]}],
-  [{focus: ['nell', 'nell-flow', 'nell-result', 'nell-loop'], lines: [
-    ['score-triples-2', 'nell', 'nell-flow', 'nell-result', 'nell-loop'],
-  ]}, {focus: ['nell', 'nell-flow', 'nell-result', 'nell-loop', 'vault', 'vault-flow', 'vault-result'], lines: [
-    ['score-triples-3', 'vault', 'vault-flow'], ['score-triples-4', 'vault-result'],
-  ]}, {shiftX: 45, lines: [
-    ['score-triples-5', 'deepdive', 'deepdive-flow', 'deepdive-result'],
-  ]}, {recap: true}],
-  [{lines: [['score-triples-6', 'marie'], ['score-triples-7', 'alias', 'question']]}],
-  [{lines: [['score-triples-8', 'document', 'model-input', 'model', 'model-output', 'triple']]}],
+  ]},
+  {path: 'three systems from left to right', whole: true, lines: [
+    ['score-triples-2', 'nell', 'nell-result', 'nell-flow', 'nell-loop'],
+    ['score-triples-3', 'vault'], ['score-triples-4', 'vault-result', 'vault-flow'],
+    ['score-triples-5', 'deepdive', 'deepdive-result', 'deepdive-flow'],
+  ]},
+  {lines: [['score-triples-6', 'marie', 'alias'], ['score-triples-7', 'question']]},
+  {lines: [['score-triples-8', 'document', 'model', 'triple', 'model-input', 'model-output']]},
 ];
 
 export const markerPhrases = {
-  'verb-triples-2': {'\u540d\u524d\u3068\u540d\u524d\u306e\u9593\u306b\u3042\u308b\u52d5\u8a5e': ['discover-edge-marker']},
+  'verb-triples-2': {'\u540d\u524d\u3068\u540d\u524d\u306e\u9593\u306b\u3042\u308b\u52d5\u8a5e': ['source-verb-marker']},
+  'verb-triples-3': {
+    '\u30d4\u30a8\u30fc\u30eb\u30fb\u30ad\u30e5\u30ea\u30fc': ['discover-sentence-0-type-highlight-0'],
+    '\u30e9\u30b8\u30a6\u30e0': ['discover-sentence-2-type-highlight-0'],
+  },
   'learn-from-facts-3': {'\u3053\u306e2\u3064\u306e\u540d\u524d': ['known-person-marker', 'known-object-marker']},
-  'score-triples-1': {'\u78ba\u304b\u3055': ['certain-score-marker']},
+  'learn-from-facts-7': {
+    '\u30d4\u30a8\u30fc\u30eb\u30fb\u30ad\u30e5\u30ea\u30fc': ['lecture-example-0-type-highlight-0'],
+    '\u30e9\u30b8\u30a6\u30e0': ['lecture-example-2-type-highlight-0'],
+  },
+  'score-triples-1': {'\u4fe1\u983c\u5ea6': ['certain-score-marker']},
 };
 
-const edges = boxes => ({
-  left: Math.min(...boxes.map(box => box.x)),
-  top: Math.min(...boxes.map(box => box.y)),
-  right: Math.max(...boxes.map(box => box.x + box.width)),
-  bottom: Math.max(...boxes.map(box => box.y + box.height)),
-});
-const fit = ({left, top, right, bottom}, fill) => {
+export const connectorPhrases = {
+  'learn-from-facts-5': {'\u300c\u767a\u898b\u3057\u305f\u300d\u3060\u3068\u898b\u5206\u3051\u3089\u308c\u307e\u3059': ['learn-merge-0', 'learn-merge-1', 'learn-merge-2']},
+  'score-triples-4': {'\u7d44\u3054\u3068\u306b\u4fe1\u983c\u5ea6\u3092\u6c42\u3081\u307e\u3057\u305f': ['merge-reading-0', 'merge-reading-1', 'merge-reading-2']},
+};
+
+const required = {
+  'intro-result': ['intro-docs-label', 'intro-person'],
+  'extract-discover': ['pierre', 'radium'],
+  'research-relation': ['research-subject', 'research-object'],
+  'prize-relation': ['prize-subject', 'prize-object'],
+  'reverb-follows': ['textrunner-title', 'reverb-title'],
+  'corenlp-follows': ['reverb-title', 'corenlp-tool'],
+  'variant-one': ['ambiguous-question', 'discovered-variant'],
+  'variant-two': ['ambiguous-question', 'found-variant'],
+  'variant-three': ['ambiguous-question', 'identified-variant'],
+  'fact-to-examples': ['fact-table', 'example-0-5'],
+  'learn-merge-0': ['example-0-5', 'learned-relation'],
+  'learn-merge-1': ['example-1-5', 'learned-relation'],
+  'learn-merge-2': ['example-2-5', 'learned-relation'],
+  'certain-arrow': ['scored-person', 'scored-object'],
+  'verify-arrow': ['scored-person', 'scored-object'],
+  'read-to-certain': ['read-web', 'certain-examples'],
+  'iterate-nell': ['certain-examples', 'read-web'],
+  'merge-reading-0': ['reading-0-top', 'vault-confidence'],
+  'merge-reading-1': ['reading-1-top', 'vault-confidence'],
+  'merge-reading-2': ['reading-2-top', 'vault-confidence'],
+  'calculate-confidence': ['rules-label', 'deepdive-confidence'],
+  'model-input': ['whole-document-label', 'next-model-screen'],
+  'model-output': ['next-model-screen', 'output-subject'],
+};
+
+const edges = boxes => {
+  if (!boxes.length) throw new Error('Cannot frame empty ink');
+  return {left: Math.min(...boxes.map(b => b.x)), top: Math.min(...boxes.map(b => b.y)),
+    right: Math.max(...boxes.map(b => b.x + b.width)), bottom: Math.max(...boxes.map(b => b.y + b.height))};
+};
+const fit = ({left, top, right, bottom}, fill = .81) => {
   const span = Math.max((right - left) / fill, (bottom - top) * width / (usableHeight * fill));
   return {x: (left + right - span) / 2, y: (top + bottom) / 2 - usableHeight / 2 * span / width,
     width: span, height: span * height / width};
 };
-const intersections = (camera, box) => camera.x < box.x + box.width && camera.x + camera.width > box.x &&
-  camera.y < box.y + box.height && camera.y + camera.height > box.y;
+const fits = (bounds, camera) => {
+  const scale = camera.width / width;
+  return bounds.left >= camera.x + 40 * scale && bounds.right <= camera.x + camera.width - 40 * scale &&
+    bounds.top >= camera.y + 30 * scale && bounds.bottom <= camera.y + (usableHeight - 30) * scale;
+};
+const balanced = (b, c) => Math.abs((b.left + b.right) / 2 - c.x - c.width / 2) <= c.width * .045 &&
+  Math.abs((b.top + b.bottom) / 2 - c.y - usableHeight * c.width / (2 * width)) <= c.width * .032;
+const shift = (a, b) => Math.max(...Object.keys(a).map(key => Math.abs(a[key] - b[key]))) * width / a.width;
 
 export function cameraTimeline(geometry, lines, clips, phrases) {
-  const pathsWithCameras = paths.map((path, part) => {
-    const art = geometry[part];
-    return path.map(view => {
-      const parts = view.focus ? art.filter(item => view.focus.includes(item.id)) : art;
-      if (!parts.length || (view.focus && view.focus.length !== parts.length)) throw new Error('Unknown focus part');
-      const camera = fit(edges(parts.flatMap(item => item.strokes.map(stroke => stroke.bounds))), .81);
-      return {...view, camera: {...camera, x: camera.x + (view.shiftX ?? 0),
-        y: Math.max(camera.y, view.minY ?? -Infinity)}};
-    });
-  });
-  const offsets = [];
-  let space = 0;
-  for (const path of pathsWithCameras) {
-    const boundary = edges(path.map(view => view.camera));
-    offsets.push(space - boundary.left);
-    space += boundary.right - boundary.left + 140;
-  }
-  const frames = [], counts = [], actions = [], cues = [], rests = [], pathSamples = [], markers = [];
-  const timeByLine = new Map(lines.map(line => [line.id, line.text]));
-  const scheduled = new Set();
-  let index = 0, lastCamera;
-  const add = (camera, part, time, caption, count = 1) => {
-    frames.push({camera, part, time, caption});
+  const frames = [], counts = [], actions = [], cues = [], rests = [], pathSamples = [], markers = [], moves = [], wipes = [];
+  const byLine = new Map(lines.map(line => [line.id, line.text]));
+  let index = 0, lastCamera, lastBounds;
+  const add = (camera, part, caption = '', count = 1, wipe) => {
+    frames.push({camera, part, time: index, caption, ...(wipe ? {wipe} : {})});
     counts.push(count);
     index += count;
   };
-  for (const [part, path] of pathsWithCameras.entries()) {
+  for (const [part, {path, whole, lines: visitLines}] of paths.entries()) {
     const art = geometry[part];
-    const key = id => part + ':' + id;
-    for (const [visit, {camera: local, lines: visitLines = [], recap}] of path.entries()) {
-      const camera = {...local, x: local.x + offsets[part]};
-      for (const [other, groups] of geometry.entries()) {
-        if (other !== part && groups.some(group => group.strokes.some(({bounds}) =>
-          intersections(camera, {...bounds, x: bounds.x + offsets[other]})))) {
-          throw new Error('Foreign ink in settled camera: ' + part + '/' + visit);
+    const all = art.flatMap(group => group.strokes);
+    const byId = new Map(all.map(stroke => [stroke.id, stroke]));
+    const scheduled = new Map();
+    const full = edges(all.map(stroke => stroke.bounds));
+    const fixedCamera = part === 0 ? {x: 0, y: 0, width, height} : fit(full);
+    if (part) {
+      const {left, right, top, bottom} = lastBounds;
+      const area = {x: (left + right) / 2, y: (top + bottom) / 2, w: right - left + 14, h: bottom - top + 14};
+      const start = index;
+      const wipeFrames = part === 1 ? 20 : 32;
+      let sample;
+      for (let t = 1; t < wipeFrames; t++) {
+        if (t === Math.floor(wipeFrames / 2)) sample = frames.length;
+        add(lastCamera, part - 1, '', 1, {area, progress: t / wipeFrames});
+      }
+      const blankFrame = frames.length;
+      add(fixedCamera, part);
+      wipes.push({start, blank: index - 1, end: index, part: part - 1});
+      pathSamples.push({id: 'wipe-' + part, frame: sample}, {id: 'blank-' + part, frame: blankFrame});
+    } else add(fixedCamera, part);
+    let camera;
+    for (const [id, ...selectors] of visitLines) {
+      const caption = byLine.get(id);
+      if (!caption) throw new Error('Unknown narration cue: ' + id);
+      const selection = !camera && !selectors.includes('section-heading') && art.some(group => group.id === 'section-heading')
+        ? ['section-heading', ...selectors] : selectors;
+      const selected = [...new Map(selection.flatMap(selector => {
+        const [group, strokeId] = selector.split('/');
+        const strokes = art.find(item => item.id === group)?.strokes.filter(stroke => !strokeId || stroke.id === strokeId);
+        if (!strokes?.length) throw new Error('Unknown drawing selection: ' + selector);
+        return strokes.map(stroke => [stroke.id, stroke]);
+      })).values()].filter(stroke => !stroke.marker && !scheduled.has(stroke.id));
+      const bounds = edges([...scheduled.keys()].map(key => byId.get(key).bounds)
+        .concat(selected.map(stroke => stroke.bounds)));
+      let target = path ? fit(bounds) : fixedCamera;
+      if (camera && fits(bounds, camera) && balanced(bounds, camera)) target = camera;
+      if (camera && shift(camera, target) >= 4) {
+        if (!path) throw new Error('A separate illustration cannot pan: ' + id);
+        const reason = fits(bounds, camera) ? path : 'next ink lies outside the current safe area';
+        const start = index;
+        const duration = Math.max(15, Math.min(30, Math.ceil(shift(camera, target) / 32)));
+        for (let t = 1; t <= duration; t++) {
+          const x = t / duration, ease = x * x * (3 - 2 * x);
+          add(Object.fromEntries(Object.entries(target).map(([key, value]) =>
+            [key, camera[key] + (value - camera[key]) * ease])), part);
+          if (t === Math.floor(duration / 2)) pathSamples.push({id: 'pan-' + id, frame: frames.length - 1});
+        }
+        moves.push({id, part, reason, start, end: index});
+      } else if (camera) target = camera;
+      camera = target;
+      const start = index, speechEnd = start + Math.ceil(clips[id].seconds * fps);
+      const reserved = [], timed = new Map();
+      const schedule = action => { actions.push(action); scheduled.set(action.id, action); };
+      for (const [phrase, ids] of Object.entries(markerPhrases[id] ?? {})) {
+        const [onset, latest] = phrases[id][phrase];
+        const first = start + Math.ceil(onset * fps);
+        const slot = Math.min(ids.length > 1 ? 3 : 8, Math.floor((start + latest * fps - first) / ids.length));
+        if (slot < 3) throw new Error('Too little verified pointing time: ' + id + ' ' + phrase);
+        for (const [i, marker] of ids.entries()) {
+          const stroke = byId.get(marker);
+          if (!stroke?.marker || scheduled.has(marker)) throw new Error('Invalid marker: ' + marker);
+          const action = {part, id: marker, start: first + i * slot, end: first + (i + 1) * slot};
+          schedule(action);
+          reserved.push(action);
+          markers.push({...action, onset: start + onset * fps, latest: start + latest * fps,
+            camera, bounds: stroke.bounds, tint: marker.includes('-type-highlight-')});
         }
       }
-      if (lastCamera) {
-        const from = lastCamera;
-        for (let t = 1; t <= panFrames; t++) {
-          const x = t / panFrames, ease = x * x * (3 - 2 * x);
-          add(Object.fromEntries(Object.entries(camera).map(([name, value]) =>
-            [name, from[name] + (value - from[name]) * ease])), part, index, '');
-          if (path.length > 1 && visit && [9, 18, 27].includes(t)) {
-            pathSamples.push({id: `${part + 1}-${visit}-pan-${t}`, frame: frames.length - 1});
-          }
-        }
-      } else add(camera, part, index, '');
-      lastCamera = camera;
-      for (const [id, ...selectors] of visitLines) {
-        const caption = timeByLine.get(id);
-        if (!caption) throw new Error('Unknown narration cue: ' + id);
-        const start = index, speechEnd = start + Math.ceil(clips[id].seconds * fps);
-        const reserved = [];
-        let cursor = start;
-        for (const [phrase, strokeIds] of Object.entries(markerPhrases[id] ?? {})) {
-          const [onset, end] = phrases[id][phrase];
-          const first = start + Math.ceil(onset * fps);
-          const slot = Math.min(strokeIds.length > 1 ? 3 : 9,
-            Math.floor((start + end * fps - first) / strokeIds.length));
-          if (slot < 3) throw new Error('Too little verified marker time: ' + id);
-          for (const [i, marker] of strokeIds.entries()) {
-            const stroke = art.flatMap(group => group.strokes).find(stroke => stroke.id === marker && stroke.marker);
-            if (!stroke || scheduled.has(key(marker))) throw new Error('Invalid marker: ' + marker);
-            const begin = first + i * slot;
-            const action = {part, id: marker, start: begin, end: begin + slot};
-            scheduled.add(key(marker));
-            actions.push(action);
-            reserved.push(action);
-            markers.push({...action, onset: start + onset * fps, latest: start + end * fps,
-              camera, bounds: {...stroke.bounds, x: stroke.bounds.x + offsets[part]}});
-          }
-        }
-        for (const selector of selectors) {
-          const [group, strokeId] = selector.split('/');
-          const strokes = art.find(item => item.id === group)?.strokes.filter(stroke => !strokeId || stroke.id === strokeId);
-          if (!strokes?.length) throw new Error('Unknown drawing selection: ' + selector);
-          for (const stroke of strokes) {
-            if (stroke.marker || scheduled.has(key(stroke.id))) continue;
-            for (const marker of reserved) {
-              if (cursor < marker.end && cursor + stroke.duration > marker.start) cursor = marker.end;
-            }
-            scheduled.add(key(stroke.id));
-            actions.push({part, id: stroke.id, start: cursor, end: cursor + stroke.duration});
-            cursor += stroke.duration + 1;
-          }
-        }
-        for (const marker of reserved) {
-          const label = actions.find(action => action.part === part && action.id + '-marker' === marker.id);
-          if (!label || label.end > marker.start) throw new Error('Marker precedes its text: ' + marker.id);
-        }
-        const finished = Math.max(cursor, ...reserved.map(marker => marker.end));
-        const hold = id === lines.at(-1).id ? finalHold : settleFrames;
-        const end = Math.max(speechEnd, finished) + hold;
-        for (; index < Math.min(speechEnd, finished);) add(camera, part, index, caption);
-        if (index < speechEnd) add(camera, part, index, caption, speechEnd - index);
-        for (; index < finished;) add(camera, part, index, '');
-        rests.push({id, decoded: index, frame: frames.length, part, camera, end, finished});
-        add(camera, part, index, '', end - index);
-        cues.push({id, start, end: speechEnd});
+      for (const [phrase, ids] of Object.entries(connectorPhrases[id] ?? {})) {
+        const [onset, latest] = phrases[id][phrase];
+        for (const arrow of ids) timed.set(arrow, {at: start + Math.ceil(onset * fps), until: start + latest * fps});
       }
-      if (recap) {
-        rests.push({id: `part-${part + 1}-whole`, decoded: index, frame: frames.length, part, camera, end: index + 45});
-        add(camera, part, index, '', 45);
+      let cursor = start;
+      for (const stroke of selected) {
+        const phrase = timed.get(stroke.id);
+        cursor = Math.max(cursor, phrase?.at ?? cursor);
+        for (const marker of reserved.sort((a, b) => a.start - b.start)) {
+          if (cursor < marker.end && cursor + stroke.duration > marker.start) cursor = marker.end;
+        }
+        const ends = required[stroke.id];
+        if (stroke.connector && !ends?.length) throw new Error('Missing connector endpoints: ' + stroke.id);
+        for (const end of ends ?? []) {
+          if (!(scheduled.get(end)?.end <= cursor)) throw new Error(stroke.id + ': endpoint not yet written: ' + end);
+        }
+        if (phrase && cursor >= phrase.until) throw new Error('Connector misses its spoken phrase: ' + stroke.id);
+        schedule({part, id: stroke.id, start: cursor, end: cursor + stroke.duration});
+        cursor += stroke.duration + 1;
       }
+      for (const marker of reserved) {
+        const text = byId.get(marker.id).highlightFor;
+        if (!(scheduled.get(text)?.end <= marker.start)) throw new Error('Marker precedes its text: ' + marker.id);
+      }
+      const finished = Math.max(cursor, ...reserved.map(marker => marker.end));
+      const hold = id === lines.at(-1).id ? finalHold : settleFrames;
+      const end = Math.max(speechEnd, finished) + hold;
+      while (index < Math.min(speechEnd, finished)) add(camera, part, caption);
+      if (index < speechEnd) add(camera, part, caption, speechEnd - index);
+      while (index < finished) add(camera, part);
+      const crossStrokes = selected.filter(stroke => /-cross-(down|up)$/u.test(stroke.id));
+      const cross = crossStrokes.length ? edges(crossStrokes.map(stroke => stroke.bounds)) : undefined;
+      if (cross) {
+        const ratio = (cross.right - cross.left) / (cross.bottom - cross.top);
+        if (crossStrokes.length !== 2 || ratio < .9 || ratio > 1.1) throw new Error('Uneven red cross: ' + id);
+      }
+      rests.push({id, decoded: index, frame: frames.length, part, camera, end, finished, bounds, cross});
+      add(camera, part, '', end - index);
+      cues.push({id, start, end: speechEnd});
+      lastBounds = bounds;
     }
+    if (whole) {
+      // The final cue already shares this camera with the entire drawing.
+      rests.push({id: 'part-' + part + '-whole', decoded: index, frame: frames.length, part, camera,
+        end: index + 35, bounds: full});
+      add(camera, part, '', 35);
+    }
+    lastCamera = camera;
+    if (scheduled.size !== all.length) throw new Error('Unscheduled strokes: ' + all.filter(s => !scheduled.has(s.id)).map(s => s.id));
   }
-  if (cues.map(cue => cue.id).join() !== lines.map(line => line.id).join() ||
-      scheduled.size !== geometry.flatMap(part => part.flatMap(group => group.strokes)).length) {
-    throw new Error('Camera path must use all narration cues and drawing strokes');
-  }
-  return {frames, counts, actions, cues, rests, pathSamples, offsets, markers, length: index};
+  if (cues.map(cue => cue.id).join() !== lines.map(line => line.id).join()) throw new Error('Wrong narration order');
+  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, length: index};
 }

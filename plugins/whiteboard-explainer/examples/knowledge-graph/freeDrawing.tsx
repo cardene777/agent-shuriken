@@ -2,7 +2,7 @@ import {inkBounds} from '../../engine/src/videos/whiteboard/board/boardInk';
 import {entityPalette} from '../../engine/src/videos/whiteboard/board/entityPalette';
 import {referenceIllustration} from '../../engine/src/videos/whiteboard/board/referenceIllustrations';
 import {
-  boardAccent, boardInk, computer, documentStack, highlightedSentence, letter, paperSheet,
+  boardAccent, boardInk, computer, documentStack, highlightedSentence, judgmentStroke, letter, paperSheet,
   resultMark, sentenceTypeHighlights, symbol,
 } from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
 import {enclosure, pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
@@ -17,15 +17,15 @@ function label(id: string, text: string, x: number, y: number, width: number, co
   return [enclosure(id + '-border', x, y, width, 58, color), letter(id, text, x, y, size, color)];
 }
 
-function source(id: string, w: Words, verb: string, x: number, y: number, size = 32, about = false) {
+function source(id: string, w: Words, verb: string, x: number, y: number, size = 32, about = false, pointNames = true) {
   const words = highlightedSentence(id,
     [w.pierre, w.particleSubject, w.radium, about ? w.about : w.particleObject, verb, w.period],
     x, y, [], size);
   const types = new Map([[w.pierre, 'person'], [w.radium, 'thing']] as const);
-  const highlights = sentenceTypeHighlights(words, types);
+  const highlights = pointNames ? sentenceTypeHighlights(words, types) : [];
   const withBounds = highlights.map(stroke => {
     const parent = words.find(word => word.id === stroke.word)!;
-    return {...stroke, extent: inkBounds(parent, 1)!};
+    return {...stroke, highlightFor: parent.id, extent: inkBounds(parent, 1)!};
   });
   return {ink: [...withBounds, ...words], verb: words[4]};
 }
@@ -34,9 +34,9 @@ function compactTriple(id: string, subject: string, relation: string, object: st
   targetColor = thing): Piece[] {
   return [
     ...label(id + '-subject', subject, x, y, 254, person, 27),
-    arrow(id + '-relation', `M${x+139} ${y} H${x+292}`, 'straight', targetColor),
-    letter(id + '-verb', relation, x + 216, y - 28, 27, targetColor),
     ...label(id + '-object', object, x + 430, y, 250, targetColor, 27),
+    letter(id + '-verb', relation, x + 216, y - 28, 27, targetColor),
+    arrow(id + '-relation', `M${x+139} ${y} H${x+292}`, 'straight', targetColor),
   ];
 }
 
@@ -56,15 +56,16 @@ function extract(w: Words): DrawingPart[] {
   const quote = source('discover-sentence', w, w.discovered, 465, 94, 39);
   const verb = inkBounds(quote.verb, 1)!;
   return [
-    part('quote', [], ...quote.ink,
-      pen('verb-underline', `M${verb.x+3} 124 Q${verb.x+verb.width/2} 127 ${verb.x+verb.width-3} 124`, thing, 4)),
+    part('quote', [], ...quote.ink, ...markedWord('source-verb', w.discovered,
+      verb.x + verb.width / 2, 94, 39).filter(stroke => stroke.id.endsWith('-marker'))
+      .map(stroke => ({...stroke, highlightFor: quote.verb.id}))),
     part('source', ['quote'], symbol('source-paper', 'paper', 35, 95, 65)),
     part('pierre', ['quote'], referenceIllustration('pierre', 'peep-curls', 245, 248, 197, person),
       ...label('pierre-name', w.pierre, 245, 403, 307, person)),
     part('radium', ['quote'], referenceIllustration('radium', 'flask', 680, 253, 150, thing),
       ...label('radium-name', w.radium, 680, 403, 196, thing)),
     part('discover', ['pierre', 'radium'], arrow('extract-discover', 'M365 262 Q463 233 581 262', 'arc', thing),
-      ...markedWord('discover-edge', w.discovered, 469, 207, 38)),
+      letter('discover-edge', w.discovered, 469, 207, 38)),
     part('research', ['pierre', 'radium'], ...compactTriple('research', w.marie, w.research, w.radioactivity, 245, 523)),
     part('prize', ['research'], ...compactTriple('prize', w.alias, w.received, w.prize, 245, 610, award)),
   ];
@@ -87,13 +88,12 @@ function ambiguous(w: Words): DrawingPart[] {
   return [
     part('question', [], referenceIllustration('questioner', 'peep-bun', 142, 237, 172, person),
       ...label('ambiguous-question', w.decide, 142, 375, 225)),
-    part('junction', ['question'], pen('three-way-trunk', 'M269 375 H340', boardInk, 7)),
-    part('discover', ['junction'], arrow('variant-one', 'M340 375 Q410 375 437 265 Q458 175 523 175', 'branch'),
-      ...label('discovered-variant', w.discovered, 639, 175, 204, thing, 32)),
-    part('find', ['junction'], arrow('variant-two', 'M340 375 H523', 'branch'),
-      ...label('found-variant', w.found, 639, 375, 204, thing, 32)),
-    part('identify', ['junction'], arrow('variant-three', 'M340 375 Q410 375 437 484 Q458 575 523 575', 'branch'),
-      ...label('identified-variant', w.identified, 639, 575, 204, thing, 32)),
+    part('discover', ['question'], ...label('discovered-variant', w.discovered, 639, 175, 204, thing, 32),
+      arrow('variant-one', 'M269 355 Q391 341 437 265 Q474 175 523 175', 'branch')),
+    part('find', ['question'], ...label('found-variant', w.found, 639, 375, 204, thing, 32),
+      arrow('variant-two', 'M269 375 H523', 'branch')),
+    part('identify', ['question'], ...label('identified-variant', w.identified, 639, 575, 204, thing, 32),
+      arrow('variant-three', 'M269 395 Q391 409 437 484 Q474 575 523 575', 'branch')),
   ];
 }
 
@@ -106,7 +106,8 @@ function learn(w: Words): DrawingPart[] {
       ...markedWord('known-person', w.pierre, 367, 161, 29),
       letter('known-relation', w.discovered, 612, 161, 32, thing),
       ...markedWord('known-object', w.radium, 806, 161, 29)),
-    part('heading', ['fact-table'], letter('fact-heading', w.factTable, 564, 50, 38)),
+    part('heading', ['fact-table'], letter('fact-heading', w.factTable, 564, 50, 38, award),
+      pen('fact-heading-line', 'M480 76 Q564 80 648 75', award, 3.5)),
     part('source-tag', ['heading'],
       ...paperSheet('mintz-paper', w.mintz, 2009, 776, 36, 194, 108, 24, boardInk, {titleOffset: 0, lineSpacing: 30})),
     part('collect', ['fact-table', 'example-0'], arrow('fact-to-examples', 'M564 219 V339'),
@@ -114,10 +115,10 @@ function learn(w: Words): DrawingPart[] {
     ...variants.map((verb, i) => {
       const y = 386 + 70 * i;
       return part('example-' + i, ['merge'],
-        ...source('example-' + i, w, verb, i === 2 ? 412 : 398, y, 28).ink,
-        pen('example-branch-' + i, `M709 ${y} Q767 ${y} 798 456`, thing, 7));
+        ...source('example-' + i, w, verb, i === 2 ? 412 : 398, y, 28, false, false).ink);
     }),
-    part('merge', ['result'], arrow('learn-merge', 'M798 456 H918', 'merge', thing)),
+    part('merge', ['result'], ...[386, 456, 526].map((y, i) =>
+      arrow('learn-merge-' + i, `M709 ${y} Q816 ${y} 917 ${438 + i * 18}`, 'merge', thing))),
     part('result', [], ...label('learned-relation', w.discovered, 1036, 456, 210, thing, 34)),
   ];
 }
@@ -131,7 +132,8 @@ function caveat(w: Words): DrawingPart[] {
     part('mismatch', ['sentence', 'expected-verb'],
       pen('different-verb-mark', `M${box.x} 127 Q${center} 131 ${box.x+box.width} 127`, boardAccent, 4),
       pen('different-verb-stem', `M${center} 130 V173`, boardAccent, 4),
-      resultMark('lecture-cross', '×', center, 182, 52)),
+      judgmentStroke('lecture-cross-down', `M${center - 14} 168 L${center + 14} 196`, 6),
+      judgmentStroke('lecture-cross-up', `M${center + 14} 168 L${center - 14} 196`, 6)),
     part('expected-verb', [], ...label('suspect-label', w.discovered, center, 251, 223, thing, 35)),
     part('person', [], ...label('scored-person', w.pierre, 181, 432, 304, person, 32)),
     part('object', [], ...label('scored-object', w.radium, 785, 432, 195, thing, 32)),
@@ -160,8 +162,7 @@ function scoring(w: Words): DrawingPart[] {
       letter('kv-read', w.combineReadings, 580, 239, 31)),
     part('vault-flow', ['vault', 'vault-result'],
       ...[480, 580, 680].map((x, i) =>
-        pen('reading-branch-' + i, `M${x} 269 Q${x} 303 580 324`, boardInk, 7)),
-      arrow('merge-readings', 'M580 324 V445', 'merge')),
+        arrow('merge-reading-' + i, `M${x} 269 Q${x} 378 ${540 + i * 40} 445`, 'merge'))),
     part('vault-result', ['nell-result'], ...label('vault-confidence', w.certainty, 580, resultY, 282, thing, 30)),
     part('deepdive', [], letter('deepdive', 'DeepDive', 938, 70, 37),
       symbol('rule-sheet', 'section', 938, 165, 94),

@@ -11,7 +11,7 @@ import {writingWidth} from '../../engine/src/videos/whiteboard/kit';
 import {freeDrawingProblems} from '../../engine/scripts/free-drawing-artwork.cjs';
 
 type Rect = {x: number; y: number; width: number; height: number};
-export type Piece = Stroke & {extent?: Rect};
+export type Piece = Stroke & {extent?: Rect; highlightFor?: string; connector?: true};
 export type DrawingPart = {id: string; attachesTo: string[]; ink: Piece[]};
 type Words = Record<string, string>;
 
@@ -25,7 +25,7 @@ export function arrow(id: string, d: string, kind = 'straight', color = boardInk
   const points = [...design.proof.samples, ...design.proof.wings];
   const x = Math.min(...points.map(point => point.x)) - 6;
   const y = Math.min(...points.map(point => point.y)) - 6;
-  return {id, weight: 1, inkLength: design.proof.length, extent: {
+  return {id, weight: 1, connector: true, inkLength: design.proof.length, extent: {
     x, y, width: Math.max(...points.map(point => point.x)) + 6 - x,
     height: Math.max(...points.map(point => point.y)) + 6 - y,
   }, draw: progress => <ArrowPart design={design} progress={progress} color={color}/>};

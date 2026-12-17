@@ -46,9 +46,9 @@ const focused = [
   {unit: 4, title: '分かっている事実で教える', cue: 'learn-from-facts-7',
     main: ['fact-table', 'examples', 'example-docs', 'gather-examples', 'recognize'],
     summary: '表から学ぶ例を集める流れを残し、例外と論文を下にまとめる。'},
-  {unit: 5, title: '確かさを付ける', cue: 'score-triples-6',
+  {unit: 5, title: '信頼度を付ける', cue: 'score-triples-6',
     main: ['score', 'rated-pierre', 'rated-radium', 'rated-discovery', 'rated-lecture'],
-    summary: '二つの判定を中央で比べ、確かさを使う三つの例を下に置く。'},
+    summary: '二つの判定を中央で比べ、信頼度を使う三つの例を下に置く。'},
 ];
 const records = {};
 const labels = {coverage: '描線の密度', halo: '主図の余白', corner: '四隅の密度'};

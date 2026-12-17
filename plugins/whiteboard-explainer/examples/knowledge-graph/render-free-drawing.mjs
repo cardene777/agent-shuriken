@@ -5,7 +5,7 @@ import {mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises
 import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {cameraTimeline, fps, markerPhrases} from './free-drawing-camera.mjs';
+import {cameraTimeline, connectorPhrases, fps, markerPhrases} from './free-drawing-camera.mjs';
 
 const [projectArg, previousArg, outputArg, audio, mode] = process.argv.slice(2);
 if (audio !== '--reuse-audio' || !['--proof', '--render'].includes(mode)) {
@@ -40,6 +40,7 @@ for (const {id, text} of lines) {
 }
 const outline = await readFile(join(example, 'free-drawing.ja.md'), 'utf8');
 const words = JSON.parse(outline.split('\n```json\n')[1].split('\n```')[0]);
+const headings = [...outline.matchAll(/^## (.+)$/gmu)].map(([, text]) => text);
 const chapterLabel = '\u7b2c' + chapter.number + '\u7ae0';
 const entry = join(example, 'freeDrawingVideo.tsx');
 const proof = join(output, 'review/ch3-free-motion');
@@ -51,9 +52,9 @@ try {
   const module = join(metadataBundle, 'geometry.cjs');
   await build({entryPoints: [entry], outfile: module, bundle: true, platform: 'node',
     packages: 'external', jsx: 'automatic'});
-  const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel);
+  const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel, headings);
   const phrases = {};
-  for (const [id, wanted] of Object.entries(markerPhrases)) {
+  for (const [id, wanted] of Object.entries({...markerPhrases, ...connectorPhrases})) {
     const available = voice.retainedBoard?.phraseRanges?.[id] ?? {};
     phrases[id] = Object.keys(wanted).every(phrase => available[phrase]) ? available : JSON.parse(
       execFileSync(process.env.WHITEBOARD_PHONEME_PYTHON ?? 'python3',
@@ -62,12 +63,12 @@ try {
           encoding: 'utf8', env: {...process.env, HF_HUB_OFFLINE: '1'}}));
   }
   const timeline = cameraTimeline(geometry, lines, clips, phrases);
-  const base = {words, title: chapter.title, chapterLabel, offsets: timeline.offsets, actions: timeline.actions};
+  const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions};
   const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline,
     clips: Object.values(clips).map(clip => clip.sha256)})).digest('hex');
   const review = await readFile(join(example, 'review/ch3-free-drawing.html'), 'utf8');
   const approvalArt = [...review.matchAll(/<img src="([^"]+\.svg)"/gu)].map(([, file]) => file);
-  if (approvalArt.length !== geometry.length) throw new Error('Missing reviewed drawings');
+  if (approvalArt.length !== geometry.length - 1) throw new Error('Missing reviewed drawings');
 
   if (mode === '--render' && (await json(join(proof, 'plan.json'))).key !== proofKey) {
     throw new Error('Regenerate and inspect the contact sheet after changing the plan');
@@ -105,7 +106,8 @@ try {
         '-tile', '4x', '-geometry', '320x180+6+11', '-background', '#e8e8e8',
         join(proof, 'contact-' + (i / 16 + 1) + '.png')]);
     }
-    await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples}, null, 2));
+    await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
+      moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');
@@ -129,9 +131,9 @@ try {
     await writeFile(file + '.opening.json', JSON.stringify({
       opening: [chapterLabel, chapter.title], caption: lines[0].text, sha256: await hash(file),
     }) + '\n');
-    const {cues, rests, length, markers} = timeline;
+    const {cues, rests, length, markers, moves, wipes} = timeline;
     await writeFile(file + '.narration.json', JSON.stringify({voice: 'female', fps, duration: length / fps, clips, cues,
-      freeDrawing: {chapter: chapter.id, proof: 'ch3-free-motion', key: proofKey, rests, markers}}, null, 2) + '\n');
+      freeDrawing: {chapter: chapter.id, proof: 'ch3-free-motion', key: proofKey, rests, markers, moves, wipes}}, null, 2) + '\n');
     console.log(file);
   }
 } finally {

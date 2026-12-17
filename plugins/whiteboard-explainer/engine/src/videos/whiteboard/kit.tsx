@@ -34,6 +34,7 @@ export function pathSamples(d: string) {
 export const PresentationMarker = createContext(false);
 export const SmoothMarkerPath = createContext(false);
 export const ActiveDrawingTool = createContext<DrawingTool>('fine-ink');
+export const BoardBrushScale = createContext(1);
 
 export function MarkerTip({x, y, color, angle = -48, tool: requestedTool}: Point &
   {color: string; angle?: number; tool?: DrawingTool}) {
@@ -65,6 +66,7 @@ function Brush({
 }: Pen & {samples: Point[]; curve?: string}) {
   const smoothPath = useContext(SmoothMarkerPath);
   const smooth = useContext(PresentationMarker) || smoothPath;
+  width *= useContext(BoardBrushScale);
   if (p <= 0) return null;
   const distance = (samples.length - 1) * clamp(p);
   const index = Math.floor(distance);

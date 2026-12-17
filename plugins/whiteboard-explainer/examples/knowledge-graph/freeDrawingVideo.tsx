@@ -2,60 +2,86 @@ import {AbsoluteFill, Composition, registerRoot, useCurrentFrame} from 'remotion
 import {useMemo} from 'react';
 import {CaptionBand} from '../../engine/src/videos/whiteboard/board/BoardStage';
 import {drawSchedule, inkBounds} from '../../engine/src/videos/whiteboard/board/boardInk';
-import {boardInk, letter} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
-import {ActiveDrawingTool, PresentationMarker} from '../../engine/src/videos/whiteboard/kit';
+import {ActiveDrawingTool, BoardBrushScale, PresentationMarker, writingWidth} from '../../engine/src/videos/whiteboard/kit';
+import {letter} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
+import {entityPalette} from '../../engine/src/videos/whiteboard/board/entityPalette';
+import {pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
+import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
+import {BoardWipe} from '../../engine/src/videos/whiteboard/board/BoardWipe';
 import {kinds} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
 import {part} from '../free-drawing/drawings';
 import {drawings} from './freeDrawing';
 
 type Rect = {x: number; y: number; width: number; height: number};
 type Action = {part: number; id: string; start: number; end: number};
-type Frame = {camera: Rect; part: number; time: number; caption: string};
+type Frame = {camera: Rect; part: number; time: number; caption: string;
+  wipe?: {area: {x: number; y: number; w: number; h: number}; progress: number}};
 type Props = {
-  words: Record<string, string>; title: string; chapterLabel: string;
-  offsets: number[]; frames: Frame[]; actions: Action[];
+  words: Record<string, string>; title: string; chapterLabel: string; headings: string[];
+  frames: Frame[]; actions: Action[];
 };
 
-export function videoDrawings(words: Props['words'], title: string, chapterLabel: string) {
+function readingHeading(text: string, x: number, y: number) {
+  const half = writingWidth(text, 33) * .51;
+  const color = entityPalette.award;
+  return [letter('part-heading', text, x, y, 33, color),
+    pen('part-heading-line', `M${x - half} ${y + 22} Q${x} ${y + 25} ${x + half} ${y + 21}`, color, 3.5)];
+}
+
+export function videoDrawings(words: Props['words'], title: string, chapterLabel: string, headings: string[]) {
   const art = drawings(words);
-  art[0].unshift(part('chapter-title', ['documents'],
-    letter('title-number', chapterLabel, 421, -119, 39, boardInk),
-    letter('title-text', title, 421, -61, 52, boardInk)));
+  art.unshift([part('chapter-title', [], ...drawTitle({
+    id: 'title', number: chapterLabel, title, point: '', caption: '', documentSheet: false,
+    narration: undefined, captionParts: undefined,
+  }, 960, 488, 1.55))]);
+  for (const [i, heading] of headings.entries()) {
+    if (i === 0 || i === 4) continue;
+    const page = art[i + 1];
+    const boxes = page.flatMap(group => group.ink.map(stroke => stroke.extent ?? inkBounds(stroke, 1)!));
+    const top = Math.min(...boxes.map(box => box.y));
+    const anchor = [2, 6].includes(i) ? page[0].ink.map(stroke => stroke.extent ?? inkBounds(stroke, 1)!) : boxes;
+    const left = Math.min(...anchor.map(box => box.x));
+    const right = Math.max(...anchor.map(box => box.x + box.width));
+    page.unshift(part('section-heading', [], ...readingHeading(heading, (left + right) / 2, top - 46)));
+  }
   return art;
 }
 
-export function drawingGeometry(words: Props['words'], title: string, chapterLabel: string) {
-  return videoDrawings(words, title, chapterLabel).map(parts => parts.map(({id, ink}) => ({
+export function drawingGeometry(words: Props['words'], title: string, chapterLabel: string, headings: string[]) {
+  return videoDrawings(words, title, chapterLabel, headings).map(parts => parts.map(({id, ink}) => ({
     id, strokes: drawSchedule(ink, 0).map(({stroke, start, end}) => ({
       id: stroke.id, duration: end - start,
       bounds: stroke.extent ?? inkBounds(stroke, 1),
-      marker: stroke.tool === kinds.reference,
+      marker: stroke.tool === kinds.reference || !!stroke.highlightFor,
+      connector: stroke.connector,
+      highlightFor: stroke.highlightFor ?? (stroke.tool === kinds.reference ? stroke.id.replace(/-marker$/u, '') : undefined),
     })),
   })));
 }
 
-function Video({words, title, chapterLabel, offsets, frames, actions}: Props) {
+function Video({words, title, chapterLabel, headings, frames, actions}: Props) {
   const scene = frames[useCurrentFrame()];
   const lookup = useMemo(() => new Map(actions.map(action => [action.part + ':' + action.id, action])), [actions]);
-  const drawing = useMemo(() => videoDrawings(words, title, chapterLabel), [words, title, chapterLabel]);
+  const drawing = useMemo(() => videoDrawings(words, title, chapterLabel, headings), [words, title, chapterLabel, headings]);
   if (!scene) return null;
   const scale = 1920 / scene.camera.width;
+  const drawingInk = drawing[scene.part].flatMap(item => item.ink.map(stroke => {
+    const action = lookup.get(scene.part + ':' + stroke.id);
+    if (!action || action.start > scene.time) return null;
+    const amount = scene.time >= action.end ? 1 : (scene.time - action.start + .5) / (action.end - action.start);
+    return <ActiveDrawingTool.Provider key={stroke.id} value={stroke.tool ?? 'fine-ink'}>
+      {stroke.draw(stroke.progressAt?.(amount) ?? amount)}
+    </ActiveDrawingTool.Provider>;
+  }));
   return <AbsoluteFill style={{background: '#fffef8', fontFamily: 'system-ui, sans-serif'}}>
     <svg width={1920} height={1080}>
       <g transform={`scale(${scale}) translate(${-scene.camera.x} ${-scene.camera.y})`}>
         <PresentationMarker.Provider value>
-          {drawing.map((parts, index) => index > scene.part ? null :
-            <g key={index} transform={`translate(${offsets[index]} 0)`}>
-              {parts.flatMap(item => item.ink.map(stroke => {
-                const action = lookup.get(index + ':' + stroke.id);
-                if (!action || action.start > scene.time) return null;
-                const amount = scene.time >= action.end ? 1 :
-                  (scene.time - action.start + .5) / (action.end - action.start);
-                return <ActiveDrawingTool.Provider key={stroke.id} value={stroke.tool ?? 'fine-ink'}>
-                  {stroke.draw(stroke.progressAt?.(amount) ?? amount)}
-                </ActiveDrawingTool.Provider>;
-              }))}
-            </g>)}
+          <BoardBrushScale.Provider value={Math.min(1, 1.25 / scale)}>
+          {scene.wipe ? <BoardWipe area={scene.wipe.area} p={scene.wipe.progress} camera={scene.camera} sketched>
+            {drawingInk}
+          </BoardWipe> : drawingInk}
+          </BoardBrushScale.Provider>
         </PresentationMarker.Provider>
       </g>
       <CaptionBand caption={scene.caption}/>
@@ -65,7 +91,7 @@ function Video({words, title, chapterLabel, offsets, frames, actions}: Props) {
 
 function Root() {
   return <Composition id="free-drawing" component={Video} durationInFrames={1} fps={30}
-    width={1920} height={1080} defaultProps={{words: {}, title: '', chapterLabel: '', offsets: [], frames: [], actions: []}}
+    width={1920} height={1080} defaultProps={{words: {}, title: '', chapterLabel: '', headings: [], frames: [], actions: []}}
     calculateMetadata={({props}) => ({durationInFrames: props.frames.length})}/>;
 }
 

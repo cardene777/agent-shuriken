@@ -42,11 +42,11 @@ learn-from-facts-7 score-triples-1
 
 名前がそろっても動詞が違えば「発見した」の例とは限らない。そこで、同じ二つの名前を結ぶ矢印に別々の判定を付ける。
 
-## 確かさの使い方
+## 信頼度の使い方
 
 score-triples-2 score-triples-3 score-triples-4 score-triples-5
 
-三つの手法を横に比べる。確かさが高い組で学び直す循環、読み方を合わせる合流、拾い方から計算する流れを描き分ける。
+三つの手法を横に比べる。信頼度が高い組で学び直す循環、読み方を合わせる合流、拾い方から計算する流れを描き分ける。
 
 動画にする場合は、左から順に三つの仕組みを見せる。
 
@@ -93,12 +93,12 @@ score-triples-8
   "sameNames": "両方の名前で集める",
   "decide": "どの矢印？",
   "learnByReading": "ウェブを読む",
-  "high": "確かさが高い組",
+  "high": "信頼度が高い組",
   "trainingAgain": "次の学びに使う",
   "combineReadings": "読み方を合わせる",
-  "certainty": "組ごとの確かさ",
+  "certainty": "組ごとの信頼度",
   "rules": "拾い方の決まり",
-  "calculateCertainty": "確かさまで計算",
+  "calculateCertainty": "信頼度まで計算",
   "readWhole": "文を丸ごと読む",
   "writeTriples": "組を書き出す"
 }

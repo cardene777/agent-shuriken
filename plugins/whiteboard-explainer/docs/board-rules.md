@@ -10,7 +10,11 @@
 
 Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
 
-After approval, frame each small or medium drawing in one settled view. Let the finished drawing occupy about 70–85% of the usable width or height and balance the margins. Move through a large drawing in narration order and finish with its whole view. Leave clear space between drawings so the resting camera sees only its own artwork. Pan to fresh space and erase only to redraw. Wait at least 0.6 seconds after speech and drawing finish before moving. Use verified phrase timing to begin pointing within 0.15 seconds. Review the contact sheet of all settled views and path samples before encoding. Compare decoded settled samples and the last second with those references.
+After approval, frame the full relevant group including its heading. Center it on both axes in the area above the caption and let it occupy about 70–85% of usable width or height. Audit the ink center on every decoded settled frame. Pan only within a large drawing, with a reason recorded for each move. End a large drawing on its whole view, and allow 0.6 seconds after speech and drawing finish before moving.
+
+Draw the chapter number and title alone using the shared title component. Wipe the title and confirm a clean frame before speaking the first content line. Use the single outlined eraser between separate drawings and start the next illustration in place.
+
+Finish writing a label before drawing either its marker or its colored wash. Align the mark onset to the verified phrase within 0.15 seconds. Draw connectors after both endpoints exist, in the cue that explains their relationship. Give each split or merge branch its own arrow. Draw a red cross with two strokes of equal length and measure its rendered width and height. Review the full contact sheet before encoding and check the decoded last second against the final still.
 
 In the chapter 3 example, run `render-free-drawing.mjs <project> <verified-narration.json> <output> --reuse-audio --proof` to generate the sheets. After reviewing them, use `--render` in place of `--proof`. The renderer checks the reused audio against the verified clip hashes.
 
