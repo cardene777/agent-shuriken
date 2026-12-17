@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
-const {requireStepReview} = require('../engine/scripts/review-gate.cjs');
+const {requireFirstGlances, requireStepReview} = require('../engine/scripts/review-gate.cjs');
 
 const entry = (step, round, role, point, result = 'pass') =>
   `| ${step} | ${round} | ${role} | ${point} | Checked | Evidence | ${result} |`;
@@ -80,4 +80,19 @@ test('both owner feedback indexes trace each unique ID to a review point and bac
     return [...ids];
   });
   assert.deepEqual(...idsByLanguage);
+});
+
+test('every reviewed still needs a specific first glance tied to the current drawing', () => {
+  const stills = [{file: 'part-1.svg', sha256: 'new'}, {file: 'part-2.svg', sha256: 'second'}];
+  const evidence = {round: 2, views: stills.map(still => ({...still, result: 'pass',
+    takeaway: 'Two names refer to one person', entry: 'Two document outlines at the top',
+    reason: 'Each name sits under its source before the two branches meet'}))};
+  assert.doesNotThrow(() => requireFirstGlances(stills, evidence, 2));
+  assert.throws(() => requireFirstGlances(stills, evidence, 3), /current round/);
+  assert.throws(() => requireFirstGlances(stills, {...evidence, views: evidence.views.slice(1)}, 2), /each still/);
+  evidence.views[0].sha256 = 'old';
+  assert.throws(() => requireFirstGlances(stills, evidence, 2), /part-1/);
+  evidence.views[0].sha256 = 'new';
+  evidence.views[0].reason = '';
+  assert.throws(() => requireFirstGlances(stills, evidence, 2), /reason/);
 });

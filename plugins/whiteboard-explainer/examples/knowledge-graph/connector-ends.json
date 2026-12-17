@@ -29,7 +29,8 @@
     "7": {
       "a-0": ["extract-0-rim", "types-0-rim"],
       "b-0": ["types-0-rim", "merge-0-rim"],
-      "c-0": ["merge-0-rim", "read-0-rim"]
+      "c-0": ["merge-0-rim", "read-0-rim"],
+      "stalled-4": ["merge-0-rim", "stalled-0"]
     },
     "8": {
       "handoff-0": ["documents-2", "names-0-rim"]
@@ -106,7 +107,8 @@
       "prize-relation": ["prize-subject-border", "prize-object-border"]
     },
     "3": {
-      "reverb-follows": ["textrunner-sheet", "reverb-sheet"]
+      "reverb-follows": ["textrunner-sheet", "reverb-sheet"],
+      "corenlp-follows": ["reverb-sheet", "corenlp-tool-border"]
     },
     "4": {
       "variant-one": ["ambiguous-question-border", "ambiguous-radium-border"],
@@ -114,7 +116,8 @@
       "variant-three": ["ambiguous-question-border", "ambiguous-radium-border"]
     },
     "5": {
-      "fact-to-examples": ["fact-table", "example-0-4"],
+      "fact-to-examples": ["fact-table", "collected-list"],
+      "fact-object-to-examples": ["fact-table", "collected-list"],
       "learn-merge-0": ["example-0-5", "learned-relation-border"],
       "learn-merge-1": ["example-1-5", "learned-relation-border"],
       "learn-merge-2": ["example-2-5", "learned-relation-border"]

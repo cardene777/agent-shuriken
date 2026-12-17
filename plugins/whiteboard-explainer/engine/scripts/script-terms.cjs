@@ -5,8 +5,10 @@ const {escape} = require('./make-page.cjs');
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const isText = value => typeof value === 'string' && value.trim().length > 0;
+const documentCountSpelling = /(?:[\u4e09\uff13]\u3064\u306e(?:\u6559\u6750)?\u6587\u66f8|[3\uff13\u4e09]\u6587\u66f8)/gu;
+const spokenDocumentCount = text => text.replace(/[\u4e09\uff13]\u3064(?=\u306e(?:\u6559\u6750)?\u6587\u66f8)/gu, '3\u3064');
 
-function checkScriptTerms(chapters, {terms, shapeWords}) {
+function checkScriptTerms(chapters, {terms, shapeWords, consistentDocumentCount = false}) {
   if (!Array.isArray(terms) || !terms.length || !Array.isArray(shapeWords) || !shapeWords.every(isText)) {
     throw new Error('Invalid script terminology registry');
   }
@@ -34,6 +36,9 @@ function checkScriptTerms(chapters, {terms, shapeWords}) {
   for (const {id, text} of lines) {
     const shapeWord = shapeWords.find(word => text.includes(word));
     if (shapeWord) throw new Error(`${id}: shape word in narration: ${shapeWord}`);
+    if (consistentDocumentCount && text.match(documentCountSpelling)) {
+      throw new Error(`${id}: write 3\u3064\u306e\u6587\u66f8 or 3\u3064\u306e\u6559\u6750\u6587\u66f8 consistently`);
+    }
   }
   return {terms: terms.length, lines: lines.length};
 }
@@ -87,4 +92,5 @@ function checkProjectTerms(project, required = false, reviewHtml) {
   return report;
 }
 
-module.exports = {checkProjectTerms, checkReviewHtmlTerms, checkReviewTerms, checkScriptTerms};
+module.exports = {checkProjectTerms, checkReviewHtmlTerms, checkReviewTerms, checkScriptTerms,
+  documentCountSpelling, spokenDocumentCount};

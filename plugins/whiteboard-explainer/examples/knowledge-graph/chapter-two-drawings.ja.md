@@ -18,14 +18,14 @@
     ["more",["small","large"],["arrow","M429 184 H562","straight"]],
     ["delegate",["large","reader"],["arrow","M869 195 H1048","straight"]]
   ]},
-  {"title":"当てはまる言葉を空欄に入れる","lines":["1:3-4"],"structure":"文書1の原文を書いてから、人、場所、物を色で指し示す。原文の該当語から下の型の空欄へ、互いに交わらない線を結ぶ。","art":[
+  {"title":"例文の言葉を型に当てはめる","lines":["1:3-4"],"structure":"文書1の原文を書いてから、人、場所、物を色で指し示す。原文の該当語から下の型の空欄へ、互いに交わらない線を結ぶ。","art":[
     ["example",[],["doc","文書1","$research",688,168,1330]],
     ["slots",[],["box","人",400,435,160,"person"],["text","は",522,435,36],["box","場所",650,435,170,"place"],
       ["text","で",784,435,36],["box","物",914,435,155,"thing"],["text","を研究した",1120,435,39]],
     ["person",["example","slots"],["arrow","M418 251 Q414 320 400 384","arc","person"]],
     ["place",["example","slots"],["arrow","M670 251 Q662 315 650 384","straight","place"]],
     ["thing",["example","slots"],["arrow","M832 251 Q842 316 914 384","arc","thing"]],
-    ["type",["slots"],["introduced-label","当てはめる型",738,574,39,"award"],["underline","M660 610 Q740 616 816 610","award"]]
+    ["type",["slots"],["introduced-label","文の型",738,521,39,"award"]]
   ]},
   {"title":"空欄に入った語を図にする","lines":["2:1-2"],"structure":"文書1に型を当てて名前を拾う。三つのノードを描いてから、マリー・キュリーからパリ大学と放射能にそれぞれ矢印を引く。","art":[
     ["source",[],["doc","文書1","$research",686,149,1330]],
@@ -45,12 +45,12 @@
     ["pair-object",[],["box","ラジウム",1080,550,221,"thing"]],
     ["read-out",["pair-person","pair-object"],["arrow","M637 550 H956","straight","thing",["発見した",791,501]]]
   ]},
-  {"title":"ハーストの論文とspaCy","lines":["2:5"],"structure":"ハーストの論文を提案者の横に添え、論文は分類を拾う研究として示す。spaCyは現在型を試せる道具として別に添える。","art":[
+  {"title":"文の型を見つけて試す","lines":["2:5"],"structure":"ハーストの論文を提案者の横に添え、論文は分類を拾う研究として示す。spaCyは現在型を試せる道具として別に添える。","art":[
     ["author",[],["person","peep-curls","ハースト",175,239]],
-    ["proposal",[],["paper","分類を拾う",1992,572,245,350]],
+    ["proposal",[],["paper","下位語を集める",1992,572,245,350]],
     ["author-paper",["author","proposal"],["line","M226 250 Q310 243 397 244"]],
     ["tool",["proposal"],["icon","tool",870,149,105],["text","spaCy",870,244,48]],
-    ["try",["tool"],["text","型を試せる道具",941,312,37]]
+    ["try",["tool"],["text","型を試せる道具",930,307,37]]
   ]},
   {"title":"分かっている組で別の文を探す","lines":["3:1-3"],"structure":"ピエール・キュリーとラジウムの分かっている組を起点にする。両方の名で別の文書を探し、見つかった一文を下に置く。","art":[
     ["manual",["known"],["text","型を書き足す",660,-42,41,"ink"]],
@@ -64,7 +64,7 @@
     ["top",[],["quote","$found",670,112,40]],
     ["pattern",["top"],["box","人",384,240,154,"person"],["text","は",561,240,36],["box","物",738,240,154,"thing"],
       ["text","を見つけた",936,240,39],["line","M384 134 V203","person"],["line","M738 134 V203","thing"]],
-    ["new-source",["pattern"],["quote","$polonium",670,367,40]],
+    ["new-source",["pattern"],["quote","$polonium",670,367,40],["text","別の例文",273,314,32,"thing"]],
     ["pair-person",[],["box","マリー・キュリー",306,547,390,"person"]],
     ["pair-object",[],["box","ポロニウム",807,547,263,"thing"]],
     ["left",["new-source","pair-person"],["line","M306 390 V510","person"]],

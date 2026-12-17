@@ -22,7 +22,7 @@ type Mark =
   | ['quote', Quote, number, number, number]
   | ['doc', string, Quote, number, number, number, string?, number?]
   | ['arrow', string, 'straight' | 'arc' | 'branch' | 'merge' | 'return', Ink?, [string, number, number]?]
-  | ['line' | 'dashed-line' | 'underline', string, Ink?]
+  | ['line' | 'dashed-line' | 'underline' | 'scope', string, Ink?]
   | ['icon', IconName, number, number, number, Ink?]
   | ['person', 'peep-bun' | 'peep-curls', string, number, number]
   | ['paper', string, number, number, number, number]
@@ -97,6 +97,7 @@ function makeMark(id: string, mark: Mark): Piece[] {
             {stroke.draw(Math.max(0, Math.min(1, (length * progress - start) / (end - start))))}
           </Fragment>)}</>}];
     }
+    case 'scope': return [{...pen(id, mark[1], color(mark[2]), 4), connectorAnchor: true, groupScope: true}];
     case 'underline':
     case 'line': return [pen(id, mark[1], color(mark[2]), 5)];
     case 'icon': return [symbol(id, mark[1], mark[2], mark[3], mark[4], color(mark[5]))];
@@ -135,17 +136,17 @@ function audit(groups: ReturnType<typeof part>[], source: Group[], name: string)
   const texts = groups.flatMap(({ink}) => ink.filter(stroke => stroke.mark?.kind === 'text')
     .map(stroke => ({id: stroke.id, box: bounds(stroke),
       sentence: stroke.mark?.material ? stroke.id.slice(0, stroke.id.lastIndexOf('-')) : undefined})));
-  const rims = groups.flatMap(({ink}) => ink.filter(stroke => stroke.id.endsWith('-rim'))
-    .map(stroke => ({id: stroke.id, box: bounds(stroke)})));
+  const rims = groups.flatMap(({ink}) => ink.filter(stroke => stroke.id.endsWith('-rim') || stroke.paperFor)
+    .map(stroke => ({id: stroke.id, owner: stroke.paperFor ?? stroke.id.slice(0, -4), box: bounds(stroke)})));
   for (const {id, box: a} of texts) {
-    for (const {id: rim, box: b} of rims) {
+    for (const {id: rim, owner, box: b} of rims) {
       const clearance = 10;
       const contained = a.x >= b.x + clearance && a.x + a.width <= b.x + b.width - clearance &&
         a.y >= b.y + clearance && a.y + a.height <= b.y + b.height - clearance;
       const outside = a.x >= b.x + b.width + clearance || b.x >= a.x + a.width + clearance ||
         a.y >= b.y + b.height + clearance || b.y >= a.y + a.height + clearance;
       if (!contained && !outside) problems.push(id + ': too close to the outline of ' + rim);
-      if (contained && id !== rim.slice(0, -4) && !id.startsWith(rim.slice(0, -4) + '-')) {
+      if (contained && id !== owner && !id.startsWith(owner + '-')) {
         problems.push(id + ': inside unrelated outline ' + rim);
       }
     }

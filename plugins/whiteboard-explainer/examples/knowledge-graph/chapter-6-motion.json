@@ -50,12 +50,16 @@
     "compare-evidence-4": [
       "marie",
       "lab",
-      "award-year"
+      "award-year",
+      "bio-name",
+      "bio-work",
+      "bio-award"
     ],
     "compare-evidence-5": [
       "letter-date",
       "alias",
-      "same-name"
+      "same-name",
+      "letter-name"
     ],
     "compare-evidence-6": [
       "time",
@@ -188,6 +192,22 @@
       "same-name-0": [
         "alias-0-rim",
         "marie-0-rim"
+      ],
+      "bio-name-0": [
+        "bio-0-rim",
+        "marie-0-rim"
+      ],
+      "bio-work-0": [
+        "marie-0-rim",
+        "lab-0-rim"
+      ],
+      "bio-award-0": [
+        "marie-0-rim",
+        "award-year-0-rim"
+      ],
+      "letter-name-0": [
+        "letter-0-rim",
+        "alias-0-rim"
       ]
     },
     "7": {

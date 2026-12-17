@@ -49,6 +49,10 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
       JSON.stringify(plan.connectorEnds) !== JSON.stringify(freeDrawing.connectorEnds)) {
     throw new Error('Missing or failing replay of authored connector endpoints');
   }
+  if (!plan.clarity?.checked || plan.clarity.problems.length ||
+      JSON.stringify(plan.clarity) !== JSON.stringify(freeDrawing.clarity)) {
+    throw new Error('Missing or failing board text and label audit');
+  }
   if (!Array.isArray(plan.listBullets) || (chapter.number === 3 && !plan.listBullets.length) ||
       plan.listBullets.some(count => !Number.isInteger(count) || count < 2)) {
     throw new Error('Missing proof of the stacked board lists');

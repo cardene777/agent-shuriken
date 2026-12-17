@@ -58,18 +58,19 @@
     ["extract",[],["box","名前を\n抜き出す",152,235,245,"person","search",{"size":47,"height":144}]],
     ["types",[],["box","種類を\n付ける",548,235,245,"place","tag",{"size":47,"height":144}]],
     ["merge",[],["box","同じ人を\nまとめる",944,235,245,"person","person",{"size":47,"height":144}]],
-    ["read",[],["box","図を\nたどる",1340,235,245,"award","graph",{"size":47,"height":144}]],
+    ["read",[],["box","図から\n答える",1340,235,245,"award","graph",{"size":47,"height":144}]],
     ["a",["extract","types"],["arrow","M288 235 H412","straight"]],
     ["b",["types","merge"],["arrow","M684 235 H808","straight"]],
     ["c",["merge","read"],["arrow","M1080 235 H1204","straight"]],
     ["stalled",["merge"],["text","まとめない場合",944,377,35,"thing"],
       ["box","キュリー夫人",721,455,343,"person",null,{"size":41,"height":88}],
       ["box","マリー・キュリー",1167,455,397,"person",null,{"size":41,"height":88}],
-      ["text","ノードが離れたまま",944,551,42,"thing"]]
+      ["text","ノードが離れたまま",944,551,42,"thing"],
+      ["line","M944 307 V357","thing"]]
   ]},
-  {"title":"次も同じ三つの文書を使う","lines":["4:4"],"structure":"同じ3枚の原文をもう一度使い、次章で文書から名前を抜き出すところに焦点を当てる。","art":[
+  {"title":"次の章では名前を抜き出す","lines":["4:4"],"structure":"同じ3枚の原文をもう一度使い、次章で文書から名前を抜き出すところに焦点を当てる。","art":[
     ["documents",[],["icon","paper",135,144,123],["icon","paper",293,144,123],["icon","paper",451,144,123],
-      ["text","同じ三つの文書",293,263,39]],
+      ["text","同じ3つの文書",293,263,39]],
     ["names",[],["box","名前を抜き出す",1020,145,345,"person","search"]],
     ["handoff",["documents","names"],["arrow","M523 145 H832","straight"]]
   ]}

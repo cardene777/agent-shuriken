@@ -29,7 +29,8 @@ if (process.argv[2] === '--chapter') {
       requireChapterStepReview(join(__dirname, '..'), authored.reviewLog, authored.chapter.id, 4);
       const hashes = JSON.parse(readFileSync(join(__dirname, '../approved-final-frames.json'), 'utf8'));
       const count = verifyFinalDrawings(folder, plan.rests, hashes[authored.chapter.number]);
-      if (!plan.readingOrder.groups || plan.readingOrder.problems.length || plan.connectorEnds.problems.length) {
+      if (!plan.readingOrder.groups || plan.readingOrder.problems.length || plan.connectorEnds.problems.length ||
+          !plan.clarity?.checked || plan.clarity.problems.length) {
         throw new Error('Free-drawing proof has open board findings');
       }
       console.log('Board checks passed for ' + count + ' completed free drawings');

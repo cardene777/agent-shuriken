@@ -43,7 +43,8 @@
       "person",
       "place",
       "thing",
-      "award"
+      "award",
+      "kinds-group"
     ],
     "define-kinds-4": [
       "person",
@@ -98,9 +99,7 @@
       "received"
     ],
     "check-evidence-3": [
-      "unsupported",
-      "unknown",
-      "dismiss"
+      "unsupported"
     ],
     "check-evidence-4": [
       "instruction"
@@ -232,10 +231,6 @@
       "check-0": [
         "source-0-rim",
         "person-0-rim"
-      ],
-      "unknown-0": [
-        "person-0-rim",
-        "unsupported-0-rim"
       ]
     },
     "10": {

@@ -13,7 +13,7 @@
   {"title":"遠くまでたどると外れる","lines":["stop-before-drifting-1","stop-before-drifting-2"],"structure":"教材の研究先の矢印と、仮に加えた共同研究から先の経路を分ける。分岐の先だけに×を置き、教材の答えへの道と分ける。"},
   {"title":"問いが求める所で止める","lines":["stop-before-drifting-3"],"structure":"受賞年を確かめ、研究先へ進み、答えが見つかった所で止める。"},
   {"title":"根拠が見つからないとき","lines":["stop-before-drifting-4"],"structure":"必要な矢印がなければ文書を探し、根拠がない時に限り判断を控えることを矢印に書く。"},
-  {"title":"問いに合わせて探し方を選ぶ","lines":["stop-before-drifting-5","stop-before-drifting-6","stop-before-drifting-7"],"structure":"一文で足りる問いは文書へ、事実をつなぐ問いはグラフへ向ける。二つの選び方から次章の比較につなぐ。"}
+  {"title":"文書を探す方法と図をたどる方法","lines":["stop-before-drifting-5","stop-before-drifting-6","stop-before-drifting-7"],"structure":"一文で足りる問いは文書へ、事実をつなぐ問いはグラフへ向ける。二つの選び方から次章の比較につなぐ。"}
 ]
 ~~~
 

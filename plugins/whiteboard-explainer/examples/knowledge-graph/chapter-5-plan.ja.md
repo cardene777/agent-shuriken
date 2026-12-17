@@ -22,5 +22,5 @@
 [Unified Structure Generation for Universal Information Extraction](https://aclanthology.org/2022.acl-long.395/)。
 Yaojie Luほか7名。ACL 2022に掲載。
 スキーマを渡し、抽出する項目を指定する手法を確認した。
-キュリーの三つの文書とその出力例は説明のために組み立てた。
+キュリーの3つの文書とその出力例は説明のために組み立てた。
 論文に載った実験結果や、モデルを実行した結果ではない。

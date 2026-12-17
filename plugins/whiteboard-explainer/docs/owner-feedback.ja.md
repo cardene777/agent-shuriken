@@ -103,3 +103,10 @@
 | <a id="of-095"></a>OF-095 | 制作の文脈を知らない初見役が画と動画を見て、分からない所、違和感、間、章間の食い違いを返す | [`first-viewer`](review-points.ja.md#first-viewer) | `visual:first-viewer` | 今回の本人指示 |
 | <a id="of-096"></a>OF-096 | 機械検査が通っても、棚卸しした本人の全指摘を一件ずつ確かめる | [`first-viewer`](review-points.ja.md#first-viewer) | `review-gate.cjs` | 今回の本人指示 |
 | <a id="of-097"></a>OF-097 | 直し終えた静止画を本人に提示してから動画にする。確認を省く場合は本人の明示を台帳に残す | [`owner-handoff`](review-points.ja.md#owner-handoff) | `review-gate.cjs` | 今回の本人指示 |
+| <a id="of-098"></a>OF-098 | 枠の有無を問わず、文字、絵付きの注記、赤い×の対象が分かること。グループ名で済ませず、実際に描かれた線やノードとの距離を測る。 | [`geometry`](review-points.ja.md#geometry) | `free-drawing-nodes.cjs` | 監修の再確認（静止画） |
+| <a id="of-099"></a>OF-099 | 板の字は最後まで言い切る。「誤答も」のように述語を落とさない。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の再確認（静止画） |
+| <a id="of-100"></a>OF-100 | 文書の数は字幕と板で「3つの文書」にそろえる。 | [`japanese`](review-points.ja.md#japanese) | `script-terms.cjs` | 監修の再確認（静止画） |
+| <a id="of-101"></a>OF-101 | 見出しにはその画で一番伝えたい動作や結論を残す。次章への予告なら、次に何をするかを見出しに出す。 | [`lettering`](review-points.ja.md#lettering) | `visual:heading-takeaway` | 監修の再確認（静止画） |
+| <a id="of-102"></a>OF-102 | 色を付けた語の前後も原文を続けて書く。余分な空白と画面上の文字間の空きを検査する。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の再確認（静止画） |
+| <a id="of-103"></a>OF-103 | 目が最初に向かう所と、関係のある内容が一続きに見えるかを答える。読む順が分かりにくい画は差し戻す。 | [`first-viewer`](review-points.ja.md#first-viewer) | `visual:reading-entry` | 監修の再確認（静止画） |
+| <a id="of-104"></a>OF-104 | 1枚ずつ3秒見て、要点、最初に読む位置、引っかかりを書く。引っかかりがなければその画でそう判断した理由を書く。 | [`first-viewer`](review-points.ja.md#first-viewer) | `review-gate.cjs` | 監修の再確認（静止画） |

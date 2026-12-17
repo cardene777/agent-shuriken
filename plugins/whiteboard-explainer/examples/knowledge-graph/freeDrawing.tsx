@@ -79,11 +79,12 @@ function lineage(w: Words): DrawingPart[] {
     part('textrunner', [], ...paperSheet('textrunner', 'TextRunner', 2007, 180, 348, 230, 150, 32, boardInk)),
     part('author', ['textrunner'], referenceIllustration('banko', 'peep-bun', 180, 123, 148, person),
       letter('banko-label', w.banko, 180, 226, 30, person)),
-    part('refinement', ['textrunner', 'reverb'], arrow('reverb-follows', 'M309 350 H444')),
-    part('reverb', [], ...paperSheet('reverb', 'ReVerb', 2011, 575, 348, 230, 150, 32, boardInk)),
-    part('tool-link', ['reverb', 'corenlp'], letter('corenlp-now', w.tryNow, 775, 350, 27)),
-    part('corenlp', [], symbol('corenlp-robot', 'robot', 1020, 246, 108),
-      ...label('corenlp-tool', 'Stanford CoreNLP', 1020, 350, 318)),
+    part('refinement', ['textrunner', 'reverb'], arrow('reverb-follows', 'M309 350 H436')),
+    part('reverb', [], ...paperSheet('reverb', 'ReVerb', 2011, 565, 348, 230, 150, 32, boardInk)),
+    part('tool-link', ['reverb', 'corenlp'], arrow('corenlp-follows', 'M695 350 H861'),
+      letter('corenlp-now', w.tryNow, 777, 310, 30)),
+    part('corenlp', [], symbol('corenlp-robot', 'robot', 1038, 246, 108),
+      ...label('corenlp-tool', 'Stanford CoreNLP', 1038, 350, 318)),
   ];
 }
 
@@ -118,8 +119,10 @@ function learn(w: Words): DrawingPart[] {
       pen('fact-heading-line', 'M480 76 Q564 80 648 75', award, 3.5)),
     part('source-tag', ['heading'],
       ...paperSheet('mintz-paper', w.mintz, 2009, 776, 36, 194, 108, 24, boardInk, {titleOffset: 0, lineSpacing: 30})),
-    part('collect', ['fact-table', 'example-0'], arrow('fact-to-examples', 'M564 219 V356'),
-      letter('pick-by-name', w.sameNames, 382, 280, 32)),
+    part('collect', ['fact-table', 'example-0'], {...pen('collected-list', 'M116 357 Q124 339 160 339 H683 Q718 340 725 357', boardInk, 4), item: 'collected-list', connectorAnchor: true},
+      arrow('fact-to-examples', 'M367 218 Q263 249 190 325', 'arc', person),
+      arrow('fact-object-to-examples', 'M806 218 Q736 248 630 325', 'arc', thing),
+      letter('pick-by-name', w.sameNames, 487, 260, 32)),
     ...variants.map((verb, i) => {
       const y = 386 + 70 * i;
       const id = 'example-' + i;
@@ -142,7 +145,7 @@ function caveat(w: Words): DrawingPart[] {
       pen('different-verb-mark', `M${box.x} 127 Q${center} 131 ${box.x+box.width} 127`, boardAccent, 4),
       judgmentStroke('lecture-cross-down', `M${center - 14} 168 L${center + 14} 196`, 6),
       judgmentStroke('lecture-cross-up', `M${center + 14} 168 L${center - 14} 196`, 6)),
-    part('expected-verb', [], ...label('suspect-label', w.discovered, center, 251, 223, thing, 35)),
+    part('expected-verb', [], ...label('suspect-label', '\u300c\u767a\u898b\u3057\u305f\u300d\u306e\u4f8b\u306b\u5165\u308c\u308b', center, 251, 432, thing, 32)),
     part('person', [], ...label('scored-person', w.pierre, 181, 432, 304, person, 32)),
     part('object', [], ...label('scored-object', w.radium, 785, 432, 195, thing, 32)),
     part('certain', ['expected-verb', 'person', 'object'],
@@ -152,7 +155,8 @@ function caveat(w: Words): DrawingPart[] {
     part('verify', ['person', 'object'],
       arrow('verify-arrow', 'M348 444 Q513 511 674 444', 'arc', boardAccent),
       letter('verify-verb', w.lectured, 472, 519, 32, boardAccent),
-      letter('verify-score', w.needsCheck, 605, 519, 29, boardAccent)),
+      letter('verify-score', w.needsCheck, 605, 519, 29, boardAccent),
+      letter('verify-context', '\u767a\u898b\u306e\u6839\u62e0\u306f\u5225\u306b\u78ba\u8a8d', 825, 528, 30, thing)),
   ];
 }
 
@@ -164,7 +168,7 @@ function scoring(w: Words): DrawingPart[] {
     part('nell-flow', ['nell', 'nell-result'], arrow('read-to-certain', 'M219 270 V445')),
     part('nell-result', [], ...label('certain-examples', w.high, 219, resultY, 285, thing, 30)),
     part('nell-loop', ['nell-result', 'nell'], arrow('iterate-nell', 'M64 483 C-36 416 -38 171 157 165', 'return'),
-      letter('nell-iterate-label', w.trainingAgain, 185, 555, 30)),
+      letter('nell-iterate-label', w.trainingAgain, 138, 553, 30)),
     part('vault', [], letter('kv', 'Knowledge Vault 2014', 580, 70, 37),
       ...[480, 580, 680].flatMap((x, i) => documentStack('reading-' + i, x, 163, '', .25, 2)),
       letter('kv-read', w.combineReadings, 580, 239, 31)),
@@ -190,7 +194,7 @@ function names(w: Words): DrawingPart[] {
     part('question', ['marie', 'alias'],
       {...pen('unresolved-link', 'M330 332 Q392 327 454 332', boardInk, 5),
         connector: true as const, connectorRoute: 'M330 332 Q392 327 454 332'},
-      resultMark('same-person-question', '＝？', 392, 266, 50)),
+      resultMark('same-person-question', '\uff1d\uff1f', 392, 266, 50)),
   ];
 }
 

@@ -15,7 +15,8 @@
       "search",
       "write",
       "find",
-      "give"
+      "give",
+      "method/method-1*"
     ],
     "search-the-text-2": [],
     "search-the-text-3": [
@@ -30,7 +31,8 @@
     "walk-the-graph-1": [
       "graph",
       "evidence",
-      "ground"
+      "ground",
+      "method/method-1*"
     ],
     "walk-the-graph-2": [
       "prize"
@@ -243,7 +245,8 @@
       "part": 2,
       "ink": "method/=method-0",
       "about": [
-        "search"
+        "search",
+        "method/=method-1"
       ],
       "cue": "search-the-text-2",
       "phrase": "RAG\u3068\u547c\u3073\u307e\u3059",
@@ -253,7 +256,8 @@
       "part": 4,
       "ink": "method/=method-0",
       "about": [
-        "graph"
+        "graph",
+        "method/=method-1"
       ],
       "cue": "walk-the-graph-1",
       "phrase": "GraphRAG\u3068\u547c\u3073\u307e\u3059",

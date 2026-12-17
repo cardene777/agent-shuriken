@@ -35,9 +35,9 @@ const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/c
 const {rgbFrame} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {afterPauseEdits, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
-const {floatingNodeProblems} = require(join(engine, 'scripts/free-drawing-nodes.cjs'));
+const {floatingNodeProblems, drawingClarityProblems} = require(join(engine, 'scripts/free-drawing-nodes.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
-const {checkProjectTerms} = require(join(engine, 'scripts/script-terms.cjs'));
+const {checkProjectTerms, spokenDocumentCount} = require(join(engine, 'scripts/script-terms.cjs'));
 const scriptTerms = checkProjectTerms(example, true);
 const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
 const {frameIsCentered, minimumBoardText} = require(join(engine, 'scripts/free-drawing-camera.cjs'));
@@ -50,7 +50,7 @@ const chapterId = reviewed?.chapter.id ?? (chapterNumber < 3
   ? (await json(join(example, 'story.json'))).chapters[chapterNumber - 1].id
   : (await json(join(example, 'chapter-three.json'))).id);
 requireChapterStepReview(example, reviewed?.reviewLog ?? `ch${chapterNumber}.md`, chapterId,
-  mode === '--render' ? 5 : 4);
+  mode === '--render' ? 5 : mode === '--proof' ? 4 : 3);
 const hash = async path => {
   const digest = createHash('sha256');
   for await (const chunk of createReadStream(path)) digest.update(chunk);
@@ -68,9 +68,10 @@ const lines = motion?.lines ?? authoredLines(chapter);
 let clips = {};
 for (const {id, text} of lines) {
   const clip = (motion?.clips ?? voice.clips)[id];
-  if (!clip || clip.text !== text || clip.trials.at(-1)?.status !== 'match' ||
+  // Kanji and Arabic digits in this count have the same reading.
+  if (!clip || spokenDocumentCount(clip.text) !== text || clip.trials.at(-1)?.status !== 'match' ||
       await hash(clip.file) !== clip.sha256) throw new Error('Incorrect verified clip for ' + id);
-  clips[id] = clip;
+  clips[id] = {...clip, text};
 }
 const outline = motion ? '' : await readFile(join(example, 'free-drawing.ja.md'), 'utf8');
 const words = motion ? {} : JSON.parse(outline.split('\n```json\n')[1].split('\n```')[0]);
@@ -138,6 +139,8 @@ try {
   const roles = await json(join(example, 'box-roles.json'));
   const nodeAudit = floatingNodeProblems(geometry, bindings, roles[chapter.number]);
   if (nodeAudit.problems.length) throw new Error(JSON.stringify(nodeAudit));
+  const clarity = drawingClarityProblems(geometry);
+  if (clarity.problems.length) throw new Error(JSON.stringify(clarity));
   const connectorEnds = checkConnectorEnds(geometry, timeline.actions, bindings);
   const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, aligned, fps);
   const headingsAudit = headings.flatMap((heading, i) => {
@@ -145,11 +148,11 @@ try {
     return headingProblems(heading, leading, questionHeading).map(problem => ({heading, problem}));
   });
   if (mode === '--audit') {
-    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit, connectorEnds, nodeAudit, idleLines}));
+    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit, connectorEnds, nodeAudit, clarity, idleLines}));
     if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length || idleLines.length) process.exitCode = 1;
   } else {
     if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length || idleLines.length) {
-      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit, connectorEnds, nodeAudit, idleLines}));
+      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit, connectorEnds, nodeAudit, clarity, idleLines}));
     }
     await render(timeline, clips, readingOrder, headingsAudit, connectorEnds);
   }
@@ -172,6 +175,7 @@ try {
     definedFieldTerms: scriptTerms.terms > 0,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
     noFloatingNodes: nodeAudit.problems.length === 0,
+    readableDrawingLabels: clarity.problems.length === 0,
     boundDrawnConnectors: connectorEnds.connectors > 0 && !connectorEnds.problems.length,
     fullFrameCentering: finalDrawingRests(timeline.rests).every(({camera, bounds}) => frameIsCentered(camera, bounds)),
     stackedLists: motion ? true : listBullets.length > 0,
@@ -242,7 +246,8 @@ try {
       verifyFinalDrawings(proof, timeline.rests, expectedFinals, rgbFrame, revisedParts);
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
-      cameraAudit: timeline.cameraAudit, cameraProof: timeline.cameraProof, unchangedFinals, typography, listBullets, readingOrder, headingsAudit, connectorEnds}, null, 2));
+      cameraAudit: timeline.cameraAudit, cameraProof: timeline.cameraProof, unchangedFinals, typography, listBullets,
+      readingOrder, headingsAudit, connectorEnds, clarity}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');
@@ -271,7 +276,8 @@ try {
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
         ...(motion && !reviewed && {cueTexts: lines.map(line => line.text)}),
-        cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, phraseRanges: aligned}}, null, 2) + '\n');
+        cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, clarity,
+        phraseRanges: aligned}}, null, 2) + '\n');
     console.log(file);
   }
   }

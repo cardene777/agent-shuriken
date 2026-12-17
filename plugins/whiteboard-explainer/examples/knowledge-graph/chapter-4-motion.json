@@ -66,10 +66,10 @@
       "source"
     ],
     "choose-name-types-3": [
+      "person-kind",
+      "place-kind",
       "person/person-0-rim*",
-      "person/person-1*",
-      "place/place-0-rim*",
-      "place/place-1*"
+      "place/place-0-rim*"
     ],
     "choose-name-types-4": [
       "person/person-0*",

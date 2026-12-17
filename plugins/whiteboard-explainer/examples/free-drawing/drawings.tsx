@@ -11,7 +11,10 @@ import {writingWidth} from '../../engine/src/videos/whiteboard/kit';
 import {freeDrawingProblems} from '../../engine/scripts/free-drawing-artwork.cjs';
 
 type Rect = {x: number; y: number; width: number; height: number};
-export type Piece = Stroke & {extent?: Rect; highlightFor?: string; connector?: true; connectorRoute?: string; item?: string; bulletFor?: string; annotation?: true};
+export type Piece = Stroke & {
+  extent?: Rect; highlightFor?: string; connector?: true; connectorRoute?: string; item?: string;
+  bulletFor?: string; annotation?: true; groupScope?: true; paperFor?: string;
+};
 export type DrawingPart = {id: string; attachesTo: string[]; ink: Piece[]; list?: string};
 type Words = Record<string, string>;
 

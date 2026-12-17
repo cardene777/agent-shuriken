@@ -1,4 +1,5 @@
 const {readFileSync} = require('node:fs');
+const {createHash} = require('node:crypto');
 const {join} = require('node:path');
 
 const reviewPoints = [
@@ -53,11 +54,39 @@ function requireStepReview(text, nextStep, {ledger, chapter} = {}) {
     if (blocked.length) throw new Error(`Step ${i + 1} is unreviewed or has open findings: ${blocked.join(', ')}`);
   }
   if (nextStep >= 5) requireStillApproval(ledger, chapter, rounds[2]);
+  return rounds[2];
+}
+
+function requireFirstGlances(stills, record, round) {
+  if (!Array.isArray(stills) || !stills.length || record.round !== round ||
+      !Array.isArray(record.views) || record.views.length !== stills.length) {
+    throw new Error('First-viewer evidence must cover each still in the current round');
+  }
+  const entries = new Map(record.views.map(view => [view.file, view]));
+  for (const {file, sha256} of stills) {
+    const view = entries.get(file);
+    if (!view || view.sha256 !== sha256 || view.result !== 'pass' ||
+        ![view.takeaway, view.entry, view.reason].every(value => typeof value === 'string' && value.trim())) {
+      throw new Error('First-viewer must describe the takeaway, reading entry and reason for passing ' + file);
+    }
+  }
+}
+
+function requireReviewedStills(root, log, round) {
+  const chapter = /^(ch[1-9]\d*)\.md$/u.exec(log)?.[1];
+  if (!chapter) throw new Error('Expected a numbered chapter review log');
+  const review = join(root, 'review');
+  const html = readFileSync(join(review, chapter + '-free-drawing.html'), 'utf8');
+  const paths = [...html.matchAll(/<img src="((?:ch[1-9]\d*-free-drawing)\/part-\d+\.svg)"/gu)]
+    .map(([, file]) => ({file, sha256: createHash('sha256').update(readFileSync(join(review, file))).digest('hex')}));
+  const record = JSON.parse(readFileSync(join(root, 'review-log', chapter + '-first-viewer.json'), 'utf8'));
+  requireFirstGlances(paths, record, round);
 }
 
 function requireChapterStepReview(root, log, chapter, nextStep) {
   const ledger = nextStep >= 5 ? JSON.parse(readFileSync(join(root, 'approved.json'), 'utf8')) : undefined;
-  requireStepReview(readFileSync(join(root, 'review-log', log), 'utf8'), nextStep, {ledger, chapter});
+  const round = requireStepReview(readFileSync(join(root, 'review-log', log), 'utf8'), nextStep, {ledger, chapter});
+  if (nextStep >= 4) requireReviewedStills(root, log, round);
 }
 
 if (require.main === module) {
@@ -76,4 +105,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {requireStepReview, requireChapterStepReview};
+module.exports = {requireStepReview, requireChapterStepReview, requireFirstGlances};

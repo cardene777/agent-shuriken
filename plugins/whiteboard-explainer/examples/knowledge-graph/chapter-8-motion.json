@@ -80,6 +80,7 @@
     ],
     "choose-retrieval-2": [
       "missing",
+      "missed-path",
       "cross"
     ],
     "choose-retrieval-3": [],
@@ -104,14 +105,15 @@
     "return-to-question-2": [
       "join",
       "graph",
-      "worked",
       "prize",
       "recipient",
       "place",
       "match",
       "build",
       "awarded",
-      "place-of-study"
+      "place-of-study",
+      "graph-result",
+      "diagram"
     ],
     "return-to-question-3": [],
     "return-to-question-4": [],
@@ -208,6 +210,10 @@
       "generate-0": [
         "search-0-rim",
         "reply-0-rim"
+      ],
+      "missed-path-0": [
+        "search-0-rim",
+        "missing-1"
       ]
     },
     "7": {
@@ -244,6 +250,10 @@
       "place-of-study-0": [
         "recipient-0-rim",
         "place-0-rim"
+      ],
+      "diagram-0": [
+        "graph-0-rim",
+        "graph-result-0"
       ]
     }
   },
@@ -344,7 +354,7 @@
         "place"
       ],
       "cue": "return-to-question-5",
-      "phrase": "\u4e09\u3064\u306e\u6559\u6750\u6587\u66f8\u3067",
+      "phrase": "3\u3064\u306e\u6559\u6750\u6587\u66f8\u3067",
       "introduction": true
     },
     {

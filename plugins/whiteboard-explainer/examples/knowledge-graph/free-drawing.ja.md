@@ -96,7 +96,7 @@ score-triples-8
   "learnByReading": "ウェブを読む",
   "high": "信頼度が高い組",
   "trainingAgain": "次の学びに使う",
-  "combineReadings": "読み方を合わせる",
+  "combineReadings": "読み方の結果を合わせる",
   "certainty": "組ごとの信頼度",
   "rules": "拾い方の決まり",
   "calculateCertainty": "信頼度まで計算",

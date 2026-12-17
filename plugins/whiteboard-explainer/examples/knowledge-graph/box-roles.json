@@ -73,12 +73,6 @@
       "output-object-border",
       "slot",
       "output-verb-border"
-    ],
-    [
-      3,
-      "corenlp-tool-border",
-      "label",
-      "corenlp-robot"
     ]
   ],
   "5": [
@@ -133,36 +127,6 @@
       "record-b-0-rim"
     ],
     [
-      5,
-      "bio-0-rim",
-      "heading",
-      "marie-0-rim"
-    ],
-    [
-      5,
-      "letter-0-rim",
-      "heading",
-      "letter-date-0-rim"
-    ],
-    [
-      5,
-      "lab-0-rim",
-      "label",
-      "marie-0-rim"
-    ],
-    [
-      5,
-      "award-year-0-rim",
-      "list-item",
-      "lab-0-rim"
-    ],
-    [
-      5,
-      "letter-date-0-rim",
-      "label",
-      "letter-0-rim"
-    ],
-    [
       6,
       "time-0-rim",
       "heading",
@@ -211,12 +175,6 @@
       "alias-0-rim"
     ],
     [
-      7,
-      "wrong-0-rim",
-      "label",
-      "cross-0-cross-down"
-    ],
-    [
       9,
       "match-0-rim",
       "label",
@@ -232,13 +190,13 @@
       10,
       "doc2-0-rim",
       "label",
-      "award-0-rim"
+      "received-0-label"
     ],
     [
       10,
       "doc1-0-rim",
       "label",
-      "school-0-rim"
+      "studies-0-label"
     ]
   ],
   "1": [

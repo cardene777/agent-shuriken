@@ -31,6 +31,7 @@ try {
     const freeDrawings = JSON.parse(await readFile(new URL(manifest, exampleDir), 'utf8'));
     await cp(new URL(manifest, exampleDir), path.join(staging, manifest));
     await cp(new URL('review-log/', exampleDir), path.join(staging, 'review-log'), {recursive: true});
+    await cp(new URL('review/', exampleDir), path.join(staging, 'review'), {recursive: true});
     for (const {story: filename} of freeDrawings) await cp(new URL(filename, exampleDir), path.join(staging, filename));
     await cp(new URL('terms.json', exampleDir), path.join(staging, 'terms.json'));
     await cp(new URL('documents/', exampleDir), path.join(staging, 'documents'), {recursive: true});

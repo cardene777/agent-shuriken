@@ -10,7 +10,7 @@
   {"title":"名寄せで同じ人を見分ける","lines":["join-evidence-1","join-evidence-2","join-evidence-3"],"structure":"時期と場所を照合する二本の矢印を置く。名字だけで結ぶ案には×を付け、判断を保留する矢印を元の記録に戻す。"},
   {"title":"見つけた文を答えに使う","lines":["choose-retrieval-1","choose-retrieval-2","choose-retrieval-3"],"structure":"検索して見つけた文をモデルに渡す。もう一つの文が検索から漏れる場合を主経路の外に示す。"},
   {"title":"グラフで離れた事実をつなぐ","lines":["choose-retrieval-4","choose-retrieval-5","choose-retrieval-6"],"structure":"グラフと根拠の文を合わせ、答えるモデルに渡す。正しく結べる場合と、矢印が足りずに答えがずれる場合を分ける。"},
-  {"title":"1903年に賞を受けた人はどこで研究した？","questionHeading":true,"lines":["return-to-question-1","return-to-question-2","return-to-question-3","return-to-question-4","return-to-question-5"],"structure":"上段に文書、抽出、名寄せ、グラフを一つの流れで描く。下段に三つの文書から作ったグラフを広げ、賞から受賞者、受賞者からパリ大学へたどる。根拠の文書2と文書1を該当する側に添える。"}
+  {"title":"1903年に賞を受けた人はどこで研究した？","questionHeading":true,"lines":["return-to-question-1","return-to-question-2","return-to-question-3","return-to-question-4","return-to-question-5"],"structure":"上段に文書、抽出、名寄せ、グラフを一つの流れで描く。下段に3つの文書から作ったグラフを広げ、賞から受賞者、受賞者からパリ大学へたどる。根拠の文書2と文書1を該当する側に添える。"}
 ]
 ~~~
 

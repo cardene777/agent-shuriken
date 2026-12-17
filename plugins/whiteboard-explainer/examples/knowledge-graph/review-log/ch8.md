@@ -49,3 +49,12 @@
 | 4 | 4 | generator | camera | None after a wording change in the learned-model drawing. | Replayed both motion proofs and verified the preserved final pixels. | pass |
 | 4 | 4 | generator | ink-order | None after a wording change in the learned-model drawing. | Replayed both motion proofs and verified the preserved final pixels. | pass |
 | 4 | 4 | generator | speech-timing | None after a wording change in the learned-model drawing. | Replayed both motion proofs and verified the preserved final pixels. | pass |
+| 3 | 6 | generator | artwork | No unresolved still findings. | Checked visible ownership of warning marks, label and illustration placement, and the reading entry. | pass |
+| 3 | 6 | generator | lettering | No unresolved still findings. | Checked for a complete claim, matching document-count spelling, natural Japanese source spacing and headings that retain the main action. | pass |
+| 3 | 6 | generator | geometry | No unresolved still findings. | Checked drawn route clearance, binding to actual subjects, grouping and spacing. | pass |
+| 3 | 6 | generator | visual-reference | No unresolved still findings. | Inspected the renewed stills and their chapter sheets after the supervising review. | pass |
+| 3 | 6 | independent | independent | No unresolved still findings. | The independent reviewer rechecked the actual revised images and cleared their corrections. | pass |
+| 3 | 6 | first-viewer | first-viewer | No unresolved still findings. | First-glance takeaway, reading entry and reason recorded for all 9 displayed stills in ch8-first-viewer.json. | pass |
+| 4 | 5 | generator | camera | No open motion-proof findings. | Checked 4290 and 4087 timeline frames and matched 2 unaffected final frames in both voices. | pass |
+| 4 | 5 | generator | ink-order | No open motion-proof findings. | Verified the authored endpoint geometry, visible labels, ink order and proof stills after the last changes. | pass |
+| 4 | 5 | generator | speech-timing | No open motion-proof findings. | Verified the reused clips, caption spelling, spoken ink onset, and the scheduled markers in both voices. | pass |

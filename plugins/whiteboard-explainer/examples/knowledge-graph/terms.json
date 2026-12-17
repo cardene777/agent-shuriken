@@ -1,4 +1,5 @@
 {
+  "consistentDocumentCount": true,
   "additionalChapters": ["chapter-three.json", "chapter-4.json", "chapter-5.json", "chapter-6.json", "chapter-7.json", "chapter-8.json"],
   "terms": [
     {
