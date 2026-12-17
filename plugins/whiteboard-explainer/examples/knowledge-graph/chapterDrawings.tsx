@@ -88,7 +88,8 @@ function makeMark(id: string, mark: Mark): Piece[] {
     }
     case 'paper': return paperSheet(id, mark[1], mark[2], mark[3], mark[4], mark[5], 145, 37, boardInk);
     case 'stack': return documentStack(id, mark[1], mark[2], '', mark[3], mark[4]);
-    case 'robot': return computer(id, mark[1], mark[2], mark[3], mark[4]);
+    case 'robot': return computer(id, mark[1], mark[2], mark[3], mark[4]).map(stroke =>
+      stroke.id === id + '-question' ? {...stroke, item: stroke.id} : stroke);
     case 'cross': {
       const [, x, y, r] = mark;
       return [judgmentStroke(id + '-cross-down', path('M', x-r, y-r, 'L', x+r, y+r), 8),
@@ -158,7 +159,7 @@ export function chapterDrawingParts(title: string, chapterNumber: string, headin
   if (source) {
     const groups = source.map(([id, attaches, ...marks]) =>
       part(id, attaches, ...marks.flatMap((mark, i) => makeMark(id + '-' + i, mark).map(stroke =>
-        ({...stroke, item: id + '-' + i,
+        ({...stroke, item: stroke.item ?? id + '-' + i,
           ...(mark[0] === 'line' ? {connector: true as const, connectorRoute: mark[1]} : {})})))));
     audit(groups, source, heading);
     const art = union(groups.flatMap(group => group.ink.map(bounds)));

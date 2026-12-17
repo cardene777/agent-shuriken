@@ -1,0 +1,82 @@
+# 既出の板書を指す台詞
+
+~~~json
+{
+  "1": [
+    [
+      2,
+      "split-answer-caption-3",
+      "キュリー夫人",
+      "documents-1-quote-0"
+    ],
+    [
+      4,
+      "documents-to-graph-caption-3",
+      "2つの文書",
+      "source-top-0-0"
+    ],
+    [
+      7,
+      "four-stages-caption-3",
+      "どこか1つでつまずくと",
+      "stalled-3"
+    ]
+  ],
+  "2": [
+    [
+      7,
+      "bootstrap-patterns-caption-3",
+      "この2つの名前",
+      "known-0"
+    ],
+    [
+      7,
+      "bootstrap-patterns-caption-3",
+      "この2つの名前",
+      "known-1"
+    ]
+  ],
+  "3": [
+    [
+      2,
+      "verb-triples-3",
+      "3つ目の文書なら",
+      "discover-sentence-4"
+    ],
+    [
+      4,
+      "split-relations-2",
+      "矢印の種類",
+      "discovered-variant"
+    ]
+  ],
+  "4": [
+    [
+      4,
+      "write-triples-4",
+      "このように",
+      "verb-0-label"
+    ]
+  ],
+  "5": [
+    [
+      3,
+      "tell-model-5",
+      "このように",
+      "source-0-name"
+    ],
+    [
+      3,
+      "tell-model-5",
+      "頼み方",
+      "name-and-place-0-label"
+    ],
+    [
+      4,
+      "define-kinds-2",
+      "使ってよいノードと矢印",
+      "rule-0"
+    ]
+  ]
+}
+~~~

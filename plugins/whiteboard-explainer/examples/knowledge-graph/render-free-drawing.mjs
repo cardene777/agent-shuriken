@@ -14,7 +14,12 @@ const example = dirname(fileURLToPath(import.meta.url));
 const engine = resolve(example, '../../engine');
 const {voiceOption, voiceVideoName} = createRequire(import.meta.url)(join(engine, 'scripts/narration.cjs'));
 const {voice: name, selection} = voiceOption(process.argv.slice(2));
-const [projectArg, previousArg, outputArg, audio, mode, flag, value] = selection;
+const reviseFlag = selection.find(arg => arg.startsWith('--revised-parts='));
+const [projectArg, previousArg, outputArg, audio, mode, flag, value] = selection.filter(arg => arg !== reviseFlag);
+if (reviseFlag && (mode !== '--proof' || !/^--revised-parts=\d+(?:,\d+)*$/u.test(reviseFlag))) {
+  throw new Error('Use --revised-parts=0,1 only when reviewing replacement proof images');
+}
+const revisedParts = reviseFlag ? reviseFlag.split('=')[1].split(',').map(Number) : [];
 const number = flag === '--chapter' && /^[1-9]\d*$/u.test(value ?? '') ? Number(value) : null;
 if (audio !== '--reuse-audio' || !['--audit', '--proof', '--render'].includes(mode) || (flag && !number)) {
   throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --audit|--proof|--render [--chapter number] [--voice <name>]');
@@ -28,7 +33,7 @@ const {authoredLines, freeDrawingChapters} = require(join(engine, 'scripts/autho
 const {requireStepReview} = require(join(engine, 'scripts/review-gate.cjs'));
 const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/check-final-drawings.cjs'));
 const {rgbFrame} = require(join(engine, 'scripts/check-presentation.cjs'));
-const {afterPauseEdits} = require(join(engine, 'scripts/spoken-drawing.cjs'));
+const {afterPauseEdits, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {checkProjectTerms} = require(join(engine, 'scripts/script-terms.cjs'));
@@ -67,6 +72,9 @@ const words = motion ? {} : JSON.parse(outline.split('\n```json\n')[1].split('\n
 const headings = motion?.headings ?? [...outline.matchAll(/^## (.+)$/gmu)].map(([, text]) => text);
 const chapterLabel = '\u7b2c' + chapter.number + '\u7ae0';
 const entry = join(example, 'freeDrawingVideo.tsx');
+const pointFile = await readFile(join(example, 'narration-pointing.ja.md'), 'utf8');
+const points = (JSON.parse(pointFile.split('~~~json\n')[1].split('\n~~~')[0])[chapter.number] ?? [])
+  .map(([part, cue, phrase, target], i) => ({part, cue, phrase, target, id: 'narration-point-' + i}));
 const proofName = voiceVideoName(`ch${chapter.number}-free-motion.mp4`, name).slice(0, -4);
 const proof = join(output, 'review', proofName);
 await mkdir(proof, {recursive: true});
@@ -77,15 +85,20 @@ try {
   const module = join(metadataBundle, 'geometry.cjs');
   await build({entryPoints: [entry], outfile: module, bundle: true, platform: 'node',
     packages: 'external', jsx: 'automatic'});
-  const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel, headings, motion?.chapterArt);
+  const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel, headings, motion?.chapterArt, points);
   const declarations = await readFile(join(example, 'board-annotations.ja.md'), 'utf8');
   const annotations = resolveAnnotations(geometry, motion?.annotations ??
     JSON.parse(declarations.split('~~~json\n')[1].split('\n~~~')[0])[chapter.number]);
-  const markers = reviewed ? motion.markers : motion ? chapterMarkerPhrases(number, geometry, motion, clips) : null;
+  const markers = structuredClone(reviewed ? motion.markers : motion ?
+    chapterMarkerPhrases(number, geometry, motion, clips) : markerPhrases);
+  for (const {cue, phrase, id} of points) {
+    if (!clips[cue]?.text.includes(phrase)) throw new Error('Pointing phrase is missing from ' + cue);
+    ((markers[cue] ??= {})[phrase] ??= []).push(id);
+  }
   const phrases = {};
   const phraseCache = join(cache, 'phrases.json');
   const cached = await json(phraseCache).catch(error => { if (error.code === 'ENOENT') return {}; throw error; });
-  const spoken = structuredClone(markers ?? {...markerPhrases, ...connectorPhrases});
+  const spoken = {...structuredClone(markers), ...(!motion && connectorPhrases)};
   for (const {cue, phrase} of annotations) {
     if (!clips[cue]?.text.includes(phrase)) throw new Error('Annotation phrase is missing from ' + cue);
     (spoken[cue] ??= {})[phrase] ??= [];
@@ -114,7 +127,8 @@ try {
       [phrase, range.map(seconds => afterPauseEdits(seconds, unpaced[id].speechEdit ? [] : clips[id].speechEdit?.removed ?? []))]))]));
   const series = motion?.series ?? readingSeries(chapter.number);
   const timeline = cameraTimeline(geometry, lines, clips, aligned,
-    motion && {paths: motion.paths, markers, series, readingHolds: motion.readingHolds}, annotations);
+    motion && {paths: motion.paths, markers, series, readingHolds: motion.readingHolds}, annotations, markers);
+  const idleLines = spokenInkProblems(timeline.cues, timeline.actions, clips, fps);
   const connectorEnds = checkConnectorEnds(geometry, timeline.actions, motion?.connectorEnds ??
     (await json(join(example, 'connector-ends.json')))[chapter.number]);
   const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, aligned, fps);
@@ -123,11 +137,11 @@ try {
     return headingProblems(heading, leading, questionHeading).map(problem => ({heading, problem}));
   });
   if (mode === '--audit') {
-    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit, connectorEnds}));
-    if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length) process.exitCode = 1;
+    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit, connectorEnds, idleLines}));
+    if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length || idleLines.length) process.exitCode = 1;
   } else {
-    if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length) {
-      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit, connectorEnds}));
+    if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length || idleLines.length) {
+      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit, connectorEnds, idleLines}));
     }
     await render(timeline, clips, readingOrder, headingsAudit, connectorEnds);
   }
@@ -146,6 +160,7 @@ try {
     boardLettering: typography.family === 'system-ui, sans-serif' && typography.minimumContrast >= minimumBoardContrast &&
       typography.minimumSize >= minimumBoardText,
     spokenDrawing: true,
+    spokenInkOnset: idleLines.length === 0,
     definedFieldTerms: scriptTerms.terms > 0,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
     boundDrawnConnectors: connectorEnds.connectors > 0 && !connectorEnds.problems.length,
@@ -156,17 +171,22 @@ try {
     singleNaturalHeading: headingsAudit.length === 0,
     ...(reviewed && {chapterStepReview: true}),
   }, 'sample', {features: ['free-drawing-delivery', ...(reviewed ? ['step-reviewed-delivery'] : [])]});
-  const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions,
+  const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions, points,
     ...(motion && {chapterArt: motion.chapterArt})};
   const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography, connectorEnds,
     clips: Object.values(clips).map(clip => clip.sha256)})).digest('hex');
   const review = await readFile(join(example, `review/ch${chapter.number}-free-drawing.html`), 'utf8');
   const approvalArt = [...review.matchAll(/<img src="([^"]+\.svg)"/gu)].map(([, file]) => file);
   if (approvalArt.length !== geometry.length - (motion ? 0 : 1)) throw new Error('Missing reviewed drawings');
-  if (mode === '--render' && (await json(join(proof, 'plan.json'))).key !== proofKey) {
-    throw new Error('Regenerate and inspect the contact sheet after changing the plan');
+  if (mode === '--render') {
+    const proofFile = join(proof, 'plan.json');
+    const approvedPlan = await json(proofFile);
+    if (approvedPlan.key !== proofKey) throw new Error('Regenerate and inspect the contact sheet after changing the plan');
+    const count = verifyFinalDrawings(proof, timeline.rests, expectedFinals);
+    if (approvedPlan.unchangedFinals !== count) {
+      await writeFile(proofFile, JSON.stringify({...approvedPlan, unchangedFinals: count}, null, 2));
+    }
   }
-  if (mode === '--render') verifyFinalDrawings(proof, timeline.rests, expectedFinals);
   console.log(`${timeline.frames.length} unique frames, ${(timeline.length / fps).toFixed(2)} seconds`);
   const serveUrl = await bundle({entryPoint: entry, outDir: join(scratch, 'bundle'),
     enableCaching: false, webpackOverride: config => ({
@@ -201,12 +221,14 @@ try {
         '-tile', '4x', '-geometry', '320x180+6+11', '-background', '#e8e8e8',
         join(proof, 'contact-' + (i / 16 + 1) + '.png')]);
     }
-    if (reviewed && !expectedFinals) {
+    if ((reviewed && !expectedFinals) || revisedParts.length) {
+      if (revisedParts.length) verifyFinalDrawings(proof, timeline.rests, expectedFinals, rgbFrame, revisedParts);
       const candidates = Object.fromEntries(finalDrawingRests(timeline.rests).map(({id}) =>
         [id, createHash('sha256').update(rgbFrame(join(proof, id + '.png'))).digest('hex')]));
       await writeFile(join(proof, 'candidate-finals.json'), JSON.stringify(candidates, null, 2) + '\n');
     }
-    const unchangedFinals = reviewed && !expectedFinals ? 0 : verifyFinalDrawings(proof, timeline.rests, expectedFinals);
+    const unchangedFinals = reviewed && !expectedFinals ? 0 :
+      verifyFinalDrawings(proof, timeline.rests, expectedFinals, rgbFrame, revisedParts);
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
       cameraAudit: timeline.cameraAudit, cameraProof: timeline.cameraProof, unchangedFinals, typography, listBullets, readingOrder, headingsAudit, connectorEnds}, null, 2));

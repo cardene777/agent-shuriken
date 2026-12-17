@@ -10,16 +10,21 @@
       "read",
       "extract"
     ],
-    "whole-sentence-1": [],
-    "whole-sentence-2": [
+    "whole-sentence-1": [
       "person",
-      "radium",
+      "radium"
+    ],
+    "whole-sentence-2": [
       "discovered"
     ],
     "whole-sentence-3": [
       "lectured"
     ],
-    "whole-sentence-4": [],
+    "whole-sentence-4": [
+      "source/source-0-rim*",
+      "source/source-0-fold*",
+      "source/source-0-name*"
+    ],
     "whole-sentence-5": [
       "source"
     ],
@@ -53,7 +58,10 @@
       "result",
       "contrast"
     ],
-    "choose-name-types-1": [],
+    "choose-name-types-1": [
+      "source/source-0-rim*",
+      "source/source-0-fold*"
+    ],
     "choose-name-types-2": [
       "source"
     ],

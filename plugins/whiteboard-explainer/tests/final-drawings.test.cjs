@@ -12,5 +12,9 @@ test('every part matches its approved final image, without freezing intermediate
   assert.equal(verifyFinalDrawings('/proof', rests, expected, pixels), 2);
   assert.throws(() => verifyFinalDrawings('/proof', rests, expected, file =>
     basename(file) === 'second-final.png' ? Buffer.from('changed') : pixels(file)), /second-final/u);
+  const revised = file => basename(file) === 'second-final.png' ? Buffer.from('changed') : pixels(file);
+  assert.equal(verifyFinalDrawings('/proof', rests, expected, revised, [1]), 1);
+  assert.throws(() => verifyFinalDrawings('/proof', rests, expected, revised, [0]), /second-final/u);
+  assert.throws(() => verifyFinalDrawings('/proof', rests, expected, revised, [2]), /absent/u);
   assert.throws(() => verifyFinalDrawings('/proof', rests, {'first-final': expected['first-final']}, pixels), /every part/u);
 });

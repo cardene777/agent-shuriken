@@ -8,7 +8,26 @@ function spokenEndFrame(cue, clip, fps) {
   return cue.start + Math.ceil((clip.speechEdit?.ends ?? clip.seconds) * fps);
 }
 
-function fitSpokenDrawing(strokes, {begin, end, reservations, deadlines, timed, fps}) {
+function isNarrationInk(id, cue) {
+  return cue === 'title' || !/^(?:(?:board|part|section)-)?heading(?:-|$)/u.test(id);
+}
+
+function spokenInkProblems(cues, actions, clips, fps) {
+  return cues.flatMap(cue => {
+    const clip = clips[cue.id];
+    const start = cue.start + Math.ceil((clip.speechEdit?.onset ?? 0) * fps);
+    const end = cue.start + Math.floor((clip.speechEdit?.ends ?? clip.seconds) * fps);
+    let first = Infinity;
+    for (const action of actions) {
+      if (action.start >= start && action.end <= end && isNarrationInk(action.id, cue.id)) {
+        first = Math.min(first, action.start);
+      }
+    }
+    return first <= start + fps ? [] : [{cue: cue.id, delay: Number.isFinite(first) ? (first - start) / fps : null}];
+  });
+}
+
+function fitSpokenDrawing(strokes, {begin, end, reservations, deadlines, timed, fps, firstInk}) {
   if (!strokes.length) return [];
   // Keep each authored stroke on screen for at least two frames. Reveal speed
   // is reduced only as far as needed, with a hard cap of four times normal.
@@ -30,6 +49,9 @@ function fitSpokenDrawing(strokes, {begin, end, reservations, deadlines, timed, 
       if (finish > Math.min(end, deadlines.get(stroke.id) ?? end, phrase?.until ?? end)) return null;
       actions.push({id: stroke.id, start, end: finish});
       now = finish + Number(bullet);
+    }
+    if (firstInk && actions.find(action => isNarrationInk(action.id, firstInk.cue))?.start > begin + fps) {
+      return null;
     }
     return actions;
   };
@@ -101,4 +123,5 @@ function checkRenderedNarration(file, report) {
   return auditMeasuredSilence(result.stderr, report);
 }
 
-module.exports = {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditSpokenTimeline, auditMeasuredSilence, checkRenderedNarration};
+module.exports = {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditSpokenTimeline, auditMeasuredSilence,
+  checkRenderedNarration, spokenInkProblems};

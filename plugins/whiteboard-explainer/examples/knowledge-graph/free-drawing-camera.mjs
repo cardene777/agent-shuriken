@@ -122,9 +122,9 @@ function markerWindows(activePhrases, phrases, chapterMotion, speechBegin, delay
   return windows;
 }
 
-export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, annotations = []) {
+export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, annotations = [], extraMarkers) {
   const visits = chapterMotion?.paths ?? paths;
-  const pointingPhrases = chapterMotion?.markers ?? markerPhrases;
+  const pointingPhrases = extraMarkers ?? chapterMotion?.markers ?? markerPhrases;
   const spokenConnectors = chapterMotion ? {} : connectorPhrases;
   const frames = [], counts = [], actions = [], cues = [], rests = [], pathSamples = [], markers = [], moves = [], wipes = [], plans = [];
   const byLine = new Map(lines.map(line => [line.id, line.text]));
@@ -261,7 +261,8 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
             if (!scheduled.has(stroke.id)) deadlines.set(stroke.id, Math.min(deadlines.get(stroke.id) ?? last, last));
           }
         }
-        const regular = fitSpokenDrawing(selected, {begin, end: ends, reservations: blocked, deadlines, timed, fps});
+        const regular = fitSpokenDrawing(selected, {begin, end: ends, reservations: blocked, deadlines, timed, fps,
+          firstInk: reservations.some(window => window.start <= begin + fps) ? null : {cue: id}});
         if (regular) fitted = {regular, windows, reservations};
       }
       if (!fitted) throw new Error('Drawing exceeds spoken span at the readable speed limit: ' + id +

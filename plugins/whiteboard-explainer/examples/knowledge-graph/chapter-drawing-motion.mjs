@@ -52,12 +52,12 @@ const entranceOrder = {
   ],
   2: [
     ['chapter-title'], ['source pattern read result extract'],
-    ['small large more', 'reader/reader-0* delegate', 'reader/reader-1*'],
+    ['small large more', 'reader/reader-0-screen* reader/reader-0-stand* reader/reader-0-face* delegate', 'reader/reader-0-question* reader/reader-1*'],
     ['example', '', 'slots person place thing type'],
     ['source person place thing', 'place-edge thing-edge'],
     ['source mismatch/mismatch-1*', 'mismatch/mismatch-0*', 'pattern pair-person pair-object read-out'],
     ['author proposal author-paper', 'tool try'],
-    ['', '', 'known', '', 'example search'],
+    ['manual', 'known/known-0-rim* known/known-1-rim*', 'known', '', 'example search'],
     ['top pattern', 'new-source pair-person pair-object left right relation'],
     ['known pattern discover again', 'dipre', 'snowball', 'source-rule'],
     ['wrong first first-link left right grow-left grow-right'],
@@ -140,7 +140,7 @@ export function chapterMarkerPhrases(number, geometry, {paths, references}, clip
   const markers = {};
   for (const [part, groups] of geometry.entries()) {
     const {lines} = paths[part];
-    for (const group of groups) for (const mark of group.strokes.filter(stroke => stroke.marker)) {
+    for (const group of groups) for (const mark of group.strokes.filter(stroke => stroke.marker && !stroke.id.startsWith('narration-point-'))) {
       const word = group.strokes.find(stroke => stroke.id === mark.highlightFor);
       if (!word) throw new Error('Missing highlight text: ' + mark.id);
       const first = lines.findIndex(([, ...selectors]) => selectors.some(selector => {

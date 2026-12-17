@@ -4,7 +4,7 @@ const {execFileSync} = require('node:child_process');
 const {join} = require('node:path');
 const {authoredLines} = require('./authored-chapter.cjs');
 const {captionMetrics, captionProblems, rgbFrame} = require('./check-presentation.cjs');
-const {auditSpokenTimeline, checkRenderedNarration, spokenEndFrame} = require('./spoken-drawing.cjs');
+const {auditSpokenTimeline, checkRenderedNarration, spokenEndFrame, spokenInkProblems} = require('./spoken-drawing.cjs');
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
 const {voiceVideoName} = require('./narration.cjs');
@@ -194,6 +194,8 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   const lastSecond = checkClosingOverview(file, folder, {...last, rest: last.finished},
     spokenEndFrame(closing, clips[closing.id], fps), fps, last.id + '.png');
   auditSpokenTimeline(cues, cameraProof.actions, plan.wipes, clips, fps);
+  const idleLines = spokenInkProblems(cues, cameraProof.actions, clips, fps);
+  if (idleLines.length) throw new Error('No explanatory ink in the first second: ' + JSON.stringify(idleLines));
   const silence = checkRenderedNarration(file, {duration: report.duration, fps,
     opening: cues[0].id === 'title' ? cues[0] : null, actions: cameraProof.actions, wipes: plan.wipes});
   const speechSync = JSON.parse(execFileSync('python3', [join(__dirname, 'check-retained-audio.py'), file],

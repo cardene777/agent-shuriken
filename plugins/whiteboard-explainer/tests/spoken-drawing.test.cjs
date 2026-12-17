@@ -1,7 +1,20 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditMeasuredSilence, auditSpokenTimeline} =
+const {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditMeasuredSilence, auditSpokenTimeline, spokenInkProblems} =
   require('../engine/scripts/spoken-drawing.cjs');
+
+test('each spoken line starts explanatory ink within one second of verified voice onset', () => {
+  const cue = {id: 'example', start: 60};
+  const clips = {example: {seconds: 4, speechEdit: {onset: .1, ends: 3.9}}};
+  const actions = [{id: 'board-heading', start: 63, end: 81}, {id: 'connector', start: 94, end: 102}];
+  assert.deepEqual(spokenInkProblems([cue], actions, clips, 30), [{cue: cue.id, delay: 31 / 30}]);
+  assert.deepEqual(spokenInkProblems([cue], actions.slice(0, 1), clips, 30), [{cue: cue.id, delay: null}]);
+  assert.deepEqual(spokenInkProblems([cue], actions.concat({id: 'point', start: 93, end: 97}), clips, 30), []);
+  const timing = {begin: 0, end: 70, reservations: [], deadlines: new Map(), timed: new Map(), fps: 30,
+    firstInk: {cue: cue.id}};
+  const strokes = [{id: 'board-heading', duration: 45}, {id: 'connector', duration: 10}];
+  assert.ok(fitSpokenDrawing(strokes, timing).find(action => action.id === 'connector').start <= 30);
+});
 
 test('quiet cuts preserve spoken boundaries by shifting later phrase times', () => {
   assert.equal(afterPauseEdits(.5, [[0, .25], [1, 2]]), .25);

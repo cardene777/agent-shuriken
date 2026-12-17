@@ -1,0 +1,300 @@
+{
+  "cues": {
+    "title": [
+      "chapter-title"
+    ],
+    "opening": [
+      "request",
+      "documents",
+      "model",
+      "output",
+      "request-in",
+      "documents-in",
+      "write"
+    ],
+    "tell-model-1": [
+      "names",
+      "relations"
+    ],
+    "tell-model-2": [
+      "documents",
+      "as-names",
+      "as-relations"
+    ],
+    "tell-model-3": [
+      "source",
+      "name-only",
+      "one-name"
+    ],
+    "tell-model-4": [
+      "person",
+      "place",
+      "name-and-place",
+      "studies"
+    ],
+    "tell-model-5": [],
+    "define-kinds-1": [
+      "rule"
+    ],
+    "define-kinds-2": [
+      "schema"
+    ],
+    "define-kinds-3": [
+      "person",
+      "place",
+      "thing",
+      "award"
+    ],
+    "define-kinds-4": [
+      "person",
+      "place",
+      "research"
+    ],
+    "define-kinds-5": [
+      "thing",
+      "award",
+      "discover",
+      "award-action"
+    ],
+    "define-kinds-6": [
+      "schema",
+      "documents",
+      "model",
+      "schema-in",
+      "docs-in"
+    ],
+    "align-results-1": [
+      "phrase-a",
+      "phrase-b"
+    ],
+    "align-results-2": [
+      "chosen",
+      "rename",
+      "retain"
+    ],
+    "align-results-3": [
+      "first",
+      "marie",
+      "paris",
+      "from-doc-one",
+      "research"
+    ],
+    "align-results-4": [
+      "second",
+      "pierre",
+      "radium",
+      "from-doc-three",
+      "discovery"
+    ],
+    "check-evidence-1": [
+      "source/source-0-rim*",
+      "source/source-0-fold*"
+    ],
+    "check-evidence-2": [
+      "source",
+      "person",
+      "award",
+      "check",
+      "received"
+    ],
+    "check-evidence-3": [
+      "unsupported",
+      "unknown",
+      "dismiss"
+    ],
+    "check-evidence-4": [
+      "instruction"
+    ],
+    "check-evidence-5": [
+      "result",
+      "source",
+      "inspect"
+    ],
+    "check-evidence-6": [],
+    "names-remain-1": [
+      "person-kind"
+    ],
+    "names-remain-2": [
+      "marie",
+      "wife"
+    ],
+    "names-remain-3": [
+      "question",
+      "from-name",
+      "to-name"
+    ],
+    "names-remain-4": [
+      "hint",
+      "next"
+    ]
+  },
+  "markers": {
+    "check-evidence-6": {
+      "\u5143\u306e\u6587\u66f8\u3067\u305d\u306e\u7b87\u6240\u3092\u958b\u304d": [
+        "source-0-quote-1-type-highlight-0"
+      ]
+    }
+  },
+  "connectorEnds": {
+    "1": {
+      "request-in-0": [
+        "request-0-rim",
+        "model-0-rim"
+      ],
+      "documents-in-0": [
+        "documents-0-top",
+        "model-0-rim"
+      ],
+      "write-0": [
+        "model-0-rim",
+        "output-0-rim"
+      ]
+    },
+    "2": {
+      "as-names-0": [
+        "documents-3-rim",
+        "names-0-rim"
+      ],
+      "as-relations-0": [
+        "documents-3-rim",
+        "relations-0-rim"
+      ]
+    },
+    "3": {
+      "one-name-0": [
+        "source-0-rim",
+        "name-only-0-rim"
+      ],
+      "name-and-place-0": [
+        "source-0-rim",
+        "person-0-rim"
+      ],
+      "studies-0": [
+        "person-0-rim",
+        "place-0-rim"
+      ]
+    },
+    "5": {
+      "research-0": [
+        "person-0-rim",
+        "place-0-rim"
+      ],
+      "discover-0": [
+        "person-0-rim",
+        "thing-0-rim"
+      ],
+      "award-action-0": [
+        "person-0-rim",
+        "award-0-rim"
+      ]
+    },
+    "6": {
+      "schema-in-0": [
+        "schema-0-rim",
+        "model-0-rim"
+      ],
+      "docs-in-0": [
+        "documents-0-top",
+        "model-0-rim"
+      ]
+    },
+    "7": {
+      "rename-0": [
+        "phrase-a-0-rim",
+        "chosen-0-rim"
+      ],
+      "retain-0": [
+        "phrase-b-0-rim",
+        "chosen-0-rim"
+      ]
+    },
+    "8": {
+      "from-doc-one-0": [
+        "first-0-rim",
+        "marie-0-rim"
+      ],
+      "research-0": [
+        "marie-0-rim",
+        "paris-0-rim"
+      ],
+      "from-doc-three-0": [
+        "second-0-rim",
+        "pierre-0-rim"
+      ],
+      "discovery-0": [
+        "pierre-0-rim",
+        "radium-0-rim"
+      ]
+    },
+    "9": {
+      "received-0": [
+        "person-0-rim",
+        "award-0-rim"
+      ],
+      "check-0": [
+        "source-0-rim",
+        "person-0-rim"
+      ],
+      "unknown-0": [
+        "person-0-rim",
+        "unsupported-0-rim"
+      ]
+    },
+    "10": {
+      "inspect-0": [
+        "result-0-rim",
+        "source-0-rim"
+      ]
+    },
+    "11": {
+      "next-0": [
+        "question-0-rim",
+        "hint-0-rim"
+      ],
+      "from-name-0": [
+        "marie-0-rim",
+        "question-0-rim"
+      ],
+      "to-name-0": [
+        "question-0-rim",
+        "wife-0-rim"
+      ]
+    }
+  },
+  "series": [
+    {
+      "part": 4,
+      "name": "node kinds",
+      "axis": "x",
+      "items": [
+        "person",
+        "place",
+        "thing",
+        "award"
+      ]
+    },
+    {
+      "part": 5,
+      "name": "allowed relation targets",
+      "axis": "y",
+      "items": [
+        "place",
+        "thing",
+        "award"
+      ]
+    }
+  ],
+  "annotations": [
+    {
+      "part": 4,
+      "ink": "schema/=schema-0",
+      "about": ["rule", "schema/=schema-0-rim"],
+      "cue": "define-kinds-2",
+      "phrase": "\u30b9\u30ad\u30fc\u30de\u3068\u547c\u3073\u307e\u3059",
+      "introduction": true
+    }
+  ],
+  "readingHolds": {
+    "define-kinds-6": 0.8
+  }
+}

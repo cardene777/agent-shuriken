@@ -9,7 +9,8 @@ import {entityPalette} from '../../engine/src/videos/whiteboard/board/entityPale
 import {pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
 import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
 import {BoardWipe} from '../../engine/src/videos/whiteboard/board/BoardWipe';
-import {kinds} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
+import {pointingMarker} from '../../engine/src/videos/whiteboard/board/DrawingTools';
+import {kinds, markerBand, markerContrast} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
 import {boardContrast, boardFont} from '../../engine/src/videos/styles-v2/board-typography.cjs';
 import {part} from '../free-drawing/drawings';
 import {drawings} from './freeDrawing';
@@ -23,6 +24,7 @@ type Props = {
   words: Record<string, string>; title: string; chapterLabel: string; headings: string[];
   frames: Frame[]; actions: Action[];
   chapterArt?: Array<Group[] | null>;
+  points?: Array<{part: number; id: string; target: string}>;
 };
 
 function readingHeading(text: string, x: number, y: number) {
@@ -32,8 +34,29 @@ function readingHeading(text: string, x: number, y: number) {
     pen('part-heading-line', `M${x - half} ${y + 22} Q${x} ${y + 25} ${x + half} ${y + 21}`, color, 3.5)];
 }
 
-export function videoDrawings(words: Props['words'], title: string, chapterLabel: string, headings: string[], chapterArt?: Props['chapterArt']) {
-  if (chapterArt) return chapterArt.map((page, i) => chapterDrawingParts(title, chapterLabel, headings[i], page ?? undefined));
+function addPointing(drawing: ReturnType<typeof part>[][], points: NonNullable<Props['points']>) {
+  for (const {part: page, id, target} of points) {
+    const group = drawing[page]?.find(group => group.ink.some(stroke => stroke.id === target));
+    const stroke = group?.ink.find(stroke => stroke.id === target);
+    const bounds = stroke?.extent ?? (stroke && inkBounds(stroke, 1));
+    if (!group || stroke?.mark?.kind !== 'text' || !bounds ||
+        markerContrast(stroke.textColor ?? '#283330') < 4.5) {
+      throw new Error('Pointing mark requires readable target lettering: ' + target);
+    }
+    const band = markerBand(bounds);
+    const marker = pointingMarker(id, band.width, band.height);
+    const paint = {...marker, extent: band, highlightFor: target,
+      draw: (progress: number) => <g transform={`translate(${band.x} ${band.y + band.height / 2})`}>{marker.draw(progress)}</g>};
+    group.ink.unshift(paint);
+  }
+  return drawing;
+}
+
+export function videoDrawings(words: Props['words'], title: string, chapterLabel: string, headings: string[],
+  chapterArt?: Props['chapterArt'], points: NonNullable<Props['points']> = []) {
+  if (chapterArt) {
+    return addPointing(chapterArt.map((page, i) => chapterDrawingParts(title, chapterLabel, headings[i], page ?? undefined)), points);
+  }
   const art = drawings(words);
   art.unshift([part('chapter-title', [], ...drawTitle({
     id: 'title', number: chapterLabel, title, point: '', caption: '', documentSheet: false,
@@ -49,7 +72,7 @@ export function videoDrawings(words: Props['words'], title: string, chapterLabel
     const right = Math.max(...anchor.map(box => box.x + box.width));
     page.unshift(part('section-heading', [], ...readingHeading(heading, (left + right) / 2, top - 46)));
   }
-  return art;
+  return addPointing(art, points);
 }
 
 function anchorOutline(stroke: ReturnType<typeof part>['ink'][number]) {
@@ -63,8 +86,9 @@ function anchorOutline(stroke: ReturnType<typeof part>['ink'][number]) {
   });
 }
 
-export function drawingGeometry(words: Props['words'], title: string, chapterLabel: string, headings: string[], chapterArt?: Props['chapterArt']) {
-  return videoDrawings(words, title, chapterLabel, headings, chapterArt).map(parts => parts.map(({id, ink, list, attachesTo}) => ({
+export function drawingGeometry(words: Props['words'], title: string, chapterLabel: string, headings: string[],
+  chapterArt?: Props['chapterArt'], points?: Props['points']) {
+  return videoDrawings(words, title, chapterLabel, headings, chapterArt, points).map(parts => parts.map(({id, ink, list, attachesTo}) => ({
     id, list, attachesTo, strokes: drawSchedule(ink, 0).map(({stroke, start, end}) => ({
       id: stroke.id, duration: end - start,
       bounds: stroke.extent ?? inkBounds(stroke, 1),
@@ -88,10 +112,11 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
   })));
 }
 
-function Video({words, title, chapterLabel, headings, chapterArt, frames, actions}: Props) {
+function Video({words, title, chapterLabel, headings, chapterArt, points, frames, actions}: Props) {
   const scene = frames[useCurrentFrame()];
   const lookup = useMemo(() => new Map(actions.map(action => [action.part + ':' + action.id, action])), [actions]);
-  const drawing = useMemo(() => videoDrawings(words, title, chapterLabel, headings, chapterArt), [words, title, chapterLabel, headings, chapterArt]);
+  const drawing = useMemo(() => videoDrawings(words, title, chapterLabel, headings, chapterArt, points),
+    [words, title, chapterLabel, headings, chapterArt, points]);
   if (!scene) return null;
   const scale = 1920 / scene.camera.width;
   const drawingInk = drawing[scene.part].flatMap(item => item.ink.map(stroke => {

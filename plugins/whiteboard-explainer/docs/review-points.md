@@ -36,7 +36,7 @@ Keep a Markdown log at `review-log/<chapter>.md`. Use the columns Step, Round, P
 |---|---|
 | `camera` | Inspect intermediate and settled proof frames. Frame the finished ink with its heading on the whole 16:9 center, within 1.5% per axis. Clear the caption area by at least 24 px at 1920 × 1080. Keep one camera and the final ink positions throughout the drawing. Allow one reasoned pull-back before drawing additional ink that cannot fit. Use the outlined eraser between parts. |
 | `ink-order` | Replay the stroke schedule. Start with the title alone, then erase it before the explanation. Finish the text before highlighting it. Draw markers, labels and annotations at their spoken phrases. Draw numbered, row, column and timeline items in reading order. Start a connector only when both true endpoint items exist. Check intermediate frames for stray stubs. |
-| `speech-timing` | Use verified local narration. Match the line and its spoken phrase, including the 0.15 s marker and label window. Draw within speech, lift the pen in pauses and keep line gaps at or below 0.6 s. Audit every wipe and the closing hold. |
+| `speech-timing` | Use verified local narration. Check that explanatory ink starts within one second of each spoken line and that references mark the existing words. A section heading alone does not count. Match the 0.15 s marker and label window. Draw within speech, lift the pen in pauses and keep line gaps at or below 0.6 s. Audit every wipe and the closing hold. |
 
 ## 5. Rendered video
 
