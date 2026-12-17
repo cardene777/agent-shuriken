@@ -13,8 +13,10 @@ export {board} from '../free-drawing/drawings';
 type Words = Record<string, string>;
 const {person, thing, award} = entityPalette;
 
-function label(id: string, text: string, x: number, y: number, width: number, color = boardInk, size = 30): Piece[] {
-  return [enclosure(id + '-border', x, y, width, 58, color), letter(id, text, x, y, size, color)];
+function label(id: string, text: string, x: number, y: number, width: number, color = boardInk, size = 30,
+  introducesLabel = false): Piece[] {
+  return [enclosure(id + '-border', x, y, width, 58, color),
+    {...letter(id, text, x, y, size, color), ...(introducesLabel && {annotation: true as const})}];
 }
 
 function source(id: string, w: Words, verb: string, x: number, y: number, size = 32, about = false, pointNames = true,
@@ -62,9 +64,9 @@ function extract(w: Words): DrawingPart[] {
       .map(stroke => ({...stroke, highlightFor: quote.verb.id}))),
     part('source', ['quote'], symbol('source-paper', 'paper', 35, 95, 65)),
     part('pierre', ['quote'], referenceIllustration('pierre', 'peep-curls', 245, 248, 197, person),
-      ...label('pierre-name', w.pierre, 245, 403, 307, person)),
+      ...label('pierre-name', w.pierre, 245, 403, 307, person, 30, true)),
     part('radium', ['quote'], referenceIllustration('radium', 'flask', 680, 253, 150, thing),
-      ...label('radium-name', w.radium, 680, 403, 196, thing)),
+      ...label('radium-name', w.radium, 680, 403, 196, thing, 30, true)),
     part('discover', ['pierre', 'radium'], arrow('extract-discover', 'M327 254 Q461 236 612 254', 'arc', thing),
       letter('discover-edge', w.discovered, 469, 207, 38)),
     part('research', ['pierre', 'radium'], ...compactTriple('research', w.marie, w.research, w.radioactivity, 245, 523)),
@@ -88,7 +90,7 @@ function lineage(w: Words): DrawingPart[] {
 function ambiguous(w: Words): DrawingPart[] {
   return [
     part('question', [], referenceIllustration('questioner', 'peep-bun', 142, 237, 172, person),
-      ...label('ambiguous-question', w.decide, 142, 375, 225)),
+      ...label('ambiguous-question', w.decide, 142, 375, 225, boardInk, 30, true)),
     part('discover', ['question'], ...label('discovered-variant', w.discovered, 639, 175, 204, thing, 32),
       arrow('variant-one', 'M269 355 Q391 341 437 265 Q474 175 523 175', 'branch')),
     part('find', ['question'], ...label('found-variant', w.found, 639, 375, 204, thing, 32),
@@ -177,9 +179,9 @@ function scoring(w: Words): DrawingPart[] {
 function names(w: Words): DrawingPart[] {
   return [
     part('marie', [], referenceIllustration('marie', 'peep-curls', 190, 175, 222, person),
-      ...label('marie-name', w.marie, 190, 332, 280, person)),
+      ...label('marie-name', w.marie, 190, 332, 280, person, 30, true)),
     part('alias', [], referenceIllustration('alias', 'peep-curls', 594, 175, 222, person),
-      ...label('alias-name', w.alias, 594, 332, 280, person)),
+      ...label('alias-name', w.alias, 594, 332, 280, person, 30, true)),
     part('question', ['marie', 'alias'],
       {...pen('unresolved-link', 'M330 332 Q392 327 454 332', boardInk, 5),
         connector: true as const, connectorRoute: 'M330 332 Q392 327 454 332'},

@@ -15,7 +15,7 @@ Talk to the user in the language they write in.
 4. Make one free whiteboard drawing per part at its natural size and aspect ratio. Give branches and other relationships room when they must be seen together. Keep a simple idea small. Put unrelated material in its own drawing and review each drawing with its narration and structure.
 5. Plan the camera after the drawings are approved. Frame the completed drawing on one screen whenever its lettering remains readable.
 
-Use the field's established terms in narration and on the board. Explain each term once in plain language at its first use. Record each term, its defining phrase and cue in `terms.json`, along with any shape words being replaced. Check narration in chapter order for first use and reject the listed shape words. For example, introduce a name in a frame as a node and then call it a node.
+Use the field's established terms in narration and on the board. Explain each term once in plain language at its first use. Record each term, its defining phrase and cue in `terms.json`, along with any shape words being replaced. Check narration in chapter order for first use and reject the listed shape words. Keep standalone review copy in the words a viewer knows before pressing play. Timed transcripts can use terms in their spoken order. For example, introduce a name in a frame as a node and then call it a node.
 
 Open with the shared chapter number, title and underline alone. Erase that card with the outlined eraser before the first content caption. Between separate illustrations, erase with that same tool and begin the next drawing in place.
 
@@ -31,7 +31,7 @@ Finish lettering before starting a marker or a colored name wash. Start the mark
 
 Declare ordered peer items and draw each item to completion in its visible reading order. Use the numbers, the top-to-bottom or left-to-right arrangement, or the timeline. If speech visits those items in another order, draw the full series first and follow the spoken order with the marker. Audit the actual stroke schedule against the declared series.
 
-Declare the subject and spoken phrase for each supplementary annotation. Finish the subject's artwork and text before the annotation starts, then start the annotation within 0.15 seconds of the verified phrase onset. Check both conditions in the reading-order audit.
+Declare the subject and spoken phrase for each supplementary annotation and each label taught separately from its drawing. Finish the subject's artwork and text first. Start introduced labels at the verified phrase onset or within 0.15 seconds after it. Write related labels in reading order before the phrase ends. Audit the complete schedule and compare frames before and after the pen work.
 
 Name what the drawing shows in a short, natural heading. Use the opening question as the only headline when the part answers it. Check repeated headline text and review paraphrases and phrasing by eye.
 

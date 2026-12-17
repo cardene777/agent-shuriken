@@ -8,7 +8,9 @@
 4. Draw that structure once, freely, at the size and aspect ratio its content needs. Keep a small idea small. Give a branch, comparison or other relationship room to show all the pieces it needs. Give unrelated parts their own drawings.
 5. Review the drawings with their narration. After approval, plan settled views that fit at reading size.
 
-Use established field terms in speech and on the board. At first use, define each term in plain language, then use it consistently. Record the chapter, cue and defining phrase in `terms.json` and list any words that describe the drawn shape in place of the term. The script check walks the narration in order, requires the first mention to be in the defining cue and flags the listed shape words. For example, introduce a framed name as a node.
+Use established field terms in speech and on the board. At first use, define each term in plain language, then use it consistently. Record the chapter, cue and defining phrase in `terms.json` and list any words that describe the drawn shape in place of the term. The script check walks the narration in order, requires the first mention to be in the defining cue and flags the listed shape words. Use plain language in standalone review headings, leads and other copy visible before playback. Keep the original wording in caption transcripts. For example, introduce a framed name as a node.
+
+Declare labels that the narration introduces separately, such as the kind of a node, along with their subjects and introducing phrase. Finish the subjects first. Start the labels during the phrase, no more than 0.15 seconds after its onset. Finish them in reading order before the phrase ends. Review the frame just before the first stroke and the one after the last stroke.
 
 Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
 

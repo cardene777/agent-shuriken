@@ -47,3 +47,21 @@ test('the document note waits for every subject stroke and its verified phrase',
   assert.ok(audit(150).some(problem => problem.problem.includes('outside its spoken phrase')));
   assert.deepEqual(audit(130), []);
 });
+
+test('kind labels wait for the verified introduction, even with complete name boxes', () => {
+  const art = [[{id: 'graph', strokes: [
+    {id: 'person-box'}, {id: 'person-label', annotation: true},
+    {id: 'place-box'}, {id: 'place-label', annotation: true},
+  ]}]];
+  const notes = resolveAnnotations(art, [{part: 0, ink: ['graph/=person-label', 'graph/=place-label'],
+    about: ['graph/=person-box', 'graph/=place-box'], cue: 'kinds', phrase: 'add kinds', introduction: true}]);
+  const audit = (person, place) => checkReadingOrder(art, [
+    {id: 'person-box', part: 0, start: 20, end: 40}, {id: 'place-box', part: 0, start: 50, end: 70},
+    {id: 'person-label', part: 0, start: person, end: person + 3},
+    {id: 'place-label', part: 0, start: place, end: place + 3},
+  ], [], notes, [{id: 'kinds', start: 100, end: 140}], {kinds: {'add kinds': [.5, 1]}});
+  assert.match(audit(113, 116).problems[0].problem, /outside its introducing phrase/);
+  assert.match(audit(115, 129).problems[0].problem, /outside its introducing phrase/);
+  assert.match(audit(115, 138).problems[0].problem, /outside its introducing phrase/);
+  assert.deepEqual(audit(115, 118).problems, []);
+});

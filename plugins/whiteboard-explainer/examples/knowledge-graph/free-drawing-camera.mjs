@@ -220,9 +220,14 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
         for (const arrow of ids) timed.set(arrow, {at: Math.ceil(onset * fps), until: Math.min(ends, Math.ceil(latest * fps))});
       }
       const annotationWindows = cueNotes.flatMap(note => {
-        let time = Math.max(begin, Math.round(phrases[id][note.phrase][0] * fps));
+        const onset = phrases[id][note.phrase][0] * fps;
+        let time = Math.max(begin, note.introduction ? Math.ceil(onset) : Math.round(onset));
         return note.ink.map(key => {
-          const window = {id: key, start: time, end: time + Math.max(2, Math.floor(byId.get(key).duration * .5))};
+          const duration = Math.max(2, Math.floor(byId.get(key).duration * .5));
+          for (const pause of pauses) {
+            if (time < pause.end && time + duration > pause.start) time = pause.end;
+          }
+          const window = {id: key, start: time, end: time + duration};
           time = window.end;
           return window;
         });
@@ -278,11 +283,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const end = id === lines.at(-1).id
         ? spokenEndFrame({start}, clip, fps) + finalHold
         : speechEnd + (whole && lineIndex === visitLines.length - 1 ? 3 : settleFrames);
-      const drawFrame = text => {
-        const age = index - start;
-        if ([8, Math.floor((finished - start) / 2)].includes(age)) {
-          pathSamples.push({id: 'draw-' + id + '-' + age, frame: frames.length, decoded: index});
-        }
+      const sampleAnnotations = () => {
         for (const note of cueNotes) {
           const first = scheduled.get(note.ink[0]);
           const last = scheduled.get(note.ink.at(-1));
@@ -290,9 +291,17 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
             pathSamples.push({id: 'draw-annotation-' + first.id + '-' + index, frame: frames.length, decoded: index});
           }
         }
+      };
+      const drawFrame = text => {
+        const age = index - start;
+        if ([8, Math.floor((finished - start) / 2)].includes(age)) {
+          pathSamples.push({id: 'draw-' + id + '-' + age, frame: frames.length, decoded: index});
+        }
+        sampleAnnotations();
         add(camera, part, text);
       };
       while (index < Math.min(speechEnd, finished)) drawFrame(caption);
+      sampleAnnotations();
       if (index < speechEnd) add(camera, part, caption, speechEnd - index);
       const crossStrokes = selected.filter(stroke => /-cross-(down|up)$/u.test(stroke.id));
       const cross = crossStrokes.length ? edges(crossStrokes.map(stroke => stroke.bounds)) : undefined;

@@ -25,7 +25,7 @@
     ["person",["example","slots"],["arrow","M418 251 Q414 320 400 384","arc","person"]],
     ["place",["example","slots"],["arrow","M670 251 Q662 315 650 384","straight","place"]],
     ["thing",["example","slots"],["arrow","M832 251 Q842 316 914 384","arc","thing"]],
-    ["type",["slots"],["text","文の型",738,574,41,"award"],["underline","M660 610 Q740 616 816 610","award"]]
+    ["type",["slots"],["introduced-label","文の型",738,574,41,"award"],["underline","M660 610 Q740 616 816 610","award"]]
   ]},
   {"title":"空欄に入った語を図にする","lines":["2:1-2"],"structure":"文書1に型を当てて名前を拾う。三つのノードを描いてから、マリー・キュリーからパリ大学と放射能にそれぞれ矢印を引く。","art":[
     ["source",[],["doc","文書1","$research",686,149,1330]],

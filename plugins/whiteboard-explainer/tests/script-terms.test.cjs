@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {checkScriptTerms} = require('../engine/scripts/script-terms.cjs');
+const {checkReviewHtmlTerms, checkReviewTerms, checkScriptTerms} = require('../engine/scripts/script-terms.cjs');
 
 const definition = 'A framed name is called a node.';
 const registry = {
@@ -26,4 +26,17 @@ test('a term starts in its registered defining line', () => {
 test('shape substitutes in narration fail in later authored chapters', () => {
   assert.throws(() => checkScriptTerms(script(undefined, undefined, 'Join the boxes.'), registry),
     /bind-edges: shape word in narration: box/);
+});
+
+test('untimed review leads avoid terms while the defining cue remains in the transcript', () => {
+  const story = {title: 'Connect names'};
+  const chapters = script();
+  chapters[0].scenes[0].point = 'Connect each node.';
+  assert.throws(() => checkReviewTerms(story, chapters, registry), /names lead:.*node/);
+  chapters[0].scenes[0].point = 'Connect the names.';
+  assert.doesNotThrow(() => checkReviewTerms(story, chapters, registry));
+  const transcript = '<figure><figcaption>' + definition + '</figcaption></figure>';
+  assert.doesNotThrow(() => checkReviewHtmlTerms('<p>Connect the names.</p>' + transcript, registry));
+  assert.throws(() => checkReviewHtmlTerms('<p>Connect the <i>node</i>.</p>' + transcript, registry),
+    /outside its caption transcript/);
 });

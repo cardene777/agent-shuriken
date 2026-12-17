@@ -17,7 +17,7 @@ import {arrow, part, type Piece} from '../free-drawing/drawings';
 type Ink = EntityKind | 'ink';
 type Quote = Array<[string, EntityKind?]>;
 type Mark =
-  | ['text', string, number, number, number?, Ink?]
+  | ['text' | 'introduced-label', string, number, number, number?, Ink?]
   | ['box', string, number, number, number, Ink?, IconName?, {size: number; height: number}]
   | ['quote', Quote, number, number, number]
   | ['doc', string, Quote, number, number, number, string?, number?]
@@ -49,6 +49,7 @@ function sentence(id: string, pieces: Quote, x: number, y: number, size: number,
 function makeMark(id: string, mark: Mark): Piece[] {
   switch (mark[0]) {
     case 'text': return [letter(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5]))];
+    case 'introduced-label': return [{...letter(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5])), annotation: true}];
     case 'box': {
       const [, text, x, y, width, kind, icon, {size, height} = {size: 37, height: 74}] = mark;
       const lines = text.split('\n');

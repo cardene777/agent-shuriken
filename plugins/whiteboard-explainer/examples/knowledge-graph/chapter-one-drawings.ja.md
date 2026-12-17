@@ -25,13 +25,13 @@
   {"title":"名前と動詞から図を作る","lines":["2:1-3"],"structure":"上段は研究の文から図へ、下段は受賞の文から図へ進む。文と図を一組にし、種類はそれぞれのノードの外に付ける。","art":[
     ["source-top",[],["quote","$research",680,100,44]],
     ["source-bottom",["research-thing"],["quote","$award",680,510,44]],
-    ["marie",["source-top"],["box","マリー・キュリー",290,296,400,"person"],["text","人",290,223,34,"person"]],
-    ["place",[],["box","パリ大学",1075,235,240,"place"],["text","場所",1075,166,34,"place"]],
-    ["matter",[],["box","放射能",1075,387,220,"thing"],["text","物",1075,318,34,"thing"]],
+    ["marie",["source-top"],["box","マリー・キュリー",290,296,400,"person"],["introduced-label","人",290,223,34,"person"]],
+    ["place",[],["box","パリ大学",1075,235,240,"place"],["introduced-label","場所",1075,166,34,"place"]],
+    ["matter",[],["box","放射能",1075,387,220,"thing"],["introduced-label","物",1075,318,34,"thing"]],
     ["research-place",["marie","place"],["arrow","M504 278 Q690 232 940 235","branch","place",["研究した場所",720,206]]],
     ["research-thing",["marie","matter"],["arrow","M504 312 Q683 385 952 387","branch","thing",["研究した",715,412]]],
-    ["wife",["source-bottom"],["box","キュリー夫人",290,654,350,"person"],["text","人",290,586,34,"person"]],
-    ["prize",["source-bottom"],["box","ノーベル物理学賞",1075,654,402,"award"],["text","賞",1075,586,34,"award"]],
+    ["wife",["source-bottom"],["box","キュリー夫人",290,654,350,"person"],["introduced-label","人",290,586,34,"person"]],
+    ["prize",["source-bottom"],["box","ノーベル物理学賞",1075,654,402,"award"],["introduced-label","賞",1075,586,34,"award"]],
     ["award-edge",["wife","prize"],["arrow","M478 654 H860","straight","award",["1903年に受けた",671,607]]]
   ]},
   {"title":"同じ人のノードをまとめる","lines":["2:4-6"],"structure":"上の二つの人物名をマリー・キュリーのノードにまとめ、研究先と賞を一人につなぐ。ピエール・キュリーのノードは下の別の関係に残す。","art":[

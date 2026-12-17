@@ -323,6 +323,7 @@ function writeSceneList(story, requireNarration = false) {
     firstChapterNumber: first?.number, firstChapterTitle: first ? heading(first.title) : '',
     labels: JSON.stringify(labels), englishSelected: lang === 'en', japaneseSelected: lang === 'ja'};
   const html = template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
+  require('./script-terms.cjs').checkProjectTerms(join(__dirname, '..'), false, html);
   if (!reviewChapterPages(html, visible.length)) throw new Error('Review must start with exactly one chapter');
   if (!reviewMenuFormat(html, story)) throw new Error('Review sidebar must match the active chapter and its scene titles');
   if (!reviewPresentation(html)) throw new Error('Review needs the chapter disclosure and language buttons');

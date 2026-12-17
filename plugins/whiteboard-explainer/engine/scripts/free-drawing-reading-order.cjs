@@ -1,6 +1,7 @@
 function readingItem(groupById, selector) {
   const [group, prefix] = selector.split('/');
-  return groupById.get(group)?.filter(stroke => !prefix || stroke.id.startsWith(prefix));
+  return groupById.get(group)?.filter(stroke => !prefix ||
+    (prefix.startsWith('=') ? stroke.id === prefix.slice(1) : stroke.id.startsWith(prefix)));
 }
 
 function resolveAnnotations(geometry, declarations) {
@@ -11,8 +12,8 @@ function resolveAnnotations(geometry, declarations) {
     if (!ink?.length) throw new Error('Missing annotation ink or subject: ' + selector);
     return ink.map(stroke => stroke.id);
   };
-  const annotations = declarations.map(({part, ink, about, cue, phrase}) => {
-    const written = resolve(part, ink);
+  const annotations = declarations.map(({part, ink, about, cue, phrase, introduction = false}) => {
+    const written = (Array.isArray(ink) ? ink : [ink]).flatMap(selector => resolve(part, selector));
     const subjects = [...new Set(about.flatMap(selector => resolve(part, selector)))].filter(id => !written.includes(id));
     for (const id of written) {
       const key = part + ':' + id;
@@ -20,7 +21,7 @@ function resolveAnnotations(geometry, declarations) {
       used.add(key);
     }
     if (!subjects.length || !cue || !phrase) throw new Error('Annotation needs a subject and a spoken phrase: ' + ink);
-    return {part, ink: written, subjects, cue, phrase};
+    return {part, ink: written, subjects, cue, phrase, introduction};
   });
   for (const [part, groups] of geometry.entries()) {
     for (const stroke of groups.flatMap(group => group.strokes)) {
@@ -64,17 +65,24 @@ function checkReadingOrder(geometry, actions, series, annotations = [], cues = [
       }
     }
   }
-  const notes = annotations.map(({part, ink, subjects, cue, phrase}) => {
-    const note = events.get(part + ':' + ink[0]);
+  const notes = annotations.map(({part, ink, subjects, cue, phrase, introduction}) => {
+    const strokes = ink.map(id => events.get(part + ':' + id));
+    const note = strokes[0];
     const subjectEnd = Math.max(...subjects.map(id => events.get(part + ':' + id)?.end ?? Infinity));
     const voice = cues.find(line => line.id === cue);
-    const onset = voice && voice.start + phrases[cue]?.[phrase]?.[0] * fps;
-    if (!note || ink.some(id => (events.get(part + ':' + id)?.start ?? -Infinity) < subjectEnd)) {
+    const [begin, finish] = phrases[cue]?.[phrase] ?? [];
+    const onset = voice && voice.start + begin * fps;
+    const phraseEnd = voice && voice.start + Math.ceil(finish * fps);
+    if (!note || strokes.some(stroke => (stroke?.start ?? -Infinity) < subjectEnd)) {
       problems.push({part, annotation: ink[0], problem: 'Annotation appears before its subject is complete'});
     }
-    if (!note || !Number.isFinite(onset) || note.start < voice.start || note.start >= voice.end ||
-        Math.abs(note.start - onset) > .15 * fps) {
-      problems.push({part, annotation: ink[0], cue, problem: 'Annotation is outside its spoken phrase'});
+    if (!note || !Number.isFinite(onset) ||
+        strokes.some((stroke, i) => !stroke || stroke.start < voice.start || stroke.end > voice.end ||
+          (i && stroke.start < strokes[i - 1].end)) ||
+        Math.abs(note.start - onset) > .15 * fps ||
+        (introduction && (!Number.isFinite(phraseEnd) || note.start < onset || strokes.at(-1)?.end > phraseEnd))) {
+      problems.push({part, annotation: ink[0], cue, problem: introduction
+        ? 'Label appears outside its introducing phrase' : 'Annotation is outside its spoken phrase'});
     }
     return {part, id: ink[0], cue, phrase, start: note?.start,
       end: Math.max(...ink.map(id => events.get(part + ':' + id)?.end ?? 0)), subjectEnd, onset};

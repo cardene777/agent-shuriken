@@ -146,9 +146,10 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   }
   const drawingSamples = plan.samples.filter(sample => sample.id.startsWith('draw-'));
   for (const note of plan.readingOrder?.annotations ?? []) {
-    const before = 'draw-annotation-' + note.id + '-' + (note.start - 1);
+    const sampleExists = frame => drawingSamples.some(sample =>
+      sample.id === 'draw-annotation-' + note.id + '-' + frame && sample.decoded === frame);
     if (note.start < note.subjectEnd || Math.abs(note.start - note.onset) > .15 * fps ||
-        !drawingSamples.some(sample => sample.id === before && sample.decoded === note.start - 1)) {
+        !sampleExists(note.start - 1) || !sampleExists(note.end)) {
       throw new Error('Missing annotation timing proof: ' + note.id);
     }
   }
