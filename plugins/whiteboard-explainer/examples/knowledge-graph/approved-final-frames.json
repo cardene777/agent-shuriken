@@ -93,5 +93,16 @@
     "stop-before-drifting-3": "ed65e94d12aad5c43032a3b3f3f1fc002a1be0ae2a441c897445c55cafdcc1b9",
     "stop-before-drifting-4": "79fdc6c919bd19b0dadcb24a8e38bf99027c999dd6db53916d629b5ea212b73f",
     "stop-before-drifting-7": "e3fb55dc0f0a9127f4df13ca51842c6eb74d692db3e1e2e0f17779cc6209ff9b"
+  },
+  "8": {
+    "title": "7bbee1d19ea2b8045d11838ef1cac234ce06fb70cf274c284556b951209c27f2",
+    "opening": "1fd5240d3c1d7a93835f7ea45d90a6b264820a6e03ff3cfba4ea7355babcee2e",
+    "choose-extraction-3": "8c5a18835eafc85ae13edf189660f47c2b680587721f913f88530ec8af816d85",
+    "choose-extraction-6": "b2fbdb589b0e53a14a7ee11cd19ca819edb30fcdb7fca7856b4f952a70913f7c",
+    "choose-extraction-9": "bc62518b3e3b50580bad050b7a033c353eaca236212f0d041193eddd6348c952",
+    "join-evidence-3": "05f54fd6ab6493e6b248e63a41f05de2f8daa3cbb9370873753ba948e8b3c084",
+    "choose-retrieval-3": "8fc807789d50e9d9763a8ca07d304179a34b358a96ba44954c47afb3f67a03ee",
+    "choose-retrieval-6": "a3119ff10975d4a9968288bbef5ab120d8a0a75c07355e922b1ea736d40ae254",
+    "return-to-question-5": "5be8e437c61598da1150a807ff74ad26755407d3b7a335e37f4446d5e6ad3c16"
   }
 }

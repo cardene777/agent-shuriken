@@ -189,6 +189,52 @@
       "どこからその答えが",
       "doc2-0-line-0"
     ]
+  ],
+  "8": [
+    [
+      2,
+      "choose-extraction-3",
+      "同じような形の文書",
+      "regular-0"
+    ],
+    [
+      6,
+      "choose-retrieval-3",
+      "一つの文に答えが書いてあり",
+      "search-0"
+    ],
+    [
+      7,
+      "choose-retrieval-6",
+      "受賞した人と研究先",
+      "joined-0"
+    ],
+    [
+      8,
+      "return-to-question-3",
+      "最初の問いは",
+      "prize-0"
+    ],
+    [
+      8,
+      "return-to-question-4",
+      "賞から受賞者へ矢印を逆にたどり",
+      "awarded-0",
+      "reverse"
+    ],
+    [
+      8,
+      "return-to-question-4",
+      "その人から研究先へ進みます",
+      "place-of-study-0",
+      "forward"
+    ],
+    [
+      8,
+      "return-to-question-5",
+      "答えはパリ大学です",
+      "place-0"
+    ]
   ]
 }
 ~~~
