@@ -1,12 +1,13 @@
 const {readFileSync} = require('node:fs');
 
 const W = 1920, H = 1080;
-const EPSILON = .001;
+const MIN_TEXT = 12, MIN_BORDER = 2, CLEARANCE = 48;
+const EPS = .01;
 const center = ({x, y, w, h}) => ({x: x + w / 2, y: y + h / 2});
 const hit = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
   Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-const contains = (a, b) => hit(a, b) >= b.w * b.h - EPSILON;
-const gap = (a, b) => Math.hypot(Math.max(a.x - b.x - b.w, b.x - a.x - a.w, 0),
+const contains = (a, b) => hit(a, b) >= b.w * b.h - EPS;
+const distance = (a, b) => Math.hypot(Math.max(a.x - b.x - b.w, b.x - a.x - a.w, 0),
   Math.max(a.y - b.y - b.h, b.y - a.y - a.h, 0));
 const envelope = rects => {
   const x = Math.min(...rects.map(rect => rect.x)), y = Math.min(...rects.map(rect => rect.y));
@@ -15,150 +16,257 @@ const envelope = rects => {
 };
 const cameraAt = ({x, y}, w) => ({x: x - w / 2, y: y - w * H / W / 2, w, h: w * H / W});
 const fit = (rects, inset) => {
-  const bound = envelope(rects);
-  return cameraAt(center(bound), Math.max(bound.w + 2 * inset, (bound.h + 2 * inset) * W / H));
+  const b = envelope(rects);
+  return cameraAt(center(b), Math.max(b.w + 2 * inset, (b.h + 2 * inset) * W / H));
 };
 const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
-const between = (a, b, t) => a + (b - a) * t;
-const rect = ([x, y]) => ({x, y, w: W, h: H});
+const mix = (a, b, t) => a + (b - a) * t;
+const sameOrder = (a, b) => a.length === b.length && a.every((id, i) => id === b[i]);
+const readingOrder = (a, b) => a.y - b.y || a.x - b.x;
 
-function route(from, to, verb, diagonal) {
-  const a = center(from), b = center(to);
-  if (a.y === b.y) {
-    const direction = Math.sign(b.x - a.x);
-    return {from: [a.x + direction * (W / 2 + 10), a.y], to: [b.x - direction * (W / 2 + 10), b.y], verb};
+function auditGrid(scenes, tiles, columns, gap) {
+  if (!sameOrder(scenes.map(scene => scene.id), [...scenes].sort(readingOrder).map(scene => scene.id))) {
+    throw new Error('Scene blocks are out of reading order');
   }
-  if (a.x !== b.x && !diagonal) throw new Error('Scene links must stay in a straight tile corridor');
-  const direction = Math.sign(b.y - a.y);
-  return {from: [a.x, a.y + direction * (H / 2 + 10)], to: [b.x, b.y - direction * (H / 2 + 10)], verb};
+  for (const scene of scenes) {
+    const members = tiles.filter(tile => tile.scene === scene.id).sort(readingOrder);
+    if (!sameOrder(scene.tiles, members.map(tile => tile.id))) {
+      throw new Error('Tiles are out of geometric reading order: ' + scene.id);
+    }
+    for (const [i, tile] of members.entries()) {
+      const dx = tile.x - (scene.x + i % columns * (W + gap));
+      const dy = tile.y - (scene.tileTop + Math.floor(i / columns) * (H + gap));
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > .02 * gap) throw new Error('Tile gaps differ by more than 2%: ' + tile.id);
+      for (const neighbour of [i % columns ? members[i - 1] : null, members[i - columns]].filter(Boolean)) {
+        if (Math.abs(distance(tile, neighbour) - gap) > .02 * gap) {
+          throw new Error('Tile gaps differ by more than 2%: ' + tile.id);
+        }
+      }
+      if (!contains(scene, tile)) throw new Error('Tile outside its scene block: ' + tile.id);
+    }
+  }
+  if (scenes.some((a, i) => scenes.slice(i + 1).some(b => distance(a.enclosure, b.enclosure) < CLEARANCE))) {
+    throw new Error('Scene enclosures are less than 48 px apart');
+  }
 }
 
 function planCanvas(spec, proof) {
-  const minimum = spec.minText ?? 14;
-  if (!(minimum >= 14) || !(spec.minGap > 0)) throw new Error('Canvas needs a 14 px minimum and positive tile clearance');
+  const {columns, gap, title} = spec;
+  const blockColumns = spec.blockColumns ?? 2;
+  if (!Number.isInteger(columns) || columns < 2 || columns > 4 ||
+      ![1, 2].includes(blockColumns) || !(gap >= CLEARANCE) ||
+      !(spec.blockGap?.[0] >= CLEARANCE && spec.blockGap?.[1] >= CLEARANCE)) {
+    throw new Error('Declare fixed canvas columns and sufficient gutters');
+  }
+  const narration = proof.stops.filter(stop => stop.heading);
   const byId = new Map(proof.stops.map(stop => [stop.id, stop]));
-  const tiles = spec.scenes.flatMap(scene => scene.tiles.map(([id, c, r]) => ({
-    id, scene: scene.id, ...rect([scene.origin[0] + c * spec.pitch[0], scene.origin[1] + r * spec.pitch[1]]),
-    minText: byId.get(id)?.minText, heading: scene.heading,
-  }))).concat((spec.extra ?? []).map(([id, x, y, minText]) => ({id, ...rect([x, y]), minText})));
-  const index = new Map(tiles.map(tile => [tile.id, tile]));
-  const list = ids => ids.map(id => {
-    if (!index.has(id)) throw new Error('Unknown canvas tile ' + id);
-    return index.get(id);
-  });
-  const expected = proof.stops.filter(stop => stop.heading).map(stop => stop.id);
-  if (index.size !== tiles.length || expected.some(id => !index.has(id)) ||
-      tiles.filter(tile => tile.scene).some(tile => byId.get(tile.id)?.heading?.id !== tile.scene)) {
-    throw new Error('Place each approved scene stop exactly once, in its scene');
+  const ids = spec.scenes.flatMap(scene => scene.stops);
+  if (!ids.length || new Set(ids).size !== ids.length ||
+      !sameOrder(ids, narration.map(stop => stop.id)) ||
+      spec.scenes.some(scene => !scene.stops.length || scene.stops.some(id => byId.get(id)?.heading.id !== scene.id))) {
+    throw new Error('Caption stops must follow the approved reading order in their scenes');
   }
-  for (const [i, tile] of tiles.entries()) {
-    if (!(tile.minText > 0) || tiles.slice(i + 1).some(other => gap(tile, other) < spec.minGap)) {
-      throw new Error('Canvas tiles overlap, lack clearance or lack text evidence: ' + tile.id);
-    }
+  const intro = spec.intro ?? [];
+  const beforeFirstScene = proof.stops.slice(0, proof.stops.findIndex(stop => stop.heading))
+    .map(stop => stop.id).filter(id => id !== 'title');
+  if (intro[0] !== 'title' || !sameOrder(intro.slice(1), beforeFirstScene) ||
+      new Set([...intro, ...ids]).size !== ids.length + intro.length) {
+    throw new Error('The title must be the first tile of the first block');
   }
-  function pullback(id, title, ids, links, enclosure) {
-    const featured = list(ids), camera = fit(featured, 140);
-    const area = envelope(featured), mid = center(camera), focal = center(area);
-    const height = Math.min(...featured.map(tile => tile.minText)) * W / camera.w;
-    if (height < minimum || Math.hypot(mid.x - focal.x, mid.y - focal.y) > EPSILON ||
-        featured.some(tile => !contains(camera, tile)) || tiles.some(tile => !ids.includes(tile.id) && hit(tile, camera) > EPSILON)) {
-      throw new Error('Unreadable, off-centre or clipped pull-back: ' + id + ' (' + height.toFixed(2) + ' px)');
+  const byScene = new Map();
+  const tiles = [];
+  const headingSpace = 360, outlinePad = 114;
+  const blockWidth = columns * (W + gap) - gap;
+  const [columnGap, rowGap] = spec.blockGap;
+  let y = 0, rowHeight = 0;
+  for (const [i, scene] of spec.scenes.entries()) {
+    const col = i % blockColumns;
+    if (i > 0 && col === 0) {
+      y += rowHeight + rowGap;
+      rowHeight = 0;
     }
-    const enclosures = enclosure ? featured.map(tile => ({x: tile.x - 24, y: tile.y - 24, w: tile.w + 48, h: tile.h + 48})) : [];
-    if (enclosures.some((outline, i) => !contains(camera, outline) ||
-        enclosures.slice(i + 1).some(other => hit(outline, other)))) throw new Error('Overlapping or clipped scene enclosures');
-    const edges = links.map(([from, to, verb]) => {
-      if (!ids.includes(from) || !ids.includes(to) || !verb) throw new Error('Pull-back link needs two visible stops and a verb');
-      const arrow = route(index.get(from), index.get(to), verb, enclosure);
-      const corridor = {x: Math.min(arrow.from[0], arrow.to[0]) - 12, y: Math.min(arrow.from[1], arrow.to[1]) - 12,
-        w: Math.abs(arrow.from[0] - arrow.to[0]) + 24, h: Math.abs(arrow.from[1] - arrow.to[1]) + 24};
-      const shaft = Array.from({length: 81}, (_, i) => ({
-        x: between(arrow.from[0], arrow.to[0], i / 80) - 12,
-        y: between(arrow.from[1], arrow.to[1], i / 80) - 12, w: 24, h: 24,
-      }));
-      if (!contains(camera, corridor) || tiles.some(tile =>
-        ![from, to].includes(tile.id) && shaft.some(point => hit(tile, point) > 0))) {
-        throw new Error('An arrow crosses another tile or leaves its pull-back');
-      }
-      return arrow;
+    const sceneIds = i === 0 ? [...intro, ...scene.stops] : scene.stops;
+    const x = col * (blockWidth + columnGap);
+    const w = Math.min(columns, sceneIds.length) * (W + gap) - gap;
+    const h = headingSpace + Math.ceil(sceneIds.length / columns) * (H + gap) - gap;
+    const block = {
+      id: scene.id, title: byId.get(scene.stops[0]).heading.text, headingTile: scene.stops[0],
+      tiles: sceneIds, index: i, x, y, w, h, tileTop: y + headingSpace,
+      enclosure: {x: x - outlinePad, y: y - outlinePad, w: w + 2 * outlinePad, h: h + 2 * outlinePad},
+    };
+    rowHeight = Math.max(rowHeight, h);
+    byScene.set(scene.id, block);
+    tiles.push(...sceneIds.map((id, j) => ({
+      id, scene: scene.id, row: Math.floor(j / columns), col: j % columns, index: j,
+      x: x + j % columns * (W + gap), y: block.tileTop + Math.floor(j / columns) * (H + gap),
+      w: W, h: H, minText: id === 'title' ? spec.titleMinText : byId.get(id).minText,
+      screenHeading: Boolean(byId.get(id)?.heading),
+    })));
+  }
+  const scenes = [...byScene.values()];
+  auditGrid(scenes, tiles, columns, gap);
+  if (tiles.some(tile => !(tile.minText > 0))) throw new Error('A tile is missing rendered text evidence');
+  const tileIndex = new Map(tiles.map(tile => [tile.id, tile]));
+
+  function links(rows, objects, scopes, level) {
+    return (rows ?? []).map(({from, to, caption, phrase}) => {
+      const a = objects.get(from), b = objects.get(to), source = byId.get(caption);
+      const ifWhole = level === 'chapter';
+      const label = phrase?.trim();
+      const cues = ifWhole ? [spec.scenes[a?.index]?.stops.at(-1), spec.scenes[b?.index]?.stops[0]] : [from, to];
+      if (!a || !b || a.index >= b.index || !scopes.includes(from) || !scopes.includes(to) ||
+          !cues.includes(caption) || !label || label !== phrase || Array.from(label).length > 8 ||
+          !source?.caption?.includes(label)) throw new Error('Link needs a forward target and an exact caption phrase: ' + from + ' to ' + to);
+      const direct = ifWhole ? b.index === a.index + 1
+        : (b.row === a.row && b.col === a.col + 1) || (b.row === a.row + 1 && b.col === a.col);
+      const horizontal = direct && a.y === b.y && b.x > a.x;
+      const vertical = direct && a.x === b.x && b.y > a.y;
+      if (!horizontal && !vertical) throw new Error('Link needs a straight corridor between adjacent tiles or blocks: ' + from + ' to ' + to);
+      const left = ifWhole ? a.enclosure : a, right = ifWhole ? b.enclosure : b;
+      const near = horizontal ? left.x + left.w : left.y + left.h;
+      const far = horizontal ? right.x : right.y;
+      const mid = (near + far) / 2, half = Math.min(240, (far - near - 48) / 2);
+      if (half < 60) throw new Error('No room for a short link in the gutter');
+      const axis = horizontal ? (Math.max(a.y, b.y) + Math.min(a.y + a.h, b.y + b.h)) / 2
+        : (Math.max(a.x, b.x) + Math.min(a.x + a.w, b.x + b.w)) / 2;
+      const start = horizontal ? [mid - half, axis] : [axis, mid - half];
+      const end = horizontal ? [mid + half, axis] : [axis, mid + half];
+      const angle = Math.atan2(Math.min(Math.abs(end[0] - start[0]), Math.abs(end[1] - start[1])),
+        Math.max(Math.abs(end[0] - start[0]), Math.abs(end[1] - start[1]))) * 180 / Math.PI;
+      const corridor = {x: start[0] - 15, y: start[1] - 15, w: end[0] - start[0] + 30, h: end[1] - start[1] + 30};
+      if (angle > 10 || tiles.some(tile => hit(tile, corridor) > EPS)) throw new Error('Link leaves its gutter or exceeds 10 degrees');
+      return {from, to, caption, phrase, start, end, angle, corridor, level};
     });
-    return {id, title, tiles: ids, camera, minText: height, links: edges, enclosures};
   }
-  const scenes = spec.scenes.map(scene => pullback(scene.id, scene.heading, scene.featured, scene.links, false));
-  const chapter = pullback('chapter', spec.title, spec.scenes.map(scene => scene.key), spec.chapterLinks ?? [], true);
-  if (scenes.some(scene => scene.camera.w >= chapter.camera.w)) throw new Error('The chapter camera must pull back further than every scene');
+  const sceneLinks = spec.scenes.flatMap(scene => links(scene.links, tileIndex, byScene.get(scene.id).tiles, 'scene'));
+  const chapterLinks = links(spec.chapterLinks, byScene, scenes.map(scene => scene.id), 'chapter');
+  function view(id, tileIds, area, extra, inset = 82) {
+    const camera = fit(area, inset);
+    const visible = tiles.filter(tile => hit(tile, camera) > EPS);
+    if (visible.length !== tileIds.length || visible.some(tile => !tileIds.includes(tile.id) || !contains(camera, tile))) {
+      return null;
+    }
+    return {
+      id, camera, tiles: tileIds, minText: Math.min(...visible.map(tile => tile.minText)) * W / camera.w,
+      border: MIN_BORDER, ...extra,
+    };
+  }
+  for (const scene of scenes) {
+    const block = view(scene.id, scene.tiles, [scene.enclosure], {kind: 'scene', scene: scene.id});
+    if (!block) throw new Error('Scene pull-back clips another block: ' + scene.id);
+    scene.block = block;
+    scene.groups = [];
+    if (block.minText < MIN_TEXT) {
+      block.textWaived = true;
+      for (let i = 0; i < scene.tiles.length;) {
+        let group;
+        for (let count = Math.min(4, scene.tiles.length - i); count > 0; count--) {
+          const selected = scene.tiles.slice(i, i + count);
+          const candidate = view(scene.id + '-' + (scene.groups.length + 1), selected,
+            selected.map(id => tileIndex.get(id)), {kind: 'group', scene: scene.id, first: i + 1, last: i + count});
+          if (candidate?.minText >= MIN_TEXT) {
+            group = candidate;
+            break;
+          }
+        }
+        if (!group) throw new Error('Cannot frame a readable consecutive group: ' + scene.tiles[i]);
+        scene.groups.push(group);
+        i = group.last;
+      }
+    }
+  }
+  const chapter = view('chapter', tiles.map(tile => tile.id), scenes.map(scene => scene.enclosure),
+    {title, kind: 'chapter', textWaived: true}, 1060);
+  if (!chapter || scenes.some(scene => scene.block.camera.w >= chapter.camera.w)) {
+    throw new Error('The chapter pull-back must include every complete scene block at a wider scale');
+  }
   const discards = spec.discards ?? [];
-  if (discards.some(({tile, parts, kind, reused}) => !index.has(tile) || reused !== false ||
+  if (discards.some(({tile, parts, kind, reused}) => !tileIndex.has(tile) || reused !== false ||
       !['draft', 'wrong-example'].includes(kind) || !Array.isArray(parts) || !parts.length ||
       parts.some(part => typeof part !== 'string' || !part.trim()))) {
     throw new Error('An eraser event must identify withdrawn ink and leave every reused drawing in place');
   }
-  return {width: W, height: H, tiles, scenes, chapter, minimum, discards, map: fit(tiles, 420)};
+  return {width: W, height: H, tiles, scenes, chapter, sceneLinks, chapterLinks, minimum: MIN_TEXT,
+    columns, gap, discards, map: chapter.camera};
 }
 
-function cameraPreview(canvas, ids, sceneId, fps = 24) {
-  const index = new Map(canvas.tiles.map(tile => [tile.id, tile]));
+function cameraPreview(canvas, sceneId, fps = 24) {
   const scene = canvas.scenes.find(group => group.id === sceneId);
-  const shots = ids.map(id => {
-    const tile = index.get(id);
-    if (tile?.scene !== sceneId) throw new Error('Preview stop is outside its scene');
-    return {camera: {x: tile.x, y: tile.y, w: W, h: H}, stop: id};
-  });
-  shots.push({camera: scene.camera, pullback: sceneId});
+  if (!scene) throw new Error('Unknown preview scene: ' + sceneId);
+  const tiles = canvas.tiles.filter(tile => tile.scene === sceneId);
+  const shots = tiles.map(tile => ({camera: {x: tile.x, y: tile.y, w: W, h: H}, stop: tile.id}));
+  shots.push(...[...scene.groups, scene.block].map(view => ({camera: view.camera, pullback: view.id})));
   const frames = [];
   for (const [i, shot] of shots.entries()) {
     if (i) {
       const from = shots[i - 1].camera, to = shot.camera;
       const a = center(from), b = center(to);
       const cover = fit([from, to], 0).w;
-      const count = Math.round((shot.pullback ? 2.4 : 1.55) * fps);
-      for (let f = 1; f <= count; f++) {
+      const count = Math.round((shot.pullback ? 1.06 : 1.0) * fps);
+      for (let f = 1; f < count; f++) {
         const t = ease(f / count);
         const spread = Math.sin(Math.PI * t) ** 2;
-        const w = between(from.w, to.w, t) + (shot.pullback ? 0 : Math.max(0, cover - W) * spread * .76);
-        frames.push({camera: cameraAt({x: between(a.x, b.x, t), y: between(a.y, b.y, t)}, w), moving: true});
+        const w = mix(from.w, to.w, t) + Math.max(0, cover - Math.max(from.w, to.w)) * spread;
+        const camera = cameraAt({x: mix(a.x, b.x, t), y: mix(a.y, b.y, t)}, w);
+        const overlay = Math.max(0, Math.min(1, 1 - (w / W - 1) * 5));
+        const heading = overlay && (t < .5 ? shots[i - 1].stop : shot.stop);
+        frames.push({camera, moving: true, heading, overlay});
       }
     }
-    for (let f = 0; f < Math.round((shot.pullback ? 2.5 : .9) * fps); f++) frames.push(shot);
+    const hold = shot.stop ? .62 : shot.pullback === scene.id ? 2.1 : 1.4;
+    for (let f = 0; f < Math.round(hold * fps); f++) frames.push(shot);
   }
-  return {fps, frames};
+  return {scene: sceneId, fps, frames};
 }
 
 function auditCamera(canvas, preview, isComplete = () => true) {
-  let lowestTileCoverage = 1;
+  const scene = canvas.scenes.find(group => group.id === preview.scene);
+  const views = new Map([...scene.groups, scene.block].map(view => [view.id, view]));
+  const sequence = key => preview.frames.map(frame => frame[key]).filter(Boolean)
+    .filter((value, i, values) => value !== values[i - 1]);
+  const visited = sequence('stop'), pulledBack = sequence('pullback');
+  if (!sameOrder(visited, scene.tiles) || !sameOrder(pulledBack, [...views.keys()])) {
+    throw new Error('Camera stops and pull-backs must follow reading order');
+  }
+  let lowestTileCoverage = 1, blankFrames = 0, longestBlank = 0;
   for (const [n, frame] of preview.frames.entries()) {
     const {camera} = frame;
-    const visible = canvas.tiles.filter(tile => hit(camera, tile) > EPSILON);
+    const visible = canvas.tiles.filter(tile => hit(camera, tile) > EPS);
     const coverage = visible.reduce((sum, tile) => sum + hit(camera, tile), 0) / (camera.w * camera.h);
     lowestTileCoverage = Math.min(lowestTileCoverage, coverage);
-    if (Math.abs(camera.w / camera.h - W / H) > EPSILON || coverage < .42 || visible.some(tile => !isComplete(tile.id, n))) {
-      throw new Error('Camera unexpectedly exposes empty or unfinished areas at frame ' + n);
+    if (Math.abs(camera.w / camera.h - W / H) > EPS || visible.some(tile => !isComplete(tile.id, n))) {
+      throw new Error('Camera unexpectedly exposes unfinished areas or nonuniform scale at frame ' + n);
     }
-    if (!frame.moving && frame.stop && (visible.length !== 1 || !contains(camera, visible[0]))) {
+    blankFrames = coverage < .15 ? blankFrames + 1 : 0;
+    longestBlank = Math.max(blankFrames, longestBlank);
+    if (longestBlank > preview.fps / 2) throw new Error('Camera crosses empty canvas for more than 0.5 seconds');
+    if (frame.stop && (visible.length !== 1 || visible[0].id !== frame.stop || !contains(camera, visible[0]))) {
       throw new Error('Close view does not frame its entire tile: ' + frame.stop);
     }
     if (frame.pullback) {
-      const pullback = canvas.scenes.find(scene => scene.id === frame.pullback);
-      if (!pullback || visible.length !== pullback.tiles.length ||
-          visible.some(tile => !pullback.tiles.includes(tile.id) || !contains(camera, tile))) {
+      const view = views.get(frame.pullback);
+      if (!view || !sameOrder(visible.map(tile => tile.id), view.tiles) ||
+          visible.some(tile => !contains(camera, tile)) ||
+          ['x', 'y', 'w', 'h'].some(key => Math.abs(camera[key] - view.camera[key]) > EPS)) {
         throw new Error('Camera does not show the declared pull-back: ' + frame.pullback);
       }
     }
   }
-  return {frames: preview.frames.length, seconds: preview.frames.length / preview.fps, lowestTileCoverage};
+  return {frames: preview.frames.length, seconds: preview.frames.length / preview.fps,
+    lowestTileCoverage, longestBlankSeconds: longestBlank / preview.fps};
 }
 
 if (require.main === module) {
-  const [specFile, proofFile] = process.argv.slice(2);
+  const [specFile, proofFile, ledgerFile] = process.argv.slice(2);
   const read = path => JSON.parse(readFileSync(path, 'utf8'));
   const spec = read(specFile), proof = read(proofFile);
   if (!proof.approved || proof.stops.some(stop => stop.invalid)) throw new Error('The full-zoom storyboard must pass first');
   const canvas = planCanvas(spec, proof);
-  const preview = cameraPreview(canvas, spec.preview.stops, spec.preview.scene);
+  const preview = cameraPreview(canvas, spec.preview);
   const motion = auditCamera(canvas, preview);
   if (motion.seconds > 30) throw new Error('The camera sample exceeds 30 seconds');
-  require('./approved-proofs.cjs').verifyApprovals(process.argv[4], {...proof.approvals, retainedCanvas: true}, 'canvas');
+  require('./approved-proofs.cjs').verifyApprovals(ledgerFile, {...proof.approvals, retainedCanvas: true}, 'canvas');
   console.log(JSON.stringify({canvas, preview, motion}));
 }
 
-module.exports = {planCanvas, cameraPreview, auditCamera};
+module.exports = {planCanvas, auditGrid, cameraPreview, auditCamera};

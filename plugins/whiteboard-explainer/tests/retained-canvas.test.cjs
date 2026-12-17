@@ -1,47 +1,87 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {planCanvas, cameraPreview, auditCamera} = require('../engine/scripts/retained-canvas.cjs');
+const {planCanvas, auditGrid, cameraPreview, auditCamera} = require('../engine/scripts/retained-canvas.cjs');
 const {verifyApprovals} = require('../engine/scripts/approved-proofs.cjs');
 const config = require('../examples/knowledge-graph/chapter-three-canvas.json');
 const ledger = require.resolve('../examples/knowledge-graph/approved.json');
 
-const proof = {
-  stops: config.scenes.flatMap(scene => scene.tiles.map(([id]) => ({
-    id, heading: {id: scene.id}, minText: 50,
+const phrases = [...config.scenes.flatMap(scene => scene.links), ...config.chapterLinks];
+const proof = {stops: [
+  {id: 'opening', minText: 47},
+  ...config.scenes.flatMap(scene => scene.stops.map(id => ({
+    id, heading: {id: scene.id, text: scene.id}, minText: 49,
+    caption: phrases.filter(link => link.caption === id).map(link => link.phrase).join(' '),
   }))),
-};
+]};
 
-test('the retained scene and chapter cameras frame the original stops at readable scales', () => {
+test('every stop is retained in one row-major grid, with the title first', () => {
   const canvas = planCanvas(config, proof);
   assert.equal(canvas.tiles.length, 26);
-  assert.equal(canvas.chapter.enclosures.length, config.scenes.length);
-  assert.equal(canvas.chapter.tiles.length, config.scenes.length);
-  assert.ok(canvas.scenes.every(scene => scene.minText >= 14 && scene.camera.w < canvas.chapter.camera.w));
+  assert.equal(canvas.tiles[0].id, 'title');
+  assert.equal(canvas.tiles[1].id, 'opening');
+  assert.equal(canvas.chapter.tiles.length, canvas.tiles.length);
+  for (const scene of canvas.scenes) {
+    assert.deepEqual(scene.block.tiles, scene.tiles);
+    assert.ok(scene.block.camera.w < canvas.chapter.camera.w);
+    assert.deepEqual(scene.block.textWaived ? scene.groups.flatMap(group => group.tiles) : scene.block.tiles, scene.tiles);
+    assert.ok(scene.groups.every(group => group.minText >= 12 && group.tiles.length <= 4 && !group.textWaived));
+  }
 });
 
-test('a retained canvas rejects crossed tiles and unreadable pull-backs', () => {
-  const overlapping = structuredClone(config);
-  overlapping.scenes[0].tiles[1].splice(1, 2, ...overlapping.scenes[0].tiles[0].slice(1));
-  assert.throws(() => planCanvas(overlapping, proof), /overlap/);
+test('the grid rejects caption swaps, spacing drift, and overlapping enclosures', () => {
+  const shuffled = structuredClone(config);
+  const stops = shuffled.scenes[0].stops;
+  [stops[0], stops[1]] = [stops[1], stops[0]];
+  assert.throws(() => planCanvas(shuffled, proof), /reading order/);
+  const canvas = planCanvas(config, proof);
+  const audit = () => auditGrid(canvas.scenes, canvas.tiles, canvas.columns, canvas.gap);
+  canvas.tiles[1].x += 18;
+  assert.throws(audit, /2%/);
+  canvas.tiles[1].x -= 18;
+  canvas.scenes[1].enclosure.x = canvas.scenes[0].enclosure.x;
+  assert.throws(audit, /48 px/);
+});
+
+test('pull-backs cannot skip a set of tiles that is too small to read', () => {
   const small = structuredClone(proof);
-  small.stops.find(stop => stop.id === config.scenes[0].key).minText = 28;
-  assert.throws(() => planCanvas(config, small), /Unreadable/);
-  assert.throws(() => planCanvas({...config, minText: 13}, proof), /14 px/);
+  small.stops.find(stop => stop.id === config.scenes[0].stops[1]).minText = 10;
+  assert.throws(() => planCanvas(config, small), /readable consecutive group/);
+});
+
+test('links need a phrase from a connected caption, a straight gutter, and forward order', () => {
+  const make = edit => {
+    const spec = structuredClone(config);
+    edit(spec.scenes[0].links[0], spec);
+    return () => planCanvas(spec, proof);
+  };
+  assert.throws(make(link => { link.phrase = 'invented'; }), /exact caption phrase/);
+  assert.throws(make(link => { [link.from, link.to] = [link.to, link.from]; }), /forward target/);
+  assert.throws(make(link => { link.from = 'opening'; }), /straight corridor/);
+  assert.throws(make((link, spec) => { spec.chapterLinks[0].to = spec.scenes[2].id; }), /forward target|adjacent/);
+  const canvas = planCanvas(config, proof);
+  assert.ok([...canvas.sceneLinks, ...canvas.chapterLinks].every(link => link.angle <= 10));
 });
 
 test('the camera cannot expose unfinished ink or stop on a clipped view', () => {
   const canvas = planCanvas(config, proof);
-  const preview = cameraPreview(canvas, config.preview.stops, config.preview.scene);
+  const preview = cameraPreview(canvas, config.preview);
   assert.ok(auditCamera(canvas, preview).seconds <= 30);
-  assert.throws(() => auditCamera(canvas, preview, (_id, n) => n > 0), /unfinished areas at frame 0/);
+  assert.throws(() => auditCamera(canvas, preview, (_id, n) => n > 0), /unfinished areas.*frame 0/);
   const badView = {
     ...preview.frames[0], camera: {...preview.frames[0].camera, x: preview.frames[0].camera.x + 20},
   };
-  assert.throws(() => auditCamera(canvas, {...preview, frames: [badView]}), /entire tile/);
+  assert.throws(() => auditCamera(canvas, {...preview, frames: [badView, ...preview.frames.slice(1)]}), /entire tile/);
+  const empty = {moving: true, camera: {x: -6000, y: -6000, w: 1920, h: 1080}};
+  const blankPause = [preview.frames[0], ...Array(13).fill(empty), ...preview.frames.slice(1)];
+  assert.throws(() => auditCamera(canvas, {...preview, frames: blankPause}), /more than 0.5 seconds/);
+  const outOfOrder = preview.frames.filter(frame => frame.stop !== 'opening');
+  assert.throws(() => auditCamera(canvas, {...preview, frames: outOfOrder}), /reading order/);
+  const revisited = [...preview.frames, preview.frames[0]];
+  assert.throws(() => auditCamera(canvas, {...preview, frames: revisited}), /reading order/);
 });
 
 test('ordinary wipes reject reused art while explicit discards are accepted', () => {
-  const discard = {tile: config.scenes[0].key, kind: 'draft', reused: false, parts: ['example']};
+  const discard = {tile: config.scenes[0].stops[0], kind: 'draft', reused: false, parts: ['example']};
   assert.throws(() => planCanvas({...config, discards: [{...discard, reused: true}]}, proof), /withdrawn ink/);
   assert.deepEqual(planCanvas({...config, discards: [discard]}, proof).discards, [discard]);
 });

@@ -1,48 +1,47 @@
 {
   "title": "型を決めずに拾う",
-  "minText": 14,
-  "minGap": 220,
-  "pitch": [2280, 1320],
-  "extra": [["title", -4560, -3960, 46], ["opening", -4560, -2640, 47]],
+  "titleMinText": 46,
+  "columns": 4,
+  "gap": 840,
+  "blockColumns": 2,
+  "blockGap": [1160, 1520],
+  "intro": ["title", "opening"],
   "scenes": [
     {
-      "id": "verb-triples", "heading": "動詞でつなぐ組", "origin": [0, 0],
-      "tiles": [["verb-triples-1", -1, -3], ["verb-triples-2", 0, -3], ["verb-triples-3", 0, -2],
-        ["verb-triples-4", 0, -1], ["verb-triples-5", -1, -1], ["verb-triples-6", -1, 0], ["verb-triples-7", 0, 0]],
-      "featured": ["verb-triples-4", "verb-triples-5", "verb-triples-6", "verb-triples-7"],
-      "key": "verb-triples-7",
-      "links": [["verb-triples-4", "verb-triples-5", "考えた"], ["verb-triples-5", "verb-triples-6", "見直す"],
-        ["verb-triples-6", "verb-triples-7", "試す"]]
+      "id": "verb-triples",
+      "stops": ["verb-triples-1", "verb-triples-2", "verb-triples-3", "verb-triples-4", "verb-triples-5", "verb-triples-6", "verb-triples-7"],
+      "links": [
+        {"from": "verb-triples-1", "to": "verb-triples-2", "caption": "verb-triples-2", "phrase": "つながりにします"},
+        {"from": "verb-triples-3", "to": "verb-triples-4", "caption": "verb-triples-4", "phrase": "同じやり方"},
+        {"from": "verb-triples-5", "to": "verb-triples-6", "caption": "verb-triples-6", "phrase": "整えました"}
+      ]
     },
     {
-      "id": "split-relations", "heading": "ばらばらになる矢印", "origin": [3288.889, 0],
-      "tiles": [["split-relations-1", 0, 0], ["split-relations-2", 1, 0]],
-      "featured": ["split-relations-1", "split-relations-2"], "key": "split-relations-1",
-      "links": [["split-relations-1", "split-relations-2", "迷う"]]
+      "id": "split-relations",
+      "stops": ["split-relations-1", "split-relations-2"],
+      "links": [{"from": "split-relations-1", "to": "split-relations-2", "caption": "split-relations-2", "phrase": "どの矢印"}]
     },
     {
-      "id": "learn-from-facts", "heading": "分かっている事実で教える", "origin": [0, 1850],
-      "tiles": [["learn-from-facts-1", -1, 0], ["learn-from-facts-2", -2, 0], ["learn-from-facts-3", -1, 1],
-        ["learn-from-facts-4", -2, 1], ["learn-from-facts-5", 0, 0],
-        ["learn-from-facts-6", -1, 2], ["learn-from-facts-7", 0, 1]],
-      "featured": ["learn-from-facts-1", "learn-from-facts-3", "learn-from-facts-5", "learn-from-facts-7"],
-      "key": "learn-from-facts-5",
-      "links": [["learn-from-facts-1", "learn-from-facts-3", "集める"], ["learn-from-facts-1", "learn-from-facts-5", "学ぶ"],
-        ["learn-from-facts-5", "learn-from-facts-7", "確かめる"]]
+      "id": "learn-from-facts",
+      "stops": ["learn-from-facts-1", "learn-from-facts-2", "learn-from-facts-3", "learn-from-facts-4", "learn-from-facts-5", "learn-from-facts-6", "learn-from-facts-7"],
+      "links": [
+        {"from": "learn-from-facts-2", "to": "learn-from-facts-3", "caption": "learn-from-facts-3", "phrase": "文を集め"},
+        {"from": "learn-from-facts-3", "to": "learn-from-facts-4", "caption": "learn-from-facts-4", "phrase": "学ぶ例"}
+      ]
     },
     {
-      "id": "score-triples", "heading": "確からしさの点を付ける", "origin": [3288.889, 1850],
-      "tiles": [["score-triples-1", 2, 0], ["score-triples-2", 2, 1], ["score-triples-3", 0, 0], ["score-triples-4", 1, 0],
-        ["score-triples-5", 2, 2], ["score-triples-6", 1, 1], ["score-triples-7", 0, 1], ["score-triples-8", 0, 2]],
-      "featured": ["score-triples-3", "score-triples-4", "score-triples-6", "score-triples-7"], "key": "score-triples-3",
-      "links": [["score-triples-3", "score-triples-4", "点を付ける"], ["score-triples-4", "score-triples-6", "集める"],
-        ["score-triples-6", "score-triples-7", "持ち越す"]]
+      "id": "score-triples",
+      "stops": ["score-triples-1", "score-triples-2", "score-triples-3", "score-triples-4", "score-triples-5", "score-triples-6", "score-triples-7", "score-triples-8"],
+      "links": [
+        {"from": "score-triples-1", "to": "score-triples-2", "caption": "score-triples-2", "phrase": "確かな組"},
+        {"from": "score-triples-3", "to": "score-triples-4", "caption": "score-triples-4", "phrase": "点を出しました"}
+      ]
     }
   ],
-  "chapterLinks": [["verb-triples-7", "split-relations-1", "比べる"], ["split-relations-1", "learn-from-facts-5", "そろえる"],
-    ["learn-from-facts-5", "score-triples-3", "見分ける"]],
-  "preview": {
-    "scene": "verb-triples",
-    "stops": ["verb-triples-1", "verb-triples-2", "verb-triples-3", "verb-triples-4", "verb-triples-5", "verb-triples-6", "verb-triples-7"]
-  }
+  "chapterLinks": [
+    {"from": "verb-triples", "to": "split-relations", "caption": "split-relations-1", "phrase": "別々の矢印"},
+    {"from": "learn-from-facts", "to": "score-triples", "caption": "score-triples-1", "phrase": "点を付けます"}
+  ],
+  "preview": "verb-triples",
+  "discards": []
 }

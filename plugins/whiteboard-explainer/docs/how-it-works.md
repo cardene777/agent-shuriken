@@ -10,7 +10,7 @@ For a phrase pointing to the board, add `pointsTo` with the literal `phrase` and
 
 The board model turns each chapter into a 3840 × 2160 sheet with up to four scenes. A scene can specify two cards, each with an icon, title, and up to two short lines. Card styles include a question bubble, a folded document, and a marked result. A final caption with `"view": "whole"` pulls back to show the whole sheet and its overview strip.
 
-For approved composed stops, `retained-canvas.cjs` plans fixed 16:9 tiles, scene cameras and a wider chapter camera. Choose the scene and chapter keys before planning the shots. The check measures tile clearance, caption-free artwork coverage, complete tile visibility at rest, and pull-back text size. Canvas approvals use the `canvas` phase of the ledger, which also requires the existing still approvals.
+For approved composed stops, `retained-canvas.cjs` places the title and caption tiles in a reading-order grid and frames every scene from those coordinates. It generates consecutive readable groups when a scene needs them. The checks cover order, gutter and enclosure clearance, caption-derived links, complete tiles at rest, and the length of blank travel. Canvas approvals use the `canvas` phase of the ledger, which also requires the existing still approvals.
 
 Run `python3 examples/knowledge-graph/render-canvas-sample.py <review> <scratch>/ch3-canvas` from the plugin directory to build the chapter 3 sample. It reads the approved stills under `<review>` and uses Pillow, Fontconfig and FFmpeg to measure rendered text and camera frames. The review HTML is written next to the asset folder.
 

@@ -26,6 +26,6 @@
     {"id":"arrowheads","decision":"Keep symmetric arrow wings fully visible on the true terminal tangent and clear of boxes.","check":"arrowheads","phase":"proof","legacyBaseline":true},
     {"id":"complete-rest","decision":"Keep every part complete through the final resting frame. Erase only after the corresponding narration ends.","check":"completeRest","phase":"video","legacyBaseline":true},
     {"id":"small-counts","decision":"Draw individually counted sets of up to five items.","check":"smallCount","phase":"proof","legacyBaseline":true},
-    {"id":"retained-canvas","decision":"Retain approved stops on one canvas and move the camera between complete drawings. Fit readable scene and chapter pull-backs around the relevant tiles. Erase only explicitly discarded ink.","check":"retainedCanvas","phase":"canvas"}
+    {"id":"retained-canvas","decision":"Keep approved stops in a fixed reading-order grid with the title first and one heading per scene block. Frame consecutive readable groups and the complete scene and chapter on the same canvas. Links use narration phrases and straight gutters. Limit empty camera travel to half a second and erase only explicitly discarded ink.","check":"retainedCanvas","phase":"canvas"}
   ]
 }
