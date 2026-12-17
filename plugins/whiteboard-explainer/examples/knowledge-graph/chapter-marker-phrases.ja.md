@@ -11,7 +11,18 @@
     "documents-2-": "答えを探します"
   },
   "split-answer-caption-2": {"documents-1-": "賞を受けた"},
+  "forced": {
+    "split-answer-caption-5": {
+      "documents-1-quote-0": "マリー・キュリー",
+      "documents-1-": "3つの文書"
+    },
+    "bootstrap-patterns-caption-4": {
+      "top-0-": "誰々は、何々を見つけた"
+    }
+  },
   "deferred": {
+    "read-by-pattern-caption-3": [{"prefix": "example-0-", "cue": "read-by-pattern-caption-3-part-2"}],
+    "where-patterns-stop-caption-1": [{"prefix": "source-0-", "cue": "where-patterns-stop-caption-1-part-2"}],
     "split-answer-caption-1": [{"prefix": "documents-1-", "cue": "split-answer-caption-2"}]
   }
 }

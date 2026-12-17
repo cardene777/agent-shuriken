@@ -14,7 +14,11 @@ When parallel items form a stack of text lines, draw a round, filled dot in the 
 
 Frame the finished part and its heading before the first stroke. Draw each item at its final position and hold the same camera through the entire drawing, including pauses between narrated steps. The sole exception is a single pull-back to fit new ink that would fall outside the current frame. Record what needs room and complete the move before starting the new ink. If the complete drawing cannot fit at a readable size, split it into parts.
 
-Center finished ink on the whole 16:9 frame to within 1.5% of each axis. Leave at least 24 px above the caption band and keep board text at least 32 px at 1920×1080. Check caption clearance and drift on every decoded settled frame, including intermediate states. Hold for at least 0.6 seconds after speech and drawing. The camera stays fixed while an intermediate composition is still incomplete.
+Center finished ink on the whole 16:9 frame to within 1.5% of each axis. Leave at least 24 px above the caption band and keep board text at least 32 px at 1920×1080. Check caption clearance and drift on every decoded settled frame, including intermediate states. The camera stays fixed while an intermediate composition is still incomplete.
+
+Schedule pen work during the line it illustrates. Lift the pen in longer gaps within that line. Use normal stroke durations when they fit and accelerate only to fit readable animation into the available speech. If that cannot fit, distribute the work over consecutive lines that discuss the same item. Place the wipe in the pause or at the start of the following line. Keep the gap between lines at 0.6 seconds or less. Trim long quiet spans when reusing verified audio and preserve the speech samples. Complete the closing drawing while the narration is still speaking so it can hold through the final second.
+
+The default video check aligns actions to speech and measures the decoded audio at −40 dB. A silent span of at least 0.8 seconds fails when the pen or eraser moves. A silent span over one second fails outside the opening title and last second. Allow two frames of timing tolerance only for the silence that reaches the end of the encoded audio.
 
 Scope every fix to the reported flaw and run the approved checks on every part before delivery. The default video check replays all recorded camera transforms. It checks every part's completed proof with the pixel hash in `approved-final-frames.json` and compares the emitted video to the proof. Keep the approved reference from the previous revision for every untouched part. Refresh only the approved reference for a part whose final appearance is intentionally changed.
 
@@ -38,7 +42,7 @@ Connect a tree's parent bottom center to the child top center. Use facing edge c
 
 Sample every drawing frame at fractional progress along the original curve. The pen follows its tangent. Compare turns between adjacent pen-tip positions against turns on the source stroke. An intended corner in the ink permits the corresponding turn.
 
-Keep the chapter one drawing cadence within 5% in every scene, including imported artwork. If speech ends first, add only the silence needed to finish drawing before the next view. Shift later cues and their captions together. Hide the caption when its cue ends, and verify the exported audio and captions at the shifted times.
+For the earlier retained-board delivery path, keep the chapter one drawing cadence within 5% in every scene, including imported artwork. If speech ends first, add only the silence needed to finish drawing before the next view. Shift later cues and their captions together. Hide the caption when its cue ends, and verify the exported audio and captions at the shifted times.
 
 For the preserved chapter one export, identify ledger checks that inherit approved legacy artwork. Verify the preserved pixels independently of the new pen and audit its actual captions, title, eraser events and drawing schedule.
 

@@ -1,10 +1,12 @@
 import {auditDrawingCameras, blendCamera, cameraSpans, containsBoardInk, frameIsCentered, inkEdges as edges, planDrawingCamera}
   from '../../engine/scripts/free-drawing-camera.cjs';
+import {auditSpokenTimeline, fitSpokenDrawing} from '../../engine/scripts/spoken-drawing.cjs';
 import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
 export const fps = 30;
-export const settleFrames = 18;
-export const finalHold = 75;
+export const settleFrames = 6;
+export const finalHold = fps;
+const closingUnderSpeech = fps * 1.5;
 
 export const paths = [
   {lines: [['title', 'chapter-title']]},
@@ -101,12 +103,12 @@ export const connectorPhrases = {
   'score-triples-4': {'\u7d44\u3054\u3068\u306b\u4fe1\u983c\u5ea6\u3092\u6c42\u3081\u307e\u3057\u305f': ['merge-reading-0', 'merge-reading-1', 'merge-reading-2']},
 };
 
-function markerWindows(activePhrases, phrases, chapterMotion) {
+function markerWindows(activePhrases, phrases, chapterMotion, speechBegin, delay) {
   const windows = [];
   for (const [phrase, ids] of Object.entries(activePhrases).sort(([a], [b]) => phrases[a][0] - phrases[b][0])) {
     const [onset, latest] = phrases[phrase].map(seconds => seconds * fps);
     const earliest = chapterMotion ? Math.round(onset) : Math.ceil(onset);
-    const first = Math.max(earliest, chapterMotion ? (windows.at(-1)?.end ?? 0) : 0);
+    const first = Math.max(earliest + delay, speechBegin, windows.at(-1)?.end ?? 0);
     const minimum = chapterMotion ? 2 : 3;
     const slot = Math.min(ids.length > 2 && chapterMotion ? 2 : ids.length > 1 ? 3 : 8,
       Math.floor((latest - first) / ids.length));
@@ -118,13 +120,6 @@ function markerWindows(activePhrases, phrases, chapterMotion) {
     }
   }
   return windows;
-}
-
-function clearOfMarker(cursor, span, windows) {
-  for (const marker of windows) {
-    if (cursor <= marker.end && cursor + span >= marker.start - 1) cursor = marker.end + 1;
-  }
-  return cursor;
 }
 
 export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, annotations = []) {
@@ -170,7 +165,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const {left, right, top, bottom} = lastBounds;
       const area = {x: (left + right) / 2, y: (top + bottom) / 2, w: right - left + 14, h: bottom - top + 14};
       const start = index;
-      const wipeFrames = part === 1 ? 20 : 32;
+      const wipeFrames = 9;
       let sample;
       for (let t = 1; t < wipeFrames; t++) {
         if (t === Math.floor(wipeFrames / 2)) sample = frames.length;
@@ -201,7 +196,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const completeBounds = edges(painted);
       if (pullBack?.at === id) {
         const start = index;
-        const duration = Math.max(15, Math.min(30, Math.ceil(Math.log2(plan.fixed.width / camera.width) * 30)));
+        const duration = 9;
         for (let t = 1; t <= duration; t++) {
           const x = t / duration;
           add(blendCamera(camera, plan.fixed, x * x * (3 - 2 * x)), part);
@@ -212,34 +207,43 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       }
       if (!containsBoardInk(camera, completeBounds)) throw new Error('New ink needs room before drawing in ' + id);
       const bounds = completeBounds;
-      const speechFrames = Math.ceil(clips[id].seconds * fps);
-      const pace = strokes => strokes.reduce((duration, stroke) => duration + stroke.duration + 1, 0);
-      const lastConnector = selected.findLastIndex(stroke => stroke.connector);
-      let lead = chapterMotion ? Math.max(0, lastConnector < 0 ? 0 : pace(selected.slice(0, lastConnector)) - speechFrames + 12,
-        ...Object.entries(activePhrases).flatMap(([phrase, ids]) =>
-        ids.map(key => {
-          const position = selected.findIndex(stroke => stroke.id === byId.get(key).highlightFor);
-          return position < 0 ? 0 : pace(selected.slice(0, position + 1)) - Math.ceil(phrases[id][phrase][0] * fps) + 3;
-        }))) : 0;
-      const windows = markerWindows(activePhrases, phrases[id], chapterMotion);
+      const clip = clips[id];
+      const start = index, speechEnd = start + Math.ceil(clip.seconds * fps);
+      const begin = Math.ceil((clip.speechEdit?.onset ?? 0) * fps);
+      const ends = Math.min(Math.floor((clip.speechEdit?.ends ?? clip.seconds) * fps),
+        id === lines.at(-1).id ? speechEnd - start - closingUnderSpeech : Infinity);
+      const pauses = (clip.speechEdit?.pauses ?? []).map(([a, b]) =>
+        ({start: Math.floor(a * fps), end: Math.ceil(b * fps)}));
+      const timed = new Map();
+      for (const [phrase, ids] of Object.entries(spokenConnectors[id] ?? {})) {
+        const [onset, latest] = phrases[id][phrase];
+        for (const arrow of ids) timed.set(arrow, {at: Math.ceil(onset * fps), until: Math.min(ends, Math.ceil(latest * fps))});
+      }
       const annotationWindows = cueNotes.flatMap(note => {
-        let start = Math.round(phrases[id][note.phrase][0] * fps);
+        let time = Math.max(begin, Math.round(phrases[id][note.phrase][0] * fps));
         return note.ink.map(key => {
-          const window = {id: key, start, end: start + byId.get(key).duration};
-          start = window.end + 1;
+          const window = {id: key, start: time, end: time + Math.max(2, Math.floor(byId.get(key).duration * .5))};
+          time = window.end;
           return window;
         });
       });
-      const protectedWindows = [...windows, ...annotationWindows].sort((a, b) => a.start - b.start);
-      if (protectedWindows.some((window, i) => i && window.start < protectedWindows[i - 1].end)) {
-        throw new Error('Two spoken drawing actions compete for the pen in ' + id);
-      }
-      if ((chapterMotion && windows.length) || cueNotes.length) {
-        const targets = new Map(windows.map(window => [byId.get(window.id).highlightFor, window.start]));
+      let fitted;
+      for (let delay = 0; delay <= 4 && !fitted; delay++) {
+        let windows;
+        try {
+          windows = markerWindows(activePhrases, phrases[id], chapterMotion, begin, delay);
+        } catch {
+          continue;
+        }
+        const reservations = [...windows, ...annotationWindows].sort((a, b) => a.start - b.start);
+        if (reservations.some((window, i) => window.end > ends || (i && window.start < reservations[i - 1].end) ||
+            pauses.some(pause => window.start < pause.end && window.end > pause.start))) continue;
+        const blocked = [...pauses, ...reservations].sort((a, b) => a.start - b.start);
+        const deadlines = new Map(windows.map(window => [byId.get(window.id).highlightFor, window.start]));
         for (const note of cueNotes) {
           const deadline = annotationWindows.find(window => window.id === note.ink[0]).start;
           for (const stroke of note.subjects) {
-            if (!scheduled.has(stroke)) targets.set(stroke, Math.min(targets.get(stroke) ?? deadline, deadline));
+            if (!scheduled.has(stroke)) deadlines.set(stroke, Math.min(deadlines.get(stroke) ?? deadline, deadline));
           }
         }
         for (const peers of completeBeforePointing) {
@@ -247,69 +251,32 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
           if (!starts.length) continue;
           const last = Math.min(...starts);
           for (const stroke of peers.filter(stroke => !stroke.marker && !stroke.connector)) {
-            if (!scheduled.has(stroke.id)) targets.set(stroke.id, Math.min(targets.get(stroke.id) ?? last, last));
+            if (!scheduled.has(stroke.id)) deadlines.set(stroke.id, Math.min(deadlines.get(stroke.id) ?? last, last));
           }
         }
-        // A preceding swipe can occupy the pen when the next word was meant to
-        // be written. Move spoken playback back only as far as these windows need.
-        while (true) {
-          let cursor = -lead, deficit = 0;
-          for (const stroke of selected) {
-            if (stroke.connector) break;
-            const end = clearOfMarker(cursor, stroke.duration, protectedWindows) + stroke.duration;
-            if (targets.has(stroke.id)) deficit = Math.max(deficit, end - targets.get(stroke.id));
-            cursor = end + 1;
-          }
-          if (!deficit) break;
-          lead += deficit + 1;
-        }
+        const regular = fitSpokenDrawing(selected, {begin, end: ends, reservations: blocked, deadlines, timed, fps});
+        if (regular) fitted = {regular, windows, reservations};
       }
-      const start = index + lead, speechEnd = start + speechFrames;
-      const reserved = [], timed = new Map(), phraseMarks = [];
-      const schedule = action => { actions.push(action); scheduled.set(action.id, action); };
-      for (const window of windows) {
-        const stroke = byId.get(window.id);
-        if (!stroke?.marker || scheduled.has(window.id)) throw new Error('Invalid marker: ' + window.id);
+      if (!fitted) throw new Error('Drawing exceeds spoken span at the readable speed limit: ' + id +
+        ' (' + selected.length + ' strokes, ' + begin + '–' + ends + ' frames; ' + JSON.stringify(activePhrases) + ')');
+      for (const window of [...fitted.regular, ...fitted.reservations]) {
+        if (scheduled.has(window.id)) throw new Error('Stroke scheduled twice: ' + window.id);
         const action = {part, id: window.id, start: start + window.start, end: start + window.end};
-        schedule(action);
-        reserved.push(action);
-        phraseMarks.push({...action, onset: start + window.onset, latest: start + window.latest,
+        actions.push(action);
+        scheduled.set(action.id, action);
+      }
+      for (const window of fitted.windows) {
+        const stroke = byId.get(window.id);
+        const action = scheduled.get(window.id);
+        if (!stroke?.marker || !(scheduled.get(stroke.highlightFor)?.end <= action.start)) {
+          throw new Error('Marker precedes its text: ' + window.id);
+        }
+        markers.push({...action, onset: start + window.onset, latest: start + window.latest, camera,
           bounds: stroke.bounds, tint: window.id.includes('-type-highlight-')});
       }
-      for (const window of annotationWindows) {
-        const action = {part, id: window.id, start: start + window.start, end: start + window.end};
-        schedule(action);
-        reserved.push(action);
-      }
-      reserved.sort((a, b) => a.start - b.start);
-      for (const [phrase, ids] of Object.entries(spokenConnectors[id] ?? {})) {
-        const [onset, latest] = phrases[id][phrase];
-        for (const arrow of ids) timed.set(arrow, {at: start + Math.ceil(onset * fps), until: start + latest * fps});
-      }
-      let cursor = index;
-      for (const [i, stroke] of selected.entries()) {
-        const phrase = timed.get(stroke.id);
-        cursor = Math.max(cursor, phrase?.at ?? cursor);
-        if (chapterMotion && stroke.connector) cursor = Math.max(cursor, start);
-        // Keep the dot and first word together when a marker has reserved part of the cue.
-        const next = selected[i + 1];
-        const span = stroke.duration + (stroke.bulletFor === next?.id && next ? 1 + next.duration : 0);
-        cursor = clearOfMarker(cursor, span, reserved);
-        if (phrase && cursor >= phrase.until) throw new Error('Connector misses its spoken phrase: ' + stroke.id);
-        if (chapterMotion && stroke.connector && cursor >= speechEnd) {
-          throw new Error(stroke.id + ': connector falls after ' + id);
-        }
-        schedule({part, id: stroke.id, start: cursor, end: cursor + stroke.duration});
-        cursor += stroke.duration + 1;
-      }
-      for (const marker of phraseMarks) {
-        const text = byId.get(marker.id).highlightFor;
-        if (!(scheduled.get(text)?.end <= marker.start)) throw new Error('Marker precedes its text: ' + marker.id);
-      }
-      const finished = Math.max(cursor, ...reserved.map(marker => marker.end));
-      const hold = id === lines.at(-1).id ? finalHold : settleFrames;
-      const end = Math.max(speechEnd, finished) + hold;
-      for (const marker of phraseMarks) markers.push({...marker, camera});
+      const finished = Math.max(start, ...[...fitted.regular, ...fitted.reservations].map(action => start + action.end));
+      const hold = id === lines.at(-1).id ? finalHold : whole && lineIndex === visitLines.length - 1 ? 3 : settleFrames;
+      const end = speechEnd + hold;
       const drawFrame = text => {
         const age = index - start;
         if ([8, Math.floor((finished - start) / 2)].includes(age)) {
@@ -324,10 +291,8 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
         }
         add(camera, part, text);
       };
-      while (index < start) drawFrame('');
       while (index < Math.min(speechEnd, finished)) drawFrame(caption);
       if (index < speechEnd) add(camera, part, caption, speechEnd - index);
-      while (index < finished) drawFrame('');
       const crossStrokes = selected.filter(stroke => /-cross-(down|up)$/u.test(stroke.id));
       const cross = crossStrokes.length ? edges(crossStrokes.map(stroke => stroke.bounds)) : undefined;
       if (cross) {
@@ -343,13 +308,14 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
     if (whole) {
       // The final cue already shares this camera with the entire drawing.
       rests.push({id: 'part-' + part + '-whole', decoded: index, frame: frames.length, part, camera,
-        end: index + 35, bounds: plan.complete});
-      add(camera, part, '', 35);
+        end: index + 3, bounds: plan.complete});
+      add(camera, part, '', 3);
     }
     lastCamera = camera;
     if (scheduled.size !== all.length) throw new Error('Unscheduled strokes: ' + all.filter(s => !scheduled.has(s.id)).map(s => s.id));
   }
   if (cues.map(cue => cue.id).join() !== lines.map(line => line.id).join()) throw new Error('Wrong narration order');
+  auditSpokenTimeline(cues, actions, wipes, clips, fps);
   const cameraProof = {spans: cameraSpans(frames, counts), plans, actions};
   const cameraAudit = auditDrawingCameras(cameraProof.spans, plans, moves, actions);
   return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, cameraAudit, cameraProof, length: index};

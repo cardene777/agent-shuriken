@@ -22,7 +22,7 @@ const entranceOrder = {
   2: [
     ['chapter-title'], ['source pattern read result extract'],
     ['small large more', 'reader/reader-0* delegate', 'reader/reader-1*'],
-    ['', 'example', 'slots person place thing type'],
+    ['example', '', 'slots person place thing type'],
     ['source person place thing', 'place-edge thing-edge'],
     ['source mismatch/mismatch-1*', 'mismatch/mismatch-0*', 'pattern pair-person pair-object read-out'],
     ['author proposal author-paper', 'tool try'],
@@ -30,7 +30,7 @@ const entranceOrder = {
     ['top pattern', 'new-source pair-person pair-object left right relation'],
     ['known pattern discover again', 'dipre', 'snowball', 'source-rule'],
     ['wrong first first-link left right grow-left grow-right'],
-    ['', 'source slots person time award'],
+    ['source', 'slots person time award'],
     ['marie paris matter meet-place meet-thing', 'wife prize award', 'pierre radium discovery question/question-0* question/question-1*', 'question/question-2*'],
     ['sentence pattern different', 'next'],
   ],
@@ -128,8 +128,9 @@ export function chapterMarkerPhrases(number, geometry, {paths, references}, clip
       if (!id) throw new Error('No eligible marker cue for ' + word.id);
       const reference = Object.entries(references[id] ?? {}).find(([prefix]) => word.id.startsWith(prefix))?.[1]
         ?? references[number].find(phrase => clips[id].text.includes(phrase));
-      const phrase = exact ? word.text.content : reference ??
-        clips[id].text.split(/[\u3001\u3002]/u).find(fragment => fragment.length >= 5);
+      const forced = Object.entries(references.forced?.[id] ?? {}).find(([prefix]) => word.id.startsWith(prefix))?.[1];
+      const phrase = forced ?? (exact ? word.text.content : reference ??
+        clips[id].text.split(/[\u3001\u3002]/u).find(fragment => fragment.length >= 5));
       if (!phrase) throw new Error('No spoken reference for ' + word.id);
       const cue = markers[id] ??= {};
       (cue[phrase] ??= []).push(mark.id);

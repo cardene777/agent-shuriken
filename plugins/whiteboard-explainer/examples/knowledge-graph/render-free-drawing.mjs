@@ -26,6 +26,7 @@ const {openBrowser, renderFrames, selectComposition} = require('@remotion/render
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const {authoredLines} = require(join(engine, 'scripts/authored-chapter.cjs'));
 const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/check-final-drawings.cjs'));
+const {afterPauseEdits} = require(join(engine, 'scripts/spoken-drawing.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
@@ -45,7 +46,7 @@ await mkdir(cache, {recursive: true});
 const motion = number ? await approvedChapterMotion(example, engine, number, voice, cache) : null;
 const chapter = motion?.chapter ?? await json(join(example, 'chapter-three.json'));
 const lines = motion?.lines ?? authoredLines(chapter);
-const clips = {};
+let clips = {};
 for (const {id, text} of lines) {
   const clip = (motion?.clips ?? voice.clips)[id];
   if (!clip || clip.text !== text || clip.trials.at(-1)?.status !== 'match' ||
@@ -95,11 +96,17 @@ try {
     cached[key] = phrases[id];
   }
   await writeFile(phraseCache, JSON.stringify(cached));
+  const unpaced = clips;
+  clips = JSON.parse(execFileSync('python3', [join(engine, 'scripts/reuse-spoken-audio.py'), join(cache, 'paced')],
+    {input: JSON.stringify(clips), encoding: 'utf8', maxBuffer: 4 * 1024 * 1024}));
+  const aligned = Object.fromEntries(Object.entries(phrases).map(([id, wanted]) => [id,
+    Object.fromEntries(Object.entries(wanted).map(([phrase, range]) =>
+      [phrase, range.map(seconds => afterPauseEdits(seconds, unpaced[id].speechEdit ? [] : clips[id].speechEdit?.removed ?? []))]))]));
   const series = readingSeries(chapter.number);
-  const timeline = cameraTimeline(geometry, lines, clips, phrases, motion && {paths: motion.paths, markers, series}, annotations);
+  const timeline = cameraTimeline(geometry, lines, clips, aligned, motion && {paths: motion.paths, markers, series}, annotations);
   const connectorEnds = checkConnectorEnds(geometry, timeline.actions,
     (await json(join(example, 'connector-ends.json')))[chapter.number]);
-  const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, phrases, fps);
+  const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, aligned, fps);
   const headingsAudit = headings.flatMap((heading, i) => {
     const {leading = [], questionHeading} = motion?.headlines[i] ?? {};
     return headingProblems(heading, leading, questionHeading).map(problem => ({heading, problem}));
@@ -127,6 +134,7 @@ try {
   verifyApprovals(join(example, 'approved.json'), {
     boardLettering: typography.family === 'system-ui, sans-serif' && typography.minimumContrast >= minimumBoardContrast &&
       typography.minimumSize >= minimumBoardText,
+    spokenDrawing: true,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
     boundDrawnConnectors: connectorEnds.connectors > 0 && !connectorEnds.problems.length,
     fullFrameCentering: finalDrawingRests(timeline.rests).every(({camera, bounds}) => frameIsCentered(camera, bounds)),
@@ -212,7 +220,7 @@ try {
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
         ...(motion && {cueTexts: lines.map(line => line.text)}),
-        cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, phraseRanges: phrases}}, null, 2) + '\n');
+        cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, phraseRanges: aligned}}, null, 2) + '\n');
     console.log(file);
   }
   }

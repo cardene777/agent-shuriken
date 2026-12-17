@@ -4,6 +4,7 @@ const {execFileSync} = require('node:child_process');
 const {join} = require('node:path');
 const {authoredLines} = require('./authored-chapter.cjs');
 const {captionMetrics, captionProblems, rgbFrame} = require('./check-presentation.cjs');
+const {auditSpokenTimeline, checkRenderedNarration} = require('./spoken-drawing.cjs');
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
 const {voiceVideoName} = require('./narration.cjs');
@@ -102,7 +103,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     if (cue.id !== line.id || clip.text !== line.text || clip.trials.at(-1)?.status !== 'match' ||
         digest(clip.file) !== clip.sha256 || cue.end - cue.start !== Math.ceil(clip.seconds * fps) ||
         (i > 0 && cue.start < cues[i - 1].end) || !rest ||
-        rest.end - Math.max(cue.end, rest.finished) < Math.ceil(.6 * fps)) {
+        rest.end <= Math.max(cue.end, rest.finished)) {
       throw new Error('Invalid speech or camera hold: ' + line.id);
     }
     const spoken = at(file, Math.floor((cue.start + cue.end) / 2), fps);
@@ -154,7 +155,9 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   }
   for (const sample of drawingSamples) {
     const reference = rgbFrame(join(folder, sample.id + '.png'));
-    const match = restMatch(reference, at(file, sample.decoded, fps));
+    const actual = at(file, sample.decoded, fps);
+    if (!hasBoardInk(reference) && !hasBoardInk(actual)) continue;
+    const match = restMatch(reference, actual);
     if (match.edgeDelta > 5 || match.inkMatch < .94) {
       throw new Error(sample.id + ': drawing frame differs from its fixed-camera proof: ' + JSON.stringify(match));
     }
@@ -184,8 +187,11 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     }
   }
   const last = rests.at(-1);
-  const lastSecond = checkClosingOverview(file, folder, {...last, rest: last.decoded},
+  const lastSecond = checkClosingOverview(file, folder, {...last, rest: last.finished},
     cues.at(-1).end, fps, last.id + '.png');
+  auditSpokenTimeline(cues, cameraProof.actions, plan.wipes, clips, fps);
+  const silence = checkRenderedNarration(file, {duration: report.duration, fps,
+    opening: cues[0].id === 'title' ? cues[0] : null, actions: cameraProof.actions, wipes: plan.wipes});
   const speechSync = JSON.parse(execFileSync('python3', [join(__dirname, 'check-retained-audio.py'), file],
     {input: JSON.stringify({cues, clips, fps}), encoding: 'utf8'}));
   const centering = JSON.parse(execFileSync('python3', [join(__dirname, 'check-settled-camera.py'), file],
@@ -196,7 +202,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     minInkMatch: Math.min(...restResults.map(sample => sample.inkMatch)),
     timedMarkers: freeDrawing.markers.length, wipes: plan.wipes.length, motivatedMoves: plan.moves.length,
     cameraAudit: plan.cameraAudit, drawingSamples: drawingSamples.length, typography,
-    centering, unchangedFinals, crossRatios, speechSync, lastSecond, deliveryFormat: true};
+    centering, unchangedFinals, crossRatios, speechSync, silence, lastSecond, deliveryFormat: true};
 }
 
 function recordedLines(chapter, cues, clips) {
