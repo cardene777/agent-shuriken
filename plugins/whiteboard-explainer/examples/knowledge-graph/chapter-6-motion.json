@@ -91,10 +91,10 @@
       "contradiction",
       "hold",
       "supports",
+      "conflicting-clue",
       "defer"
     ],
     "decide-identity-6": [
-      "one-fact",
       "review",
       "check-records"
     ],
@@ -123,9 +123,7 @@
       "doc1",
       "studies"
     ],
-    "follow-answer-5": [
-      "scope"
-    ],
+    "follow-answer-5": [],
     "follow-answer-6": [
       "question",
       "trace",
@@ -217,6 +215,10 @@
       "defer-0": [
         "contradiction-0-rim",
         "hold-0-rim"
+      ],
+      "conflicting-clue-0": [
+        "confidence-0-rim",
+        "contradiction-0-rim"
       ],
       "check-records-0": [
         "hold-0-rim",

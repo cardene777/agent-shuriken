@@ -33,3 +33,5 @@
 | 5 | 2 | both-voices | None after final delivery verification. | Female 135.70 s and male 128.77 s. All 52 cue-boundary audio checks passed with 0 ms maximum offset, and both encodes passed. | pass |
 | 5 | 2 | regression | None after rechecking the package. | Ran the privacy audit and matched the prior ten video hashes. The 12 new completed views have identical proof hashes across voices. | pass |
 | 5 | 2 | review-player | None in headless playback. | Switched through all six chapters in both voices and observed decoded frames and advancing playback. | pass |
+| 5 | 3 | video-evidence | Two unbound explanatory boxes remained in the confidence and answer drawings. | Replaced the first with a spoken pointer and a bound decision route. Dropped the second and marked the evidence and location directly. | open |
+| 5 | 4 | video-evidence | None in the revised decoded frames and both media gates. | Checked every chapter for the same problem and fixed the chapter 5 badge. The ten unaffected chapter 6 finals match both previous proofs pixel for pixel. | pass |

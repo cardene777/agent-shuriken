@@ -12,7 +12,7 @@
   {"title":"共同研究者は別の人","lines":["decide-identity-1","decide-identity-2","decide-identity-3"],"structure":"パリと放射能は共通の手がかりとして一か所に置く。二人から共通の受賞へ別々に矢印を引く。下は共同研究を示す。同じ名字や受賞で一人にまとめる案に×を付ける。"},
   {"title":"信頼度に応じて確かめる","lines":["decide-identity-4","decide-identity-5","decide-identity-6"],"structure":"呼び名を結ぶ記録と食い違いを分けて示す。同じ事実に印を重ねず、保留した組は人が元の記録を見直す方向を矢印で示す。"},
   {"title":"一人に二つの呼び名を残す","lines":["decide-identity-7","decide-identity-8"],"structure":"同じ人と確認した二つの名前から、一人分のノードへ矢印を集める。元の呼び名と根拠が残る位置を示す。"},
-  {"title":"1903年に賞を受けた人はどこで研究した？","questionHeading":true,"lines":["follow-answer-1","follow-answer-2","follow-answer-3","follow-answer-4","follow-answer-5"],"structure":"文書2の賞を左、一人にまとめた名前を中央、文書1の研究先を右に置く。二本とも関係の向きに描き、受賞の矢印は逆に、研究先の矢印は順にマーカーでたどる。「三つの文書の例」と添える。"},
+  {"title":"1903年に賞を受けた人はどこで研究した？","questionHeading":true,"lines":["follow-answer-1","follow-answer-2","follow-answer-3","follow-answer-4","follow-answer-5"],"structure":"文書2の賞を左、一人にまとめた名前を中央、文書1の研究先を右に置く。二本とも関係の向きに描き、受賞の矢印は逆に、研究先の矢印は順にマーカーでたどる。答えが教材の文書に基づくことは台詞で伝える。"},
   {"title":"図をたどって質問に答える","lines":["follow-answer-6"],"structure":"質問を受け、図をたどり、答えを返す流れを左から右に並べる。"}
 ]
 ~~~

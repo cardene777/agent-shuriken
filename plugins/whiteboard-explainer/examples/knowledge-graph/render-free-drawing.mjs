@@ -35,6 +35,7 @@ const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/c
 const {rgbFrame} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {afterPauseEdits, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
+const {floatingNodeProblems} = require(join(engine, 'scripts/free-drawing-nodes.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {checkProjectTerms} = require(join(engine, 'scripts/script-terms.cjs'));
 const scriptTerms = checkProjectTerms(example, true);
@@ -129,19 +130,22 @@ try {
   const timeline = cameraTimeline(geometry, lines, clips, aligned,
     motion && {paths: motion.paths, markers, series, readingHolds: motion.readingHolds}, annotations, markers);
   const idleLines = spokenInkProblems(timeline.cues, timeline.actions, clips, fps);
-  const connectorEnds = checkConnectorEnds(geometry, timeline.actions, motion?.connectorEnds ??
-    (await json(join(example, 'connector-ends.json')))[chapter.number]);
+  const bindings = motion?.connectorEnds ?? (await json(join(example, 'connector-ends.json')))[chapter.number];
+  const roles = await json(join(example, 'box-roles.json'));
+  const nodeAudit = floatingNodeProblems(geometry, bindings, roles[chapter.number]);
+  if (nodeAudit.problems.length) throw new Error(JSON.stringify(nodeAudit));
+  const connectorEnds = checkConnectorEnds(geometry, timeline.actions, bindings);
   const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, aligned, fps);
   const headingsAudit = headings.flatMap((heading, i) => {
     const {leading = [], questionHeading} = motion?.headlines[i] ?? {};
     return headingProblems(heading, leading, questionHeading).map(problem => ({heading, problem}));
   });
   if (mode === '--audit') {
-    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit, connectorEnds, idleLines}));
+    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit, connectorEnds, nodeAudit, idleLines}));
     if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length || idleLines.length) process.exitCode = 1;
   } else {
     if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length || idleLines.length) {
-      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit, connectorEnds, idleLines}));
+      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit, connectorEnds, nodeAudit, idleLines}));
     }
     await render(timeline, clips, readingOrder, headingsAudit, connectorEnds);
   }
@@ -163,6 +167,7 @@ try {
     spokenInkOnset: idleLines.length === 0,
     definedFieldTerms: scriptTerms.terms > 0,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
+    noFloatingNodes: nodeAudit.problems.length === 0,
     boundDrawnConnectors: connectorEnds.connectors > 0 && !connectorEnds.problems.length,
     fullFrameCentering: finalDrawingRests(timeline.rests).every(({camera, bounds}) => frameIsCentered(camera, bounds)),
     stackedLists: motion ? true : listBullets.length > 0,

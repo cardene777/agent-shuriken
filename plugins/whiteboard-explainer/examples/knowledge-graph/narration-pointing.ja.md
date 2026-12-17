@@ -94,6 +94,12 @@
       "d1-0-name"
     ],
     [
+      8,
+      "decide-identity-6",
+      "同じ事実は何度も数えず",
+      "firm-0"
+    ],
+    [
       10,
       "follow-answer-3",
       "賞から矢印を逆に",
@@ -106,6 +112,18 @@
       "先へたどります",
       "studies-0",
       "forward"
+    ],
+    [
+      10,
+      "follow-answer-5",
+      "この三つの文書で",
+      "doc1-0"
+    ],
+    [
+      10,
+      "follow-answer-5",
+      "パリ大学です",
+      "school-0"
     ]
   ]
 }

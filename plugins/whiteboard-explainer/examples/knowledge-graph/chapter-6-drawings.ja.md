@@ -946,9 +946,7 @@
     ],
     [
       "contradiction",
-      [
-        "one-fact"
-      ],
+      [],
       [
         "box",
         "記録の食い違い",
@@ -1012,22 +1010,16 @@
       ]
     ],
     [
-      "one-fact",
+      "conflicting-clue",
       [
-        "firm"
+        "confidence",
+        "contradiction"
       ],
       [
-        "box",
-        "同じ事実は一度",
-        811,
-        239,
-        370,
-        "ink",
-        null,
-        {
-          "size": 39,
-          "height": 70
-        }
+        "arrow",
+        "M456 337 Q547 416 604.5 401",
+        "straight",
+        "ink"
       ]
     ],
     [
@@ -1303,25 +1295,6 @@
           1093,
           434
         ]
-      ]
-    ],
-    [
-      "scope",
-      [
-        "doc1"
-      ],
-      [
-        "box",
-        "三つの文書の例",
-        1317,
-        588,
-        338,
-        "ink",
-        null,
-        {
-          "size": 39,
-          "height": 70
-        }
       ]
     ]
   ],

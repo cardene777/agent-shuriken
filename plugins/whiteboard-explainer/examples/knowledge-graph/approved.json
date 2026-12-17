@@ -8,6 +8,7 @@
     "approvedCorrection": "Separate the known-pair and new-pattern labels from the researchers below by at least one label text height."
   },
   "decisions": [
+    {"id":"no-floating-nodes","decision":"Give every graph node a bound arrow or leader. Check boxes independently of declared group attachments and accept other boxes only for a visibly attached label, heading, pattern slot, structured list item or source document.","check":"noFloatingNodes","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"chapter-step-review","decision":"Review generated narration, structure, drawings, motion and both videos in order. Keep each round in the chapter review log and advance only after all previous review points pass.","check":"chapterStepReview","phase":"sample","feature":"step-reviewed-delivery"},
     {"id":"defined-field-terms","decision":"Use established field terms in narration and on the board. Define each term in plain language at its first spoken use. Check the authored terminology list in story order, reject listed shape substitutes in narration, and keep standalone review copy in plain language before playback.","check":"definedFieldTerms","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"gothic-board-lettering","decision":"Use the original system Gothic for board headings, labels, boxes and source text, with the authored sizes and weights and at least 4.5:1 contrast. Keep subtitles in the existing face.","check":"boardLettering","phase":"sample","feature":"free-drawing-delivery"},

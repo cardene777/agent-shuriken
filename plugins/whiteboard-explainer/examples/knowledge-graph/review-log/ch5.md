@@ -35,3 +35,5 @@
 | 5 | 1 | both-voices | None in the media and speech checks. | Verified all 27 cue IDs and phoneme results in each track. Decoded speech matched the approved clips with zero cue offset, and both exports passed the delivery format checks. | pass |
 | 5 | 1 | regression | None in the chapter 1 to 4 rechecks. | Eight revised tracks passed the new ink-onset gate. All 37 untouched completed drawings matched their proof pixels. Their 74 decoded frames also matched the previous bounds with at least 99.70% ink overlap. | pass |
 | 5 | 1 | review-player | None during playback in the review page. | Switched between both voices in all five chapters and observed advancing decoded video frames on each track. | pass |
+| 5 | 2 | regression | The new enclosure audit found a detached kind badge in the final drawing. | Made it the heading for both adjoining person nodes and refreshed both tracks. | open |
+| 5 | 3 | regression | None on the revised display or in either media gate. | Confirmed the other 11 completed drawings match the prior reference pixel for pixel in both voices. | pass |
