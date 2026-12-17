@@ -104,8 +104,21 @@ function reviewPageEvidence(html, story) {
     reviewMenuFormat: reviewMenuFormat(html, story), reviewPresentation: reviewPresentation(html)};
 }
 
+function finishedUnitArtwork(directory, chapter) {
+  const folder = `ch${chapter.number}-unit-board`;
+  const evidence = join(directory, folder, 'checks.json');
+  if (!existsSync(evidence)) return null;
+  const proof = JSON.parse(readFileSync(evidence, 'utf8'));
+  if (!proof.approved || proof.plan?.chapter !== chapter.id || !proof.evidence?.finishedUnitPages) return null;
+  return {folder, stops: new Map(proof.plan.stops.map(stop => [stop.id, stop]))};
+}
+
 function chapterBoardLink(directory, chapter, lang) {
   const filename = `ch${chapter.number}-board.html`;
+  if (chapter.unitArtwork && existsSync(join(directory, filename))) {
+    const label = lang === 'ja' ? '説明ごとの白板を見る' : 'View the teaching pages';
+    return `<p class="board-review"><a href="${filename}">${label}</a></p>`;
+  }
   const evidence = join(directory, `ch${chapter.number}-board`, 'checks.json');
   if (!existsSync(join(directory, filename)) || !existsSync(evidence)) return '';
   const report = JSON.parse(readFileSync(evidence, 'utf8'));
@@ -158,7 +171,7 @@ function writeSceneList(story, requireVoices = false) {
     maleVideo: chapterVideo(story, i, 'male'),
     scenes: chapter.scenes.map((scene, j) => ({...scene, approvedStills: chapter.approvedStills,
       number: sceneNumber(i + 1, j + 1)})).filter(hasStills),
-  })).map(chapter => ({...chapter, report: voiceReport(chapter.video || chapter.maleVideo),
+  })).map(chapter => ({...chapter, unitArtwork: finishedUnitArtwork(folder, chapter), report: voiceReport(chapter.video || chapter.maleVideo),
     maleReport: chapter.video && voiceReport(chapter.maleVideo)}));
   if (requireVoices) {
     const {narrationLines} = require('./narration.cjs');
@@ -240,7 +253,7 @@ function writeSceneList(story, requireVoices = false) {
     return '<li><a href="' + escape(source.url) + '"><span class="source-kind" data-label="' + source.kind + '">' +
       (ui[source.kind] ?? ui.implementation) + '</span> ' + escape(details) + '</a></li>';
   }).join('') + '</ul>' : '';
-  const scenePanel = (scene, report, number) => {
+  const scenePanel = (scene, {report, number, unitArtwork}) => {
     const timeline = sceneBoard(scene.id)?.timeline;
     const starts = scene.captions.map((_, i) => {
       const id = reviewId(scene, i);
@@ -249,6 +262,13 @@ function writeSceneList(story, requireVoices = false) {
     const retained = report?.retainedBoard;
     const stills = scene.captions.flatMap((caption, index) => {
       const id = reviewId(scene, index);
+      const unitStop = unitArtwork?.stops.get(id);
+      if (unitStop) {
+        const file = `${unitArtwork.folder}/${id}.png`;
+        if (!existsSync(join(folder, file))) throw new Error('Missing approved teaching still: ' + file);
+        return '<figure><a href="' + file + '" data-still><img src="' + file + '" width="1920" height="1080" loading="lazy" alt="' +
+          escape(unitStop.text) + '"></a><figcaption><p>' + escape(unitStop.text) + '</p></figcaption></figure>';
+      }
       if (retained) return report.cues.filter(cue => cue.id === id || cue.id.startsWith(id + '-part-')).map(cue => {
         const file = `ch${number}-board/${cue.id}.png`;
         return '<figure><a href="' + file + '" data-still><img src="' + file + '" alt="' +
@@ -271,7 +291,7 @@ function writeSceneList(story, requireVoices = false) {
   const panels = visible.map((chapter, i) => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '"' + (i ? ' hidden' : '') + '>' +
     '<h2>' + numbered(chapterNumber(chapter.number, lang), chapter.title) + '</h2>' + point(chapter.point) +
     chapterPlayer(chapter) + chapterBoardLink(folder, chapter, lang) + sourceLinks(chapter.sources) +
-    chapter.scenes.map(scene => scenePanel(scene, chapter.report, chapter.number)).join('') + '</section>').join('\n');
+    chapter.scenes.map(scene => scenePanel(scene, chapter)).join('') + '</section>').join('\n');
   const first = visible[0];
   const slots = {...ui, lang, title: heading(story.title), options, contents, panels,
     firstChapterNumber: first?.number, firstChapterTitle: first ? heading(first.title) : '',

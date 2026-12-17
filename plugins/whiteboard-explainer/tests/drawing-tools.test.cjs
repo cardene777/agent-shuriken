@@ -11,6 +11,7 @@ test('each kind uses its own drawing tool', () => {
 test('the chisel marker covers the span and preserves the entity palette contrast', () => {
   const target = {x: 110, y: 140, width: 350, height: 64};
   const mark = markerBand(target);
+  assert.deepEqual(mark, {x: 110, y: 172, width: 350, height: 32});
   const reference = {kind: 'reference', tool: 'highlighter', target, mark, textColor: '#996621'};
   assert.ok(markerContrast('#996621') >= 4.5);
   assert.ok(markerContrast('#617579') >= 4.5);

@@ -1,9 +1,9 @@
 const kinds = {ink: 'fine-ink', reference: 'highlighter', judgment: 'red-pen'};
-const highlighter = {color: '#ffe786', opacity: .38, height: .9};
+const highlighter = {color: '#fff05e', opacity: .56, height: .5};
 
 function markerBand(target) {
   const height = target.height * highlighter.height;
-  return {x: target.x, y: target.y + (target.height - height) / 2, width: target.width, height};
+  return {x: target.x, y: target.y + target.height - height, width: target.width, height};
 }
 
 function markerContrast(ink, paper = '#fffef8') {

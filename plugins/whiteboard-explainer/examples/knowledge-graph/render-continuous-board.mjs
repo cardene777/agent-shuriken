@@ -11,6 +11,7 @@ const moduleName = ['', 'chapterOneBoard', 'chapterTwoBoard', 'chapterThreeConti
 if (!moduleName) throw new Error('Choose chapter 1, 2 or 3');
 if (!projectArg || !outputArg || !baselineArg) throw new Error('Pass a scaffolded project, output directory and still approval JSON');
 const project = resolve(projectArg), out = resolve(outputArg);
+const baselinePath = resolve(baselineArg);
 const source = dirname(fileURLToPath(import.meta.url));
 const engine = resolve(source, '../../engine');
 const require = createRequire(join(project, 'package.json'));
@@ -23,7 +24,8 @@ const {eraserForFrame, fitRest, narratedPreview, previewFrames, relationArrows} 
 const {arrowDesignProblems, measureDrawnArrow, drawnArrowProblems} = require(join(engine, 'src/videos/whiteboard/board/arrowDesign.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {maximumEmptyQuadrant} = require(join(engine, 'scripts/board-overview-layout.cjs'));
-const baseline = JSON.parse(await readFile(resolve(baselineArg), 'utf8'));
+const {toolProblems, markerContrast} = require(join(engine, 'src/videos/whiteboard/board/drawingTools.cjs'));
+const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
 if (number === 3 && !baseline.approved) throw new Error('Approved chapter 3 parts are required');
 await mkdir(out, {recursive: true});
 if (number === 3) await copyFile(join(source, 'chapter-three.json'), join(project, 'chapter-three.json'));
@@ -49,12 +51,16 @@ const browser = await openBrowser('chrome', {browserExecutable: process.env.WHIT
 const browserArgs = {serveUrl, puppeteerInstance: browser};
 const pick = id => selectComposition({...browserArgs, id});
 const plan = (await pick('continuous-plan')).defaultProps.data;
+if (plan.wholeCamera && !stillsOnly) throw new Error('The unit artwork requires still approval before motion is rendered.');
+const units = plan.wholeCamera ? plan.order.map(area => plan.stops.filter(stop => stop.area === area)) : [];
 const stops = await pick('continuous-stops');
 const whole = await pick('continuous-whole');
 let motion;
 const moviePath = join(out, 'scenes-1-2.mp4');
 const measures = [];
-const cameras = plan.stops.map(stop => stop.camera);
+const cameras = plan.stops.map(stop => plan.wholeCamera
+  ? {...stop.camera, x: stop.camera.x - 110, y: stop.camera.y - 20, width: 2140, height: 1203.75}
+  : stop.camera);
 try {
   const decode = file => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', file, '-frames:v', '1',
     '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], {maxBuffer: 1920 * 1080 * 3 + 1024});
@@ -140,6 +146,11 @@ try {
   const wholeProps = {view: 'whole', cameras};
   await renderStill({...browserArgs, composition: {...whole, props: wholeProps}, frame: 0,
     output: join(out, 'whole-board.png'), inputProps: wholeProps});
+  for (const [i, unit] of units.entries()) {
+    const frame = plan.stops.indexOf(unit.at(-1));
+    const props = {view: 'page', cameras};
+    await renderStill({...browserArgs, composition: {...stops, props}, frame, inputProps: props, output: join(out, `unit-${i + 1}.png`)});
+  }
   const cueFrames = narration && narratedPreview(narration.cues, narration.fps, plan.previewCues, stops.fps);
   const inputProps = {view: 'motion', cameras, cueFrames};
   motion = await selectComposition({...browserArgs, id: 'continuous-motion', inputProps});
@@ -154,7 +165,7 @@ try {
 
 const escape = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 const board = await readFile(join(out, 'whole-board.png'), {encoding: 'base64'});
-const overview = plan.stops.at(-1).camera;
+const overview = plan.wholeCamera ?? plan.stops.at(-1).camera;
 const scale = 1920 / overview.width;
 const px = x => Math.round((x - overview.x) * scale);
 const py = y => Math.round((y - overview.y) * scale);
@@ -263,9 +274,26 @@ const evidence = {...(!stillsOnly ? baseline.approvals : {}),
     (stillsOnly || motionAudit?.frames === motion.durationInFrames && motionAudit.longestNearBlankSeconds <= .5),
   handDrawnArrows: arrows.length > 0 && !distinctRouteProblems.length && arrows.every(arrow => !arrow.problems.length),
   captionAreaOwnership: !plan.layoutProblems.length && !plan.spacingProblems.length,
-  continuousReview: plan.stops.at(-1).mode === 'overview' &&
+  continuousReview: (plan.wholeCamera ? plan.stops.every(stop =>
+    ['read', 'pan'].includes(stop.mode) && !stop.erase?.length) : plan.stops.at(-1).mode === 'overview') &&
     plan.expectedCaptions.every(line => plan.stops.filter(stop => stop.id === line.id && stop.text === line.text).length === 1),
 };
+const markers = units.flat().flatMap(stop => (stop.pointsTo ?? []).flatMap(point => point.markIds.map(id => {
+  const mark = plan.ink[id];
+  const target = plan.ink[point.target].text.find(text => JSON.stringify(text) === JSON.stringify(mark.pointedText));
+  const problems = toolProblems({kind: mark.kind, tool: mark.tools[0], mark: mark.bounds, target: target?.bounds,
+    textColor: target?.color, scale: 1920 / stop.camera.width});
+  return {cue: stop.id, phrase: point.phrase, id, contrast: target ? markerContrast(target.color) : null, problems};
+})));
+if (units.length) {
+  const unitPlanArg = args.find(arg => arg.startsWith('--unit-plan='))?.slice('--unit-plan='.length);
+  if (!unitPlanArg) throw new Error('Pass the approved one-page plan');
+  const confirmed = JSON.parse(await readFile(resolve(dirname(baselinePath), unitPlanArg), 'utf8'));
+  evidence.finishedUnitPages = confirmed.chapterPullback === null && confirmed.units.length === units.length &&
+    confirmed.units.every((unit, i) => unit.pages === 1 && !unit.redraws.length && !unit.pullback.length &&
+      JSON.stringify(unit.cues) === JSON.stringify(units[i].map(stop => stop.id))) &&
+    markers.length > 0 && markers.every(marker => !marker.problems.length);
+}
 let emptyQuadrant;
 if (plan.stops.at(-1).eraseBeforePan) {
   const ending = plan.stops.at(-1);
@@ -295,27 +323,31 @@ if (plan.stops.at(-1).eraseBeforePan) {
 let approvalError;
 try {
   verifyApprovals(join(source, 'approved.json'), evidence, 'canvas', {boardStillsOnly: stillsOnly, retainedBoard: true,
-    features: plan.stops.at(-1).eraseBeforePan ? ['focused-board'] : []});
+    features: units.length ? ['unit-artwork'] : plan.stops.at(-1).eraseBeforePan ? ['focused-board'] : []});
 } catch (error) {
   approvalError = error.message;
 }
-await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, plan, emptyQuadrant,
+await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, plan, emptyQuadrant, markers,
   motionAudit, narratedTiming: !!narration, arrows, distinctRouteProblems, erasers, evidence}, null, 2) + '\n');
 const style = (await readFile(join(project, 'templates/scene-list.html'), 'utf8')).match(/<style>[\s\S]*?<\/style>/u)[0];
 const dir = encodeURIComponent(out.split('/').at(-1));
 const still = (file, label) => `<figure><a href="${dir}/${file}"><img src="${dir}/${file}" width="1920" height="1080"
   loading="lazy" alt="${escape(label)}"></a><figcaption>${escape(label)}</figcaption></figure>`;
 const stills = plan.stops.map((stop, i) => still(stop.id + '.png', (i + 1) + '. ' + stop.text)).join('');
+const unitTitles = ['章の問い', '動詞から組を作る', '言い回しで矢印が分かれる', '事実の表から学ぶ例を集める',
+  '組ごとの確かさ', '別名を残したまま次へ'];
+const unitStills = units.map((unit, i) => still(`unit-${i + 1}.png`, unitTitles[i] ?? unit.at(-1).area)).join('');
 await writeFile(join(dirname(out), `ch${number}-board.html`), `<!doctype html><html lang="ja"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>第${number}章　一枚の白板</title>${style}
 <style>video{width:100%;display:block;border-radius:12px}figure{margin:0}section{margin:22px 0 38px}
 main{min-width:0}.caption-stills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
 </style><header><h1>第${number}章　一枚の白板</h1><a href="index.html#chapter-${plan.chapter}">本編レビュー</a></header>
 <div class="layout"><aside class="rail"><nav class="toc" aria-label="見本の目次"><h2>${number}. ${escape(plan.title)}</h2><ol>
-${stillsOnly ? '' : '<li><a href="#motion">描き足しと移動</a></li>'}<li><a href="#whole">章末の白板</a></li>
+${stillsOnly ? '' : '<li><a href="#motion">描き足しと移動</a></li>'}${units.length ? '<li><a href="#unit-pages">説明ごとの完成ページ</a></li>' : ''}<li><a href="#whole">${units.length ? '白板の全体配置' : '章末の白板'}</a></li>
 <li><a href="#map">カメラの経路</a></li><li><a href="#stops">字幕ごとの静止画</a></li></ol></nav></aside><main>
 ${stillsOnly ? '' : `<section id="motion"><h2>描き足しと移動</h2><video controls playsinline preload="metadata" src="${dir}/scenes-1-2.mp4"></video></section>`}
-<section id="whole"><h2>章末の白板</h2>${still('whole-board.png', '全体の絵')}</section>
+${unitStills ? `<section id="unit-pages"><h2>説明ごとの完成ページ</h2><div class="caption-stills">${unitStills}</div></section>` : ''}
+<section id="whole"><h2>${units.length ? '白板の全体配置' : '章末の白板'}</h2>${still('whole-board.png', units.length ? '確認用の全体配置' : '全体の絵')}</section>
 <section id="map"><h2>カメラの経路</h2>${still('camera-plan.svg', '番号は下の静止画に対応。青は移動、桃色は戻り、紫は比較。')}</section>
 <section id="stops"><h2>字幕ごとの静止画</h2><div class="caption-stills">${stills}</div></section>
 <p><a href="${dir}/checks.json">検査結果</a></p></main></div></html>\n`);

@@ -47,6 +47,7 @@
     {"id":"one-page-first","decision":"Start with one teaching unit and a measured 16:9 page containing all of its parts. Split only when the measured sketch fails at reading size and use the fewest continuation pages that fit.","check":"unitPageFit","phase":"plan"},
     {"id":"page-local-redraw","decision":"Only erase ink that the cue replaces. Complete the wipe and replacement at reading zoom before moving. Put new units in fresh space.","check":"unitRedraws","phase":"plan"},
     {"id":"unit-recap","decision":"Pull back after the last cue of a multi-page unit and show only its pages. A one-page unit needs no pull-back. Show a chapter recap only if it teaches a stated relationship.","check":"unitPullbacks","phase":"plan"},
-    {"id":"lower-half-timed-marker","decision":"Sweep a stronger translucent marker across the lower half of the named letters, within 8 px horizontally. Retain 4.5:1 contrast. Start within 0.15 seconds of verified word onset and finish within the phrase.","check":"lowerHalfTimedMarker","phase":"sample","feature":"unit-render"}
+    {"id":"lower-half-timed-marker","decision":"Sweep a stronger translucent marker across the lower half of the named letters, within 8 px horizontally. Retain 4.5:1 contrast. Start within 0.15 seconds of verified word onset and finish within the phrase.","check":"lowerHalfTimedMarker","phase":"sample","feature":"unit-render"},
+    {"id":"finished-unit-pages","decision":"Match the approved cue groups to one reading page each, with stationary retained ink, no erase or pull-back cues, and the lower-half marker bound to the exact text.","check":"finishedUnitPages","phase":"canvas","feature":"unit-artwork"}
   ]
 }
