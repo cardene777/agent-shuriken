@@ -8,10 +8,16 @@ import {referenceIllustration} from '../../engine/src/videos/whiteboard/board/re
 import {boardAccent, boardInk, judgmentStroke, letter, resultMark} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
 import {enclosure, pen, type Stroke} from '../../engine/src/videos/whiteboard/part1/chapterCore';
 import {writingWidth} from '../../engine/src/videos/whiteboard/kit';
+import {freeDrawingProblems} from '../../engine/scripts/free-drawing-artwork.cjs';
 
 type Rect = {x: number; y: number; width: number; height: number};
 export type Piece = Stroke & {extent?: Rect};
+export type DrawingPart = {id: string; attachesTo: string[]; ink: Piece[]};
 type Words = Record<string, string>;
+
+export function part(id: string, attachesTo: string[], ...ink: Piece[]): DrawingPart {
+  return {id, attachesTo, ink};
+}
 
 export function arrow(id: string, d: string, kind = 'straight', color = boardInk): Piece {
   const design = designArrow({id, kind, d, target: id});
@@ -64,72 +70,79 @@ function record(id: string, x: number, y: number, width: number, height: number)
   ];
 }
 
-export function drawings(w: Words): Piece[][] {
+export function drawings(w: Words): DrawingPart[][] {
   const arrival = [
-    umbrella('arrived', 180, 145, 1.33),
-    ...markedWord('arrived-name', w.umbrella, 180, 256, 33),
+    part('umbrella', [], umbrella('arrived', 180, 145, 1.33)),
+    part('name', ['umbrella'], ...markedWord('arrived-name', w.umbrella, 180, 256, 33)),
   ];
   const note = [
-    umbrella('found-item', 126, 169, 1.18, true),
-    arrow('record-it', 'M226 165 Q285 157 351 164', 'arc'),
-    ...record('item-form', 542, 164, 326, 235),
-    letter('form-name', w.record, 542, 81, 35),
-    letter('form-place', w.where, 542, 157, 29),
-    letter('form-time', w.when, 542, 199, 29),
-    letter('form-feature', w.feature, 542, 241, 29),
+    part('umbrella', [], umbrella('found-item', 126, 169, 1.18, true)),
+    part('record-link', ['umbrella', 'record'], arrow('record-it', 'M226 165 Q285 157 351 164', 'arc')),
+    part('record', [], ...record('item-form', 542, 164, 326, 235),
+      letter('form-name', w.record, 542, 81, 35),
+      letter('form-place', w.where, 542, 157, 29),
+      letter('form-time', w.when, 542, 199, 29),
+      letter('form-feature', w.feature, 542, 241, 29)),
   ];
   const compare = [
-    referenceIllustration('claimant', 'peep-curls', 123, 163, 159),
-    letter('claim-heading', w.spoken, 304, 93, 28),
-    enclosure('claim-note', 304, 156, 200, 72, boardInk),
-    ...markedWord('said-feature', w.feature, 304, 154, 29),
-    pen('claim-tail', 'M205 147 Q194 141 181 142', boardInk, 4),
-    letter('match-word', w.match, 470, 209, 24),
-    pen('match-sign', 'M445 149q24 -3 50 0 M445 166q24 -2 50 0', boardInk, 5),
-    ...record('match-form', 664, 152, 228, 179),
-    letter('match-form-heading', w.record, 664, 97, 30),
-    ...markedWord('stored-feature', w.feature, 664, 181, 29),
+    part('claimant', [], referenceIllustration('claimant', 'peep-curls', 123, 163, 159)),
+    part('claim', ['claimant'], letter('claim-heading', w.spoken, 304, 93, 28),
+      enclosure('claim-note', 304, 156, 200, 72, boardInk),
+      ...markedWord('said-feature', w.feature, 304, 154, 29),
+      pen('claim-tail', 'M205 147 Q194 141 181 142', boardInk, 4)),
+    part('match', ['claim', 'record'], letter('match-word', w.match, 470, 209, 24),
+      pen('match-sign', 'M445 149q24 -3 50 0 M445 166q24 -2 50 0', boardInk, 5)),
+    part('record', [], ...record('match-form', 664, 152, 228, 179),
+      letter('match-form-heading', w.record, 664, 97, 30),
+      ...markedWord('stored-feature', w.feature, 664, 181, 29)),
   ];
   const flow = [
-    referenceIllustration('person-reporting', 'peep-curls', 134, 167, 158),
-    letter('intake-action', w.listen, 134, 272, 32),
-    arrow('to-compare', 'M219 177 H350'),
-    pen('comparison-diamond', 'M371 177 L533 91 695 177 533 263Z', boardInk, 6),
-    letter('decision-line-one', w.decisionTop, 533, 160, 32),
-    letter('decision-line-two', w.decisionBottom, 533, 197, 32),
-    arrow('match-branch', 'M711 177 H892'),
-    ...markedWord('yes', w.matched, 799, 139, 29),
-    umbrella('returned-umbrella', 976, 174, .8),
-    referenceIllustration('receiving-person', 'peep-bun', 1105, 162, 150),
-    letter('handover-action', w.returnItem, 1043, 272, 32),
-    arrow('hold-branch', 'M533 277 V348 Q532 380 564 380 H771', 'elbow'),
-    judgmentStroke('insufficient-down', 'M557 324 Q566 333 576 344', 5),
-    judgmentStroke('insufficient-up', 'M577 321 Q569 333 556 346', 5),
-    letter('not-yet', w.unmatched, 651, 332, 29, boardAccent),
-    enclosure('shelf', 887, 377, 178, 103, boardInk),
-    umbrella('shelved-item', 887, 374, .62),
-    letter('hold-action', w.hold, 887, 465, 32),
-    letter('renewed-clue', w.newClue, 636, 515, 29),
-    arrow('try-again', 'M887 489 V517 Q887 548 851 548 H442 Q400 548 400 507 V339 Q400 286 469 245', 'return'),
+    part('report', [], referenceIllustration('person-reporting', 'peep-curls', 134, 167, 158),
+      letter('intake-action', w.listen, 134, 272, 32)),
+    part('compare-reader', ['report', 'decision'], arrow('to-compare', 'M219 177 H350')),
+    part('decision', [], pen('comparison-diamond', 'M371 177 L533 91 695 177 533 263Z', boardInk, 6),
+      letter('decision-line-one', w.decisionTop, 533, 160, 32),
+      letter('decision-line-two', w.decisionBottom, 533, 197, 32)),
+    part('matched', ['decision', 'hand-over'], arrow('match-branch', 'M711 177 H892'),
+      ...markedWord('yes', w.matched, 799, 139, 29)),
+    part('hand-over', [], umbrella('returned-umbrella', 976, 174, .8),
+      referenceIllustration('receiving-person', 'peep-bun', 1105, 162, 150),
+      letter('handover-action', w.returnItem, 1043, 272, 32)),
+    part('unmatched', ['decision', 'hold'], arrow('hold-branch', 'M533 277 V348 Q532 380 564 380 H771', 'elbow'),
+      judgmentStroke('insufficient-down', 'M557 324 Q566 333 576 344', 5),
+      judgmentStroke('insufficient-up', 'M577 321 Q569 333 556 346', 5),
+      letter('not-yet', w.unmatched, 651, 332, 29, boardAccent)),
+    part('hold', [], enclosure('shelf', 887, 377, 178, 103, boardInk),
+      umbrella('shelved-item', 887, 374, .62),
+      letter('hold-action', w.hold, 887, 465, 32)),
+    part('recheck', ['hold', 'decision'], letter('renewed-clue', w.newClue, 636, 515, 29),
+      arrow('try-again', 'M887 489 V517 Q887 548 851 548 H442 Q400 548 400 507 V339 Q400 286 469 245', 'return')),
   ];
   const close = [
-    ...record('returned-form', 184, 145, 272, 180),
-    letter('closing-record', w.record, 184, 89, 32),
-    resultMark('closing-check', '✓', 121, 174, 52),
-    letter('closing-state', w.returned, 206, 174, 36),
+    part('returned-record', [], ...record('returned-form', 184, 145, 272, 180),
+      letter('closing-record', w.record, 184, 89, 32),
+      resultMark('closing-check', '✓', 121, 174, 52),
+      letter('closing-state', w.returned, 206, 174, 36)),
   ];
   return [arrival, note, compare, flow, close];
 }
 
-export function board(strokes: Piece[], title: string) {
+export function board(drawing: DrawingPart[], title: string) {
+  const strokes = drawing.flatMap(part => part.ink);
   if (new Set(strokes.map(stroke => stroke.id)).size !== strokes.length) {
     throw new Error('Repeated ink identifier: ' + title);
   }
-  const parts = strokes.map(stroke => {
+  const boundsFor = (stroke: Piece) => {
     const rect = stroke.extent ?? inkBounds(stroke, 1);
     if (!rect) throw new Error('Cannot measure ink: ' + stroke.id);
     return rect;
-  });
+  };
+  const measured = drawing.map(({id, attachesTo, ink}) => ({
+    id, attachesTo, bounds: ink.map(stroke => ({id: stroke.id, box: boundsFor(stroke)})),
+  }));
+  const problems = freeDrawingProblems(measured);
+  if (problems.length) throw new Error(title + ': ' + problems.join('; '));
+  const parts = measured.flatMap(part => part.bounds.map(piece => piece.box));
   const padding = 27;
   const x = Math.floor(Math.min(...parts.map(part => part.x))) - padding;
   const y = Math.floor(Math.min(...parts.map(part => part.y))) - padding;

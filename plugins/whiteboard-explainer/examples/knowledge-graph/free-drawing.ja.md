@@ -32,7 +32,7 @@ split-relations-1 split-relations-2
 
 learn-from-facts-1 learn-from-facts-2 learn-from-facts-3 learn-from-facts-4 learn-from-facts-5 learn-from-facts-6
 
-事実の表にある二つの名前で文を集める。文の言い回しが違っても、学んだ読み方では一つの「発見した」に合流する。
+事実の表にある二つの名前で文を集め、言い回しが違っても学んだ読み方では一つの「発見した」に合流する。ミンツたちの論文は表の見出しに添える。
 
 動画にする場合は、上の表から中央の文へ下り、文から集まる矢印を追う。
 
@@ -40,7 +40,7 @@ learn-from-facts-1 learn-from-facts-2 learn-from-facts-3 learn-from-facts-4 lear
 
 learn-from-facts-7 score-triples-1
 
-名前がそろった文でも、動詞が違うと「発見した」の例とは限らない。組にはどれだけ確かかを付ける。
+名前がそろっても動詞が違えば「発見した」の例とは限らない。そこで、同じ二つの名前を結ぶ矢印に別々の判定を付ける。
 
 ## 確かさの使い方
 
@@ -81,6 +81,8 @@ score-triples-8
   "found": "見つけた",
   "identified": "見いだした",
   "lectured": "講演した",
+  "certain": "確か",
+  "needsCheck": "要確認",
   "about": "について",
   "particleSubject": "は",
   "particleObject": "を",
@@ -93,9 +95,10 @@ score-triples-8
   "learnByReading": "ウェブを読む",
   "high": "確かさが高い組",
   "trainingAgain": "次の学びに使う",
-  "readingMethods": "いくつもの読み方",
+  "combineReadings": "読み方を合わせる",
   "certainty": "組ごとの確かさ",
   "rules": "拾い方の決まり",
+  "calculateCertainty": "確かさまで計算",
   "readWhole": "文を丸ごと読む",
   "writeTriples": "組を書き出す"
 }

@@ -15,7 +15,7 @@ Talk to the user in the language they write in.
 4. Make one free whiteboard drawing per part at its natural size and aspect ratio. Give branches and other relationships room when they must be seen together. Keep a simple idea small. Put unrelated material in its own drawing and review each drawing with its narration and structure.
 5. Plan the camera after the drawings are approved. Give a small drawing one screen. Follow the explanation across a large drawing with the camera.
 
-Use local ink coordinates. Align labels with their own subjects, keep related marks close, and keep a sequence moving in one reading direction. Check painted bounds for overlap, orphan strokes, nearest-subject labels, short clear leaders, arrow geometry and at least 4.5:1 text contrast. Inspect each drawing at full size before sharing.
+Use local ink coordinates. Align labels with their own subjects, keep related marks close, and keep a sequence moving in one reading direction. Check painted bounds for overlap, orphan strokes, nearest-subject labels, short clear leaders, arrow geometry and at least 4.5:1 text contrast. Give each free-drawing stroke an owning part and declare how the parts connect to the main drawing. The sample renderer checks reachability and measures the gap at each declared attachment. Inspect each drawing at full size before sharing.
 
 The page layout, continuous-board placement, minimum screen fill and gutter checks below maintain earlier exports. They apply to those export paths only. Free drawings are reviewed and measured on their own.
 
