@@ -30,11 +30,11 @@ export function sectionHeading({id, text}: Heading) {
 
 // Zero progress means no ink. At an exact boundary move the pen to the
 // next stroke on the next sample, while preserving every completed stroke.
-export function PresentationInk({strokes, progress, legacyPace}: {
-  strokes: readonly Stroke[]; progress: number; legacyPace?: boolean;
+export function PresentationInk({strokes, progress, legacyPace, paceFps = 30}: {
+  strokes: readonly Stroke[]; progress: number; legacyPace?: boolean; paceFps?: number;
 }) {
   if (legacyPace && progress > 0 && progress < 1) {
-    const schedule = drawSchedule(strokes, 0);
+    const schedule = drawSchedule(strokes, 0, paceFps);
     const end = progress * (schedule.at(-1)?.end ?? 0);
     const active = schedule.findIndex(({end: stop}) => end <= stop);
     return <PresentationMarker.Provider value>{schedule.map(({stroke, start, end: stop}, index) => {

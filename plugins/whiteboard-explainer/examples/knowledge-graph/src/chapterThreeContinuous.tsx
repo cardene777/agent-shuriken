@@ -2,6 +2,7 @@ import {Composition, useCurrentFrame} from 'remotion';
 import {Stage} from './videos/styles-v2/frame';
 import {CaptionBand} from './videos/whiteboard/board/BoardStage';
 import {PresentationInk, sectionHeading} from './videos/whiteboard/board/PresentationChrome';
+import {drawSchedule} from './videos/whiteboard/board/boardInk';
 import {BoardWipe, sketchedEraserAsset} from './videos/whiteboard/board/BoardWipe';
 import {openEnclosure} from './videos/whiteboard/board/continuousSheet';
 import {relationArrow, symbol, letter, boardInk, boardAccent} from './videos/whiteboard/board/teachingDrawingParts';
@@ -219,22 +220,24 @@ export const stops = planBoard(areas, ink, cues);
 const fps = 24;
 const endSceneTwo = cues.findIndex(stop => stop.mode === 'compare') + 1;
 const timeline = (cameras?: Camera[]) => stops.map((stop, i) => ({...stop, camera: cameras?.[i] ?? stop.camera}));
-const animate = (plan: typeof stops) => previewFrames(plan, (stop: Cue) =>
-  Math.max(22, (stop.add ?? []).reduce((count, key) => count + ink[key].strokes.length * 4, 0)), endSceneTwo);
+const cueStrokes = (stop: Cue) => stop.add.filter(id => !stop.duringPan?.includes(id)).flatMap(id => ink[id].strokes);
+const animate = (plan: typeof stops, cueFrames?: BoardProps['cueFrames']) => previewFrames(plan, stop =>
+  cueFrames ? Math.max(1, drawSchedule(cueStrokes(stop), 0, fps).at(-1)?.end ?? 0) :
+    Math.max(22, stop.add.reduce((count, key) => count + ink[key].strokes.length * 4, 0)), endSceneTwo, cueFrames);
 export const motion = animate(stops);
 export const evidence = {areas, stops, ink: Object.fromEntries(Object.entries(ink).map(([id, item]) =>
   [id, {anchor: item.anchor, bounds: item.bounds, discardable: item.discardable, text: item.text, arrow: item.arrow}])),
-  eraserAsset: sketchedEraserAsset};
+  eraserAsset: sketchedEraserAsset, previewCues: stops.slice(0, endSceneTwo).map(stop => stop.id)};
 
 const sharedViewLinks = new Set(stops.filter(stop => stop.mode === 'compare').flatMap(stop => stop.duringPan ?? []));
 const draw = (ids: string[]) => ids.flatMap(id =>
   ink[id].strokes.map((stroke, i) => <g key={id + i}>{stroke.draw(1)}</g>));
-type BoardProps = {view: 'stops' | 'motion' | 'whole'; cameras?: Camera[]};
-function Board({view, cameras}: BoardProps) {
+type BoardProps = {view: 'stops' | 'motion' | 'whole'; cameras?: Camera[]; cueFrames?: Record<string, number>};
+function Board({view, cameras, cueFrames}: BoardProps) {
   const frame = useCurrentFrame();
   const plan = cameras ? timeline(cameras) : stops;
   const index = view === 'whole' ? plan.length - 1 : frame;
-  const shot: PreviewFrame = view === 'motion' ? (cameras ? animate(plan) : motion)[index]
+  const shot: PreviewFrame = view === 'motion' ? (cameras || cueFrames ? animate(plan, cueFrames) : motion)[index]
     : {i: index, camera: plan[index].camera, progress: 1};
   const stop = plan[shot.i];
   const pending = shot.progress < 1 || shot.moving;
@@ -258,7 +261,7 @@ function Board({view, cameras}: BoardProps) {
       {wipe && <BoardWipe area={wipe.area} camera={shot.camera} p={erase!} sketched>{draw(erased)}</BoardWipe>}
       {shot.moving && stop.duringPan?.map(id => <g key={id}>{ink[id].strokes[0].draw(shot.transition ?? 0)}</g>)}
       {pending && !shot.moving && <PresentationInk strokes={(stop.add ?? []).filter(id => !stop.duringPan?.includes(id))
-        .flatMap((id: string) => ink[id].strokes)} progress={shot.progress} legacyPace/>}
+        .flatMap((id: string) => ink[id].strokes)} progress={shot.progress} legacyPace paceFps={cueFrames ? fps : 30}/>}
     </g>
     {!shot.moving && view !== 'whole' && <CaptionBand caption={stop.text}/>}
   </Stage>;
@@ -272,7 +275,7 @@ export function ContinuousRoot() {
       component={Board} defaultProps={{view: 'stops' as const}}/>
     <Composition id="continuous-motion" width={1920} height={1080} fps={fps} durationInFrames={motion.length}
       component={Board} defaultProps={{view: 'motion' as const}}
-      calculateMetadata={({props}) => ({durationInFrames: props.cameras ? animate(timeline(props.cameras)).length : motion.length})}/>
+      calculateMetadata={({props}) => ({durationInFrames: props.cameras || props.cueFrames ? animate(timeline(props.cameras), props.cueFrames).length : motion.length})}/>
     <Composition id="continuous-whole" width={1920} height={1080} fps={fps} durationInFrames={1}
       component={Board} defaultProps={{view: 'whole' as const}}/>
   </>;

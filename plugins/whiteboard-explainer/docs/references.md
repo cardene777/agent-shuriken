@@ -16,3 +16,7 @@
 - [excalidraw-animate](https://github.com/dai-shi/excalidraw-animate) animates individual marks. [Excalidraw Smart Presentation](https://github.com/excalidraw-smart-presentation/excalidraw-smart-presentation.github.io) uses frames as camera destinations on one canvas.
 - [Manim MovingCameraScene](https://docs.manim.community/en/stable/reference/manim.scene.moving_camera_scene.MovingCameraScene.html) moves and scales a camera over fixed artwork.
 - [Remotion rough-notation](https://www.remotion.dev/docs/api#remotionrough-notation) adds drawn emphasis, [Rough.js](https://roughjs.com/) gives SVG and canvas shapes a sketch finish, and [handanim](https://github.com/subroy13/handanim) demonstrates drawing with a hand in Python.
+
+## Arrow design study
+
+Excalidraw anchors arrows to actual boxes. Rough.js separates roughness from bowing and width, which lets a steady contour use a gentle bend. The existing RSA Animate and VideoScribe notes inform how marks lead the eye between drawings and how much room to leave at reading zoom. The stroke, clearance and head measurements are this engine’s design targets.

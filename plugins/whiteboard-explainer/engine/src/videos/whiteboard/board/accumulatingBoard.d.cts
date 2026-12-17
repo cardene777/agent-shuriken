@@ -14,7 +14,7 @@ export function planBoard<T extends BoardCue>(
 ): BoardStop<T>[];
 
 export function previewFrames<T extends BoardCue>(
-  stops: BoardStop<T>[], penFrames: (stop: BoardStop<T>, width: number) => number, limit: number,
+  stops: BoardStop<T>[], penFrames: (stop: BoardStop<T>, width: number) => number, limit: number, cueFrames?: Record<string, number>,
 ): PreviewFrame[];
 
 export type Relation = 'relation' | 'table' | 'flow' | 'branching' | 'repetition' | 'merging' | 'continuation';
@@ -25,3 +25,6 @@ export const relationArrows: Record<Relation, ArrowKind>;
 export function relationPath(kind: ArrowKind, from: Point, to: Point): string;
 export function eraserForFrame(stop: {erase?: string[]}, frame: PreviewFrame, ink: Record<string, {bounds?: Camera}>):
   {asset: string; area: Point & {w: number; h: number}} | null;
+
+export function narratedPreview(cues: {id: string; start: number; end: number}[], fps: number, ids: string[], targetFps: number):
+  Record<string, number>;

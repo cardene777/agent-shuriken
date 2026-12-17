@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const [projectArg, outputArg, baselineArg] = process.argv.slice(2);
+const [projectArg, outputArg, baselineArg, narrationArg] = process.argv.slice(2);
 if (!projectArg || !outputArg || !baselineArg) throw new Error('Pass a scaffolded project, output directory and still approval JSON');
 const project = resolve(projectArg), out = resolve(outputArg);
 const source = dirname(fileURLToPath(import.meta.url));
@@ -15,7 +15,7 @@ const {openBrowser, renderStill, renderMedia, selectComposition} = require('@rem
 const {captionMetrics, captionProblems} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {stillProblems, artBalance} = require(join(engine, 'scripts/still-layout.cjs'));
 const {frameRegions} = require(join(engine, 'src/videos/whiteboard/board/compositionLayout.cjs'));
-const {arrowProblems, eraserForFrame, fitRest, previewFrames} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
+const {arrowProblems, eraserForFrame, fitRest, narratedPreview, previewFrames} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const baseline = JSON.parse(await readFile(resolve(baselineArg), 'utf8'));
 if (!baseline.approved) throw new Error('Approved chapter 3 parts are required');
@@ -23,12 +23,17 @@ await mkdir(out, {recursive: true});
 for (const name of ['chapterThreeStoryboard.tsx', 'chapterThreeContinuous.tsx']) {
   await copyFile(join(source, 'src', name), join(project, 'src', name));
 }
-for (const name of ['accumulatingBoard.cjs', 'accumulatingBoard.d.cts', 'teachingDrawingParts.ts', 'BoardWipe.tsx']) {
+for (const name of ['accumulatingBoard.cjs', 'accumulatingBoard.d.cts', 'teachingDrawingParts.ts', 'BoardWipe.tsx', 'PresentationChrome.tsx']) {
   const path = join('src/videos/whiteboard/board', name);
   await copyFile(join(engine, path), join(project, path));
 }
 const entryPoint = join(project, 'src/chapterThreeContinuousEntry.ts');
 await writeFile(entryPoint, "import {registerRoot} from 'remotion';\nimport {ContinuousRoot} from './chapterThreeContinuous';\nregisterRoot(ContinuousRoot);\n");
+const stillsOnly = process.argv.includes('--stills-only');
+const narrationPath = narrationArg && !narrationArg.startsWith('--') ? resolve(narrationArg) :
+  resolve(dirname(baselineArg), '../video/ch3.mp4.narration.json');
+const narration = stillsOnly ? undefined : JSON.parse(await readFile(narrationPath, 'utf8'));
+if (narration && narration.voice !== 'female') throw new Error('The motion preview needs the approved female narration timings');
 process.chdir(project);
 const serveUrl = await bundle({entryPoint});
 const browser = await openBrowser('chrome', {browserExecutable: process.env.WHITEBOARD_CHROME ?? null});
@@ -126,9 +131,10 @@ try {
   const wholeProps = {view: 'whole', cameras};
   await renderStill({...browserArgs, composition: {...whole, props: wholeProps}, frame: 0,
     output: join(out, 'whole-board.png'), inputProps: wholeProps});
-  const inputProps = {view: 'motion', cameras};
+  const cueFrames = narration && narratedPreview(narration.cues, narration.fps, plan.previewCues, stops.fps);
+  const inputProps = {view: 'motion', cameras, cueFrames};
   motion = await selectComposition({...browserArgs, id: 'continuous-motion', inputProps});
-  if (!process.argv.includes('--stills-only')) {
+  if (!stillsOnly) {
     await renderMedia({...browserArgs, composition: motion, inputProps, codec: 'h264', pixelFormat: 'yuv420p',
       outputLocation: moviePath, concurrency: 3, crf: 19, muted: true,
       onProgress: ({renderedFrames}) => { if (renderedFrames % 120 === 0) console.log('Motion frames ' + renderedFrames); }});
@@ -212,7 +218,7 @@ try {
   approvalError = error.message;
 }
 await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, plan,
-  motionAudit, arrows, erasers, evidence}, null, 2) + '\n');
+  motionAudit, narratedTiming: !!narration, arrows, erasers, evidence}, null, 2) + '\n');
 const style = (await readFile(join(project, 'templates/scene-list.html'), 'utf8')).match(/<style>[\s\S]*?<\/style>/u)[0];
 const dir = encodeURIComponent(out.split('/').at(-1));
 const still = (file, label) => `<figure><a href="${dir}/${file}"><img src="${dir}/${file}" width="1920" height="1080"

@@ -16,3 +16,7 @@
 - [excalidraw-animate](https://github.com/dai-shi/excalidraw-animate)は図の要素を一つずつ動かします。[Excalidraw Smart Presentation](https://github.com/excalidraw-smart-presentation/excalidraw-smart-presentation.github.io)は同じキャンバス上の枠をカメラの移動先に使います。
 - [Manim MovingCameraScene](https://docs.manim.community/en/stable/reference/manim.scene.moving_camera_scene.MovingCameraScene.html)は絵を置いたままカメラを移動し、拡大縮小します。
 - [Remotion rough-notation](https://www.remotion.dev/docs/api#remotionrough-notation)は手描き風に要点を強調し、[Rough.js](https://roughjs.com/)は図形を手描き風に描きます。[handanim](https://github.com/subroy13/handanim)は`Python`で描く手を動かします。
+
+## 矢印の見本で取り入れたこと
+
+Excalidrawでは矢印の端を実際の箱に結びます。Rough.jsは揺れ、反り、線幅を別々に設定でき、穏やかな曲がりのまま手描きの線にできます。この文書のRSA AnimateとVideoScribeの記録は、絵の間で視線を導くことと、読む倍率で余白を取ることの参考にしました。線幅や矢じり、余白の寸法はこの描画エンジンで定めた目安です。

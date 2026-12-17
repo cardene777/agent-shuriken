@@ -102,9 +102,22 @@ function planBoard(areas, ink, cues) {
   });
 }
 
-function previewFrames(stops, penFrames, limit) {
+function narratedPreview(cues, fps, ids, targetFps) {
+  if (!(fps > 0)) throw new Error('Preview narration needs a frame rate');
+  return Object.fromEntries(ids.map(id => {
+    const index = cues.findIndex(cue => cue.id === id);
+    const cue = cues[index];
+    if (!cue || !(cue.end > cue.start)) throw new Error('Preview narration missing: ' + id);
+    const last = id === ids.at(-1);
+    const end = last ? cue.end : Math.max(cue.end, cues[index + 1]?.start ?? cue.end);
+    return [id, Math.round(end / fps * targetFps) - Math.round(cue.start / fps * targetFps)];
+  }));
+}
+
+function previewFrames(stops, penFrames, limit, cueFrames) {
   const frames = [];
   for (const [i, stop] of stops.slice(0, limit).entries()) {
+    const start = frames.length;
     const previous = stops[i - 1]?.camera;
     const moving = previous && Object.keys(previous).some(k => previous[k] !== stop.camera[k]);
     const width = previous?.width ?? stop.camera.width;
@@ -118,7 +131,8 @@ function previewFrames(stops, penFrames, limit) {
     if (stop.erase?.length) for (let j = 1; j <= 14; j++) frames.push({i, camera: stop.camera, progress: 0, erase: j / 14});
     const draw = Math.max(1, penFrames(stop, width));
     for (let j = 1; j <= draw; j++) frames.push({i, camera: stop.camera, progress: j / draw});
-    for (let j = 0; j < 13; j++) frames.push({i, camera: stop.camera, progress: 1});
+    const hold = cueFrames ? Math.max(1, cueFrames[stop.id] - (frames.length - start)) : 13;
+    for (let j = 0; j < hold; j++) frames.push({i, camera: stop.camera, progress: 1});
   }
   return frames;
 }
@@ -137,4 +151,4 @@ function fitRest(camera, art, bounds, comparison = false) {
     y: camera.y + ((bounds.top + bounds.bottom) / 2) * map - (art.y + art.height / 2) * scale};
 }
 
-module.exports = {planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame};
+module.exports = {planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame, narratedPreview};
