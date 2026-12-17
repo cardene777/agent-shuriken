@@ -25,6 +25,7 @@ const {arrowDesignProblems, measureDrawnArrow, drawnArrowProblems} = require(joi
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {maximumEmptyQuadrant} = require(join(engine, 'scripts/board-overview-layout.cjs'));
 const {toolProblems, markerContrast} = require(join(engine, 'src/videos/whiteboard/board/drawingTools.cjs'));
+const {pageThreadProblems} = require(join(engine, 'scripts/unit-plan.cjs'));
 const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
 if (number === 3 && !baseline.approved) throw new Error('Approved chapter 3 parts are required');
 await mkdir(out, {recursive: true});
@@ -53,6 +54,29 @@ const pick = id => selectComposition({...browserArgs, id});
 const plan = (await pick('continuous-plan')).defaultProps.data;
 if (plan.wholeCamera && !stillsOnly) throw new Error('The unit artwork requires still approval before motion is rendered.');
 const units = plan.wholeCamera ? plan.order.map(area => plan.stops.filter(stop => stop.area === area)) : [];
+const reviews = [];
+if (units.length) {
+  const unitPlanArg = args.find(arg => arg.startsWith('--unit-plan='))?.slice('--unit-plan='.length);
+  if (!unitPlanArg) throw new Error('Pass the chapter point plan');
+  const confirmed = JSON.parse(await readFile(resolve(dirname(baselinePath), unitPlanArg), 'utf8'));
+  for (const [index, unit] of confirmed.units.entries()) {
+    const ids = unit.points.flatMap(point => point.cues);
+    const stops = plan.stops.filter(stop => ids.includes(stop.id));
+    const pageThreads = unit.points.map(point => ({
+      point: point.id,
+      elements: stops.filter(stop => stop.area === point.id).flatMap(stop =>
+        stop.add.map(id => ({id, cue: stop.id}))),
+    }));
+    const problems = pageThreadProblems({...unit, cues: stops.map(stop => stop.id)}, pageThreads);
+    const singlePageProblems = pageThreadProblems({...unit, cues: stops.map(stop => stop.id)}, [{
+      point: unit.points[0].id, elements: pageThreads.flatMap(page => page.elements),
+    }]);
+    if (problems.length) throw new Error(unit.title + ': ' + problems.join(', '));
+    reviews.push({index: index + 1, title: unit.title, pageThreads, points: unit.points,
+      stops: stops.map(stop => stop.id), singlePageProblems,
+      pages: unit.points.map(point => point.id)});
+  }
+}
 const stops = await pick('continuous-stops');
 const whole = await pick('continuous-whole');
 let motion;
@@ -150,6 +174,19 @@ try {
     const frame = plan.stops.indexOf(unit.at(-1));
     const props = {view: 'page', cameras};
     await renderStill({...browserArgs, composition: {...stops, props}, frame, inputProps: props, output: join(out, `unit-${i + 1}.png`)});
+  }
+  for (const unit of reviews.filter(unit => unit.pages.length > 1)) {
+    const first = plan.areas[unit.pages[0]], last = plan.areas[unit.pages.at(-1)];
+    if (first.y !== last.y) throw new Error('Split-unit pages must be adjacent for a pull-back');
+    const width = last.x - first.x + 1920 + 156;
+    const height = width * 9 / 16;
+    const camera = {x: first.x - 54, y: first.y + 490 - height / 2, width, height};
+    const inputProps = {view: 'recap', recap: {camera, areas: unit.pages}, cameras};
+    const frame = plan.stops.findIndex(stop => stop.id === unit.stops.at(-1));
+    const file = join(out, `recap-${unit.index}.png`);
+    await renderStill({...browserArgs, composition: {...stops, props: inputProps}, inputProps, frame, output: file});
+    const problems = captionProblems(captionMetrics(decode(file), plan.stops[frame].text));
+    if (problems.length) throw new Error('Pull-back caption: ' + problems.join(', '));
   }
   const cueFrames = narration && narratedPreview(narration.cues, narration.fps, plan.previewCues, stops.fps);
   const inputProps = {view: 'motion', cameras, cueFrames};
@@ -275,7 +312,7 @@ const evidence = {...(!stillsOnly ? baseline.approvals : {}),
   handDrawnArrows: arrows.length > 0 && !distinctRouteProblems.length && arrows.every(arrow => !arrow.problems.length),
   captionAreaOwnership: !plan.layoutProblems.length && !plan.spacingProblems.length,
   continuousReview: (plan.wholeCamera ? plan.stops.every(stop =>
-    ['read', 'pan'].includes(stop.mode) && !stop.erase?.length) : plan.stops.at(-1).mode === 'overview') &&
+    ['read', 'pan', 'return'].includes(stop.mode) && !stop.erase?.length) : plan.stops.at(-1).mode === 'overview') &&
     plan.expectedCaptions.every(line => plan.stops.filter(stop => stop.id === line.id && stop.text === line.text).length === 1),
 };
 const markers = units.flat().flatMap(stop => (stop.pointsTo ?? []).flatMap(point => point.markIds.map(id => {
@@ -286,12 +323,8 @@ const markers = units.flat().flatMap(stop => (stop.pointsTo ?? []).flatMap(point
   return {cue: stop.id, phrase: point.phrase, id, contrast: target ? markerContrast(target.color) : null, problems};
 })));
 if (units.length) {
-  const unitPlanArg = args.find(arg => arg.startsWith('--unit-plan='))?.slice('--unit-plan='.length);
-  if (!unitPlanArg) throw new Error('Pass the approved one-page plan');
-  const confirmed = JSON.parse(await readFile(resolve(dirname(baselinePath), unitPlanArg), 'utf8'));
-  evidence.finishedUnitPages = confirmed.chapterPullback === null && confirmed.units.length === units.length &&
-    confirmed.units.every((unit, i) => unit.pages === 1 && !unit.redraws.length && !unit.pullback.length &&
-      JSON.stringify(unit.cues) === JSON.stringify(units[i].map(stop => stop.id))) &&
+  evidence.finishedUnitPages = JSON.stringify(reviews.flatMap(unit => unit.pages)) === JSON.stringify(plan.order) &&
+    JSON.stringify(reviews.flatMap(unit => unit.stops)) === JSON.stringify(plan.expectedCaptions.map(cue => cue.id)) &&
     markers.length > 0 && markers.every(marker => !marker.problems.length);
 }
 let emptyQuadrant;
@@ -327,16 +360,16 @@ try {
 } catch (error) {
   approvalError = error.message;
 }
-await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, plan, emptyQuadrant, markers,
+await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, plan, emptyQuadrant, markers, reviews,
   motionAudit, narratedTiming: !!narration, arrows, distinctRouteProblems, erasers, evidence}, null, 2) + '\n');
 const style = (await readFile(join(project, 'templates/scene-list.html'), 'utf8')).match(/<style>[\s\S]*?<\/style>/u)[0];
 const dir = encodeURIComponent(out.split('/').at(-1));
 const still = (file, label) => `<figure><a href="${dir}/${file}"><img src="${dir}/${file}" width="1920" height="1080"
   loading="lazy" alt="${escape(label)}"></a><figcaption>${escape(label)}</figcaption></figure>`;
 const stills = plan.stops.map((stop, i) => still(stop.id + '.png', (i + 1) + '. ' + stop.text)).join('');
-const unitTitles = ['章の問い', '動詞から組を作る', '言い回しで矢印が分かれる', '事実の表から学ぶ例を集める',
-  '組ごとの確かさ', '別名を残したまま次へ'];
-const unitStills = units.map((unit, i) => still(`unit-${i + 1}.png`, unitTitles[i] ?? unit.at(-1).area)).join('');
+const unitStills = reviews.map(unit => `<section><h3>${escape(unit.title)}</h3><div class="caption-stills">
+${unit.points.map(point => still(`unit-${plan.order.indexOf(point.id) + 1}.png`, point.statement)).join('')}
+${unit.pages.length > 1 ? still(`recap-${unit.index}.png`, '説明の最後に2ページを引いて見る') : ''}</div></section>`).join('');
 await writeFile(join(dirname(out), `ch${number}-board.html`), `<!doctype html><html lang="ja"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>第${number}章　一枚の白板</title>${style}
 <style>video{width:100%;display:block;border-radius:12px}figure{margin:0}section{margin:22px 0 38px}
@@ -346,7 +379,7 @@ main{min-width:0}.caption-stills{display:grid;grid-template-columns:repeat(auto-
 ${stillsOnly ? '' : '<li><a href="#motion">描き足しと移動</a></li>'}${units.length ? '<li><a href="#unit-pages">説明ごとの完成ページ</a></li>' : ''}<li><a href="#whole">${units.length ? '白板の全体配置' : '章末の白板'}</a></li>
 <li><a href="#map">カメラの経路</a></li><li><a href="#stops">字幕ごとの静止画</a></li></ol></nav></aside><main>
 ${stillsOnly ? '' : `<section id="motion"><h2>描き足しと移動</h2><video controls playsinline preload="metadata" src="${dir}/scenes-1-2.mp4"></video></section>`}
-${unitStills ? `<section id="unit-pages"><h2>説明ごとの完成ページ</h2><div class="caption-stills">${unitStills}</div></section>` : ''}
+${unitStills ? `<section id="unit-pages"><h2>要点ごとの完成ページ</h2>${unitStills}</section>` : ''}
 <section id="whole"><h2>${units.length ? '白板の全体配置' : '章末の白板'}</h2>${still('whole-board.png', units.length ? '確認用の全体配置' : '全体の絵')}</section>
 <section id="map"><h2>カメラの経路</h2>${still('camera-plan.svg', '番号は下の静止画に対応。青は移動、桃色は戻り、紫は比較。')}</section>
 <section id="stops"><h2>字幕ごとの静止画</h2><div class="caption-stills">${stills}</div></section>

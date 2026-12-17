@@ -8,11 +8,11 @@ import {makeAccumulatingChapter} from './accumulatingChapter';
 
 const {boxed, illustrated, illustratedIcon, document, sentence, publication, factTable,
   judgment, pier, flask, discovery, terms} = boardParts;
-const order = ['intro', 'extract', 'wording', 'facts', 'certainty', 'aliases'];
+const order = ['intro', 'extract', 'lineage', 'wording', 'facts', 'caveat', 'certainty', 'systems', 'aliases'];
 const areas = readingAreas(order, 3);
 const {cues, addStrokes, place, words, edge, fan, head, cue, teaser, spaceBoxes, bindLabel, labelEdge,
   pointAt, initialize} = makeAccumulatingChapter(chapterThree, areas, order, undefined,
-  {x: -135, y: -480, width: 5700, height: 3206.25});
+  {x: -410, y: -30, width: 6250, height: 3515.625});
 
 cues.push({id: 'title', area: 'intro', mode: 'read', text: chapterThree.openingCaptions[0], add: [
   words('heading-intro', 'intro', '第3章', 935, 243, 87, '#137e92'),
@@ -36,18 +36,19 @@ cue(0, 1, 'extract', 'read', [
 ]);
 cue(0, 2, 'extract', 'read', [], {reuse: ['discovery-edge', 'pierre', 'radium']});
 cue(0, 3, 'extract', 'read', [place('other-docs', 'extract', document('other-docs', 2, .83), 1490, 217, .75)]);
-cue(0, 4, 'extract', 'read', [
-  place('text-runner', 'extract', publication('text-runner', 'TextRunner', 2007, 455, 230), 512, 864, .80),
-  place('banko', 'extract', illustrated('banko', 'バンコたち', 'peep-bun', 170), 183, 847, .63),
-  bindLabel('text-runner-author', 'extract', 'text-runner', 'banko', 'left'),
+cue(0, 4, 'lineage', 'pan', [
+  words('heading-lineage', 'lineage', '動詞で組を作る手法の変遷', 921, 166, 71, '#5140ae'),
+  place('text-runner', 'lineage', publication('text-runner', 'TextRunner', 2007, 438, 230), 493, 657, .90),
+  place('banko', 'lineage', illustrated('banko', 'バンコたち', 'peep-bun', 188), 495, 383, .81),
+  bindLabel('text-runner-author', 'lineage', 'banko', 'text-runner'),
 ]);
-cue(0, 5, 'extract', 'read', [
-  place('reverb', 'extract', publication('reverb', 'ReVerb', 2011, 416, 230), 1061, 864, .80),
-  edge('text-runner-to-reverb', 'extract', 'straight', ['text-runner', 'right'], ['reverb', 'left']),
+cue(0, 5, 'lineage', 'read', [
+  place('reverb', 'lineage', publication('reverb', 'ReVerb', 2011, 416, 230), 1040, 657, .88),
+  edge('text-runner-to-reverb', 'lineage', 'straight', ['text-runner', 'right'], ['reverb', 'left']),
 ]);
-cue(0, 6, 'extract', 'read', [
-  place('corenlp', 'extract', illustratedIcon('corenlp', 'CoreNLP', 'robot', 155), 1585, 825, .80),
-  edge('reverb-to-corenlp', 'extract', 'straight', ['reverb', 'right'], ['corenlp', 'left']),
+cue(0, 6, 'lineage', 'read', [
+  place('corenlp', 'lineage', illustratedIcon('corenlp', 'CoreNLP', 'robot', 155), 1571, 608, .82),
+  edge('reverb-to-corenlp', 'lineage', 'straight', ['reverb', 'right'], ['corenlp', 'left']),
 ]);
 
 cue(1, 0, 'wording', 'pan', [
@@ -75,36 +76,40 @@ cue(2, 3, 'facts', 'read', [
 ]);
 cue(2, 4, 'facts', 'read', [labelEdge('recognize', 'gather-examples', '発見したと判断', 127, -55)]);
 cue(2, 5, 'facts', 'read', [place('mintz', 'facts', publication('mintz', 'ミンツたち', 2009, 490, 247), 1519, 711, .80)]);
-cue(2, 6, 'facts', 'read', [
-  place('false-example', 'facts', sentence('false-example', [terms.radium, 'について講演した'], 1060), 1170, 962, .98),
-  place('false-cross', 'facts', judgment('false-cross'), 1645, 962, .77),
+cue(2, 6, 'caveat', 'pan', [
+  words('heading-caveat', 'caveat', '同じ名前でも別の内容', 933, 168, 72, '#5140ae'),
+  place('false-example', 'caveat', sentence('false-example', [terms.pierre, 'は', terms.radium, 'について講演した。'], 1500),
+    918, 490, .98),
+  place('false-cross', 'caveat', judgment('false-cross'), 615, 763, 1.16),
+  place('caveat-result', 'caveat', boxed('caveat-result', '発見した例ではない', 690), 1070, 764, .94),
 ]);
 
 cue(3, 0, 'certainty', 'pan', [
-  head(3, 'certainty', '', -17), place('rated-pierre', 'certainty', pier('rated-pierre'), 377, 427, .77),
-  place('rated-radium', 'certainty', flask('rated-radium'), 1472, 450, .84),
+  head(3, 'certainty', '', -17), place('rated-pierre', 'certainty', pier('rated-pierre'), 515, 550, .86),
+  place('rated-radium', 'certainty', flask('rated-radium'), 1375, 568, .90),
   words('score', 'certainty', '組ごとの確かさ', 950, 303, 70),
 ]);
-cue(3, 1, 'certainty', 'read', [
-  place('nell', 'certainty', publication('nell', 'NELL', 2010, 363, 235), 405, 819, .88),
-  words('nell-purpose', 'certainty', '次の学びに使う', 405, 969, 58),
+cue(3, 1, 'systems', 'pan', [
+  words('heading-systems', 'systems', '確かさの使い方', 920, 170, 72, '#5140ae'),
+  place('nell', 'systems', publication('nell', 'NELL', 2010, 363, 235), 413, 559, .92),
+  words('nell-purpose', 'systems', '次の学びに使う', 413, 726, 51),
 ]);
-cue(3, 2, 'certainty', 'read', [
-  place('vault', 'certainty', publication('vault', 'Knowledge Vault', 2014, 570, 235), 938, 819, .88),
-  words('vault-purpose', 'certainty', '読み方を合わせる', 938, 969, 58),
+cue(3, 2, 'systems', 'read', [
+  place('vault', 'systems', publication('vault', 'Knowledge Vault', 2014, 570, 235), 943, 559, .92),
+  words('vault-purpose', 'systems', '読み方を合わせる', 943, 726, 51),
 ]);
-cue(3, 3, 'certainty', 'read', [
+cue(3, 3, 'certainty', 'return', [
   edge('rated-discovery', 'certainty', 'relation', ['rated-pierre', 'right', -27], ['rated-radium', 'left', -27],
     '発見した　確か', entityPalette.thing, 98),
   edge('rated-lecture', 'certainty', 'relation', ['rated-pierre', 'right', 17], ['rated-radium', 'left', 17],
     '講演した　要確認', boardAccent, -104, (a, b) =>
       `M${a.x} ${a.y} Q${(a.x+b.x)/2} ${(a.y+b.y)/2+75} ${b.x} ${b.y}`, true),
-]);
-cue(3, 4, 'certainty', 'read', [
-  place('deepdive', 'certainty', illustratedIcon('deepdive', 'DeepDive', 'robot', 155), 1495, 795, .81),
-  words('deepdive-purpose', 'certainty', '確かさを計算する', 1495, 969, 58),
-]);
-cue(3, 5, 'certainty', 'read', []);
+], {reuse: ['rated-pierre', 'rated-radium']});
+cue(3, 4, 'systems', 'return', [
+  place('deepdive', 'systems', illustratedIcon('deepdive', 'DeepDive', 'robot', 155), 1477, 552, .88),
+  words('deepdive-purpose', 'systems', '確かさを計算する', 1477, 726, 51),
+], {reuse: ['nell', 'vault']});
+cue(3, 5, 'systems', 'read', []);
 
 cue(3, 6, 'aliases', 'pan', [
   words('heading-aliases', 'aliases', '別々の名前', 933, 170, 82, '#5140ae'),

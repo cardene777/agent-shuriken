@@ -339,14 +339,15 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     const sharedViewLinks = new Set(stops.filter(stop => stop.mode === 'compare').flatMap(stop => stop.duringPan ?? []));
     const draw = (ids: string[]) => ids.flatMap(id =>
       ink[id].strokes.map((stroke, i) => <g key={id + i}>{stroke.draw(1)}</g>));
-    type BoardProps = {view: 'stops' | 'page' | 'motion' | 'whole' | 'delivery'; cameras?: Camera[]; cueFrames?: Record<string, number>;
+    type BoardProps = {view: 'stops' | 'page' | 'motion' | 'whole' | 'recap' | 'delivery'; cameras?: Camera[]; cueFrames?: Record<string, number>;
+      recap?: {areas: string[]; camera: Camera};
       pointing?: Record<string, {start: number; frames: number}>; auditErase?: boolean};
-    function Board({view, cameras, cueFrames, pointing, auditErase}: BoardProps) {
+    function Board({view, cameras, cueFrames, pointing, auditErase, recap}: BoardProps) {
       const frame = useCurrentFrame();
       const plan = cameras ? timeline(cameras) : stops;
       const index = view === 'whole' ? plan.length - 1 : frame;
       const shot: PreviewFrame = view === 'delivery' ? deliveryPlan(cameras, cueFrames)[frame] : view === 'motion' ? (cameras || cueFrames ? animate(plan, cueFrames) : motion)[index]
-        : {i: index, camera: (view === 'whole' && wholeCamera) || plan[index].camera, progress: 1};
+        : {i: index, camera: recap?.camera ?? ((view === 'whole' && wholeCamera) || plan[index].camera), progress: 1};
       const stop = plan[shot.i];
       const pending = shot.progress < 1 || shot.moving;
       const erased: string[] = stop.erase ?? [];
@@ -356,11 +357,12 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       const visible = (pending ? stop.before.filter(id => shot.moving && !shot.sourceWipe || !erased.includes(id)) : stop.active)
         .filter(id => !livePoints.includes(id));
       if (pending && !shot.moving) visible.push(...(stop.duringPan ?? []));
-      const stable = visible.filter(id => !sharedViewLinks.has(id) || shot.moving || stop.mode === 'compare' || stop.mode === 'overview');
+      const stable = visible.filter(id => (!recap || recap.areas.includes(ink[id].area)) &&
+        (!sharedViewLinks.has(id) || shot.moving || stop.mode === 'compare' || stop.mode === 'overview'));
       const {x, y, width} = shot.camera;
       const scale = 1920 / width;
       const area = areas[shot.sourceWipe && !shot.moving ? plan[shot.i - 1].area : stop.area];
-      const window = view === 'whole' && wholeCamera || shot.moving || stop.mode === 'overview' || stop.id.startsWith('title') ? undefined
+      const window = recap || view === 'whole' && wholeCamera || shot.moving || stop.mode === 'overview' || stop.id.startsWith('title') ? undefined
         : stop.mode === 'compare' ? stop.extent : {...area, width: 1810, height: 1100};
       const expectedSurvivors = auditErase
         ? stop.active.filter(id => stop.before.includes(id) && !sharedViewLinks.has(id)) : undefined;

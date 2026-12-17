@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {planEvidence} = require('../engine/scripts/unit-plan.cjs');
+const {pageThreadProblems} = require('../engine/scripts/unit-plan.cjs');
 
 const fit = {width: 1300, height: 650, body: 48, gap: 48};
 const unit = {cues: ['a'], pages: 1, fit, redraws: [], pullback: []};
@@ -22,4 +23,22 @@ test('fit can require a density audit and rejects a crowded page at readable siz
   assert.equal(assess({coverage: .08, haloPx: 48, corner: .046}).unitPageFit, false);
   assert.equal(assess({coverage: .121, haloPx: 48, corner: .04}).unitPageFit, false);
   assert.equal(assess({coverage: .12, haloPx: 48, corner: .045}).unitPageFit, true);
+});
+
+test('a second narrated point fails on a shared page even if all elements fit', () => {
+  const example = {id: 'duo', cue: 'a'};
+  const origins = {id: 'timeline', cue: 'b'};
+  const two = {cues: ['a', 'b'], points: [
+    {id: 'extract', statement: 'Take the verb from the sentence.', cues: ['a']},
+    {id: 'history', statement: 'Name the tools in historical order.', cues: ['b']},
+  ]};
+  const combined = [{point: 'extract', elements: [example, origins]}];
+  assert.match(pageThreadProblems(two, combined).join(), /timeline/);
+  const pageThreads = [{point: 'extract', elements: [example]}, {point: 'history', elements: [origins]}];
+  assert.deepEqual(pageThreadProblems(two, pageThreads), []);
+  const evidence = planEvidence({expectedCues: ['a', 'b'], requireThreads: true, chapterPullback: null, units: [
+    {...two, pages: 2, pageThreads, pageFits: [fit, fit], redraws: [], pullback: [1, 2]},
+  ]});
+  assert.equal(evidence.unitPageFit, true);
+  assert.equal(evidence.unitPageThreads, true);
 });

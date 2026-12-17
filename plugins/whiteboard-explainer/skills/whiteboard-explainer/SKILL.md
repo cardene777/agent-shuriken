@@ -9,7 +9,7 @@ Talk to the user in the language they write in.
 
 ## Composition first
 
-Start with one thing to explain. Write it in one sentence and sketch everything it needs on one 16:9 page at reading zoom. A unit can be shorter or longer than a scene. Measure reading sizes, margins and clearances. Split only if the single-page attempt fails, and use the fewest continuation pages that pass. Show that attempt, measurements, cue ranges and any proposed split in the plan before rendering.
+Start with one point and the captions that explain it. Give that point its own 16:9 reading page and cite the cue that justifies each visual element. Give a separately explained example, history, list or caveat its own page even when the first page has free space. Check that every page has one point and that every element belongs to its point's cues. Measure the space available only after those boundaries are set. Split a single point further only when it cannot fit at reading size. A unit may span several such pages.
 
 Review new arrow designs in the full-size gallery before applying them to any chapter. Measure the 7 px board pen, 120 px minimum shaft, 22 px minimum wing, 40–50 degree opening and 10–14 px target clearance. Audit the visible paint path of each shaft at the final reading zoom. Give rounded elbows at least 90 px in each direction. Keep relation labels half a text height from the route. Bind other labels to their parts and leave one box height between sibling boxes. Allow shared junctions where a fan or merge declares one. Compare the shaft and each wing with equal-length box strokes for high-frequency deviation and width variance. See the parts reference for all seven kinds.
 

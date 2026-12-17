@@ -62,7 +62,7 @@ Center the rounded gray band on the text, with about 13 px of vertical padding, 
 
 ### Accumulating board
 
-Start with what the viewer needs to understand. A unit may be part of a scene, one scene or several scenes. Sketch the entire unit on one landscape 16:9 page at reading zoom and measure text, margins and clearance. Split only when that measured attempt fails. Keep the fewest continuation pages that fit and preserve caption order. A new unit starts on fresh board space. Page boundaries stay invisible.
+Start with what the viewer needs to understand. A unit may be part of a scene, one scene or several scenes. State one point per 16:9 reading page and cite the caption that justifies each visual element. A history, list or caveat that the narration explains separately gets its own page even if both points fit geometrically. After separating the points, measure text, margins and clearance and split a point further only when its sketch cannot fit. Preserve caption order and return to a point's page when the script returns to it. Use fresh board space for a new point and keep page boundaries invisible.
 
 For new layout comparisons, record the page-density measurements as part of fit. At 1920 × 1080, dark ink may cover up to 12% of the usable body area. Leave at least 48 px between the principal group and both the supporting artwork and the usable area's edge. In each 320 × 190 px corner sample, allow up to 4.5% dark ink. Check the pages of a split individually at reading zoom.
 
