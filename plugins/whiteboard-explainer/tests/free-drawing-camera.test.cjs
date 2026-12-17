@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {auditDrawingCameras, blendCamera, containsBoardInk, planDrawingCamera} =
+const {auditDrawingCameras, blendCamera, containsBoardInk, frameIsCentered, inkEdges, planDrawingCamera, visibleInkBounds} =
   require('../engine/scripts/free-drawing-camera.cjs');
 
 const stroke = (x, y, width, height, size) => ({bounds: {x, y, width, height}, text: {size}});
@@ -34,6 +34,38 @@ test('a finished drawing that fits at reading size has one centered camera inclu
   assert.equal(plan.fixed.x + plan.fixed.width / 2, 550);
 });
 
+test('settled ink centers on the whole frame and zooms out for the caption clearance', () => {
+  const tall = stroke(315, 150, 450, 900, 52);
+  const plan = planDrawingCamera([tall], [tall]);
+  const shot = plan.fixed;
+  assert.ok(shot);
+  assert.equal(shot.y + shot.height / 2, 600);
+  assert.ok((plan.complete.bottom - shot.y) * 1920 / shot.width <= 956);
+  assert.equal(frameIsCentered(shot, plan.complete), true);
+  const centeredAboveCaption = {...shot, y: shot.y + 57 * shot.width / 1920};
+  assert.equal(frameIsCentered(centeredAboveCaption, plan.complete), false);
+  const tooCloseToCaption = {...shot, y: shot.y - 14 * shot.width / 1920};
+  assert.equal(frameIsCentered(tooCloseToCaption, plan.complete), false);
+});
+
+test('a changed group can be recentered between holds without changing the drawing zoom', () => {
+  const plan = planDrawingCamera([heading, ink], [heading]);
+  const headingBounds = inkEdges([heading.bounds]);
+  const first = plan.settled(headingBounds, plan.fixed);
+  const second = plan.settled(plan.complete, first);
+  assert.equal(first.width, second.width);
+  assert.equal(frameIsCentered(first, headingBounds), true);
+  assert.equal(frameIsCentered(second, plan.complete), true);
+  assert.equal(frameIsCentered(second, headingBounds), false);
+  const frames = [first, second].map((camera, time) => ({camera, time, part: 0}));
+  const plans = [{...plan, reframe: true}];
+  const moves = [{part: 0, start: 1, end: 2, kind: 'settled-composition'}];
+  assert.doesNotThrow(() => auditDrawingCameras(frames, [1, 1], plans, moves));
+  assert.throws(() => auditDrawingCameras(frames, [1, 1], plans, []), /Unplanned camera movement/u);
+  assert.throws(() => auditDrawingCameras(frames, [1, 1], plans, moves, [{part: 0, start: 1, end: 3}]),
+    /overlaps a drawing stroke/u);
+});
+
 test('an oversized drawing pans along its declared path between steps at constant zoom', () => {
   const head = stroke(1430, 80, 110, 42, 32);
   const left = stroke(40, 260, 700, 380, 32);
@@ -52,6 +84,15 @@ test('an oversized drawing pans along its declared path between steps at constan
   assert.doesNotThrow(() => auditDrawingCameras(frames, [1, 1], [plan], moves));
   assert.throws(() => auditDrawingCameras(frames, [1, 1], [plan], moves, [{part: 0, start: 1, end: 3}]),
     /pan overlaps a drawing stroke/u);
+});
+
+test('a panning camera measures only the ink visible in its current window', () => {
+  const camera = {x: 400, y: 300, width: 1920, height: 1080};
+  const centeredInk = {x: 800, y: 610, width: 1120, height: 460};
+  const previousInk = {x: 10, y: 500, width: 350, height: 650};
+  const bounds = visibleInkBounds(camera, [previousInk, centeredInk]);
+  assert.equal(frameIsCentered(camera, bounds), true);
+  assert.equal(frameIsCentered(camera, inkEdges([previousInk, centeredInk])), false);
 });
 
 test('the frame audit rejects zoom changes, pen-following pans and cropped headings', () => {

@@ -6,13 +6,15 @@
 2. Split it at natural breaks in the explanation.
 3. State each part's structure in one or two lines. Name what relates to what and what changes.
 4. Draw that structure once, freely, at the size and aspect ratio its content needs. Keep a small idea small. Give a branch, comparison or other relationship room to show all the pieces it needs. Give unrelated parts their own drawings.
-5. Review the drawings with their narration. After approval, use one fixed frame whenever the completed drawing fits at reading size.
+5. Review the drawings with their narration. After approval, plan settled views that fit at reading size.
 
 Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
 
 When parallel items form a stack of text lines, draw a round, filled dot in the same ink immediately before writing each line. Make the dot 40–50% of the line's cap height across. Center it vertically on the text and leave half a character of space before the first word. Align the dots and the text starts in two columns. Center the list with the drawing.
 
-Before the first stroke, center the completed drawing and its heading on both axes above the caption. Use one fixed frame for the whole drawing if the lettering remains at least 32 px at 1920×1080. An oversized drawing can pan at constant zoom along its declared explanation path between steps, with its heading inside the frame throughout. Keep the camera stationary while writing and while marking a phrase. Wait at least 0.6 seconds after speech and drawing finish before moving. Audit the zoom and heading bounds on every camera frame, compare decoded drawing samples with their proof, and measure centering when the drawing is complete.
+At every settled view, center the visible ink, including the heading, on the whole 16:9 frame. Measure the ink bounding box on every decoded settled frame and allow at most 1.5% offset on each axis. Keep all ink at least 24 px above the top of the shared caption band at 1920×1080, including when no caption is shown. Zoom out to keep this clearance while preserving board lettering of at least 32 px.
+
+Set the zoom before the first stroke and hold it throughout the drawing. Keep the camera still while speaking, drawing or marking, and for at least 0.6 seconds after speech and drawing finish. Between those holds, pan at constant zoom only to center a changed composition or to follow the declared path of an oversized drawing. Keep the heading visible and compare decoded drawing frames with their proof.
 
 Set board text in the original system Gothic stack (`system-ui, sans-serif)), including chapter titles, headings, labels, box text and example sentences. Use the authored font sizes and weights and keep the contrast against the board at least 4.5:1. Use the existing shared caption type and bar.
 

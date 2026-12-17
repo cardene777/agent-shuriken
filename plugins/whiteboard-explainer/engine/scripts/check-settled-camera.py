@@ -6,8 +6,11 @@ import sys
 import numpy as np
 
 
-def check(file, ranges):
-    width, height, art_height = 480, 270, 241
+def check(file, ranges, contract):
+    source_width, source_height = contract["width"], contract["height"]
+    width, height = source_width // 2, source_height // 2
+    limit = contract["captionTop"] - contract["captionClearance"]
+    tolerance = contract["centerTolerance"]
     expression = "+".join(f"between(n,{view['decoded']},{view['end']-1})" for view in ranges)
     command = [
         "ffmpeg", "-nostdin", "-v", "error", "-i", file,
@@ -17,6 +20,7 @@ def check(file, ranges):
     samples = 0
     maxima = [0.0, 0.0]
     max_ink_changes = 0
+    minimum_clearance = contract["captionTop"]
     with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
         for rest in ranges:
             resting_ink = None
@@ -25,30 +29,34 @@ def check(file, ranges):
                 if not raw:
                     raise ValueError("Missing settled frames")
                 pixels = np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 3)
-                ink = pixels[:art_height].sum(axis=2) < 540
+                ink = pixels.sum(axis=2) < 540
                 if resting_ink is None:
                     resting_ink = ink
                 changed = int(np.count_nonzero(ink != resting_ink))
-                if changed > max(36, np.count_nonzero(resting_ink) * .025):
+                if changed > max(144, np.count_nonzero(resting_ink) * .025):
                     raise ValueError(f"{rest['id']}: drift or unexpected ink at settled frame {index}")
                 max_ink_changes = max(max_ink_changes, changed)
                 ys, xs = np.nonzero(ink)
                 if not xs.size:
                     raise ValueError(f"{rest['id']}: empty settled frame {index}")
                 x_offset = abs((xs.min() + xs.max() + 1) / width - 1) / 2
-                y_offset = abs((ys.min() + ys.max() + 1) / art_height - 1) / 2
-                margin = min(xs.min(), ys.min(), width - 1 - xs.max(), art_height - 1 - ys.max())
-                if (rest.get("centerComplete", True) and (x_offset > .05 or y_offset > .065)) or margin < 5:
-                    raise ValueError(f"{rest['id']}: frame {index} centre {x_offset:.3f}, {y_offset:.3f}")
-                if rest.get("centerComplete", True):
-                    maxima[0] = max(maxima[0], x_offset)
-                    maxima[1] = max(maxima[1], y_offset)
+                y_offset = abs((ys.min() + ys.max() + 1) / height - 1) / 2
+                bottom = (ys.max() + 1) * source_height / height
+                minimum_clearance = min(minimum_clearance, contract["captionTop"] - bottom)
+                if bottom > limit:
+                    raise ValueError(f"{rest['id']}: frame {index} ink ends at y={bottom:g}, past the caption clearance at y={limit:g}")
+                margin = min(xs.min(), ys.min(), width - 1 - xs.max())
+                if x_offset > tolerance or y_offset > tolerance or margin < 10:
+                    raise ValueError(f"{rest['id']}: frame {index} centre offset {x_offset:.2%} horizontally, {y_offset:.2%} vertically")
+                maxima[0] = max(maxima[0], x_offset)
+                maxima[1] = max(maxima[1], y_offset)
                 samples += 1
         if process.stdout.read(1) or process.wait():
             raise ValueError("Unexpected decoded settled frames")
     return {"frames": samples, "maxOffsetPercent": [round(item * 100, 2) for item in maxima],
-            "maxChangedInkPixels": max_ink_changes}
+            "minCaptionClearancePixels": minimum_clearance, "maxChangedInkPixels": max_ink_changes}
 
 
 if __name__ == "__main__":
-    print(json.dumps(check(sys.argv[1], json.load(sys.stdin))))
+    request = json.load(sys.stdin)
+    print(json.dumps(check(sys.argv[1], request["rests"], request["contract"])))

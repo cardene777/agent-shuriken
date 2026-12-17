@@ -1,4 +1,4 @@
-import {auditDrawingCameras, blendCamera, containsBoardInk, inkEdges as edges, planDrawingCamera, viewport}
+import {auditDrawingCameras, blendCamera, frameIsCentered, inkEdges as edges, planDrawingCamera, viewport, visibleInkBounds}
   from '../../engine/scripts/free-drawing-camera.cjs';
 import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
@@ -179,7 +179,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
     const headings = art.filter(group => ['heading', 'section-heading', 'chapter-title'].includes(group.id))
       .flatMap(group => group.strokes);
     const plan = planDrawingCamera(all, headings, path, part === 0);
-    plans.push(plan);
+    plans.push({...plan, reframe: Boolean(plan.settled)});
     const select = selectors => [...new Map(selectors.flatMap(selector => {
       const [group, strokeId] = selector.split('/');
       const strokes = art.find(item => item.id === group)?.strokes.filter(stroke => !strokeId ||
@@ -216,11 +216,17 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const before = [...scheduled.keys()].map(key => byId.get(key).bounds);
       const cueNotes = partNotes.filter(note => note.cue === id);
       const noteStrokes = cueNotes.flatMap(note => note.ink.map(key => byId.get(key)));
-      const bounds = edges(before.concat([...selected, ...noteStrokes].map(stroke => stroke.bounds)));
       const activePhrases = pointingPhrases[id] ?? {};
       const pointing = Object.values(activePhrases).flat().map(key => byId.get(key));
-      const target = plan.view(selected.concat(pointing, noteStrokes), camera);
-      if (target !== camera) {
+      const incoming = selected.concat(pointing, noteStrokes);
+      const painted = before.concat(incoming.map(stroke => stroke.bounds));
+      const completeBounds = edges(painted);
+      const target = plan.settled ? plan.settled(completeBounds, camera) : plan.view(incoming, camera);
+      const bounds = plan.settled ? completeBounds : visibleInkBounds(target, painted);
+      if (target !== camera && !lineIndex) {
+        // Set the first composition on the blank frame before any ink exists.
+        frames.at(-1).camera = target;
+      } else if (target !== camera) {
         const start = index;
         const offset = Math.hypot(camera.x - target.x, camera.y - target.y) * width / camera.width;
         const duration = Math.max(15, Math.min(30, Math.ceil(offset / 32)));
@@ -229,7 +235,8 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
           add(blendCamera(camera, target, ease), part);
           if (t === Math.floor(duration / 2)) pathSamples.push({id: 'pan-' + id, frame: frames.length - 1});
         }
-        moves.push({id, part, reason: path, start, end: index});
+        moves.push({id, part, reason: plan.settled ? 'Center the expanded explanation before the next drawing begins' : path,
+          ...(plan.settled && {kind: 'settled-composition'}), start, end: index});
       }
       camera = target;
       const speechFrames = Math.ceil(clips[id].seconds * fps);
@@ -367,16 +374,16 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
         const ratio = (cross.right - cross.left) / (cross.bottom - cross.top);
         if (crossStrokes.length !== 2 || ratio < .9 || ratio > 1.1) throw new Error('Uneven red cross: ' + id);
       }
-      const centerComplete = scheduled.size === all.length && containsBoardInk(camera, plan.complete);
-      rests.push({id, decoded: index, frame: frames.length, part, camera, end, finished, bounds, cross, centerComplete});
+      if (!frameIsCentered(camera, bounds)) throw new Error('Off-center settled drawing: ' + id);
+      rests.push({id, decoded: index, frame: frames.length, part, camera, end, finished, bounds, cross});
       add(camera, part, '', end - index);
       cues.push({id, start, end: speechEnd});
-      lastBounds = bounds;
+      lastBounds = completeBounds;
     }
     if (whole && plan.fixed) {
       // The final cue already shares this camera with the entire drawing.
       rests.push({id: 'part-' + part + '-whole', decoded: index, frame: frames.length, part, camera,
-        end: index + 35, bounds: plan.complete, centerComplete: true});
+        end: index + 35, bounds: plan.complete});
       add(camera, part, '', 35);
     }
     lastCamera = camera;

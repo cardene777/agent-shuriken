@@ -9,7 +9,8 @@ const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
 const {voiceVideoName} = require('./narration.cjs');
 const {captionId} = require('./story.cjs');
 const {boardFont, minimumBoardContrast} = require('../src/videos/styles-v2/board-typography.cjs');
-const {minimumBoardText} = require('./free-drawing-camera.cjs');
+const {captionClearance, centerTolerance, minimumBoardText} = require('./free-drawing-camera.cjs');
+const {captionRegion} = require('../src/videos/whiteboard/board/captionLayout.cjs');
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -169,7 +170,8 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   const speechSync = JSON.parse(execFileSync('python3', [join(__dirname, 'check-retained-audio.py'), file],
     {input: JSON.stringify({cues, clips, fps}), encoding: 'utf8'}));
   const centering = JSON.parse(execFileSync('python3', [join(__dirname, 'check-settled-camera.py'), file],
-    {input: JSON.stringify(rests), encoding: 'utf8'}));
+    {input: JSON.stringify({rests, contract: {width, height, captionTop: captionRegion.y,
+      captionClearance, centerTolerance}}), encoding: 'utf8'}));
   return {duration: report.duration, cues: cues.length, stillViews: rests.length, decodedSamples: restResults.length,
     maxDriftPixels: Math.max(...restResults.map(sample => sample.edgeDelta)),
     minInkMatch: Math.min(...restResults.map(sample => sample.inkMatch)),

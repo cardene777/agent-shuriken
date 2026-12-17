@@ -17,7 +17,7 @@ Talk to the user in the language they write in.
 
 Open with the shared chapter number, title and underline alone. Erase that card with the outlined eraser before the first content caption. Between separate illustrations, erase with that same tool and begin the next drawing in place. Pan within large drawings only and record which upcoming ink or step of the path needs the move.
 
-Center the completed drawing, including its heading, in the safe area above the caption before the first stroke. At 1920×1080, keep board text at 32 px or larger in the reading view. Keep one fixed camera frame for the entire drawing whenever it fits at that size. If it cannot fit, pan at constant zoom between steps on the declared explanation path and keep the heading fully visible. Leave the camera stationary while writing, including during marker strokes. Hold at least 0.6 seconds after speech and drawing finish. Audit every camera frame for constant zoom and heading visibility, verify rendered drawing samples, and measure the finished drawing's center.
+Center the visible ink, including the heading, on both axes of the full 16:9 frame at every settled view. Measure the ink bounding box on every decoded settled frame and allow at most 1.5% offset on each axis. The caption band is a keep-out zone. At 1920×1080, leave at least 24 px above its top, even when the caption is absent. Zoom out to preserve that clearance, keeping the board text at least 32 px in the reading view. Set the zoom before drawing and keep it fixed throughout the drawing. Keep the camera stationary during narration, writing, marking and the hold of at least 0.6 seconds after speech and drawing. Between those holds, pan at constant zoom only to center a changed composition or to follow the declared path through an oversized drawing. Check the heading remains on screen and compare decoded drawing samples with the approved proof.
 
 Use the original system Gothic stack (`system-ui, sans-serif`) for board text, including chapter titles, headings, labels, boxes and example sentences. Set the font size and weight for readability and keep at least 4.5:1 contrast. Keep the shared caption bar and its type unchanged.
 
@@ -43,7 +43,7 @@ Draw modern connectors with the shared arrowhead geometry. Aim symmetric wings a
 
 Record each new owner approval in the project's `approved.json`. Give it a stable ID, one observable decision, a named machine check and the phase that can prove it. Run the proof gate before showing stills or motion samples. Run the video gate on the full export.
 
-Show counts up to five by drawing the items once each. Give researcher and paper groups 48 px of separation. Center the drawing within 3% on both axes and keep the top and bottom gaps equal within 5% of art height. Use facing center ports in trees and directed flows, within 8 px.
+Show counts up to five by drawing the items once each. Give researcher and paper groups 48 px of separation. Use facing center ports in trees and directed flows, within 8 px.
 
 Update the pen on every frame at fractional stroke progress. Follow the actual curve and its tangent with the approved stroke timing. Keep completed explanations on the board. Use the single outlined eraser for a specific replacement, with the camera stationary on the page before any move.
 
