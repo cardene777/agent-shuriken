@@ -95,10 +95,13 @@ const cameras = plan.stops.map(stop => {
   const content = elements.filter(item => !item.heading && item.bounds).map(item => item.bounds);
   const left = Math.min(...content.map(part => part.x)), right = Math.max(...content.map(part => part.x + part.width));
   const bottom = Math.max(...content.map(part => part.y + part.height));
-  const width = Math.max(1000, Math.min(camera.width,
-    1920 * Math.max(right - left, 1.07 * heading.heading.width) / (.61 * readingArt.width)));
+  const contentWidth = Math.max(right - left, 1.07 * heading.heading.width);
+  const focusedWidth = 1920 * contentWidth / (.61 * readingArt.width);
+  const fitWidth = 1920 * contentWidth / (.79 * readingArt.width);
+  const width = Math.max(900, fitWidth, Math.min(camera.width, focusedWidth));
   const focus = {...camera, width, height: width * 9 / 16};
-  const top = readingHeadingY(heading.anchor.y, content, focus) - 29;
+  const headerContent = elements.filter(item => !item.heading && !item.headingNote && item.bounds).map(item => item.bounds);
+  const top = Math.min(readingHeadingY(heading.anchor.y, headerContent, focus) - 29, ...content.map(part => part.y));
   return {...focus, x: (left + right - width) / 2,
     y: (top + bottom) / 2 - (readingArt.y + readingArt.height / 2) * width / 1920};
 });
@@ -157,7 +160,7 @@ try {
     const onPage = stop.active.filter(id => plan.ink[id].area === stop.area);
     const elements = onPage.map(id => plan.ink[id]);
     const heading = elements.find(item => item.heading);
-    const content = elements.filter(item => !item.heading && item.bounds).map(item => item.bounds);
+    const content = elements.filter(item => !item.heading && !item.headingNote && item.bounds).map(item => item.bounds);
     const headingMetrics = units.length && heading ? pageTitleMetrics(pixels, 1920, 1080,
       (readingHeadingY(heading.anchor.y, content, camera) - camera.y) * scale, scale, heading.heading.width, safe.width,
       heading.heading.color) : undefined;
@@ -175,7 +178,7 @@ try {
     for (let attempt = 0; attempt < (units.length ? 6 : 3) && result.issues.length; attempt++) {
       const old = cameras[frame];
       const candidate = fitRest(old, result.art, result.box, ['compare', 'overview'].includes(stop.mode));
-      if (candidate.width < 1000 || candidate.width > (stop.mode === 'overview' ? 6800 : stop.mode === 'compare' ? 3820 : 2450)) break;
+      if (candidate.width < (units.length ? 900 : 1000) || candidate.width > (stop.mode === 'overview' ? 6800 : stop.mode === 'compare' ? 3820 : 2450)) break;
       cameras[frame] = candidate;
       await render(trial);
       const next = measure(stop, candidate, trial);
@@ -351,7 +354,7 @@ const markers = units.flat().flatMap(stop => (stop.pointsTo ?? []).flatMap(point
 const pageArtwork = units.flat().map(stop => ({
   id: stop.id,
   problems: pageArtworkProblems(plan.ink, stop.active.filter(id => plan.ink[id].area === stop.area),
-    plan.pageGroups[stop.area] ?? []),
+    plan.pageGroups[stop.area] ?? [], {scale: 1920 / stop.camera.width, cardRows: plan.cardRows}),
 }));
 if (units.length) {
   evidence.pageArtworkConnected = pageArtwork.every(stop => !stop.problems.length);

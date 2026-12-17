@@ -1,3 +1,4 @@
+import {getLength, getPointAtLength} from '@remotion/paths';
 import {Composition, useCurrentFrame} from 'remotion';
 import {Stage} from './videos/styles-v2/frame';
 import {CaptionBand} from './videos/whiteboard/board/BoardStage';
@@ -23,8 +24,10 @@ import {readingHeadingY, relationArrows} from './videos/whiteboard/board/accumul
 const {boxed} = boardParts;
 type Part = ReturnType<typeof boxed>;
 export type Point = {x: number; y: number};
+type InkTrace = {points: Point[]; width: number};
 type Ink = {anchor: Point; routeOrigin?: Point; area: string; role?: 'title' | 'teaser' | 'enclosure'; strokes: Stroke[]; discardable?: boolean; bounds?: Camera; arrow?: ReturnType<typeof designArrow>; ports?: ArrowBox[]; obstacles?: string[]; requires?: string[];
-  kind?: DrawingKind; artwork?: Camera[]; heading?: {width: number; color: number[]}; pointedText?: {bounds: Camera; color: string}; portBounds?: Camera;
+  kind?: DrawingKind; artwork?: Camera[]; traces?: InkTrace[]; untraced?: Camera[];
+  leader?: boolean; relationLabel?: boolean; headingNote?: boolean; cardKind?: Part['role']; heading?: {width: number; color: number[]}; pointedText?: {bounds: Camera; color: string}; portBounds?: Camera;
   arrowArea?: string; relation?: Relation | 'straight'; text: {bounds: Camera; text: string; color: string}[]};
 export type Cue = {id: string; text: string; area: string; mode: string; add: string[]; reuse?: string[]; erase?: string[]; focus?: Point;
   duringPan?: string[]; addAt?: Record<string, string[]>; eraseAt?: Record<string, string[]>; compare?: string[]; evidence?: string; extent?: Camera;
@@ -38,6 +41,22 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
   const labelGroups: string[][] = [];
   const boxGroups: string[][] = [];
   const pageGroups: Record<string, string[]> = {};
+  const cardRows: (readonly [string, string])[][] = [];
+  function paintedTraces(stroke: Stroke, anchor: Point, scale: number): InkTrace[] {
+    const d = stroke.path?.d ?? stroke.outlinePath;
+    if (!d) return [];
+    const offset = stroke.outlinePath && stroke.mark ? stroke.mark : {x: 0, y: 0};
+    return d.split(/(?=[Mm])/u).filter(path => path.trim()).flatMap(path => {
+      const length = getLength(path);
+      if (!length) return [];
+      const intervals = Math.ceil(length / 6);
+      return [{width: (stroke.path?.width ?? 7) * scale,
+        points: Array.from({length: intervals + 1}, (_, i) => {
+          const p = getPointAtLength(path, i / intervals * length);
+          return {x: anchor.x + (p.x + offset.x) * scale, y: anchor.y + (p.y + offset.y) * scale};
+        })}];
+    });
+  }
   const drawingGaps: {labels: string[]; drawings: string[]}[] = [];
   const scaleStroke = (stroke: Stroke, x: number, y: number, scale: number) => ({
     ...stroke, draw: (progress: number) => <g transform={`translate(${x} ${y}) scale(${scale})`}>{stroke.draw(progress)}</g>,
@@ -53,6 +72,15 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       }}] : [];
     });
     ink[key] = {anchor, area, text, strokes: strokes.map(stroke => scaleStroke(stroke, anchor.x, anchor.y, scale))};
+    if (wholeCamera) {
+      ink[key].traces = strokes.flatMap(stroke => paintedTraces(stroke, anchor, scale));
+      ink[key].untraced = strokes.flatMap(stroke => {
+        if (stroke.path || stroke.outlinePath || stroke.mark?.kind === 'text') return [];
+        const bounds = inkBounds(stroke, 1);
+        return bounds ? [{x: anchor.x + bounds.x * scale, y: anchor.y + bounds.y * scale,
+          width: bounds.width * scale, height: bounds.height * scale}] : [];
+      });
+    }
     return key;
   }
   function place(key: string, area: string, item: Part, x: number, y: number, scale = .87) {
@@ -67,6 +95,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       </>,
     })), scale);
     ink[key].anchor = {x: areas[area].x + x, y: areas[area].y + y};
+    ink[key].cardKind = item.role;
     if (item.role === 'symbol' && item.strokes.some(stroke => stroke.tool === kinds.judgment)) ink[key].kind = 'judgment';
     ink[key].bounds = {x: ink[key].anchor.x - b.width * scale / 2, y: ink[key].anchor.y - b.height * scale / 2,
       width: b.width * scale, height: b.height * scale};
@@ -125,6 +154,8 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     if (judgment) ink[key].kind = 'judgment';
     ink[key].anchor = {x: origin.x + x, y: origin.y + y};
     ink[key].arrow = design;
+    if (wholeCamera) ink[key].traces = design.traces.flatMap(({d}) =>
+      paintedTraces(pen(key, d, boardInk, arrowWidth), areas[area], 1));
     ink[key].arrowArea = area;
     ink[key].routeOrigin = areas[area];
     ink[key].relation = relation;
@@ -144,6 +175,8 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       draw: p => <ArrowPart design={design} progress={p}/>}]);
     ink[key].anchor = {x: areas[area].x + anchor.x, y: areas[area].y + anchor.y};
     ink[key].arrow = design;
+    if (wholeCamera) ink[key].traces = design.traces.flatMap(({d}) =>
+      paintedTraces(pen(key, d, boardInk, arrowWidth), areas[area], 1));
     ink[key].arrowArea = area;
     ink[key].routeOrigin = areas[area];
     const points = design.shaft;
@@ -252,6 +285,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     const origin = areas[target.area];
     words(key, target.area, text, target.anchor.x - origin.x + shift, target.anchor.y - origin.y - lift, 49);
     ink[key].requires = [arrow];
+    ink[key].relationLabel = true;
     return key;
   }
   function bindLabel(key: string, area: string, parent: string, child: string, side: 'bottom' | 'left' = 'bottom') {
@@ -268,9 +302,10 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     }
     const origin = areas[area];
     addStrokes(key, area, x - origin.x, y - origin.y,
-      [pen(key, `M0 0 Q${width / 2 - 3} ${height / 2 - 3} ${width} ${height}`, boardInk, 5)]);
+      [pen(key, `M0 0 L${width} ${height}`, boardInk, 5)]);
+    ink[key].leader = true;
     ink[key].bounds = {x: x - 4, y: y - 4, width: width + 8, height: height + 8};
-    if (titleCenter !== undefined || wholeCamera) ink[key].requires = [parent, child];
+    if (titleCenter !== undefined || wholeCamera) ink[key].requires = side === 'left' ? [child, parent] : [parent, child];
     return key;
   }
   function groupPage(area: string, ...members: string[]) {
@@ -280,15 +315,12 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     ink[key].requires = [owner];
     return key;
   }
-  function pointer(key: string, area: string, source: string, target: string, text: string,
-      path: (span: Camera, target: Ink, origin: Point) => string) {
-    const span = ink[source].text.find(mark => mark.text === text)?.bounds;
-    if (!span || ink[source].area !== area || ink[target].area !== area) {
-      throw new Error(key + ': expected a visible phrase and target on the same page');
-    }
-    addStrokes(key, area, 0, 0, [pen(key, path(span, ink[target], areas[area]), boardInk, 5)]);
-    ink[key].requires = [source, target];
+  function headingNote(key: string) {
+    ink[key].headingNote = true;
     return key;
+  }
+  function sameCardRow(...cards: (readonly [string, string])[]) {
+    cardRows.push(cards);
   }
   function initialize() {
     const captionParts = (text: string) => script.id === 'extract-without-patterns' ? [text] : splitCaption(text);
@@ -352,7 +384,9 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       }))),
        ink: Object.fromEntries(Object.entries(ink).map(([id, item]) =>
       [id, {anchor: item.anchor, area: item.area, role: item.role, bounds: item.bounds, discardable: item.discardable, text: item.text, arrow: item.arrow?.proof, ports: item.ports, relation: item.relation,
-        artwork: item.artwork, heading: item.heading,
+        artwork: item.artwork, heading: item.heading, headingNote: item.headingNote,
+        traces: item.traces, untraced: item.untraced, leader: item.leader,
+        relationLabel: item.relationLabel, cardKind: item.cardKind,
         arrowArea: item.arrowArea, shaft: item.arrow?.shaft, routeOrigin: item.routeOrigin, obstacles: item.obstacles, requires: item.requires,
         kind: item.kind ?? 'ink', tools: item.strokes.map(stroke => stroke.tool ?? kinds.ink), pointedText: item.pointedText,
         arrowLabels: item.arrowArea ? [...item.text, ...(routeLabels[id] ?? [])].map(({bounds: b, text}) => ({
@@ -360,7 +394,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
           y: b.y + b.height / 2 - areas[item.arrowArea!].y, w: b.width, h: b.height,
         })) : [],
         brush: item.arrow?.traces.map(({d, phase}) => compareBrush(traceBrushSeries(d, arrowWidth, phase), [boxProfile]))}])),
-      eraserAsset: sketchedEraserAsset, previewCues: stops.slice(0, endSceneTwo).map(stop => stop.id), paceFrames, deliveryFps, wholeCamera, pageGroups};
+      eraserAsset: sketchedEraserAsset, previewCues: stops.slice(0, endSceneTwo).map(stop => stop.id), paceFrames, deliveryFps, wholeCamera, pageGroups, cardRows};
 
     const sharedViewLinks = new Set(stops.filter(stop => stop.mode === 'compare').flatMap(stop => stop.duringPan ?? []));
     const readingStrokes = (id: string, camera?: Camera, content: Camera[] = []) => {
@@ -400,17 +434,25 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       const headingCamera = wholeCamera && window && stop.mode !== 'compare' ? shot.camera : undefined;
       const content = stop.active.flatMap(id => {
         const item = ink[id];
-        return item.area === stop.area && !item.heading && item.bounds ? [item.bounds] : [];
+        return item.area === stop.area && !item.heading && !item.headingNote && item.bounds ? [item.bounds] : [];
       });
       const expectedSurvivors = auditErase
         ? stop.active.filter(id => stop.before.includes(id) && !sharedViewLinks.has(id)) : undefined;
+      const visibleInk = expectedSurvivors ?? stable;
+      const projectedHeadings = headingCamera ? visibleInk.filter(id => ink[id].area === stop.area && ink[id].heading) : [];
+      const boardMarks = visibleInk.filter(id => !projectedHeadings.includes(id));
+      const clipPath = window ? 'url(#active-board-window)' : undefined;
       return <Stage background="#fffef8">
         {window && <defs><clipPath id="active-board-window">
           <rect x={window.x} y={window.y} width={window.width} height={window.height}/>
         </clipPath></defs>}
-        <g transform={`scale(${scale}) translate(${-x} ${-y})`} clipPath={window ? 'url(#active-board-window)' : undefined}>
-          {draw(expectedSurvivors ?? stable, headingCamera, stop.area, content)}
-          {wipe && <BoardWipe area={wipe.area} camera={shot.camera} p={erase!} sketched wholeGroup={titleCenter !== undefined}>{draw(erased)}</BoardWipe>}
+        <g transform={`scale(${scale}) translate(${-x} ${-y})`}>
+          <g clipPath={clipPath}>
+            {draw(boardMarks)}
+            {wipe && <BoardWipe area={wipe.area} camera={shot.camera} p={erase!} sketched wholeGroup={titleCenter !== undefined}>{draw(erased)}</BoardWipe>}
+          </g>
+          {draw(projectedHeadings, headingCamera, stop.area, content)}
+          <g clipPath={headingCamera ? undefined : clipPath}>
           {shot.moving && stop.duringPan?.map(id => <g key={id}>{ink[id].strokes[0].draw(shot.transition ?? 0)}</g>)}
           {pending && !shot.moving && <PresentationInk strokes={headingCamera
             ? stop.add.filter(id => !stop.duringPan?.includes(id) && !livePoints.includes(id) &&
@@ -425,6 +467,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
               <PresentationInk strokes={ink[id].strokes} progress={Math.min(1, elapsed! / timing.frames)}/>
             </g>;
           })}
+          </g>
         </g>
         {!shot.moving && view !== 'whole' && view !== 'page' && (view !== 'delivery' || frame > 0 && shot.erase === undefined) &&
           <CaptionBand caption={stop.text}/>}
@@ -457,5 +500,5 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     return {ContinuousRoot};
   }
   return {ink, cues, addStrokes, place, words, edge, fan, shaft, head, cue, titleCard, teaser, overview,
-    bindLabel, labelEdge, spaceLabels, spaceBoxes, separateLabelsAndDrawings, keepArrowClear, pointAt, discard, groupPage, ownInk, pointer, initialize};
+    bindLabel, labelEdge, spaceLabels, spaceBoxes, separateLabelsAndDrawings, keepArrowClear, pointAt, discard, groupPage, ownInk, headingNote, sameCardRow, initialize};
 }

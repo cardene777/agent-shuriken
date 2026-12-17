@@ -66,6 +66,8 @@ Start with what the viewer needs to understand. A unit may be part of a scene, o
 
 Every page element links to its main drawing by a line, pointer or visible grouping. Check for independent strokes, disconnected elements and labels that overlap another part’s drawing. Use the same centered hand-underlined heading on continuation pages. Measure heading and composition centering independently at reading zoom within 3% of the usable area.
 
+Align corresponding labels and pictures directly. Use a leader when alignment alone leaves the target ambiguous. Measure its entire path at reading zoom and keep it within 120 px. It must clear other strokes and text, except for contact with its own endpoint outlines. Give relation labels 24 px of clearance from each neighboring part’s painted stroke bounds. A card row uses the same card shape and dimensions, equal column spacing, and one shared caption baseline with at least 24 px below each card.
+
 For new layout comparisons, record the page-density measurements as part of fit. At 1920 × 1080, dark ink may cover up to 12% of the usable body area. Leave at least 48 px between the principal group and both the supporting artwork and the usable area's edge. In each 320 × 190 px corner sample, allow up to 4.5% dark ink. Check the pages of a split individually at reading zoom.
 
 Pull back after the final cue of a multi-page unit and frame exactly those pages. Continue directly after a one-page unit. A chapter-end pull-back is optional. State what the joint view teaches and omit it when it adds nothing.

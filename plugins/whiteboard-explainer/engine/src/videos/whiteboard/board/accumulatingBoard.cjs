@@ -279,7 +279,7 @@ function readingHeadingY(anchor, bounds, camera) {
   const bottom = Math.max(...bounds.map(box => box.y + box.height));
   const scale = WIDTH / camera.width;
   // Allow focused stops to tighten the space above the part of the page drawn so far.
-  const near = Math.min(top - 75, bottom - 460 / scale + 29);
+  const near = Math.min(top - 75, bottom - 525 / scale + 29);
   const far = bottom - 650 / scale + 29;
   return Math.min(near, Math.max(anchor, far));
 }

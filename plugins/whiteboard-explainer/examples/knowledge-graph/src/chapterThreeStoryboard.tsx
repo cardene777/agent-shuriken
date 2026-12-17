@@ -118,9 +118,10 @@ function sentence(id: string, words: readonly string[], widthLimit = 1200, y = 0
     {quote: true, highlights: sentenceTypeHighlights(text, kindOf)});
 }
 
-function publication(id: string, title: string, year: number | null, width = Math.max(430, labelWidth(title) + 28), height = 262) {
-  const strokes = paperSheet(id, title, year ?? 0, 0, 0, width, height, FONT, boardInk,
-    {lineSpacing: 118, titleOffset: year ? -62 : 0, yearColor: entityPalette.year});
+function publication(id: string, title: string, year: number | null, width = Math.max(430, labelWidth(title) + 28),
+    height = 262, {size = FONT, titleOffset = -62, lineSpacing = 118} = {}) {
+  const strokes = paperSheet(id, title, year ?? 0, 0, 0, width, height, size, boardInk,
+    {lineSpacing, titleOffset: year ? titleOffset : 0, yearColor: entityPalette.year});
   return part(id, year ? strokes : strokes.filter(stroke => stroke.id !== id + '-year'),
     {port: {id: id + '-sheet', x: 0, y: 0, width, height}, role: 'paper'});
 }

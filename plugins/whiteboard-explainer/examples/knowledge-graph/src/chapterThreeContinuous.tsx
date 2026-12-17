@@ -10,8 +10,8 @@ const {boxed, illustrated, illustratedIcon, document, sentence, publication, fac
   judgment, pier, flask, discovery, terms} = boardParts;
 const order = ['intro', 'extract', 'lineage', 'wording', 'facts', 'caveat', 'certainty', 'systems', 'aliases'];
 const areas = readingAreas(order, 3);
-const {cues, addStrokes, place, words, edge, fan, head, cue, teaser, spaceBoxes, bindLabel, labelEdge,
-  pointAt, groupPage, ownInk, pointer, initialize} = makeAccumulatingChapter(chapterThree, areas, order, undefined,
+const {cues, ink, addStrokes, place, words, edge, fan, head, cue, teaser, spaceBoxes, bindLabel, labelEdge,
+  pointAt, groupPage, ownInk, headingNote, sameCardRow, initialize} = makeAccumulatingChapter(chapterThree, areas, order, undefined,
   {x: -410, y: -30, width: 6250, height: 3515.625});
 
 cues.push({id: 'title', area: 'intro', mode: 'read', text: chapterThree.openingCaptions[0], add: [
@@ -26,29 +26,31 @@ cues.push({id: 'opening', area: 'intro', mode: 'read', text: chapterThree.openin
 ]});
 
 const discoveryWords = [...discovery.slice(0, -1), 'を', '発見した', '。'];
-cue(0, 0, 'extract', 'pan', [head(0, 'extract', '', -14),
-  place('quotation', 'extract', sentence('quotation', discoveryWords, 1410), 985, 350, .87),
-  place('previous-method', 'extract', boxed('previous-method', '型に無い言い回し'), 1422, 488, .80),
-  pointer('type-mismatch-note', 'extract', 'quotation', 'previous-method', '発見した', (span, note, origin) => {
-    const x = span.x + span.width / 2 - origin.x, y = span.y + span.height - origin.y + 4;
-    const end = note.anchor.x - origin.x, top = note.bounds!.y - origin.y - 4;
-    return `M${x} ${y} Q${x} ${top - 9} ${end} ${top}`;
-  }),
-]);
+const quote = place('quotation', 'extract', sentence('quotation', discoveryWords, 1410), 991, 446, 1.07);
+const verbMark = pointAt(quote, '名前と名前の間にある動詞', ['発見した']);
+cue(0, 0, 'extract', 'pan', [head(0, 'extract', '', -14), quote]);
+const wordCenter = (text: string) => {
+  const {bounds} = ink[quote].text.find(word => word.text === text)!;
+  return bounds.x + bounds.width / 2 - areas.extract.x;
+};
+const entityRow = (id: string, part: ReturnType<typeof pier>, name: string, scale: number, baseline: number) => {
+  const {bounds, port} = part;
+  const offset = (port!.y - bounds.y - bounds.height / 2) * scale;
+  return place(id, 'extract', part, wordCenter(name), baseline - offset, scale);
+};
+const pierre = entityRow('pierre', pier('pierre'), terms.pierre, .68, 789);
+const radium = entityRow('radium', flask('radium'), terms.radium, .68, 789);
+const discoveryEdge = edge('discovery-edge', 'extract', 'relation', [pierre, 'right'], [radium, 'left'],
+  '発見した', entityPalette.thing, 113);
 cue(0, 1, 'extract', 'read', [
-  place('pierre', 'extract', pier('pierre'), 454, 645, .69),
-  place('radium', 'extract', flask('radium'), 1410, 704, .71),
-  edge('discovery-edge', 'extract', 'relation', ['pierre', 'right'], ['radium', 'left'], '発見した', entityPalette.thing, 94),
-  pointer('verb-to-pair', 'extract', 'quotation', 'discovery-edge', '発見した', (span, edge, origin) => {
-    const x = span.x + span.width * .23 - origin.x, y = span.y + span.height - origin.y + 4;
-    const b = edge.text[0].bounds, end = b.x + b.width / 2 - origin.x, top = b.y - origin.y - 8;
-    return `M${x} ${y} C${x-165} ${y+40} ${end} ${top-48} ${end} ${top}`;
-  }),
-]);
-cue(0, 2, 'extract', 'read', [], {reuse: ['discovery-edge', 'pierre', 'radium']});
+  pierre, radium, discoveryEdge, ...verbMark.markIds,
+  ownInk(words('previous-method', 'extract', '型に無い言い回し',
+    ink[discoveryEdge].anchor.x - areas.extract.x, 888, 47), discoveryEdge),
+], {pointsTo: [verbMark]});
+cue(0, 2, 'extract', 'read', [], {reuse: [discoveryEdge, pierre, radium]});
 cue(0, 3, 'extract', 'read', [
-  place('other-docs', 'extract', document('other-docs', 2, .83), 256, 346, .75),
-  bindLabel('sentence-source', 'extract', 'quotation', 'other-docs', 'left'),
+  place('other-docs', 'extract', document('other-docs', 2, .74), 211, 412, .75),
+  bindLabel('sentence-source', 'extract', quote, 'other-docs', 'left'),
 ]);
 cue(0, 4, 'lineage', 'pan', [
   head(0, 'lineage', '-lineage', -18, 0, '動詞で組を作る手法の変遷'),
@@ -88,9 +90,9 @@ cue(2, 3, 'facts', 'read', [
   place('example-docs', 'facts', document('example-docs', 3, 1.09), 1130, 770, .92),
   edge('gather-examples', 'facts', 'relation', ['examples', 'right', 18], ['example-docs', 'left', 0], undefined),
 ]);
-cue(2, 4, 'facts', 'read', [labelEdge('recognize', 'gather-examples', '発見したと判断', 111, 12)]);
-cue(2, 5, 'facts', 'read', [place('mintz', 'facts', publication('mintz', 'ミンツたち', 2009, 490, 247), 1519, 731, .80),
-  bindLabel('facts-publication', 'facts', 'fact-table', 'mintz'),
+cue(2, 4, 'facts', 'read', [labelEdge('recognize', 'gather-examples', '発見したと判断', 119, -14)]);
+cue(2, 5, 'facts', 'read', [
+  headingNote(place('mintz', 'facts', publication('mintz', 'ミンツたち', 2009, 440, 214), 1580, 191, .68)),
 ]);
 cue(2, 6, 'caveat', 'pan', [
   head(2, 'caveat', '-caveat', 0, 0, '同じ名前でも別の内容'),
@@ -105,15 +107,19 @@ cue(3, 0, 'certainty', 'pan', [
   place('rated-radium', 'certainty', flask('rated-radium'), 1375, 568, .90),
   words('score', 'certainty', '組ごとの確かさ', 950, 303, 70),
 ]);
-cue(3, 1, 'systems', 'pan', [
-  head(3, 'systems', '-systems', 115, 0, '確かさの使い方'),
-  place('nell', 'systems', publication('nell', 'NELL', 2010, 620, 221), 355, 552, .92),
-  words('nell-purpose', 'systems', '次の学びに使う', 355, 691, 51),
-]);
-cue(3, 2, 'systems', 'read', [
-  place('vault', 'systems', publication('vault', 'Knowledge Vault', 2014, 570, 235), 943, 559, .92),
-  words('vault-purpose', 'systems', '読み方を合わせる', 943, 726, 51),
-]);
+const systemCard = (id: string, title: string, year: number | null, purpose: string, column: number) => {
+  const x = 315 + column * 590;
+  const card = place(id, 'systems', publication(id, title, year, 580, 165, {size: 52, titleOffset: -36, lineSpacing: 75}), x, 531, .91);
+  const b = ink[card].bounds!;
+  const label = ownInk(words(id + '-purpose', 'systems', purpose, x, b.y - areas.systems.y + b.height + 62, 50), card);
+  return [card, label] as const;
+};
+const nell = systemCard('nell', 'NELL', 2010, '次の学びに使う', 0);
+const vault = systemCard('vault', 'Knowledge Vault', 2014, '読み方を合わせる', 1);
+const deepdive = systemCard('deepdive', 'DeepDive', null, '確かさを計算する', 2);
+sameCardRow(nell, vault, deepdive);
+cue(3, 1, 'systems', 'pan', [head(3, 'systems', '-systems', 115, 0, '確かさの使い方'), ...nell]);
+cue(3, 2, 'systems', 'read', [...vault]);
 cue(3, 3, 'certainty', 'return', [
   edge('rated-discovery', 'certainty', 'relation', ['rated-pierre', 'right', -27], ['rated-radium', 'left', -27],
     '発見した　確か', entityPalette.thing, 98),
@@ -121,10 +127,7 @@ cue(3, 3, 'certainty', 'return', [
     '講演した　要確認', boardAccent, -104, (a, b) =>
       `M${a.x} ${a.y} Q${(a.x+b.x)/2} ${(a.y+b.y)/2+75} ${b.x} ${b.y}`, true),
 ], {reuse: ['rated-pierre', 'rated-radium']});
-cue(3, 4, 'systems', 'return', [
-  place('deepdive', 'systems', illustratedIcon('deepdive', 'DeepDive', 'robot', 155), 1477, 552, .88),
-  words('deepdive-purpose', 'systems', '確かさを計算する', 1477, 726, 51),
-], {reuse: ['nell', 'vault']});
+cue(3, 4, 'systems', 'return', [...deepdive], {reuse: ['nell', 'vault']});
 cue(3, 5, 'systems', 'read', []);
 
 cue(3, 6, 'aliases', 'pan', [
@@ -137,13 +140,13 @@ cue(3, 7, 'aliases', 'read', [teaser('aliases', 'following', '次の章　文を
 
 // Items sharing one illustration or comparison need no drawn connector between them.
 groupPage('intro', 'heading-intro', 'chapter-name', 'intro-doc', 'intro-verbs', 'intro-facts');
-groupPage('extract', 'quotation');
+groupPage('extract', quote, pierre, radium);
 groupPage('lineage', 'text-runner');
 groupPage('wording', 'meaning', 'which');
-groupPage('facts', 'fact-table', 'examples');
+groupPage('facts', 'fact-table', 'examples', 'mintz');
 groupPage('caveat', 'false-example', 'false-cross', 'caveat-result');
 groupPage('certainty', 'rated-pierre', 'rated-radium', 'score');
-groupPage('systems', 'nell', 'nell-purpose', 'vault', 'vault-purpose', 'deepdive', 'deepdive-purpose');
+groupPage('systems', nell[0], vault[0], deepdive[0]);
 groupPage('aliases', 'alias', 'marie', 'alias-question', 'following');
 
 export const {ContinuousRoot} = initialize();
