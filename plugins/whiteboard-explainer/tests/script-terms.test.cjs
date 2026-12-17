@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const {checkReviewHtmlTerms, checkReviewTerms, checkScriptTerms} = require('../engine/scripts/script-terms.cjs');
+const {authoredLines} = require('../engine/scripts/authored-chapter.cjs');
 
 const definition = 'A framed name is called a node.';
 const registry = {
@@ -39,4 +40,12 @@ test('untimed review leads avoid terms while the defining cue remains in the tra
   assert.doesNotThrow(() => checkReviewHtmlTerms('<p>Connect the names.</p>' + transcript, registry));
   assert.throws(() => checkReviewHtmlTerms('<p>Connect the <i>node</i>.</p>' + transcript, registry),
     /outside its caption transcript/);
+});
+
+test('speech preparation expands the longer name before an embedded acronym', () => {
+  const text = 'RAG GraphRAG';
+  const [cue] = authoredLines({openingCaptions: [text], scenes: [],
+    sources: [{shortName: 'RAG'}, {shortName: 'GraphRAG'}]});
+  assert.equal(cue.text, text);
+  assert.equal(cue.speechInput, '\u30e9\u30b0 \u30b0\u30e9\u30d5\u30e9\u30b0');
 });

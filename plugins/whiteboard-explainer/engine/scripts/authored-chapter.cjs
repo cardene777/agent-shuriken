@@ -55,7 +55,8 @@ function withAuthoredChapter(story) {
 
 function authoredLines(chapter) {
   const {expected} = json(join(__dirname, 'voice-readings.json'));
-  const names = chapter.sources.map(source => source.shortName).filter(name => /^[A-Za-z]/.test(name) && expected[name]);
+  const names = chapter.sources.map(source => source.shortName)
+    .filter(name => /^[A-Za-z]/.test(name) && expected[name]).sort((a, b) => b.length - a.length);
   const lines = [
     ...chapter.openingCaptions.map((text, i) => ({id: i ? 'opening' : 'title', text})),
     ...chapter.scenes.flatMap(scene => scene.captions.map(cue => ({...cue, scene: scene.id}))),

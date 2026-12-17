@@ -125,6 +125,70 @@
       "パリ大学です",
       "school-0"
     ]
+  ],
+  "7": [
+    [
+      2,
+      "search-the-text-2",
+      "検索で見つけた文を使い",
+      "search-0"
+    ],
+    [
+      5,
+      "walk-the-graph-3",
+      "まず、問いに出てくる賞を手がかりに",
+      "prize-0"
+    ],
+    [
+      5,
+      "walk-the-graph-4",
+      "年が1903年のものを選びます",
+      "received-0",
+      "reverse"
+    ],
+    [
+      5,
+      "walk-the-graph-5",
+      "ここで着くのは",
+      "recipient-0"
+    ],
+    [
+      5,
+      "walk-the-graph-6",
+      "教材では、パリ大学に着きます",
+      "research-0",
+      "forward"
+    ],
+    [
+      6,
+      "show-the-sources-3",
+      "文書2で受賞した年を",
+      "doc2-0"
+    ],
+    [
+      6,
+      "show-the-sources-3",
+      "文書1で研究した場所を",
+      "doc1-0"
+    ],
+    [
+      7,
+      "show-the-sources-5",
+      "答えを読む人は",
+      "answer-0"
+    ],
+    [
+      7,
+      "show-the-sources-5",
+      "二つの文書に戻り",
+      "doc1-0-line-0"
+    ],
+    [
+      7,
+      "show-the-sources-5",
+      "どこからその答えが",
+      "doc2-0-line-0"
+    ]
   ]
 }
 ~~~

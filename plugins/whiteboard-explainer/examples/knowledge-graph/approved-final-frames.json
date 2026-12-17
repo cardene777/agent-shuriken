@@ -79,5 +79,19 @@
     "decide-identity-8": "256aed0eed3f500bc20cb2b2e6bb172a08eb2c214b2349b0363285e7c3c277be",
     "follow-answer-5": "d5a29303327e422f0dcc1fa3c7e75d39769fe6df859c79a549d2a0150d0c2716",
     "follow-answer-6": "c843331e0af416c8e8c522927e2423b4ee68a7897177d5b05680322d0dd7cac7"
+  },
+  "7": {
+    "title": "8edc5ef4151a4f8cda31eb2bfd567e44016fd278a9e2cfa78bcc0713f39f5eac",
+    "opening": "624f73260e9adfc69b9e937429e57783344ab7e2219b4532b4f0a035c01bdf7e",
+    "search-the-text-2": "36b8e3830e550782ecb4212317890a4a8b6217cb14b57795ce959ba39e6edaca",
+    "search-the-text-4": "b9baf38fd666d48e7f74e0be4ea5f90d1abe80ee0ee54bd7e5496efca9d8b423",
+    "walk-the-graph-1": "832232355c13d3b4b79745537689dc1d8686b77ee3fb77eb91098bbcf1dc6a35",
+    "walk-the-graph-6": "ebada2746d7cc992713266f7eef729755acc73f904afbbea645ca1b2a8582883",
+    "show-the-sources-3": "be48dc56d5156517e06fbeace93f869e4cbdfa3c5f00201bcaba808e6929b1c7",
+    "show-the-sources-5": "1e53bd85fadc39e3cea6d4959c0fdfa05bc2b6a0f706a8944af21e6a0d8268a6",
+    "stop-before-drifting-2": "ad8843eb88981595b871380b03aaab3110cfb3892f3349c2a4ae81cf6f851bf6",
+    "stop-before-drifting-3": "ed65e94d12aad5c43032a3b3f3f1fc002a1be0ae2a441c897445c55cafdcc1b9",
+    "stop-before-drifting-4": "79fdc6c919bd19b0dadcb24a8e38bf99027c999dd6db53916d629b5ea212b73f",
+    "stop-before-drifting-7": "e3fb55dc0f0a9127f4df13ca51842c6eb74d692db3e1e2e0f17779cc6209ff9b"
   }
 }

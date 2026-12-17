@@ -1,0 +1,264 @@
+{
+  "cues": {
+    "title": [
+      "chapter-title"
+    ],
+    "opening": [
+      "question",
+      "graph",
+      "result",
+      "look",
+      "answer"
+    ],
+    "search-the-text-1": [
+      "question",
+      "search",
+      "write",
+      "find",
+      "give"
+    ],
+    "search-the-text-2": [],
+    "search-the-text-3": [
+      "prize",
+      "research"
+    ],
+    "search-the-text-4": [
+      "same",
+      "consider-prize",
+      "consider-place"
+    ],
+    "walk-the-graph-1": [
+      "graph",
+      "evidence",
+      "ground"
+    ],
+    "walk-the-graph-2": [
+      "prize"
+    ],
+    "walk-the-graph-3": [],
+    "walk-the-graph-4": [
+      "recipient",
+      "received"
+    ],
+    "walk-the-graph-5": [],
+    "walk-the-graph-6": [
+      "place",
+      "research"
+    ],
+    "show-the-sources-1": [
+      "when",
+      "where"
+    ],
+    "show-the-sources-2": [
+      "doc2",
+      "doc1",
+      "source-year",
+      "source-place"
+    ],
+    "show-the-sources-3": [],
+    "show-the-sources-4": [
+      "answer",
+      "doc1",
+      "doc2",
+      "place-source",
+      "prize-source"
+    ],
+    "show-the-sources-5": [],
+    "stop-before-drifting-1": [
+      "person",
+      "place",
+      "peer",
+      "needed",
+      "detour"
+    ],
+    "stop-before-drifting-2": [
+      "other",
+      "extra",
+      "reject"
+    ],
+    "stop-before-drifting-3": [
+      "year",
+      "place",
+      "stop",
+      "lookup",
+      "enough"
+    ],
+    "stop-before-drifting-4": [
+      "missing",
+      "search",
+      "unknown",
+      "look-again",
+      "state-limit"
+    ],
+    "stop-before-drifting-5": [
+      "one",
+      "docs",
+      "for-one"
+    ],
+    "stop-before-drifting-6": [
+      "join",
+      "graph",
+      "for-many"
+    ],
+    "stop-before-drifting-7": [
+      "choose",
+      "choose-doc",
+      "choose-graph"
+    ]
+  },
+  "markers": {},
+  "connectorEnds": {
+    "1": {
+      "look-0": [
+        "question-0-rim",
+        "graph-0-rim"
+      ],
+      "answer-0": [
+        "graph-0-rim",
+        "result-0-rim"
+      ]
+    },
+    "2": {
+      "find-0": [
+        "question-0-rim",
+        "search-0-rim"
+      ],
+      "give-0": [
+        "search-0-rim",
+        "write-0-rim"
+      ]
+    },
+    "3": {
+      "consider-prize-0": [
+        "prize-0-rim",
+        "same-0-rim"
+      ],
+      "consider-place-0": [
+        "research-0-rim",
+        "same-0-rim"
+      ]
+    },
+    "4": {
+      "ground-0": [
+        "graph-0-rim",
+        "evidence-0-rim"
+      ]
+    },
+    "5": {
+      "received-0": [
+        "recipient-0-rim",
+        "prize-0-rim"
+      ],
+      "research-0": [
+        "recipient-0-rim",
+        "place-0-rim"
+      ]
+    },
+    "6": {
+      "source-year-0": [
+        "when-0-rim",
+        "doc2-0-rim"
+      ],
+      "source-place-0": [
+        "where-0-rim",
+        "doc1-0-rim"
+      ]
+    },
+    "7": {
+      "place-source-0": [
+        "doc1-0-rim",
+        "answer-0-rim"
+      ],
+      "prize-source-0": [
+        "doc2-0-rim",
+        "answer-0-rim"
+      ]
+    },
+    "8": {
+      "needed-0": [
+        "person-0-rim",
+        "place-0-rim"
+      ],
+      "detour-0": [
+        "person-0-rim",
+        "peer-0-rim"
+      ],
+      "extra-0": [
+        "peer-0-rim",
+        "other-0-rim"
+      ]
+    },
+    "9": {
+      "lookup-0": [
+        "year-0-rim",
+        "place-0-rim"
+      ],
+      "enough-0": [
+        "place-0-rim",
+        "stop-0-rim"
+      ]
+    },
+    "10": {
+      "look-again-0": [
+        "missing-0-rim",
+        "search-0-rim"
+      ],
+      "state-limit-0": [
+        "search-0-rim",
+        "unknown-0-rim"
+      ]
+    },
+    "11": {
+      "for-one-0": [
+        "one-0-rim",
+        "docs-0-rim"
+      ],
+      "for-many-0": [
+        "join-0-rim",
+        "graph-0-rim"
+      ],
+      "choose-doc-0": [
+        "docs-0-rim",
+        "choose-0-rim"
+      ],
+      "choose-graph-0": [
+        "graph-0-rim",
+        "choose-0-rim"
+      ]
+    }
+  },
+  "series": [
+    {
+      "part": 6,
+      "name": "evidence sources",
+      "axis": "y",
+      "items": [
+        "doc2",
+        "doc1"
+      ]
+    }
+  ],
+  "annotations": [
+    {
+      "part": 2,
+      "ink": "method/=method-0",
+      "about": [
+        "search"
+      ],
+      "cue": "search-the-text-2",
+      "phrase": "RAG\u3068\u547c\u3073\u307e\u3059",
+      "introduction": true
+    },
+    {
+      "part": 4,
+      "ink": "method/=method-0",
+      "about": [
+        "graph"
+      ],
+      "cue": "walk-the-graph-1",
+      "phrase": "GraphRAG\u3068\u547c\u3073\u307e\u3059",
+      "introduction": true
+    }
+  ],
+  "readingHolds": {}
+}
