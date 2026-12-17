@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {auditDrawingCameras, blendCamera, containsBoardInk, frameIsCentered, inkEdges, planDrawingCamera, visibleInkBounds} =
+const {auditDrawingCameras, blendCamera, cameraSpans, containsBoardInk, frameIsCentered, planDrawingCamera} =
   require('../engine/scripts/free-drawing-camera.cjs');
 
 const stroke = (x, y, width, height, size) => ({bounds: {x, y, width, height}, text: {size}});
@@ -27,9 +27,8 @@ test('stacked list bullets must align and finish immediately before their own li
 });
 
 test('a finished drawing that fits at reading size has one centered camera including its heading', () => {
-  const plan = planDrawingCamera([heading, ink], [heading], 'declared path');
+  const plan = planDrawingCamera([heading, ink], [heading]);
   assert.ok(plan.fixed);
-  assert.equal(plan.view([heading]), plan.view([ink]));
   assert.ok(containsBoardInk(plan.fixed, plan.complete));
   assert.equal(plan.fixed.x + plan.fixed.width / 2, 550);
 });
@@ -48,65 +47,49 @@ test('settled ink centers on the whole frame and zooms out for the caption clear
   assert.equal(frameIsCentered(tooCloseToCaption, plan.complete), false);
 });
 
-test('a changed group can be recentered between holds without changing the drawing zoom', () => {
+test('a finished camera locks every intermediate state despite an older reframe reason', () => {
   const plan = planDrawingCamera([heading, ink], [heading]);
-  const headingBounds = inkEdges([heading.bounds]);
-  const first = plan.settled(headingBounds, plan.fixed);
-  const second = plan.settled(plan.complete, first);
-  assert.equal(first.width, second.width);
-  assert.equal(frameIsCentered(first, headingBounds), true);
-  assert.equal(frameIsCentered(second, plan.complete), true);
-  assert.equal(frameIsCentered(second, headingBounds), false);
-  const frames = [first, second].map((camera, time) => ({camera, time, part: 0}));
-  const plans = [{...plan, reframe: true}];
-  const moves = [{part: 0, start: 1, end: 2, kind: 'settled-composition'}];
-  assert.doesNotThrow(() => auditDrawingCameras(frames, [1, 1], plans, moves));
-  assert.throws(() => auditDrawingCameras(frames, [1, 1], plans, []), /Unplanned camera movement/u);
-  assert.throws(() => auditDrawingCameras(frames, [1, 1], plans, moves, [{part: 0, start: 1, end: 3}]),
-    /overlaps a drawing stroke/u);
+  const shifted = {...plan.fixed, x: plan.fixed.x + 40};
+  const spans = cameraSpans([
+    {camera: plan.fixed, time: 0, part: 0}, {camera: shifted, time: 1, part: 0},
+  ], [1, 1]);
+  assert.throws(() => auditDrawingCameras(spans, [plan], []), /Camera moved within drawing/u);
+  assert.throws(() => auditDrawingCameras(spans, [plan], [
+    {part: 0, start: 1, end: 2, reason: 'Center expanded ink', kind: 'settled-composition'},
+  ]), /declared pull-back reason/u);
 });
 
-test('an oversized drawing pans along its declared path between steps at constant zoom', () => {
-  const head = stroke(1430, 80, 110, 42, 32);
-  const left = stroke(40, 260, 700, 380, 32);
-  const right = stroke(2190, 240, 700, 410, 32);
-  assert.throws(() => planDrawingCamera([head, left, right], [head]), /no declared path/u);
-  const plan = planDrawingCamera([head, left, right], [head], 'two branches');
-  assert.equal(plan.fixed, null);
-  const a = plan.view([left]), b = plan.view([right], a);
-  assert.notEqual(a.x, b.x);
-  assert.equal(a.width, b.width);
-  for (const ratio of [0, .25, .5, .75, 1]) {
-    assert.ok(containsBoardInk(blendCamera(a, b, ratio), plan.heading));
-  }
-  const frames = [a, b].map((camera, time) => ({camera, time, part: 0}));
-  const moves = [{part: 0, start: 1, end: 2}];
-  assert.doesNotThrow(() => auditDrawingCameras(frames, [1, 1], [plan], moves));
-  assert.throws(() => auditDrawingCameras(frames, [1, 1], [plan], moves, [{part: 0, start: 1, end: 3}]),
-    /pan overlaps a drawing stroke/u);
+test('an oversized step may pull back once before drawing the new ink', () => {
+  const head = stroke(440, 180, 140, 42, 40);
+  const left = stroke(390, 305, 300, 255, 40);
+  const right = stroke(1150, 345, 525, 215, 40);
+  const reason = 'The new branch is outside the initial frame';
+  const plan = planDrawingCamera([head, left, right], [head], {strokes: [left], reason});
+  assert.ok(plan.initial.width < plan.fixed.width);
+  assert.ok(containsBoardInk(plan.fixed, plan.complete));
+  assert.ok(!containsBoardInk(plan.initial, plan.complete));
+  const middle = blendCamera(plan.initial, plan.fixed, .5);
+  const spans = cameraSpans([plan.initial, middle, plan.fixed, plan.fixed]
+    .map((camera, time) => ({camera, part: 0, time})), [1, 1, 1, 10]);
+  const moves = [{part: 0, start: 1, end: 3, kind: 'pull-back', reason}];
+  assert.deepEqual(auditDrawingCameras(spans, [plan], moves),
+    {checkedFrames: 13, fixedDrawings: 0, pullBacks: 1});
+  assert.throws(() => auditDrawingCameras(spans, [plan], moves, [{part: 0, start: 1, end: 3}]),
+    /pull-back overlaps a drawing stroke/u);
+  assert.throws(() => auditDrawingCameras(spans, [plan], moves.concat(moves)), /declared pull-back reason/u);
+  assert.throws(() => planDrawingCamera([head, left], [head], {strokes: [left], reason}), /does not make room/u);
 });
 
-test('a panning camera measures only the ink visible in its current window', () => {
-  const camera = {x: 400, y: 300, width: 1920, height: 1080};
-  const centeredInk = {x: 800, y: 610, width: 1120, height: 460};
-  const previousInk = {x: 10, y: 500, width: 350, height: 650};
-  const bounds = visibleInkBounds(camera, [previousInk, centeredInk]);
-  assert.equal(frameIsCentered(camera, bounds), true);
-  assert.equal(frameIsCentered(camera, inkEdges([previousInk, centeredInk])), false);
-});
-
-test('the frame audit rejects zoom changes, pen-following pans and cropped headings', () => {
-  const plan = planDrawingCamera([heading, ink], [heading], 'declared path');
+test('the frame audit checks the first stroke and rejects zoom changes and cropped headings', () => {
+  const plan = planDrawingCamera([heading, ink], [heading]);
   const camera = plan.fixed;
-  const frames = [camera, camera].map((camera, time) => ({camera, time, part: 0}));
-  assert.deepEqual(auditDrawingCameras(frames, [1, 9], [plan], []),
-    {checkedFrames: 10, fixedDrawings: 1, panningDrawings: 0});
+  const spans = cameraSpans([camera, camera].map((camera, time) => ({camera, time, part: 0})), [1, 9]);
+  assert.deepEqual(auditDrawingCameras(spans, [plan], []), {checkedFrames: 10, fixedDrawings: 1, pullBacks: 0});
   for (const [delta, error] of [
-    [{width: camera.width + 1}, /Zoom changes/u],
-    [{x: camera.x + 1}, /Fixed camera differs/u],
+    [{width: camera.width + 1}, /Camera moved/u],
+    [{x: camera.x + 1}, /Camera moved/u],
     [{y: 90}, /Heading is cut/u],
   ]) {
-    const altered = [frames[0], {...frames[1], camera: {...camera, ...delta}}];
-    assert.throws(() => auditDrawingCameras(altered, [1, 1], [plan], []), error);
+    assert.throws(() => auditDrawingCameras([{...spans[0], camera: {...camera, ...delta}}], [plan], []), error);
   }
 });

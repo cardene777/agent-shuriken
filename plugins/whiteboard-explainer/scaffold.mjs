@@ -24,6 +24,7 @@ try {
   if (example) {
     await cp(new URL('notes.md', exampleDir), path.join(staging, 'notes.md'));
     await cp(new URL('approved.json', exampleDir), path.join(staging, 'approved.json'));
+    await cp(new URL('approved-final-frames.json', exampleDir), path.join(staging, 'approved-final-frames.json'));
     await cp(new URL('chapter-three.json', exampleDir), path.join(staging, 'chapter-three.json'));
     await cp(new URL('documents/', exampleDir), path.join(staging, 'documents'), {recursive: true});
     await cp(new URL('src/', exampleDir), path.join(staging, 'src'), {recursive: true});

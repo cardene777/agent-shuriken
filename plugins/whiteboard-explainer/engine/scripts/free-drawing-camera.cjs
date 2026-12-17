@@ -42,18 +42,7 @@ function containsBoardInk(camera, bounds) {
     bounds.top >= camera.y && bounds.bottom <= camera.y + camera.width / viewport.width * viewport.usableHeight;
 }
 
-function visibleInkBounds(camera, boxes) {
-  const visible = boxes.flatMap(box => {
-    const x = Math.max(box.x, camera.x);
-    const y = Math.max(box.y, camera.y);
-    const width = Math.min(box.x + box.width, camera.x + camera.width) - x;
-    const height = Math.min(box.y + box.height, camera.y + camera.height) - y;
-    return width > 0 && height > 0 ? [{x, y, width, height}] : [];
-  });
-  return inkEdges(visible);
-}
-
-function planDrawingCamera(strokes, headings, path, title = false) {
+function planDrawingCamera(strokes, headings, pullBack, title = false) {
   const {width} = viewport;
   const complete = inkEdges(strokes.map(stroke => stroke.bounds));
   const heading = headings.length ? inkEdges(headings.map(stroke => stroke.bounds)) : null;
@@ -63,52 +52,67 @@ function planDrawingCamera(strokes, headings, path, title = false) {
   const tight = frameBoardInk(complete, 0, .93);
   const fixed = title ? frameBoardInk(complete, width) :
     preferred.width <= readableWidth ? preferred : tight.width <= readableWidth ? tight : null;
-  if (fixed) return {fixed, heading, complete, view: () => fixed,
-    settled: (bounds, previous) => previous && frameIsCentered(previous, bounds, .009)
-      ? previous : centerAtWidth(bounds, fixed.width)};
-  if (!path) throw new Error('Drawing cannot fit at reading size and has no declared path');
-  return {fixed: null, heading, complete, view: (strokes, previous) => {
-    if (!strokes.length && previous) return previous;
-    const region = inkEdges([...strokes, ...headings].map(stroke => stroke.bounds));
-    if (previous && frameIsCentered(previous, region, .009)) return previous;
-    const camera = frameBoardInk(region, readableWidth, .93);
-    if (camera.width > readableWidth) throw new Error('Drawing step and its heading cannot both fit at reading size');
-    return camera;
-  }};
+  if (!fixed) throw new Error('Finished drawing cannot fit at reading size. Split it into parts.');
+  if (!pullBack) return {fixed, heading, complete};
+  if (!pullBack.reason?.trim() || !pullBack.strokes?.length) throw new Error('Pull-back needs initial ink and a reason');
+  const first = inkEdges([...pullBack.strokes, ...headings].map(stroke => stroke.bounds));
+  const initial = frameBoardInk(first);
+  if (initial.width >= fixed.width || containsBoardInk(initial, complete)) {
+    throw new Error('Pull-back does not make room for new ink');
+  }
+  return {fixed, heading, complete, initial, reason: pullBack.reason};
 }
 
-function auditDrawingCameras(frames, counts, plans, moves, actions = []) {
-  const widths = new Map();
-  if (moves.some(move => actions.some(action =>
-    action.part === move.part && action.start < move.end && action.end > move.start))) {
-    throw new Error('Camera pan overlaps a drawing stroke');
+const sameCamera = (a, b) => ['x', 'y', 'width', 'height'].every(key => Math.abs(a[key] - b[key]) <= 1e-6);
+
+function cameraSpans(frames, counts) {
+  const spans = [];
+  for (const [i, {part, camera, time, wipe}] of frames.entries()) {
+    const last = spans.at(-1);
+    if (last?.part === part && last.wipe === Boolean(wipe) && sameCamera(last.camera, camera)) last.count += counts[i];
+    else spans.push({part, camera, time, wipe: Boolean(wipe), count: counts[i]});
   }
-  let checkedFrames = 0, previous;
-  for (const [i, frame] of frames.entries()) {
-    checkedFrames += counts[i];
-    const {part, camera, time, wipe} = frame;
-    const oldWidth = widths.get(part);
-    if (oldWidth !== undefined && Math.abs(camera.width - oldWidth) > 1e-6) {
-      throw new Error('Zoom changes in drawing ' + part + ' at frame ' + time);
+  return spans;
+}
+
+function auditDrawingCameras(spans, plans, moves, actions = []) {
+  const pullBacks = new Map();
+  for (const move of moves) {
+    const plan = plans[move.part];
+    if (move.kind !== 'pull-back' || !move.reason?.trim() || move.reason !== plan?.reason ||
+        !plan.initial || plan.fixed.width <= plan.initial.width || containsBoardInk(plan.initial, plan.complete) ||
+        pullBacks.has(move.part) || !Number.isInteger(move.start) || !Number.isInteger(move.end) || move.end <= move.start) {
+      throw new Error('Camera move needs one declared pull-back reason per drawing');
     }
-    widths.set(part, camera.width);
-    const {fixed, heading} = plans[part];
+    if (actions.some(action => action.part === move.part && action.start < move.end && action.end > move.start)) {
+      throw new Error('Camera pull-back overlaps a drawing stroke');
+    }
+    pullBacks.set(move.part, move);
+  }
+  let checkedFrames = 0;
+  const visited = new Set();
+  for (const {part, camera, time, wipe, count} of spans) {
+    if (time !== checkedFrames || !Number.isInteger(count) || count < 1) throw new Error('Missing camera frames');
+    checkedFrames += count;
+    const {fixed, initial, heading} = plans[part];
+    const move = pullBacks.get(part);
+    if (initial && !move) throw new Error('Initial camera has no recorded pull-back');
     if (!wipe && heading && !containsBoardInk(camera, heading)) {
       throw new Error('Heading is cut in drawing ' + part + ' at frame ' + time);
     }
-    if (fixed && !plans[part].reframe && Object.keys(fixed).some(key => Math.abs(camera[key] - fixed[key]) > 1e-6)) {
-      throw new Error('Fixed camera differs from the finished drawing at frame ' + time);
+    if (move && time >= move.start && time < move.end) {
+      const x = (time - move.start + 1) / (move.end - move.start);
+      const expected = blendCamera(initial, fixed, x * x * (3 - 2 * x));
+      if ((x < 1 && count !== 1) || !sameCamera(expected, camera)) throw new Error('Unexpected transform during pull-back at frame ' + time);
+      visited.add(part);
+    } else if (!sameCamera(camera, move && time < move.start ? initial : fixed) ||
+        (move && time < move.start && checkedFrames > move.start)) {
+      throw new Error('Camera moved within drawing ' + part + ' at frame ' + time);
     }
-    if (previous?.part === part &&
-        (Math.abs(camera.x - previous.camera.x) > 1e-6 || Math.abs(camera.y - previous.camera.y) > 1e-6) &&
-        (!moves.some(move => move.part === part && time >= move.start && time < move.end &&
-          (!fixed || (plans[part].reframe && move.kind === 'settled-composition'))))) {
-      throw new Error('Unplanned camera movement in drawing ' + part + ' at frame ' + time);
-    }
-    previous = frame;
   }
-  const fixedDrawings = plans.filter(plan => plan.fixed).length;
-  return {checkedFrames, fixedDrawings, panningDrawings: plans.length - fixedDrawings};
+  if (visited.size !== pullBacks.size) throw new Error('Recorded pull-back has no camera frames');
+  return {checkedFrames, fixedDrawings: plans.length - pullBacks.size, pullBacks: pullBacks.size};
 }
 
-module.exports = {viewport, captionClearance, centerTolerance, frameIsCentered, minimumBoardText, inkEdges, blendCamera, containsBoardInk, visibleInkBounds, planDrawingCamera, auditDrawingCameras};
+module.exports = {viewport, captionClearance, centerTolerance, frameIsCentered, minimumBoardText, inkEdges, blendCamera,
+  containsBoardInk, planDrawingCamera, cameraSpans, auditDrawingCameras};

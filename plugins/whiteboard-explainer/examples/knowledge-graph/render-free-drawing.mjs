@@ -25,6 +25,7 @@ const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const {authoredLines} = require(join(engine, 'scripts/authored-chapter.cjs'));
+const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/check-final-drawings.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
@@ -115,6 +116,7 @@ try {
 
   async function render(timeline, clips, readingOrder, headingsAudit, connectorEnds) {
   const listBullets = auditListBullets(geometry, timeline.actions);
+  const expectedFinals = (await json(join(example, 'approved-final-frames.json')))[chapter.number];
   const typography = {
     family: boardFont,
     minimumContrast: Math.min(...geometry.flatMap(page => page.flatMap(group =>
@@ -127,7 +129,7 @@ try {
       typography.minimumSize >= minimumBoardText,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
     boundDrawnConnectors: connectorEnds.connectors > 0 && !connectorEnds.problems.length,
-    fullFrameCentering: timeline.rests.every(({camera, bounds}) => frameIsCentered(camera, bounds)),
+    fullFrameCentering: finalDrawingRests(timeline.rests).every(({camera, bounds}) => frameIsCentered(camera, bounds)),
     stackedLists: motion ? true : listBullets.length > 0,
     visibleReadingOrder: readingOrder.problems.length === 0,
     spokenAnnotations: readingOrder.annotations.length === annotations.length && readingOrder.problems.every(problem => !problem.annotation),
@@ -143,6 +145,7 @@ try {
   if (mode === '--render' && (await json(join(proof, 'plan.json'))).key !== proofKey) {
     throw new Error('Regenerate and inspect the contact sheet after changing the plan');
   }
+  if (mode === '--render') verifyFinalDrawings(proof, timeline.rests, expectedFinals);
   console.log(`${timeline.frames.length} unique frames, ${(timeline.length / fps).toFixed(2)} seconds`);
   const serveUrl = await bundle({entryPoint: entry, outDir: join(scratch, 'bundle'),
     enableCaching: false, webpackOverride: config => ({
@@ -177,9 +180,10 @@ try {
         '-tile', '4x', '-geometry', '320x180+6+11', '-background', '#e8e8e8',
         join(proof, 'contact-' + (i / 16 + 1) + '.png')]);
     }
+    const unchangedFinals = verifyFinalDrawings(proof, timeline.rests, expectedFinals);
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
-      cameraAudit: timeline.cameraAudit, typography, listBullets, readingOrder, headingsAudit, connectorEnds}, null, 2));
+      cameraAudit: timeline.cameraAudit, cameraProof: timeline.cameraProof, unchangedFinals, typography, listBullets, readingOrder, headingsAudit, connectorEnds}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');
@@ -203,11 +207,12 @@ try {
     await writeFile(file + '.opening.json', JSON.stringify({
       opening: [chapterLabel, chapter.title], caption: lines[0].text, sha256: await hash(file),
     }) + '\n');
-    const {cues, rests, length, markers, moves, wipes, cameraAudit} = timeline;
+    const {cues, rests, length, markers, moves, wipes, cameraAudit, cameraProof} = timeline;
+    const cameraProofHash = createHash('sha256').update(JSON.stringify(cameraProof)).digest('hex');
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
         ...(motion && {cueTexts: lines.map(line => line.text)}),
-        cameraAudit, typography, listBullets, readingOrder, headingsAudit, connectorEnds, phraseRanges: phrases}}, null, 2) + '\n');
+        cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, phraseRanges: phrases}}, null, 2) + '\n');
     console.log(file);
   }
   }

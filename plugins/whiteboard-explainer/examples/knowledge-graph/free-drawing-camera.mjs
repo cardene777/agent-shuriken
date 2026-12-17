@@ -1,29 +1,28 @@
-import {auditDrawingCameras, blendCamera, frameIsCentered, inkEdges as edges, planDrawingCamera, viewport, visibleInkBounds}
+import {auditDrawingCameras, blendCamera, cameraSpans, containsBoardInk, frameIsCentered, inkEdges as edges, planDrawingCamera}
   from '../../engine/scripts/free-drawing-camera.cjs';
 import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
 export const fps = 30;
 export const settleFrames = 18;
 export const finalHold = 75;
-const {width} = viewport;
 
 export const paths = [
   {lines: [['title', 'chapter-title']]},
   {lines: [['opening', 'documents', 'triple', 'extraction']]},
-  {path: 'source sentence, extracted edge, example pairs', whole: true, lines: [
+  {whole: true, lines: [
     ['verb-triples-1', 'quote', 'source'],
     ['verb-triples-2', 'pierre/pierre', 'radium/radium'],
     ['verb-triples-3', 'pierre', 'radium', 'discover'],
     ['verb-triples-4', 'research', 'prize'],
   ]},
-  {path: 'left-to-right method history', lines: [
+  {lines: [
     ['verb-triples-5', 'textrunner', 'author'], ['verb-triples-6', 'reverb', 'refinement'],
     ['verb-triples-7', 'corenlp', 'tool-link'],
   ]},
   {lines: [
     ['split-relations-1', 'question', 'discover', 'find', 'identify'], ['split-relations-2'],
   ]},
-  {path: 'fact table, sentences, convergence', whole: true, lines: [
+  {whole: true, lines: [
     ['learn-from-facts-1', 'heading', 'fact-table/fact-table', 'fact-table/column-one', 'fact-table/column-two'],
     ['learn-from-facts-2', 'fact-table'],
     ['learn-from-facts-3', 'example-0', 'collect'],
@@ -31,11 +30,11 @@ export const paths = [
     ['learn-from-facts-5', 'result', 'merge'],
     ['learn-from-facts-6', 'source-tag'],
   ]},
-  {path: 'mismatch, then confidence on the same pair', lines: [
+  {lines: [
     ['learn-from-facts-7', 'sentence', 'section-heading', 'expected-verb', 'mismatch'],
     ['score-triples-1', 'person', 'object', 'certain', 'verify'],
   ]},
-  {path: 'three systems from left to right', whole: true, lines: [
+  {whole: true, lines: [
     ['score-triples-2', 'nell', 'nell-result', 'nell-flow', 'nell-loop'],
     ['score-triples-3', 'vault'], ['score-triples-4', 'vault-result', 'vault-flow'],
     ['score-triples-5', 'deepdive', 'deepdive-result', 'deepdive-flow'],
@@ -140,7 +139,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
     counts.push(count);
     index += count;
   };
-  for (const [part, {path, whole, lines: visitLines}] of visits.entries()) {
+  for (const [part, {pullBack, whole, lines: visitLines}] of visits.entries()) {
     const art = geometry[part];
     const strokeGroups = new Map(art.map(group => [group.id, group.strokes]));
     const completeBeforePointing = (chapterMotion?.series ?? []).filter(group => group.part === part && group.pointAfterAll)
@@ -152,8 +151,6 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
     const scheduled = new Map();
     const headings = art.filter(group => ['heading', 'section-heading', 'chapter-title'].includes(group.id))
       .flatMap(group => group.strokes);
-    const plan = planDrawingCamera(all, headings, path, part === 0);
-    plans.push({...plan, reframe: Boolean(plan.settled)});
     const select = selectors => [...new Map(selectors.flatMap(selector => {
       const [group, strokeId] = selector.split('/');
       const strokes = art.find(item => item.id === group)?.strokes.filter(stroke => !strokeId ||
@@ -161,7 +158,14 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       if (!strokes?.length) throw new Error('Unknown drawing selection: ' + selector);
       return strokes.map(stroke => [stroke.id, stroke]);
     })).values()];
-    let camera = plan.view(select(visitLines[0].slice(1)));
+    if (pullBack && !visitLines.slice(1).some(([id]) => id === pullBack.at)) {
+      throw new Error('Pull-back cue must follow the start of the same drawing');
+    }
+    const plan = planDrawingCamera(all, headings, pullBack && {
+      reason: pullBack.reason, strokes: select(pullBack.before),
+    }, part === 0);
+    plans.push(plan);
+    let camera = plan.initial ?? plan.fixed;
     if (part) {
       const {left, right, top, bottom} = lastBounds;
       const area = {x: (left + right) / 2, y: (top + bottom) / 2, w: right - left + 14, h: bottom - top + 14};
@@ -195,24 +199,19 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const incoming = selected.concat(pointing, noteStrokes);
       const painted = before.concat(incoming.map(stroke => stroke.bounds));
       const completeBounds = edges(painted);
-      const target = plan.settled ? plan.settled(completeBounds, camera) : plan.view(incoming, camera);
-      const bounds = plan.settled ? completeBounds : visibleInkBounds(target, painted);
-      if (target !== camera && !lineIndex) {
-        // Set the first composition on the blank frame before any ink exists.
-        frames.at(-1).camera = target;
-      } else if (target !== camera) {
+      if (pullBack?.at === id) {
         const start = index;
-        const offset = Math.hypot(camera.x - target.x, camera.y - target.y) * width / camera.width;
-        const duration = Math.max(15, Math.min(30, Math.ceil(offset / 32)));
+        const duration = Math.max(15, Math.min(30, Math.ceil(Math.log2(plan.fixed.width / camera.width) * 30)));
         for (let t = 1; t <= duration; t++) {
-          const x = t / duration, ease = x * x * (3 - 2 * x);
-          add(blendCamera(camera, target, ease), part);
-          if (t === Math.floor(duration / 2)) pathSamples.push({id: 'pan-' + id, frame: frames.length - 1});
+          const x = t / duration;
+          add(blendCamera(camera, plan.fixed, x * x * (3 - 2 * x)), part);
+          if (t === Math.floor(duration / 2)) pathSamples.push({id: 'pull-back-' + id, frame: frames.length - 1});
         }
-        moves.push({id, part, reason: plan.settled ? 'Center the expanded explanation before the next drawing begins' : path,
-          ...(plan.settled && {kind: 'settled-composition'}), start, end: index});
+        moves.push({id, part, reason: plan.reason, kind: 'pull-back', start, end: index});
+        camera = plan.fixed;
       }
-      camera = target;
+      if (!containsBoardInk(camera, completeBounds)) throw new Error('New ink needs room before drawing in ' + id);
+      const bounds = completeBounds;
       const speechFrames = Math.ceil(clips[id].seconds * fps);
       const pace = strokes => strokes.reduce((duration, stroke) => duration + stroke.duration + 1, 0);
       const lastConnector = selected.findLastIndex(stroke => stroke.connector);
@@ -335,13 +334,13 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
         const ratio = (cross.right - cross.left) / (cross.bottom - cross.top);
         if (crossStrokes.length !== 2 || ratio < .9 || ratio > 1.1) throw new Error('Uneven red cross: ' + id);
       }
-      if (!frameIsCentered(camera, bounds)) throw new Error('Off-center settled drawing: ' + id);
       rests.push({id, decoded: index, frame: frames.length, part, camera, end, finished, bounds, cross});
       add(camera, part, '', end - index);
       cues.push({id, start, end: speechEnd});
       lastBounds = completeBounds;
     }
-    if (whole && plan.fixed) {
+    if (!frameIsCentered(camera, plan.complete)) throw new Error('Off-center completed drawing: ' + part);
+    if (whole) {
       // The final cue already shares this camera with the entire drawing.
       rests.push({id: 'part-' + part + '-whole', decoded: index, frame: frames.length, part, camera,
         end: index + 35, bounds: plan.complete});
@@ -351,6 +350,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
     if (scheduled.size !== all.length) throw new Error('Unscheduled strokes: ' + all.filter(s => !scheduled.has(s.id)).map(s => s.id));
   }
   if (cues.map(cue => cue.id).join() !== lines.map(line => line.id).join()) throw new Error('Wrong narration order');
-  const cameraAudit = auditDrawingCameras(frames, counts, plans, moves, actions);
-  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, cameraAudit, length: index};
+  const cameraProof = {spans: cameraSpans(frames, counts), plans, actions};
+  const cameraAudit = auditDrawingCameras(cameraProof.spans, plans, moves, actions);
+  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, cameraAudit, cameraProof, length: index};
 }

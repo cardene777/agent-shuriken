@@ -1,0 +1,41 @@
+{
+  "1": {
+    "title": "970abe25dbc1baf42dc9aaa101a523275a8f4f252a0b136c106c259ebb5104b4",
+    "title-part-2": "a280efe6727c9dd2e750505ad0ccb1a2d2bc8f27e51fdaa4065b275e54d8083f",
+    "split-answer-caption-3": "7100c0ecffd39e6f6feb5310b352fcd98fecae79463134d4132a6d8a767c7f26",
+    "split-answer-caption-6": "07dd1b41a1782db6e32fe22c0bc98d2db983a0336db2b36dd2326d7f4d96498f",
+    "documents-to-graph-caption-3": "c909c7bb8d6356133f72aea180a34b8550648f49477ee480cf999ac4132625b5",
+    "documents-to-graph-caption-6": "f73fbe965a19c9979e0c8e0f0a6c610d97f1657c93e6ebb5d04f881d619715e2",
+    "graph-answers-across-documents-caption-2": "63a41fcece2d58b92322df32ef99f26e67ea3e0e7d9083eda6898b289e0e7fb2",
+    "four-stages-caption-3": "27ce50c66eb2abb8c47c1b0c9e6a0d370b61b168cce91decc01469458b4c9931",
+    "four-stages-caption-4": "77df2bc9085a915aa18b7897b69efdd95f833d362b7e2e0128b44b83233a6b0e"
+  },
+  "2": {
+    "title": "a1ebeff01a58a746a2b04e3ae989ef93ba540ebd69f80d0ac754ce36681397b9",
+    "title-part-2": "df220e1e9d3fe7fc199e0b1eee94685b052dad747d1def164891ab2ddb892d2f",
+    "read-by-pattern-caption-2-part-2": "946d7976ebbe2bcc82ed22ce743afffedcef6ac97b2ee99384ab1baf3ff1bd5c",
+    "read-by-pattern-caption-4": "70f0f785553326678a388e3f5f56864f2e62cb6fb01bc762d99ae7be68ca35c6",
+    "fill-the-pattern-caption-2": "d1439fad3b47a527886a470590c4cf16b545a8d42384ac6b0940600101cc710f",
+    "fill-the-pattern-caption-4": "1a37c366d56c54f1d6f2dea8eb0e7e12c88e75915f642912d87819efc045ce41",
+    "fill-the-pattern-caption-5-part-2": "eea11f24d2f56e53198da771ddf519a48ae9b2752dd03a1fa17c7935a34f4217",
+    "bootstrap-patterns-caption-3-part-2": "6ebd50f9ac7a84c36ce58e8196aac90a833f8a4748edfcdc0aecd5a762e1eab0",
+    "bootstrap-patterns-caption-5": "6321d8a217a15273d193e400571310e560ec3f24ea5bf6834a1ef12539a64009",
+    "bootstrap-patterns-caption-6-part-4": "c70e30b01014b3cd071957cafdce1db9849e33da4e6cf3e052eab1646115ec46",
+    "bootstrap-patterns-caption-7": "38f9045cb6df5180b8d5f6ba550efd5869eb14e7c1ed588682d5d7477bceb3af",
+    "where-patterns-stop-caption-1-part-2": "b234e53774315bd5782983f7576bda12607bbdd31a308ae26b373c01e4412c03",
+    "where-patterns-stop-caption-3-part-2": "14f6106a741e680cc373087ea9e6eb2d7b27e2e7c44d096f1ae8084aef9ebe93",
+    "where-patterns-stop-caption-4-part-2": "bc7bbb0155303340bacccf815ef7ee50d49a319654e33e390881298343e95b60"
+  },
+  "3": {
+    "title": "ed6489a14c2897bd2ecde58e6d47e48f7ffab0d3409b130db7f4505c2e694a4e",
+    "opening": "d3742a9f0171ad095aab75eebcc5b473d472934833d4a5ecd4e1609d1596edee",
+    "part-2-whole": "4e3419f27a1170b536106f1a3a449e2a1ac8e6e8994ed037905b0ff504853ee2",
+    "verb-triples-7": "3b420d08d6e6cf6a201d0fcb3a2cc1c883505427b1afec82ecd8b18f98f08f7a",
+    "split-relations-2": "780d55199080f7cb26724cb0df8c35277c6193102f743b081faea04dc6790b7c",
+    "part-5-whole": "a79b60974b5d5856378befdbe1b673861aed1bfd96bdffbe971346bb04a49b4d",
+    "score-triples-1": "f43bb4fb6fb13a9f76d90fc59f9ff3c8370854b82e63cd828cdc5378013bee4c",
+    "part-7-whole": "70c1750de21192e4501ffc87ccaf592a6fdfecd3e40c22a69b27a99f33e16415",
+    "score-triples-7": "34aa1e894337118c48f834e3a7c0a7fbe3ea2992ae2367dcac2b07bb3d3d4a8d",
+    "score-triples-8": "f1fcc4289fc9962ae5df4aa90dfb4fa3135f09f5d2af5995d1e007977e961bb3"
+  }
+}

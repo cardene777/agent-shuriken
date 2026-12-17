@@ -6,7 +6,7 @@ import sys
 import numpy as np
 
 
-def check(file, ranges, contract):
+def check(file, ranges, contract, completed):
     source_width, source_height = contract["width"], contract["height"]
     width, height = source_width // 2, source_height // 2
     limit = contract["captionTop"] - contract["captionClearance"]
@@ -46,10 +46,11 @@ def check(file, ranges, contract):
                 if bottom > limit:
                     raise ValueError(f"{rest['id']}: frame {index} ink ends at y={bottom:g}, past the caption clearance at y={limit:g}")
                 margin = min(xs.min(), ys.min(), width - 1 - xs.max())
-                if x_offset > tolerance or y_offset > tolerance or margin < 10:
+                if (rest["id"] in completed and (x_offset > tolerance or y_offset > tolerance)) or margin < 10:
                     raise ValueError(f"{rest['id']}: frame {index} centre offset {x_offset:.2%} horizontally, {y_offset:.2%} vertically")
-                maxima[0] = max(maxima[0], x_offset)
-                maxima[1] = max(maxima[1], y_offset)
+                if rest["id"] in completed:
+                    maxima[0] = max(maxima[0], x_offset)
+                    maxima[1] = max(maxima[1], y_offset)
                 samples += 1
         if process.stdout.read(1) or process.wait():
             raise ValueError("Unexpected decoded settled frames")
@@ -59,4 +60,4 @@ def check(file, ranges, contract):
 
 if __name__ == "__main__":
     request = json.load(sys.stdin)
-    print(json.dumps(check(sys.argv[1], request["rests"], request["contract"])))
+    print(json.dumps(check(sys.argv[1], request["rests"], request["contract"], set(request["completed"]))))

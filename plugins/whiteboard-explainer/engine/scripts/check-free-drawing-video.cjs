@@ -9,7 +9,8 @@ const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
 const {voiceVideoName} = require('./narration.cjs');
 const {captionId} = require('./story.cjs');
 const {boardFont, minimumBoardContrast} = require('../src/videos/styles-v2/board-typography.cjs');
-const {captionClearance, centerTolerance, minimumBoardText} = require('./free-drawing-camera.cjs');
+const {auditDrawingCameras, captionClearance, centerTolerance, minimumBoardText} = require('./free-drawing-camera.cjs');
+const {finalDrawingRests, verifyFinalDrawings} = require('./check-final-drawings.cjs');
 const {captionRegion} = require('../src/videos/whiteboard/board/captionLayout.cjs');
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
@@ -54,8 +55,22 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
       !(typography.minimumContrast >= minimumBoardContrast && typography.minimumSize >= minimumBoardText)) {
     throw new Error('Board lettering does not match the readable system Gothic proof');
   }
-  if (plan.moves.some(move => !move.reason || move.end <= move.start ||
-      !rests.some(rest => rest.id === move.id && rest.part === move.part))) throw new Error('Unmotivated camera move');
+  const cameraProof = plan.cameraProof;
+  if (!cameraProof || createHash('sha256').update(JSON.stringify(cameraProof)).digest('hex') !== freeDrawing.cameraProofHash) {
+    throw new Error('Missing camera transforms for default fixed-frame replay');
+  }
+  const cameras = auditDrawingCameras(cameraProof.spans, cameraProof.plans, plan.moves, cameraProof.actions);
+  if (JSON.stringify(cameras) !== JSON.stringify(plan.cameraAudit) || plan.moves.some(move =>
+    !rests.some(rest => rest.id === move.id && rest.part === move.part) ||
+    cues.some(cue => cue.start < move.end && cue.end > move.start))) {
+    throw new Error('Unverified camera transform or pull-back during narration');
+  }
+  const finalRests = finalDrawingRests(rests);
+  const expectedFinals = json(join(__dirname, '..', 'approved-final-frames.json'))[chapter.number];
+  const unchangedFinals = verifyFinalDrawings(folder, rests, expectedFinals);
+  if (unchangedFinals !== plan.unchangedFinals || unchangedFinals !== cameraProof.plans.length) {
+    throw new Error('Incomplete comparison with approved final frames');
+  }
   const lines = chapter.openingCaptions ? authoredLines(chapter) : recordedLines(chapter, cues, clips);
   if (!chapter.openingCaptions && JSON.stringify(lines.map(line => line.text)) !== JSON.stringify(freeDrawing.cueTexts)) {
     throw new Error('The rendered cue text differs from the approved script');
@@ -174,14 +189,14 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   const speechSync = JSON.parse(execFileSync('python3', [join(__dirname, 'check-retained-audio.py'), file],
     {input: JSON.stringify({cues, clips, fps}), encoding: 'utf8'}));
   const centering = JSON.parse(execFileSync('python3', [join(__dirname, 'check-settled-camera.py'), file],
-    {input: JSON.stringify({rests, contract: {width, height, captionTop: captionRegion.y,
+    {input: JSON.stringify({rests, completed: finalRests.map(rest => rest.id), contract: {width, height, captionTop: captionRegion.y,
       captionClearance, centerTolerance}}), encoding: 'utf8'}));
   return {duration: report.duration, cues: cues.length, stillViews: rests.length, decodedSamples: restResults.length,
     maxDriftPixels: Math.max(...restResults.map(sample => sample.edgeDelta)),
     minInkMatch: Math.min(...restResults.map(sample => sample.inkMatch)),
     timedMarkers: freeDrawing.markers.length, wipes: plan.wipes.length, motivatedMoves: plan.moves.length,
     cameraAudit: plan.cameraAudit, drawingSamples: drawingSamples.length, typography,
-    centering, crossRatios, speechSync, lastSecond, deliveryFormat: true};
+    centering, unchangedFinals, crossRatios, speechSync, lastSecond, deliveryFormat: true};
 }
 
 function recordedLines(chapter, cues, clips) {
