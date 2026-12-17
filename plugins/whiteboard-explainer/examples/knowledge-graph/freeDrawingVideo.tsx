@@ -24,7 +24,7 @@ type Props = {
   words: Record<string, string>; title: string; chapterLabel: string; headings: string[];
   frames: Frame[]; actions: Action[];
   chapterArt?: Array<Group[] | null>;
-  points?: Array<{part: number; id: string; target: string}>;
+  points?: Array<{part: number; id: string; target: string; trace?: "forward" | "reverse"}>;
 };
 
 function readingHeading(text: string, x: number, y: number) {
@@ -35,9 +35,26 @@ function readingHeading(text: string, x: number, y: number) {
 }
 
 function addPointing(drawing: ReturnType<typeof part>[][], points: NonNullable<Props['points']>) {
-  for (const {part: page, id, target} of points) {
+  for (const {part: page, id, target, trace} of points) {
     const group = drawing[page]?.find(group => group.ink.some(stroke => stroke.id === target));
     const stroke = group?.ink.find(stroke => stroke.id === target);
+    if (trace) {
+      if (!group || !stroke?.connectorRoute || !/^M[\d.]+ [\d.]+ H[\d.]+$/u.test(stroke.connectorRoute)) {
+        throw new Error('A traversal mark needs a straight horizontal connector: ' + target);
+      }
+      const route = stroke.connectorRoute;
+      const ends = [getPointAtLength(route, 0), getPointAtLength(route, getLength(route))];
+      const [start, end] = trace === 'reverse' ? ends.reverse() : ends;
+      if (!start || !end) throw new Error('Could not measure traversal: ' + target);
+      const width = Math.abs(end.x - start.x), height = 24;
+      const marker = pointingMarker(id, width, height);
+      group.ink.unshift({...marker, highlightFor: target,
+        extent: {x: Math.min(start.x, end.x), y: start.y - height / 2, width, height},
+        draw: progress => <g transform={`translate(${start.x} ${start.y}) scale(${Math.sign(end.x - start.x)} 1)`}>
+          {marker.draw(progress)}
+        </g>});
+      continue;
+    }
     const bounds = stroke?.extent ?? (stroke && inkBounds(stroke, 1));
     if (!group || stroke?.mark?.kind !== 'text' || !bounds ||
         markerContrast(stroke.textColor ?? '#283330') < 4.5) {

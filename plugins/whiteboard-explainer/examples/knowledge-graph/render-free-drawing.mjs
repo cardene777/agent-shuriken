@@ -74,7 +74,7 @@ const chapterLabel = '\u7b2c' + chapter.number + '\u7ae0';
 const entry = join(example, 'freeDrawingVideo.tsx');
 const pointFile = await readFile(join(example, 'narration-pointing.ja.md'), 'utf8');
 const points = (JSON.parse(pointFile.split('~~~json\n')[1].split('\n~~~')[0])[chapter.number] ?? [])
-  .map(([part, cue, phrase, target], i) => ({part, cue, phrase, target, id: 'narration-point-' + i}));
+  .map(([part, cue, phrase, target, trace], i) => ({part, cue, phrase, target, ...(trace && {trace}), id: 'narration-point-' + i}));
 const proofName = voiceVideoName(`ch${chapter.number}-free-motion.mp4`, name).slice(0, -4);
 const proof = join(output, 'review', proofName);
 await mkdir(proof, {recursive: true});

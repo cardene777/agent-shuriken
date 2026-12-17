@@ -1,0 +1,313 @@
+{
+  "cues": {
+    "title": [
+      "chapter-title"
+    ],
+    "opening": [
+      "record-a",
+      "record-b",
+      "name-a",
+      "name-b",
+      "same",
+      "first",
+      "second"
+    ],
+    "names-to-check-1": [
+      "marie",
+      "wife",
+      "question",
+      "from-first",
+      "from-second"
+    ],
+    "names-to-check-2": [
+      "definition",
+      "resolve"
+    ],
+    "names-to-check-3": [
+      "marie",
+      "pierre",
+      "surname",
+      "same-surname-a",
+      "same-surname-b"
+    ],
+    "names-to-check-4": [
+      "other-records",
+      "look-elsewhere"
+    ],
+    "compare-evidence-1": [
+      "d1/d1-0-name",
+      "d1/d1-0-quote*",
+      "d1",
+      "d2/d2-0-name",
+      "d2/d2-0-quote*",
+      "d2"
+    ],
+    "compare-evidence-2": [],
+    "compare-evidence-3": [
+      "bio",
+      "letter"
+    ],
+    "compare-evidence-4": [
+      "marie",
+      "lab",
+      "award-year"
+    ],
+    "compare-evidence-5": [
+      "letter-date",
+      "alias",
+      "same-name"
+    ],
+    "compare-evidence-6": [
+      "time",
+      "year",
+      "city",
+      "paris",
+      "research",
+      "activity",
+      "alias",
+      "wife"
+    ],
+    "decide-identity-1": [
+      "marie",
+      "pierre",
+      "award",
+      "paris",
+      "lab",
+      "shared-award-marie",
+      "shared-award-pierre"
+    ],
+    "decide-identity-2": [
+      "work"
+    ],
+    "decide-identity-3": [
+      "wrong",
+      "cross"
+    ],
+    "decide-identity-4": [
+      "confidence"
+    ],
+    "decide-identity-5": [
+      "firm",
+      "contradiction",
+      "hold",
+      "supports",
+      "defer"
+    ],
+    "decide-identity-6": [
+      "one-fact",
+      "review",
+      "check-records"
+    ],
+    "decide-identity-7": [
+      "wife",
+      "marie",
+      "match"
+    ],
+    "decide-identity-8": [
+      "node",
+      "sources",
+      "merge-first",
+      "merge-second"
+    ],
+    "follow-answer-1": [
+      "award"
+    ],
+    "follow-answer-2": [
+      "doc2",
+      "marie",
+      "received"
+    ],
+    "follow-answer-3": [],
+    "follow-answer-4": [
+      "school",
+      "doc1",
+      "studies"
+    ],
+    "follow-answer-5": [
+      "scope"
+    ],
+    "follow-answer-6": [
+      "question",
+      "trace",
+      "answer",
+      "trace-path",
+      "answer-path"
+    ]
+  },
+  "markers": {
+    "compare-evidence-1": {
+      "\u30d1\u30ea\u5927\u5b66": [
+        "d1-0-quote-1-type-highlight-0"
+      ],
+      "\u653e\u5c04\u80fd": [
+        "d1-0-quote-3-type-highlight-0"
+      ],
+      "1903\u5e74": [
+        "d2-0-quote-1-type-highlight-0"
+      ],
+      "\u30ce\u30fc\u30d9\u30eb\u7269\u7406\u5b66\u8cde": [
+        "d2-0-quote-3-type-highlight-0"
+      ]
+    }
+  },
+  "connectorEnds": {
+    "1": {
+      "first-0": [
+        "record-a-0-rim",
+        "same-0-rim"
+      ],
+      "second-0": [
+        "record-b-0-rim",
+        "same-0-rim"
+      ]
+    },
+    "2": {
+      "from-first-0": [
+        "marie-0-rim",
+        "question-0-rim"
+      ],
+      "from-second-0": [
+        "question-0-rim",
+        "wife-0-rim"
+      ],
+      "resolve-0": [
+        "question-0-rim",
+        "definition-0-rim"
+      ]
+    },
+    "3": {
+      "same-surname-a-0": [
+        "marie-0-rim",
+        "surname-0-rim"
+      ],
+      "same-surname-b-0": [
+        "pierre-0-rim",
+        "surname-0-rim"
+      ],
+      "look-elsewhere-0": [
+        "surname-0-rim",
+        "other-records-0-rim"
+      ]
+    },
+    "5": {
+      "same-name-0": [
+        "alias-0-rim",
+        "marie-0-rim"
+      ]
+    },
+    "7": {
+      "shared-award-marie-0": [
+        "marie-0-rim",
+        "award-0-rim"
+      ],
+      "shared-award-pierre-0": [
+        "pierre-0-rim",
+        "award-0-rim"
+      ],
+      "work-0": [
+        "marie-0-rim",
+        "pierre-0-rim"
+      ]
+    },
+    "8": {
+      "supports-0": [
+        "firm-0-rim",
+        "confidence-0-rim"
+      ],
+      "defer-0": [
+        "contradiction-0-rim",
+        "hold-0-rim"
+      ],
+      "check-records-0": [
+        "hold-0-rim",
+        "review-0-rim"
+      ]
+    },
+    "9": {
+      "merge-first-0": [
+        "wife-0-rim",
+        "node-0-rim"
+      ],
+      "merge-second-0": [
+        "marie-0-rim",
+        "node-0-rim"
+      ]
+    },
+    "10": {
+      "received-0": [
+        "marie-0-rim",
+        "award-0-rim"
+      ],
+      "studies-0": [
+        "marie-0-rim",
+        "school-0-rim"
+      ]
+    },
+    "11": {
+      "trace-path-0": [
+        "question-0-rim",
+        "trace-0-rim"
+      ],
+      "answer-path-0": [
+        "trace-0-rim",
+        "answer-0-rim"
+      ]
+    }
+  },
+  "series": [
+    {
+      "part": 1,
+      "name": "records",
+      "axis": "x",
+      "items": [
+        "record-a",
+        "record-b"
+      ]
+    },
+    {
+      "part": 4,
+      "name": "document order",
+      "axis": "y",
+      "items": [
+        "d1",
+        "d2"
+      ]
+    }
+  ],
+  "annotations": [
+    {
+      "part": 2,
+      "ink": "term/=term-0",
+      "about": [
+        "definition"
+      ],
+      "cue": "names-to-check-2",
+      "phrase": "\u540d\u5bc4\u305b\u3068\u547c\u3073\u307e\u3059",
+      "introduction": true
+    },
+    {
+      "part": 4,
+      "ink": "no-date/no-date-0",
+      "about": [
+        "d1"
+      ],
+      "cue": "compare-evidence-2",
+      "phrase": "\u53d7\u8cde\u3057\u305f\u6642\u671f\u304c\u306a\u304f",
+      "introduction": true
+    },
+    {
+      "part": 4,
+      "ink": "no-place/no-place-0",
+      "about": [
+        "d2"
+      ],
+      "cue": "compare-evidence-2",
+      "phrase": "\u7814\u7a76\u5148\u304c\u3042\u308a\u307e\u305b\u3093",
+      "introduction": true
+    }
+  ],
+  "readingHolds": {
+    "opening": 0.95,
+    "compare-evidence-6": 0.95
+  }
+}

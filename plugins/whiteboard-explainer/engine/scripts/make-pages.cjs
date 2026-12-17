@@ -46,11 +46,11 @@ function localTracks(chapter) {
 }
 const labels = {
   en: {chapter: 'Chapter', language: 'Language',
-    toc: 'Contents', paper: 'Paper', implementation: 'Implementation', previous: 'Previous', next: 'Next', close: 'Close', play: 'Play', pause: 'Pause', seek: 'Position',
+    toc: 'Contents', paper: 'Paper', implementation: 'Implementation', reference: 'Reference', previous: 'Previous', next: 'Next', close: 'Close', play: 'Play', pause: 'Pause', seek: 'Position',
     speed: 'Playback speed', volume: 'Volume', fullscreen: 'Full screen', exitFullscreen: 'Exit full screen',
     voice: 'Narration', female: 'Female', male: 'Male'},
   ja: {chapter: '\u7ae0', language: '\u8a00\u8a9e',
-    toc: '\u76ee\u6b21', paper: '\u8ad6\u6587', implementation: '\u5b9f\u88c5',
+    toc: '\u76ee\u6b21', paper: '\u8ad6\u6587', implementation: '\u5b9f\u88c5', reference: '\u8cc7\u6599',
     previous: '\u524d\u3078', next: '\u6b21\u3078', close: '\u9589\u3058\u308b',
     play: '\u518d\u751f', pause: '\u4e00\u6642\u505c\u6b62', seek: '\u518d\u751f\u4f4d\u7f6e',
     speed: '\u518d\u751f\u901f\u5ea6', volume: '\u97f3\u91cf',

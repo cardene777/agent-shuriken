@@ -1,4 +1,5 @@
 [
   {"story":"chapter-4.json","plan":"chapter-4-plan.ja.md","artwork":"chapter-4-drawings.ja.md","motion":"chapter-4-motion.json","reviewLog":"ch4.md"},
-  {"story":"chapter-5.json","plan":"chapter-5-plan.ja.md","artwork":"chapter-5-drawings.ja.md","motion":"chapter-5-motion.json","reviewLog":"ch5.md"}
+  {"story":"chapter-5.json","plan":"chapter-5-plan.ja.md","artwork":"chapter-5-drawings.ja.md","motion":"chapter-5-motion.json","reviewLog":"ch5.md"},
+  {"story":"chapter-6.json","plan":"chapter-6-plan.ja.md","artwork":"chapter-6-drawings.ja.md","motion":"chapter-6-motion.json","reviewLog":"ch6.md"}
 ]

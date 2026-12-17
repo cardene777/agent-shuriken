@@ -1,5 +1,5 @@
 {
-  "additionalChapters": ["chapter-three.json", "chapter-4.json", "chapter-5.json"],
+  "additionalChapters": ["chapter-three.json", "chapter-4.json", "chapter-5.json", "chapter-6.json"],
   "terms": [
     {
       "term": "\u30ce\u30fc\u30c9",
@@ -10,6 +10,11 @@
       "term": "\u30b9\u30ad\u30fc\u30de",
       "firstUse": {"chapter": "extract-with-language-models", "cue": "define-kinds-2"},
       "definition": "\u4f7f\u3063\u3066\u3088\u3044\u30ce\u30fc\u30c9\u3068\u77e2\u5370\u306e\u7a2e\u985e\u3092\u66f8\u3044\u305f\u6c7a\u307e\u308a\u3092\u3001\u30b9\u30ad\u30fc\u30de\u3068\u547c\u3073\u307e\u3059\u3002"
+    },
+    {
+      "term": "\u540d\u5bc4\u305b",
+      "firstUse": {"chapter": "resolve-person-names", "cue": "names-to-check-2"},
+      "definition": "\u5225\u3005\u306e\u8a18\u9332\u304b\u3089\u540c\u3058\u4eba\u3092\u898b\u3064\u3051\u3001\u4e00\u3064\u306b\u307e\u3068\u3081\u308b\u3053\u3068\u3092\u3001\u540d\u5bc4\u305b\u3068\u547c\u3073\u307e\u3059\u3002"
     }
   ],
   "shapeWords": ["\u7bb1"]
