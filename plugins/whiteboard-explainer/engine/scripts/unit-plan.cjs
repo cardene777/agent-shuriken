@@ -1,11 +1,13 @@
 const {frameRegions} = require('../src/videos/whiteboard/board/compositionLayout.cjs');
+const {densityProblems} = require('./page-density.cjs');
 
-function planEvidence({expectedCues, units, chapterPullback}) {
+function planEvidence({expectedCues, units, chapterPullback, requireDensity = false}) {
   const {art} = frameRegions();
   const fits = fit => !!fit &&
     [fit.width, fit.height, fit.body, fit.gap].every(Number.isFinite) &&
     fit.width > 0 && fit.width <= art.width && fit.height > 0 && fit.height <= art.height &&
-    fit.body >= 48 && fit.gap >= 48;
+    fit.body >= 48 && fit.gap >= 48 &&
+    (fit.density ? densityProblems(fit.density).length === 0 : !requireDensity);
   const unitPageFit = units.length > 0 && new Set(expectedCues).size === expectedCues.length &&
     JSON.stringify(units.flatMap(unit => unit.cues)) === JSON.stringify(expectedCues) &&
     units.every(unit => {

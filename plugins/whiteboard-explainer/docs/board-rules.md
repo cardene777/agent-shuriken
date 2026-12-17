@@ -64,6 +64,8 @@ Center the rounded gray band on the text, with about 13 px of vertical padding, 
 
 Start with what the viewer needs to understand. A unit may be part of a scene, one scene or several scenes. Sketch the entire unit on one landscape 16:9 page at reading zoom and measure text, margins and clearance. Split only when that measured attempt fails. Keep the fewest continuation pages that fit and preserve caption order. A new unit starts on fresh board space. Page boundaries stay invisible.
 
+For new layout comparisons, record the page-density measurements as part of fit. At 1920 × 1080, dark ink may cover up to 12% of the usable body area. Leave at least 48 px between the principal group and both the supporting artwork and the usable area's edge. In each 320 × 190 px corner sample, allow up to 4.5% dark ink. Check the pages of a split individually at reading zoom.
+
 Pull back after the final cue of a multi-page unit and frame exactly those pages. Continue directly after a one-page unit. A chapter-end pull-back is optional. State what the joint view teaches and omit it when it adds nothing.
 
 At rest, centre the visible board ink within 3% of the usable area and keep the top and bottom clearances within 5% of its height. Reserve one full line of space above the caption. Measure the comparison lettering in the released frame at 1920 × 1080 and keep it at least 14 px high. Adjust the lens around the current group, and move the world-space areas closer when the comparison needs more room.

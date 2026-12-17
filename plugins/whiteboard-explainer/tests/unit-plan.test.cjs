@@ -14,3 +14,12 @@ test('a teaching unit that fits cannot add a page or a pull-back', () => {
   assert.equal(inspect({pages: 2, fit: {...fit, height: 800}, pageFits: [fit, fit], pullback: [1, 2]}).unitPageFit, true);
   assert.equal(inspect({redraws: [{cue: 'a', page: 1, erase: ['note'], camera: 'moving'}]}).unitRedraws, false);
 });
+
+test('fit can require a density audit and rejects a crowded page at readable size', () => {
+  const assess = density => planEvidence({...plan, requireDensity: true, units: [{...unit, fit: {...fit, density}}]});
+  assert.equal(assess(undefined).unitPageFit, false);
+  assert.equal(assess({coverage: .08, haloPx: 47, corner: .01}).unitPageFit, false);
+  assert.equal(assess({coverage: .08, haloPx: 48, corner: .046}).unitPageFit, false);
+  assert.equal(assess({coverage: .121, haloPx: 48, corner: .04}).unitPageFit, false);
+  assert.equal(assess({coverage: .12, haloPx: 48, corner: .045}).unitPageFit, true);
+});
