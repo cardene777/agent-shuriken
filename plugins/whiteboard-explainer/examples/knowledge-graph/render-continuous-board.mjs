@@ -20,11 +20,12 @@ const {openBrowser, renderStill, renderMedia, selectComposition} = require('@rem
 const {captionMetrics, captionProblems} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {stillProblems, artBalance} = require(join(engine, 'scripts/still-layout.cjs'));
 const {frameRegions} = require(join(engine, 'src/videos/whiteboard/board/compositionLayout.cjs'));
-const {eraserForFrame, fitRest, narratedPreview, previewFrames, relationArrows} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
+const {eraserForFrame, fitRest, narratedPreview, readingHeadingY, previewFrames, relationArrows} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
 const {arrowDesignProblems, measureDrawnArrow, drawnArrowProblems} = require(join(engine, 'src/videos/whiteboard/board/arrowDesign.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {maximumEmptyQuadrant} = require(join(engine, 'scripts/board-overview-layout.cjs'));
 const {toolProblems, markerContrast} = require(join(engine, 'src/videos/whiteboard/board/drawingTools.cjs'));
+const {pageArtworkProblems, pageTitleMetrics} = require(join(engine, 'scripts/page-artwork.cjs'));
 const {pageThreadProblems} = require(join(engine, 'scripts/unit-plan.cjs'));
 const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
 if (number === 3 && !baseline.approved) throw new Error('Approved chapter 3 parts are required');
@@ -82,20 +83,36 @@ const whole = await pick('continuous-whole');
 let motion;
 const moviePath = join(out, 'scenes-1-2.mp4');
 const measures = [];
-const cameras = plan.stops.map(stop => plan.wholeCamera
-  ? {...stop.camera, x: stop.camera.x - 110, y: stop.camera.y - 20, width: 2140, height: 1203.75}
-  : stop.camera);
+const pageMeasures = [];
+const {art: unheadedArt} = frameRegions({headed: false});
+const readingArt = {...unheadedArt, height: unheadedArt.height - 43};
+const cameras = plan.stops.map(stop => {
+  if (!plan.wholeCamera) return stop.camera;
+  const camera = {...stop.camera, x: stop.camera.x - 110, y: stop.camera.y - 20, width: 2140, height: 1203.75};
+  const elements = stop.active.map(id => plan.ink[id]).filter(item => item.area === stop.area);
+  const heading = elements.find(item => item.heading);
+  if (!heading) return camera;
+  const content = elements.filter(item => !item.heading && item.bounds).map(item => item.bounds);
+  const left = Math.min(...content.map(part => part.x)), right = Math.max(...content.map(part => part.x + part.width));
+  const bottom = Math.max(...content.map(part => part.y + part.height));
+  const width = Math.max(1000, Math.min(camera.width,
+    1920 * Math.max(right - left, 1.07 * heading.heading.width) / (.61 * readingArt.width)));
+  const focus = {...camera, width, height: width * 9 / 16};
+  const top = readingHeadingY(heading.anchor.y, content, focus) - 29;
+  return {...focus, x: (left + right - width) / 2,
+    y: (top + bottom) / 2 - (readingArt.y + readingArt.height / 2) * width / 1920};
+});
 try {
   const decode = file => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', file, '-frames:v', '1',
     '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], {maxBuffer: 1920 * 1080 * 3 + 1024});
-  function measure(stop, camera, file) {
+  function measure(stop, camera, file, page = false) {
     const pixels = decode(file);
     const caption = captionMetrics(pixels, stop.text);
-    const captionIssues = captionProblems(caption);
+    const captionIssues = page ? [] : captionProblems(caption);
     const scale = 1920 / camera.width;
     // The title and headings are board ink, so they share the same safe area as the diagrams.
-    const {art: base, safe} = frameRegions({headed: false});
-    const art = {...base, height: base.height - 43};
+    const {safe} = frameRegions({headed: false});
+    const art = readingArt;
     const box = {left: 1920, top: 980, right: 0, bottom: 0};
     let clipped = false;
     for (let y = 0; y < 980; y++) for (let x = 0; x < 1920; x++) {
@@ -137,7 +154,14 @@ try {
       }
       if (!comparisonText.length || comparisonText.some(mark => mark.px < 14)) issues.push('comparison text below 14 px');
     }
-    return {id: stop.id, box, art, fill, centre, captionGap, comparisonText, issues, captionIssues};
+    const onPage = stop.active.filter(id => plan.ink[id].area === stop.area);
+    const elements = onPage.map(id => plan.ink[id]);
+    const heading = elements.find(item => item.heading);
+    const content = elements.filter(item => !item.heading && item.bounds).map(item => item.bounds);
+    const headingMetrics = units.length && heading ? pageTitleMetrics(pixels, 1920, 1080,
+      (readingHeadingY(heading.anchor.y, content, camera) - camera.y) * scale, scale, heading.heading.width, safe.width,
+      heading.heading.color) : undefined;
+    return {id: stop.id, box, art, fill, centre, captionGap, comparisonText, issues, captionIssues, headingMetrics};
   }
   for (const [frame, stop] of plan.stops.entries()) {
     const file = join(out, stop.id + '.png');
@@ -148,7 +172,7 @@ try {
     };
     await render(file);
     let result = measure(stop, cameras[frame], file);
-    for (let attempt = 0; attempt < 3 && result.issues.length; attempt++) {
+    for (let attempt = 0; attempt < (units.length ? 6 : 3) && result.issues.length; attempt++) {
       const old = cameras[frame];
       const candidate = fitRest(old, result.art, result.box, ['compare', 'overview'].includes(stop.mode));
       if (candidate.width < 1000 || candidate.width > (stop.mode === 'overview' ? 6800 : stop.mode === 'compare' ? 3820 : 2450)) break;
@@ -173,7 +197,9 @@ try {
   for (const [i, unit] of units.entries()) {
     const frame = plan.stops.indexOf(unit.at(-1));
     const props = {view: 'page', cameras};
-    await renderStill({...browserArgs, composition: {...stops, props}, frame, inputProps: props, output: join(out, `unit-${i + 1}.png`)});
+    const pageFile = join(out, `unit-${i + 1}.png`);
+    await renderStill({...browserArgs, composition: {...stops, props}, frame, inputProps: props, output: pageFile});
+    pageMeasures.push(measure(plan.stops[frame], cameras[frame], pageFile, true));
   }
   for (const unit of reviews.filter(unit => unit.pages.length > 1)) {
     const first = plan.areas[unit.pages[0]], last = plan.areas[unit.pages.at(-1)];
@@ -322,7 +348,16 @@ const markers = units.flat().flatMap(stop => (stop.pointsTo ?? []).flatMap(point
     textColor: target?.color, scale: 1920 / stop.camera.width});
   return {cue: stop.id, phrase: point.phrase, id, contrast: target ? markerContrast(target.color) : null, problems};
 })));
+const pageArtwork = units.flat().map(stop => ({
+  id: stop.id,
+  problems: pageArtworkProblems(plan.ink, stop.active.filter(id => plan.ink[id].area === stop.area),
+    plan.pageGroups[stop.area] ?? []),
+}));
 if (units.length) {
+  evidence.pageArtworkConnected = pageArtwork.every(stop => !stop.problems.length);
+  evidence.centeredPageTitles = [...measures, ...pageMeasures].every(view =>
+    !view.issues.length && (plan.stops.find(stop => stop.id === view.id)?.area === plan.order[0] ||
+    view.headingMetrics && !view.headingMetrics.problems.length));
   evidence.finishedUnitPages = JSON.stringify(reviews.flatMap(unit => unit.pages)) === JSON.stringify(plan.order) &&
     JSON.stringify(reviews.flatMap(unit => unit.stops)) === JSON.stringify(plan.expectedCaptions.map(cue => cue.id)) &&
     markers.length > 0 && markers.every(marker => !marker.problems.length);
@@ -360,7 +395,7 @@ try {
 } catch (error) {
   approvalError = error.message;
 }
-await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, plan, emptyQuadrant, markers, reviews,
+await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, pageMeasures, pageArtwork, plan, emptyQuadrant, markers, reviews,
   motionAudit, narratedTiming: !!narration, arrows, distinctRouteProblems, erasers, evidence}, null, 2) + '\n');
 const style = (await readFile(join(project, 'templates/scene-list.html'), 'utf8')).match(/<style>[\s\S]*?<\/style>/u)[0];
 const dir = encodeURIComponent(out.split('/').at(-1));

@@ -273,4 +273,15 @@ function fitRest(camera, art, bounds, comparison = false) {
     y: camera.y + ((bounds.top + bounds.bottom) / 2) * map - (art.y + art.height / 2) * scale};
 }
 
-module.exports = {readingAreas, boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, drawingClearanceProblems, planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame, narratedPreview};
+function readingHeadingY(anchor, bounds, camera) {
+  if (!bounds.length) return anchor;
+  const top = Math.min(...bounds.map(box => box.y));
+  const bottom = Math.max(...bounds.map(box => box.y + box.height));
+  const scale = WIDTH / camera.width;
+  // Allow focused stops to tighten the space above the part of the page drawn so far.
+  const near = Math.min(top - 75, bottom - 460 / scale + 29);
+  const far = bottom - 650 / scale + 29;
+  return Math.min(near, Math.max(anchor, far));
+}
+
+module.exports = {readingHeadingY, readingAreas, boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, drawingClearanceProblems, planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame, narratedPreview};

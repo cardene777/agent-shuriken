@@ -64,6 +64,8 @@ Center the rounded gray band on the text, with about 13 px of vertical padding, 
 
 Start with what the viewer needs to understand. A unit may be part of a scene, one scene or several scenes. State one point per 16:9 reading page and cite the caption that justifies each visual element. A history, list or caveat that the narration explains separately gets its own page even if both points fit geometrically. After separating the points, measure text, margins and clearance and split a point further only when its sketch cannot fit. Preserve caption order and return to a point's page when the script returns to it. Use fresh board space for a new point and keep page boundaries invisible.
 
+Every page element links to its main drawing by a line, pointer or visible grouping. Check for independent strokes, disconnected elements and labels that overlap another part’s drawing. Use the same centered hand-underlined heading on continuation pages. Measure heading and composition centering independently at reading zoom within 3% of the usable area.
+
 For new layout comparisons, record the page-density measurements as part of fit. At 1920 × 1080, dark ink may cover up to 12% of the usable body area. Leave at least 48 px between the principal group and both the supporting artwork and the usable area's edge. In each 320 × 190 px corner sample, allow up to 4.5% dark ink. Check the pages of a split individually at reading zoom.
 
 Pull back after the final cue of a multi-page unit and frame exactly those pages. Continue directly after a one-page unit. A chapter-end pull-back is optional. State what the joint view teaches and omit it when it adds nothing.

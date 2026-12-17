@@ -45,3 +45,5 @@ export function boxSpacingProblems(
 export function labelSpacingProblems(
   ink: Record<string, {text: {text: string; bounds: Camera}[]}>, active: string[], groups: string[][],
 ): {labels: string[]; ids: string[]; gap: number; required: number}[];
+
+export function readingHeadingY(anchor: number, bounds: Camera[], camera: Camera): number;
