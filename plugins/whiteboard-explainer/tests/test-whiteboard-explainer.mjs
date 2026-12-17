@@ -1149,11 +1149,28 @@ try {
     assert.doesNotMatch(narrated, /data-voice|data-choice|aria-keyshortcuts="V"/);
     assert.match(narrated, /data-cues="[^"]*&quot;end&quot;:2[^"]*" src="\.\.\/video\/ch2\.mp4"/);
     assert.doesNotMatch(narrated, /<footer>[^<]*(?:Irodori-TTS|AivisSpeech|ACML)/);
+    const withCues = {voice: 'female', fps: 30, cues: [{id: 'caption-1', start: 0, end: 60}],
+      clips: {'caption-1': {text: 'Same narration'}}};
+    await writeFile(path.join(videoDir, 'ch2.mp4.narration.json'), JSON.stringify(withCues));
+    await writeFile(path.join(videoDir, 'ch2-local.mp4'), video);
+    const alternative = path.join(videoDir, 'ch2-local.mp4.narration.json');
+    await writeFile(alternative, JSON.stringify({...withCues, voice: 'local',
+      cues: [{id: 'caption-1', start: 30, end: 150}]}));
+    command(fresh, 'scene-list');
+    const switchable = await readFile(index, 'utf8');
+    assert.match(switchable, /data-track="female"[^>]*aria-pressed="true"/);
+    assert.match(switchable, /data-track="local"[^>]*&quot;end&quot;:5[^>]*aria-pressed="false"/);
+    await writeFile(alternative, JSON.stringify({...withCues, voice: 'local', clips: {'caption-1': {text: 'Old script'}}}));
+    command(fresh, 'scene-list');
+    assert.doesNotMatch(await readFile(index, 'utf8'), /data-track="local"/);
   });
-  await check('accept only the supported reference voice', () => {
+  await check('local voice names preserve the default and cannot traverse paths', () => {
     assert.equal(voiceOption([]).voice, 'female');
     assert.equal(voiceOption(['--voice', 'female']).voice, 'female');
-    assert.throws(() => voiceOption(['--voice', 'unsupported']), /Use --voice female/);
+    assert.deepEqual(voiceOption(['--voice', 'narrator-2', '--chapter', 'example']),
+      {voice: 'narrator-2', selection: ['--chapter', 'example']});
+    assert.throws(() => voiceOption(['--voice', '../outside']), /local name/);
+    assert.throws(() => voiceOption(['--voice', 'first', '--voice', 'second']), /one --voice/);
   });
   await check('privacy-check-detects-blocked-words', async () => {
     assert.ok(await exists(audit), 'the privacy audit command is missing');

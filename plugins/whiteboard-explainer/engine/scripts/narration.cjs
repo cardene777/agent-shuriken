@@ -6,13 +6,14 @@ const {join, resolve} = require('node:path');
 const {captionId, chapterVideoName} = require('./story.cjs');
 
 const voiceHome = () => resolve(process.env.WHITEBOARD_VOICE_HOME || join(homedir(), '.local/share/whiteboard-explainer/voices'));
+const isVoiceName = name => typeof name === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/u.test(name);
 
 function voiceOption(args) {
   const index = args.indexOf('--voice');
   if (index < 0) return {voice: 'female', selection: args};
   const voice = args[index + 1];
-  if (voice !== 'female' || args.lastIndexOf('--voice') !== index) {
-    throw new Error('Use --voice female or omit --voice');
+  if (!isVoiceName(voice) || args.lastIndexOf('--voice') !== index) {
+    throw new Error('Use one --voice option with a local name such as narrator-2');
   }
   return {voice, selection: [...args.slice(0, index), ...args.slice(index + 2)]};
 }
@@ -39,9 +40,14 @@ function narrationLines(story, chapter, scene) {
     pointsTo: chapter.openingPointsTo, gap: board.openingInk?.length ? 1 / 3 : .15}, ...lines];
 }
 
-function videoName(story, chapter, scene) {
-  if (!scene) return chapterVideoName(story, story.chapters.findIndex(item => item.id === chapter.id));
-  return scene.id + '.mp4';
+function voiceVideoName(filename, voice = 'female') {
+  if (!isVoiceName(voice)) throw new Error('Invalid local voice name');
+  return voice === 'female' ? filename : filename.replace(/\.mp4$/u, '-' + voice + '.mp4');
+}
+
+function videoName(story, chapter, scene, voice) {
+  const filename = scene ? scene.id + '.mp4' : chapterVideoName(story, story.chapters.findIndex(item => item.id === chapter.id));
+  return voiceVideoName(filename, voice);
 }
 
 const sidecar = video => video + '.narration.json';
@@ -75,4 +81,4 @@ function narrationTiming(lines, clips) {
   }));
 }
 
-module.exports = {voiceHome, voiceOption, narrationLines, videoName, sidecar, trackDuration, narrationTiming};
+module.exports = {voiceHome, isVoiceName, voiceOption, narrationLines, videoName, voiceVideoName, sidecar, trackDuration, narrationTiming};

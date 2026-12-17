@@ -28,11 +28,11 @@ def file_digest(path):
 
 
 class VoiceRuntime:
-    def __init__(self, root):
+    def __init__(self, root, style=STYLE):
         import torch
         from irodori_tts.inference_runtime import InferenceRuntime, RuntimeKey, SamplingRequest, save_wav
 
-        self.request, self.save_wav = SamplingRequest, save_wav
+        self.request, self.save_wav, self.style = SamplingRequest, save_wav, style
         torch.set_num_threads(4)
         self.runtime = InferenceRuntime.from_key(RuntimeKey(
             checkpoint=str(root / ASSET_DIR / "model.safetensors"),
@@ -46,7 +46,7 @@ class VoiceRuntime:
     def synthesize(self, text, refs, seed, wav):
         # Irodori v5 takes speaker identity from either references or a voice caption.
         result = self.runtime.synthesize(self.request(
-            text=text, style_caption=STYLE,
+            text=text, style_caption=self.style,
             ref_wavs=[str(ref) for ref in refs], seed=seed, num_steps=STEPS,
         ))
         self.save_wav(wav, result.audio.float(), result.sample_rate)
@@ -120,9 +120,39 @@ def verify_line(runtime, recognizer, refs, voice, line, text, expected, correcti
                      + json.dumps(best["mismatches"], ensure_ascii=False))
 
 
+def local_voice_name(name):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", name):
+        raise ValueError("Invalid local voice name")
+    return name
+
+
+def voice_profile(root, name):
+    local_voice_name(name)
+    if name == VOICE:
+        return STYLE, [root / REF_DIR / VOICE / clip for clip in REFERENCE_FILES]
+    folder = root / name
+    settings = folder / "voice.json"
+    if not settings.is_file():
+        raise ValueError(f"Missing settings for local voice {name}: {settings}")
+    profile = json.loads(settings.read_text(encoding="utf-8"))
+    if not isinstance(profile, dict):
+        raise ValueError(f"Invalid settings for local voice {name}")
+    style = profile.get("styleCaption")
+    filenames = profile.get("referenceClips", list(REFERENCE_FILES))
+    if (not isinstance(style, str) or not style.strip() or not isinstance(filenames, list)
+            or len(filenames) != 3 or any(not isinstance(clip, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.wav", clip) for clip in filenames)
+            or len(set(filenames)) != 3):
+        raise ValueError(f"Local voice {name} needs styleCaption and three distinct WAV filenames")
+    refs = [folder / clip for clip in filenames]
+    if not all(ref.is_file() for ref in refs):
+        raise ValueError(f"Missing three WAV references for local voice {name}: {folder}")
+    return style, refs
+
+
 def build(root, voice, lines, output):
     table = load_readings()
-    refs = [root / REF_DIR / voice / name for name in REFERENCE_FILES]
+    style, refs = voice_profile(root, voice)
     assets = root / ASSET_DIR
     acoustic = root / "phoneme-asr"
     if not all(path.is_file() for path in [
@@ -132,7 +162,7 @@ def build(root, voice, lines, output):
         raise ValueError("Voice assets are missing. Run npm run voice:setup.")
     fingerprint = [
         CACHE_VERSION, CODE_REVISION, MODEL_REVISION, REVISION,
-        voice, (None, BASE_SEED), STYLE, SEED_STEP, ATTEMPTS, STEPS, *map(file_digest, refs),
+        voice, (None, BASE_SEED), style, SEED_STEP, ATTEMPTS, STEPS, *map(file_digest, refs),
     ]
     cache = root / "clips"
     cache.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -162,7 +192,7 @@ def build(root, voice, lines, output):
                         or record["trials"][-1]["status"] != "match"
                         or record["trials"][-1]["expected"] != expected_phones):
                     if runtime is None:
-                        runtime, recognizer = VoiceRuntime(root), PhonemeRecognizer(acoustic)
+                        runtime, recognizer = VoiceRuntime(root, style), PhonemeRecognizer(acoustic)
                     wav = Path(scratch) / "line.wav"
                     trials = []
                     verify_line(runtime, recognizer, refs, voice, line, speech, expected, corrections, wav, trials)
@@ -217,7 +247,7 @@ def time_pointing(root, lines, clips):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--voice", choices=(VOICE,), default=VOICE)
+    parser.add_argument("--voice", type=local_voice_name, default=VOICE)
     parser.add_argument("--reuse-report", type=Path)
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)

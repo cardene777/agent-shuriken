@@ -336,7 +336,7 @@ if (require.main === module) {
   const {join, resolve} = require('node:path');
   const {readStory, selectStory} = require('./story.cjs');
   const {videoBoards, FPS, sceneRange, timeNarration} = require('./board-model.cjs');
-  const {voiceOption, narrationLines, narrationTiming, videoName, sidecar, trackDuration} = require('./narration.cjs');
+  const {voiceOption, narrationLines, narrationTiming, videoName, voiceVideoName, sidecar, trackDuration} = require('./narration.cjs');
   const {verifyRenderedOpening} = require('./check-titles.cjs');
   const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
   const args = process.argv.slice(2);
@@ -348,7 +348,7 @@ if (require.main === module) {
       const {boardReview} = JSON.parse(readFileSync(ledger, 'utf8'));
       const review = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '../out/review');
       const outputs = Object.keys(boardReview?.chapters ?? {}).map((id, index) => ({
-        id, file: join(review, '../video', `ch${index + 1}.mp4`),
+        id, file: join(review, '../video', voiceVideoName(`ch${index + 1}.mp4`, voice)),
         board: join(review, `ch${index + 1}${boardReview.unitBoards?.[id] ? '-unit' : ''}-board`),
       })).filter(({id}) => !selection.length || id === selection[1]);
       const boardReport = file => existsSync(sidecar(file)) && JSON.parse(readFileSync(sidecar(file), 'utf8'));
@@ -373,7 +373,7 @@ if (require.main === module) {
     const {authoredChapter, checkAuthoredVideo} = require('./authored-chapter.cjs');
     const authored = authoredChapter();
     if (!visualOnly && selection[0] === '--chapter' && selection.length === 2 && authored?.chapter.id === selection[1]) {
-      const filename = `ch${authored.chapter.number}.mp4`;
+      const filename = voiceVideoName(`ch${authored.chapter.number}.mp4`, voice);
       checkAuthoredVideo(authored, join(__dirname, '../out/video', filename), join(__dirname, '../out/review'), voice, checkAudioSilence);
       return;
     }

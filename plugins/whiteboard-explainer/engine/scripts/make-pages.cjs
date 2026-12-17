@@ -1,10 +1,11 @@
-const {existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync} = require('node:fs');
+const {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync} = require('node:fs');
 const {join, resolve} = require('node:path');
 const {readStory, captionId, selectStory, chapterVideoName} = require('./story.cjs');
 const {escape} = require('./make-page.cjs');
 const {compositionRevision, sceneHashes} = require('./scene-hashes.cjs');
 const {chapterNumber, FPS, headingText, sceneBoard, sceneNumber} = require('./board-model.cjs');
 const {authoredLines, withAuthoredChapter} = require('./authored-chapter.cjs');
+const {isVoiceName} = require('./narration.cjs');
 
 const folder = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '..', 'out', 'review');
 const stillsDir = join(folder, 'stills');
@@ -20,16 +21,41 @@ const chapterVideo = (story, index) => {
 };
 const voiceReport = src => src && existsSync(join(folder, src + '.narration.json'))
   ? JSON.parse(readFileSync(join(folder, src + '.narration.json'), 'utf8')) : null;
+const playbackCues = report => report?.fps > 0 ? report.cues.map(({id, start, end}) =>
+  ({id, start: start / report.fps, end: end / report.fps})) : [];
+
+function localTracks(chapter) {
+  const {video, report} = chapter;
+  if (!video || !report?.cues?.length) return [];
+  const prefix = video.slice('../video/'.length, -'.mp4'.length) + '-';
+  const files = readdirSync(join(folder, '../video'), {withFileTypes: true});
+  return files.filter(file => (file.isFile() || file.isSymbolicLink()) &&
+    file.name.startsWith(prefix) && file.name.endsWith('.mp4')).sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap(file => {
+      const name = file.name.slice(prefix.length, -'.mp4'.length);
+      const src = '../video/' + file.name;
+      if (!isVoiceName(name) || name === 'female' || !existsSync(join(folder, src))) return [];
+      const alternative = voiceReport(src);
+      if (alternative?.voice !== name || !(alternative.fps > 0) || alternative.cues?.length !== report.cues.length ||
+          !report.cues.every(({id}, index) => alternative.cues[index].id === id &&
+            typeof report.clips?.[id]?.text === 'string' && alternative.clips?.[id]?.text === report.clips[id].text)) return [];
+      const cues = playbackCues(alternative);
+      return cues.every(({start, end}, index) => Number.isFinite(start) && Number.isFinite(end) &&
+        start >= (cues[index - 1]?.end ?? 0) && end > start) ? [{name, src, cues}] : [];
+    });
+}
 const labels = {
   en: {chapter: 'Chapter', language: 'Language',
     toc: 'Contents', paper: 'Paper', implementation: 'Implementation', previous: 'Previous', next: 'Next', close: 'Close', play: 'Play', pause: 'Pause', seek: 'Position',
-    speed: 'Playback speed', volume: 'Volume', fullscreen: 'Full screen', exitFullscreen: 'Exit full screen'},
+    speed: 'Playback speed', volume: 'Volume', fullscreen: 'Full screen', exitFullscreen: 'Exit full screen',
+    voice: 'Narration', female: 'Female', male: 'Male'},
   ja: {chapter: '\u7ae0', language: '\u8a00\u8a9e',
     toc: '\u76ee\u6b21', paper: '\u8ad6\u6587', implementation: '\u5b9f\u88c5',
     previous: '\u524d\u3078', next: '\u6b21\u3078', close: '\u9589\u3058\u308b',
     play: '\u518d\u751f', pause: '\u4e00\u6642\u505c\u6b62', seek: '\u518d\u751f\u4f4d\u7f6e',
     speed: '\u518d\u751f\u901f\u5ea6', volume: '\u97f3\u91cf',
-    fullscreen: '\u5168\u753b\u9762', exitFullscreen: '\u5168\u753b\u9762\u3092\u7d42\u4e86'},
+    fullscreen: '\u5168\u753b\u9762', exitFullscreen: '\u5168\u753b\u9762\u3092\u7d42\u4e86',
+    voice: '\u8aad\u307f\u4e0a\u3052\u97f3\u58f0', female: '\u5973\u6027', male: '\u7537\u6027'},
 };
 const template = readFileSync(join(__dirname, '..', 'templates', 'scene-list.html'), 'utf8');
 const heading = value => escape(headingText(value));
@@ -200,9 +226,14 @@ function writeSceneList(story, requireNarration = false) {
   const numbered = (number, title) => '<span class="number">' + number + '</span> ' + heading(title);
   const chapterPlayer = chapter => {
     if (!chapter.video) return '';
-    const report = chapter.report;
-    const cues = report?.fps > 0 ? report.cues.map(({id, start, end}) =>
-      ({id, start: start / report.fps, end: end / report.fps})) : [];
+    const cues = playbackCues(chapter.report);
+    const variants = localTracks(chapter);
+    const tracks = variants.length ? '<div class="track-switch" role="group" data-tracks aria-label="' + ui.voice + '">' +
+      [{name: 'female', src: chapter.video, cues}, ...variants].map(({name, src, cues}, i) =>
+        '<button type="button" data-track="' + name + '" data-source="' + escape(src) + '" data-cues="' +
+        escape(JSON.stringify(cues)) + '" aria-pressed="' + !i + '"' + (!i ? ' aria-keyshortcuts="V"' : '') +
+        (name === 'female' || name === 'male' ? ' data-label="' + name + '"' : '') +
+        '>' + escape(name === 'female' || name === 'male' ? ui[name] : name) + '</button>').join('') + '</div>' : '';
     const video = '<video playsinline preload="metadata" width="1920" height="1080" data-cues="' +
       escape(JSON.stringify(cues)) + '" src="' + escape(chapter.video) + '"></video>';
     const button = (action, label, icon) => '<button type="button" data-' + action + ' aria-label="' +
@@ -218,7 +249,7 @@ function writeSceneList(story, requireNarration = false) {
       [.5, .75, 1, 1.25, 1.5, 2].map(speed => '<li><button type="button" data-rate="' + speed +
         '" aria-pressed="' + (speed === 1) + '">' + speed + '×</button></li>').join('') +
       '</ol></details><input data-volume type="range" min="0" max="1" step=".01" value="1" aria-label="' + ui.volume +
-      '" title="' + ui.volume + '">' + button('fullscreen', 'fullscreen', '&#x26F6;') + '</div></div>';
+      '" title="' + ui.volume + '">' + tracks + button('fullscreen', 'fullscreen', '&#x26F6;') + '</div></div>';
   };
   const options = visible.map(({id, number, title}, i) =>
     '<li><a href="#chapter-' + id + '" data-chapter-option="' + id + '" data-number="' + number + '"' +
@@ -231,7 +262,7 @@ function writeSceneList(story, requireNarration = false) {
   const contents = visible.map(({id, number, title, scenes, report}, i) =>
     '<div data-toc-chapter="' + id + '"' + (i ? ' hidden' : '') + '><h2>' + number + '. ' + heading(title) +
     '</h2><ol>' + scenes.map((scene, j) => '<li><a href="#scene-' + scene.id + '" data-scope="scene"' +
-      ' data-start="' + cueStart(scene, report) + '"' +
+      ' data-start="' + cueStart(scene, report) + '" data-cue="' + escape(reviewId(scene, 0)) + '"' +
       (j ? '' : ' aria-current="location"') + '><span class="scene-marker" aria-hidden="true"></span><span>' +
       heading(scene.title) + '</span></a></li>').join('') + '</ol></div>').join('');
   const sourceLinks = sources => sources?.length ? '<ul class="sources">' + sources.map(source => {

@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 
@@ -11,7 +12,7 @@ sys.path.insert(0, str(PLUGIN / "engine/scripts"))
 
 from voice_phonemes import phones, reading_verdict, word_phones
 from voice_reading import load_readings, prepare, words
-from voice_render import STYLE, VoiceRuntime, verify_line
+from voice_render import STYLE, VoiceRuntime, verify_line, voice_profile
 
 
 class ReadingsTest(unittest.TestCase):
@@ -107,6 +108,7 @@ class ReadingsTest(unittest.TestCase):
 
     def test_v5_references_use_style_captions(self):
         runtime = VoiceRuntime.__new__(VoiceRuntime)
+        runtime.style = STYLE
         runtime.request, runtime.runtime, runtime.save_wav = Mock(), Mock(), Mock()
         runtime.synthesize("文章です。", ["one.wav", "two.wav", "three.wav"], 53, None)
         request = runtime.request.call_args.kwargs
@@ -114,6 +116,22 @@ class ReadingsTest(unittest.TestCase):
         self.assertEqual(request["num_steps"], 40)
         self.assertNotIn("voice_caption", request)
         self.assertEqual(request["style_caption"], STYLE)
+
+    def test_local_profile_reads_its_own_style_and_ordered_references(self):
+        with TemporaryDirectory() as folder:
+            home = Path(folder)
+            profile = home / "test-voice"
+            profile.mkdir()
+            names = ["short.wav", "medium.wav", "long.wav"]
+            for name in names:
+                (profile / name).touch()
+            config = profile / "voice.json"
+            config.write_text(json.dumps({"styleCaption": "Read calmly", "referenceClips": names}))
+            self.assertEqual(voice_profile(home, "test-voice"), ("Read calmly", [profile / name for name in names]))
+            self.assertEqual(voice_profile(home, "female")[0], STYLE)
+            config.write_text(json.dumps({"styleCaption": "Read calmly", "referenceClips": ["../outside.wav", *names[1:]]}))
+            with self.assertRaisesRegex(ValueError, "distinct WAV filenames"):
+                voice_profile(home, "test-voice")
 
     def test_four_original_seeds_before_a_local_override(self):
         table = {**self.table, "expected": {**self.table["expected"], "明日": "あした"}}

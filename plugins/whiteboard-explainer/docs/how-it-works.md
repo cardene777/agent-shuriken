@@ -51,6 +51,10 @@ Run `npm run voice:setup` once with local AivisSpeech running to download the pi
 
 Use references from fictional voices that are not modeled on real people, or from speakers who have explicitly consented. Irodori-TTS requires consent for voice cloning, and ACML 1.0 prohibits impersonation.
 
+To render with a local voice, pass `--voice <name>`. Use a name of up to 64 lowercase ASCII letters, digits, hyphens or underscores, starting with a letter or digit. Put the three WAVs and `voice.json` in `~/.local/share/whiteboard-explainer/voices/<name>`. `WHITEBOARD_VOICE_HOME` overrides the base directory. Set `"styleCaption"` to the delivery instructions and optionally set `"referenceClips"` to three WAV filenames in order. The filename defaults are `1.wav`, `3.wav` and `4.wav`. Keep profiles, reference clips, model weights and renders outside Git. The default voice remains `female`.
+
+A named render appends `-<name>` to its MP4 filename. Use the same `--voice <name>` for `check:video` and for reuse of verified audio. The review generator offers alternate tracks when a local MP4 has a matching narration report and the same cue IDs and text as the default track. Switching tracks preserves the position within the current cue.
+
 Use `check:video -- --visual-only` to check drawings before audio exists. The timeline follows measured speech lengths and includes short gaps between lines and scenes. The mix targets −16 LUFS and contains speech and silence.
 
 The opening line starts as the chapter title is drawn. Scene numbers appear beside headings in the review body. The sidebar shows the open chapter, with a number and period on its title and a playback marker beside each unnumbered scene. The video continues directly between the teaching drawings. The renderer records the narration’s line bounds and aligns drawing and pointing phrases to phoneme onsets. A draw step's `at` can name one phrase or list one phrase per ink group. The schedule keeps the approved pen speed. The video check measures the encoded audio at −45 dBFS and allows 0.5 seconds of silence at the start or between lines and 0.8 seconds at scene changes.

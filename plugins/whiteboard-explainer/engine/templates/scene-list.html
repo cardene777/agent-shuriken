@@ -66,6 +66,8 @@
   [data-volume]{width:65px}
   [data-position]{font-size:.82rem;font-variant-numeric:tabular-nums}
   .chapter-player:fullscreen{--player-radius:0px;--player-inset-radius:0px;display:flex;flex-direction:column;justify-content:center;border:0;margin:0;background:#10181b}
+  .track-switch{display:flex;gap:2px;padding:2px;background:#f7f7f9;border-radius:9px}
+  .track-switch button[aria-pressed="true"]{background:#eeeafd;color:#4138b4}
   .chapter-player:fullscreen .video-stage{flex:1;min-height:0;aspect-ratio:auto;background:#10181b}
   .chapter-player:fullscreen video{object-fit:contain}
   article{margin-top:24px}
@@ -188,6 +190,10 @@
     const rates = [...speed.querySelectorAll('[data-rate]')];
     const volume = player.querySelector('[data-volume]');
     const position = player.querySelector('[data-position]');
+    const trackSwitch = player.querySelector('[data-tracks]');
+    const tracks = trackSwitch ? [...trackSwitch.querySelectorAll('[data-track]')] : [];
+    let selectedTrack = tracks[0];
+    let pendingTrack;
     const time = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
     function update() {
       const ui = labels[document.documentElement.lang];
@@ -199,6 +205,7 @@
       play.textContent = video.paused ? '\u25b6' : '\u275a\u275a';
       setLabel(play, video.paused ? ui.play : ui.pause);
       setLabel(fullscreen, document.fullscreenElement === player ? ui.exitFullscreen : ui.fullscreen);
+      trackSwitch?.setAttribute('aria-label', ui.voice);
       seek.setAttribute('aria-label', ui.seek);
       const multiplier = video.playbackRate + '\u00d7';
       if (speedValue.textContent !== multiplier) speedValue.textContent = multiplier;
@@ -217,6 +224,44 @@
     function togglePlay() {
       if (video.paused) video.play().catch(update);
       else video.pause();
+    }
+    function chooseTrack(track) {
+      if (track === selectedTrack) return;
+      const cues = JSON.parse(video.dataset.cues);
+      const now = pendingTrack?.time ?? video.currentTime;
+      const cue = cues.findLast(cue => cue.start <= now);
+      const targetCues = JSON.parse(track.dataset.cues);
+      const target = targetCues.find(item => item.id === cue?.id);
+      const fraction = cue ? Math.min(1, (now - cue.start) / (cue.end - cue.start)) : 0;
+      pendingTrack = {
+        time: target ? target.start + fraction * (target.end - target.start) : 0,
+        play: pendingTrack?.play ?? !video.paused,
+        rate: pendingTrack?.rate ?? video.playbackRate,
+      };
+      selectedTrack = track;
+      for (const choice of tracks) choice.setAttribute('aria-pressed', String(choice === track));
+      for (const link of sceneMenus.get(section.dataset.chapter).links) {
+        link.dataset.start = targetCues.find(item => item.id === link.dataset.cue)?.start ?? '';
+      }
+      video.dataset.cues = track.dataset.cues;
+      video.src = track.dataset.source;
+      video.load();
+    }
+    if (trackSwitch) {
+      for (const track of tracks) track.addEventListener('click', () => chooseTrack(track));
+      player.addEventListener('keydown', event => {
+        if (event.key.toLowerCase() !== 'v' || event.altKey || event.ctrlKey || event.metaKey) return;
+        chooseTrack(tracks[(tracks.indexOf(selectedTrack) + 1) % tracks.length]);
+        event.preventDefault();
+      });
+      video.addEventListener('loadedmetadata', () => {
+        if (!pendingTrack) return;
+        const {time, play, rate} = pendingTrack;
+        pendingTrack = undefined;
+        video.currentTime = Math.min(time, video.duration);
+        video.playbackRate = rate;
+        if (play && !section.hidden) video.play().catch(update);
+      });
     }
     play.addEventListener('click', togglePlay);
     player.querySelector('.video-stage').addEventListener('click', togglePlay);
