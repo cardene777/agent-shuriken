@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {checkReadingOrder, headingProblems} = require('../engine/scripts/free-drawing-reading-order.cjs');
+const {checkReadingOrder, headingProblems, resolveAnnotations} = require('../engine/scripts/free-drawing-reading-order.cjs');
 
 const geometry = [[{id: 'docs', strokes: [
   ...[1, 2, 3].map((id, i) => ({id: 'page-' + id, bounds: {x: 10, y: i * 80, width: 90, height: 75}})),
@@ -26,4 +26,24 @@ test('the opening question works as a single headline and repeats or a second he
   assert.deepEqual(headingProblems(question, [], true), []);
   assert.ok(headingProblems('A clue in three papers', [question]).length);
   assert.ok(headingProblems(question, [question]).length);
+});
+
+test('the document note waits for every subject stroke and its verified phrase', () => {
+  const art = [[{id: 'page', strokes: [
+    {id: 'page-2-outline'}, {id: 'page-2-sentence'}, {id: 'page-2-note', annotation: true},
+    {id: 'page-2-tint', marker: true},
+  ]}]];
+  const declaration = [{part: 0, ink: 'page/page-2-note', about: ['page/page-2'], cue: 'question', phrase: 'missing'}];
+  assert.throws(() => resolveAnnotations(art, []), /no declared subject and phrase/);
+  const notes = resolveAnnotations(art, declaration);
+  const cue = [{id: 'question', start: 100, end: 200}];
+  const phrases = {question: {missing: [1, 2]}};
+  const audit = start => checkReadingOrder(art, [
+    {id: 'page-2-outline', part: 0, start: 90, end: 110},
+    {id: 'page-2-sentence', part: 0, start: 110, end: 125},
+    {id: 'page-2-note', part: 0, start, end: start + 18},
+  ], [], notes, cue, phrases).problems;
+  assert.ok(audit(116).some(problem => problem.problem.includes('before its subject')));
+  assert.ok(audit(150).some(problem => problem.problem.includes('outside its spoken phrase')));
+  assert.deepEqual(audit(130), []);
 });

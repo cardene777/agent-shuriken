@@ -25,6 +25,8 @@ Finish lettering before starting a marker or a colored name wash. Start the mark
 
 Declare ordered peer items and draw each item to completion in its visible reading order. Use the numbers, the top-to-bottom or left-to-right arrangement, or the timeline. If speech visits those items in another order, draw the full series first and follow the spoken order with the marker. Audit the actual stroke schedule against the declared series.
 
+Declare the subject and spoken phrase for each supplementary annotation. Finish the subject's artwork and text before the annotation starts, then start the annotation within 0.15 seconds of the verified phrase onset. Check both conditions in the reading-order audit.
+
 Name what the drawing shows in a short, natural heading. Use the opening question as the only headline when the part answers it. Check repeated headline text and review paraphrases and phrasing by eye.
 
 Use local ink coordinates. Align labels with their own subjects, keep related marks close, and keep a sequence moving in one reading direction. Check painted bounds for overlap, orphan strokes, nearest-subject labels, short clear leaders, arrow geometry and at least 4.5:1 text contrast. Give each free-drawing stroke an owning part and declare how the parts connect to the main drawing. The sample renderer checks reachability and measures the gap at each declared attachment. Inspect each drawing at full size before sharing.

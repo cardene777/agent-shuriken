@@ -63,7 +63,8 @@ function makeMark(id: string, mark: Mark): Piece[] {
       return [pen(id + '-rim', path('M', left, top, 'H', right - 38, 'L', right, top + 38, 'V', y + 67, 'H', left, 'Z'), boardInk, 6),
         pen(id + '-fold', path('M', right - 38, top, 'v38h38'), boardInk, 4),
         leftLabel(id + '-name', label, left + 23, y - 34, 28, entityPalette.award),
-        ...(note ? [leftLabel(id + '-note', note, right - 56 - writingWidth(note, 32), y - 34, 32, entityPalette.thing)] : []),
+        ...(note ? [{...leftLabel(id + '-note', note, right - 56 - writingWidth(note, 32), y - 34, 32, entityPalette.thing),
+          annotation: true as const}] : []),
         ...sentence(id + '-quote', pieces, x, y + 23, 36)];
     }
     case 'arrow': {

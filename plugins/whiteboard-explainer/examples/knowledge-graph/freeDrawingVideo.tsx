@@ -58,6 +58,7 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
       bounds: stroke.extent ?? inkBounds(stroke, 1),
       marker: stroke.tool === kinds.reference || !!stroke.highlightFor,
       connector: stroke.connector,
+      annotation: stroke.annotation,
       bulletFor: stroke.bulletFor,
       highlightFor: stroke.highlightFor ?? (stroke.tool === kinds.reference ? stroke.id.replace(/-marker$/u, '') : undefined),
       text: stroke.mark?.kind === 'text' ? {

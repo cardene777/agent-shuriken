@@ -24,7 +24,7 @@ const entranceOrder = {
     ['small large more', 'reader/reader-0* delegate', 'reader/reader-1*'],
     ['', 'example', 'slots person place thing type'],
     ['source person place thing', 'place-edge thing-edge'],
-    ['source', 'mismatch', 'pattern pair-person pair-object read-out'],
+    ['source mismatch/mismatch-1*', 'mismatch/mismatch-0*', 'pattern pair-person pair-object read-out'],
     ['author proposal author-paper', 'tool try'],
     ['', '', 'known', '', 'example search'],
     ['top pattern', 'new-source pair-person pair-object left right relation'],

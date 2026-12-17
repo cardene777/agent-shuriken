@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {auditListBullets, cameraTimeline, connectorPhrases, fps, markerPhrases} from './free-drawing-camera.mjs';
 import {approvedChapterMotion, chapterMarkerPhrases, phraseAlignment} from './chapter-drawing-motion.mjs';
 import {readingSeries} from './reading-series.mjs';
-import {checkReadingOrder, headingProblems} from '../../engine/scripts/free-drawing-reading-order.cjs';
+import {checkReadingOrder, headingProblems, resolveAnnotations} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
 const example = dirname(fileURLToPath(import.meta.url));
 const engine = resolve(example, '../../engine');
@@ -66,11 +66,18 @@ try {
   await build({entryPoints: [entry], outfile: module, bundle: true, platform: 'node',
     packages: 'external', jsx: 'automatic'});
   const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel, headings, motion?.chapterArt);
+  const declarations = await readFile(join(example, 'board-annotations.ja.md'), 'utf8');
+  const annotations = resolveAnnotations(geometry, JSON.parse(declarations.split('~~~json\n')[1].split('\n~~~')[0])[chapter.number]);
   const markers = motion ? chapterMarkerPhrases(number, geometry, motion, clips) : null;
   const phrases = {};
   const phraseCache = join(cache, 'phrases.json');
   const cached = await json(phraseCache).catch(error => { if (error.code === 'ENOENT') return {}; throw error; });
-  for (const [id, wanted] of Object.entries(markers ?? {...markerPhrases, ...connectorPhrases})) {
+  const spoken = structuredClone(markers ?? {...markerPhrases, ...connectorPhrases});
+  for (const {cue, phrase} of annotations) {
+    if (!clips[cue]?.text.includes(phrase)) throw new Error('Annotation phrase is missing from ' + cue);
+    (spoken[cue] ??= {})[phrase] ??= [];
+  }
+  for (const [id, wanted] of Object.entries(spoken)) {
     const key = JSON.stringify([clips[id].sha256, Object.keys(wanted)]);
     const available = voice.freeDrawing?.phraseRanges?.[id] ?? voice.retainedBoard?.phraseRanges?.[id] ?? {};
     try {
@@ -87,8 +94,8 @@ try {
   }
   await writeFile(phraseCache, JSON.stringify(cached));
   const series = readingSeries(chapter.number);
-  const timeline = cameraTimeline(geometry, lines, clips, phrases, motion && {paths: motion.paths, markers, series});
-  const readingOrder = checkReadingOrder(geometry, timeline.actions, series);
+  const timeline = cameraTimeline(geometry, lines, clips, phrases, motion && {paths: motion.paths, markers, series}, annotations);
+  const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, phrases, fps);
   const headingsAudit = headings.flatMap((heading, i) => {
     const {leading = [], questionHeading} = motion?.headlines[i] ?? {};
     return headingProblems(heading, leading, questionHeading).map(problem => ({heading, problem}));
@@ -118,6 +125,7 @@ try {
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
     stackedLists: motion ? true : listBullets.length > 0,
     visibleReadingOrder: readingOrder.problems.length === 0,
+    spokenAnnotations: readingOrder.annotations.length === annotations.length && readingOrder.problems.every(problem => !problem.annotation),
     singleNaturalHeading: headingsAudit.length === 0,
   }, 'sample', {features: ['free-drawing-delivery']});
   const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions,

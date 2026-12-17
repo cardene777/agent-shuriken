@@ -122,6 +122,13 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     }
   }
   const drawingSamples = plan.samples.filter(sample => sample.id.startsWith('draw-'));
+  for (const note of plan.readingOrder?.annotations ?? []) {
+    const before = 'draw-annotation-' + note.id + '-' + (note.start - 1);
+    if (note.start < note.subjectEnd || Math.abs(note.start - note.onset) > .15 * fps ||
+        !drawingSamples.some(sample => sample.id === before && sample.decoded === note.start - 1)) {
+      throw new Error('Missing annotation timing proof: ' + note.id);
+    }
+  }
   if (plan.cameraAudit?.checkedFrames !== Math.round(report.duration * fps) || !drawingSamples.length) {
     throw new Error('Missing frame-by-frame camera and heading audit');
   }
