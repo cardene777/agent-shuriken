@@ -7,6 +7,10 @@ description: Build a hand-drawn whiteboard explainer with a storyboard, a captio
 
 Talk to the user in the language they write in.
 
+## Review every generation step
+
+Work one chapter at a time. Generate, review and fix the narration, parts and structure, drawings, motion plan, then both rendered videos. Check each phase against the [review points](../../docs/review-points.md) or the [Japanese checklist](../../docs/review-points.ja.md). Record each round in `review-log/<chapter>.md` and pass `scripts/review-gate.cjs` before starting the next step. Review the rendered stills and decoded video contact sheets every two seconds for both voices. Use a separate reviewer without the generation context when one is available. Continue once there are no open findings.
+
 ## Draw the explanation first
 
 1. Start with the approved narration.
@@ -51,9 +55,9 @@ Record each new owner approval in the project's `approved.json`. Give it a stabl
 
 Show counts up to five by drawing the items once each. Give researcher and paper groups 48 px of separation. Use facing center ports in trees and directed flows, within 8 px.
 
-Update the pen on every frame at fractional stroke progress. Follow the actual curve and its tangent with the approved stroke timing. Keep completed explanations on the board. Use the single outlined eraser for a specific replacement, with the camera stationary on the page before any move.
+Update the pen on every frame at fractional stroke progress. Follow the actual curve and its tangent with the approved stroke timing. In retained-board exports, keep completed explanations on the board and erase specific replacements with the camera stationary. Between separate free drawings, erase before starting the next drawing in place.
 
-In motion, keep the chapter one pen pace within 5% in each scene. When speech ends first, add only the pause needed to finish drawing. Move later narration and its captions together, and measure the rendered timing before delivery. Reuse verified local WAV clips and use a verified speech boundary when a caption is one part of an existing recording. Compare the decoded audio to those clips and the resting frames to the approved stills.
+The chapter-one pen pace check and added drawing holds apply to earlier retained-board exports. For new free drawings, use the spoken-time rules above. Reuse verified local WAV clips and use a verified speech boundary when a caption is one part of an existing recording. Compare the decoded audio to those clips and the resting frames to the approved stills.
 
 Use the shared frame regions when planning the approved drawing's camera. Keep the title and caption legible and clear of the artwork shown at that point.
 
