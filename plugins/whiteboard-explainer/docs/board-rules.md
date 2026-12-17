@@ -60,15 +60,13 @@ Use one line and one shared text scale for every chapter. At 1920 × 1080, allow
 
 Center the rounded gray band on the text, with about 13 px of vertical padding, a 40 px bottom margin and a white-text contrast ratio of at least 4.5:1. Reserve one line in the frame regions, so the artwork has a fixed area. The caption audit measures rendered padding, width, line count, glyph height, contrast and bottom margin. Inspect the title card and captioned stills before authorizing video.
 
-### Retained canvas pull-backs
+### Accumulating board
 
-Place approved full-zoom compositions in fixed 16:9 tiles. Tile sizes match within 1 board pixel across the chapter. Within each block, the column x and row y positions match within 2 board pixels. Keep gutters at 12–15% of tile width and place horizontal arrows and their labels in the gutter between rows. Read both tiles and scene blocks from left to right, then down a row. Put the title card first in the first block. Draw each scene heading once above its block. At close zoom, show the shared heading band in screen space and fade it away as the camera pulls back.
+Compose adjacent areas on a single unframed drawing. Reuse the original marks when the next caption continues the idea. Give each mark one stable ID and one drawing event. Write scene headings directly on the board, once per scene.
 
-Frame the original board at every scale. If the full scene block would fall below 12 px text at 1920 px wide, visit readable consecutive groups of up to four tiles before showing the complete block. The wide scene or chapter orientation view can use smaller tile text. Keep the shapes recognisable and tile outlines at least 2 px wide. The chapter camera shows every block and its heading, with at least 48 board pixels between open enclosures. Keep stray tile fragments out of resting shots and ease the camera in reading order, with at most half a second over blank canvas.
+Stay at reading zoom as the pen draws. Pan into neighbouring free space when the work moves on. When a caption refers to earlier marks, return to their existing coordinates. Pull back only for a caption that needs two drawn areas together. Record the caption phrase and the two areas. At the ending, frame the accumulated drawing and draw selective open enclosures.
 
-Fit pull-backs to the safe area with their centres within 3%. Use fewer consecutive tiles when a group cannot fill both dimensions. Align chapter block widths and row heights and place sparse scenes near the centre of their block at the chapter tile size. Check that the largest continuous clear rectangle in each quadrant covers at most 15% of the full frame.
-
-Use links where narration connects adjacent tiles or consecutive blocks. Record the caption ID and the source phrase. Use a short caption excerpt or its plain form for the visible label. Draw the arrow forward in the shared gutter, within 10 degrees of horizontal or vertical. Keep chapter labels at least 24 rendered pixels from lines, including the enclosure and the arrow. Inspect each pull-back, the map and the silent motion proof before rendering the chapter.
+Run the existing still checks at reading stops and verify the rendered comparison remains legible. Inspect the camera path and pen in motion at neighbouring areas and returns. Erase only marks declared as drafts or rejected examples and keep everything else in the same place.
 
 To compare visual grouping, run `npm run grouping:proof -- --chapter <chapter-id>`. An open outline hugs its drawing without fill. A divider marks only the space between neighbours. The short connector can cross either stroke and still ends at the drawings. The comparison uses these marks only in its optional previews.
 

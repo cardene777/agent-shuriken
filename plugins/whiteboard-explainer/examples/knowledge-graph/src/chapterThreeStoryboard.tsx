@@ -163,6 +163,9 @@ const flask = (id: string) => illustrated(id, terms.radium, 'flask', 171);
 const trio = (id: string, scale = .88) => [0, 1, 2].map(index => document(id + '-' + index, 0, scale));
 const symbolicFact = (id: string) => illustratedIcon(id, '分かっている事実', 'book', 216);
 
+export const boardParts = {boxed, illustrated, illustratedIcon, document, sentence, publication, factTable,
+  judgment, pier, flask, discovery, terms};
+
 function discoveryGraph(quote: boolean, relation = '発見した') {
   const graph = [pier('discoverer'), flask('element')];
   return view('flow', [...quote ? [[sentence('source', discovery)]] : [], graph],

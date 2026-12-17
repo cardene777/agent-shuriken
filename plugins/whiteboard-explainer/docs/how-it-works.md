@@ -10,9 +10,9 @@ For a phrase pointing to the board, add `pointsTo` with the literal `phrase` and
 
 The board model turns each chapter into a 3840 × 2160 sheet with up to four scenes. A scene can specify two cards, each with an icon, title, and up to two short lines. Card styles include a question bubble, a folded document, and a marked result. A final caption with `"view": "whole"` pulls back to show the whole sheet and its overview strip.
 
-For approved composed stops, `retained-canvas.cjs` places the title and caption tiles in a reading-order grid and frames every scene from those coordinates. It generates consecutive readable groups when a scene needs them. The checks cover order, gutter and enclosure clearance, caption-derived links, complete tiles at rest, and the length of blank travel. Canvas approvals use the `canvas` phase of the ledger, which also requires the existing still approvals.
+The accumulating-board planner assigns each piece of ink a permanent position and a single drawing event. It checks which marks exist at each stop, whether a return revisits referenced ink, and whether a wider view is a narrated comparison or the chapter ending. A discard removes only its declared marks.
 
-Run `python3 examples/knowledge-graph/render-canvas-sample.py <review> <scratch>/ch3-canvas` from the plugin directory to build the chapter 3 sample. It reads the approved stills under `<review>` and uses Pillow, Fontconfig and FFmpeg to measure rendered text and camera frames. The review HTML is written next to the asset folder.
+Run `node examples/knowledge-graph/render-continuous-board.mjs <project> <scratch>/ch3-board <still-approval-json>` from the plugin directory. The sample uses the approved chapter artwork parts and Remotion. It writes the stills, whole board, camera map and silent preview, and opens the rendered still measurements in the review page.
 
 The model uses the pen strokes, camera, hold, wipe, and page turn primitives under `src/videos/whiteboard/`. The Remotion composition `whole-whiteboard` joins the sheets with a page turn. The render command takes its selected scene from the corresponding chapter timeline. Edit `src/boards.ts` when a scene needs a custom layout.
 
