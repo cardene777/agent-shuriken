@@ -29,8 +29,9 @@
     {"id":"accumulating-board","decision":"Write each mark once on an unframed board. Reuse the same ink on a return. Pull back for a narrated comparison between two existing areas or the chapter ending. Erase only declared discards. Audit occupied area, 3 percent centering, balanced vertical gaps, caption clearance and 14 px comparison lettering at rendered stops.","check":"retainedCanvas","phase":"canvas"},
     {"id":"single-board-eraser","decision":"Move one outlined blackboard eraser across all discard marks in a wipe. Use the same eraser asset for each wipe.","check":"retainedEraser","phase":"canvas"},
     {"id":"relation-shaped-ink-arrows","decision":"Choose the arrow part for the relation. Trace it with the board pen, preserve the fixed symmetric head, and leave clear space from both bound parts.","check":"retainedArrows","phase":"canvas"},
-    {"id":"scene-board-reading-order","decision":"Follow scene order across the zigzag. Give each area a scene heading.","check":"retainedOrder","phase":"canvas"},
+    {"id":"scene-board-reading-order","decision":"Introduce areas in the order of the narration. Read left to right and restart each row at the left. Give each area one scene heading.","check":"retainedOrder","phase":"canvas"},
     {"id":"hand-drawn-arrow-part","decision":"Draw each board arrow with the same trace and pressure as boxes. Check 120 px shafts, tangent wings, spacing, curvature and roughly equal ink statistics.","check":"handDrawnArrows","phase":"canvas"},
-    {"id":"continuous-board-review","decision":"Compose the chapter as one unframed board and share an exact caption stop for every approved line plus the whole-board camera plan before rendering video.","check":"continuousReview","phase":"canvas"}
+    {"id":"continuous-board-review","decision":"Compose the chapter as one unframed board and share an exact caption stop for every approved line plus the whole-board camera plan before rendering video.","check":"continuousReview","phase":"canvas"},
+    {"id":"caption-area-ownership","decision":"Draw a mark in the area of the caption that introduces it. Center the title over the whole board and introduce a next-chapter teaser only in the last caption and area. Keep related independent labels one text height apart.","check":"captionAreaOwnership","phase":"canvas"}
   ]
 }

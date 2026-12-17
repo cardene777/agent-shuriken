@@ -1,4 +1,5 @@
 import story from '../story.json';
+import {readingAreas} from './videos/whiteboard/board/accumulatingBoard.cjs';
 import {chapterTitleCard} from './videos/whiteboard/board/PresentationChrome';
 import {entityPalette as colors} from './videos/whiteboard/board/entityPalette';
 import {enclosure, label, pen} from './videos/whiteboard/part1/chapterCore';
@@ -8,16 +9,13 @@ import {makeAccumulatingChapter} from './accumulatingChapter';
 
 const script = story.chapters[1];
 const {boxed, document, illustrated, illustratedIcon, judgment, publication, sentence, research, discovery, award, terms} = boardParts;
-const areas = {documents: {x: 0, y: 0}, pattern: {x: 1810, y: 0}, graph: {x: 3620, y: 0},
-  cycle: {x: 3620, y: 1160}, wrong: {x: 1810, y: 1160}, limits: {x: 0, y: 1160}};
-const order = Object.keys(areas);
-const {cues, ink, place, words, addStrokes, head, cue, edge, overview, initialize} =
+const order = ['documents', 'pattern', 'graph', 'cycle', 'wrong', 'limits'];
+const areas = readingAreas(order, 3);
+const {ink, place, words, addStrokes, head, cue, edge, overview, titleCard, teaser, spaceLabels, initialize} =
   makeAccumulatingChapter(script, areas, order);
-type Area = keyof typeof areas;
+type Area = typeof order[number];
 const card = chapterTitleCard(script, 2, 'ja');
-const cardId = addStrokes('title', 'pattern', -1320, -1513, card.strokes, 2.38);
-ink[cardId].anchor = {x: 2775, y: -335};
-cues.push({id: 'title', text: script.openingNarration, area: 'documents', mode: 'read', add: [cardId], focus: {x: 1810, y: -852}});
+titleCard(card.strokes, -335, 2.38, {x: 960, y: 488}, -852, script.openingNarration);
 
 const node = (id: string, area: Area, name: string, x: number, y: number, w: number, scale = .8) =>
   place(id, area, boxed(id, name, w), x, y, scale);
@@ -47,7 +45,7 @@ const researchId = quote('research-quote', 'pattern', research, 370);
 const researchXs = wordCenters(researchId, 'pattern', [terms.marie, terms.university, terms.radioactivity]);
 const researchLines = correspondence('research', 'pattern', researchXs, 431, 581);
 researchLines.forEach(id => { ink[id].discardable = true; });
-const awardId = quote('award-quote', 'limits', award, 368);
+const awardId = quote('award-quote', 'limits', award, 311);
 const awardXs = wordCenters(awardId, 'limits', [terms.alias, '1903年', terms.prize]);
 
 cue(0, 0, 'documents', 'read', [head(0, 'documents'),
@@ -72,7 +70,7 @@ cue(1, 1, 'graph', 'pan', [head(1, 'graph'),
   node('researcher', 'graph', terms.marie, 440, 435, 490),
   node('research-place', 'graph', terms.university, 1380, 327, 430),
   node('research-subject', 'graph', terms.radioactivity, 1380, 539, 350),
-  edge('place-link', 'graph', 'relation', ['researcher', 'right', -31], ['research-place', 'left'], 'で', colors.place, 102),
+  edge('place-link', 'graph', 'relation', ['researcher', 'right', -31], ['research-place', 'left'], '研究した場所', colors.place, 106),
   edge('subject-link', 'graph', 'relation', ['researcher', 'right', 31], ['research-subject', 'left'], '研究した', colors.thing, -77),
   words('same-graph', 'graph', '第1章と同じつながり', 960, 774, 58),
 ]);
@@ -99,15 +97,14 @@ cue(2, 0, 'cycle', 'pan', [head(2, 'cycle'),
   words('many-verbs', 'cycle', '発見した　見つけた　見いだした', 960, 749, 64),
 ]);
 cue(2, 1, 'cycle', 'read', [
-  words('pair-discovery', 'cycle', terms.pierre, 429, 562, 45, colors.person),
-  words('pair-dash', 'cycle', '―', 687, 561, 42),
-  words('pair-radium', 'cycle', terms.radium, 814, 561, 45, colors.thing),
+  node('pair-discovery', 'cycle', terms.pierre, 382, 580, 554, .67),
+  node('pair-radium', 'cycle', terms.radium, 795, 580, 280, .67),
 ], {reuse: ['known-pair']});
 ink['many-verbs'].discardable = true;
 cue(2, 2, 'cycle', 'read', [quote('other-doc', 'cycle', [terms.pierre, 'は', terms.radium, 'を見つけた。'], 715)],
   {reuse: ['pair-discovery'], erase: ['many-verbs']});
 cue(2, 3, 'cycle', 'read', [edge('find-pattern', 'cycle', 'relation', ['known-pair', 'right', -24], ['new-pattern', 'left', -24],
-  '探す', boardInk, 104), words('new-rule', 'cycle', '人は物を見つけた', 1380, 558, 51)], {reuse: ['other-doc']});
+  '探す', boardInk, 104), node('new-rule', 'cycle', '人は物を見つけた', 1380, 580, 605, .67)], {reuse: ['other-doc']});
 cue(2, 4, 'cycle', 'read', [
   edge('repeat-pattern', 'cycle', 'repetition', ['new-pattern', 'left', 31], ['known-pair', 'right', 31]),
   words('new-pair', 'cycle', terms.marie, 717, 833, 52, colors.person),
@@ -151,23 +148,24 @@ cue(2, 6, 'wrong', 'pan', [head(2, 'wrong', '-wrong', -23),
   }),
 ]);
 cue(3, 0, 'limits', 'pan', [head(3, 'limits'),
-  awardId, ...correspondence('award', 'limits', awardXs, 428, 492),
-  ...row('award-slots', 'limits', ['人', '年', '賞'], ['は', 'に', 'を受けた'], awardXs, 553)]);
+  awardId, ...correspondence('award', 'limits', awardXs, 371, 432),
+  ...row('award-slots', 'limits', ['人', '年', '賞'], ['は', 'に', 'を受けた'], awardXs, 493)]);
 cue(3, 1, 'limits', 'read', [
-  node('separate-marie', 'limits', terms.marie, 538, 789, 507),
-  node('separate-alias', 'limits', terms.alias, 1373, 789, 507),
-  words('identity-question', 'limits', '＝？', 960, 789, 74, boardAccent),
+  node('separate-marie', 'limits', terms.marie, 538, 698, 507),
+  node('separate-alias', 'limits', terms.alias, 1373, 698, 507),
+  words('identity-question', 'limits', '＝？', 960, 698, 74, boardAccent),
 ], {reuse: ['award-quote']});
 cue(3, 2, 'limits', 'read', [
-  place('later', 'limits', boxed('later', '後の章', 328, true), 960, 923, .69),
+  place('later', 'limits', boxed('later', '後の章', 328, true), 960, 857, .69),
 ], {reuse: ['separate-marie', 'separate-alias', 'identity-question']});
-ink['discovery-quote'].discardable = ink['pattern-name'].discardable = true;
-const fills = ['fill-0', 'fill-1', 'fill-2'];
-fills.forEach(id => { ink[id].discardable = true; });
-cue(3, 3, 'pattern', 'return', [
-  quote('outside-pattern', 'pattern', [terms.pierre, 'は', terms.radium, 'を見いだした。'], 492),
-  place('outside-cross', 'pattern', judgment('outside-cross'), 1400, 860, .77),
-  place('ch3-signpost', 'pattern', boxed('ch3-signpost', '次の章　型を決めずに拾う', 880, true), 1114, 752, .56),
-], {reuse: ['research-quote', 'discovery-slots-slot-0'], erase: ['discovery-quote', 'pattern-name', ...fills]});
-overview(script.point, 'pattern', {x: 0, y: -595, width: 5460, height: 2860}, 1036);
+ink.later.discardable = true;
+cue(3, 3, 'limits', 'read', [
+  place('outside-pattern', 'limits', boxed('outside-pattern', 'ラジウムを見いだした', 670), 850, 825, .66),
+  place('outside-cross', 'limits', judgment('outside-cross'), 1134, 825, .58),
+], {reuse: ['award-quote', 'identity-question'], erase: ['later'],
+  addAt: {'次の章': [teaser('limits', 'ch3-signpost', '次の章　型を決めずに拾う', 946, .58)]},
+});
+spaceLabels('researcher', 'research-place', 'research-subject', 'place-link', 'subject-link');
+spaceLabels('known-pair', 'pair-discovery', 'pair-radium', 'new-pattern', 'new-rule', 'find-pattern');
+overview(script.point, 'limits', {x: 0, y: -595, width: 5460, height: 2860}, 1065);
 export const {ContinuousRoot} = initialize();

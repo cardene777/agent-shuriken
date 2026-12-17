@@ -54,6 +54,76 @@ function eraserForFrame(stop, frame, ink) {
   return {asset: eraserAsset, area: {x: (x + maxX) / 2, y: (y + maxY) / 2, w: maxX - x + 12, h: maxY - y + 12}};
 }
 
+const AREA_WIDTH = 1810, AREA_HEIGHT = 1160, CONTENT_HEIGHT = 1100;
+function readingAreas(names, columns) {
+  if (!Number.isInteger(columns) || columns < 1 || !names.length || new Set(names).size !== names.length) {
+    throw new Error('A board needs distinct areas and a positive column count');
+  }
+  return Object.fromEntries(names.map((area, i) =>
+    [area, {x: i % columns * AREA_WIDTH, y: Math.floor(i / columns) * AREA_HEIGHT}]));
+}
+
+function boardLayoutProblems(areas, order, ink, cues) {
+  const rows = new Map();
+  for (const point of Object.values(areas)) {
+    rows.set(point.y, Math.max(rows.get(point.y) ?? 0, point.x + AREA_WIDTH));
+  }
+  const columns = Math.max(...rows.values()) / AREA_WIDTH;
+  const expected = readingAreas(order, columns);
+  const problems = [];
+  if (Object.keys(areas).length !== order.length || order.some(id =>
+    areas[id]?.x !== expected[id].x || areas[id]?.y !== expected[id].y)) {
+    problems.push('Areas must read left to right, restarting at the left on each row');
+  }
+  const final = cues.findLast(cue => cue.mode !== 'overview');
+  const firstVisits = [...new Set(cues.filter(cue => cue.mode !== 'overview').map(cue => cue.area))];
+  if (firstVisits.join() !== order.join()) problems.push('New areas must be introduced in board reading order');
+  const boardCenter = (Math.max(...Object.values(areas).map(p => p.x)) + AREA_WIDTH) / 2;
+  for (const cue of cues) for (const id of cue.add) {
+    const mark = ink[id];
+    if (!mark) continue;
+    if (cue.mode === 'overview' && mark.role === 'enclosure') continue;
+    if (mark.area !== cue.area) {
+      problems.push(cue.id + ': ' + id + ' is drawn outside its caption area');
+      continue;
+    }
+    if (mark.role === 'title') {
+      if (Math.abs(mark.anchor.x - boardCenter) > 2 || mark.anchor.y >= 0) problems.push(id + ': title must be centered above the board');
+      continue;
+    }
+    if (mark.role === 'teaser' && (cue !== final || cue.area !== order.at(-1) || !cue.text.includes('次の章'))) {
+      problems.push(cue.id + ': teaser must be introduced in the final caption and area');
+    }
+    if (cue.duringPan?.includes(id)) continue;
+    const area = areas[cue.area];
+    const window = {...area, width: AREA_WIDTH, height: CONTENT_HEIGHT};
+    const extent = mark.bounds;
+    if (!area || !inside(window, mark.anchor) || extent && (
+      !inside(window, extent) || !inside(window, {x: extent.x + extent.width, y: extent.y + extent.height})
+    )) {
+      problems.push(cue.id + ': ' + id + ' geometry leaves its caption area');
+    }
+  }
+  return problems;
+}
+
+function labelSpacingProblems(ink, active, groups) {
+  const visible = new Set(active);
+  const problems = [];
+  for (const group of groups) {
+    const labels = group.filter(id => visible.has(id)).flatMap(id => ink[id].text.map(mark => ({id, ...mark})));
+    for (const [i, a] of labels.entries()) for (const b of labels.slice(i + 1)) {
+      if (a.id === b.id) continue; // Words inside the same authored sentence or part have their own typography.
+      const x = a.bounds, y = b.bounds;
+      const gap = Math.hypot(Math.max(0, x.x - y.x - y.width, y.x - x.x - x.width),
+        Math.max(0, x.y - y.y - y.height, y.y - x.y - x.height));
+      const required = Math.max(x.height, y.height);
+      if (gap < required) problems.push({labels: [a.text, b.text], ids: [a.id, b.id], gap, required});
+    }
+  }
+  return problems;
+}
+
 function planBoard(areas, ink, cues) {
   const used = new Set();
   const active = new Set();
@@ -70,7 +140,8 @@ function planBoard(areas, ink, cues) {
     if (cue.mode === 'pan' && seen.has(cue.area)) throw new Error('Use a return when revisiting an area');
     if (cue.mode === 'pan' && i) {
       const prior = areas[cues[i - 1].area], next = areas[cue.area];
-      if (Math.abs(prior.x - next.x) > WIDTH * 1.36 || Math.abs(prior.y - next.y) > HEIGHT * 1.12) {
+      const rowReset = next.x === 0 && next.y === prior.y + AREA_HEIGHT;
+      if (!rowReset && (Math.abs(prior.x - next.x) > WIDTH * 1.36 || Math.abs(prior.y - next.y) > HEIGHT * 1.12)) {
         throw new Error('New drawing must be in adjacent free space: ' + cue.id);
       }
     }
@@ -151,4 +222,4 @@ function fitRest(camera, art, bounds, comparison = false) {
     y: camera.y + ((bounds.top + bounds.bottom) / 2) * map - (art.y + art.height / 2) * scale};
 }
 
-module.exports = {planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame, narratedPreview};
+module.exports = {readingAreas, boardLayoutProblems, labelSpacingProblems, planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame, narratedPreview};

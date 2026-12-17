@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {arrowProblems, eraserForFrame, fitRest, planBoard, previewFrames, relationArrows, relationPath} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
+const {boardLayoutProblems, labelSpacingProblems, readingAreas, arrowProblems, eraserForFrame, fitRest, planBoard, previewFrames, relationArrows, relationPath} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
 
 const areas = {left: {x: 0, y: 0}, right: {x: 1660, y: 0}};
 const ink = {
@@ -85,4 +85,44 @@ test('a sweeping continuation needs to be new ink on a camera move justified by 
   assert.doesNotThrow(() => planBoard(areas, drafted, linked));
   assert.throws(() => planBoard(areas, ink, linked), /continuation/);
   assert.throws(() => planBoard(areas, drafted, linked.map((cue, i) => i === 1 ? {...cue, evidence: 'unspoken'} : cue)), /caption phrase/);
+});
+
+test('board order restarts from the left and reveals the next authored area', () => {
+  const order = ['a', 'b', 'c', 'd'];
+  const grid = readingAreas(order, 2);
+  const views = order.map(area => ({id: area, area, text: area, mode: 'read', add: [area]}));
+  const marks = Object.fromEntries(order.map(area => [area, {area, anchor: grid[area]}]));
+  assert.deepEqual(grid.c, {x: 0, y: 1160});
+  assert.deepEqual(boardLayoutProblems(grid, order, marks, views), []);
+  assert.match(boardLayoutProblems(grid, ['a', 'b', 'd', 'c'], marks, views).join(), /left to right/);
+  assert.match(boardLayoutProblems(grid, order, marks, [views[0], views[2], views[1], views[3]]).join(), /reading order/);
+});
+
+test('new marks belong to their cues and a teaser belongs to the spoken ending', () => {
+  const order = ['a', 'b'];
+  const grid = readingAreas(order, 2);
+  const views = [
+    {id: 'open', area: 'a', text: '最初', mode: 'read', add: ['title', 'first']},
+    {id: 'last', area: 'b', text: '次の章へ', mode: 'read', add: ['teaser']},
+  ];
+  const marks = {
+    title: {area: 'a', role: 'title', anchor: {x: 1810, y: -205}},
+    first: {area: 'a', anchor: {x: 610, y: 640}},
+    teaser: {area: 'b', role: 'teaser', anchor: {x: 2700, y: 860}},
+  };
+  assert.deepEqual(boardLayoutProblems(grid, order, marks, views), []);
+  assert.match(boardLayoutProblems(grid, order, {...marks, first: {...marks.first, area: 'b'}}, views).join(),
+    /outside its caption area/);
+  assert.match(boardLayoutProblems(grid, order, {...marks, title: {...marks.title, anchor: {x: 910, y: -205}}}, views).join(),
+    /title must be centered/);
+  assert.match(boardLayoutProblems(grid, order, marks, [views[0], {...views[1], text: 'まとめ'}]).join(), /final caption/);
+  const edge = {...marks.first, bounds: {x: 600, y: 1050, width: 80, height: 70}};
+  assert.match(boardLayoutProblems(grid, order, {...marks, first: edge}, views).join(), /geometry leaves/);
+});
+
+test('label groups reject less than a text height of clear space', () => {
+  const label = (text, y) => ({text: [{text, bounds: {x: 40, y, width: 200, height: 51}}]});
+  const groups = [['a', 'b']];
+  assert.equal(labelSpacingProblems({a: label('A', 0), b: label('B', 86)}, ['a', 'b'], groups)[0].gap, 35);
+  assert.deepEqual(labelSpacingProblems({a: label('A', 0), b: label('B', 102)}, ['a', 'b'], groups), []);
 });

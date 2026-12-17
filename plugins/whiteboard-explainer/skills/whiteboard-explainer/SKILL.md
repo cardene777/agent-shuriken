@@ -9,7 +9,7 @@ Talk to the user in the language they write in.
 
 ## Composition first
 
-Match the arrow to what the narration relates. Use the named arrow parts in the parts reference, with the same pen as the drawings and clear space between arrowheads and bound parts. Lay out the chapter's areas in a scene-order zigzag with headings. Use a single outlined eraser for each wipe, and check its identity and the arrow geometry in the approval ledger.
+Match the arrow to what the narration relates. Use the named arrow parts in the parts reference, with the same pen as the drawings and clear space between arrowheads and bound parts. Lay out the chapter’s areas left to right and restart each row at the left. Give new marks to the caption’s area, center the title over the board, and keep the teaser in the final area. Use a single outlined eraser for each wipe, and check its identity and the arrow geometry in the approval ledger.
 
 Review new arrow designs in the full-size gallery before applying them to any chapter. Measure the 7 px board pen, 120 px minimum shaft, 22 px minimum wing, 40–50 degree opening and 10–14 px target clearance. Keep labels half a text height from the route, and allow shared junctions only where a fan or merge declares one. Compare the shaft and each wing with equal-length box strokes for high-frequency deviation and width variance. See the parts reference for all seven kinds.
 

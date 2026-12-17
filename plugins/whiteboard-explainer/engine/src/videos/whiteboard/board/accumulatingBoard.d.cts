@@ -28,3 +28,10 @@ export function eraserForFrame(stop: {erase?: string[]}, frame: PreviewFrame, in
 
 export function narratedPreview(cues: {id: string; start: number; end: number}[], fps: number, ids: string[], targetFps: number):
   Record<string, number>;
+
+export function readingAreas(names: readonly string[], columns: number): Record<string, Point>;
+export function boardLayoutProblems(areas: Record<string, Point>, order: readonly string[],
+  ink: Record<string, {anchor: Point; area?: string; role?: string; bounds?: Camera}>, cues: BoardCue[]): string[];
+export function labelSpacingProblems(
+  ink: Record<string, {text: {text: string; bounds: Camera}[]}>, active: string[], groups: string[][],
+): {labels: string[]; ids: string[]; gap: number; required: number}[];

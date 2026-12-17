@@ -233,18 +233,15 @@ const evidence = {...(!stillsOnly ? baseline.approvals : {}),
   retainedArrows: arrows.length > 0 && arrows.every(arrow => !arrow.problems.length),
   retainedEraser: erasers.every(eraser => eraser.asset === plan.eraserAsset) &&
     eraseEvents.every(event => erasers.filter(eraser => eraser.cue === event.id).length === 13),
-  retainedOrder: new Set(plan.order).size === Object.keys(plan.areas).length &&
-    plan.order.every((area, i) => {
-      const {x, y} = plan.areas[area];
-      const prior = plan.areas[plan.order[i - 1]];
-      const neighbouring = !prior || Math.abs(x - prior.x) <= 1810 && Math.abs(y - prior.y) <= 1160;
-      const headings = plan.stops.at(-1).active.filter(id => id.startsWith('heading-') &&
-        Math.abs(plan.ink[id].anchor.x - x - 960) < 1 && Math.abs(plan.ink[id].anchor.y - y) < 295);
-      return neighbouring && headings.length === 1;
-    }),
+  retainedOrder: !plan.layoutProblems.length && plan.order.every(area => {
+    const {x, y} = plan.areas[area];
+    return plan.stops.at(-1).active.filter(id => id.startsWith('heading-') &&
+      plan.ink[id].area === area && plan.ink[id].anchor.x >= x && Math.abs(plan.ink[id].anchor.y - y) < 295).length === 1;
+  }),
   retainedCanvas: failures.length === 0 &&
     (stillsOnly || motionAudit?.frames === motion.durationInFrames && motionAudit.longestNearBlankSeconds <= .5),
   handDrawnArrows: arrows.length > 0 && !distinctRouteProblems.length && arrows.every(arrow => !arrow.problems.length),
+  captionAreaOwnership: !plan.layoutProblems.length && !plan.spacingProblems.length,
   continuousReview: plan.stops.at(-1).mode === 'overview' &&
     plan.expectedCaptions.every(line => plan.stops.filter(stop => stop.id === line.id && stop.text === line.text).length === 1),
 };
