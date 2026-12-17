@@ -65,24 +65,41 @@ const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
 const mix = (a, b, t) => a + (b - a) * t;
 const sameOrder = (a, b) => a.length === b.length && a.every((id, i) => id === b[i]);
 const readingOrder = (a, b) => a.y - b.y || a.x - b.x;
+const spread = values => Math.max(...values) - Math.min(...values);
 
 function auditGrid(scenes, tiles, columns, gap) {
+  if (tiles.some(tile => Math.abs(tile.w - W) > 1 || Math.abs(tile.h - H) > 1) ||
+      spread(tiles.map(tile => tile.w)) > 1 || spread(tiles.map(tile => tile.h)) > 1) {
+    throw new Error('Every chapter tile must have the same canvas size within 1 px');
+  }
   if (!sameOrder(scenes.map(scene => scene.id), [...scenes].sort(readingOrder).map(scene => scene.id))) {
     throw new Error('Scene blocks are out of reading order');
   }
   for (const scene of scenes) {
-    const members = tiles.filter(tile => tile.scene === scene.id).sort(readingOrder);
+    const members = tiles.filter(tile => tile.scene === scene.id);
     if (!sameOrder(scene.tiles, members.map(tile => tile.id))) {
       throw new Error('Tiles are out of geometric reading order: ' + scene.id);
     }
+    for (let col = 0; col < Math.min(columns, members.length); col++) {
+      if (spread(members.filter((_, i) => i % columns === col).map(tile => tile.x)) > 2) {
+        throw new Error('Column x differs by more than 2 px: ' + scene.id);
+      }
+    }
+    for (let row = 0; row * columns < members.length; row++) {
+      if (spread(members.slice(row * columns, (row + 1) * columns).map(tile => tile.y)) > 2) {
+        throw new Error('Row y differs by more than 2 px: ' + scene.id);
+      }
+    }
     for (const [i, tile] of members.entries()) {
-      const gutter = scene.gutters[tile.row] * scene.tileScale;
-      const base = gap * scene.tileScale;
-      const dx = tile.x - (scene.x + i % columns * (tile.w + gutter));
-      const dy = tile.y - (scene.tileTop + Math.floor(i / columns) * (tile.h + base));
-      if (Math.max(Math.abs(dx), Math.abs(dy)) > .02 * base ||
-          i % columns && Math.abs(tile.x - members[i - 1].x - tile.w - gutter) > .02 * base) {
-        throw new Error('Tile gaps differ by more than 2%: ' + tile.id);
+      const col = i % columns, row = Math.floor(i / columns);
+      const dx = tile.x - (scene.tileLeft + col * (W + gap));
+      const dy = tile.y - (scene.tileTop + row * (H + gap));
+      if (Math.abs(dx) > 2) throw new Error('Column x differs by more than 2 px: ' + tile.id);
+      if (Math.abs(dy) > 2) throw new Error('Row y differs by more than 2 px: ' + tile.id);
+      const gutters = [col ? tile.x - (members[i - 1].x + members[i - 1].w) : gap,
+        row ? tile.y - (members[i - columns].y + members[i - columns].h) : gap];
+      if (gutters.some(gutter => gutter / tile.w < .12 || gutter / tile.w > .15)) {
+        throw new Error('Tile gap falls outside 12–15%: ' + tile.id);
       }
       if (!contains(scene, tile)) throw new Error('Tile outside its scene block: ' + tile.id);
     }
@@ -118,25 +135,17 @@ function planCanvas(spec, proof, labelMetrics = {}) {
   const byScene = new Map();
   const tiles = [];
   const headingSpace = 360, outlinePad = 114;
-  const labelWidth = (link, chapter = false) => labelMetrics[chapter ? 'chapter' : 'scene']?.[link.label ?? link.phrase] ??
-    Array.from(link.label ?? link.phrase).length * (chapter ? 185 : 83);
-  const drafts = spec.scenes.map((scene, i) => {
+  const labelWidth = link => labelMetrics.chapter?.[link.label ?? link.phrase] ??
+    Array.from(link.label ?? link.phrase).length * 185;
+  const blockWidth = columns * W + (columns - 1) * gap;
+  const sizes = spec.scenes.map((scene, i) => {
     const sceneIds = i === 0 ? [...intro, ...scene.stops] : scene.stops;
     const rows = Math.ceil(sceneIds.length / columns);
-    const gutters = Array.from({length: rows}, (_, row) => Math.max(gap, ...(scene.links ?? [])
-      .filter(link => Math.floor(sceneIds.indexOf(link.from) / columns) === row &&
-        Math.floor(sceneIds.indexOf(link.to) / columns) === row)
-      .map(link => labelWidth(link) + 100)));
-    const w = Math.max(...gutters.map((gutter, row) => {
-      const count = Math.min(columns, sceneIds.length - row * columns);
-      return count * W + (count - 1) * gutter;
-    }));
-    return {scene, sceneIds, gutters, w, tileHeight: rows * (H + gap) - gap};
-  });
-  const blockWidth = Math.max(...drafts.map(d => d.w));
-  const sizes = drafts.map(d => {
-    const tileScale = blockWidth / d.w;
-    return {...d, tileScale, h: headingSpace + d.tileHeight * tileScale};
+    const occupiedColumns = Math.min(columns, sceneIds.length);
+    const w = occupiedColumns * (W + gap) - gap;
+    const lastRowHasLink = (scene.links ?? []).some(link => [link.from, link.to]
+      .every(id => Math.floor(sceneIds.indexOf(id) / columns) === rows - 1));
+    return {scene, sceneIds, w, occupiedColumns, h: headingSpace + rows * (H + gap) - (lastRowHasLink ? 0 : gap)};
   });
   const rowHeights = Array.from({length: Math.ceil(sizes.length / blockColumns)}, (_, row) =>
     Math.max(...sizes.slice(row * blockColumns, (row + 1) * blockColumns).map(d => d.h)));
@@ -144,7 +153,7 @@ function planCanvas(spec, proof, labelMetrics = {}) {
   const totalHeight = rowHeights.reduce((sum, h) => sum + h, rowGap * (rowHeights.length - 1));
   let columnGap = spec.blockGap[0];
   if (blockColumns > 1 && spec.chapterLinks?.length) {
-    const widest = Math.max(...spec.chapterLinks.map(link => labelWidth(link, true)));
+    const widest = Math.max(...spec.chapterLinks.map(labelWidth));
     // Solve for the screen-space clearance after the chapter camera fits the row.
     const fixedWidth = blockColumns * blockWidth + 2 * outlinePad;
     const room = 2 * (LABEL_CLEARANCE + 4) / (W * SAFE);
@@ -152,23 +161,25 @@ function planCanvas(spec, proof, labelMetrics = {}) {
     const vertical = widest + 2 * outlinePad + room * (totalHeight + 2 * outlinePad) * W / H;
     columnGap = Math.max(columnGap, Math.ceil(Math.max(horizontal, vertical)));
   }
-  for (const [i, {scene, sceneIds, gutters, tileScale, h}] of sizes.entries()) {
+  for (const [i, {scene, sceneIds, w, occupiedColumns, h}] of sizes.entries()) {
     const row = Math.floor(i / blockColumns);
     const x = i % blockColumns * (blockWidth + columnGap);
     const y = rowHeights.slice(0, row).reduce((sum, height) => sum + height + rowGap, 0);
     const artTop = y + (rowHeights[row] - h) / 2;
+    const tileLeft = x + Math.floor((columns - occupiedColumns) / 2) * (W + gap);
     const tileTop = artTop + headingSpace;
     const block = {
       id: scene.id, title: byId.get(scene.stops[0]).heading.text, headingTile: scene.stops[0],
-      tiles: sceneIds, index: i, x, y, w: blockWidth, h: rowHeights[row], tileTop, artTop, gutters, tileScale,
+      tiles: sceneIds, index: i, x, y, w: blockWidth, h: rowHeights[row], tileTop, tileLeft, artTop,
+      art: {x: tileLeft, y: artTop, w, h},
       enclosure: {x: x - outlinePad, y: y - outlinePad, w: blockWidth + 2 * outlinePad, h: rowHeights[row] + 2 * outlinePad},
     };
     byScene.set(scene.id, block);
     tiles.push(...sceneIds.map((id, j) => ({
       id, scene: scene.id, row: Math.floor(j / columns), col: j % columns, index: j,
-      x: x + j % columns * (W + gutters[Math.floor(j / columns)]) * tileScale,
-      y: tileTop + Math.floor(j / columns) * (H + gap) * tileScale,
-      w: W * tileScale, h: H * tileScale, minText: id === 'title' ? spec.titleMinText : byId.get(id).minText,
+      x: tileLeft + j % columns * (W + gap),
+      y: tileTop + Math.floor(j / columns) * (H + gap),
+      w: W, h: H, minText: id === 'title' ? spec.titleMinText : byId.get(id).minText,
       screenHeading: Boolean(byId.get(id)?.heading),
     })));
   }
@@ -199,7 +210,7 @@ function planCanvas(spec, proof, labelMetrics = {}) {
       const far = horizontal ? right.x : right.y;
       const mid = (near + far) / 2, half = Math.min(240, (far - near - 48) / 2);
       if (half < 60) throw new Error('No room for a short link in the gutter');
-      const axis = horizontal ? (Math.max(a.y, b.y) + Math.min(a.y + a.h, b.y + b.h)) / 2
+      const axis = horizontal ? (ifWhole ? (Math.max(a.y, b.y) + Math.min(a.y + a.h, b.y + b.h)) / 2 : a.y + a.h + gap * .72)
         : (Math.max(a.x, b.x) + Math.min(a.x + a.w, b.x + b.w)) / 2;
       const start = horizontal ? [mid - half, axis] : [axis, mid - half];
       const end = horizontal ? [mid + half, axis] : [axis, mid + half];
@@ -228,7 +239,7 @@ function planCanvas(spec, proof, labelMetrics = {}) {
     };
   }
   for (const scene of scenes) {
-    const block = view(scene.id, scene.tiles, [scene.enclosure], {kind: 'scene', scene: scene.id});
+    const block = view(scene.id, scene.tiles, [scene.art], {kind: 'scene', scene: scene.id});
     if (!block) throw new Error('Scene pull-back clips another block: ' + scene.id);
     scene.block = block;
     scene.groups = [];

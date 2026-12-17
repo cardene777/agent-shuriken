@@ -37,17 +37,30 @@ test('the grid rejects caption swaps, spacing drift, and overlapping enclosures'
   const canvas = planCanvas(config, proof);
   const audit = () => auditGrid(canvas.scenes, canvas.tiles, canvas.columns, canvas.gap);
   canvas.tiles[1].x += 18;
-  assert.throws(audit, /2%/);
+  assert.throws(audit, /Column x.*2 px/);
   canvas.tiles[1].x -= 18;
+  canvas.tiles[1].y += 3;
+  assert.throws(audit, /Row y.*2 px/);
+  canvas.tiles[1].y -= 3;
+  const sparse = canvas.tiles.find(tile => tile.scene === config.scenes[1].id);
+  sparse.w += 2;
+  assert.throws(audit, /same canvas size within 1 px/);
+  sparse.w -= 2;
   canvas.scenes[1].enclosure.x = canvas.scenes[0].enclosure.x;
   assert.throws(audit, /48 px/);
 });
 
-test('normal gutters stay compact and labels widen only their own rows', () => {
-  const canvas = planCanvas(config, proof, {scene: {'つながり': 330}});
-  assert.equal(canvas.scenes[0].gutters[0], 430);
-  assert.equal(canvas.scenes[0].gutters[2], config.gap);
+test('arrows use the row seam without widening the chapter grid', () => {
+  const canvas = planCanvas(config, proof);
   assert.ok(canvas.scenes.every(scene => scene.w === canvas.scenes[0].w));
+  assert.ok(canvas.tiles.every(tile => tile.w === 1920 && tile.h === 1080));
+  const tileById = new Map(canvas.tiles.map(tile => [tile.id, tile]));
+  for (const link of canvas.sceneLinks) {
+    const from = tileById.get(link.from), to = tileById.get(link.to);
+    if (from.row !== to.row) continue;
+    assert.equal(to.x - (from.x + from.w), config.gap);
+    assert.ok(link.start[1] > from.y + from.h && link.start[1] < from.y + from.h + config.gap);
+  }
   assert.ok(canvas.scenes.every(scene => scene.groups.every(group => group.fill.offset <= .03 &&
     Math.min(group.fill.width, group.fill.height) >= .67)));
   assert.throws(() => planCanvas({...config, gap: 840}, proof), /12–15%/);

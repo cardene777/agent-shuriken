@@ -138,13 +138,11 @@ def font(size):
 
 spec_path = here / "chapter-three-canvas.json"
 spec = json.loads(spec_path.read_text())
-label_widths = {"scene": {}, "chapter": {}}
-for level, links, size in (("scene", [link for scene in spec["scenes"] for link in scene.get("links", [])], 83),
-                           ("chapter", spec.get("chapterLinks", []), 185)):
-    for link in links:
-        label = link.get("label", link["phrase"])
-        left, _, right, _ = font(size).getbbox(label)
-        label_widths[level][label] = right - left
+label_widths = {"chapter": {}}
+for link in spec.get("chapterLinks", []):
+    label = link.get("label", link["phrase"])
+    left, _, right, _ = font(185).getbbox(label)
+    label_widths["chapter"][label] = right - left
 plan = json.loads(subprocess.check_output([
     "node", engine / "retained-canvas.cjs", spec_path, proof, here / "approved.json", "-",
 ], input=json.dumps(label_widths).encode()))
@@ -170,7 +168,7 @@ for key, artwork in full.items():
 world_headings = []
 for scene in canvas["scenes"]:
     image, mask, bounds = screen_headings[scene["headingTile"]]
-    world_headings.append((scene, image.crop(bounds), mask.crop(bounds), (scene["x"] + 148, scene["artTop"] + 42)))
+    world_headings.append((scene, image.crop(bounds), mask.crop(bounds), (scene["tileLeft"] + 148, scene["artTop"] + 42)))
 
 
 def rectangle_edges(left, top, right, bottom):

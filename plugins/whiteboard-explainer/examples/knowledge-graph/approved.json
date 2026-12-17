@@ -26,6 +26,6 @@
     {"id":"arrowheads","decision":"Keep symmetric arrow wings fully visible on the true terminal tangent and clear of boxes.","check":"arrowheads","phase":"proof","legacyBaseline":true},
     {"id":"complete-rest","decision":"Keep every part complete through the final resting frame. Erase only after the corresponding narration ends.","check":"completeRest","phase":"video","legacyBaseline":true},
     {"id":"small-counts","decision":"Draw individually counted sets of up to five items.","check":"smallCount","phase":"proof","legacyBaseline":true},
-    {"id":"retained-canvas","decision":"Keep approved stops in a compact reading-order grid with the title first and one heading per scene block. Fit centred reading views and balance the complete chapter on the same canvas. Use short caption-based arrow labels and leave 24 rendered pixels between a chapter label and any line. Limit empty camera travel to half a second and erase only explicitly discarded ink.","check":"retainedCanvas","phase":"canvas"}
+    {"id":"retained-canvas","decision":"Keep equal-sized tiles in aligned rows and columns with 12–15% gutters, the title first and one heading per scene block. Fit centred reading views and balance the complete chapter on the same canvas. Put short caption-based arrow labels in the row gutters and leave 24 rendered pixels between a chapter label and any line. Limit empty camera travel to half a second and erase only explicitly discarded ink.","check":"retainedCanvas","phase":"canvas"}
   ]
 }
