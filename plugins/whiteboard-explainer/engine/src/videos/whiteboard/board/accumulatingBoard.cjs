@@ -124,6 +124,20 @@ function labelSpacingProblems(ink, active, groups) {
   return problems;
 }
 
+function boxSpacingProblems(ink, active, groups) {
+  const visible = new Set(active);
+  return groups.flatMap(group => {
+    const ids = group.filter(id => visible.has(id));
+    return ids.flatMap((id, i) => ids.slice(i + 1).flatMap(other => {
+      const a = ink[id].bounds, b = ink[other].bounds;
+      const gap = Math.hypot(Math.max(0, a.x - b.x - b.width, b.x - a.x - a.width),
+        Math.max(0, a.y - b.y - b.height, b.y - a.y - a.height));
+      const required = Math.max(a.height, b.height);
+      return gap < required ? [{ids: [id, other], gap, required}] : [];
+    }));
+  });
+}
+
 function planBoard(areas, ink, cues) {
   const used = new Set();
   const active = new Set();
@@ -222,4 +236,4 @@ function fitRest(camera, art, bounds, comparison = false) {
     y: camera.y + ((bounds.top + bounds.bottom) / 2) * map - (art.y + art.height / 2) * scale};
 }
 
-module.exports = {readingAreas, boardLayoutProblems, labelSpacingProblems, planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame, narratedPreview};
+module.exports = {readingAreas, boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, planBoard, previewFrames, fitRest, relationArrows, relationPath, arrowProblems, eraserForFrame, narratedPreview};

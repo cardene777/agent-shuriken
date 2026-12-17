@@ -20,7 +20,7 @@ const {captionMetrics, captionProblems} = require(join(engine, 'scripts/check-pr
 const {stillProblems, artBalance} = require(join(engine, 'scripts/still-layout.cjs'));
 const {frameRegions} = require(join(engine, 'src/videos/whiteboard/board/compositionLayout.cjs'));
 const {eraserForFrame, fitRest, narratedPreview, previewFrames, relationArrows} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
-const {arrowDesignProblems} = require(join(engine, 'src/videos/whiteboard/board/arrowDesign.cjs'));
+const {arrowDesignProblems, measureDrawnArrow, drawnArrowProblems} = require(join(engine, 'src/videos/whiteboard/board/arrowDesign.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const baseline = JSON.parse(await readFile(resolve(baselineArg), 'utf8'));
 if (number === 3 && !baseline.approved) throw new Error('Approved chapter 3 parts are required');
@@ -198,12 +198,30 @@ const motionAudit = await access(moviePath).then(() => {
   }
   return {frames: raw.length / size, longestNearBlankSeconds: longest / motion.fps};
 }, () => null);
-const arrows = Object.entries(plan.ink).flatMap(([id, item]) => item.arrow ? [{
-  id, length: item.arrow.length, kind: item.arrow.kind,
-  problems: [...arrowDesignProblems([item.arrow], item.ports ?? [], item.arrowLabels),
-    ...(item.relation && item.arrow.kind !== (relationArrows[item.relation] ?? item.relation) ? ['arrow kind does not match the relation'] : []),
-    ...(item.brush ?? []).flatMap(trace => trace.problems)],
-}] : []);
+const sweepOnly = new Set(plan.stops.filter(stop => stop.mode === 'compare').flatMap(stop => stop.duringPan ?? []));
+const arrows = Object.entries(plan.ink).flatMap(([id, item]) => {
+  if (!item.arrow) return [];
+  const reading = plan.stops.filter(stop => stop.active.includes(id) &&
+    (sweepOnly.has(id) ? stop.mode === 'compare' && stop.duringPan?.includes(id) :
+      !['overview', 'compare'].includes(stop.mode) && stop.area === item.arrowArea));
+  const drawn = reading.map(stop => {
+    const window = stop.mode === 'compare' ? stop.extent : {...plan.areas[stop.area], width: 1810, height: 1100};
+    const measurement = measureDrawnArrow(item.shaft, item.routeOrigin, stop.camera, window);
+    const obstacles = (item.obstacles ?? []).filter(key => stop.active.includes(key)).map(key => {
+      const {x, y, width: w, height: h} = plan.ink[key].bounds;
+      return {id: key, x: x + w / 2 - item.routeOrigin.x, y: y + h / 2 - item.routeOrigin.y, w, h};
+    });
+    return {cue: stop.id, ...measurement, problems: [...drawnArrowProblems(item.arrow.kind, measurement),
+      ...(obstacles.length ? arrowDesignProblems([item.arrow], [...item.ports, ...obstacles], []) : [])]};
+  });
+  return [{id, length: item.arrow.length, kind: item.arrow.kind, drawn,
+    problems: [...arrowDesignProblems([item.arrow], item.ports ?? [], item.arrowLabels),
+      ...(!drawn.length ? ['shaft has no readable resting view'] : []),
+      ...drawn.flatMap(view => view.problems.map(problem => view.cue + ': ' + problem)),
+      ...(item.relation && item.arrow.kind !== (relationArrows[item.relation] ?? item.relation) ? ['arrow kind does not match the relation'] : []),
+      ...(item.brush ?? []).flatMap(trace => trace.problems)],
+  }];
+});
 const routeSets = new Map();
 for (const stop of plan.stops) {
   const groups = new Map();

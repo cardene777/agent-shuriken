@@ -8,7 +8,7 @@ const {boxed, illustrated, illustratedIcon, document, sentence, publication, fac
   judgment, pier, flask, discovery, terms} = boardParts;
 const order = ['source', 'facts', 'papers', 'wording', 'learning', 'scoring'];
 const areas = readingAreas(order, 3);
-const {ink, cues, addStrokes, place, words, edge, fan, shaft, head, cue, overview, titleCard, teaser, initialize} =
+const {ink, cues, addStrokes, place, words, edge, fan, shaft, head, cue, overview, titleCard, teaser, bindLabel, spaceBoxes, initialize} =
   makeAccumulatingChapter(chapterThree, areas, order);
 
 titleCard(title.strokes, -335, 2.38, {x: 960, y: 488}, -852, chapterThree.openingCaptions[0]);
@@ -32,22 +32,26 @@ cue(0, 3, 'facts', 'pan', [head(0, 'facts', '-facts'),
   place('alias', 'facts', illustrated('alias', terms.alias, 'peep-curls', 279), 1465, 340, .66),
 ]);
 cue(0, 4, 'papers', 'pan', [
-  head(0, 'papers', '-papers', -26), place('banko', 'papers', illustrated('banko', 'バンコ', 'peep-bun', 345), 390, 421, .86),
+  head(0, 'papers', '-papers', -26), place('banko', 'papers', illustrated('banko', 'バンコ', 'peep-bun', 345), 364, 421, .86),
   place('textrunner', 'papers', publication('textrunner', 'TextRunner', 2007, 642), 1060, 331, .84),
   edge('authored', 'papers', 'relation', ['banko', 'right', 40], ['textrunner', 'left', 40]),
 ]);
 cue(0, 5, 'papers', 'read', [
-  place('reverb', 'papers', publication('reverb', 'ReVerb', 2011, 556), 1052, 704, .77),
+  place('reverb', 'papers', publication('reverb', 'ReVerb', 2011, 556), 1052, 724, .77),
   edge('improve', 'papers', 'flow', ['textrunner', 'bottom', -8], ['reverb', 'top']),
 ]);
-cue(0, 6, 'papers', 'read', [place('corenlp-tool', 'papers', illustratedIcon('corenlp-tool', 'CoreNLP', 'robot', 153), 1560, 795, .71),
-  edge('tool-link', 'papers', 'flow', ['reverb', 'right'], ['corenlp-tool', 'left'])]);
-cue(1, 0, 'wording', 'pan', [
-  head(1, 'wording', '', -50, 205), place('meaning', 'wording', boxed('meaning', '同じ意味', 360), 1165, 247),
-  ...['発見した', '見つけた', '見いだした'].map((label, i) =>
-    place('verb-' + i, 'wording', boxed('verb-' + i, label, 320), 805 + i * 360, 667, .95)),
-  ...fan('branch', 'wording', 'meaning', ['verb-0', 'verb-1', 'verb-2'], 446),
+cue(0, 6, 'papers', 'read', [
+  place('corenlp-tool', 'papers', illustratedIcon('corenlp-tool', 'CoreNLP', 'robot', 210), 1540, 333, .85),
+  edge('tool-link', 'papers', 'flow', ['reverb', 'right'], ['corenlp-tool', 'bottom'], undefined, boardInk, 70,
+    (a, b) => `M${a.x} ${a.y} H${b.x - 55} Q${b.x} ${a.y} ${b.x} ${a.y - 55} V${b.y}`),
 ]);
+cue(1, 0, 'wording', 'pan', [
+  head(1, 'wording', '', -58), place('meaning', 'wording', boxed('meaning', '同じ意味', 360), 1008, 239),
+  ...['発見した', '見つけた', '見いだした'].map((label, i) =>
+    place('verb-' + i, 'wording', boxed('verb-' + i, label, 320), 491 + i * 517, 706, .95)),
+  ...fan('branch', 'wording', 'meaning', ['verb-0', 'verb-1', 'verb-2'], 472),
+]);
+spaceBoxes('verb-0', 'verb-1', 'verb-2');
 cue(1, 1, 'wording', 'compare', [
   place('question', 'wording', boxed('question', 'どの矢印？', 420), 1527, 394, .76),
   edge('compare-link', 'wording', 'continuation', ['radium', 'right', 60], ['meaning', 'right'], undefined,
@@ -59,20 +63,23 @@ cue(2, 0, 'facts', 'return', [], {reuse: ['triple-table']});
 cue(2, 1, 'facts', 'read', [], {reuse: ['triple-table']});
 cue(2, 2, 'facts', 'read', [words('same-people', 'facts', '同じ名前が出る文', 961, 267, 54)], {reuse: ['triple-table']});
 cue(2, 3, 'learning', 'pan', [
-  head(2, 'learning'), place('examples', 'learning', illustratedIcon('examples', '学ぶ例', 'book', 145), 950, 307, .70),
+  head(2, 'learning', '', -10), place('examples', 'learning', illustratedIcon('examples', '学ぶ例', 'book', 145), 950, 302, .70),
   ...[472, 950, 1428].map((x, i) =>
-    place('sample-doc-' + i, 'learning', document('sample-doc-' + i, 0, .93), x, 734, .76)),
-  ...fan('example-branch', 'learning', 'examples', ['sample-doc-0', 'sample-doc-1', 'sample-doc-2'], 552),
+    place('sample-doc-' + i, 'learning', document('sample-doc-' + i, 0, .93), x, 764, .76)),
+  ...fan('example-branch', 'learning', 'examples', ['sample-doc-0', 'sample-doc-1', 'sample-doc-2'], 569),
 ]);
-cue(2, 4, 'wording', 'return', [place('learned', 'wording', boxed('learned', '「発見した」と見分ける', 650), 430, 395, .78)],
+cue(2, 4, 'wording', 'return', [
+  place('learned', 'wording', boxed('learned', '「発見した」と見分ける', 650), 491, 900, .77),
+  bindLabel('learned-tether', 'wording', 'verb-0', 'learned'),
+],
   {reuse: ['verb-0', 'verb-1', 'verb-2'], erase: ['question']});
 cue(2, 5, 'learning', 'return', [place('mintz', 'learning', publication('mintz', 'ミンツたち', 2009, 495), 1378, 354, .76)], {reuse: ['examples']});
 cue(2, 6, 'learning', 'read', [place('false-example', 'learning',
-  sentence('false-example', [terms.pierre, 'は', terms.radium, 'について講演した。'], 1310), 865, 862, .86),
-  place('false-cross', 'learning', judgment('false-cross'), 1582, 862, .69)]);
+  sentence('false-example', [terms.pierre, 'は', terms.radium, 'について講演した。'], 1310), 865, 882, .86),
+  place('false-cross', 'learning', judgment('false-cross'), 1582, 882, .69)]);
 ink['false-example'].discardable = true;
 ink['false-cross'].discardable = true;
-cue(3, 0, 'learning', 'read', [words('certainty', 'learning', '組ごとに確かさの点', 944, 862, 65)],
+cue(3, 0, 'learning', 'read', [words('certainty', 'learning', '組ごとに確かさの点', 944, 882, 65)],
   {erase: ['false-example', 'false-cross'], reuse: ['examples']});
 cue(3, 1, 'scoring', 'pan', [head(3, 'scoring', '', -12), place('nell', 'scoring', publication('nell', 'NELL', 2010, 510), 593, 334, .83),
   place('certain', 'scoring', boxed('certain', '確かな組', 370), 1380, 453),

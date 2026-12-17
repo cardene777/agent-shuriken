@@ -8,20 +8,20 @@ import {BoardWipe, sketchedEraserAsset} from './videos/whiteboard/board/BoardWip
 import {openEnclosure} from './videos/whiteboard/board/continuousSheet';
 import {letter, boardInk} from './videos/whiteboard/board/teachingDrawingParts';
 import {type Stroke} from './videos/whiteboard/part1/chapterCore';
-import {boardLayoutProblems, labelSpacingProblems, eraserForFrame, relationPath, planBoard, previewFrames, type Camera, type PreviewFrame, type Relation} from './videos/whiteboard/board/accumulatingBoard.cjs';
+import {boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, eraserForFrame, relationPath, planBoard, previewFrames, type Camera, type PreviewFrame, type Relation} from './videos/whiteboard/board/accumulatingBoard.cjs';
 import {Trace, writingWidth} from './videos/whiteboard/kit';
 import {boardParts} from './chapterThreeStoryboard';
 
 import {ArrowPart, designArrow, traceBrushSeries} from './videos/whiteboard/board/ArrowPart';
 import {arrowWidth, targetGap, type ArrowBox} from './videos/whiteboard/board/arrowDesign.cjs';
 import {compareBrush} from './videos/whiteboard/board/brushProfile.cjs';
-import {enclosure} from './videos/whiteboard/part1/chapterCore';
+import {enclosure, pen} from './videos/whiteboard/part1/chapterCore';
 import {relationArrows} from './videos/whiteboard/board/accumulatingBoard.cjs';
 
 const {boxed} = boardParts;
 type Part = ReturnType<typeof boxed>;
 export type Point = {x: number; y: number};
-type Ink = {anchor: Point; area: string; role?: 'title' | 'teaser' | 'enclosure'; strokes: Stroke[]; discardable?: boolean; bounds?: Camera; arrow?: ReturnType<typeof designArrow>; ports?: ArrowBox[];
+type Ink = {anchor: Point; routeOrigin?: Point; area: string; role?: 'title' | 'teaser' | 'enclosure'; strokes: Stroke[]; discardable?: boolean; bounds?: Camera; arrow?: ReturnType<typeof designArrow>; ports?: ArrowBox[]; obstacles?: string[];
   arrowArea?: string; relation?: Relation | 'straight'; text: {bounds: Camera; text: string}[]};
 export type Cue = {id: string; text: string; area: string; mode: string; add: string[]; reuse?: string[]; erase?: string[]; focus?: Point;
   duringPan?: string[]; addAt?: Record<string, string[]>; eraseAt?: Record<string, string[]>; compare?: string[]; evidence?: string; extent?: Camera};
@@ -30,6 +30,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
   const ink: Record<string, Ink> = {};
   const cues: Cue[] = [];
   const labelGroups: string[][] = [];
+  const boxGroups: string[][] = [];
   const scaleStroke = (stroke: Stroke, x: number, y: number, scale: number) => ({
     ...stroke, draw: (progress: number) => <g transform={`translate(${x} ${y}) scale(${scale})`}>{stroke.draw(progress)}</g>,
   });
@@ -100,6 +101,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     ink[key].anchor = {x: origin.x + x, y: origin.y + y};
     ink[key].arrow = design;
     ink[key].arrowArea = area;
+    ink[key].routeOrigin = areas[area];
     ink[key].relation = relation;
     const painted = [...design.proof.samples, ...design.proof.wings];
     const minX = Math.min(...painted.map(p => p.x), ...(caption ? [x - writingWidth(caption, 49) / 2] : []));
@@ -117,6 +119,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     ink[key].anchor = {x: areas[area].x + anchor.x, y: areas[area].y + anchor.y};
     ink[key].arrow = design;
     ink[key].arrowArea = area;
+    ink[key].routeOrigin = areas[area];
     return key;
   }
   function fan(key: string, area: string, root: string, children: string[], y: number) {
@@ -165,6 +168,30 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
   function spaceLabels(...ids: string[]) {
     labelGroups.push(ids);
   }
+  function spaceBoxes(...ids: string[]) {
+    boxGroups.push(ids);
+  }
+  function keepArrowClear(key: string, ...obstacles: string[]) {
+    ink[key].obstacles = obstacles;
+  }
+  function bindLabel(key: string, area: string, parent: string, child: string, side: 'bottom' | 'left' = 'bottom') {
+    const a = ink[parent].bounds!, b = ink[child].bounds!;
+    const x = side === 'left' ? b.x + b.width : b.x + b.width / 2;
+    const y = side === 'left' ? b.y + b.height / 2 : a.y + a.height;
+    const width = side === 'left' ? a.x - x : 0;
+    const height = side === 'bottom' ? b.y - y : 0;
+    const aligned = side === 'left'
+      ? width > 0 && y >= a.y && y <= a.y + a.height
+      : height > 0 && x >= a.x && x <= a.x + a.width;
+    if (ink[parent].area !== area || ink[child].area !== area || !aligned) {
+      throw new Error(key + ': expected an aligned label beside its drawing in the same area');
+    }
+    const origin = areas[area];
+    addStrokes(key, area, x - origin.x, y - origin.y,
+      [pen(key, `M0 0 Q${width / 2 - 3} ${height / 2 - 3} ${width} ${height}`, boardInk, 5)]);
+    ink[key].bounds = {x: x - 4, y: y - 4, width: width + 8, height: height + 8};
+    return key;
+  }
   function initialize() {
     const captionParts = (text: string) => script.id === 'extract-without-patterns' ? [text] : splitCaption(text);
     const restCues = cues.flatMap(cue => {
@@ -199,7 +226,10 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       ...openingLines.map((text, i) => ({id: i ? 'opening' : 'title', text})),
       ...script.scenes.flatMap(scene => scene.captions.map((c, i) => ({id: c.id ?? scene.id + '-caption-' + (i + 1), text: c.text}))),
     ];
-    const spacingProblems = stops.flatMap(stop => labelSpacingProblems(ink, stop.active, labelGroups)
+    const spacingProblems = stops.flatMap(stop => [
+      ...labelSpacingProblems(ink, stop.active, labelGroups),
+      ...boxSpacingProblems(ink, stop.active, boxGroups),
+    ]
       .map(problem => ({cue: stop.id, ...problem})));
     const evidence = {areas, stops, order, layoutProblems, spacingProblems, chapter: script.id, title: script.title, expectedCaptions:
       lines.flatMap(({id, text}) => captionParts(text).map((part, i) => ({
@@ -207,7 +237,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       }))),
        ink: Object.fromEntries(Object.entries(ink).map(([id, item]) =>
       [id, {anchor: item.anchor, area: item.area, role: item.role, bounds: item.bounds, discardable: item.discardable, text: item.text, arrow: item.arrow?.proof, ports: item.ports, relation: item.relation,
-        arrowArea: item.arrowArea,
+        arrowArea: item.arrowArea, shaft: item.arrow?.shaft, routeOrigin: item.routeOrigin, obstacles: item.obstacles,
         arrowLabels: item.arrowArea ? item.text.map(({bounds: b, text}) => ({
           id: text, x: b.x + b.width / 2 - areas[item.arrowArea!].x,
           y: b.y + b.height / 2 - areas[item.arrowArea!].y, w: b.width, h: b.height,
@@ -273,5 +303,6 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
 
     return {ContinuousRoot};
   }
-  return {ink, cues, addStrokes, place, words, edge, fan, shaft, head, cue, titleCard, teaser, overview, spaceLabels, initialize};
+  return {ink, cues, addStrokes, place, words, edge, fan, shaft, head, cue, titleCard, teaser, overview,
+    bindLabel, spaceLabels, spaceBoxes, keepArrowClear, initialize};
 }

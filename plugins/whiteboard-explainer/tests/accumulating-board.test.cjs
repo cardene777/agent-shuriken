@@ -1,6 +1,15 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {boardLayoutProblems, labelSpacingProblems, readingAreas, arrowProblems, eraserForFrame, fitRest, planBoard, previewFrames, relationArrows, relationPath} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
+const {boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, readingAreas, arrowProblems, eraserForFrame, fitRest, planBoard, previewFrames, relationArrows, relationPath} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
+
+test('a family of neighboring boxes leaves one full box height between outlines', () => {
+  const box = x => ({bounds: {x, y: 200, width: 300, height: 115}});
+  const ink = {a: box(0), b: box(320)};
+  const groups = [['a', 'b']];
+  assert.deepEqual(boxSpacingProblems(ink, ['a', 'b'], groups), [{ids: ['a', 'b'], gap: 20, required: 115}]);
+  assert.deepEqual(boxSpacingProblems(ink, ['a'], groups), []);
+  assert.deepEqual(boxSpacingProblems({...ink, b: box(415)}, ['a', 'b'], groups), []);
+});
 
 const areas = {left: {x: 0, y: 0}, right: {x: 1660, y: 0}};
 const ink = {

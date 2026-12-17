@@ -1,6 +1,34 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {arrowDesignProblems, arrowWings} = require('../engine/src/videos/whiteboard/board/arrowDesign.cjs');
+const {arrowDesignProblems, arrowWings, measureDrawnArrow, drawnArrowProblems} = require('../engine/src/videos/whiteboard/board/arrowDesign.cjs');
+
+test('reading-view arrow length comes from the visible shaft at the final camera scale', () => {
+  const shaft = [{x: 0, y: 100}, {x: 220, y: 100}];
+  const camera = {x: 40, y: 0, width: 3840, height: 2160};
+  const reading = measureDrawnArrow(shaft, {x: 0, y: 0}, camera);
+  assert.equal(reading.boardLength, 220);
+  assert.equal(reading.length, 90);
+  assert.match(drawnArrowProblems('straight', reading).join(), /120 px at reading zoom/);
+  const close = measureDrawnArrow(shaft, {x: 50, y: 0}, {...camera, width: 1920});
+  assert.equal(close.length, 220);
+  assert.deepEqual(drawnArrowProblems('straight', close), []);
+});
+
+test('an elbow needs room for both legs even when the total shaft is long enough', () => {
+  const camera = {x: 0, y: 0, width: 1920, height: 1080};
+  const measure = x => measureDrawnArrow([{x: 50, y: 100}, {x, y: 100}, {x: x + 20, y: 120}, {x: x + 20, y: 300}],
+    {x: 0, y: 0}, camera);
+  assert.match(drawnArrowProblems('elbow', measure(100)).join(), /short leg/);
+  assert.deepEqual(drawnArrowProblems('elbow', measure(175)), []);
+});
+
+test('a return arrow cannot cross an example placed beneath its loop', () => {
+  const route = {id: 'return', kind: 'loop', samples: [{x: 400, y: 180}, {x: 290, y: 189}, {x: 160, y: 180}],
+    width: 7, length: 241, wings: []};
+  assert.match(arrowDesignProblems([route], [{id: 'example', x: 287, y: 218, w: 130, h: 65}], []).join(),
+    /ink enters a box/);
+  assert.deepEqual(arrowDesignProblems([route], [{id: 'example', x: 287, y: 237, w: 130, h: 65}], []), []);
+});
 const {brushSides, brushSeries, compareBrush} = require('../engine/src/videos/whiteboard/board/brushProfile.cjs');
 const {narratedPreview, planBoard, previewFrames} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
 

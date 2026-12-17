@@ -16,7 +16,7 @@ export function designArrow({id, kind, d, source, target}: Part) {
   const traces = [{d, phase: 0}, ...proof.wings.map((end, i) => ({
     d: `M${tip.x} ${tip.y} L${end.x} ${end.y}`, phase: i === 0 ? 4 : 7,
   }))];
-  return {kind, proof, traces};
+  return {kind, proof, traces, shaft: pathSamples(traces[0].d)};
 }
 
 export function ArrowPart({design, progress = 1, color = boardInk}: {

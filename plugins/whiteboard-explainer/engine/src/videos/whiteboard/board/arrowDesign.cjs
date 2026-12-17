@@ -41,6 +41,55 @@ function intersects(a, b, c, d) {
 }
 const segments = samples => samples.slice(1).map((p, i) => [samples[i], p]);
 
+// Clip each sampled centerline segment before converting board units to output pixels.
+function visibleSegment(a, b, viewport) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const edges = [[-dx, a.x - viewport.x], [dx, viewport.x + viewport.width - a.x],
+    [-dy, a.y - viewport.y], [dy, viewport.y + viewport.height - a.y]];
+  let start = 0, end = 1;
+  for (const [direction, gap] of edges) {
+    if (direction === 0) {
+      if (gap < 0) return 0;
+    } else if (direction < 0) start = Math.max(start, gap / direction);
+    else end = Math.min(end, gap / direction);
+  }
+  return Math.max(0, end - start);
+}
+
+function measureDrawnArrow(points, origin, camera, window = camera, outputWidth = 1920) {
+  const viewport = {
+    x: Math.max(camera.x, window.x), y: Math.max(camera.y, window.y),
+    width: Math.min(camera.x + camera.width, window.x + window.width) - Math.max(camera.x, window.x),
+    height: Math.min(camera.y + camera.height, window.y + window.height) - Math.max(camera.y, window.y),
+  };
+  const paint = points.map(p => ({x: p.x + origin.x, y: p.y + origin.y}));
+  const scale = outputWidth / camera.width;
+  const legs = {horizontal: 0, vertical: 0};
+  let length = 0, lastAxis, run = 0, boardLength = 0;
+  for (const [a, b] of segments(paint)) {
+    const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+    const segmentLength = gap(a, b);
+    if (!segmentLength) continue;
+    boardLength += segmentLength;
+    const visible = segmentLength * (viewport.width > 0 && viewport.height > 0 ? visibleSegment(a, b, viewport) : 0) * scale;
+    const axis = dy <= dx * .0875 ? 'horizontal' : dx <= dy * .0875 ? 'vertical' : undefined;
+    length += visible;
+    run = axis === lastAxis ? run + visible : visible;
+    if (axis) legs[axis] = Math.max(legs[axis], run);
+    lastAxis = axis;
+  }
+  return {length, boardLength, legs};
+}
+
+function drawnArrowProblems(kind, measurement) {
+  const {length, legs} = measurement;
+  const problems = [];
+  if (length < 120) problems.push('drawn shaft under 120 px at reading zoom');
+  if (kind === 'elbow' && Math.min(legs.horizontal, legs.vertical) > 0 &&
+    Math.min(legs.horizontal, legs.vertical) < 90) problems.push('rounded elbow has a short leg at reading zoom');
+  return problems;
+}
+
 function arrowDesignProblems(routes, boxes, labels, junctions = []) {
   const epsilon = .2;
   const strokes = route => [...segments(route.samples), ...route.wings.map(wing => [route.samples.at(-1), wing])];
@@ -86,4 +135,4 @@ function arrowDesignProblems(routes, boxes, labels, junctions = []) {
   });
 }
 
-module.exports = {arrowWidth, targetGap, arrowWings, arrowDesignProblems};
+module.exports = {arrowWidth, targetGap, arrowWings, arrowDesignProblems, measureDrawnArrow, drawnArrowProblems};
