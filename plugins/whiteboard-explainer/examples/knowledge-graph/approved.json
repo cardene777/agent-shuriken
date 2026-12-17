@@ -8,6 +8,7 @@
     "approvedCorrection": "Separate the known-pair and new-pattern labels from the researchers below by at least one label text height."
   },
   "decisions": [
+    {"id":"defined-field-terms","decision":"Use established field terms in narration and on the board. Define each term in plain language at its first spoken use. Check the authored terminology list in story order and reject the listed shape substitutes in narration.","check":"definedFieldTerms","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"gothic-board-lettering","decision":"Use the original system Gothic for board headings, labels, boxes and source text, with the authored sizes and weights and at least 4.5:1 contrast. Keep subtitles in the existing face.","check":"boardLettering","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"visible-group-reading-order","decision":"Draw visibly ordered peers in their numbered, row, column, or timeline order. Complete their lettering before pointing to them at the corresponding spoken phrases.","check":"visibleReadingOrder","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"annotation-after-complete-subject","decision":"Finish the complete subject before writing any supplementary annotation. Start the annotation within 0.15 seconds of its verified spoken phrase.","check":"spokenAnnotations","phase":"sample","feature":"free-drawing-delivery"},

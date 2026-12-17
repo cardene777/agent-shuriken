@@ -8,6 +8,8 @@
 4. Draw that structure once, freely, at the size and aspect ratio its content needs. Keep a small idea small. Give a branch, comparison or other relationship room to show all the pieces it needs. Give unrelated parts their own drawings.
 5. Review the drawings with their narration. After approval, plan settled views that fit at reading size.
 
+Use established field terms in speech and on the board. At first use, define each term in plain language, then use it consistently. Record the chapter, cue and defining phrase in `terms.json` and list any words that describe the drawn shape in place of the term. The script check walks the narration in order, requires the first mention to be in the defining cue and flags the listed shape words. For example, introduce a framed name as a node.
+
 Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
 
 When parallel items form a stack of text lines, draw a round, filled dot in the same ink immediately before writing each line. Make the dot 40–50% of the line's cap height across. Center it vertically on the text and leave half a character of space before the first word. Align the dots and the text starts in two columns. Center the list with the drawing.
@@ -18,7 +20,7 @@ Center finished ink on the whole 16:9 frame to within 1.5% of each axis. Leave a
 
 Schedule pen work during the line it illustrates. Lift the pen in longer gaps within that line. Use normal stroke durations when they fit and accelerate only to fit readable animation into the available speech. If that cannot fit, distribute the work over consecutive lines that discuss the same item. Place the wipe in the pause or at the start of the following line. Keep the gap between lines at 0.6 seconds or less. Trim long quiet spans when reusing verified audio and preserve the speech samples. Complete the closing drawing while the narration is still speaking so it can hold through the final second.
 
-The default video check aligns actions to speech and measures the decoded audio at −40 dB. A silent span of at least 0.8 seconds fails when the pen or eraser moves. A silent span over one second fails outside the opening title and last second. Allow two frames of timing tolerance only for the silence that reaches the end of the encoded audio.
+The default video check aligns actions to speech and measures the decoded audio at −40 dB. A silent span of at least 0.8 seconds fails when the pen or eraser moves. A silent span over one second fails outside the opening title and last second. Start the final hold at the measured end of speech, excluding quiet clip padding. Allow two frames of timing tolerance only for the silence that reaches the end of the encoded audio.
 
 Scope every fix to the reported flaw and run the approved checks on every part before delivery. The default video check replays all recorded camera transforms. It checks every part's completed proof with the pixel hash in `approved-final-frames.json` and compares the emitted video to the proof. Keep the approved reference from the previous revision for every untouched part. Refresh only the approved reference for a part whose final appearance is intentionally changed.
 

@@ -1,6 +1,6 @@
 import {auditDrawingCameras, blendCamera, cameraSpans, containsBoardInk, frameIsCentered, inkEdges as edges, planDrawingCamera}
   from '../../engine/scripts/free-drawing-camera.cjs';
-import {auditSpokenTimeline, fitSpokenDrawing} from '../../engine/scripts/spoken-drawing.cjs';
+import {auditSpokenTimeline, fitSpokenDrawing, spokenEndFrame} from '../../engine/scripts/spoken-drawing.cjs';
 import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
 export const fps = 30;
@@ -275,8 +275,9 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
           bounds: stroke.bounds, tint: window.id.includes('-type-highlight-')});
       }
       const finished = Math.max(start, ...[...fitted.regular, ...fitted.reservations].map(action => start + action.end));
-      const hold = id === lines.at(-1).id ? finalHold : whole && lineIndex === visitLines.length - 1 ? 3 : settleFrames;
-      const end = speechEnd + hold;
+      const end = id === lines.at(-1).id
+        ? spokenEndFrame({start}, clip, fps) + finalHold
+        : speechEnd + (whole && lineIndex === visitLines.length - 1 ? 3 : settleFrames);
       const drawFrame = text => {
         const age = index - start;
         if ([8, Math.floor((finished - start) / 2)].includes(age)) {

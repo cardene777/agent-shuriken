@@ -4,7 +4,7 @@ const {execFileSync} = require('node:child_process');
 const {join} = require('node:path');
 const {authoredLines} = require('./authored-chapter.cjs');
 const {captionMetrics, captionProblems, rgbFrame} = require('./check-presentation.cjs');
-const {auditSpokenTimeline, checkRenderedNarration} = require('./spoken-drawing.cjs');
+const {auditSpokenTimeline, checkRenderedNarration, spokenEndFrame} = require('./spoken-drawing.cjs');
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
 const {voiceVideoName} = require('./narration.cjs');
@@ -13,6 +13,7 @@ const {boardFont, minimumBoardContrast} = require('../src/videos/styles-v2/board
 const {auditDrawingCameras, captionClearance, centerTolerance, minimumBoardText} = require('./free-drawing-camera.cjs');
 const {finalDrawingRests, verifyFinalDrawings} = require('./check-final-drawings.cjs');
 const {captionRegion} = require('../src/videos/whiteboard/board/captionLayout.cjs');
+const {checkProjectTerms} = require('./script-terms.cjs');
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -22,6 +23,7 @@ const at = (file, index, fps) => execFileSync('ffmpeg', ['-nostdin', '-v', 'erro
 {maxBuffer: width * height * 3 + 4096});
 
 function checkFreeDrawingVideo(file, review, chapter, voice) {
+  const scriptTerms = checkProjectTerms(join(__dirname, '..'), true);
   const report = json(file + '.narration.json');
   const {fps, cues, clips, freeDrawing} = report;
   const proofName = voiceVideoName(`ch${chapter.number}-free-motion.mp4`, voice).slice(0, -4);
@@ -187,8 +189,9 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     }
   }
   const last = rests.at(-1);
+  const closing = cues.at(-1);
   const lastSecond = checkClosingOverview(file, folder, {...last, rest: last.finished},
-    cues.at(-1).end, fps, last.id + '.png');
+    spokenEndFrame(closing, clips[closing.id], fps), fps, last.id + '.png');
   auditSpokenTimeline(cues, cameraProof.actions, plan.wipes, clips, fps);
   const silence = checkRenderedNarration(file, {duration: report.duration, fps,
     opening: cues[0].id === 'title' ? cues[0] : null, actions: cameraProof.actions, wipes: plan.wipes});
@@ -197,7 +200,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   const centering = JSON.parse(execFileSync('python3', [join(__dirname, 'check-settled-camera.py'), file],
     {input: JSON.stringify({rests, completed: finalRests.map(rest => rest.id), contract: {width, height, captionTop: captionRegion.y,
       captionClearance, centerTolerance}}), encoding: 'utf8'}));
-  return {duration: report.duration, cues: cues.length, stillViews: rests.length, decodedSamples: restResults.length,
+  return {duration: report.duration, cues: cues.length, stillViews: rests.length, decodedSamples: restResults.length, scriptTerms,
     maxDriftPixels: Math.max(...restResults.map(sample => sample.edgeDelta)),
     minInkMatch: Math.min(...restResults.map(sample => sample.inkMatch)),
     timedMarkers: freeDrawing.markers.length, wipes: plan.wipes.length, motivatedMoves: plan.moves.length,

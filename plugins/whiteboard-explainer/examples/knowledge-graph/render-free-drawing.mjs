@@ -29,6 +29,8 @@ const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/c
 const {afterPauseEdits} = require(join(engine, 'scripts/spoken-drawing.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
+const {checkProjectTerms} = require(join(engine, 'scripts/script-terms.cjs'));
+const scriptTerms = checkProjectTerms(example, true);
 const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
 const {frameIsCentered, minimumBoardText} = require(join(engine, 'scripts/free-drawing-camera.cjs'));
 const {video: [, filter, ...encode], container} = require(join(engine, 'scripts/browser-encode.json'));
@@ -135,6 +137,7 @@ try {
     boardLettering: typography.family === 'system-ui, sans-serif' && typography.minimumContrast >= minimumBoardContrast &&
       typography.minimumSize >= minimumBoardText,
     spokenDrawing: true,
+    definedFieldTerms: scriptTerms.terms > 0,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
     boundDrawnConnectors: connectorEnds.connectors > 0 && !connectorEnds.problems.length,
     fullFrameCentering: finalDrawingRests(timeline.rests).every(({camera, bounds}) => frameIsCentered(camera, bounds)),

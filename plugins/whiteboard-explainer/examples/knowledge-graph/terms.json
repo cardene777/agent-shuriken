@@ -1,0 +1,11 @@
+{
+  "additionalChapters": ["chapter-three.json"],
+  "terms": [
+    {
+      "term": "\u30ce\u30fc\u30c9",
+      "firstUse": {"chapter": "what-is-a-graph", "cue": "documents-to-graph-caption-1"},
+      "definition": "\u540d\u524d\u3092\u66f8\u3044\u305f\u67a0\u3092\u30ce\u30fc\u30c9\u3068\u547c\u3073\u307e\u3059\u3002"
+    }
+  ],
+  "shapeWords": ["\u7bb1"]
+}

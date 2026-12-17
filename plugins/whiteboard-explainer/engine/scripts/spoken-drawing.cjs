@@ -4,6 +4,10 @@ function afterPauseEdits(seconds, removed) {
   return seconds - removed.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, seconds) - a), 0);
 }
 
+function spokenEndFrame(cue, clip, fps) {
+  return cue.start + Math.ceil((clip.speechEdit?.ends ?? clip.seconds) * fps);
+}
+
 function fitSpokenDrawing(strokes, {begin, end, reservations, deadlines, timed, fps}) {
   if (!strokes.length) return [];
   // Keep each authored stroke on screen for at least two frames. Reveal speed
@@ -97,4 +101,4 @@ function checkRenderedNarration(file, report) {
   return auditMeasuredSilence(result.stderr, report);
 }
 
-module.exports = {afterPauseEdits, fitSpokenDrawing, auditSpokenTimeline, auditMeasuredSilence, checkRenderedNarration};
+module.exports = {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditSpokenTimeline, auditMeasuredSilence, checkRenderedNarration};

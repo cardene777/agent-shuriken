@@ -1,11 +1,18 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {afterPauseEdits, fitSpokenDrawing, auditMeasuredSilence, auditSpokenTimeline} =
+const {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditMeasuredSilence, auditSpokenTimeline} =
   require('../engine/scripts/spoken-drawing.cjs');
 
 test('quiet cuts preserve spoken boundaries by shifting later phrase times', () => {
   assert.equal(afterPauseEdits(.5, [[0, .25], [1, 2]]), .25);
   assert.equal(afterPauseEdits(3, [[0, .25], [1, 2]]), 1.75);
+});
+
+test('the closing hold starts at the end of speech rather than the clip padding', () => {
+  const cue = {start: 60, end: 183};
+  const clip = {seconds: 4.1, speechEdit: {ends: 4.048}};
+  assert.equal(spokenEndFrame(cue, clip, 30), 182);
+  assert.equal(spokenEndFrame(cue, {seconds: 4.1}, 30), 183);
 });
 
 test('strokes speed up to fit narration but cannot cross a pause or exceed the speed limit', () => {

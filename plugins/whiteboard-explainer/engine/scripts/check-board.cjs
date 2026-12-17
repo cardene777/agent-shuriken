@@ -1,4 +1,5 @@
 const {getLength, getPointAtLength, getSubpaths} = require('@remotion/paths');
+const {join, resolve} = require('node:path');
 const {boardTimelineState, boards, videoBoards, inFocus, isPan, FPS, titleBoards} = require('./board-model.cjs');
 const {readStory, selectStory} = require('./story.cjs');
 const {checkBoardContent, checkDrawSpeed} = require('./check-video.cjs');
@@ -12,11 +13,11 @@ const {pageFrameProblems, singlePageCamera} = require('../src/videos/whiteboard/
 const people = require('../src/videos/whiteboard/board/pictureStoryboard');
 const {pictureChecks, framingChecks, arrowChecks, arrowEndpointChecks, stackChecks, containerChecks} = require('./readability.cjs');
 const story = readStory();
+require('./script-terms.cjs').checkProjectTerms(join(__dirname, '..'));
 if (process.argv[2] === '--chapter') {
   const {authoredChapter, checkAuthoredBoards} = require('./authored-chapter.cjs');
   const authored = authoredChapter();
   if (authored?.chapter.id === process.argv[3] && process.argv.length === 4) {
-    const {join, resolve} = require('node:path');
     const {existsSync, readFileSync} = require('node:fs');
     const review = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '../out/review');
     const ledger = join(__dirname, '../approved.json');

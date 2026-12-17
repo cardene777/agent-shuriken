@@ -54,7 +54,7 @@ score-triples-2 score-triples-3 score-triples-4 score-triples-5
 
 score-triples-6 score-triples-7
 
-集まった組の中で、同じ人を指す二つの名前が別々の箱に残る。二つの箱の間に問いを置く。
+集まった組の中で、同じ人を指す二つの名前が別々のノードに残る。二つのノードの間に問いを置く。
 
 ## 次は文を丸ごと読む
 

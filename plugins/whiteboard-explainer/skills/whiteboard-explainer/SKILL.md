@@ -15,6 +15,8 @@ Talk to the user in the language they write in.
 4. Make one free whiteboard drawing per part at its natural size and aspect ratio. Give branches and other relationships room when they must be seen together. Keep a simple idea small. Put unrelated material in its own drawing and review each drawing with its narration and structure.
 5. Plan the camera after the drawings are approved. Frame the completed drawing on one screen whenever its lettering remains readable.
 
+Use the field's established terms in narration and on the board. Explain each term once in plain language at its first use. Record each term, its defining phrase and cue in `terms.json`, along with any shape words being replaced. Check narration in chapter order for first use and reject the listed shape words. For example, introduce a name in a frame as a node and then call it a node.
+
 Open with the shared chapter number, title and underline alone. Erase that card with the outlined eraser before the first content caption. Between separate illustrations, erase with that same tool and begin the next drawing in place.
 
 Compose the finished part with its heading before the first stroke. Draw every item at its final location and hold that camera through the entire drawing, including pauses between cues. The only exception is one recorded pull-back when the current frame cannot contain the new ink. Pull back before drawing it. Center the finished ink on the whole 16:9 frame within 1.5% of each axis. Keep ink at least 24 px above the subtitle band and board text at least 32 px at 1920×1080. Check all settled frames for drift and subtitle clearance. Intermediate ink can be asymmetrical as the drawing grows.
