@@ -3,6 +3,7 @@ import {iconStrokes} from './board/icons';
 import {getLength, getPointAtLength, getTangentAtLength} from '@remotion/paths';
 import {createContext, useContext, useId, type ReactNode} from 'react';
 import {Label, Stage} from '../styles-v2/frame';
+import {kinds, type DrawingTool} from './board/drawingTools.cjs';
 
 export const ink = '#273940';
 export const teal = '#137e92';
@@ -32,10 +33,26 @@ export function pathSamples(d: string) {
 
 export const PresentationMarker = createContext(false);
 export const SmoothMarkerPath = createContext(false);
+export const ActiveDrawingTool = createContext<DrawingTool>('fine-ink');
 
-export function MarkerTip({x, y, color, angle = -48}: Point & {color: string; angle?: number}) {
+export function MarkerTip({x, y, color, angle = -48, tool: requestedTool}: Point &
+  {color: string; angle?: number; tool?: DrawingTool}) {
   const presentation = useContext(PresentationMarker);
-  return <g data-marker-tip="" transform={`translate(${x} ${y}) rotate(${angle})${presentation ? ' scale(1.6)' : ''}`}>
+  const inheritedTool = useContext(ActiveDrawingTool);
+  const tool = requestedTool ?? inheritedTool;
+  const transform = `translate(${x} ${y}) rotate(${angle})${presentation ? ' scale(1.6)' : ''}`;
+  if (tool === kinds.reference) return <g data-marker-tip="" data-drawing-tool={tool} transform={transform}>
+    <path d="M0 0 4-8H14V8H4Z" fill="#edbd27" stroke={ink} strokeWidth="1.3"/>
+    <rect x="13" y="-11" width="52" height="22" rx="4" fill="#fff1ab" stroke={ink} strokeWidth="1.5"/>
+    <path d="M22-10H30V10H22Z M55-10H60V10H55Z" fill="#d5a928"/>
+  </g>;
+  if (tool === kinds.judgment) return <g data-marker-tip="" data-drawing-tool={tool} transform={transform}>
+    <path d="M0 0 8-3 16-4V4L8 3Z" fill="#a63f23"/>
+    <path d="M15-4H21V4H15Z" fill={ink}/>
+    <rect x="20" y="-6" width="36" height="12" rx="5" fill="#bd5335" stroke={ink} strokeWidth="1.4"/>
+    <path d="M23-4H34" stroke="#f9e1d7" strokeWidth="1.5" strokeLinecap="round"/>
+  </g>;
+  return <g data-marker-tip="" data-drawing-tool={tool} transform={transform}>
     <path d="M0 0 7 -4 11 -5V5L7 4Z" fill={color}/>
     <path d="M10 -5H17V5H10Z" fill={ink}/>
     <rect x="16" y="-7" width="36" height="14" rx="4" fill="#fcfcf7" stroke={ink} strokeWidth="1.4"/>

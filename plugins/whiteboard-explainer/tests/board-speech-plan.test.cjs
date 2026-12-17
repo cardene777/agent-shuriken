@@ -3,7 +3,7 @@ const test = require('node:test');
 const {speechBoardTiming} = require('../engine/scripts/board-speech-plan.cjs');
 const {planBoard, previewFrames} = require('../engine/src/videos/whiteboard/board/accumulatingBoard.cjs');
 
-test('a reference draws its two underlines within the verified phrase and holds after speech', () => {
+test('a reference highlights both names within the verified phrase and holds after speech', () => {
   const stops = [{id: 'cue', text: 'two names', pointsTo: [{phrase: 'two names', markIds: ['a', 'b']}]}];
   const clips = {cue: {text: 'two names', seconds: 2, trials: [{status: 'match'}]}};
   const shots = Array.from({length: 20}, (_, i) => ({i: 0, readingFrame: i < 5 ? undefined : i - 5}));

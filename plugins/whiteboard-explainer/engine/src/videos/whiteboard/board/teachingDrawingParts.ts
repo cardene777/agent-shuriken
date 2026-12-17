@@ -1,6 +1,7 @@
 import {createElement} from 'react';
 import {getLength, getTangentAtLength} from '@remotion/paths';
 import {enclosure, icon, label, leftLabel, pen, type Stroke} from '../part1/chapterCore';
+import {kinds} from './drawingTools.cjs';
 import {PathArrow, Trace, arrowGeometry, arrowStrokePath, boxBoundary, writingWidth, type IconName, type Point} from '../kit';
 import {researcherCharacter, type PictureInk} from './pictureStoryboard';
 import {sourceHighlightColor, SourceHighlight, type EntityKind} from './entityPalette';
@@ -243,7 +244,11 @@ export function pairMark(id: string, x: number, y: number, scale = 1) {
 }
 
 export function resultMark(id: string, mark: '×' | '✓' | '＝？', x: number, y: number, size = bodySize * 1.5) {
-  return {...letter(id, mark, x, y, size, boardAccent), connectorAnchor: true as const};
+  return {...letter(id, mark, x, y, size, boardAccent), tool: kinds.judgment, connectorAnchor: true as const};
+}
+
+export function judgmentStroke(id: string, d: string, width = 10): Stroke {
+  return {...pen(id, d, boardAccent, width), tool: kinds.judgment};
 }
 
 export function toolPart(id: string, name: string, x: number, y: number): PictureInk[] {

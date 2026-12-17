@@ -30,11 +30,12 @@ if (number === 3) await copyFile(join(source, 'chapter-three.json'), join(projec
 for (const name of ['chapterThreeStoryboard.tsx', 'accumulatingChapter.tsx', moduleName + '.tsx']) {
   await copyFile(join(source, 'src', name), join(project, 'src', name));
 }
-for (const name of ['accumulatingBoard.cjs', 'accumulatingBoard.d.cts', 'teachingDrawingParts.ts', 'BoardWipe.tsx', 'PresentationChrome.tsx', 'ArrowPart.tsx', 'arrowDesign.cjs', 'arrowDesign.d.cts', 'brushProfile.cjs', 'brushProfile.d.cts']) {
+for (const name of ['accumulatingBoard.cjs', 'accumulatingBoard.d.cts', 'teachingDrawingParts.ts', 'BoardWipe.tsx', 'PresentationChrome.tsx', 'ArrowPart.tsx', 'arrowDesign.cjs', 'arrowDesign.d.cts', 'brushProfile.cjs', 'brushProfile.d.cts', 'DrawingTools.tsx', 'drawingTools.cjs', 'drawingTools.d.cts']) {
   const path = join('src/videos/whiteboard/board', name);
   await copyFile(join(engine, path), join(project, path));
 }
 await copyFile(join(engine, 'src/videos/whiteboard/kit.tsx'), join(project, 'src/videos/whiteboard/kit.tsx'));
+await copyFile(join(engine, 'src/videos/whiteboard/part1/chapterCore.tsx'), join(project, 'src/videos/whiteboard/part1/chapterCore.tsx'));
 const entryPoint = join(project, 'src/accumulatingChapterEntry.ts');
 await writeFile(entryPoint, `import {registerRoot} from 'remotion';\nimport {ContinuousRoot} from './${moduleName}';\nregisterRoot(ContinuousRoot);\n`);
 const stillsOnly = process.argv.includes('--stills-only');

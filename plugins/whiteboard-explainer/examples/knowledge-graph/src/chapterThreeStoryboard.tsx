@@ -15,7 +15,7 @@ import {entityPalette, type EntityKind} from './videos/whiteboard/board/entityPa
 import {referenceIllustration} from './videos/whiteboard/board/referenceIllustrations';
 import {
   boardAccent, boardInk, connector, documentStack, facingConnector, highlightedSentence,
-  letter, paperSheet, sentenceTypeHighlights, signpostBanner, symbol,
+  judgmentStroke, letter, paperSheet, sentenceTypeHighlights, signpostBanner, symbol,
 } from './videos/whiteboard/board/teachingDrawingParts';
 
 const {material, terms} = story.example;
@@ -149,8 +149,8 @@ function factTable(id: string, relation: string, examples: string[][] = [[terms.
 
 function judgment(id: string) {
   return part(id, [
-    pen(id + '-one', 'M-38 -38Q-11 -15 36 38', boardAccent, 10),
-    pen(id + '-two', 'M39 -32Q3 0 -35 42', boardAccent, 10),
+    judgmentStroke(id + '-one', 'M-38 -38Q-11 -15 36 38'),
+    judgmentStroke(id + '-two', 'M39 -32Q3 0 -35 42'),
   ], {role: 'symbol'});
 }
 
@@ -220,14 +220,14 @@ const scenes = [
   ],
   [
     () => view('flow', [[factTable('scored', '発見した')],
-      [illustratedIcon('confidence', '確からしさ', 'table', 208)]]),
+      [illustratedIcon('confidence', '確かさ', 'table', 208)]]),
     () => view('cycle', [[publication('nell', 'NELL', 2010, 573, 400), publication('known', '確かさが高い組', null, 520, 400)]],
       [right('nell', 'known'), {from: 'known', to: 'nell', direction: 'left', label: '学ぶ'}]),
     () => view('flow', [trio('reading', 1.18), [publication('vault', 'Knowledge Vault', 2014, 690)]],
       trio('reading').map(doc => down(doc.id, 'vault'))),
     () => view('flow', [[pier('pierre'), flask('radium')],
       [boxed('certain', '発見した　確か', 500), boxed('uncertain', '講演した　要確認', 531)]]),
-    () => process('DeepDive', '点付きの組'),
+    () => process('DeepDive', '確かさ付きの組'),
     () => process('動詞と事実'),
     () => view('comparison', [[illustrated('marie', terms.marie, 'peep-bun', 320, labelWidth(terms.marie)),
       illustrated('alias', terms.alias, 'peep-curls', 320, labelWidth(terms.marie))]], [], {mirrors: true}),

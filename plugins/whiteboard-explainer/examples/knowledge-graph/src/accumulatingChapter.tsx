@@ -7,6 +7,8 @@ import {drawSchedule} from './videos/whiteboard/board/boardInk';
 import {BoardWipe, sketchedEraserAsset} from './videos/whiteboard/board/BoardWipe';
 import {openEnclosure} from './videos/whiteboard/board/continuousSheet';
 import {letter, boardAccent, boardInk} from './videos/whiteboard/board/teachingDrawingParts';
+import {DrawingToolSheet, pointingMarker} from './videos/whiteboard/board/DrawingTools';
+import {kinds, markerBand, type DrawingKind} from './videos/whiteboard/board/drawingTools.cjs';
 import {type Stroke} from './videos/whiteboard/part1/chapterCore';
 import {boardLayoutProblems, labelSpacingProblems, boxSpacingProblems, drawingClearanceProblems, eraserForFrame, relationPath, planBoard, previewFrames, type Camera, type PreviewFrame, type Relation} from './videos/whiteboard/board/accumulatingBoard.cjs';
 import {Trace, writingWidth} from './videos/whiteboard/kit';
@@ -22,7 +24,8 @@ const {boxed} = boardParts;
 type Part = ReturnType<typeof boxed>;
 export type Point = {x: number; y: number};
 type Ink = {anchor: Point; routeOrigin?: Point; area: string; role?: 'title' | 'teaser' | 'enclosure'; strokes: Stroke[]; discardable?: boolean; bounds?: Camera; arrow?: ReturnType<typeof designArrow>; ports?: ArrowBox[]; obstacles?: string[]; requires?: string[];
-  arrowArea?: string; relation?: Relation | 'straight'; text: {bounds: Camera; text: string}[]};
+  kind?: DrawingKind; pointedText?: {bounds: Camera; color: string};
+  arrowArea?: string; relation?: Relation | 'straight'; text: {bounds: Camera; text: string; color: string}[]};
 export type Cue = {id: string; text: string; area: string; mode: string; add: string[]; reuse?: string[]; erase?: string[]; focus?: Point;
   duringPan?: string[]; addAt?: Record<string, string[]>; eraseAt?: Record<string, string[]>; compare?: string[]; evidence?: string; extent?: Camera;
   eraseBeforePan?: boolean; revisit?: boolean; pointsTo?: {phrase: string; target: string; markIds: string[]}[];
@@ -42,7 +45,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     const anchor = {x: origin.x + x, y: origin.y + y};
     const text = strokes.flatMap(stroke => {
       const mark = stroke.mark;
-      return mark?.kind === 'text' && mark.text ? [{text: mark.text, bounds: {
+      return mark?.kind === 'text' && mark.text ? [{text: mark.text, color: stroke.textColor ?? boardInk, bounds: {
         x: anchor.x + (mark.x - mark.w / 2) * scale, y: anchor.y + (mark.y - mark.h / 2) * scale,
         width: mark.w * scale, height: mark.h * scale,
       }}] : [];
@@ -62,12 +65,15 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       </>,
     })), scale);
     ink[key].anchor = {x: areas[area].x + x, y: areas[area].y + y};
+    if (item.role === 'symbol' && item.strokes.some(stroke => stroke.tool === kinds.judgment)) ink[key].kind = 'judgment';
     ink[key].bounds = {x: ink[key].anchor.x - b.width * scale / 2, y: ink[key].anchor.y - b.height * scale / 2,
       width: b.width * scale, height: b.height * scale};
     return key;
   }
-  function words(key: string, area: string, text: string, x: number, y: number, size = 54, color = boardInk) {
-    addStrokes(key, area, x, y, [letter(key, text, 0, 0, size, color)]);
+  function words(key: string, area: string, text: string, x: number, y: number, size = 54, color = boardInk,
+      kind: DrawingKind = 'ink') {
+    addStrokes(key, area, x, y, [{...letter(key, text, 0, 0, size, color), tool: kinds[kind]}]);
+    ink[key].kind = kind;
     const w = writingWidth(text, size), h = size * 1.25;
     ink[key].bounds = {x: ink[key].anchor.x - w / 2, y: ink[key].anchor.y - h / 2, width: w, height: h};
     return key;
@@ -75,7 +81,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
   type Side = 'left' | 'right' | 'top' | 'bottom';
   type Port = [id: string, side: Side, offset?: number] | Point;
   function edge(key: string, area: string, relation: Relation | 'straight', source: Port, target: Port, caption?: string,
-      color = boardInk, labelLift = 70, custom?: (from: Point, to: Point) => string) {
+      color = boardInk, labelLift = 70, custom?: (from: Point, to: Point) => string, judgment = false) {
     const origin = areas[area];
     const local = ({x, y}: Point) => ({x: x - origin.x, y: y - origin.y});
     function port(endpoint: Port, clearance: number) {
@@ -99,8 +105,11 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     const design = designArrow({id: key, kind, d: custom?.(from.point, to.point) ?? (kind === 'straight' ? straight : kind === 'sweep' ? sweeping : kind === 'fan' ? branch : relationPath(kind, from.point, to.point)),
       source: from.box?.id, target: to.box?.id ?? 'open-target'});
     const x = (from.point.x + to.point.x) / 2, y = (from.point.y + to.point.y) / 2;
-    const stroke: Stroke = {id: key, weight: 1, inkLength: design.proof.length, draw: p => <ArrowPart design={design} progress={p} color={color}/>};
-    addStrokes(key, area, 0, 0, [stroke, ...(caption ? [letter(key + '-label', caption, x, y - labelLift, 49, color)] : [])]);
+    const tool = judgment ? kinds.judgment : kinds.ink;
+    const stroke: Stroke = {id: key, weight: 1, tool, inkLength: design.proof.length,
+      draw: p => <ArrowPart design={design} progress={p} color={color}/>};
+    addStrokes(key, area, 0, 0, [stroke, ...(caption ? [{...letter(key + '-label', caption, x, y - labelLift, 49, color), tool}] : [])]);
+    if (judgment) ink[key].kind = 'judgment';
     ink[key].anchor = {x: origin.x + x, y: origin.y + y};
     ink[key].arrow = design;
     ink[key].arrowArea = area;
@@ -190,14 +199,15 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     const markIds = labels.map((name, i) => {
       const text = item.text.filter(mark => mark.text === name);
       if (text.length !== 1) throw new Error('Point to one exact board label: ' + name);
-      const {x, y, width, height} = text[0].bounds;
+      const band = markerBand(text[0].bounds);
       const key = [target, phrase, i].join('-');
-      const by = y + height - 3;
-      addStrokes(key, item.area, x - area.x, by - area.y, [pen(key,
-        `M0 0 Q${width / 2} 3 ${width} 0`, boardAccent, 6)]);
+      addStrokes(key, item.area, band.x - area.x, band.y + band.height / 2 - area.y,
+        [pointingMarker(key, band.width, band.height)]);
       ink[key].discardable = true;
       ink[key].requires = [target];
-      ink[key].bounds = {x, y: by - 3, width, height: 8};
+      ink[key].bounds = band;
+      ink[key].kind = 'reference';
+      ink[key].pointedText = text[0];
       return key;
     });
     return {target, phrase, markIds};
@@ -296,6 +306,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
        ink: Object.fromEntries(Object.entries(ink).map(([id, item]) =>
       [id, {anchor: item.anchor, area: item.area, role: item.role, bounds: item.bounds, discardable: item.discardable, text: item.text, arrow: item.arrow?.proof, ports: item.ports, relation: item.relation,
         arrowArea: item.arrowArea, shaft: item.arrow?.shaft, routeOrigin: item.routeOrigin, obstacles: item.obstacles, requires: item.requires,
+        kind: item.kind ?? 'ink', tools: item.strokes.map(stroke => stroke.tool ?? kinds.ink), pointedText: item.pointedText,
         arrowLabels: item.arrowArea ? item.text.map(({bounds: b, text}) => ({
           id: text, x: b.x + b.width / 2 - areas[item.arrowArea!].x,
           y: b.y + b.height / 2 - areas[item.arrowArea!].y, w: b.width, h: b.height,
@@ -359,6 +370,8 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       return <>
         <Composition id="continuous-plan" width={1920} height={1080} fps={fps} durationInFrames={1}
           component={Plan} defaultProps={{data: evidence}}/>
+        <Composition id="drawing-tool-sheet" width={1920} height={1080} fps={fps} durationInFrames={1}
+          component={DrawingToolSheet}/>
         <Composition id="continuous-stops" width={1920} height={1080} fps={fps} durationInFrames={stops.length}
           component={Board} defaultProps={{view: 'stops' as const}}/>
         <Composition id="continuous-motion" width={1920} height={1080} fps={fps} durationInFrames={motion.length}

@@ -68,15 +68,15 @@ const tablePoints = [
   pointAt('triple-table', 'この2つの名前', [terms.pierre, terms.radium]),
   pointAt('triple-table', '「発見した」の例', ['発見した']),
 ];
-const underlineIds = tablePoints.flatMap(point => point.markIds);
-cue(2, 2, 'facts', 'read', [words('same-people', 'facts', '同じ名前が出る文', 961, 340, 54), ...underlineIds],
+const markerIds = tablePoints.flatMap(point => point.markIds);
+cue(2, 2, 'facts', 'read', [words('same-people', 'facts', '同じ名前が出る文', 961, 340, 54), ...markerIds],
   {reuse: ['triple-table'], pointsTo: tablePoints});
 cue(2, 3, 'learning', 'pan', [
   head(2, 'learning', '', -10), place('examples', 'learning', illustratedIcon('examples', '学ぶ例', 'book', 145), 950, 302, .70),
   ...[472, 950, 1428].map((x, i) =>
     place('sample-doc-' + i, 'learning', document('sample-doc-' + i, 0, .93), x, 764, .76)),
   ...fan('example-branch', 'learning', 'examples', ['sample-doc-0', 'sample-doc-1', 'sample-doc-2'], 569),
-], {erase: discard('same-people', ...underlineIds), eraseBeforePan: true});
+], {erase: discard('same-people', ...markerIds), eraseBeforePan: true});
 cue(2, 4, 'wording', 'return', [
   place('learned', 'wording', boxed('learned', '「発見した」と見分ける', 650), 491, 900, .77),
   bindLabel('learned-tether', 'wording', 'verb-0', 'learned'),
@@ -88,7 +88,7 @@ cue(2, 6, 'learning', 'read', [place('false-example', 'learning',
   place('false-cross', 'learning', judgment('false-cross'), 1582, 882, .69)]);
 ink['false-example'].discardable = true;
 ink['false-cross'].discardable = true;
-cue(3, 0, 'learning', 'read', [words('certainty', 'learning', '組ごとに確かさの点', 944, 882, 65)],
+cue(3, 0, 'learning', 'read', [words('certainty', 'learning', '組ごとに確かさを付ける', 944, 882, 65)],
   {erase: ['false-example', 'false-cross'], reuse: ['examples']});
 const exampleNotes = discard('mintz', 'certainty');
 cue(3, 1, 'papers', 'return', [head(3, 'papers', '', -12), place('nell', 'papers', publication('nell', 'NELL', 2010, 510), 480, 460, .83),
@@ -113,23 +113,23 @@ cue(3, 2, 'papers', 'read', [
   edge('combine', 'papers', 'merging', {x: 437, y: 530}, ['vault', 'left']),
 ], {erase: discard('nell', 'certain')});
 cue(3, 3, 'papers', 'read', [
-  place('score', 'papers', boxed('score', '組ごとの点', 373), 960, 323, .78),
+  place('score', 'papers', boxed('score', '組ごとの確かさ', 440), 960, 323, .78),
   place('rated-pierre', 'papers', boxed('rated-pierre', terms.pierre, 495), 455, 625, .87),
   place('rated-radium', 'papers', boxed('rated-radium', terms.radium, 325), 1460, 625, .93),
   edge('rated-discovery', 'papers', 'relation', ['rated-pierre', 'right', -25], ['rated-radium', 'left', -25],
     '発見した　確か', entityPalette.thing, 101),
   edge('rated-lecture', 'papers', 'repetition', ['rated-pierre', 'right', 32], ['rated-radium', 'left', 32],
-    '講演した　要確認', boardAccent, -147),
+    '講演した　要確認', boardAccent, -147, undefined, true),
 ], {erase: discard('vault', 'reading-0', 'reading-1'),
-  onDemand: [{phrase: '確からしさの点を出しました', ids: ['rated-pierre', 'rated-radium', 'rated-discovery', 'rated-lecture']}]});
+  onDemand: [{phrase: '確かさを求めました', ids: ['rated-pierre', 'rated-radium', 'rated-discovery', 'rated-lecture']}]});
 cue(3, 4, 'papers', 'read', [place('deepdive', 'papers', boxed('deepdive', 'DeepDive', 425), 960, 330, .86)],
   {reuse: ['rated-pierre'], erase: discard('score')});
-cue(3, 5, 'papers', 'read', [place('result', 'papers', boxed('result', '点付きの組', 468), 960, 330, .84)],
+cue(3, 5, 'papers', 'read', [place('result', 'papers', boxed('result', '確かさ付きの組', 468), 960, 330, .84)],
   {reuse: ['rated-pierre', 'rated-radium'], erase: discard('deepdive')});
 cue(3, 6, 'facts', 'return', [
   place('alias', 'facts', illustrated('alias', terms.alias, 'peep-curls', 279), 1465, 340, .66),
   place('marie', 'facts', illustrated('marie', terms.marie, 'peep-bun', 279), 455, 340, .66),
-  words('separate', 'facts', '＝？', 960, 382, 69, boardAccent),
+  words('separate', 'facts', '＝？', 960, 382, 69, boardAccent, 'judgment'),
 ], {reuse: ['triple-table'], erase: discard('result'), eraseBeforePan: true,
   onDemand: [{phrase: 'キュリー夫人', ids: ['alias']}, {phrase: 'マリー・キュリー', ids: ['marie']}]});
 cue(3, 7, 'papers', 'return', [teaser('papers', 'following', '次の章　文を読むモデル', 315, .86)], {reuse: ['rated-pierre']});

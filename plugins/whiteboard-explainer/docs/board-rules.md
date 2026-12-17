@@ -146,7 +146,7 @@ For board arrows, project the sampled shaft used for drawing through each final 
 
 Leave at least one label text height from a label box outline to an unrelated illustration. Use the same approved resting cameras for both voices. Reuse local verified recordings at their measured speech boundaries, then check each decoded cue against its WAV and each rendered rest against the approved still.
 
-Attach accent underlines to the exact existing labels named by the spoken phrase. Align each stroke to verified word boundaries. Add newly introduced details during their own cue, including portraits drawn on a return to an existing table. Wait at least 0.6 seconds after speech and drawing are complete before moving the camera. Wipe one-use citations and other temporary marks from the current view and redraw in that space where useful.
+Sweep the chisel highlighter across the exact existing labels named by the spoken phrase. Align it to verified word boundaries. Audit the named drawing tool, both ends of the rendered span within 8 px and the highlighted text at 4.5:1 or higher. Add newly introduced details during their own cue, including portraits drawn on a return to an existing table. Wait at least 0.6 seconds after speech and drawing are complete before moving the camera. Wipe one-use citations and other temporary marks from the current view and redraw in that space where useful.
 
 Declare which parts each connector, label, or accent mark depends on. The wipe removes every dependent mark, including arrowheads, and removes the heading if the whole area is cleared. Compare the first fully wiped frame with an independent rendering of the surviving ink. Use the finished preview frame when that event appears in a preview.
 

@@ -18,6 +18,7 @@ const {video, container} = require(join(engine, 'scripts/browser-encode.json'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {overviewFrameDiff, overviewFrameProblems} = require(join(engine, 'scripts/retained-overview.cjs'));
 const {captionRegion} = require(join(engine, 'src/videos/whiteboard/board/captionLayout.cjs'));
+const {markerContrast, toolProblems} = require(join(engine, 'src/videos/whiteboard/board/drawingTools.cjs'));
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const ffmpeg = args => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args]);
 const proof = await json(join(board, 'checks.json'));
@@ -45,6 +46,13 @@ try {
   const design = (await selectComposition({...browserArgs, id: 'continuous-plan'})).defaultProps.data;
   if (JSON.stringify(design.ink) !== JSON.stringify(proof.plan.ink)) throw new Error('Sample must use the audited art');
   const fps = design.deliveryFps;
+  const toolSheet = await selectComposition({...browserArgs, id: 'drawing-tool-sheet'});
+  await renderStill({...browserArgs, composition: toolSheet, output: join(board, 'pen-kinds.png')});
+  const toolAudit = Object.entries(design.ink).flatMap(([id, {kind, tools, bounds, pointedText}]) => [...new Set(tools)]
+    .map(tool => ({id, tool, kind, problems: toolProblems({kind, tool, mark: bounds,
+      target: pointedText?.bounds, textColor: pointedText?.color})})));
+  const invalidTools = toolAudit.filter(entry => entry.problems.length);
+  if (invalidTools.length) throw new Error('Incorrect drawing tools: ' + JSON.stringify(invalidTools));
   const pace = stop => design.paceFrames[stops.indexOf(stop)];
   const natural = [{i: 0}, ...previewFrames(stops, pace, stops.length, Object.fromEntries(stops.map(stop => [stop.id, 0])))];
   const plan = speechBoardTiming(stops, natural, clips, phraseRanges, design.paceFrames, fps);
@@ -93,22 +101,35 @@ try {
     for (const [id, mark] of Object.entries(plan.pointing)) {
       const cue = cues.find(item => item.id === mark.cue);
       if (!cue) continue;
-      const {camera} = stops[index(mark.cue)], scale = 1920 / camera.width;
-      const box = proof.plan.ink[id].bounds;
-      const x = Math.max(0, Math.floor((box.x - camera.x) * scale) - 3);
-      const y = Math.max(0, Math.floor((box.y - camera.y) * scale) - 3);
-      const width = Math.ceil(box.width * scale) + 6, height = Math.ceil(box.height * scale) + 6;
-      function accentCount(at) {
-        const rgb = ffmpeg(['-ss', (at / fps).toFixed(6), '-i', file, '-frames:v', '1', '-vf',
-          `format=rgb24,crop=${width}:${height}:${x}:${y}`, '-f', 'rawvideo', '-']);
-        let count = 0;
-        for (let i = 0; i < rgb.length; i += 3) if (rgb[i] - rgb[i + 1] > 48 && rgb[i] - rgb[i + 2] > 45) count++;
-        return count;
+      const stop = stops[index(mark.cue)], {camera} = stop, scale = 1920 / camera.width;
+      const {bounds: box, pointedText, tools, kind} = design.ink[id];
+      const ref = stop.pointsTo.find(point => point.markIds.includes(id));
+      if (!design.ink[ref.target].text.some(text => JSON.stringify(text) === JSON.stringify(pointedText))) {
+        throw new Error('Marker span is detached from the referenced ink: ' + id);
       }
-      const before = accentCount(cue.start + mark.start - 1);
+      const spanProblems = toolProblems({kind, tool: tools[0], mark: box, target: pointedText.bounds,
+        textColor: pointedText.color, scale});
+      if (spanProblems.length) throw new Error(spanProblems.join(', ') + ': ' + id);
+      const left = (box.x - camera.x) * scale, top = (box.y - camera.y) * scale;
+      const x = Math.floor(left) - 10, y = Math.floor(top) - 6;
+      const width = Math.ceil(box.width * scale) + 21, height = Math.ceil(box.height * scale) + 13;
+      function rgbAt(at) {
+        return ffmpeg(['-ss', (at / fps).toFixed(6), '-i', file, '-frames:v', '1', '-vf',
+          `format=rgb24,crop=${width}:${height}:${x}:${y}`, '-f', 'rawvideo', '-']);
+      }
+      const before = rgbAt(cue.start + mark.start - 1);
       const completed = cue.start + mark.start + mark.frames - 1;
-      if (accentCount(completed) <= before + 5) throw new Error('Missing visible accent mark during ' + mark.phrase);
-      visiblePoints.push({id, frame: completed, phrase: mark.phrase});
+      const after = rgbAt(completed);
+      const columns = Array(width).fill(0);
+      for (let i = 0; i < after.length; i += 3) {
+        if (after[i] >= 225 && after[i + 2] < before[i + 2] - 25) columns[(i / 3) % width]++;
+      }
+      const tolerance = Math.max(3, Math.round(box.height * scale * .18));
+      const first = columns.findIndex(n => n >= tolerance);
+      const last = columns.findLastIndex(n => n >= tolerance);
+      const maxEdgeErrorPx = Math.max(Math.abs(first + x - left), Math.abs(last + 1 + x - (left + box.width * scale)));
+      if (first < 0 || maxEdgeErrorPx > 8) throw new Error('Marker span differs on video: ' + id + ' ' + maxEdgeErrorPx);
+      visiblePoints.push({id, frame: completed, phrase: mark.phrase, maxEdgeErrorPx, contrast: markerContrast(pointedText.color)});
     }
     const expected = Object.values(plan.pointing).filter(mark => cues.some(cue => cue.id === mark.cue)).length;
     const evidence = {spokenBoardActions: visiblePoints.length === expected && plan.settle / fps >= .6 &&
@@ -137,16 +158,19 @@ try {
     if (overviewFrameProblems(diff).length) throw new Error('Ink remained after erase: ' + stop.id + ' ' + JSON.stringify(diff));
     auditedWipes.push({id: stop.id, fromPreview: !!exported, ...diff});
   }
-  const evidence = {spokenBoardActions: spokenChecks.every(Boolean), completeErasePasses: auditedWipes.length > 0};
+  const evidence = {spokenBoardActions: spokenChecks.every(Boolean), completeErasePasses: auditedWipes.length > 0,
+    namedDrawingTools: toolAudit.some(mark => mark.kind === 'reference') && toolAudit.some(mark => mark.kind === 'judgment')};
   verifyApprovals(ledger, evidence, 'sample', {features: ['focused-board']});
-  await writeFile(join(board, 'erase-checks.json'), JSON.stringify({auditedWipes, evidence}, null, 2) + '\n');
+  await writeFile(join(board, 'erase-checks.json'), JSON.stringify({auditedWipes, toolAudit, evidence}, null, 2) + '\n');
   const page = join(dirname(board), 'ch3-board.html');
   const directory = encodeURIComponent(board.split('/').at(-1));
   const section = `<section id="spoken-sample"><h2>音声付きの見本</h2>
-    <h3>表の下線と、戻ってから描く人物</h3>
+    <h3>表のマーカーと、戻ってから描く人物</h3>
     <video controls playsinline preload="metadata" src="${directory}/fact-table-preview.mp4"></video>
     <h3>黒板消しと章末の全体図</h3>
-    <video controls playsinline preload="metadata" src="${directory}/ending-preview.mp4"></video></section>`;
+    <video controls playsinline preload="metadata" src="${directory}/ending-preview.mp4"></video>
+    <h3>描く道具</h3><a href="${directory}/pen-kinds.png"><img src="${directory}/pen-kinds.png"
+      width="1920" height="1080" alt="細字ペン、マーカー、赤ペンの描線と見た目"></a></section>`;
   const html = (await readFile(page, 'utf8')).replace(/<section id="spoken-sample">[\s\S]*?<\/section>/, '');
   await writeFile(page, html.replace('<main>', '<main>\n' + section));
 } finally {

@@ -53,6 +53,8 @@ Pass a position, expression and scale. Draw screen, stand and face. The question
 
 ## Highlighted sentence
 
+Use the fine pen for lettering, outlines, arrows and illustrations. The red pen shares the ink brush profile and uses red ink and a red barrel for judgments. For timed references to existing words, use the yellow chisel highlighter. Its flat-ended stroke is about 90% of the text height, with a slight change in pressure and a translucent multiply blend. Show its wider sprite at the active tip. Keep each end within 8 px of the referenced span and verify text contrast of at least 4.5:1.
+
 Pass exact text as ordered spans, the centre, and which spans to emphasize. Write from left to right at body size and keep the sentence on one line.
 
 ![Highlighted sentence](assets/parts/sentence.webp)

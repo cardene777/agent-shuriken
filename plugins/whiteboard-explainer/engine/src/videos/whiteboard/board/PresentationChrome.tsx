@@ -1,5 +1,5 @@
 import type {Stroke} from '../part1/chapterCore';
-import {PresentationMarker} from '../kit';
+import {ActiveDrawingTool, PresentationMarker} from '../kit';
 import {drawSchedule} from './boardInk';
 import {teachingHeading} from './teachingParts';
 import {drawTitle, headingText, titleBoards} from './videoTitles';
@@ -33,6 +33,10 @@ export function sectionHeading({id, text}: Heading) {
 export function PresentationInk({strokes, progress, legacyPace, paceFps = 30}: {
   strokes: readonly Stroke[]; progress: number; legacyPace?: boolean; paceFps?: number;
 }) {
+  const draw = (stroke: Stroke, amount: number) =>
+    <ActiveDrawingTool.Provider key={stroke.id} value={stroke.tool ?? 'fine-ink'}>
+      {stroke.draw(stroke.progressAt?.(amount) ?? amount)}
+    </ActiveDrawingTool.Provider>;
   if (legacyPace && progress > 0 && progress < 1) {
     const schedule = drawSchedule(strokes, 0, paceFps);
     const end = progress * (schedule.at(-1)?.end ?? 0);
@@ -40,7 +44,7 @@ export function PresentationInk({strokes, progress, legacyPace, paceFps = 30}: {
     return <PresentationMarker.Provider value>{schedule.map(({stroke, start, end: stop}, index) => {
       if (index > active) return null;
       const amount = index < active ? 1 : Math.max(.001, Math.min(.999, (end - start) / (stop - start)));
-      return <g key={stroke.id}>{stroke.draw(stroke.progressAt?.(amount) ?? amount)}</g>;
+      return draw(stroke, amount);
     })}</PresentationMarker.Provider>;
   }
   const weight = (stroke: Stroke) => Math.max(.75, stroke.weight);
@@ -54,7 +58,7 @@ export function PresentationInk({strokes, progress, legacyPace, paceFps = 30}: {
       const amount = atNextStroke ? .001 :
         progress === 1 ? 1 : Math.max(0, Math.min(1, (end - position) / length));
       position += length;
-      return amount > 0 ? <g key={stroke.id}>{stroke.draw(stroke.progressAt?.(amount) ?? amount)}</g> : null;
+      return amount > 0 ? draw(stroke, amount) : null;
     })}
   </PresentationMarker.Provider>;
 }

@@ -1,6 +1,7 @@
 import {getBoundingBox, getLength} from '@remotion/paths';
 import {iconStrokes} from '../board/icons';
 import {type ReactNode} from 'react';
+import {type DrawingTool} from '../board/drawingTools.cjs';
 import {
   PathArrow, PenIcon, SpeechBubble, Trace, Writing,
   arrowGeometry, arrowStrokePath, boxBoundary, boxSidePort, iconBoundary, outline, speechOutline, writingWidth,
@@ -53,6 +54,8 @@ export type Route = {
 
 export type Stroke = {
   id: string;
+  tool?: DrawingTool;
+  textColor?: string;
   weight: number;
   writingGroup?: string;
   depicts?: string;
@@ -107,6 +110,7 @@ export function label(
   return marked({
     id,
     weight: 1 + Array.from(text).length / 9,
+    textColor: color,
     writeOn: true,
     mark: {
       id,
