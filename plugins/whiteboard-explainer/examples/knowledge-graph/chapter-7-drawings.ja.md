@@ -163,12 +163,13 @@
     [
       "method",
       [
-        "search"
+        "search",
+        "write"
       ],
       [
         "introduced-label",
-        "RAG",
-        687,
+        "この流れがRAG",
+        970,
         445,
         44,
         "ink"
@@ -305,11 +306,12 @@
     [
       "method",
       [
-        "graph"
+        "graph",
+        "evidence"
       ],
       [
         "introduced-label",
-        "GraphRAG",
+        "この流れがGraphRAG",
         743,
         460,
         44,
@@ -576,7 +578,12 @@
         "arrow",
         "M464 451 Q501 331 601 220.5",
         "arc",
-        "place"
+        "place",
+        [
+          "研究先を確認",
+          305,
+          325
+        ]
       ]
     ],
     [
@@ -589,7 +596,12 @@
         "arrow",
         "M1024 451 Q987 331 887 220.5",
         "arc",
-        "award"
+        "award",
+        [
+          "受賞者を特定",
+          1170,
+          325
+        ]
       ]
     ]
   ],
@@ -848,7 +860,7 @@
         321,
         329,
         "ink",
-        "answer",
+        null,
         {
           "size": 47,
           "height": 94

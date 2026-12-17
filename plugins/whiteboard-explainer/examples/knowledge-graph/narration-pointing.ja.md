@@ -78,6 +78,12 @@
       "define-kinds-2",
       "使ってよいノードと矢印",
       "rule-0"
+    ],
+    [
+      10,
+      "names-remain-1",
+      "このように",
+      "result-0-line-0"
     ]
   ],
   "6": [

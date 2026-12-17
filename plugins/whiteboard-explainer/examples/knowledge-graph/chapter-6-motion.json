@@ -71,13 +71,12 @@
       "marie",
       "pierre",
       "award",
-      "paris",
-      "lab",
       "shared-award-marie",
       "shared-award-pierre"
     ],
     "decide-identity-2": [
-      "work"
+      "work",
+      "paris"
     ],
     "decide-identity-3": [
       "wrong",
@@ -88,10 +87,8 @@
     ],
     "decide-identity-5": [
       "firm",
-      "contradiction",
       "hold",
       "supports",
-      "conflicting-clue",
       "defer"
     ],
     "decide-identity-6": [
@@ -213,12 +210,8 @@
         "confidence-0-rim"
       ],
       "defer-0": [
-        "contradiction-0-rim",
+        "firm-1-rim",
         "hold-0-rim"
-      ],
-      "conflicting-clue-0": [
-        "confidence-0-rim",
-        "contradiction-0-rim"
       ],
       "check-records-0": [
         "hold-0-rim",

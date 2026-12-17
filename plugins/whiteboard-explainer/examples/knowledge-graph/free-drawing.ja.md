@@ -26,7 +26,7 @@ verb-triples-5 verb-triples-6 verb-triples-7
 
 split-relations-1 split-relations-2
 
-同じ問いから三つの言い回しに枝分かれし、どれをたどるか迷う形にする。
+ピエール・キュリーとラジウムを、同じ意味を表す三つの別の矢印で結ぶ。
 
 ## 分かっている事実で教える
 
@@ -91,6 +91,7 @@ score-triples-8
   "mintz": "ミンツたち",
   "factTable": "事実の表",
   "sameNames": "両方の名前で集める",
+  "tryNow": "今試すなら",
   "decide": "どの矢印？",
   "learnByReading": "ウェブを読む",
   "high": "信頼度が高い組",

@@ -37,6 +37,10 @@ The still and video commands bundle locally and run a Chromium browser on the sa
 
 `python3 scripts/conte.py rule-pattern` writes editable SVG storyboard panels for that scene. `python3 scripts/subset-font.py /path/to/font.ttf` uses an existing FontTools installation with WOFF2 support to write a subset of a local font to `out/story-font.woff2`. The default board uses system fonts.
 
+## Visual review records
+
+The gate reads the chapter Markdown review log and, before video production and delivery, the owner's still decision in `approved.json`. Each chapter entry in `stillApprovals` has a `decision` of `approved` or `waived`, the approved still review `round`, and a short `evidence` description of the owner's decision. This record is local to the project. The gate neither sends media nor launches the reviewer. The production skill gives reviewers the local artifacts and records their results. See the [review points](review-points.md) and [owner feedback index](owner-feedback.md).
+
 ## Narration
 
 In Japanese, use *tsūru* for software and services and *raiburari* for libraries in captions, narration, board labels, and credits. Reserve *dōgu* for physical implements. The story check flags software names followed by *to iu dōgu*. See the [Japanese wording guidance](how-it-works.ja.md).

@@ -29,8 +29,7 @@
     "7": {
       "a-0": ["extract-0-rim", "types-0-rim"],
       "b-0": ["types-0-rim", "merge-0-rim"],
-      "c-0": ["merge-0-rim", "read-0-rim"],
-      "stalled-0": ["stalled-1-rim", "stalled-2-rim"]
+      "c-0": ["merge-0-rim", "read-0-rim"]
     },
     "8": {
       "handoff-0": ["documents-2", "names-0-rim"]
@@ -58,8 +57,7 @@
       "read-out-0": ["pair-person-0-rim", "pair-object-0-rim"]
     },
     "6": {
-      "author-paper-0": ["author-0", "proposal-0-sheet"],
-      "try-0": ["proposal-0-sheet", "tool-0-rim"]
+      "author-paper-0": ["author-0", "proposal-0-sheet"]
     },
     "7": {
       "known-2": ["known-0-rim", "known-1-rim"],
@@ -108,13 +106,12 @@
       "prize-relation": ["prize-subject-border", "prize-object-border"]
     },
     "3": {
-      "reverb-follows": ["textrunner-sheet", "reverb-sheet"],
-      "corenlp-follows": ["reverb-sheet", "corenlp-tool-border"]
+      "reverb-follows": ["textrunner-sheet", "reverb-sheet"]
     },
     "4": {
-      "variant-one": ["ambiguous-question-border", "discovered-variant-border"],
-      "variant-two": ["ambiguous-question-border", "found-variant-border"],
-      "variant-three": ["ambiguous-question-border", "identified-variant-border"]
+      "variant-one": ["ambiguous-question-border", "ambiguous-radium-border"],
+      "variant-two": ["ambiguous-question-border", "ambiguous-radium-border"],
+      "variant-three": ["ambiguous-question-border", "ambiguous-radium-border"]
     },
     "5": {
       "fact-to-examples": ["fact-table", "example-0-4"],

@@ -111,9 +111,7 @@
       "inspect"
     ],
     "check-evidence-6": [],
-    "names-remain-1": [
-      "person-kind"
-    ],
+    "names-remain-1": [],
     "names-remain-2": [
       "marie",
       "wife"
@@ -288,7 +286,10 @@
     {
       "part": 4,
       "ink": "schema/=schema-0",
-      "about": ["rule", "schema/=schema-0-rim"],
+      "about": [
+        "rule",
+        "schema/=schema-0-rim"
+      ],
       "cue": "define-kinds-2",
       "phrase": "\u30b9\u30ad\u30fc\u30de\u3068\u547c\u3073\u307e\u3059",
       "introduction": true

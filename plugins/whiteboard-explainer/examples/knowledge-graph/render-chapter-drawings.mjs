@@ -15,7 +15,7 @@ const rootRequire = createRequire(join(project, 'package.json'));
 const engine = resolve(example, '../../engine');
 const {freeDrawingChapters, authoredLines} = rootRequire(join(engine, 'scripts/authored-chapter.cjs'));
 const {headingProblems} = rootRequire(join(engine, 'scripts/free-drawing-reading-order.cjs'));
-const {requireStepReview} = rootRequire(join(engine, 'scripts/review-gate.cjs'));
+const {requireChapterStepReview} = rootRequire(join(engine, 'scripts/review-gate.cjs'));
 const {build} = createRequire(rootRequire.resolve('@remotion/bundler'))('esbuild');
 const story = JSON.parse(await readFile(join(example, 'story.json'), 'utf8'));
 const css = (await readFile(join(review, 'ch3-free-drawing.html'), 'utf8')).match(/<style>([\s\S]*?)<\/style>/u)?.[1];
@@ -89,7 +89,7 @@ try {
     const reviewed = freeDrawingChapters(example).find(item => item.chapter.number === Number(number));
     const chapter = reviewed?.chapter ?? story.chapters[Number(number) - 1];
     if (!chapter) throw new Error('No configured drawing chapter: ' + number);
-    if (reviewed) requireStepReview(await readFile(join(example, 'review-log', reviewed.reviewLog), 'utf8'), 3);
+    requireChapterStepReview(example, reviewed?.reviewLog ?? `ch${number}.md`, chapter.id, 3);
     const captions = reviewed ? new Map(authoredLines(chapter).map(({id, text}) => [id, text])) : captionsFor(chapter);
     let parts;
     if (reviewed) {

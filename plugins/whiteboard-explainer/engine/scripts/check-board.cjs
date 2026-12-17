@@ -25,8 +25,8 @@ if (process.argv[2] === '--chapter') {
       const folder = join(review, authored.chapter.approvedStills);
       const plan = JSON.parse(readFileSync(join(folder, 'plan.json'), 'utf8'));
       const {verifyFinalDrawings} = require('./check-final-drawings.cjs');
-      const {requireStepReview} = require('./review-gate.cjs');
-      requireStepReview(readFileSync(join(__dirname, '../review-log', authored.reviewLog), 'utf8'), 4);
+      const {requireChapterStepReview} = require('./review-gate.cjs');
+      requireChapterStepReview(join(__dirname, '..'), authored.reviewLog, authored.chapter.id, 4);
       const hashes = JSON.parse(readFileSync(join(__dirname, '../approved-final-frames.json'), 'utf8'));
       const count = verifyFinalDrawings(folder, plan.rests, hashes[authored.chapter.number]);
       if (!plan.readingOrder.groups || plan.readingOrder.problems.length || plan.connectorEnds.problems.length) {

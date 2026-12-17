@@ -10,22 +10,22 @@
     ["read",["source","pattern"],["arrow","M280 227 H495","straight"]],
     ["extract",["pattern","result"],["arrow","M745 227 H937","straight","thing"]]
   ]},
-  {"title":"三つの文書から一万の文書へ","lines":["1:1-2"],"structure":"三枚を手で読む例から、一万の山をコンピューターに渡す例へ進む。まだ名前とつながりを見分けられないことを、コンピューターの疑問符で示す。","art":[
+  {"title":"人が読める量を超えたら","lines":["1:1-2"],"structure":"三枚を手で読む例から、一万の山をコンピューターに渡す例へ進む。まだ名前とつながりを見分けられないことを、コンピューターの疑問符で示す。","art":[
     ["small",[],["icon","paper",132,180,95],["icon","paper",249,180,95],["icon","paper",366,180,95],
-      ["text","人が読む",249,292,41]],
-    ["large",[],["stack",720,200,0.93,5],["text","1万",720,337,51]],
+      ["text","少ないときは人が読む",249,292,41]],
+    ["large",[],["stack",720,200,0.93,5],["text","1万の文書",720,337,51]],
     ["reader",[],["robot",1190,197,"question",0.85],["text","名前？　つながり？",1190,375,38]],
     ["more",["small","large"],["arrow","M429 184 H562","straight"]],
     ["delegate",["large","reader"],["arrow","M869 195 H1048","straight"]]
   ]},
-  {"title":"文の型と空欄","lines":["1:3-4"],"structure":"文書1の原文を書いてから、人、場所、物を色で指し示す。原文の該当語から下の型の空欄へ、互いに交わらない線を結ぶ。","art":[
+  {"title":"当てはまる言葉を空欄に入れる","lines":["1:3-4"],"structure":"文書1の原文を書いてから、人、場所、物を色で指し示す。原文の該当語から下の型の空欄へ、互いに交わらない線を結ぶ。","art":[
     ["example",[],["doc","文書1","$research",688,168,1330]],
     ["slots",[],["box","人",400,435,160,"person"],["text","は",522,435,36],["box","場所",650,435,170,"place"],
       ["text","で",784,435,36],["box","物",914,435,155,"thing"],["text","を研究した",1120,435,39]],
     ["person",["example","slots"],["arrow","M418 251 Q414 320 400 384","arc","person"]],
     ["place",["example","slots"],["arrow","M670 251 Q662 315 650 384","straight","place"]],
     ["thing",["example","slots"],["arrow","M832 251 Q842 316 914 384","arc","thing"]],
-    ["type",["slots"],["introduced-label","文の型",738,574,41,"award"],["underline","M660 610 Q740 616 816 610","award"]]
+    ["type",["slots"],["introduced-label","当てはめる型",738,574,39,"award"],["underline","M660 610 Q740 616 816 610","award"]]
   ]},
   {"title":"空欄に入った語を図にする","lines":["2:1-2"],"structure":"文書1に型を当てて名前を拾う。三つのノードを描いてから、マリー・キュリーからパリ大学と放射能にそれぞれ矢印を引く。","art":[
     ["source",[],["doc","文書1","$research",686,149,1330]],
@@ -45,12 +45,12 @@
     ["pair-object",[],["box","ラジウム",1080,550,221,"thing"]],
     ["read-out",["pair-person","pair-object"],["arrow","M637 550 H956","straight","thing",["発見した",791,501]]]
   ]},
-  {"title":"ハーストの論文とspaCy","lines":["2:5"],"structure":"ハーストの論文を提案者の横に添え、紙からspaCyへ矢印を引いて型を自分で試せることを示す。","art":[
+  {"title":"ハーストの論文とspaCy","lines":["2:5"],"structure":"ハーストの論文を提案者の横に添え、論文は分類を拾う研究として示す。spaCyは現在型を試せる道具として別に添える。","art":[
     ["author",[],["person","peep-curls","ハースト",175,239]],
-    ["proposal",[],["paper","下位語",1992,572,245,350]],
+    ["proposal",[],["paper","分類を拾う",1992,572,245,350]],
     ["author-paper",["author","proposal"],["line","M226 250 Q310 243 397 244"]],
-    ["tool",[],["box","spaCy",1170,245,286,"ink","tool"]],
-    ["try",["proposal","tool"],["arrow","M762 246 H1013","straight","ink",["自分の型を試す",887,193]]]
+    ["tool",["proposal"],["icon","tool",870,149,105],["text","spaCy",870,244,48]],
+    ["try",["tool"],["text","型を試せる道具",941,312,37]]
   ]},
   {"title":"分かっている組で別の文を探す","lines":["3:1-3"],"structure":"ピエール・キュリーとラジウムの分かっている組を起点にする。両方の名で別の文書を探し、見つかった一文を下に置く。","art":[
     ["manual",["known"],["text","型を書き足す",660,-42,41,"ink"]],
@@ -81,11 +81,11 @@
     ["source-rule",["again","dipre","snowball"],["line","M309 425 Q325 384 420 383 H605 Q638 383 651 362 Q664 383 696 383 H886 Q987 383 1015 431","award"]]
   ]},
   {"title":"間違った組が増えるしくみ","lines":["3:7"],"structure":"誤った型から出た組が、次に二つになるところを上から順に示す。矢印はそれぞれの組へ独立して伸ばす。","art":[
-    ["wrong",[],["box","人 と 物",650,105,270,"ink"],["cross",837,105,22]],
-    ["first",[],["box","間違った組",650,336,280,"thing"]],
+    ["wrong",[],["box","誤った型",650,105,270,"ink"],["cross",837,105,22]],
+    ["first",[],["box","最初の誤った組",650,336,310,"thing"]],
     ["first-link",["wrong","first"],["arrow","M650 156 V283","straight"]],
-    ["left",[],["box","間違った組",375,594,280,"thing"]],
-    ["right",[],["box","間違った組",925,594,280,"thing"]],
+    ["left",[],["box","別の誤った組",375,594,310,"thing"]],
+    ["right",[],["box","さらに別の組",925,594,310,"thing"]],
     ["grow-left",["first","left"],["arrow","M601 386 Q540 467 404 543","branch"]],
     ["grow-right",["first","right"],["arrow","M699 386 Q760 467 896 543","branch"]]
   ]},
@@ -105,8 +105,8 @@
     ["meet-place",["marie","paris"],["arrow","M477 159 Q649 110 869 110","branch","place",["研究した場所",676,82]]],
     ["meet-thing",["marie","matter"],["arrow","M477 191 Q676 237 883 237","branch","thing",["研究した",677,258]]],
     ["wife",[],["box","キュリー夫人",271,418,351,"person"]],
-    ["question",["marie","wife"],["line","M271 209 Q267 298 271 381","person"],["text","＝？",361,312,51,"person"],
-      ["text","後の章で解く",550,312,34]],
+    ["question",["marie","wife"],["dashed-line","M271 209 V381","thing"],["text","＝？",361,298,51,"thing"],
+      ["text","後の章で解く",550,298,34]],
     ["prize",[],["box","ノーベル物理学賞",1006,418,401,"award"]],
     ["award",["wife","prize"],["arrow","M461 418 H791","straight","award",["1903年に受けた",628,370]]],
     ["pierre",["wife"],["box","ピエール・キュリー",271,566,436,"person"]],
@@ -118,8 +118,7 @@
     ["different",["sentence"],["line","M880 147 V292","thing"],["cross",936,219,27]],
     ["pattern",["different"],["box","人",362,315,156,"person"],["text","は",490,315,37],
       ["box","物",621,315,157,"thing"],["text","を見つけた",879,315,42]],
-    ["next",["pattern"],["text","次の章　型を決めずに拾う",710,427,41,"award"],
-      ["underline","M540 469 Q710 478 880 469","award"]]
+    ["next",["pattern"],["text","次の章　型を決めずに拾う",710,427,37,"thing"]]
   ]}
 ]
 ~~~

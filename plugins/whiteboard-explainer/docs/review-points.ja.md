@@ -1,55 +1,57 @@
 # 工程ごとに見直す項目
 
-一つの工程の成果物を作り、この一覧で見直します。
-指摘を直し、すべて合格したら次へ進みます。
-作成に関わっていない確認者がいれば、成果物とこの一覧を渡します。
-章は一つずつ進めます。
+章を一つずつ進めます。各工程で生成、見直し、修正、再確認を行い、指摘0件で次へ進みます。本人の指摘は[対応表](owner-feedback.ja.md)から一件ずつ引けます。
 
-`review-log/<chapter>.md`に、工程、回、項目、指摘、修正、結果の順で表を書きます。
-結果には`open`か`pass`を記し、直した指摘は次の回で閉じます。
-初回から通った項目も、修正の列に検査結果や確認した成果物を書きます。
-工程を始める前に、作業用のプロジェクトで`node scripts/review-gate.cjs <記録> <次の工程番号>`を実行します。
-納品前には番号を6とします。
+`review-log/<chapter>.md`に工程、回、役、項目、指摘、修正または根拠、結果の順で記録します。役は`generator`、`independent`、`first-viewer`、結果は`open`か`pass`です。段3と段5は、現在の回に両レビュー役の合格が必要です。直した回には両役がその成果物を見直します。
+工程の前に、作業用プロジェクトで`node scripts/review-gate.cjs <記録> <次の工程番号>`を実行します。動画の開始には5、納品には6を指定し、末尾に`<approved.json> <章ID>`を渡します。
 
 ## 1. 台本
 
 | 項目 | 確認 |
 |---|---|
-| `sources` | 誰でも読める論文や原典を開き、発表年と執筆者と本文を照合します。作例にはその旨を添え、実際の出来事や計測結果と区別します。 |
-| `japanese` | 日本語ライティングスキルの決まりで音読します。専門外の人に分かる文にし、分野で定着した語を一度だけ説明します。グラフでは「ノード」、評価では「信頼度」を使い、「箱」などの形の呼び名は使いません。台本と再生前に読める確認ページの文を用語検査に通します。 |
-| `continuity` | 人名、用語、色、人物の絵を前の章と照合します。前の問いから始め、話のつながりを確かめ、次の問いで終えます。 |
-| `captions` | 読み上げと字幕を同じ文にします。共通の一行字幕で幅を測り、収まらないときは句点で台詞を分けます。 |
+| <a id="sources"></a>`sources` | 誰でも読める論文や原典を開き、発表年と執筆者と本文を照合します。作例にはその旨を添え、実際の出来事や計測結果と区別します。 [OF-039](owner-feedback.ja.md#of-039) [OF-081](owner-feedback.ja.md#of-081) [OF-082](owner-feedback.ja.md#of-082) |
+| <a id="japanese"></a>`japanese` | 日本語ライティングスキルの決まりで音読します。専門外の人に分かる文にし、分野で定着した語を一度だけ説明します。グラフでは「ノード」、評価では「信頼度」を使い、「箱」などの形の呼び名は使いません。台本と再生前に読める確認ページの文を用語検査に通します。 [OF-079](owner-feedback.ja.md#of-079) [OF-080](owner-feedback.ja.md#of-080) |
+| <a id="continuity"></a>`continuity` | 人名、用語、色、人物の絵を前の章と照合します。前の問いから始め、話のつながりを確かめ、次の問いで終えます。 [OF-083](owner-feedback.ja.md#of-083) [OF-084](owner-feedback.ja.md#of-084) |
+| <a id="captions"></a>`captions` | 読み上げと字幕を同じ文にします。共通の一行字幕で幅を測り、収まらないときは句点で台詞を分けます。 [OF-032](owner-feedback.ja.md#of-032) [OF-033](owner-feedback.ja.md#of-033) [OF-034](owner-feedback.ja.md#of-034) |
 
 ## 2. 区切りと構造
 
 | 項目 | 確認 |
 |---|---|
 | `breaks` | 台本から始め、話が切り替わる箇所で分けます。全台詞を一度ずつ読み上げ順に割り当てます。 |
-| `structure` | 各部分で何と何がどう関わるかを1〜2行で書き、図がその関係を伝えるか確かめます。 |
-| `scope` | 一部分を自由な一枚の絵にします。一緒に見る必要があるものが多いときに大きく描き、別の説明は別の絵にします。 |
+| <a id="structure"></a>`structure` | 各部分で何と何がどう関わるかを1〜2行で書き、図がその関係を伝えるか確かめます。 [OF-015](owner-feedback.ja.md#of-015) [OF-058](owner-feedback.ja.md#of-058) [OF-059](owner-feedback.ja.md#of-059) [OF-063](owner-feedback.ja.md#of-063) |
+| <a id="scope"></a>`scope` | 一部分を自由な一枚の絵にします。一緒に見る必要があるものが多いときに大きく描き、別の説明は別の絵にします。 [OF-016](owner-feedback.ja.md#of-016) [OF-017](owner-feedback.ja.md#of-017) [OF-018](owner-feedback.ja.md#of-018) [OF-021](owner-feedback.ja.md#of-021) |
 
 ## 3. 静止画
 
 | 項目 | 確認 |
 |---|---|
-| `artwork` | 書き出した全静止画と一覧を見ます。承認済みの絵、手描きの線、色を使い、関連するものを近くに置きます。小さすぎる絵、広すぎる空白、散った要素を探します。最初は章番号と題だけにします。 |
-| `lettering` | 元のゴシック体を使い、文字の大きさと4.5:1以上のコントラストを測ります。見出しは図の内容を短く表します。句点や読点、直下の文との重複を検査します。問いに答える部分では問いを見出しにします。 |
-| `geometry` | 描いた線や文字の境界で重なり、浮いた線、別のものに近いラベルを検査します。矢印の先端、接続先、曲がり方を確かめ、合流と分岐は独立した矢印にします。赤い×は長さの等しい二本で描き、丸い箇条書きの点は字面の高さの40〜50%にします。浮いたノードを置かず、一つずつ矢印か引き出し線の接続を確かめます。見出し、対象に添えるラベル、出典の文書、表や型の欄は、何に属するかが配置で伝わるようにします。説明の補足は対象のそばに添えるか、箇条書きにします。 |
+| <a id="artwork"></a>`artwork` | 書き出した全静止画と一覧を見ます。承認済みの絵、手描きの線、色を使い、関連するものを近くに置きます。小さすぎる絵、広すぎる空白、散った要素を探します。最初は章番号と題だけにします。 [OF-012](owner-feedback.ja.md#of-012) [OF-013](owner-feedback.ja.md#of-013) [OF-014](owner-feedback.ja.md#of-014) [OF-026](owner-feedback.ja.md#of-026) [OF-035](owner-feedback.ja.md#of-035) [OF-036](owner-feedback.ja.md#of-036) [OF-037](owner-feedback.ja.md#of-037) [OF-038](owner-feedback.ja.md#of-038) [OF-044](owner-feedback.ja.md#of-044) [OF-046](owner-feedback.ja.md#of-046) [OF-062](owner-feedback.ja.md#of-062) |
+| <a id="lettering"></a>`lettering` | 元のゴシック体を使い、文字の大きさと4.5:1以上のコントラストを測ります。見出しは図の内容を短く表します。句点や読点、直下の文との重複を検査します。問いに答える部分では問いを見出しにします。 [OF-028](owner-feedback.ja.md#of-028) [OF-029](owner-feedback.ja.md#of-029) [OF-030](owner-feedback.ja.md#of-030) [OF-031](owner-feedback.ja.md#of-031) [OF-040](owner-feedback.ja.md#of-040) [OF-064](owner-feedback.ja.md#of-064) |
+| <a id="geometry"></a>`geometry` | 描いた線や文字の境界で重なり、浮いた線、別のものに近いラベルを検査します。矢印の先端、接続先、曲がり方を確かめ、合流と分岐は独立した矢印にします。赤い×は長さの等しい二本で描き、丸い箇条書きの点は字面の高さの40〜50%にします。浮いたノードを置かず、一つずつ矢印か引き出し線の接続を確かめます。見出し、対象に添えるラベル、出典の文書、表や型の欄は、何に属するかが配置で伝わるようにします。説明の補足は対象のそばに添えるか、箇条書きにします。 [OF-001](owner-feedback.ja.md#of-001) [OF-011](owner-feedback.ja.md#of-011) [OF-022](owner-feedback.ja.md#of-022) [OF-041](owner-feedback.ja.md#of-041) [OF-042](owner-feedback.ja.md#of-042) [OF-043](owner-feedback.ja.md#of-043) [OF-045](owner-feedback.ja.md#of-045) [OF-047](owner-feedback.ja.md#of-047) [OF-048](owner-feedback.ja.md#of-048) [OF-051](owner-feedback.ja.md#of-051) [OF-052](owner-feedback.ja.md#of-052) [OF-053](owner-feedback.ja.md#of-053) [OF-054](owner-feedback.ja.md#of-054) [OF-055](owner-feedback.ja.md#of-055) [OF-056](owner-feedback.ja.md#of-056) [OF-057](owner-feedback.ja.md#of-057) [OF-060](owner-feedback.ja.md#of-060) [OF-061](owner-feedback.ja.md#of-061) [OF-065](owner-feedback.ja.md#of-065) [OF-066](owner-feedback.ja.md#of-066) [OF-067](owner-feedback.ja.md#of-067) |
 | `visual-reference` | 第1〜3章の承認済みの絵と並べ、原寸で読みやすさ、主従、線の太さ、絵の質、余白の使い方を確かめます。 |
 
 ## 4. 動きと画角
 
 | 項目 | 確認 |
 |---|---|
-| `camera` | 描画途中と停止時の書き出し画像を見ます。見出し込みの完成図を横長16:9の画面全体の中央に置き、ずれは縦横とも1.5%以内にします。字幕帯から24画素以上離します。描き始めから完成時の位置に描き、画角を固定します。収まらない描き足しの前だけ、理由を記録して一度引けます。別の絵に移るときは黒板消しで消します。 |
-| `ink-order` | 章題だけを書き、消してから説明を始めます。文字、マーカーの順と、ラベルや注記を読み上げの句で書くことを確かめます。番号、上下、左右、年代の順に描きます。線は本来の接続先の双方が完成してから引き、途中の画面にも行き先のない線を残しません。 |
-| `speech-timing` | 手元で音素を照合した音声を使います。台詞の発声から1秒以内に内容を描き始め、既出の言葉にはマーカーを引きます。見出しだけの台詞も検出します。マーカーやラベルの開始は句の発声から0.15秒以内に合わせます。無音中はペンを止め、台詞間は0.6秒以内にします。消す箇所と最後の止め画も検査します。 |
+| <a id="camera"></a>`camera` | 描画途中と停止時の書き出し画像を見ます。見出し込みの完成図を横長16:9の画面全体の中央に置き、ずれは縦横とも1.5%以内にします。字幕帯から24画素以上離します。描き始めから完成時の位置に描き、画角を固定します。収まらない描き足しの前だけ、理由を記録して一度引けます。別の絵に移るときは黒板消しで消します。 [OF-002](owner-feedback.ja.md#of-002) [OF-003](owner-feedback.ja.md#of-003) [OF-004](owner-feedback.ja.md#of-004) [OF-005](owner-feedback.ja.md#of-005) [OF-006](owner-feedback.ja.md#of-006) [OF-007](owner-feedback.ja.md#of-007) [OF-008](owner-feedback.ja.md#of-008) [OF-009](owner-feedback.ja.md#of-009) [OF-010](owner-feedback.ja.md#of-010) [OF-019](owner-feedback.ja.md#of-019) [OF-020](owner-feedback.ja.md#of-020) |
+| <a id="ink-order"></a>`ink-order` | 章題だけを書き、消してから説明を始めます。文字、マーカーの順と、ラベルや注記を読み上げの句で書くことを確かめます。番号、上下、左右、年代の順に描きます。線は本来の接続先の双方が完成してから引き、途中の画面にも行き先のない線を残しません。 [OF-024](owner-feedback.ja.md#of-024) [OF-025](owner-feedback.ja.md#of-025) [OF-027](owner-feedback.ja.md#of-027) [OF-049](owner-feedback.ja.md#of-049) [OF-050](owner-feedback.ja.md#of-050) [OF-068](owner-feedback.ja.md#of-068) [OF-069](owner-feedback.ja.md#of-069) [OF-070](owner-feedback.ja.md#of-070) [OF-071](owner-feedback.ja.md#of-071) |
+| <a id="speech-timing"></a>`speech-timing` | 手元で音素を照合した音声を使います。台詞の発声から1秒以内に内容を描き始め、既出の言葉にはマーカーを引きます。見出しだけの台詞も検出します。マーカーやラベルの開始は句の発声から0.15秒以内に合わせます。無音中はペンを止め、台詞間は0.6秒以内にします。消す箇所と最後の止め画も検査します。 [OF-072](owner-feedback.ja.md#of-072) [OF-073](owner-feedback.ja.md#of-073) [OF-074](owner-feedback.ja.md#of-074) [OF-075](owner-feedback.ja.md#of-075) |
 
 ## 5. 動画
 
 | 項目 | 確認 |
 |---|---|
-| `video-evidence` | 両音声の動画から2秒ごとの一覧と、印、注記、消去、移動の直前と直後を抜き出して見ます。板書、字幕、画角固定、他の絵の混入、無音、ペン、最後の画面、再生形式の検査を回します。 |
-| `both-voices` | 手元の`Irodori`と、制作者が利用を許した承認済みの架空人物の参照音声を使います。両音声の音素、同期、字幕の一致を確かめ、参照音声や重みはコミットしません。 |
-| `regression` | 修正が必要な箇所だけを変更し、全章の全部分を両音声で検査します。触れていない完成画は画素の記録と照合し、以前通った検査も通します。 |
-| `review-player` | 確認ページで各章、各音声を再生し、章と音声の切り替え、字幕時刻、動画ファイルを確かめます。一ページに一章を表示します。音声の表記は再生画面に置かず、手元の許諾表記ファイルに記録します。 |
+| <a id="video-evidence"></a>`video-evidence` | 両音声の動画から2秒ごとの一覧と、印、注記、消去、移動の直前と直後を抜き出して見ます。板書、字幕、画角固定、他の絵の混入、無音、ペン、最後の画面、再生形式の検査を回します。 [OF-023](owner-feedback.ja.md#of-023) [OF-076](owner-feedback.ja.md#of-076) [OF-077](owner-feedback.ja.md#of-077) [OF-078](owner-feedback.ja.md#of-078) |
+| <a id="both-voices"></a>`both-voices` | 手元の`Irodori`と、制作者が利用を許した承認済みの架空人物の参照音声を使います。両音声の音素、同期、字幕の一致を確かめ、参照音声や重みはコミットしません。 [OF-085](owner-feedback.ja.md#of-085) [OF-086](owner-feedback.ja.md#of-086) |
+| <a id="regression"></a>`regression` | 修正が必要な箇所だけを変更し、全章の全部分を両音声で検査します。触れていない完成画は画素の記録と照合し、以前通った検査も通します。 [OF-091](owner-feedback.ja.md#of-091) [OF-092](owner-feedback.ja.md#of-092) [OF-093](owner-feedback.ja.md#of-093) |
+| <a id="review-player"></a>`review-player` | 確認ページで各章、各音声を再生し、章と音声の切り替え、字幕時刻、動画ファイルを確かめます。一ページに一章を表示します。音声の表記は再生画面に置かず、手元の許諾表記ファイルに記録します。 [OF-087](owner-feedback.ja.md#of-087) [OF-088](owner-feedback.ja.md#of-088) [OF-089](owner-feedback.ja.md#of-089) [OF-090](owner-feedback.ja.md#of-090) |
+
+## 初見レビューと本人への提示
+
+| 項目 | 確認 |
+|---|---|
+| <a id="independent"></a>`independent` | 段3と段5は制作に関わらない別の役が必要です。全静止画と両音声の実動画から2秒間隔の一覧、要所の画を見返し、画と話の意味を確かめます。項目と同名の役で結果を記録します。 [OF-094](owner-feedback.ja.md#of-094) |
+| <a id="first-viewer"></a>`first-viewer` | さらに別の役が、台本も計画もレビュー記録も引き継がず、専門外の社長として静止画と両音声版を確認します。見たものから説明を言い直し、理解できない所、違和感、浮いた物、ずれと詰まり、字と見出し、線の意味、説明と描画のない間、章間の食い違いを画か秒と理由で返します。本人の指摘一覧を全件確認し、各IDに合格、指摘あり、対象外と理由を記します。 [OF-095](owner-feedback.ja.md#of-095) [OF-096](owner-feedback.ja.md#of-096) |
+| <a id="owner-handoff"></a>`owner-handoff` | 指摘が0件の静止画の頁だけを本人に見せ、承認か、確認不要という本人の明示を`approved.json`の章の`stillApprovals`に記録してから動画にします。動画も全項目の指摘0件と納品ゲートを確認してから見せます。 [OF-097](owner-feedback.ja.md#of-097) |

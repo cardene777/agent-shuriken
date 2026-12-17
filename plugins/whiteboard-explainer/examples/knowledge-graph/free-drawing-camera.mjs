@@ -22,7 +22,7 @@ export const paths = [
     ['verb-triples-7', 'corenlp', 'tool-link'],
   ]},
   {lines: [
-    ['split-relations-1', 'question', 'discover', 'find', 'identify'], ['split-relations-2'],
+    ['split-relations-1', 'question', 'radium', 'discover', 'find', 'identify'], ['split-relations-2', 'prompt'],
   ]},
   {whole: true, lines: [
     ['learn-from-facts-1', 'heading', 'fact-table/fact-table', 'fact-table/column-one', 'fact-table/column-two'],

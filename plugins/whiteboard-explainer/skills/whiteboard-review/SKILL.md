@@ -7,6 +7,12 @@ description: Review a whiteboard explainer storyboard and its offline scene list
 
 Talk to the user in the language they write in.
 
+## Independent and first-viewer review
+
+Follow the [production review points](../../docs/review-points.md) and [owner feedback index](../../docs/owner-feedback.md). Drawings and rendered videos each need both reviewer roles, with zero open findings in the current round. The first viewer starts without the generation context and receives the rendered stills or both voiced videos with two-second grids and key frames. Give that reviewer the feedback index and withhold the script, plan and review log. Record findings with their drawing or timestamp and what a non-engineer could make of it.
+
+Share drawings only after the visual reviews pass. Record the owner's drawing approval or explicit waiver in `approved.json` before video production. Share videos only after both visual reviews and the delivery gate pass.
+
 ## Composition first
 
 Match the arrow to what the narration relates. Use the named arrow parts in the parts reference, with the same pen as the drawings and clear space between arrowheads and bound parts. Lay out the chapter’s areas left to right and restart each row at the left. Give new marks to the caption’s area, center the title over the board, and keep the teaser in the final area. Use a single outlined eraser for each wipe, and check its identity and the arrow geometry in the approval ledger.

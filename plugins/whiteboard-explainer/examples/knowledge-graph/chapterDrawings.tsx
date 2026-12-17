@@ -22,7 +22,7 @@ type Mark =
   | ['quote', Quote, number, number, number]
   | ['doc', string, Quote, number, number, number, string?, number?]
   | ['arrow', string, 'straight' | 'arc' | 'branch' | 'merge' | 'return', Ink?, [string, number, number]?]
-  | ['line' | 'underline', string, Ink?]
+  | ['line' | 'dashed-line' | 'underline', string, Ink?]
   | ['icon', IconName, number, number, number, Ink?]
   | ['person', 'peep-bun' | 'peep-curls', string, number, number]
   | ['paper', string, number, number, number, number]
@@ -77,6 +77,25 @@ function makeMark(id: string, mark: Mark): Piece[] {
     case 'arrow': {
       const [, d, kind, ink, label] = mark;
       return [...(label ? [letter(id + '-label', ...label, 36, color(ink))] : []), arrow(id, d, kind, color(ink))];
+    }
+    case 'dashed-line': {
+      const [, route, ink] = mark;
+      const length = getLength(route);
+      const dashes = [];
+      for (let start = 0; start < length; start += 31) {
+        const end = Math.min(start + 18, length);
+        const a = getPointAtLength(route, start)!;
+        const b = getPointAtLength(route, end)!;
+        dashes.push({
+          start, end,
+          stroke: pen(id + '-dash-' + start, path('M', a.x, a.y, 'L', b.x, b.y), color(ink), 5),
+        });
+      }
+      return [{...pen(id, route, color(ink), 5),
+        draw: progress => <>{dashes.map(({start, end, stroke}) =>
+          <Fragment key={stroke.id}>
+            {stroke.draw(Math.max(0, Math.min(1, (length * progress - start) / (end - start))))}
+          </Fragment>)}</>}];
     }
     case 'underline':
     case 'line': return [pen(id, mark[1], color(mark[2]), 5)];
@@ -139,9 +158,9 @@ function audit(groups: ReturnType<typeof part>[], source: Group[], name: string)
     }
   }
   for (const [id,, ...marks] of source) for (const mark of marks) {
-    if (mark[0] !== 'arrow' && mark[0] !== 'line') continue;
+    if (mark[0] !== 'arrow' && mark[0] !== 'line' && mark[0] !== 'dashed-line') continue;
     const route = mark[1], length = getLength(route);
-    if (mark[0] === 'line' && (length < 42 || (route.match(/m/ig) ?? []).length !== 1)) {
+    if (mark[0] !== 'arrow' && (length < 42 || (route.match(/m/ig) ?? []).length !== 1)) {
       problems.push(id + ': the leader must be one continuous stroke, at least 42 px long');
     }
     for (let distance = 0; distance < length; distance += 5) {
@@ -160,7 +179,8 @@ export function chapterDrawingParts(title: string, chapterNumber: string, headin
     const groups = source.map(([id, attaches, ...marks]) =>
       part(id, attaches, ...marks.flatMap((mark, i) => makeMark(id + '-' + i, mark).map(stroke =>
         ({...stroke, item: stroke.item ?? id + '-' + i,
-          ...(mark[0] === 'line' ? {connector: true as const, connectorRoute: mark[1]} : {})})))));
+          ...(mark[0] === 'line' || mark[0] === 'dashed-line'
+            ? {connector: true as const, connectorRoute: mark[1]} : {})})))));
     audit(groups, source, heading);
     const art = union(groups.flatMap(group => group.ink.map(bounds)));
     const center = art.x + art.width / 2;

@@ -73,6 +73,12 @@
       "output-object-border",
       "slot",
       "output-verb-border"
+    ],
+    [
+      3,
+      "corenlp-tool-border",
+      "label",
+      "corenlp-robot"
     ]
   ],
   "5": [
@@ -206,18 +212,6 @@
     ],
     [
       7,
-      "paris-0-rim",
-      "label",
-      "award-0-rim"
-    ],
-    [
-      7,
-      "lab-0-rim",
-      "label",
-      "award-0-rim"
-    ],
-    [
-      7,
       "wrong-0-rim",
       "label",
       "cross-0-cross-down"
@@ -245,6 +239,20 @@
       "doc1-0-rim",
       "label",
       "school-0-rim"
+    ]
+  ],
+  "1": [
+    [
+      7,
+      "stalled-1-rim",
+      "list-item",
+      "stalled-0"
+    ],
+    [
+      7,
+      "stalled-2-rim",
+      "list-item",
+      "stalled-0"
     ]
   ]
 }

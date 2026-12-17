@@ -3,6 +3,7 @@ import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import approvals from '../../engine/scripts/approved-proofs.cjs';
+import reviewGate from '../../engine/scripts/review-gate.cjs';
 
 const chapterThree = process.argv[3] === '--chapter-three';
 if (process.argv.length !== (chapterThree ? 4 : 3)) {
@@ -15,6 +16,10 @@ const require = createRequire(join(project, 'package.json'));
 const bundlerRequire = createRequire(require.resolve('@remotion/bundler'));
 const {build} = bundlerRequire('esbuild');
 const source = (await readFile(join(example, chapterThree ? 'free-drawing.ja.md' : 'narration.ja.md'), 'utf8')).trim();
+if (chapterThree) {
+  const {id} = JSON.parse(await readFile(join(example, 'chapter-three.json'), 'utf8'));
+  reviewGate.requireChapterStepReview(example, 'ch3.md', id, 3);
+}
 const [outline, json] = source.split('\n\n' + '\x60'.repeat(3) + 'json\n');
 const words = JSON.parse(json.slice(0, json.lastIndexOf('\n')));
 const [opening, ...beats] = outline.split(/\n\n## /);

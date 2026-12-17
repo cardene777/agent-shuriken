@@ -1,5 +1,32 @@
 {
   "version": 1,
+  "stillApprovals": {
+    "read-with-learned-models": {
+      "decision": "waived",
+      "round": 4,
+      "evidence": "The owner authorized the initial chapters through chapter eight without a confirmation step."
+    },
+    "extract-with-language-models": {
+      "decision": "waived",
+      "round": 2,
+      "evidence": "The owner authorized the initial chapters through chapter eight without a confirmation step."
+    },
+    "resolve-person-names": {
+      "decision": "waived",
+      "round": 2,
+      "evidence": "The owner authorized the initial chapters through chapter eight without a confirmation step."
+    },
+    "answer-with-graph": {
+      "decision": "waived",
+      "round": 2,
+      "evidence": "The owner authorized the initial chapters through chapter eight without a confirmation step."
+    },
+    "compare-methods": {
+      "decision": "waived",
+      "round": 2,
+      "evidence": "The owner authorized the initial chapters through chapter eight without a confirmation step."
+    }
+  },
   "boardReview": {
     "revision": "6949b2fb",
     "chapters": {"what-is-a-graph": 21, "extract-with-rules": 35, "extract-without-patterns": 26, "read-with-learned-models": 26, "extract-with-language-models": 27, "resolve-person-names": 26, "answer-with-graph": 24, "compare-methods": 25},
@@ -9,7 +36,8 @@
   },
   "decisions": [
     {"id":"no-floating-nodes","decision":"Give every graph node a bound arrow or leader. Check boxes independently of declared group attachments and accept other boxes only for a visibly attached label, heading, pattern slot, structured list item or source document.","check":"noFloatingNodes","phase":"sample","feature":"free-drawing-delivery"},
-    {"id":"chapter-step-review","decision":"Review generated narration, structure, drawings, motion and both videos in order. Keep each round in the chapter review log and advance only after all previous review points pass.","check":"chapterStepReview","phase":"sample","feature":"step-reviewed-delivery"},
+    {"id":"chapter-step-review","decision":"Review generated narration, structure, drawings, motion and both videos in order. Require an independent reviewer and a first viewer in the current visual review round before advancing beyond drawings or rendered videos.","check":"chapterStepReview","phase":"sample","feature":"step-reviewed-delivery"},
+    {"id":"owner-still-handoff","decision":"Share stills after both visual reviewers pass. Record the owner's approval or explicit waiver for the current still review round before rendering videos.","check":"ownerStillHandoff","phase":"sample","feature":"reviewed-still-handoff"},
     {"id":"defined-field-terms","decision":"Use established field terms in narration and on the board. Define each term in plain language at its first spoken use. Check the authored terminology list in story order, reject listed shape substitutes in narration, and keep standalone review copy in plain language before playback.","check":"definedFieldTerms","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"gothic-board-lettering","decision":"Use the original system Gothic for board headings, labels, boxes and source text, with the authored sizes and weights and at least 4.5:1 contrast. Keep subtitles in the existing face.","check":"boardLettering","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"visible-group-reading-order","decision":"Draw visibly ordered peers in their numbered, row, column, or timeline order. Complete their lettering before pointing to them at the corresponding spoken phrases.","check":"visibleReadingOrder","phase":"sample","feature":"free-drawing-delivery"},

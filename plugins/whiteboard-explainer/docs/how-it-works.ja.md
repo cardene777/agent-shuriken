@@ -53,6 +53,10 @@
 
 `python3 scripts/conte.py rule-pattern`で、編集できる絵コンテの画像を場面ごとに書き出せます。`python3 scripts/subset-font.py /path/to/font.ttf`は、WOFF2に対応した既存のFontToolsを使い、手元のフォントから話に出る字を`out/story-font.woff2`へ書き出します。既定の板は端末のフォントを使います。
 
+## 目視レビューの記録
+
+検査は章のレビュー記録を読み、動画の制作前と納品前には`approved.json`も読みます。`stillApprovals`の章ごとの記録には`decision`として`approved`か`waived`、承認対象の静止画の`round`、本人の判断を短く記した`evidence`を置きます。成果物と記録は手元のプロジェクトに置きます。検査は動画を送信せず、レビュー役の起動は制作スキルが行います。[レビュー観点](review-points.ja.md)と[本人の指摘の対応表](owner-feedback.ja.md)に従います。
+
 ## 読み上げ
 
 字幕と読み上げと板書と出典では、ソフトウェアやサービスを「ツール」、ライブラリを「ライブラリ」と呼びます。

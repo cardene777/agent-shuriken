@@ -9,7 +9,13 @@ Talk to the user in the language they write in.
 
 ## Review every generation step
 
-Work one chapter at a time. Generate, review and fix the narration, parts and structure, drawings, motion plan, then both rendered videos. Check each phase against the [review points](../../docs/review-points.md) or the [Japanese checklist](../../docs/review-points.ja.md). Record each round in `review-log/<chapter>.md` and pass `scripts/review-gate.cjs` before starting the next step. Review the rendered stills and decoded video contact sheets every two seconds for both voices. Use a separate reviewer without the generation context when one is available. Continue once there are no open findings.
+Work one chapter at a time. Generate, review and fix the narration, structure, drawings, motion plan and both rendered videos. Apply the [review points](../../docs/review-points.md) and the [owner feedback index](../../docs/owner-feedback.md). Record each round with its role in `review-log/<chapter>.md`. Pass `scripts/review-gate.cjs` before advancing.
+
+Require independent and first-viewer reviews at steps 3 and 5. Start the first-viewer reviewer without inherited context. Give them only the stills or both videos, their decoded two-second contact sheets and key frames, and the owner feedback checklist. The reviewer watches as a non-engineer encountering the subject for the first time and returns time, perceived meaning and findings. Review every indexed item. Keep the two roles separate from generation and from each other. If either reviewer cannot inspect the artifacts, leave their point open. After each repair, both review the resulting artifact in the current round.
+
+Show only artifacts whose required reviews have zero open findings. Show the reviewed stills to the owner before rendering either video. Record the owner's approval or explicit waiver for that chapter in `approved.json`. A waiver allows rendering and leaves both visual reviews mandatory. Use the [handoff and delivery gates](../../docs/review-points.md#owner-handoff).
+
+When the owner finds a defect, index it in both languages with its source, review point, and mechanical or named visual check. Add the missing check or review point before closing the finding. A new defect in an old result opens a new review round.
 
 ## Draw the explanation first
 

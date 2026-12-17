@@ -21,7 +21,8 @@
       "different",
       "miss",
       "get-miss",
-      "reject"
+      "reject",
+      "variant-in"
     ],
     "choose-extraction-3": [],
     "choose-extraction-4": [
@@ -79,8 +80,7 @@
     ],
     "choose-retrieval-2": [
       "missing",
-      "cross",
-      "miss"
+      "cross"
     ],
     "choose-retrieval-3": [],
     "choose-retrieval-4": [
@@ -144,6 +144,10 @@
       "get-miss-0": [
         "different-0-rim",
         "miss-0-rim"
+      ],
+      "variant-in-0": [
+        "regular-0-rim",
+        "different-0-rim"
       ]
     },
     "3": {
@@ -204,10 +208,6 @@
       "generate-0": [
         "search-0-rim",
         "reply-0-rim"
-      ],
-      "miss-0": [
-        "documents-0-rim",
-        "missing-0-rim"
       ]
     },
     "7": {

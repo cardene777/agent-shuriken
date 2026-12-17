@@ -1,0 +1,24 @@
+# Chapter 1 review
+
+| Step | Round | Role | Point | Finding | Fix or evidence | Result |
+|---|---|---|---|---|---|---|
+| 1 | 1 | generator | sources | Existing narration and structure retained as the starting point. | Compared the approved teaching story with its notes and public source links. | pass |
+| 1 | 1 | generator | japanese | Existing narration and structure retained as the starting point. | Read the approved narration and kept its established terms. | pass |
+| 1 | 1 | generator | continuity | Existing narration and structure retained as the starting point. | Compared the previous and next teaching activity in the chapter handoff. | pass |
+| 1 | 1 | generator | captions | Existing narration and structure retained as the starting point. | Reviewed matched cues in both existing videos. | pass |
+| 2 | 1 | generator | breaks | Existing narration and structure retained as the starting point. | Compared the existing reviewed chapter drawings and their cue allocations. | pass |
+| 2 | 1 | generator | structure | Existing narration and structure retained as the starting point. | Compared the existing reviewed drawings and stated relationships. | pass |
+| 2 | 1 | generator | scope | Existing narration and structure retained as the starting point. | Preserved the approved drawing boundaries except where a documented repair needs a cue reassignment. | pass |
+| 3 | 1 | independent | independent | The optional failure branch looked like the result of merging. The handoff repeated the large result label. | Original frames reviewed; a corrected artifact requires recheck. | open |
+| 3 | 1 | first-viewer | first-viewer | The optional failure branch looked like the result of merging. The handoff repeated the large result label. | Original frames reviewed; a corrected artifact requires recheck. | open |
+| 5 | 1 | independent | independent | 00:52 and 01:38 for the female track; 00:50.5 and 01:36 for the male track. The extracted labels and the recap branch weakened the intended reading. | Original frames reviewed; a corrected artifact requires recheck. | open |
+| 5 | 1 | first-viewer | first-viewer | 00:52 and 01:38 for the female track; 00:50.5 and 01:36 for the male track. The extracted labels and the recap branch weakened the intended reading. | Original frames reviewed; a corrected artifact requires recheck. | open |
+| 3 | 2 | generator | artwork | No remaining still findings. | Distinguished following a relationship in reverse from creating one, then separated the non-merging condition and simplified the handoff heading. | pass |
+| 3 | 2 | generator | lettering | No remaining still findings. | Rechecked the changed stills and rendered bounds against the existing chapter ladder and preserved drawings. | pass |
+| 3 | 2 | generator | geometry | No remaining still findings. | Rechecked the changed stills and rendered bounds against the existing chapter ladder and preserved drawings. | pass |
+| 3 | 2 | generator | visual-reference | No remaining still findings. | Rechecked the changed stills and rendered bounds against the existing chapter ladder and preserved drawings. | pass |
+| 3 | 2 | independent | independent | No remaining still findings. | Independent reviewer inspected the original still packet and latest changed images for this chapter. | pass |
+| 3 | 2 | first-viewer | first-viewer | No remaining still findings. | Clean-context first viewer checked the numbered owner feedback, inspected the original and corrected stills, and repeated the explanation. | pass |
+| 4 | 1 | generator | camera | None in the revised still proof. | Replayed all 3529 and 3389 frames. Verified 6 preserved final drawing hashes in both voices. | pass |
+| 4 | 1 | generator | ink-order | None in the revised motion plan. | Checked endpoint attachment, cue arrivals, and drawn order against both tracks. | pass |
+| 4 | 1 | generator | speech-timing | None in the revised motion plan. | Verified both sets of reused audio and all planned explanatory ink, timed annotations and pointing marks. | pass |

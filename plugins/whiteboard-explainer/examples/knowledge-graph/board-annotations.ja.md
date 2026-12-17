@@ -19,7 +19,7 @@
   ],
   "3": [
     {"part":2,"ink":["pierre/pierre-name","radium/radium-name","discover"],"about":["pierre/pierre","radium/radium"],"cue":"verb-triples-3","phrase":"3つが1組になります","introduction":true},
-    {"part":4,"ink":"question/=ambiguous-question","about":["question/questioner","question/=ambiguous-question-border"],"cue":"split-relations-2","phrase":"どの矢印をたどればよいか","introduction":true},
+    {"part":4,"ink":"prompt/=ambiguous-prompt","about":["question","radium","identify"],"cue":"split-relations-2","phrase":"どの矢印をたどればよいか","introduction":true},
     {"part":5,"ink":"source-tag","about":["fact-table","result"],"cue":"learn-from-facts-6","phrase":"2009年にミンツたちが"},
     {"part":8,"ink":["marie/marie-name","alias/alias-name","question"],"about":["marie/=marie","alias/=alias"],"cue":"score-triples-7","phrase":"キュリー夫人とマリー・キュリー","introduction":true}
   ]

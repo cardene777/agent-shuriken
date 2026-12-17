@@ -2,8 +2,9 @@ import {getLength, getPointAtLength} from '@remotion/paths';
 import {AbsoluteFill, Composition, registerRoot, useCurrentFrame} from 'remotion';
 import {useMemo} from 'react';
 import {CaptionBand} from '../../engine/src/videos/whiteboard/board/BoardStage';
+import {captionRegion} from '../../engine/src/videos/whiteboard/board/captionLayout.cjs';
 import {drawSchedule, inkBounds} from '../../engine/src/videos/whiteboard/board/boardInk';
-import {ActiveDrawingTool, BoardBrushScale, PresentationMarker, writingWidth} from '../../engine/src/videos/whiteboard/kit';
+import {ActiveDrawingTool, BoardBrushScale, PresentationMarker, UprightWritingTool, writingWidth} from '../../engine/src/videos/whiteboard/kit';
 import {boardTextMetrics, letter} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
 import {entityPalette} from '../../engine/src/videos/whiteboard/board/entityPalette';
 import {pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
@@ -80,13 +81,12 @@ export function videoDrawings(words: Props['words'], title: string, chapterLabel
     narration: undefined, captionParts: undefined,
   }, 960, 488, 1.55))]);
   for (const [i, heading] of headings.entries()) {
-    if (i === 0 || i === 4) continue;
+    if (i === 4) continue;
     const page = art[i + 1];
     const boxes = page.flatMap(group => group.ink.map(stroke => stroke.extent ?? inkBounds(stroke, 1)!));
     const top = Math.min(...boxes.map(box => box.y));
-    const anchor = [2, 6].includes(i) ? page[0].ink.map(stroke => stroke.extent ?? inkBounds(stroke, 1)!) : boxes;
-    const left = Math.min(...anchor.map(box => box.x));
-    const right = Math.max(...anchor.map(box => box.x + box.width));
+    const left = Math.min(...boxes.map(box => box.x));
+    const right = Math.max(...boxes.map(box => box.x + box.width));
     page.unshift(part('section-heading', [], ...readingHeading(heading, (left + right) / 2, top - 46)));
   }
   return addPointing(art, points);
@@ -140,8 +140,12 @@ function Video({words, title, chapterLabel, headings, chapterArt, points, frames
     const action = lookup.get(scene.part + ':' + stroke.id);
     if (!action || action.start > scene.time) return null;
     const amount = scene.time >= action.end ? 1 : (scene.time - action.start + .5) / (action.end - action.start);
+    const bounds = stroke.extent ?? inkBounds(stroke, 1);
+    const nearCaption = !!bounds && (bounds.y + bounds.height - scene.camera.y) * scale > captionRegion.y - 100;
     return <ActiveDrawingTool.Provider key={stroke.id} value={stroke.tool ?? 'fine-ink'}>
-      {stroke.draw(stroke.progressAt?.(amount) ?? amount)}
+      <UprightWritingTool.Provider value={nearCaption}>
+        {stroke.draw(stroke.progressAt?.(amount) ?? amount)}
+      </UprightWritingTool.Provider>
     </ActiveDrawingTool.Provider>;
   }));
   return <AbsoluteFill style={{background: '#fffef8', fontFamily: boardFont}}>

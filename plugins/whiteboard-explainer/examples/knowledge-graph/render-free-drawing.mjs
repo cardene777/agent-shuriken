@@ -30,7 +30,7 @@ const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const {authoredLines, freeDrawingChapters} = require(join(engine, 'scripts/authored-chapter.cjs'));
-const {requireStepReview} = require(join(engine, 'scripts/review-gate.cjs'));
+const {requireChapterStepReview} = require(join(engine, 'scripts/review-gate.cjs'));
 const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/check-final-drawings.cjs'));
 const {rgbFrame} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {afterPauseEdits, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
@@ -45,7 +45,11 @@ const {video: [, filter, ...encode], container} = require(join(engine, 'scripts/
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const reviewed = freeDrawingChapters(example).find(item => item.chapter.number === number);
 if (number > 3 && !reviewed) throw new Error('No reviewed drawing chapter: ' + number);
-if (reviewed) requireStepReview(await readFile(join(example, 'review-log', reviewed.reviewLog), 'utf8'),
+const chapterNumber = number ?? 3;
+const chapterId = reviewed?.chapter.id ?? (chapterNumber < 3
+  ? (await json(join(example, 'story.json'))).chapters[chapterNumber - 1].id
+  : (await json(join(example, 'chapter-three.json'))).id);
+requireChapterStepReview(example, reviewed?.reviewLog ?? `ch${chapterNumber}.md`, chapterId,
   mode === '--render' ? 5 : 4);
 const hash = async path => {
   const digest = createHash('sha256');
@@ -174,8 +178,10 @@ try {
     visibleReadingOrder: readingOrder.problems.length === 0,
     spokenAnnotations: readingOrder.annotations.length === annotations.length && readingOrder.problems.every(problem => !problem.annotation),
     singleNaturalHeading: headingsAudit.length === 0,
-    ...(reviewed && {chapterStepReview: true}),
-  }, 'sample', {features: ['free-drawing-delivery', ...(reviewed ? ['step-reviewed-delivery'] : [])]});
+    chapterStepReview: true,
+    ...(mode === '--render' && {ownerStillHandoff: true}),
+  }, 'sample', {features: ['free-drawing-delivery', 'step-reviewed-delivery',
+    ...(mode === '--render' ? ['reviewed-still-handoff'] : [])]});
   const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions, points,
     ...(motion && {chapterArt: motion.chapterArt})};
   const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography, connectorEnds,

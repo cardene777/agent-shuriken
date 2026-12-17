@@ -81,7 +81,7 @@ function lineage(w: Words): DrawingPart[] {
       letter('banko-label', w.banko, 180, 226, 30, person)),
     part('refinement', ['textrunner', 'reverb'], arrow('reverb-follows', 'M309 350 H444')),
     part('reverb', [], ...paperSheet('reverb', 'ReVerb', 2011, 575, 348, 230, 150, 32, boardInk)),
-    part('tool-link', ['reverb', 'corenlp'], arrow('corenlp-follows', 'M705 350 H847')),
+    part('tool-link', ['reverb', 'corenlp'], letter('corenlp-now', w.tryNow, 775, 350, 27)),
     part('corenlp', [], symbol('corenlp-robot', 'robot', 1020, 246, 108),
       ...label('corenlp-tool', 'Stanford CoreNLP', 1020, 350, 318)),
   ];
@@ -89,14 +89,19 @@ function lineage(w: Words): DrawingPart[] {
 
 function ambiguous(w: Words): DrawingPart[] {
   return [
-    part('question', [], referenceIllustration('questioner', 'peep-bun', 142, 237, 172, person),
-      ...label('ambiguous-question', w.decide, 142, 375, 225, boardInk, 30, true)),
-    part('discover', ['question'], ...label('discovered-variant', w.discovered, 639, 175, 204, thing, 32),
-      arrow('variant-one', 'M269 355 Q391 341 437 265 Q474 175 523 175', 'branch')),
-    part('find', ['question'], ...label('found-variant', w.found, 639, 375, 204, thing, 32),
-      arrow('variant-two', 'M269 375 H523', 'branch')),
-    part('identify', ['question'], ...label('identified-variant', w.identified, 639, 575, 204, thing, 32),
-      arrow('variant-three', 'M269 395 Q391 409 437 484 Q474 575 523 575', 'branch')),
+    part('question', [], ...label('ambiguous-question', w.pierre, 180, 375, 340, person, 32)),
+    part('radium', [], ...label('ambiguous-radium', w.radium, 980, 375, 230, thing, 32)),
+    part('discover', ['question', 'radium'],
+      letter('discovered-variant', w.discovered, 608, 205, 40, thing),
+      arrow('variant-one', 'M364 355 Q605 139 851 355', 'arc', thing)),
+    part('find', ['question', 'radium'],
+      letter('found-variant', w.found, 608, 337, 40, thing),
+      arrow('variant-two', 'M364 375 H851', 'straight', thing)),
+    part('identify', ['question', 'radium'],
+      letter('identified-variant', w.identified, 608, 543, 40, thing),
+      arrow('variant-three', 'M364 395 Q605 611 851 395', 'arc', thing)),
+    part('prompt', ['identify'],
+      {...letter('ambiguous-prompt', w.decide, 608, 623, 40), annotation: true}),
   ];
 }
 

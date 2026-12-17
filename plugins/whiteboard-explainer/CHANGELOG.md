@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Require independent and first-viewer sign-off on rendered drawings and videos, and record the owner's still approval before rendering.
+
 - Export browser-safe video with the same encoding settings for every chapter and check media headers before delivery.
 
 - Keep the original drawing cadence by extending frames past short speech cues and auditing the shifted audio and captions.

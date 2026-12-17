@@ -39,15 +39,15 @@
       "person/person-0-rim*",
       "person/person-1*",
       "object/object-0-rim*",
-      "object/object-1*"
+      "object/object-1*",
+      "verb-label"
     ],
     "write-triples-3": [
       "person/person-0*",
       "object/object-0*",
       "person-link",
       "object-link",
-      "verb",
-      "verb-label"
+      "verb"
     ],
     "write-triples-4": [],
     "write-triples-5": [
@@ -211,10 +211,10 @@
     "8": {
       "from-person-0": [
         "person-0-rim",
-        "unknown-0-rim"
+        "unknown-0"
       ],
       "to-place-0": [
-        "unknown-0-rim",
+        "unknown-0",
         "place-0-rim"
       ]
     },
