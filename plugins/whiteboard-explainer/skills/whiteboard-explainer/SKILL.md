@@ -43,7 +43,7 @@ Add an arrow only when a caption at either end states the link. Record that capt
 
 For a grouping comparison, run `npm run grouping:proof -- --chapter <chapter-id>` to review the current layout beside a tighter layout with open outlines or short dividers.
 
-At the ending, pull back to the accumulated board. Add loose open enclosures where they help trace the work so far. Erase a draft or rejected example only when the narration leaves it behind. Review the board, every caption stop and the annotated camera path.
+At the ending, pull back to the accumulated board. Add loose open enclosures where they help trace the work so far. Once every stroke is complete, hold the whole board with the pen gone for at least 2.5 seconds. End at least one second after the closing speech. Compare every decoded frame in the last second with the approved whole-board still. Erase a draft or rejected example only when the narration leaves it behind. Review the board, every caption stop and the annotated camera path.
 
 Use the named engine parts for researchers, bubbles, papers, stacks, computers, sentences, slots, graph nodes and edges, pairs, result marks, tools, short connectors and labels. Each part's parameters, normal size, drawing order and still are in the [parts reference](../../docs/parts.md) and [Japanese parts reference](../../docs/parts.ja.md). Run `npm run parts-gallery` to render the full set.
 

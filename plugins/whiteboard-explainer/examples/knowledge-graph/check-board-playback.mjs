@@ -4,6 +4,7 @@ import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const review = resolve(process.argv[2]);
+const closing = process.argv.includes('--closing');
 const scratch = await mkdtemp(join(review, '.player-'));
 const chrome = spawn(process.env.WHITEBOARD_CHROME, ['--headless', '--disable-gpu', '--allow-file-access-from-files',
   '--disable-background-networking', '--remote-debugging-port=0', '--autoplay-policy=no-user-gesture-required',
@@ -51,7 +52,8 @@ try {
       const name = 'ch' + (index + 1) + (voice === 'male' ? '-male' : '');
       const report = JSON.parse(await readFile(join(review, '../video', name + '.mp4.narration.json'), 'utf8'));
       const cue = report.cues[Math.floor(report.cues.length / 2)];
-      const at = (cue.start + Math.min(report.fps, (cue.end - cue.start) / 2)) / report.fps;
+      const at = closing ? report.duration - 1.5 :
+        (cue.start + Math.min(report.fps, (cue.end - cue.start) / 2)) / report.fps;
       const result = await evaluate(`(async () => {
         const wait = async condition => {
           for (let i=0;i<120;i++) {
@@ -85,7 +87,7 @@ try {
         return {chapter, voice, advance: video.currentTime - start, frames: video.getVideoPlaybackQuality().totalVideoFrames - frames};
       })()`);
       const png = await call('Page.captureScreenshot', {format: 'png'});
-      await writeFile(join(review, name + '-player.png'), Buffer.from(png.data, 'base64'));
+      await writeFile(join(review, name + (closing ? '-closing' : '') + '-player.png'), Buffer.from(png.data, 'base64'));
       checks.push(result);
     }
   }

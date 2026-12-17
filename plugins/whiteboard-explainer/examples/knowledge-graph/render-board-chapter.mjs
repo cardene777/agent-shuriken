@@ -16,6 +16,7 @@ const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const require = createRequire(join(project, 'package.json'));
 const {previewFrames} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
 const {checkDeliveryEncode} = require(join(engine, 'scripts/check-delivery-encode.cjs'));
+const {overviewEndFrame} = require(join(engine, 'scripts/retained-overview.cjs'));
 const {video: [, videoFilters, ...videoEncoding], container} = require(join(engine, 'scripts/browser-encode.json'));
 const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
@@ -155,11 +156,13 @@ for (const voice of voiceInputs) {
     if (firstSpeech < 0) throw new Error('A board stop has no reading range: ' + stop.id);
     const speech = Math.ceil(clips[stop.id].seconds * fps);
     const natural = next - first;
-    const end = Math.max(natural, firstSpeech - first + speech) + 2;
     const cue = {id: stop.id, start: cursor + firstSpeech - first, end: cursor + firstSpeech - first + speech};
+    const restsAt = cursor + natural - 1;
+    const end = stop.mode === 'overview'
+      ? overviewEndFrame(restsAt, cue.end, fps) - cursor
+      : Math.max(natural, firstSpeech - first + speech) + 2;
     if (i) pauses.push({after: cues.at(-1).id, frames: Math.max(0, cue.start - cues.at(-1).end)});
     cues.push(cue);
-    const restsAt = cursor + natural - 1;
     const moved = shots.slice(first, next).filter(shot => shot.moving).length;
     const wiped = shots.slice(first, next).filter(shot => shot.erase !== undefined).length;
     views.push({id: stop.id, start: cursor, rest: restsAt, end: cursor + end, motionFrames: moved,

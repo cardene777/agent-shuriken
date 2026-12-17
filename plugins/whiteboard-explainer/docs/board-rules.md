@@ -64,7 +64,7 @@ Center the rounded gray band on the text, with about 13 px of vertical padding, 
 
 Compose adjacent areas on a single unframed drawing. Reuse the original marks when the next caption continues the idea. Give each mark one stable ID and one drawing event. Write scene headings directly on the board, once per scene.
 
-Stay at reading zoom as the pen draws. Pan into neighbouring free space when the work moves on. When a caption refers to earlier marks, return to their existing coordinates. Pull back only for a caption that needs two drawn areas together. Record the caption phrase and the two areas. At the ending, frame the accumulated drawing and draw selective open enclosures.
+Stay at reading zoom as the pen draws. Pan into neighbouring free space when the work moves on. When a caption refers to earlier marks, return to their existing coordinates. Pull back only for a caption that needs two drawn areas together. Record the caption phrase and the two areas. At the ending, frame the accumulated drawing and draw selective open enclosures. Hold the completed overview without the pen for at least 2.5 seconds and finish at least one second after the last caption's speech ends. Check the board ink in every decoded frame of the last second against the approved overview.
 
 Run the existing still checks at reading stops and verify the rendered comparison remains legible. Inspect the camera path and pen in motion at neighbouring areas and returns. Erase only marks declared as drafts or rejected examples and keep everything else in the same place.
 

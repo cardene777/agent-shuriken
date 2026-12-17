@@ -5,6 +5,8 @@ const {join, dirname} = require('node:path');
 const {captionMetrics, captionProblems, presentationPixels, rgbFrame} = require('./check-presentation.cjs');
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {verifyApprovals} = require('./approved-proofs.cjs');
+const {overviewHoldProblems, overviewFrameDiff, overviewFrameProblems} = require('./retained-overview.cjs');
+const {captionRegion} = require('../src/videos/whiteboard/board/captionLayout.cjs');
 
 const width = 1920, height = 1080;
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');
@@ -28,6 +30,35 @@ function restMatch(reference, rendered) {
   return {edgeDelta: Math.max(...a.map((x, i) => Math.abs(x - b[i]))), inkMatch: intersect / (either || 1)};
 }
 
+function checkClosingOverview(file, board, view, speechEnd, fps) {
+  if (view.id !== 'overview') throw new Error('Missing chapter-end whole board');
+  const stream = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',
+    'stream=nb_frames', '-of', 'json', file], {encoding: 'utf8'})).streams[0];
+  const actualFrames = Number(stream?.nb_frames);
+  const problems = overviewHoldProblems(view, speechEnd, actualFrames, fps);
+  if (problems.length) throw new Error('Closing overview: ' + problems.join(', '));
+  const first = actualFrames - fps;
+  const artHeight = captionRegion.y, bytes = width * artHeight * 3;
+  const approved = rgbFrame(join(board, 'whole-board.png')).subarray(0, bytes);
+  const tail = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-ss', (first / fps).toFixed(6), '-i', file,
+    '-frames:v', String(fps), '-vf', `crop=${width}:${artHeight}:0:0`, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
+    {maxBuffer: fps * bytes + 4096});
+  if (tail.length !== fps * bytes) throw new Error('Could not decode every closing frame');
+  const maximum = {changedInk: 0, largestTile: 0, penPixels: 0};
+  let previous;
+  for (let i = 0; i < fps; i++) {
+    const pixels = tail.subarray(i * bytes, (i + 1) * bytes);
+    if (previous?.equals(pixels)) continue;
+    previous = pixels;
+    const diff = overviewFrameDiff(approved, pixels, width, artHeight);
+    const issues = overviewFrameProblems(diff);
+    if (issues.length) throw new Error(`Closing overview frame ${first + i}: ${issues.join(', ')}`);
+    for (const key of Object.keys(maximum)) maximum[key] = Math.max(maximum[key], diff[key]);
+  }
+  return {frames: fps, holdSeconds: (actualFrames - view.rest) / fps,
+    afterSpeechSeconds: (actualFrames - speechEnd) / fps, ...maximum};
+}
+
 function checkRetainedVideo(file, board, ledger, voice, checkAudioSilence) {
   const proofFile = join(board, 'checks.json');
   const proof = json(proofFile), approval = json(ledger).boardReview;
@@ -49,6 +80,7 @@ function checkRetainedVideo(file, board, ledger, voice, checkAudioSilence) {
   const player = html.match(new RegExp('<section data-chapter="' + proof.plan.chapter + '"[^>]*>([\\s\\S]*?)</section>'))?.[1] ?? '';
   checkDeliveryEncode(file);
   verifyApprovals(ledger, proof.evidence, 'canvas', {boardStillsOnly: true});
+  const closingOverview = checkClosingOverview(file, board, timing.views.at(-1), cues.at(-1).end, fps);
   const start = presentationPixels(frame(file, 0, fps));
   if (start.body || start.heading) throw new Error('The chapter must open with a blank board');
   const results = [];
@@ -112,11 +144,14 @@ function checkRetainedVideo(file, board, ledger, voice, checkAudioSilence) {
     reviewMenuFormat: menu.length === panels.length && menu.every((row, index) =>
       row[1] === panels[index][1] && Number(row[2]) === index + 1) && html.includes('class="scene-marker"'),
     reviewPresentation: html.includes('id="chapter-options"') && html.includes('class="language-switch"') &&
-      player.indexOf('class="playback"') > player.indexOf('class="video-stage"'), completeRest: boardMatch,
+      player.indexOf('class="playback"') > player.indexOf('class="video-stage"'),
+    completeRest: boardMatch && closingOverview.frames === fps,
+    closingOverview: closingOverview.frames === fps,
     approvedBoardPages: boardMatch,
   };
   verifyApprovals(ledger, evidence, 'video', {retainedBoard: true});
-  return {video: file, results, penViews, wipes: timing.wipes.length, captionSamples: results.length, speechSync, evidence};
+  return {video: file, results, penViews, wipes: timing.wipes.length, captionSamples: results.length,
+    speechSync, closingOverview, evidence};
 }
 
 if (require.main === module) {
@@ -125,4 +160,4 @@ if (require.main === module) {
   console.log(JSON.stringify(checkRetainedVideo(file, board ?? join(dirname(file), '../review'), ledger, voice, checkAudioSilence)));
 }
 
-module.exports = {checkRetainedVideo, restMatch};
+module.exports = {checkRetainedVideo, checkClosingOverview, restMatch};
