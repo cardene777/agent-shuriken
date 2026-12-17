@@ -8,7 +8,7 @@ Plan around one `question` and connect adjacent chapters through the same text i
 
 For a phrase pointing to the board, add `pointsTo` with the literal `phrase` and all of its `ink` group IDs. The video check requires every target fully drawn and visible at the first sound of the aligned phrase. For a counted reference to source documents, name one source group per document. Use `draws: true` only for an announcement of a drawing that finishes by the end of the line.
 
-The board model turns each chapter into a 3840 × 2160 sheet with up to four scenes. A scene can specify two cards, each with an icon, title, and up to two short lines. Card styles include a question bubble, a folded document, and a marked result. A final caption with `"view": "whole"` pulls back to show the whole sheet and its overview strip.
+Plan each teaching unit on one 16:9 reading page. Measure whether everything fits and add only the continuation pages that the explanation needs. The board rules define when to wipe and when a unit earns a pull-back. The earlier renderer uses a 3840 × 2160 sheet and supports the historical `"view": "whole"` cue for existing exports.
 
 The accumulating-board planner assigns each piece of ink a permanent position and a single drawing event. It checks which marks exist at each stop, whether a return revisits referenced ink, and whether a wider view is a narrated comparison or the chapter ending. A discard removes only its declared marks.
 

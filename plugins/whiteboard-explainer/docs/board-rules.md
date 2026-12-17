@@ -16,7 +16,7 @@ For the preserved chapter one export, identify ledger checks that inherit approv
 
 Deliver H.264 High video in `yuv420p` at CRF 17 with the fast preset. Keep AAC sound and place the MP4 metadata before the media data. Check the delivered file's profile, pixel format, atom order and duration-based size, then confirm playback advances and presents decoded frames in the review player.
 
-On a retained canvas, declare an erase event for drafts, rejected examples and one-use details when the narration moves on. Show the outlined eraser and confine the sweep to the named ink. Retain recurring drawings through scene changes and into the chapter pull-back. In a full export, check a frame inside every declared erase event.
+Erase only ink that the explanation replaces. Name the original marks, the replacement and the cue. Keep the camera still while the single eraser wipes and while the replacement is drawn. Finish both before moving. Check one frame during each wipe and the first complete frame afterwards.
 
 Choose the caption’s relation shape. Declare the items, lay them out with the matching function in `compositionLayout.cjs`, then audit the result. The engine defines the safe area, heading band, art area and caption band in `presentation-layout.json`. Author items in their own coordinates and let the layout compute their positions and arrow ports. Never place parts by hand against the full frame.
 
@@ -62,11 +62,9 @@ Center the rounded gray band on the text, with about 13 px of vertical padding, 
 
 ### Accumulating board
 
-Compose adjacent areas on a single unframed drawing. Reuse the original marks when the next caption continues the idea. Give each mark one stable ID and one drawing event. Write scene headings directly on the board, once per scene.
+Start with what the viewer needs to understand. A unit may be part of a scene, one scene or several scenes. Sketch the entire unit on one landscape 16:9 page at reading zoom and measure text, margins and clearance. Split only when that measured attempt fails. Keep the fewest continuation pages that fit and preserve caption order. A new unit starts on fresh board space. Page boundaries stay invisible.
 
-Stay at reading zoom as the pen draws. Pan into neighbouring free space when the work moves on. When a caption refers to earlier marks, return to their existing coordinates. Pull back only for a caption that needs two drawn areas together. Record the caption phrase and the two areas. At the ending, frame the accumulated drawing and draw selective open enclosures. Hold the completed overview without the pen for at least 2.5 seconds and finish at least one second after the last caption's speech ends. Check the board ink in every decoded frame of the last second against the approved overview.
-
-Run the existing still checks at reading stops and verify the rendered comparison remains legible. Inspect the camera path and pen in motion at neighbouring areas and returns. Erase only declared discards and keep recurring drawings in the same place.
+Pull back after the final cue of a multi-page unit and frame exactly those pages. Continue directly after a one-page unit. A chapter-end pull-back is optional. State what the joint view teaches and omit it when it adds nothing.
 
 At rest, centre the visible board ink within 3% of the usable area and keep the top and bottom clearances within 5% of its height. Reserve one full line of space above the caption. Measure the comparison lettering in the released frame at 1920 × 1080 and keep it at least 14 px high. Adjust the lens around the current group, and move the world-space areas closer when the comparison needs more room.
 
@@ -82,7 +80,7 @@ At a method introduction, name the researcher, year and paper in the narration. 
 
 Everything enters by being drawn. Write the group's heading and underline first. Use `draw` for its content from top to bottom and left to right, or in the order the narration introduces it. Finish each box with its icon, text, and tag before starting the next. Add a kind tag later when the narration introduces it then. Finish each outline, underline, joining line, and arrow in one continuous movement. Draw each arrow from the source box edge through the head at the target edge, then write its label before the next arrow. Draw icons and highlights too. Use `camera` to show other parts of the sheet and use a targeted eraser sweep when the drawing changes. You can move a word that is already on the board into a node as you draw its box. A `replace` step or an opacity change cannot add new ink.
 
-Wipe a small sheet after the reader has seen the whole scene. On a large sheet, move the camera to the current drawing, and hold the whole sheet at least once in the chapter. Revisit an earlier document or diagram with the camera. Pan to the adjacent drawing as the next idea starts. For a correction, sweep away the affected ink and draw its replacement in place. Erase each affected arrow in full with its head, label, and any highlight. Draw the whole arrow again and then its label.
+Hold the camera on the current page while explaining it and revisiting any earlier ink. Pan to fresh space when the next teaching unit starts. For a correction, sweep away the affected ink and draw its replacement in place. Erase each affected arrow in full with its head, label, and any highlight. Draw the whole arrow again and then its label.
 
 Draw the chapter number and title from the scene list. Underline the title with at most 8% of its width extending past either edge. Put the chapter point in the opening caption and speak it with the number and title. Start the opening narration as the title pen starts. Erase the opening within 0.5 seconds. Keep numbered scene headings in the review body and continue directly between the teaching drawings.
 
@@ -146,16 +144,14 @@ For board arrows, project the sampled shaft used for drawing through each final 
 
 Leave at least one label text height from a label box outline to an unrelated illustration. Use the same approved resting cameras for both voices. Reuse local verified recordings at their measured speech boundaries, then check each decoded cue against its WAV and each rendered rest against the approved still.
 
-Sweep the chisel highlighter across the exact existing labels named by the spoken phrase. Align it to verified word boundaries. Audit the named drawing tool, both ends of the rendered span within 8 px and the highlighted text at 4.5:1 or higher. Add newly introduced details during their own cue, including portraits drawn on a return to an existing table. Wait at least 0.6 seconds after speech and drawing are complete before moving the camera. Wipe one-use citations and other temporary marks from the current view and redraw in that space where useful.
+Highlight the lower half of the exact words being spoken with a stronger translucent chisel stroke. Start no more than 0.15 s from the verified word onset and finish within the phrase. Audit both ends within 8 px and keep contrast at 4.5:1 or higher. Preserve text and ruling lines through the sweep. Wait at least 0.6 s after speech and drawing are complete before moving.
 
-Declare which parts each connector, label, or accent mark depends on. The wipe removes every dependent mark, including arrowheads, and removes the heading if the whole area is cleared. Compare the first fully wiped frame with an independent rendering of the surviving ink. Use the finished preview frame when that event appears in a preview.
-
-Use the recurring drawings and their connections in the overview. Keep them in their original positions. Use one loose enclosure style for every retained group or use an open composition throughout. Frame the groups in 16:9 and keep any empty rectangle anchored in a corner within 15% of the usable frame.
+Erase only to replace named ink, including anything attached to it. Compare the first fully wiped frame with an independent rendering of the surviving marks.
 
 Use a straight path for aligned parts, a shallow arc for a relation on the same row, and an elbow with a rounded corner for a change of axis. A fan splits at a junction and drops perpendicular into each target. A merge brings separate inputs together at one junction and continues with a single head. A return path carries a feedback loop. Use a wide arc during a pan when the narration links two board areas. Preserve the curve's direction within each bend. Keep routes clear of boxes and other arrows except at declared junctions.
 
 The gallery audit measures shaft length, width, wings, end tangent, endpoint clearances, crossings, curvature reversals and label clearance. It compares high-frequency centreline deviation per 100 px and stroke-width variance with equal-length runs of the box outline. Approve the 100% size gallery before applying the part to chapter ink or adding its checks to the approval ledger.
 
-For a chapter board review, publish a rendered still for each approved caption span, the final accumulated canvas and its numbered camera plan. Run the board decisions in the approval ledger before adding the chapter link to the review index. Record live pen motion, narration sync and voice delivery separately when the video is made.
+For a chapter plan, show each teaching unit with its caption range, one-page sketch, measured fit, page count, redraw plan and pull-back choice. Later proof phases check the rendered rest views, camera, pen, audio and chapter playback.
 
-Introduce board areas in narration order. Read each row from left to right and begin the next at the left. Keep a scene’s continuation directly after its preceding area. Center the title over the entire board. A new mark belongs to the area of its introducing caption. Draw the next-chapter banner in the final area only while the closing caption names the next chapter. Give neighboring label groups at least one text height of clearance.
+Draw a mark at the caption that introduces it. Keep labels one text height apart and attached to the parts they describe.
