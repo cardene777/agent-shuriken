@@ -104,6 +104,34 @@ function reviewPageEvidence(html, story) {
     reviewMenuFormat: reviewMenuFormat(html, story), reviewPresentation: reviewPresentation(html)};
 }
 
+function chapterBoardLink(directory, chapter, lang) {
+  const filename = `ch${chapter.number}-board.html`;
+  const evidence = join(directory, `ch${chapter.number}-board`, 'checks.json');
+  if (!existsSync(join(directory, filename)) || !existsSync(evidence)) return '';
+  const report = JSON.parse(readFileSync(evidence, 'utf8'));
+  if (!report.approved || report.plan?.chapter !== chapter.id || !report.evidence?.handDrawnArrows) return '';
+  const label = lang === 'ja' ? '一枚の白板を見る' : 'View the chapter board';
+  return `<p class="board-review"><a href="${filename}">${label}</a></p>`;
+}
+
+function linkBoardReviews(directory, story) {
+  const file = join(directory, 'index.html');
+  const before = readFileSync(file, 'utf8').replace(/<p class="board-review">[^<]*<a[^>]*>[^<]*<\/a><\/p>/g, '');
+  const byId = new Map(story.chapters.map((chapter, i) => [chapter.id, {...chapter, number: i + 1}]));
+  const added = new Set();
+  const html = before.replace(/(<section data-chapter="([^"]+)"[^>]*>[\s\S]*?<\/h2>)/g, (header, opening, id) => {
+    const chapter = byId.get(id);
+    const link = chapter && chapterBoardLink(directory, chapter, story.lang);
+    if (!link) throw new Error(id + ': missing approved board review');
+    added.add(id);
+    return opening + link;
+  });
+  if (added.size !== byId.size || Object.values(reviewPageEvidence(html, story)).some(pass => !pass)) {
+    throw new Error('Board links must preserve chapter navigation and its scene list');
+  }
+  writeReviewFile(file, html);
+}
+
 function writeSceneList(story, requireVoices = false) {
   story = withAuthoredChapter(story);
   const proof = readManifest();
@@ -223,7 +251,7 @@ function writeSceneList(story, requireVoices = false) {
   };
   const panels = visible.map((chapter, i) => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '"' + (i ? ' hidden' : '') + '>' +
     '<h2>' + numbered(chapterNumber(chapter.number, lang), chapter.title) + '</h2>' + point(chapter.point) +
-    chapterPlayer(chapter) + sourceLinks(chapter.sources) +
+    chapterPlayer(chapter) + chapterBoardLink(folder, chapter, lang) + sourceLinks(chapter.sources) +
     chapter.scenes.map(scene => scenePanel(scene, chapter.report)).join('') + '</section>').join('\n');
   const first = visible[0];
   const slots = {...ui, lang, title: heading(story.title), options, contents, panels,
@@ -264,4 +292,4 @@ if (require.main === module) {
 }
 
 module.exports = {stillsDir, manifest, readManifest, withReviewLock, writeReviewFile, writeSceneList, reviewChapterPages,
-  reviewPageEvidence};
+  reviewPageEvidence, linkBoardReviews};

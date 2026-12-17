@@ -9,7 +9,7 @@ type BoardStop<T extends BoardCue> = T & {camera: Camera; before: string[]; acti
 export type PreviewFrame = {i: number; camera: Camera; progress: number; moving?: boolean; transition?: number; erase?: number};
 
 export function planBoard<T extends BoardCue>(
-  areas: Record<string, Point>, ink: Record<string, {anchor: Point; discardable?: boolean; frame?: boolean; arrow?: ArrowProof}>,
+  areas: Record<string, Point>, ink: Record<string, {anchor: Point; discardable?: boolean; frame?: boolean; arrow?: {kind: string}}>,
   cues: T[],
 ): BoardStop<T>[];
 

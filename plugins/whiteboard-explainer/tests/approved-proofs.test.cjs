@@ -19,6 +19,17 @@ test('approval phases fail closed on missing evidence', () => {
   assert.throws(() => verifyApprovals(ledger, {...evidence, entityColors: false}, 'proof'), /entityColors/);
 });
 
+test('board stills require both the retained canvas and the approved arrow audit', () => {
+  const ledger = join(__dirname, '../examples/knowledge-graph/approved.json');
+  const evidence = Object.fromEntries(require(ledger).decisions.filter(item => item.phase === 'canvas')
+    .map(item => [item.check, true]));
+  const options = {boardStillsOnly: true};
+  assert.doesNotThrow(() => verifyApprovals(ledger, evidence, 'canvas', options));
+  assert.throws(() => verifyApprovals(ledger, {...evidence, handDrawnArrows: false}, 'canvas', options), /handDrawnArrows/);
+  assert.throws(() => verifyApprovals(ledger, {...evidence, continuousReview: false}, 'canvas', options), /continuousReview/);
+  assert.throws(() => verifyApprovals(ledger, evidence, 'video', options), /canvas phase/);
+});
+
 test('delivery detects when one entity color disappears even if another is preserved', () => {
   const palette = Buffer.from([...Array(40).fill([153, 102, 33]), ...Array(20).fill([22, 127, 140])].flat());
   const noTeal = Buffer.from(palette);

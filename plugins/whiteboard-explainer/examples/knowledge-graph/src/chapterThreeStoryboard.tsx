@@ -21,7 +21,7 @@ import {
 const {material, terms} = story.example;
 const kindOf = new Map<string, EntityKind>([
   [terms.pierre, 'person'], [terms.marie, 'person'], [terms.alias, 'person'], [terms.radium, 'thing'],
-  [terms.radioactivity, 'thing'], [terms.university, 'place'], [terms.prize, 'award'], ['1903年', 'year'],
+  [terms.radioactivity, 'thing'], [terms.university, 'place'], [terms.prize, 'award'], ['1903年', 'year'], ['人', 'person'], ['物', 'thing'], ['場所', 'place'], ['賞', 'award'], ['年', 'year'],
 ]);
 const typeInk = (text: string) => {
   const kind = kindOf.get(text);
@@ -164,7 +164,7 @@ const trio = (id: string, scale = .88) => [0, 1, 2].map(index => document(id + '
 const symbolicFact = (id: string) => illustratedIcon(id, '分かっている事実', 'book', 216);
 
 export const boardParts = {boxed, illustrated, illustratedIcon, document, sentence, publication, factTable,
-  judgment, pier, flask, discovery, terms};
+  judgment, pier, flask, research, award, discovery, terms};
 
 function discoveryGraph(quote: boolean, relation = '発見した') {
   const graph = [pier('discoverer'), flask('element')];

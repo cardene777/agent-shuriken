@@ -4,7 +4,11 @@ import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const [projectArg, outputArg, baselineArg, narrationArg] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const [projectArg, outputArg, baselineArg, narrationArg] = args.filter(arg => !arg.startsWith('--'));
+const number = Number(args.find(arg => arg.startsWith('--chapter='))?.split('=')[1] ?? 3);
+const moduleName = ['', 'chapterOneBoard', 'chapterTwoBoard', 'chapterThreeContinuous'][number];
+if (!moduleName) throw new Error('Choose chapter 1, 2 or 3');
 if (!projectArg || !outputArg || !baselineArg) throw new Error('Pass a scaffolded project, output directory and still approval JSON');
 const project = resolve(projectArg), out = resolve(outputArg);
 const source = dirname(fileURLToPath(import.meta.url));
@@ -15,23 +19,25 @@ const {openBrowser, renderStill, renderMedia, selectComposition} = require('@rem
 const {captionMetrics, captionProblems} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {stillProblems, artBalance} = require(join(engine, 'scripts/still-layout.cjs'));
 const {frameRegions} = require(join(engine, 'src/videos/whiteboard/board/compositionLayout.cjs'));
-const {arrowProblems, eraserForFrame, fitRest, narratedPreview, previewFrames} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
+const {eraserForFrame, fitRest, narratedPreview, previewFrames, relationArrows} = require(join(engine, 'src/videos/whiteboard/board/accumulatingBoard.cjs'));
+const {arrowDesignProblems} = require(join(engine, 'src/videos/whiteboard/board/arrowDesign.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const baseline = JSON.parse(await readFile(resolve(baselineArg), 'utf8'));
-if (!baseline.approved) throw new Error('Approved chapter 3 parts are required');
+if (number === 3 && !baseline.approved) throw new Error('Approved chapter 3 parts are required');
 await mkdir(out, {recursive: true});
-for (const name of ['chapterThreeStoryboard.tsx', 'chapterThreeContinuous.tsx']) {
+for (const name of ['chapterThreeStoryboard.tsx', 'accumulatingChapter.tsx', moduleName + '.tsx']) {
   await copyFile(join(source, 'src', name), join(project, 'src', name));
 }
-for (const name of ['accumulatingBoard.cjs', 'accumulatingBoard.d.cts', 'teachingDrawingParts.ts', 'BoardWipe.tsx', 'PresentationChrome.tsx']) {
+for (const name of ['accumulatingBoard.cjs', 'accumulatingBoard.d.cts', 'teachingDrawingParts.ts', 'BoardWipe.tsx', 'PresentationChrome.tsx', 'ArrowPart.tsx', 'arrowDesign.cjs', 'arrowDesign.d.cts', 'brushProfile.cjs', 'brushProfile.d.cts']) {
   const path = join('src/videos/whiteboard/board', name);
   await copyFile(join(engine, path), join(project, path));
 }
-const entryPoint = join(project, 'src/chapterThreeContinuousEntry.ts');
-await writeFile(entryPoint, "import {registerRoot} from 'remotion';\nimport {ContinuousRoot} from './chapterThreeContinuous';\nregisterRoot(ContinuousRoot);\n");
+await copyFile(join(engine, 'src/videos/whiteboard/kit.tsx'), join(project, 'src/videos/whiteboard/kit.tsx'));
+const entryPoint = join(project, 'src/accumulatingChapterEntry.ts');
+await writeFile(entryPoint, `import {registerRoot} from 'remotion';\nimport {ContinuousRoot} from './${moduleName}';\nregisterRoot(ContinuousRoot);\n`);
 const stillsOnly = process.argv.includes('--stills-only');
 const narrationPath = narrationArg && !narrationArg.startsWith('--') ? resolve(narrationArg) :
-  resolve(dirname(baselineArg), '../video/ch3.mp4.narration.json');
+  resolve(dirname(baselineArg), `../video/ch${number}.mp4.narration.json`);
 const narration = stillsOnly ? undefined : JSON.parse(await readFile(narrationPath, 'utf8'));
 if (narration && narration.voice !== 'female') throw new Error('The motion preview needs the approved female narration timings');
 process.chdir(project);
@@ -112,7 +118,7 @@ try {
     for (let attempt = 0; attempt < 3 && result.issues.length; attempt++) {
       const old = cameras[frame];
       const candidate = fitRest(old, result.art, result.box, ['compare', 'overview'].includes(stop.mode));
-      if (candidate.width < 1000 || candidate.width > (stop.mode === 'overview' ? 6800 : stop.mode === 'compare' ? 3550 : 2450)) break;
+      if (candidate.width < 1000 || candidate.width > (stop.mode === 'overview' ? 6800 : stop.mode === 'compare' ? 3820 : 2450)) break;
       cameras[frame] = candidate;
       await render(trial);
       const next = measure(stop, candidate, trial);
@@ -192,48 +198,78 @@ const motionAudit = await access(moviePath).then(() => {
   }
   return {frames: raw.length / size, longestNearBlankSeconds: longest / motion.fps};
 }, () => null);
-const arrows = Object.entries(plan.ink).flatMap(([id, item]) =>
-  item.arrow ? [{id, problems: arrowProblems(item.arrow)}] : []);
+const arrows = Object.entries(plan.ink).flatMap(([id, item]) => item.arrow ? [{
+  id, length: item.arrow.length, kind: item.arrow.kind,
+  problems: [...arrowDesignProblems([item.arrow], item.ports ?? [], item.arrowLabels),
+    ...(item.relation && item.arrow.kind !== (relationArrows[item.relation] ?? item.relation) ? ['arrow kind does not match the relation'] : []),
+    ...(item.brush ?? []).flatMap(trace => trace.problems)],
+}] : []);
+const routeSets = new Map();
+for (const stop of plan.stops) {
+  const groups = new Map();
+  for (const id of stop.active.filter(id => plan.ink[id].arrow)) {
+    const area = plan.ink[id].arrowArea;
+    if (!groups.has(area)) groups.set(area, []);
+    groups.get(area).push(id);
+  }
+  for (const ids of groups.values()) routeSets.set(ids.join(','), ids);
+}
+const routeProblems = [...routeSets.values()].flatMap(ids => {
+  const routes = ids.map(id => plan.ink[id].arrow);
+  const candidates = routes.filter(route => ['fan', 'converge', 'merge'].includes(route.kind))
+    .flatMap(route => [route.samples[0], route.samples.at(-1)]);
+  const junctions = candidates.filter((p, i) => candidates.some((q, j) => i !== j && Math.hypot(p.x - q.x, p.y - q.y) < .01));
+  return arrowDesignProblems(routes, [], ids.flatMap(id => plan.ink[id].arrowLabels), junctions)
+    .filter(problem => problem.includes('crossing outside') || problem.includes('label clearance'));
+});
+const distinctRouteProblems = [...new Set(routeProblems)];
 const wipeFrames = previewFrames(plan.stops, () => 1, plan.stops.length);
 const erasers = wipeFrames.flatMap(frame => {
   const wipe = eraserForFrame(plan.stops[frame.i], frame, plan.ink);
   return wipe ? [{cue: plan.stops[frame.i].id, asset: wipe.asset}] : [];
 });
 const eraseEvents = plan.stops.filter(stop => stop.erase?.length);
-const evidence = {...baseline.approvals, retainedArrows: arrows.length > 0 && arrows.every(arrow => !arrow.problems.length),
+const evidence = {...(!stillsOnly ? baseline.approvals : {}),
+  retainedArrows: arrows.length > 0 && arrows.every(arrow => !arrow.problems.length),
   retainedEraser: erasers.every(eraser => eraser.asset === plan.eraserAsset) &&
     eraseEvents.every(event => erasers.filter(eraser => eraser.cue === event.id).length === 13),
-  retainedOrder: ['source', 'papers', 'wording', 'facts', 'learning', 'scoring'].every((id, i, order) => {
-    const area = plan.areas[id];
-    return area && (i % 2 ? area.x === plan.areas[order[i - 1]].x && area.y > plan.areas[order[i - 1]].y :
-      !i || area.x > plan.areas[order[i - 2]].x && area.y === plan.areas[order[i - 2]].y);
-  }) && ['heading-0', 'heading-0-papers', 'heading-1', 'heading-2-facts', 'heading-2', 'heading-3']
-    .every(id => plan.stops.at(-1).active.includes(id)),
+  retainedOrder: new Set(plan.order).size === Object.keys(plan.areas).length &&
+    plan.order.every((area, i) => {
+      const {x, y} = plan.areas[area];
+      const prior = plan.areas[plan.order[i - 1]];
+      const neighbouring = !prior || Math.abs(x - prior.x) <= 1810 && Math.abs(y - prior.y) <= 1160;
+      const headings = plan.stops.at(-1).active.filter(id => id.startsWith('heading-') &&
+        Math.abs(plan.ink[id].anchor.x - x - 960) < 1 && Math.abs(plan.ink[id].anchor.y - y) < 295);
+      return neighbouring && headings.length === 1;
+    }),
   retainedCanvas: failures.length === 0 &&
-  motionAudit?.frames === motion.durationInFrames && motionAudit.longestNearBlankSeconds <= .5};
+    (stillsOnly || motionAudit?.frames === motion.durationInFrames && motionAudit.longestNearBlankSeconds <= .5),
+  handDrawnArrows: arrows.length > 0 && !distinctRouteProblems.length && arrows.every(arrow => !arrow.problems.length),
+  continuousReview: plan.stops.at(-1).mode === 'overview' &&
+    plan.expectedCaptions.every(line => plan.stops.filter(stop => stop.id === line.id && stop.text === line.text).length === 1),
+};
 let approvalError;
 try {
-  verifyApprovals(join(source, 'approved.json'), evidence, 'canvas');
+  verifyApprovals(join(source, 'approved.json'), evidence, 'canvas', {boardStillsOnly: stillsOnly});
 } catch (error) {
   approvalError = error.message;
 }
 await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, plan,
-  motionAudit, narratedTiming: !!narration, arrows, erasers, evidence}, null, 2) + '\n');
+  motionAudit, narratedTiming: !!narration, arrows, distinctRouteProblems, erasers, evidence}, null, 2) + '\n');
 const style = (await readFile(join(project, 'templates/scene-list.html'), 'utf8')).match(/<style>[\s\S]*?<\/style>/u)[0];
 const dir = encodeURIComponent(out.split('/').at(-1));
 const still = (file, label) => `<figure><a href="${dir}/${file}"><img src="${dir}/${file}" width="1920" height="1080"
   loading="lazy" alt="${escape(label)}"></a><figcaption>${escape(label)}</figcaption></figure>`;
 const stills = plan.stops.map((stop, i) => still(stop.id + '.png', (i + 1) + '. ' + stop.text)).join('');
-await writeFile(join(dirname(out), 'ch3-board.html'), `<!doctype html><html lang="ja"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>第3章　一枚の白板</title>${style}
+await writeFile(join(dirname(out), `ch${number}-board.html`), `<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>第${number}章　一枚の白板</title>${style}
 <style>video{width:100%;display:block;border-radius:12px}figure{margin:0}section{margin:22px 0 38px}
 main{min-width:0}.caption-stills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
-</style><header><h1>第3章　一枚の白板</h1><a href="index.html#chapter-extract-without-patterns">本編レビュー</a></header>
-<div class="layout"><aside class="rail"><nav class="toc" aria-label="見本の目次"><h2>3. 型を決めずに拾う</h2><ol>
-<li><a href="#motion">描き足しと移動</a></li><li><a href="#whole">章末の白板</a></li>
+</style><header><h1>第${number}章　一枚の白板</h1><a href="index.html#chapter-${plan.chapter}">本編レビュー</a></header>
+<div class="layout"><aside class="rail"><nav class="toc" aria-label="見本の目次"><h2>${number}. ${escape(plan.title)}</h2><ol>
+${stillsOnly ? '' : '<li><a href="#motion">描き足しと移動</a></li>'}<li><a href="#whole">章末の白板</a></li>
 <li><a href="#map">カメラの経路</a></li><li><a href="#stops">字幕ごとの静止画</a></li></ol></nav></aside><main>
-<section id="motion"><h2>描き足しと移動</h2>${approvalError ? `<p>構図検査で${failures.length}件に調整が残っています。</p>` : ''}
-<video controls playsinline preload="metadata" src="${dir}/scenes-1-2.mp4"></video></section>
+${stillsOnly ? '' : `<section id="motion"><h2>描き足しと移動</h2><video controls playsinline preload="metadata" src="${dir}/scenes-1-2.mp4"></video></section>`}
 <section id="whole"><h2>章末の白板</h2>${still('whole-board.png', '全体の絵')}</section>
 <section id="map"><h2>カメラの経路</h2>${still('camera-plan.svg', '番号は下の静止画に対応。青は移動、桃色は戻り、紫は比較。')}</section>
 <section id="stops"><h2>字幕ごとの静止画</h2><div class="caption-stills">${stills}</div></section>

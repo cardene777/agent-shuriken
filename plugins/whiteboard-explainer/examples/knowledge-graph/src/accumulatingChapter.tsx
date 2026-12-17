@@ -1,0 +1,253 @@
+import {Composition, useCurrentFrame} from 'remotion';
+import {Stage} from './videos/styles-v2/frame';
+import {CaptionBand} from './videos/whiteboard/board/BoardStage';
+import {PresentationInk, sectionHeading} from './videos/whiteboard/board/PresentationChrome';
+import {splitCaption} from './videos/whiteboard/board/timeline';
+import {drawSchedule} from './videos/whiteboard/board/boardInk';
+import {BoardWipe, sketchedEraserAsset} from './videos/whiteboard/board/BoardWipe';
+import {openEnclosure} from './videos/whiteboard/board/continuousSheet';
+import {letter, boardInk} from './videos/whiteboard/board/teachingDrawingParts';
+import {type Stroke} from './videos/whiteboard/part1/chapterCore';
+import {eraserForFrame, relationPath, planBoard, previewFrames, type Camera, type PreviewFrame, type Relation} from './videos/whiteboard/board/accumulatingBoard.cjs';
+import {Trace, writingWidth} from './videos/whiteboard/kit';
+import {boardParts} from './chapterThreeStoryboard';
+
+import {ArrowPart, designArrow, traceBrushSeries} from './videos/whiteboard/board/ArrowPart';
+import {arrowWidth, targetGap, type ArrowBox} from './videos/whiteboard/board/arrowDesign.cjs';
+import {compareBrush} from './videos/whiteboard/board/brushProfile.cjs';
+import {enclosure} from './videos/whiteboard/part1/chapterCore';
+import {relationArrows} from './videos/whiteboard/board/accumulatingBoard.cjs';
+
+const {boxed} = boardParts;
+type Part = ReturnType<typeof boxed>;
+export type Point = {x: number; y: number};
+type Ink = {anchor: Point; strokes: Stroke[]; discardable?: boolean; bounds?: Camera; arrow?: ReturnType<typeof designArrow>; ports?: ArrowBox[];
+  arrowArea?: string; relation?: Relation | 'straight'; text: {bounds: Camera; text: string}[]};
+export type Cue = {id: string; text: string; area: string; mode: string; add: string[]; reuse?: string[]; erase?: string[]; focus?: Point;
+  duringPan?: string[]; addAt?: Record<string, string[]>; eraseAt?: Record<string, string[]>; compare?: string[]; evidence?: string; extent?: Camera};
+type ChapterScript = {id: string; title: string; openingNarration?: string; openingCaptions?: string[]; scenes: {id: string; title: string; captions: {id?: string; text: string}[]}[]};
+export function makeAccumulatingChapter(script: ChapterScript, areas: Record<string, Point>, order: string[]) {
+  const ink: Record<string, Ink> = {};
+  const cues: Cue[] = [];
+  const scaleStroke = (stroke: Stroke, x: number, y: number, scale: number) => ({
+    ...stroke, draw: (progress: number) => <g transform={`translate(${x} ${y}) scale(${scale})`}>{stroke.draw(progress)}</g>,
+  });
+  function addStrokes(key: string, area: string, x: number, y: number, strokes: Stroke[], scale = 1) {
+    const origin = areas[area];
+    const anchor = {x: origin.x + x, y: origin.y + y};
+    const text = strokes.flatMap(stroke => {
+      const mark = stroke.mark;
+      return mark?.kind === 'text' && mark.text ? [{text: mark.text, bounds: {
+        x: anchor.x + (mark.x - mark.w / 2) * scale, y: anchor.y + (mark.y - mark.h / 2) * scale,
+        width: mark.w * scale, height: mark.h * scale,
+      }}] : [];
+    });
+    ink[key] = {anchor, text, strokes: strokes.map(stroke => scaleStroke(stroke, anchor.x, anchor.y, scale))};
+    return key;
+  }
+  function place(key: string, area: string, item: Part, x: number, y: number, scale = .87) {
+    const b = item.bounds;
+    const dx = x - (b.x + b.width / 2) * scale, dy = y - (b.y + b.height / 2) * scale;
+    addStrokes(key, area, dx, dy, item.strokes.map(stroke => ({
+      ...stroke,
+      draw: (p: number) => <>
+        {item.highlights.filter(highlight => highlight.word === stroke.id)
+          .map(highlight => <g key={highlight.id}>{highlight.draw(p)}</g>)}
+        {stroke.draw(p)}
+      </>,
+    })), scale);
+    ink[key].anchor = {x: areas[area].x + x, y: areas[area].y + y};
+    ink[key].bounds = {x: ink[key].anchor.x - b.width * scale / 2, y: ink[key].anchor.y - b.height * scale / 2,
+      width: b.width * scale, height: b.height * scale};
+    return key;
+  }
+  function words(key: string, area: string, text: string, x: number, y: number, size = 54, color = boardInk) {
+    addStrokes(key, area, x, y, [letter(key, text, 0, 0, size, color)]);
+    const w = writingWidth(text, size), h = size * 1.25;
+    ink[key].bounds = {x: ink[key].anchor.x - w / 2, y: ink[key].anchor.y - h / 2, width: w, height: h};
+    return key;
+  }
+  type Side = 'left' | 'right' | 'top' | 'bottom';
+  type Port = [id: string, side: Side, offset?: number] | Point;
+  function edge(key: string, area: string, relation: Relation | 'straight', source: Port, target: Port, caption?: string,
+      color = boardInk, labelLift = 70, custom?: string) {
+    const origin = areas[area];
+    const local = ({x, y}: Point) => ({x: x - origin.x, y: y - origin.y});
+    function port(endpoint: Port, clearance: number) {
+      if (!Array.isArray(endpoint)) return {point: endpoint, box: undefined};
+      const [id, side, offset = 0] = endpoint;
+      const b = ink[id].bounds!;
+      const center = local(ink[id].anchor);
+      const w = b.width, h = b.height;
+      const vertical = side === 'top' || side === 'bottom';
+      const point = {
+        x: center.x + (vertical ? offset : (side === 'left' ? -1 : 1) * (w / 2 + clearance)),
+        y: center.y + (vertical ? (side === 'top' ? -1 : 1) * (h / 2 + clearance) : offset),
+      };
+      return {point, box: {id, ...center, w, h}};
+    }
+    const from = port(source, 13), to = port(target, targetGap);
+    const kind = relation === 'straight' ? 'straight' : relationArrows[relation];
+    const branch = `M${from.point.x} ${from.point.y} C${from.point.x + (to.point.x - from.point.x) * .42} ${from.point.y + (to.point.y - from.point.y) * .10} ${to.point.x} ${from.point.y + (to.point.y - from.point.y) * .22} ${to.point.x} ${to.point.y}`;
+    const sweeping = `M${from.point.x} ${from.point.y} Q${(from.point.x + to.point.x) / 2} ${from.point.y + 30} ${to.point.x} ${to.point.y}`;
+    const straight = `M${from.point.x} ${from.point.y} L${to.point.x} ${to.point.y}`;
+    const design = designArrow({id: key, kind, d: custom ?? (kind === 'straight' ? straight : kind === 'sweep' ? sweeping : kind === 'fan' ? branch : relationPath(kind, from.point, to.point)),
+      source: from.box?.id, target: to.box?.id ?? 'open-target'});
+    const x = (from.point.x + to.point.x) / 2, y = (from.point.y + to.point.y) / 2;
+    const stroke: Stroke = {id: key, weight: 1, inkLength: design.proof.length, draw: p => <ArrowPart design={design} progress={p} color={color}/>};
+    addStrokes(key, area, 0, 0, [stroke, ...(caption ? [letter(key + '-label', caption, x, y - labelLift, 49, color)] : [])]);
+    ink[key].anchor = {x: origin.x + x, y: origin.y + y};
+    ink[key].arrow = design;
+    ink[key].arrowArea = area;
+    ink[key].relation = relation;
+    const painted = [...design.proof.samples, ...design.proof.wings];
+    const minX = Math.min(...painted.map(p => p.x), ...(caption ? [x - writingWidth(caption, 49) / 2] : []));
+    const maxX = Math.max(...painted.map(p => p.x), ...(caption ? [x + writingWidth(caption, 49) / 2] : []));
+    const minY = Math.min(...painted.map(p => p.y), ...(caption ? [y - labelLift - 28] : []));
+    const maxY = Math.max(...painted.map(p => p.y), ...(caption ? [y - labelLift + 28] : []));
+    ink[key].bounds = {x: origin.x + minX - 4, y: origin.y + minY - 4, width: maxX - minX + 8, height: maxY - minY + 8};
+    ink[key].ports = [from.box, to.box].filter((b): b is ArrowBox => !!b);
+    return key;
+  }
+  function shaft(key: string, area: string, kind: string, d: string, anchor: Point) {
+    const design = designArrow({id: key, kind, d});
+    addStrokes(key, area, 0, 0, [{id: key, weight: 1, inkLength: design.proof.length,
+      draw: p => <ArrowPart design={design} progress={p}/>}]);
+    ink[key].anchor = {x: areas[area].x + anchor.x, y: areas[area].y + anchor.y};
+    ink[key].arrow = design;
+    ink[key].arrowArea = area;
+    return key;
+  }
+  function fan(key: string, area: string, root: string, children: string[], y: number) {
+    const rootInk = ink[root];
+    const x = rootInk.anchor.x - areas[area].x;
+    const startY = rootInk.bounds!.y + rootInk.bounds!.height - areas[area].y + 16;
+    const trunk = shaft(key + '-trunk', area, 'fan', `M${x} ${startY} V${y}`, {x, y});
+    const junction = addStrokes(key + '-joint', area, x, y, [{
+      id: key + '-joint', weight: .2, draw: p => <Trace p={p} d="M-2 -2l4 4" color={boardInk} width={arrowWidth * 1.7}/>,
+    }]);
+    return [trunk, junction, ...children.map((child, i) => edge(key + '-' + i, area, 'branching', {x, y}, [child, 'top']))];
+  }
+  function head(n: number, area: string, part = '', offset = 0) {
+    const key = addStrokes('heading-' + n + part, area, 0, offset, sectionHeading({
+      id: script.scenes[n].id + part, text: script.scenes[n].title,
+    }));
+    ink[key].anchor = {x: areas[area].x + 960, y: areas[area].y + 165 + offset};
+    return key;
+  }
+  function cue(scene: number, index: number, area: string, mode: string, add: string[], options: Partial<Cue> = {}) {
+    const caption = script.scenes[scene].captions[index];
+    cues.push({id: (caption.id ?? script.scenes[scene].id + '-caption-' + (index + 1)), text: caption.text, area, mode, add, ...options});
+  }
+
+  function overview(text: string, area: string, extent: Camera, enclosureBottom = 962) {
+    cues.push({id: 'overview', text, area, mode: 'overview', extent, add: order.map((place, i) =>
+      addStrokes('outline-' + place, place, 0, 0,
+        [openEnclosure('overview-' + place, {x: 112, y: 89, width: 1630, height: enclosureBottom - 89}, i)]))});
+  }
+  function initialize() {
+    const captionParts = (text: string) => script.id === 'extract-without-patterns' ? [text] : splitCaption(text);
+    const restCues = cues.flatMap(cue => {
+      const parts = captionParts(cue.text);
+      const placements = (entries: Record<string, string[]> = {}) => Object.entries(entries).map(([phrase, ids]) => {
+        const part = parts.findIndex(text => text.includes(phrase));
+        if (part < 0) throw new Error(cue.id + ': caption does not contain ' + phrase);
+        return {part, ids};
+      });
+      const adds = placements(cue.addAt), erases = placements(cue.eraseAt);
+      return parts.map((text, i) => ({
+        ...cue, id: cue.id + (i ? '-part-' + (i + 1) : ''), text, mode: i ? 'read' : cue.mode,
+        add: [...(i ? [] : cue.add), ...adds.filter(item => item.part === i).flatMap(item => item.ids)],
+        erase: [...(i ? [] : cue.erase ?? []), ...erases.filter(item => item.part === i).flatMap(item => item.ids)],
+        duringPan: i ? [] : cue.duringPan, reuse: i ? [] : cue.reuse,
+      }));
+    });
+    const stops = planBoard(areas, ink, restCues);
+    const fps = 24;
+    const endSceneTwo = Math.max(1, cues.findIndex(stop => stop.mode === 'compare') + 1);
+    const timeline = (cameras?: Camera[]) => stops.map((stop, i) => ({...stop, camera: cameras?.[i] ?? stop.camera}));
+    const cueStrokes = (stop: Cue) => stop.add.filter(id => !stop.duringPan?.includes(id)).flatMap(id => ink[id].strokes);
+    const animate = (plan: typeof stops, cueFrames?: BoardProps['cueFrames']) => previewFrames(plan, stop =>
+      cueFrames ? Math.max(1, drawSchedule(cueStrokes(stop), 0, fps).at(-1)?.end ?? 0) :
+        Math.max(22, stop.add.reduce((count, key) => count + ink[key].strokes.length * 4, 0)), endSceneTwo, cueFrames);
+    const motion = animate(stops);
+    const boxProfile = traceBrushSeries(enclosure('brush-reference', 0, 0, 1180, 236).outlinePath!, 7);
+    const openingLines = script.openingCaptions ?? (script.openingNarration ? [script.openingNarration] : []);
+    const lines = [
+      ...openingLines.map((text, i) => ({id: i ? 'opening' : 'title', text})),
+      ...script.scenes.flatMap(scene => scene.captions.map((c, i) => ({id: c.id ?? scene.id + '-caption-' + (i + 1), text: c.text}))),
+    ];
+    const evidence = {areas, stops, order, chapter: script.id, title: script.title, expectedCaptions:
+      lines.flatMap(({id, text}) => captionParts(text).map((part, i) => ({
+        id: id + (i ? '-part-' + (i + 1) : ''), text: part,
+      }))),
+       ink: Object.fromEntries(Object.entries(ink).map(([id, item]) =>
+      [id, {anchor: item.anchor, bounds: item.bounds, discardable: item.discardable, text: item.text, arrow: item.arrow?.proof, ports: item.ports, relation: item.relation,
+        arrowArea: item.arrowArea,
+        arrowLabels: item.arrowArea ? item.text.map(({bounds: b, text}) => ({
+          id: text, x: b.x + b.width / 2 - areas[item.arrowArea!].x,
+          y: b.y + b.height / 2 - areas[item.arrowArea!].y, w: b.width, h: b.height,
+        })) : [],
+        brush: item.arrow?.traces.map(({d, phase}) => compareBrush(traceBrushSeries(d, arrowWidth, phase), [boxProfile]))}])),
+      eraserAsset: sketchedEraserAsset, previewCues: stops.slice(0, endSceneTwo).map(stop => stop.id)};
+
+    const sharedViewLinks = new Set(stops.filter(stop => stop.mode === 'compare').flatMap(stop => stop.duringPan ?? []));
+    const draw = (ids: string[]) => ids.flatMap(id =>
+      ink[id].strokes.map((stroke, i) => <g key={id + i}>{stroke.draw(1)}</g>));
+    type BoardProps = {view: 'stops' | 'motion' | 'whole'; cameras?: Camera[]; cueFrames?: Record<string, number>};
+    function Board({view, cameras, cueFrames}: BoardProps) {
+      const frame = useCurrentFrame();
+      const plan = cameras ? timeline(cameras) : stops;
+      const index = view === 'whole' ? plan.length - 1 : frame;
+      const shot: PreviewFrame = view === 'motion' ? (cameras || cueFrames ? animate(plan, cueFrames) : motion)[index]
+        : {i: index, camera: plan[index].camera, progress: 1};
+      const stop = plan[shot.i];
+      const pending = shot.progress < 1 || shot.moving;
+      const erased: string[] = stop.erase ?? [];
+      const erase = shot.erase;
+      const wipe = eraserForFrame(stop, shot, ink);
+      const visible = pending ? stop.before.filter(id => shot.moving || !erased.includes(id)) : stop.active;
+      if (pending && !shot.moving) visible.push(...(stop.duringPan ?? []));
+      const stable = visible.filter(id => !sharedViewLinks.has(id) || shot.moving || stop.mode === 'compare' || stop.mode === 'overview');
+      const {x, y, width} = shot.camera;
+      const scale = 1920 / width;
+      const area = areas[stop.area];
+      const window = shot.moving || stop.mode === 'overview' || stop.id.startsWith('title') ? undefined
+        : stop.mode === 'compare' ? stop.extent : {...area, width: 1810, height: 1100};
+      return <Stage background="#fffef8">
+        {window && <defs><clipPath id="active-board-window">
+          <rect x={window.x} y={window.y} width={window.width} height={window.height}/>
+        </clipPath></defs>}
+        <g transform={`scale(${scale}) translate(${-x} ${-y})`} clipPath={window ? 'url(#active-board-window)' : undefined}>
+          {draw(stable)}
+          {wipe && <BoardWipe area={wipe.area} camera={shot.camera} p={erase!} sketched>{draw(erased)}</BoardWipe>}
+          {shot.moving && stop.duringPan?.map(id => <g key={id}>{ink[id].strokes[0].draw(shot.transition ?? 0)}</g>)}
+          {pending && !shot.moving && <PresentationInk strokes={(stop.add ?? []).filter(id => !stop.duringPan?.includes(id))
+            .flatMap((id: string) => ink[id].strokes)} progress={shot.progress} legacyPace paceFps={cueFrames ? fps : 30}/>}
+        </g>
+        {!shot.moving && view !== 'whole' && <CaptionBand caption={stop.text}/>}
+      </Stage>;
+    }
+
+    function ContinuousRoot() {
+      return <>
+        <Composition id="continuous-plan" width={1920} height={1080} fps={fps} durationInFrames={1}
+          component={Plan} defaultProps={{data: evidence}}/>
+        <Composition id="continuous-stops" width={1920} height={1080} fps={fps} durationInFrames={stops.length}
+          component={Board} defaultProps={{view: 'stops' as const}}/>
+        <Composition id="continuous-motion" width={1920} height={1080} fps={fps} durationInFrames={motion.length}
+          component={Board} defaultProps={{view: 'motion' as const}}
+          calculateMetadata={({props}) => ({durationInFrames: props.cameras || props.cueFrames ? animate(timeline(props.cameras), props.cueFrames).length : motion.length})}/>
+        <Composition id="continuous-whole" width={1920} height={1080} fps={fps} durationInFrames={1}
+          component={Board} defaultProps={{view: 'whole' as const}}/>
+      </>;
+    }
+
+    function Plan(_props: {data: typeof evidence}) {
+      return null;
+    }
+
+    return {ContinuousRoot};
+  }
+  return {ink, cues, addStrokes, place, words, edge, fan, shaft, head, cue, overview, initialize};
+}
