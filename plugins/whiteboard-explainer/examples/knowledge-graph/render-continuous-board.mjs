@@ -101,7 +101,7 @@ const cameras = plan.stops.map(stop => {
   const width = Math.max(900, fitWidth, Math.min(camera.width, focusedWidth));
   const focus = {...camera, width, height: width * 9 / 16};
   const headerContent = elements.filter(item => !item.heading && !item.headingNote && item.bounds).map(item => item.bounds);
-  const top = Math.min(readingHeadingY(heading.anchor.y, headerContent, focus) - 29, ...content.map(part => part.y));
+  const top = Math.min(readingHeadingY(heading.anchor.y, headerContent, focus, heading.heading.titleGap) - 29, ...content.map(part => part.y));
   return {...focus, x: (left + right - width) / 2,
     y: (top + bottom) / 2 - (readingArt.y + readingArt.height / 2) * width / 1920};
 });
@@ -131,7 +131,10 @@ try {
     const balance = artBalance(art, {x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top});
     const centre = [balance.horizontal, balance.vertical];
     const comparing = ['compare', 'overview'].includes(stop.mode);
-    const issues = stillProblems({fill, centre, clipped}, {comparison: comparing, centreLimit: .03});
+    const heading = stop.active.map(id => plan.ink[id]).find(item => item.area === stop.area && item.heading);
+    const compactRow = heading?.heading.titleGap !== undefined;
+    const issues = stillProblems({fill, centre, clipped}, {comparison: comparing, centreLimit: .03,
+      minHeight: compactRow ? 33 : 50});
     if (Math.abs(balance.topGap - balance.bottomGap) > .05 * art.height) issues.push('top and bottom gaps differ by over 5%');
     const captionGap = 980 - box.bottom;
     if (captionGap < 43) issues.push('less than one text line above caption');
@@ -159,11 +162,15 @@ try {
     }
     const onPage = stop.active.filter(id => plan.ink[id].area === stop.area);
     const elements = onPage.map(id => plan.ink[id]);
-    const heading = elements.find(item => item.heading);
     const content = elements.filter(item => !item.heading && !item.headingNote && item.bounds).map(item => item.bounds);
     const headingMetrics = units.length && heading ? pageTitleMetrics(pixels, 1920, 1080,
-      (readingHeadingY(heading.anchor.y, content, camera) - camera.y) * scale, scale, heading.heading.width, safe.width,
+      (readingHeadingY(heading.anchor.y, content, camera, heading.heading.titleGap) - camera.y) * scale, scale, heading.heading.width, safe.width,
       heading.heading.color) : undefined;
+    if (compactRow && headingMetrics) {
+      const gap = (Math.min(...content.map(item => item.y)) - camera.y) * scale - headingMetrics.underlineBottom;
+      headingMetrics.contentGap = gap;
+      if (Math.abs(gap - heading.heading.titleGap) > 10) headingMetrics.problems.push('heading-to-card gap differs from the compact row target');
+    }
     return {id: stop.id, box, art, fill, centre, captionGap, comparisonText, issues, captionIssues, headingMetrics};
   }
   for (const [frame, stop] of plan.stops.entries()) {
@@ -210,6 +217,7 @@ try {
     const width = last.x - first.x + 1920 + 156;
     const height = width * 9 / 16;
     const camera = {x: first.x - 54, y: first.y + 490 - height / 2, width, height};
+    unit.recap = {camera, areas: unit.pages, file: `recap-${unit.index}.png`};
     const inputProps = {view: 'recap', recap: {camera, areas: unit.pages}, cameras};
     const frame = plan.stops.findIndex(stop => stop.id === unit.stops.at(-1));
     const file = join(out, `recap-${unit.index}.png`);

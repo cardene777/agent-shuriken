@@ -27,7 +27,7 @@ export type Point = {x: number; y: number};
 type InkTrace = {points: Point[]; width: number};
 type Ink = {anchor: Point; routeOrigin?: Point; area: string; role?: 'title' | 'teaser' | 'enclosure'; strokes: Stroke[]; discardable?: boolean; bounds?: Camera; arrow?: ReturnType<typeof designArrow>; ports?: ArrowBox[]; obstacles?: string[]; requires?: string[];
   kind?: DrawingKind; artwork?: Camera[]; traces?: InkTrace[]; untraced?: Camera[];
-  leader?: boolean; relationLabel?: boolean; headingNote?: boolean; cardKind?: Part['role']; heading?: {width: number; color: number[]}; pointedText?: {bounds: Camera; color: string}; portBounds?: Camera;
+  leader?: boolean; relationLabel?: boolean; headingNote?: boolean; cardKind?: Part['role']; heading?: {width: number; color: number[]; titleGap?: number}; pointedText?: {bounds: Camera; color: string}; portBounds?: Camera;
   arrowArea?: string; relation?: Relation | 'straight'; text: {bounds: Camera; text: string; color: string}[]};
 export type Cue = {id: string; text: string; area: string; mode: string; add: string[]; reuse?: string[]; erase?: string[]; focus?: Point;
   duringPan?: string[]; addAt?: Record<string, string[]>; eraseAt?: Record<string, string[]>; compare?: string[]; evidence?: string; extent?: Camera;
@@ -53,6 +53,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       return [{width: (stroke.path?.width ?? 7) * scale,
         points: Array.from({length: intervals + 1}, (_, i) => {
           const p = getPointAtLength(path, i / intervals * length);
+          if (!p) throw new Error('Cannot sample painted stroke: ' + stroke.id);
           return {x: anchor.x + (p.x + offset.x) * scale, y: anchor.y + (p.y + offset.y) * scale};
         })}];
     });
@@ -203,12 +204,12 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
     }
     return [trunk, junction, ...branches];
   }
-  function head(n: number, area: string, part = '', offset = 0, shiftX = 0, text = script.scenes[n].title) {
+  function head(n: number, area: string, part = '', offset = 0, shiftX = 0, text = script.scenes[n].title, titleGap?: number) {
     const strokes = sectionHeading({id: script.scenes[n].id + part, text});
     const key = addStrokes('heading-' + n + part, area, shiftX, offset, strokes);
     ink[key].anchor = {x: areas[area].x + 960 + shiftX, y: areas[area].y + 165 + offset};
     const color = strokes[0].textColor ?? '#5147ba';
-    ink[key].heading = {width: strokes[0].mark!.w * .8571428571428571,
+    ink[key].heading = {titleGap, width: strokes[0].mark!.w * .8571428571428571,
       color: [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16))};
     return key;
   }
@@ -401,26 +402,28 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       const item = ink[id];
       if (!camera || !item.heading) return item.strokes;
       const shift = camera.x + camera.width / 2 - item.anchor.x - 3;
-      const y = readingHeadingY(item.anchor.y, content, camera);
+      const y = readingHeadingY(item.anchor.y, content, camera, item.heading.titleGap);
       return item.strokes.map(stroke => scaleStroke(stroke, shift, y - item.anchor.y, 1));
     };
     const draw = (ids: string[], camera?: Camera, headingArea?: string, content?: Camera[]) => ids.flatMap(id =>
       readingStrokes(id, ink[id].area === headingArea ? camera : undefined, content).map((stroke, i) => <g key={id + i}>{stroke.draw(1)}</g>));
-    type BoardProps = {view: 'stops' | 'page' | 'motion' | 'whole' | 'recap' | 'delivery'; cameras?: Camera[]; cueFrames?: Record<string, number>;
+    type DeliveryFrame = PreviewFrame & {recapAreas?: string[]};
+    type BoardProps = {deliveryFrames?: DeliveryFrame[]; view: 'stops' | 'page' | 'motion' | 'whole' | 'recap' | 'delivery'; cameras?: Camera[]; cueFrames?: Record<string, number>;
       recap?: {areas: string[]; camera: Camera};
       pointing?: Record<string, {start: number; frames: number}>; auditErase?: boolean};
-    function Board({view, cameras, cueFrames, pointing, auditErase, recap}: BoardProps) {
+    function Board({view, cameras, cueFrames, pointing, auditErase, recap: reviewRecap, deliveryFrames}: BoardProps) {
       const frame = useCurrentFrame();
       const plan = cameras ? timeline(cameras) : stops;
       const index = view === 'whole' ? plan.length - 1 : frame;
-      const shot: PreviewFrame = view === 'delivery' ? deliveryPlan(cameras, cueFrames)[frame] : view === 'motion' ? (cameras || cueFrames ? animate(plan, cueFrames) : motion)[index]
-        : {i: index, camera: recap?.camera ?? ((view === 'whole' && wholeCamera) || plan[index].camera), progress: 1};
+      const shot: DeliveryFrame = view === 'delivery' ? deliveryFrames?.[frame] ?? deliveryPlan(cameras, cueFrames)[frame] : view === 'motion' ? (cameras || cueFrames ? animate(plan, cueFrames) : motion)[index]
+        : {i: index, camera: reviewRecap?.camera ?? ((view === 'whole' && wholeCamera) || plan[index].camera), progress: 1};
+      const recap = shot.recapAreas ? {areas: shot.recapAreas, camera: shot.camera} : reviewRecap;
       const stop = plan[shot.i];
-      const pending = shot.progress < 1 || shot.moving;
+      const pending = !shot.recapAreas && (shot.progress < 1 || shot.moving);
       const erased: string[] = stop.erase ?? [];
       const erase = shot.erase;
       const wipe = eraserForFrame(stop, shot, ink);
-      const livePoints = view === 'delivery' ? stop.pointsTo?.flatMap(point => point.markIds) ?? [] : [];
+      const livePoints = view === 'delivery' && !shot.recapAreas ? stop.pointsTo?.flatMap(point => point.markIds) ?? [] : [];
       const visible = (pending ? stop.before.filter(id => shot.moving && !shot.sourceWipe || !erased.includes(id)) : stop.active)
         .filter(id => !livePoints.includes(id));
       if (pending && !shot.moving) visible.push(...(stop.duringPan ?? []));
@@ -469,7 +472,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
           })}
           </g>
         </g>
-        {!shot.moving && view !== 'whole' && view !== 'page' && (view !== 'delivery' || frame > 0 && shot.erase === undefined) &&
+        {!shot.moving && view !== 'whole' && view !== 'page' && (view !== 'delivery' || frame > 0 && !shot.recapAreas && shot.erase === undefined) &&
           <CaptionBand caption={stop.text}/>}
       </Stage>;
     }
@@ -489,7 +492,7 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
           component={Board} defaultProps={{view: 'whole' as const}}/>
         <Composition id="continuous-delivery" width={1920} height={1080} fps={deliveryFps} durationInFrames={1}
           component={Board} defaultProps={{view: 'delivery' as const}}
-          calculateMetadata={({props}) => ({durationInFrames: deliveryPlan(props.cameras, props.cueFrames).length})}/>
+          calculateMetadata={({props}) => ({durationInFrames: props.deliveryFrames?.length ?? deliveryPlan(props.cameras, props.cueFrames).length})}/>
       </>;
     }
 

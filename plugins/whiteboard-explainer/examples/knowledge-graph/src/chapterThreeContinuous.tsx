@@ -49,7 +49,7 @@ cue(0, 1, 'extract', 'read', [
 ], {pointsTo: [verbMark]});
 cue(0, 2, 'extract', 'read', [], {reuse: [discoveryEdge, pierre, radium]});
 cue(0, 3, 'extract', 'read', [
-  place('other-docs', 'extract', document('other-docs', 2, .74), 211, 412, .75),
+  place('other-docs', 'extract', document('other-docs', 2, .74), 184, 412, .75),
   bindLabel('sentence-source', 'extract', quote, 'other-docs', 'left'),
 ]);
 cue(0, 4, 'lineage', 'pan', [
@@ -118,7 +118,7 @@ const nell = systemCard('nell', 'NELL', 2010, '次の学びに使う', 0);
 const vault = systemCard('vault', 'Knowledge Vault', 2014, '読み方を合わせる', 1);
 const deepdive = systemCard('deepdive', 'DeepDive', null, '確かさを計算する', 2);
 sameCardRow(nell, vault, deepdive);
-cue(3, 1, 'systems', 'pan', [head(3, 'systems', '-systems', 115, 0, '確かさの使い方'), ...nell]);
+cue(3, 1, 'systems', 'pan', [head(3, 'systems', '-systems', 115, 0, '確かさの使い方', 72), ...nell]);
 cue(3, 2, 'systems', 'read', [...vault]);
 cue(3, 3, 'certainty', 'return', [
   edge('rated-discovery', 'certainty', 'relation', ['rated-pierre', 'right', -27], ['rated-radium', 'left', -27],

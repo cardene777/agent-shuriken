@@ -144,7 +144,7 @@ function pageTitleMetrics(pixels, width, height, anchorY, scale, titleWidth, saf
   const y0 = Math.max(0, Math.floor(anchorY - 38 * scale));
   const y1 = Math.min(height, Math.ceil(anchorY + 63 * scale));
   const title = {left: width, right: 0, top: y1, bottom: y0};
-  let underlineWidth = 0;
+  let underlineWidth = 0, underlineBottom = 0;
   for (let y = y0; y < y1; y++) {
     let left = width, right = 0;
     for (let x = 0; x < width; x++) {
@@ -154,8 +154,10 @@ function pageTitleMetrics(pixels, width, height, anchorY, scale, titleWidth, saf
       right = Math.max(right, x + 1);
     }
     if (right <= left) continue;
-    if (y >= anchorY + 36 * scale) underlineWidth = Math.max(underlineWidth, right - left);
-    else {
+    if (y >= anchorY + 36 * scale) {
+      underlineWidth = Math.max(underlineWidth, right - left);
+      if (right - left > titleWidth * scale * .4) underlineBottom = y + 1;
+    } else {
       title.left = Math.min(title.left, left);
       title.right = Math.max(title.right, right);
       title.top = Math.min(title.top, y);
@@ -167,7 +169,7 @@ function pageTitleMetrics(pixels, width, height, anchorY, scale, titleWidth, saf
   if (title.right <= title.left || title.bottom <= title.top) problems.push('page title glyphs missing');
   if (Math.abs(offset) > .03) problems.push('page title is off center by more than 3%');
   if (underlineWidth < titleWidth * scale * .68) problems.push('hand-drawn page title underline missing or clipped');
-  return {offset, underlineWidth, problems};
+  return {offset, underlineWidth, underlineBottom, problems};
 }
 
 module.exports = {pageArtworkProblems, pageTitleMetrics};

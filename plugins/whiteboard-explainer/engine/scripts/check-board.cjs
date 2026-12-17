@@ -16,7 +16,20 @@ if (process.argv[2] === '--chapter') {
   const {authoredChapter, checkAuthoredBoards} = require('./authored-chapter.cjs');
   const authored = authoredChapter();
   if (authored?.chapter.id === process.argv[3] && process.argv.length === 4) {
-    const proof = checkAuthoredBoards(authored, require('node:path').join(__dirname, '../out/review'));
+    const {join, resolve} = require('node:path');
+    const {existsSync, readFileSync} = require('node:fs');
+    const review = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '../out/review');
+    const ledger = join(__dirname, '../approved.json');
+    const unitRevision = existsSync(ledger) && JSON.parse(readFileSync(ledger, 'utf8')).boardReview?.unitBoards?.[authored.chapter.id];
+    if (unitRevision) {
+      const board = JSON.parse(readFileSync(join(review, `ch${authored.chapter.number}-unit-board`, 'checks.json'), 'utf8'));
+      const {verifyApprovals} = require('./approved-proofs.cjs');
+      if (!board.approved || board.plan.chapter !== authored.chapter.id) throw new Error('Unit board does not match the authored chapter');
+      verifyApprovals(ledger, board.evidence, 'canvas', {boardStillsOnly: true, retainedBoard: true, features: ['unit-artwork']});
+      console.log('Board checks passed for ' + board.measures.length + ' unit stops and ' + board.pageMeasures.length + ' pages');
+      process.exit(0);
+    }
+    const proof = checkAuthoredBoards(authored, review);
     console.log('Board checks passed for ' + proof.stops.length + ' authored stops and the title board');
     process.exit(0);
   }

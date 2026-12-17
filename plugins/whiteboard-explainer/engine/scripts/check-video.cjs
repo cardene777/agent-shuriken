@@ -333,7 +333,7 @@ function checkAudioSilence(file, lines, cues, fps, pauses = []) {
 
 if (require.main === module) {
   const {existsSync, readFileSync} = require('node:fs');
-  const {join} = require('node:path');
+  const {join, resolve} = require('node:path');
   const {readStory, selectStory} = require('./story.cjs');
   const {videoBoards, FPS, sceneRange, timeNarration} = require('./board-model.cjs');
   const {voiceOption, narrationLines, narrationTiming, videoName, sidecar, trackDuration} = require('./narration.cjs');
@@ -346,9 +346,10 @@ if (require.main === module) {
     const ledger = join(__dirname, '../approved.json');
     if (!visualOnly && (!selection.length || selection[0] === '--chapter') && existsSync(ledger)) {
       const {boardReview} = JSON.parse(readFileSync(ledger, 'utf8'));
+      const review = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '../out/review');
       const outputs = Object.keys(boardReview?.chapters ?? {}).map((id, index) => ({
-        id, file: join(__dirname, '../out/video', `ch${index + 1}${voice === 'male' ? '-male' : ''}.mp4`),
-        board: join(__dirname, '../out/review', `ch${index + 1}-board`),
+        id, file: join(review, '../video', `ch${index + 1}${voice === 'male' ? '-male' : ''}.mp4`),
+        board: join(review, `ch${index + 1}${boardReview.unitBoards?.[id] ? '-unit' : ''}-board`),
       })).filter(({id}) => !selection.length || id === selection[1]);
       if (outputs.length && outputs.every(({file}) => existsSync(sidecar(file)) &&
         JSON.parse(readFileSync(sidecar(file), 'utf8')).retainedBoard)) {

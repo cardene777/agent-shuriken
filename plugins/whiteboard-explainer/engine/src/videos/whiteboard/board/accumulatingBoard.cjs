@@ -273,11 +273,12 @@ function fitRest(camera, art, bounds, comparison = false) {
     y: camera.y + ((bounds.top + bounds.bottom) / 2) * map - (art.y + art.height / 2) * scale};
 }
 
-function readingHeadingY(anchor, bounds, camera) {
+function readingHeadingY(anchor, bounds, camera, titleGap) {
   if (!bounds.length) return anchor;
   const top = Math.min(...bounds.map(box => box.y));
   const bottom = Math.max(...bounds.map(box => box.y + box.height));
   const scale = WIDTH / camera.width;
+  if (titleGap !== undefined) return top - 52 - titleGap / scale;
   // Allow focused stops to tighten the space above the part of the page drawn so far.
   const near = Math.min(top - 75, bottom - 525 / scale + 29);
   const far = bottom - 650 / scale + 29;

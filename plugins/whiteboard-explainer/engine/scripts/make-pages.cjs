@@ -128,7 +128,8 @@ function chapterBoardLink(directory, chapter, lang) {
 }
 
 function retainedReviewLines(chapter) {
-  const proof = join(folder, `ch${chapter.number}-board`, 'checks.json');
+  const unit = chapter.report?.retainedBoard?.recaps || chapter.maleReport?.retainedBoard?.recaps;
+  const proof = join(folder, `ch${chapter.number}${unit ? '-unit' : ''}-board`, 'checks.json');
   if (!existsSync(proof)) throw new Error(chapter.id + ': missing retained board proof');
   const {approved, plan} = JSON.parse(readFileSync(proof, 'utf8'));
   if (!approved || plan.chapter !== chapter.id) throw new Error(chapter.id + ': retained board is unverified');
