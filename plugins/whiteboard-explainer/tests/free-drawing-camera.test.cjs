@@ -7,6 +7,21 @@ const stroke = (x, y, width, height, size) => ({bounds: {x, y, width, height}, t
 const heading = stroke(340, 80, 100, 42, 32);
 const ink = stroke(100, 240, 900, 560, 32);
 
+test('stacked list bullets must align and finish immediately before their own line', async () => {
+  const {auditListBullets} = await import('../examples/knowledge-graph/free-drawing-camera.mjs');
+  const rows = [80, 120].map((y, i) => ({list: 'parallel-lines', strokes: [
+    {id: 'bullet-' + i, bulletFor: 'word-' + i, bounds: {x: 15, y, width: 6, height: 6}},
+    {id: 'word-' + i, ...stroke(40, y, 90, 30, 28)},
+  ]}));
+  const actions = rows.flatMap(({strokes}, i) => strokes.map(({id}, j) =>
+    ({part: 0, id, start: i * 10 + j * 2, end: i * 10 + j * 2 + 1})));
+  assert.deepEqual(auditListBullets([rows], actions), [2]);
+  assert.throws(() => auditListBullets([rows], actions.map(action => action.id === 'word-0'
+    ? {...action, start: action.start + 3} : action)), /immediately before/);
+  rows[1].strokes[1].bounds.x += 6;
+  assert.throws(() => auditListBullets([rows], actions), /must align/);
+});
+
 test('a finished drawing that fits at reading size has one centered camera including its heading', () => {
   const plan = planDrawingCamera([heading, ink], [heading], 'declared path');
   assert.ok(plan.fixed);

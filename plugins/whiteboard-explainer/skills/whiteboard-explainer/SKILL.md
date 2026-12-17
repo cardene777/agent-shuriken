@@ -31,7 +31,7 @@ Review new arrow designs in the full-size gallery before applying them to any ch
 
 Use the shared entity palette across chapters. Color an entity’s label and box by type, and use the destination type for a relation arrow and its label. Keep source wording in dark ink over the matching 20% wash. Thing words have the chapter one teal wash and gray entity ink. Reserve red for judgments and the view’s single focus. Check text contrast at 4.5:1 or higher.
 
-Show one chapter at a time in the review. Use a keyboard-accessible chapter disclosure and segmented language buttons in the header. In the sidebar, show the open chapter as `1. Chapter title`, followed by its unnumbered scene headings. Use a dot for each scene and mark the scene at the current playback time. Record narration credits in [NOTICE.md](../../NOTICE.md) and follow any publication-specific license terms.
+Show one chapter at a time in the review. Use a keyboard-accessible chapter disclosure and segmented language buttons in the header. In the sidebar, show the open chapter as `1. Chapter title`, followed by its unnumbered scene headings. Use a dot for each scene and mark the scene at the current playback time. Keep narration credits out of the review page. Record them in [NOTICE.md](../../NOTICE.md) or in a local notice alongside the outputs for local voices.
 
 Draw modern connectors with the shared arrowhead geometry. Aim symmetric wings along the true terminal tangent, and leave the tip just outside the target stroke. Check the wings at rest. Use a closed outline for a signpost banner. Keep the complete artwork visible through the last resting frame and wait for each narration cue to finish before erasing its final view.
 
@@ -93,6 +93,8 @@ Keep the camera fixed while the viewer reads a finished drawing. Time moves to t
 For a worked example with a drawing above its source sentence, keep the sentence in one document row at body size and place each bracket under the words it names. Center the two rows and use about 60–75% of the usable height. Set `minInkHeight: .6` on the reading camera. The video check decodes the rendered MP4 every half second during that hold and verifies coverage, centering, and that the ink stays in place. When adjusting a transition, extract frames on both sides so the review also shows when drawing and erasing begin.
 
 Give each free-standing icon or mark a `depicts` phrase from the narration under which it appears, or attach the icon to the ink it identifies. Give each teaching arrow a source and a target that are drawn on the sheet, with the arrow's ends close to them.
+
+For stacked lists of parallel items, draw a hand-drawn middle dot immediately before writing each line in the same ink. Align the dots and the starts of the lines in two columns and center the list with the drawing.
 
 Choose recognizable subjects from the icon set and draw the concrete object when it explains more than a symbol. Use a sheet for a paper, a wrench for a tool, a computer for the reader, and a stack to show a large set of documents.
 

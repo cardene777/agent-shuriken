@@ -27,6 +27,14 @@ export function letter(id: string, text: string, x: number, y: number, size = bo
   return label(id, text, x, y, size, color);
 }
 
+export function listBullet(firstWord: Stroke, size: number, color = boardInk) {
+  const {textLeft, y} = firstWord.mark!;
+  if (textLeft === undefined) throw new Error('A list item needs a left-aligned first word');
+  const x = textLeft - size * .7;
+  const d = ['M', x - size * .06, y + size * .13, 'q', size * .05, -size * .09, size * .12, -size * .15].join(' ');
+  return {...pen(firstWord.id + '-bullet', d, color, size * .21), bulletFor: firstWord.id};
+}
+
 export function extractedValue(id: string, text: string, at: Point, from: Point, size = bodySize) {
   const width = writingWidth(text, size) + 32;
   const box = enclosure(id + '-box', at.x, at.y, width, size * 1.6, boardAccent);
@@ -118,8 +126,8 @@ export function computer(id: string, x: number, y: number, expression: 'question
 }
 
 export function highlightedSentence(id: string, words: readonly string[], x: number, y: number,
-  highlighted: readonly string[] = [], size = bodySize) {
-  let left = x - writingWidth(words.join(''), size) / 2;
+  highlighted: readonly string[] = [], size = bodySize, alignment: 'left' | 'center' = 'center') {
+  let left = alignment === 'left' ? x : x - writingWidth(words.join(''), size) / 2;
   return words.map((word, i) => {
     const stroke = leftLabel(id + '-' + i, word, left, y, size, highlighted.includes(word) ? boardAccent : boardInk);
     stroke.mark!.material = true;

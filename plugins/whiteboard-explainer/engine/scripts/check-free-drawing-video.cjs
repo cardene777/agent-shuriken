@@ -29,8 +29,11 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   if (plan.key !== freeDrawing.key || JSON.stringify(rests) !== JSON.stringify(freeDrawing.rests)) {
     throw new Error('The rendered video does not use the inspected camera plan');
   }
-  for (const key of ['moves', 'wipes', 'markers', 'cameraAudit', 'typography']) {
+  for (const key of ['moves', 'wipes', 'markers', 'cameraAudit', 'typography', 'listBullets']) {
     if (JSON.stringify(plan[key]) !== JSON.stringify(freeDrawing[key])) throw new Error('Unreviewed ' + key);
+  }
+  if (!plan.listBullets?.length || plan.listBullets.some(count => !Number.isInteger(count) || count < 2)) {
+    throw new Error('Missing proof of the stacked board lists');
   }
   const {typography} = plan;
   if (typography?.family !== boardFont ||

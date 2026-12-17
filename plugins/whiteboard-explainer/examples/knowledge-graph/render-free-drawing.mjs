@@ -5,7 +5,7 @@ import {mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises
 import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {cameraTimeline, connectorPhrases, fps, markerPhrases} from './free-drawing-camera.mjs';
+import {auditListBullets, cameraTimeline, connectorPhrases, fps, markerPhrases} from './free-drawing-camera.mjs';
 
 const example = dirname(fileURLToPath(import.meta.url));
 const engine = resolve(example, '../../engine');
@@ -69,6 +69,7 @@ try {
           encoding: 'utf8', env: {...process.env, HF_HUB_OFFLINE: '1'}}));
   }
   const timeline = cameraTimeline(geometry, lines, clips, phrases);
+  const listBullets = auditListBullets(geometry, timeline.actions);
   const typography = {
     family: boardFont,
     minimumContrast: Math.min(...geometry.flatMap(page => page.flatMap(group =>
@@ -80,6 +81,7 @@ try {
     boardLettering: typography.family === 'system-ui, sans-serif' && typography.minimumContrast >= minimumBoardContrast &&
       typography.minimumSize >= minimumBoardText,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
+    stackedLists: listBullets.length > 0,
   }, 'sample', {features: ['free-drawing-delivery']});
   const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions};
   const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography,
@@ -127,7 +129,7 @@ try {
     }
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
-      cameraAudit: timeline.cameraAudit, typography}, null, 2));
+      cameraAudit: timeline.cameraAudit, typography, listBullets}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');
@@ -154,7 +156,7 @@ try {
     const {cues, rests, length, markers, moves, wipes, cameraAudit} = timeline;
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
-        cameraAudit, typography, phraseRanges: phrases}}, null, 2) + '\n');
+        cameraAudit, typography, listBullets, phraseRanges: phrases}}, null, 2) + '\n');
     console.log(file);
   }
 } finally {

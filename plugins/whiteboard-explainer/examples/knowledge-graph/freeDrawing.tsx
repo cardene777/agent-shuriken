@@ -2,7 +2,7 @@ import {inkBounds} from '../../engine/src/videos/whiteboard/board/boardInk';
 import {entityPalette} from '../../engine/src/videos/whiteboard/board/entityPalette';
 import {referenceIllustration} from '../../engine/src/videos/whiteboard/board/referenceIllustrations';
 import {
-  boardAccent, boardInk, computer, documentStack, highlightedSentence, judgmentStroke, letter, paperSheet,
+  boardAccent, boardInk, computer, documentStack, highlightedSentence, judgmentStroke, letter, listBullet, paperSheet,
   resultMark, sentenceTypeHighlights, symbol,
 } from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
 import {enclosure, pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
@@ -17,10 +17,11 @@ function label(id: string, text: string, x: number, y: number, width: number, co
   return [enclosure(id + '-border', x, y, width, 58, color), letter(id, text, x, y, size, color)];
 }
 
-function source(id: string, w: Words, verb: string, x: number, y: number, size = 32, about = false, pointNames = true) {
+function source(id: string, w: Words, verb: string, x: number, y: number, size = 32, about = false, pointNames = true,
+  alignment: 'center' | 'left' = 'center') {
   const words = highlightedSentence(id,
     [w.pierre, w.particleSubject, w.radium, about ? w.about : w.particleObject, verb, w.period],
-    x, y, [], size);
+    x, y, [], size, alignment);
   const types = new Map([[w.pierre, 'person'], [w.radium, 'thing']] as const);
   const highlights = pointNames ? sentenceTypeHighlights(words, types) : [];
   const withBounds = highlights.map(stroke => {
@@ -114,8 +115,9 @@ function learn(w: Words): DrawingPart[] {
       letter('pick-by-name', w.sameNames, 382, 280, 32)),
     ...variants.map((verb, i) => {
       const y = 386 + 70 * i;
-      return part('example-' + i, ['merge'],
-        ...source('example-' + i, w, verb, i === 2 ? 412 : 398, y, 28, false, false).ink);
+      const id = 'example-' + i;
+      const {ink} = source(id, w, verb, 111, y, 28, false, false, 'left');
+      return {...part(id, ['merge'], listBullet(ink[0], 28), ...ink), list: 'training-examples'};
     }),
     part('merge', ['result'], ...[386, 456, 526].map((y, i) =>
       arrow('learn-merge-' + i, `M709 ${y} Q816 ${y} 917 ${438 + i * 18}`, 'merge', thing))),

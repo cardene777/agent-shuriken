@@ -49,12 +49,13 @@ export function videoDrawings(words: Props['words'], title: string, chapterLabel
 }
 
 export function drawingGeometry(words: Props['words'], title: string, chapterLabel: string, headings: string[]) {
-  return videoDrawings(words, title, chapterLabel, headings).map(parts => parts.map(({id, ink}) => ({
-    id, strokes: drawSchedule(ink, 0).map(({stroke, start, end}) => ({
+  return videoDrawings(words, title, chapterLabel, headings).map(parts => parts.map(({id, ink, list}) => ({
+    id, list, strokes: drawSchedule(ink, 0).map(({stroke, start, end}) => ({
       id: stroke.id, duration: end - start,
       bounds: stroke.extent ?? inkBounds(stroke, 1),
       marker: stroke.tool === kinds.reference || !!stroke.highlightFor,
       connector: stroke.connector,
+      bulletFor: stroke.bulletFor,
       highlightFor: stroke.highlightFor ?? (stroke.tool === kinds.reference ? stroke.id.replace(/-marker$/u, '') : undefined),
       text: stroke.mark?.kind === 'text' ? {
         size: stroke.mark.textSize ?? 0,

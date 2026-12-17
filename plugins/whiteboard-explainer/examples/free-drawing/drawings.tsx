@@ -11,8 +11,8 @@ import {writingWidth} from '../../engine/src/videos/whiteboard/kit';
 import {freeDrawingProblems} from '../../engine/scripts/free-drawing-artwork.cjs';
 
 type Rect = {x: number; y: number; width: number; height: number};
-export type Piece = Stroke & {extent?: Rect; highlightFor?: string; connector?: true};
-export type DrawingPart = {id: string; attachesTo: string[]; ink: Piece[]};
+export type Piece = Stroke & {extent?: Rect; highlightFor?: string; connector?: true; bulletFor?: string};
+export type DrawingPart = {id: string; attachesTo: string[]; ink: Piece[]; list?: string};
 type Words = Record<string, string>;
 
 export function part(id: string, attachesTo: string[], ...ink: Piece[]): DrawingPart {

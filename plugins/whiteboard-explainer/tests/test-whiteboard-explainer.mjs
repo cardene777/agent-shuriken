@@ -1160,6 +1160,7 @@ try {
     const switchable = await readFile(index, 'utf8');
     assert.match(switchable, /data-track="female"[^>]*aria-pressed="true"/);
     assert.match(switchable, /data-track="local"[^>]*&quot;end&quot;:5[^>]*aria-pressed="false"/);
+    assert.doesNotMatch(switchable, /track-credit|Irodori-TTS|AivisSpeech|ACML/);
     await writeFile(alternative, JSON.stringify({...withCues, voice: 'local', clips: {'caption-1': {text: 'Old script'}}}));
     command(fresh, 'scene-list');
     assert.doesNotMatch(await readFile(index, 'utf8'), /data-track="local"/);

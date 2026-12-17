@@ -57,6 +57,35 @@ export const markerPhrases = {
   'score-triples-1': {'\u4fe1\u983c\u5ea6': ['certain-score-marker']},
 };
 
+export function auditListBullets(geometry, actions) {
+  const lists = new Map();
+  for (const [part, groups] of geometry.entries()) {
+    for (const {list, strokes} of groups) {
+      if (!list) continue;
+      const [bullet, firstWord] = strokes;
+      const bulletAction = actions.find(action => action.part === part && action.id === bullet?.id);
+      const wordAction = actions.find(action => action.part === part && action.id === firstWord?.id);
+      if (!firstWord?.text || bullet?.bulletFor !== firstWord.id ||
+          !bulletAction || !wordAction || wordAction.start - bulletAction.end !== 1 ||
+          firstWord.bounds.x <= bullet.bounds.x + bullet.bounds.width) {
+        throw new Error('List item needs a leading bullet drawn immediately before its first word: ' + list);
+      }
+      const key = part + ':' + list;
+      const rows = lists.get(key) ?? [];
+      rows.push({dotX: bullet.bounds.x, textX: firstWord.bounds.x, y: firstWord.bounds.y});
+      lists.set(key, rows);
+    }
+  }
+  for (const [id, rows] of lists) {
+    const [first] = rows;
+    if (rows.length < 2 || rows.some((row, i) => Math.abs(row.dotX - first.dotX) > 1 ||
+        Math.abs(row.textX - first.textX) > 1 || (i && row.y <= rows[i - 1].y))) {
+      throw new Error('List bullets and words must align in top-to-bottom rows: ' + id);
+    }
+  }
+  return [...lists.values()].map(rows => rows.length);
+}
+
 export const connectorPhrases = {
   'learn-from-facts-5': {'\u300c\u767a\u898b\u3057\u305f\u300d\u3060\u3068\u898b\u5206\u3051\u3089\u308c\u307e\u3059': ['learn-merge-0', 'learn-merge-1', 'learn-merge-2']},
   'score-triples-4': {'\u7d44\u3054\u3068\u306b\u4fe1\u983c\u5ea6\u3092\u6c42\u3081\u307e\u3057\u305f': ['merge-reading-0', 'merge-reading-1', 'merge-reading-2']},
@@ -173,11 +202,14 @@ export function cameraTimeline(geometry, lines, clips, phrases) {
         for (const arrow of ids) timed.set(arrow, {at: start + Math.ceil(onset * fps), until: start + latest * fps});
       }
       let cursor = start;
-      for (const stroke of selected) {
+      for (const [i, stroke] of selected.entries()) {
         const phrase = timed.get(stroke.id);
         cursor = Math.max(cursor, phrase?.at ?? cursor);
+        // Keep the dot and first word together when a marker has reserved part of the cue.
+        const next = selected[i + 1];
+        const span = stroke.duration + (stroke.bulletFor === next?.id && next ? 1 + next.duration : 0);
         for (const marker of reserved.sort((a, b) => a.start - b.start)) {
-          if (cursor <= marker.end && cursor + stroke.duration >= marker.start - 1) cursor = marker.end + 1;
+          if (cursor <= marker.end && cursor + span >= marker.start - 1) cursor = marker.end + 1;
         }
         const ends = required[stroke.id];
         if (stroke.connector && !ends?.length) throw new Error('Missing connector endpoints: ' + stroke.id);

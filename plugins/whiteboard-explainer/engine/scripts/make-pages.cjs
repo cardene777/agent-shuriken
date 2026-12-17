@@ -5,7 +5,7 @@ const {escape} = require('./make-page.cjs');
 const {compositionRevision, sceneHashes} = require('./scene-hashes.cjs');
 const {chapterNumber, FPS, headingText, sceneBoard, sceneNumber} = require('./board-model.cjs');
 const {authoredLines, withAuthoredChapter} = require('./authored-chapter.cjs');
-const {isVoiceName, voiceHome} = require('./narration.cjs');
+const {isVoiceName} = require('./narration.cjs');
 
 const folder = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '..', 'out', 'review');
 const stillsDir = join(folder, 'stills');
@@ -24,15 +24,6 @@ const voiceReport = src => src && existsSync(join(folder, src + '.narration.json
 const playbackCues = report => report?.fps > 0 ? report.cues.map(({id, start, end}) =>
   ({id, start: start / report.fps, end: end / report.fps})) : [];
 
-function localTrackCredit(name) {
-  const profile = join(voiceHome(), name, 'voice.json');
-  if (!existsSync(profile)) return;
-  const {reviewCredit} = JSON.parse(readFileSync(profile, 'utf8'));
-  if (reviewCredit && typeof reviewCredit.label === 'string' && reviewCredit.label.trim() &&
-      typeof reviewCredit.url === 'string' && URL.canParse(reviewCredit.url) &&
-      new URL(reviewCredit.url).protocol === 'https:') return reviewCredit;
-}
-
 function localTracks(chapter) {
   const {video, report} = chapter;
   if (!video || !report?.cues?.length) return [];
@@ -50,7 +41,7 @@ function localTracks(chapter) {
             typeof report.clips?.[id]?.text === 'string' && alternative.clips?.[id]?.text === report.clips[id].text)) return [];
       const cues = playbackCues(alternative);
       return cues.every(({start, end}, index) => Number.isFinite(start) && Number.isFinite(end) &&
-        start >= (cues[index - 1]?.end ?? 0) && end > start) ? [{name, src, cues, credit: localTrackCredit(name)}] : [];
+        start >= (cues[index - 1]?.end ?? 0) && end > start) ? [{name, src, cues}] : [];
     });
 }
 const labels = {
@@ -129,7 +120,7 @@ function reviewPresentation(html) {
   return /<details class="chapter-picker" id="chapter">\s*<summary aria-label="[^"]+" aria-controls="chapter-options">/.test(html) &&
     /<div class="language-switch" role="group" aria-label="[^"]+">/.test(html) &&
     [...html.matchAll(/<button type="button" data-language="(ja|en)" lang="\1" aria-pressed="(true|false)">/g)].length === 2 &&
-    !/<footer\b|data-label="review"|<select id="(?:chapter|language)"/.test(html);
+    !/<footer\b|data-label="review"|<select id="(?:chapter|language)"|\btrack-credit\b/.test(html);
 }
 
 function reviewPageEvidence(html, story) {
@@ -242,9 +233,7 @@ function writeSceneList(story, requireNarration = false) {
         '<button type="button" data-track="' + name + '" data-source="' + escape(src) + '" data-cues="' +
         escape(JSON.stringify(cues)) + '" aria-pressed="' + !i + '"' + (!i ? ' aria-keyshortcuts="V"' : '') +
         (name === 'female' || name === 'male' ? ' data-label="' + name + '"' : '') +
-        '>' + escape(name === 'female' || name === 'male' ? ui[name] : name) + '</button>').join('') + '</div>' +
-      variants.flatMap(({credit}) => credit ? ['<a class="track-credit" href="' + escape(credit.url) +
-        '">' + escape(credit.label) + '</a>'] : []).join('') : '';
+        '>' + escape(name === 'female' || name === 'male' ? ui[name] : name) + '</button>').join('') + '</div>' : '';
     const video = '<video playsinline preload="metadata" width="1920" height="1080" data-cues="' +
       escape(JSON.stringify(cues)) + '" src="' + escape(chapter.video) + '"></video>';
     const button = (action, label, icon) => '<button type="button" data-' + action + ' aria-label="' +

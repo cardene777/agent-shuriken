@@ -10,6 +10,8 @@
 
 Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
 
+When parallel items form a stack of text lines, draw a middle dot in the same ink immediately before writing each line. Align the dots and the text starts in two columns. Center the list with the drawing.
+
 Before the first stroke, center the completed drawing and its heading on both axes above the caption. Use one fixed frame for the whole drawing if the lettering remains at least 32 px at 1920×1080. An oversized drawing can pan at constant zoom along its declared explanation path between steps, with its heading inside the frame throughout. Keep the camera stationary while writing and while marking a phrase. Wait at least 0.6 seconds after speech and drawing finish before moving. Audit the zoom and heading bounds on every camera frame, compare decoded drawing samples with their proof, and measure centering when the drawing is complete.
 
 Set board text in the original system Gothic stack (`system-ui, sans-serif)), including chapter titles, headings, labels, box text and example sentences. Use the authored font sizes and weights and keep the contrast against the board at least 4.5:1. Use the existing shared caption type and bar.
@@ -66,7 +68,7 @@ Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a
 
 ### Chapter review and resting artwork
 
-A review opens to one chapter. Switch chapters with the keyboard-accessible header disclosure and change the interface language with segmented buttons. The sidebar shows only the open chapter title, as `1. Chapter title`, and its unnumbered scene links. A dot highlights the current scene as playback advances or seeks. Scene links seek the active voice and open the scene. Hidden chapter players pause. Keep narration attribution in the plugin notice and follow any additional publication terms.
+A review opens to one chapter. Switch chapters with the keyboard-accessible header disclosure and change the interface language with segmented buttons. The sidebar shows only the open chapter title, as `1. Chapter title`, and its unnumbered scene links. A dot highlights the current scene as playback advances or seeks. Scene links seek the active voice and open the scene. Hidden chapter players pause. Use notice files for narration attribution. Keep the review page clear of voice credits.
 
 Use the shared directed connector. Its nominal wings are 30 px long at a 60-degree opening at 1920 × 1080. The end tangent controls both wings, with the tip stopping 5 px before the target port. Keep both wings outside boxes and check that both appear in the finished image. Close signpost outlines, including the bottom edge. Compare the first, checkpoint and last resting frames against the still, using small regions so a missing edge or illustration cannot hide in the overall ink count. When leaving a narration cue, wait for it to finish before wiping its final view.
 
