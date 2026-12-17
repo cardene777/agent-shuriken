@@ -13,6 +13,8 @@ Run the project approval ledger before showing proofs. Review the pen-motion sam
 
 For a retained canvas, verify the approved close views and inspect their geometry on the map. The title goes first, tiles and scene blocks follow left-to-right and then top-to-bottom order, tile gutters vary by at most 2%, and enclosures stay at least 48 px apart. Each block has one heading on the board, with the screen heading fading as the camera pulls back. Check every group against the same board coordinates and read its text at 12 px or more at 1920 px. When a block needs several groups, they cover up to four consecutive stops each before the complete block view. The complete block and chapter views still need recognisable shapes and 2 px outlines. Require an exact caption phrase and a short forward axis-aligned gutter for every arrow. Inspect eased transitions for unfinished ink and blank travel over half a second. Check discard events against the narration before approving an eraser sweep.
 
+Check the compact canvas proof for 12–15% default gutters, label-sized exceptions, centred groups and balanced chapter blocks. Verify that the largest continuous clear area in each quadrant is at most 15% of the full frame, and that chapter arrow labels have at least 24 px of clearance from lines. Use visible plain-form arrow labels grounded in the recorded caption phrase.
+
 Check the pen speed against chapter one within 5%. Verify each early-ending cue leaves enough time to complete the drawing, and sample the exported audio and captions across the added pauses.
 
 Verify that each view declares the caption’s relation shape, places its parts with that layout inside the shared art area, then passes the audit. Never approve placement by hand against the full frame.

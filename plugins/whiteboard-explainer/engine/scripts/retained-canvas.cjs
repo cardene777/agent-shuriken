@@ -2,6 +2,7 @@ const {readFileSync} = require('node:fs');
 
 const W = 1920, H = 1080;
 const MIN_TEXT = 12, MIN_BORDER = 2, CLEARANCE = 48;
+const SAFE = .90, LABEL_CLEARANCE = 24;
 const EPS = .01;
 const center = ({x, y, w, h}) => ({x: x + w / 2, y: y + h / 2});
 const hit = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
@@ -19,6 +20,47 @@ const fit = (rects, inset) => {
   const b = envelope(rects);
   return cameraAt(center(b), Math.max(b.w + 2 * inset, (b.h + 2 * inset) * W / H));
 };
+const safeCamera = area => cameraAt(center(area), Math.max(area.w, area.h * W / H) / SAFE);
+const framing = (area, camera) => {
+  const a = center(area), c = center(camera);
+  return {width: area.w / (camera.w * SAFE), height: area.h / (camera.h * SAFE),
+    offset: Math.max(Math.abs(a.x - c.x) / camera.w, Math.abs(a.y - c.y) / camera.h)};
+};
+
+// Largest unobstructed rectangle within each quadrant, as a share of the full camera.
+function emptyQuadrants(camera, boxes) {
+  const rects = [0, 1, 2, 3].map(i => ({x: camera.x + i % 2 * camera.w / 2,
+    y: camera.y + Math.floor(i / 2) * camera.h / 2, w: camera.w / 2, h: camera.h / 2}));
+  return rects.map(q => {
+    const xEdges = [q.x, q.x + q.w], yEdges = [q.y, q.y + q.h];
+    const inside = boxes.filter(b => hit(q, b) > EPS);
+    for (const b of inside) {
+      xEdges.push(Math.max(q.x, b.x), Math.min(q.x + q.w, b.x + b.w));
+      yEdges.push(Math.max(q.y, b.y), Math.min(q.y + q.h, b.y + b.h));
+    }
+    const xs = [...new Set(xEdges)].sort((a, b) => a - b), ys = [...new Set(yEdges)].sort((a, b) => a - b);
+    let largest = 0;
+    for (let l = 0; l < xs.length - 1; l++) for (let r = l + 1; r < xs.length; r++) {
+      const w = xs[r] - xs[l];
+      const blockers = inside.filter(b => b.x < xs[r] - EPS && b.x + b.w > xs[l] + EPS);
+      for (let t = 0; t < ys.length - 1; t++) for (let b = t + 1; b < ys.length; b++) {
+        const area = w * (ys[b] - ys[t]);
+        if (area > largest && !blockers.some(box => box.y < ys[b] - EPS && box.y + box.h > ys[t] + EPS)) largest = area;
+      }
+    }
+    return largest / (camera.w * camera.h);
+  });
+}
+function auditLabelClearance(labels, lines) {
+  return Object.fromEntries(labels.map(([text, bounds]) => {
+    const asRect = ([l, t, r, b]) => ({x: l, y: t, w: r - l, h: b - t});
+    const clearance = Math.min(...lines.map(line => distance(asRect(bounds), asRect(line))));
+    if (!Number.isFinite(clearance) || clearance < LABEL_CLEARANCE) {
+      throw new Error(`Chapter label ${text} has only ${clearance.toFixed(1)} px from a line`);
+    }
+    return [text, Math.round(clearance * 10) / 10];
+  }));
+}
 const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
 const mix = (a, b, t) => a + (b - a) * t;
 const sameOrder = (a, b) => a.length === b.length && a.every((id, i) => id === b[i]);
@@ -34,13 +76,13 @@ function auditGrid(scenes, tiles, columns, gap) {
       throw new Error('Tiles are out of geometric reading order: ' + scene.id);
     }
     for (const [i, tile] of members.entries()) {
-      const dx = tile.x - (scene.x + i % columns * (W + gap));
-      const dy = tile.y - (scene.tileTop + Math.floor(i / columns) * (H + gap));
-      if (Math.max(Math.abs(dx), Math.abs(dy)) > .02 * gap) throw new Error('Tile gaps differ by more than 2%: ' + tile.id);
-      for (const neighbour of [i % columns ? members[i - 1] : null, members[i - columns]].filter(Boolean)) {
-        if (Math.abs(distance(tile, neighbour) - gap) > .02 * gap) {
-          throw new Error('Tile gaps differ by more than 2%: ' + tile.id);
-        }
+      const gutter = scene.gutters[tile.row] * scene.tileScale;
+      const base = gap * scene.tileScale;
+      const dx = tile.x - (scene.x + i % columns * (tile.w + gutter));
+      const dy = tile.y - (scene.tileTop + Math.floor(i / columns) * (tile.h + base));
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > .02 * base ||
+          i % columns && Math.abs(tile.x - members[i - 1].x - tile.w - gutter) > .02 * base) {
+        throw new Error('Tile gaps differ by more than 2%: ' + tile.id);
       }
       if (!contains(scene, tile)) throw new Error('Tile outside its scene block: ' + tile.id);
     }
@@ -50,13 +92,13 @@ function auditGrid(scenes, tiles, columns, gap) {
   }
 }
 
-function planCanvas(spec, proof) {
+function planCanvas(spec, proof, labelMetrics = {}) {
   const {columns, gap, title} = spec;
   const blockColumns = spec.blockColumns ?? 2;
   if (!Number.isInteger(columns) || columns < 2 || columns > 4 ||
-      ![1, 2].includes(blockColumns) || !(gap >= CLEARANCE) ||
+      ![1, 2].includes(blockColumns) || gap / W < .12 || gap / W > .15 ||
       !(spec.blockGap?.[0] >= CLEARANCE && spec.blockGap?.[1] >= CLEARANCE)) {
-    throw new Error('Declare fixed canvas columns and sufficient gutters');
+    throw new Error('Canvas gutters must be 12–15% of a tile before label clearance');
   }
   const narration = proof.stops.filter(stop => stop.heading);
   const byId = new Map(proof.stops.map(stop => [stop.id, stop]));
@@ -76,30 +118,57 @@ function planCanvas(spec, proof) {
   const byScene = new Map();
   const tiles = [];
   const headingSpace = 360, outlinePad = 114;
-  const blockWidth = columns * (W + gap) - gap;
-  const [columnGap, rowGap] = spec.blockGap;
-  let y = 0, rowHeight = 0;
-  for (const [i, scene] of spec.scenes.entries()) {
-    const col = i % blockColumns;
-    if (i > 0 && col === 0) {
-      y += rowHeight + rowGap;
-      rowHeight = 0;
-    }
+  const labelWidth = (link, chapter = false) => labelMetrics[chapter ? 'chapter' : 'scene']?.[link.label ?? link.phrase] ??
+    Array.from(link.label ?? link.phrase).length * (chapter ? 185 : 83);
+  const drafts = spec.scenes.map((scene, i) => {
     const sceneIds = i === 0 ? [...intro, ...scene.stops] : scene.stops;
-    const x = col * (blockWidth + columnGap);
-    const w = Math.min(columns, sceneIds.length) * (W + gap) - gap;
-    const h = headingSpace + Math.ceil(sceneIds.length / columns) * (H + gap) - gap;
+    const rows = Math.ceil(sceneIds.length / columns);
+    const gutters = Array.from({length: rows}, (_, row) => Math.max(gap, ...(scene.links ?? [])
+      .filter(link => Math.floor(sceneIds.indexOf(link.from) / columns) === row &&
+        Math.floor(sceneIds.indexOf(link.to) / columns) === row)
+      .map(link => labelWidth(link) + 100)));
+    const w = Math.max(...gutters.map((gutter, row) => {
+      const count = Math.min(columns, sceneIds.length - row * columns);
+      return count * W + (count - 1) * gutter;
+    }));
+    return {scene, sceneIds, gutters, w, tileHeight: rows * (H + gap) - gap};
+  });
+  const blockWidth = Math.max(...drafts.map(d => d.w));
+  const sizes = drafts.map(d => {
+    const tileScale = blockWidth / d.w;
+    return {...d, tileScale, h: headingSpace + d.tileHeight * tileScale};
+  });
+  const rowHeights = Array.from({length: Math.ceil(sizes.length / blockColumns)}, (_, row) =>
+    Math.max(...sizes.slice(row * blockColumns, (row + 1) * blockColumns).map(d => d.h)));
+  const rowGap = spec.blockGap[1];
+  const totalHeight = rowHeights.reduce((sum, h) => sum + h, rowGap * (rowHeights.length - 1));
+  let columnGap = spec.blockGap[0];
+  if (blockColumns > 1 && spec.chapterLinks?.length) {
+    const widest = Math.max(...spec.chapterLinks.map(link => labelWidth(link, true)));
+    // Solve for the screen-space clearance after the chapter camera fits the row.
+    const fixedWidth = blockColumns * blockWidth + 2 * outlinePad;
+    const room = 2 * (LABEL_CLEARANCE + 4) / (W * SAFE);
+    const horizontal = (widest + 2 * outlinePad + room * fixedWidth) / (1 - room * (blockColumns - 1));
+    const vertical = widest + 2 * outlinePad + room * (totalHeight + 2 * outlinePad) * W / H;
+    columnGap = Math.max(columnGap, Math.ceil(Math.max(horizontal, vertical)));
+  }
+  for (const [i, {scene, sceneIds, gutters, tileScale, h}] of sizes.entries()) {
+    const row = Math.floor(i / blockColumns);
+    const x = i % blockColumns * (blockWidth + columnGap);
+    const y = rowHeights.slice(0, row).reduce((sum, height) => sum + height + rowGap, 0);
+    const artTop = y + (rowHeights[row] - h) / 2;
+    const tileTop = artTop + headingSpace;
     const block = {
       id: scene.id, title: byId.get(scene.stops[0]).heading.text, headingTile: scene.stops[0],
-      tiles: sceneIds, index: i, x, y, w, h, tileTop: y + headingSpace,
-      enclosure: {x: x - outlinePad, y: y - outlinePad, w: w + 2 * outlinePad, h: h + 2 * outlinePad},
+      tiles: sceneIds, index: i, x, y, w: blockWidth, h: rowHeights[row], tileTop, artTop, gutters, tileScale,
+      enclosure: {x: x - outlinePad, y: y - outlinePad, w: blockWidth + 2 * outlinePad, h: rowHeights[row] + 2 * outlinePad},
     };
-    rowHeight = Math.max(rowHeight, h);
     byScene.set(scene.id, block);
     tiles.push(...sceneIds.map((id, j) => ({
       id, scene: scene.id, row: Math.floor(j / columns), col: j % columns, index: j,
-      x: x + j % columns * (W + gap), y: block.tileTop + Math.floor(j / columns) * (H + gap),
-      w: W, h: H, minText: id === 'title' ? spec.titleMinText : byId.get(id).minText,
+      x: x + j % columns * (W + gutters[Math.floor(j / columns)]) * tileScale,
+      y: tileTop + Math.floor(j / columns) * (H + gap) * tileScale,
+      w: W * tileScale, h: H * tileScale, minText: id === 'title' ? spec.titleMinText : byId.get(id).minText,
       screenHeading: Boolean(byId.get(id)?.heading),
     })));
   }
@@ -109,14 +178,17 @@ function planCanvas(spec, proof) {
   const tileIndex = new Map(tiles.map(tile => [tile.id, tile]));
 
   function links(rows, objects, scopes, level) {
-    return (rows ?? []).map(({from, to, caption, phrase}) => {
+    return (rows ?? []).map(({from, to, caption, phrase, label = phrase}) => {
       const a = objects.get(from), b = objects.get(to), source = byId.get(caption);
       const ifWhole = level === 'chapter';
-      const label = phrase?.trim();
       const cues = ifWhole ? [spec.scenes[a?.index]?.stops.at(-1), spec.scenes[b?.index]?.stops[0]] : [from, to];
       if (!a || !b || a.index >= b.index || !scopes.includes(from) || !scopes.includes(to) ||
-          !cues.includes(caption) || !label || label !== phrase || Array.from(label).length > 8 ||
-          !source?.caption?.includes(label)) throw new Error('Link needs a forward target and an exact caption phrase: ' + from + ' to ' + to);
+          !cues.includes(caption) || !label || Array.from(label).length > 8 ||
+          !source?.caption?.includes(phrase) ||
+          (label !== phrase && label !== phrase.replace(/(し|え)ました$/u, '$1た'))) {
+        throw new Error('Link needs a forward target and an exact caption phrase: ' + from + ' to ' + to);
+      }
+      if (/(?:ます|ました|です)$/u.test(label)) throw new Error('Use a short plain caption label: ' + label);
       const direct = ifWhole ? b.index === a.index + 1
         : (b.row === a.row && b.col === a.col + 1) || (b.row === a.row + 1 && b.col === a.col);
       const horizontal = direct && a.y === b.y && b.x > a.x;
@@ -135,19 +207,23 @@ function planCanvas(spec, proof) {
         Math.max(Math.abs(end[0] - start[0]), Math.abs(end[1] - start[1]))) * 180 / Math.PI;
       const corridor = {x: start[0] - 15, y: start[1] - 15, w: end[0] - start[0] + 30, h: end[1] - start[1] + 30};
       if (angle > 10 || tiles.some(tile => hit(tile, corridor) > EPS)) throw new Error('Link leaves its gutter or exceeds 10 degrees');
-      return {from, to, caption, phrase, start, end, angle, corridor, level};
+      return {from, to, caption, phrase, label, start, end, angle, corridor, level};
     });
   }
   const sceneLinks = spec.scenes.flatMap(scene => links(scene.links, tileIndex, byScene.get(scene.id).tiles, 'scene'));
   const chapterLinks = links(spec.chapterLinks, byScene, scenes.map(scene => scene.id), 'chapter');
-  function view(id, tileIds, area, extra, inset = 82) {
-    const camera = fit(area, inset);
+  function view(id, tileIds, bounds, extra) {
+    const area = envelope(bounds);
+    const camera = safeCamera(area);
     const visible = tiles.filter(tile => hit(tile, camera) > EPS);
     if (visible.length !== tileIds.length || visible.some(tile => !tileIds.includes(tile.id) || !contains(camera, tile))) {
       return null;
     }
+    const fill = framing(area, camera);
+    if (fill.offset > .03 || Math.max(fill.width, fill.height) < .97 ||
+        extra.kind === 'group' && Math.min(fill.width, fill.height) < .67) return null;
     return {
-      id, camera, tiles: tileIds, minText: Math.min(...visible.map(tile => tile.minText)) * W / camera.w,
+      id, camera, fill, tiles: tileIds, minText: Math.min(...visible.map(tile => tile.minText * tile.w)) / camera.w,
       border: MIN_BORDER, ...extra,
     };
   }
@@ -156,8 +232,8 @@ function planCanvas(spec, proof) {
     if (!block) throw new Error('Scene pull-back clips another block: ' + scene.id);
     scene.block = block;
     scene.groups = [];
-    if (block.minText < MIN_TEXT) {
-      block.textWaived = true;
+    if (block.minText < MIN_TEXT || Math.min(block.fill.width, block.fill.height) < .67) {
+      block.textWaived = block.minText < MIN_TEXT;
       for (let i = 0; i < scene.tiles.length;) {
         let group;
         for (let count = Math.min(4, scene.tiles.length - i); count > 0; count--) {
@@ -176,10 +252,12 @@ function planCanvas(spec, proof) {
     }
   }
   const chapter = view('chapter', tiles.map(tile => tile.id), scenes.map(scene => scene.enclosure),
-    {title, kind: 'chapter', textWaived: true}, 1060);
+    {title, kind: 'chapter', textWaived: true});
   if (!chapter || scenes.some(scene => scene.block.camera.w >= chapter.camera.w)) {
     throw new Error('The chapter pull-back must include every complete scene block at a wider scale');
   }
+  chapter.emptyQuadrants = emptyQuadrants(chapter.camera, tiles);
+  if (Math.max(...chapter.emptyQuadrants) > .15) throw new Error('A chapter quadrant has more than 15% clear space');
   const discards = spec.discards ?? [];
   if (discards.some(({tile, parts, kind, reused}) => !tileIndex.has(tile) || reused !== false ||
       !['draft', 'wrong-example'].includes(kind) || !Array.isArray(parts) || !parts.length ||
@@ -194,7 +272,7 @@ function cameraPreview(canvas, sceneId, fps = 24) {
   const scene = canvas.scenes.find(group => group.id === sceneId);
   if (!scene) throw new Error('Unknown preview scene: ' + sceneId);
   const tiles = canvas.tiles.filter(tile => tile.scene === sceneId);
-  const shots = tiles.map(tile => ({camera: {x: tile.x, y: tile.y, w: W, h: H}, stop: tile.id}));
+  const shots = tiles.map(tile => ({camera: {x: tile.x, y: tile.y, w: tile.w, h: tile.h}, stop: tile.id}));
   shots.push(...[...scene.groups, scene.block].map(view => ({camera: view.camera, pullback: view.id})));
   const frames = [];
   for (const [i, shot] of shots.entries()) {
@@ -202,7 +280,7 @@ function cameraPreview(canvas, sceneId, fps = 24) {
       const from = shots[i - 1].camera, to = shot.camera;
       const a = center(from), b = center(to);
       const cover = fit([from, to], 0).w;
-      const count = Math.round((shot.pullback ? 1.06 : 1.0) * fps);
+      const count = Math.round((shot.pullback ? .62 : .8) * fps);
       for (let f = 1; f < count; f++) {
         const t = ease(f / count);
         const spread = Math.sin(Math.PI * t) ** 2;
@@ -213,7 +291,7 @@ function cameraPreview(canvas, sceneId, fps = 24) {
         frames.push({camera, moving: true, heading, overlay});
       }
     }
-    const hold = shot.stop ? .62 : shot.pullback === scene.id ? 2.1 : 1.4;
+    const hold = shot.stop ? .62 : shot.pullback === scene.id ? 2.1 : .7;
     for (let f = 0; f < Math.round(hold * fps); f++) frames.push(shot);
   }
   return {scene: sceneId, fps, frames};
@@ -257,11 +335,17 @@ function auditCamera(canvas, preview, isComplete = () => true) {
 }
 
 if (require.main === module) {
-  const [specFile, proofFile, ledgerFile] = process.argv.slice(2);
+  const [specFile, proofFile, ledgerFile, labelFile] = process.argv.slice(2);
+  if (specFile === '--check-label-clearance') {
+    const {labels, lines} = JSON.parse(readFileSync(0, 'utf8'));
+    console.log(JSON.stringify(auditLabelClearance(labels, lines)));
+    process.exit(0);
+  }
   const read = path => JSON.parse(readFileSync(path, 'utf8'));
   const spec = read(specFile), proof = read(proofFile);
   if (!proof.approved || proof.stops.some(stop => stop.invalid)) throw new Error('The full-zoom storyboard must pass first');
-  const canvas = planCanvas(spec, proof);
+  const labelMetrics = labelFile === '-' ? JSON.parse(readFileSync(0, 'utf8')) : {};
+  const canvas = planCanvas(spec, proof, labelMetrics);
   const preview = cameraPreview(canvas, spec.preview);
   const motion = auditCamera(canvas, preview);
   if (motion.seconds > 30) throw new Error('The camera sample exceeds 30 seconds');
@@ -269,4 +353,4 @@ if (require.main === module) {
   console.log(JSON.stringify({canvas, preview, motion}));
 }
 
-module.exports = {planCanvas, auditGrid, cameraPreview, auditCamera};
+module.exports = {planCanvas, auditGrid, emptyQuadrants, auditLabelClearance, cameraPreview, auditCamera};

@@ -124,11 +124,6 @@ if "--page-only" in sys.argv[3:]:
     raise SystemExit
 
 proof = review / "ch3-storyboard-checks.json"
-plan = json.loads(subprocess.check_output([
-    "node", engine / "retained-canvas.cjs", here / "chapter-three-canvas.json", proof, here / "approved.json",
-]))
-canvas, preview = plan["canvas"], plan["preview"]
-WIDTH, HEIGHT = canvas["width"], canvas["height"]
 PAPER = (255, 254, 248)
 INK = "#343d3c"
 QUIET = "#74758d"
@@ -141,6 +136,20 @@ font_path = subprocess.check_output(["fc-match", "-f", "%{file}", "sans:lang=ja"
 def font(size):
     return ImageFont.truetype(font_path, max(1, round(size)))
 
+spec_path = here / "chapter-three-canvas.json"
+spec = json.loads(spec_path.read_text())
+label_widths = {"scene": {}, "chapter": {}}
+for level, links, size in (("scene", [link for scene in spec["scenes"] for link in scene.get("links", [])], 83),
+                           ("chapter", spec.get("chapterLinks", []), 185)):
+    for link in links:
+        label = link.get("label", link["phrase"])
+        left, _, right, _ = font(size).getbbox(label)
+        label_widths[level][label] = right - left
+plan = json.loads(subprocess.check_output([
+    "node", engine / "retained-canvas.cjs", spec_path, proof, here / "approved.json", "-",
+], input=json.dumps(label_widths).encode()))
+canvas, preview = plan["canvas"], plan["preview"]
+WIDTH, HEIGHT = canvas["width"], canvas["height"]
 
 full = {tile["id"]: Image.open(review / "ch3-stills" / (tile["id"] + ".png")).convert("RGB") for tile in canvas["tiles"]}
 by_id = {tile["id"]: tile for tile in canvas["tiles"]}
@@ -161,7 +170,12 @@ for key, artwork in full.items():
 world_headings = []
 for scene in canvas["scenes"]:
     image, mask, bounds = screen_headings[scene["headingTile"]]
-    world_headings.append((scene, image.crop(bounds), mask.crop(bounds), (scene["x"] + 148, scene["y"] + 42)))
+    world_headings.append((scene, image.crop(bounds), mask.crop(bounds), (scene["x"] + 148, scene["artTop"] + 42)))
+
+
+def rectangle_edges(left, top, right, bottom):
+    return [(left, top, right, top + 2), (left, bottom - 2, right, bottom),
+            (left, top, left + 2, bottom), (right - 2, top, right, bottom)]
 
 
 def frame(camera, view=None, stop=None, map_view=False, heading=None, overlay=0, audit=None):
@@ -207,7 +221,19 @@ def frame(camera, view=None, stop=None, map_view=False, heading=None, overlay=0,
         return 0 <= l < r <= WIDTH and 0 <= t < b <= HEIGHT
 
     wide = map_view or (view or {}).get("kind") == "chapter"
-    for link in canvas["sceneLinks"] + (canvas["chapterLinks"] if wide else []):
+    enclosure_boxes = []
+    if wide:
+        for scene in canvas["scenes"]:
+            area = scene["enclosure"]
+            left, top = project(area["x"], area["y"])
+            right, bottom = project(area["x"] + area["w"], area["y"] + area["h"])
+            enclosure_boxes.append((left, top, right, bottom))
+            draw.rounded_rectangle((left, top, right, bottom), radius=max(7, round(100 * scale)), outline=QUIET, width=2)
+    # Tile links are reading details. The chapter-scale layer carries the scene bridges.
+    links = canvas["chapterLinks"] if wide else canvas["sceneLinks"]
+    drawn_lines = [edge for bounds in [*enclosure_boxes, *boxes.values()] for edge in rectangle_edges(*bounds)]
+    label_boxes = []
+    for link in links:
         if link["level"] == "scene" and not {link["from"], link["to"]} <= boxes.keys():
             continue
         x, y = project(*link["start"])
@@ -226,10 +252,11 @@ def frame(camera, view=None, stop=None, map_view=False, heading=None, overlay=0,
                 (end_x, end_y),
                 (end_x - head*math.cos(angle-.49), end_y - head*math.sin(angle-.49))])
         anchor = "mb" if dx else "lm"
-        clearance = max(8, 24 * scale)
+        whole_link = link["level"] == "chapter"
+        clearance = 33 if whole_link else max(9, 24 * scale)
         at = ((x + end_x) / 2, (y + end_y) / 2 - clearance) if dx else ((x + end_x) / 2 + clearance, (y + end_y) / 2)
-        typeface = font((185 if link["level"] == "chapter" else 83) * scale)
-        label = link["phrase"]
+        typeface = font((185 if whole_link else 83) * scale)
+        label = link["label"]
         left, top, right, bottom = draw.textbbox(at, label, font=typeface, anchor=anchor)
         if audit is not None:
             if not in_view((left, top, right, bottom)) or any(
@@ -237,20 +264,15 @@ def frame(camera, view=None, stop=None, map_view=False, heading=None, overlay=0,
             ):
                 raise ValueError(f'Arrow label leaves its corridor: {label}')
             audit["links"].append((link["level"], (left, top, right, bottom)))
+        if whole_link:
+            drawn_lines.append((min(x, end_x) - 2, min(y, end_y) - 6, max(x, end_x) + 2, max(y, end_y) + 6))
+            label_boxes.append((label, (left, top, right, bottom)))
         draw.text(at, label, font=typeface, fill=INK, anchor=anchor)
 
-    for scene in canvas["scenes"] if wide else []:
-        group = scene["enclosure"]
-        left, top = project(group["x"], group["y"])
-        right, bottom = project(group["x"] + group["w"], group["y"] + group["h"])
-        w, h = right - left, bottom - top
-        # Two rounded freehand strokes leave openings near opposite corners.
-        for x, y, dx, dy, start in [(left, top, 1, 1, .28), (right, bottom, -1, -1, .29)]:
-            points = [(x + dx * w * start, y + dy * 8), (x + dx * 33, y + dy * 4),
-                      (x + dx * 12, y + dy * 12), (x + dx * 4, y + dy * 32),
-                      (x + dx * 3, y + dy * h * .45), (x + dx * 7, y + dy * (h - 25)),
-                      (x + dx * 22, y + dy * (h - 6)), (x + dx * w * .42, y + dy * h)]
-            stroke(points, QUIET)
+    if audit is not None:
+        audit["labelLinePx"] = json.loads(subprocess.check_output([
+            "node", engine / "retained-canvas.cjs", "--check-label-clearance",
+        ], input=json.dumps({"labels": label_boxes, "lines": drawn_lines}).encode())) if label_boxes else {}
 
     for scene, art, mask, (world_x, world_y) in world_headings:
         x, y = project(world_x, world_y)
@@ -272,9 +294,9 @@ def frame(camera, view=None, stop=None, map_view=False, heading=None, overlay=0,
             color = ACCENTS[scene_indices[tile["scene"]] % len(ACCENTS)]
             draw.text((l + 7, t + 4), str(tile["index"] + 1), font=font(17), fill=color, anchor="lt")
         for scene in canvas["scenes"]:
-            x, y = project(scene["x"] - 38, scene["y"] + 85)
+            x, y = project(scene["enclosure"]["x"], scene["artTop"] + 85)
             color = ACCENTS[scene["index"] % len(ACCENTS)]
-            draw.text((x, y), str(scene["index"] + 1), font=font(18), fill=color, anchor="rm")
+            draw.text((x - 12, y), str(scene["index"] + 1), font=font(18), fill=color, anchor="rm")
     if audit is not None:
         audit["boxes"] = boxes
     return image
@@ -293,9 +315,10 @@ for view in views.values():
     scale = WIDTH / camera["w"]
     for tile_id in view["tiles"]:
         tile = by_id[tile_id]
+        tile_scale = tile["w"] / WIDTH
         for mark in stops.get(tile_id, {}).get("textBounds", []):
-            columns = [(tile["x"] + mark[edge] - camera["x"]) * scale for edge in ("left", "right")]
-            rows = [(tile["y"] + mark[edge] - camera["y"]) * scale for edge in ("top", "bottom")]
+            columns = [(tile["x"] + mark[edge] * tile_scale - camera["x"]) * scale for edge in ("left", "right")]
+            rows = [(tile["y"] + mark[edge] * tile_scale - camera["y"]) * scale for edge in ("top", "bottom")]
             bounds.append((math.floor(columns[0]), math.floor(rows[0]), math.ceil(columns[1]), math.ceil(rows[1])))
     bounds.extend(box for level, box in evidence["links"] if level == "scene")
     gray = image.convert("L")
@@ -326,7 +349,8 @@ for view in views.values():
         raise ValueError('Chapter arrow labels are below the readable minimum')
     measurements[view["id"]] = {"textPx": min(heights), "textWaived": view.get("textWaived", False),
                                 "borderPx": min(border_runs), "minShapePx": minimum_shape,
-                                "headings": evidence["headings"]}
+                                "headings": evidence["headings"], "fill": view["fill"],
+                                "chapterLabelClearancePx": evidence["labelLinePx"]}
     if not view.get("textWaived") and min(heights) < canvas["minimum"]:
         raise ValueError(f'{view["id"]} has text below {canvas["minimum"]} px: {min(heights)} px')
     image.save(out / (view["id"] + ".png"))

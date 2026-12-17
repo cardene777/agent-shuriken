@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {planCanvas, auditGrid, cameraPreview, auditCamera} = require('../engine/scripts/retained-canvas.cjs');
+const {planCanvas, auditGrid, emptyQuadrants, auditLabelClearance, cameraPreview, auditCamera} =
+  require('../engine/scripts/retained-canvas.cjs');
 const {verifyApprovals} = require('../engine/scripts/approved-proofs.cjs');
 const config = require('../examples/knowledge-graph/chapter-three-canvas.json');
 const ledger = require.resolve('../examples/knowledge-graph/approved.json');
@@ -42,6 +43,31 @@ test('the grid rejects caption swaps, spacing drift, and overlapping enclosures'
   assert.throws(audit, /48 px/);
 });
 
+test('normal gutters stay compact and labels widen only their own rows', () => {
+  const canvas = planCanvas(config, proof, {scene: {'つながり': 330}});
+  assert.equal(canvas.scenes[0].gutters[0], 430);
+  assert.equal(canvas.scenes[0].gutters[2], config.gap);
+  assert.ok(canvas.scenes.every(scene => scene.w === canvas.scenes[0].w));
+  assert.ok(canvas.scenes.every(scene => scene.groups.every(group => group.fill.offset <= .03 &&
+    Math.min(group.fill.width, group.fill.height) >= .67)));
+  assert.throws(() => planCanvas({...config, gap: 840}, proof), /12–15%/);
+});
+
+test('chapter orientation checks continuous empty space in each quadrant', () => {
+  const canvas = planCanvas(config, proof);
+  assert.ok(canvas.chapter.emptyQuadrants.every(value => value <= .15));
+  const camera = {x: 0, y: 0, w: 1920, h: 1080};
+  const missingUpperRight = [{x: 0, y: 0, w: 960, h: 1080}, {x: 960, y: 540, w: 960, h: 540}];
+  assert.equal(emptyQuadrants(camera, missingUpperRight)[1], .25);
+});
+
+test('chapter label clearance measures enclosure lines and the arrow itself', () => {
+  const labels = [['bridge', [44, 0, 90, 14]]];
+  const shaft = [40, 41, 94, 43];
+  assert.deepEqual(auditLabelClearance(labels, [shaft, [16, 0, 18, 62]]), {bridge: 26});
+  assert.throws(() => auditLabelClearance(labels, [shaft, [20, 0, 22, 62]]), /22.0 px/);
+});
+
 test('pull-backs cannot skip a set of tiles that is too small to read', () => {
   const small = structuredClone(proof);
   small.stops.find(stop => stop.id === config.scenes[0].stops[1]).minText = 10;
@@ -55,9 +81,11 @@ test('links need a phrase from a connected caption, a straight gutter, and forwa
     return () => planCanvas(spec, proof);
   };
   assert.throws(make(link => { link.phrase = 'invented'; }), /exact caption phrase/);
+  assert.throws(make(link => { link.label = 'invented'; }), /exact caption phrase/);
   assert.throws(make(link => { [link.from, link.to] = [link.to, link.from]; }), /forward target/);
   assert.throws(make(link => { link.from = 'opening'; }), /straight corridor/);
   assert.throws(make((link, spec) => { spec.chapterLinks[0].to = spec.scenes[2].id; }), /forward target|adjacent/);
+  assert.throws(make((link, spec) => { delete spec.scenes[0].links[2].label; }), /short plain/);
   const canvas = planCanvas(config, proof);
   assert.ok([...canvas.sceneLinks, ...canvas.chapterLinks].every(link => link.angle <= 10));
 });

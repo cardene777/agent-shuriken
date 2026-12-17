@@ -33,13 +33,13 @@ Compose the chapter as one illustration before placing the camera. Arrange centr
 
 For a retained canvas, place approved 16:9 stops left to right and then top to bottom. Use one fixed column count and uniform tile gutters throughout the chapter. Read the scene blocks in that same order and start the first block with the title card. Draw one heading above each block. At close zoom the heading uses the shared screen-space band, which fades as the camera pulls back.
 
-Frame the same canvas at each scale. Check that tile gutters match within 2% and scene enclosures stay at least 48 px apart. If the whole scene renders text below 12 px at 1920 wide, visit consecutive groups of up to four stops at a readable scale before showing the whole block. In scene-wide and chapter-wide orientation views, keep shapes recognisable and tile outlines at least 2 px. Ease moves in reading order and limit empty travel to half a second.
+Frame the same canvas at each scale. Set unlabelled tile gutters to 12–15% of tile width. When arrow text needs more room, size the gutter to the measured label plus clearance and use that width throughout its row. Match the row spacing within 2%. Fit each view to the 5% safe inset and centre it within 3%. When a group would leave bands or crop a neighbour, use fewer consecutive tiles. If the whole scene renders text below 12 px at 1920 wide, visit the readable groups before showing the whole block. Ease moves in reading order and limit empty travel to half a second.
 
 Add an arrow only when a caption at either end states the link. Record that caption ID and use its exact phrase as the label. Connect forward to an adjacent tile or consecutive scene block along a short gutter within 10° of horizontal or vertical. Leave the space clear when the narration supplies no link.
 
 For a grouping comparison, run `npm run grouping:proof -- --chapter <chapter-id>` to review the current layout beside a tighter layout with open outlines or short dividers.
 
-At the final pull-back, show all the scene blocks and their headings on the same board with loose, disjoint enclosures. Inspect every group still, each full block, the chapter pull-back, the canvas map and the silent camera sample before authorizing a full render.
+At the final pull-back, align block widths and row heights. Fit short rows into their allocated block with uniform tile scale. Use loose rectangles with at least 48 board pixels between them, at least 24 screen pixels from chapter arrow labels to lines, and no continuous empty rectangle in a quadrant larger than 15% of the frame. Preserve tile outlines of at least 2 px in orientation views. Inspect all groups, full blocks, the chapter pull-back, the map and the silent camera sample before a full render.
 
 Use the named engine parts for researchers, bubbles, papers, stacks, computers, sentences, slots, graph nodes and edges, pairs, result marks, tools, short connectors and labels. Each part's parameters, normal size, drawing order and still are in the [parts reference](../../docs/parts.md) and [Japanese parts reference](../../docs/parts.ja.md). Run `npm run parts-gallery` to render the full set.
 

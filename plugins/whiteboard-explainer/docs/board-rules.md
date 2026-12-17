@@ -62,11 +62,13 @@ Center the rounded gray band on the text, with about 13 px of vertical padding, 
 
 ### Retained canvas pull-backs
 
-Place approved full-zoom compositions in fixed 16:9 tiles. Use a chapter-wide column count and equal tile gutters within 2%. Read both tiles and scene blocks from left to right, then down a row. Put the title card first in the first block. Draw each scene heading once above its block. At close zoom, show the shared heading band in screen space and fade it away as the camera pulls back.
+Place approved full-zoom compositions in fixed 16:9 tiles. Use a chapter-wide column count and gutters of 12–15% of tile width. Widen a labelled row to the measured arrow label plus clearance when needed, and use that same gutter within 2% throughout the row. Read both tiles and scene blocks from left to right, then down a row. Put the title card first in the first block. Draw each scene heading once above its block. At close zoom, show the shared heading band in screen space and fade it away as the camera pulls back.
 
 Frame the original board at every scale. If the full scene block would fall below 12 px text at 1920 px wide, visit readable consecutive groups of up to four tiles before showing the complete block. The wide scene or chapter orientation view can use smaller tile text. Keep the shapes recognisable and tile outlines at least 2 px wide. The chapter camera shows every block and its heading, with at least 48 board pixels between open enclosures. Keep stray tile fragments out of resting shots and ease the camera in reading order, with at most half a second over blank canvas.
 
-Use links where the narration connects adjacent tiles or consecutive blocks. Keep the caption ID and exact short phrase with the arrow. Draw the arrow forward in the shared gutter, within 10 degrees of horizontal or vertical. The original drawings keep their places across reading and orientation views so the viewer can locate what they just saw. Review every pull-back, the map and the silent motion proof before rendering the chapter.
+Fit pull-backs to the safe area with their centres within 3%. Use fewer consecutive tiles when a group cannot fill both dimensions. Align chapter block widths and row heights. Check that the largest continuous clear rectangle in each quadrant covers at most 15% of the full frame.
+
+Use links where narration connects adjacent tiles or consecutive blocks. Record the caption ID and the source phrase. Use a short caption excerpt or its plain form for the visible label. Draw the arrow forward in the shared gutter, within 10 degrees of horizontal or vertical. Keep chapter labels at least 24 rendered pixels from lines, including the enclosure and the arrow. Inspect each pull-back, the map and the silent motion proof before rendering the chapter.
 
 To compare visual grouping, run `npm run grouping:proof -- --chapter <chapter-id>`. An open outline hugs its drawing without fill. A divider marks only the space between neighbours. The short connector can cross either stroke and still ends at the drawings. The comparison uses these marks only in its optional previews.
 
