@@ -1,0 +1,154 @@
+import {Fragment} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {getLength, getPointAtLength} from '@remotion/paths';
+import {inkBounds} from '../../engine/src/videos/whiteboard/board/boardInk';
+import {entityPalette, type EntityKind} from '../../engine/src/videos/whiteboard/board/entityPalette';
+import {referenceIllustration} from '../../engine/src/videos/whiteboard/board/referenceIllustrations';
+import {boardInk, computer, documentStack, highlightedSentence, judgmentStroke, letter,
+  paperSheet, sentenceTypeHighlights, symbol} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
+import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
+import {enclosure, leftLabel, pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
+import {writingWidth, type IconName} from '../../engine/src/videos/whiteboard/kit';
+import {boardContrast} from '../../engine/src/videos/styles-v2/board-typography.cjs';
+import {freeDrawingProblems} from '../../engine/scripts/free-drawing-artwork.cjs';
+import {arrow, part, type Piece} from '../free-drawing/drawings';
+
+type Ink = EntityKind | 'ink';
+type Quote = Array<[string, EntityKind?]>;
+type Mark =
+  | ['text', string, number, number, number?, Ink?]
+  | ['box', string, number, number, number, Ink?, IconName?]
+  | ['quote', Quote, number, number, number]
+  | ['doc', string, Quote, number, number, number]
+  | ['arrow', string, 'straight' | 'arc' | 'branch' | 'merge' | 'return', Ink?, [string, number, number]?]
+  | ['line', string, Ink?]
+  | ['icon', IconName, number, number, number, Ink?]
+  | ['person', 'peep-bun' | 'peep-curls', string, number, number]
+  | ['paper', string, number, number, number, number]
+  | ['stack', number, number, number, number]
+  | ['robot', number, number, 'question' | 'ready', number]
+  | ['cross', number, number, number];
+type Group = [string, string[], ...Mark[]];
+type Rect = {x: number; y: number; width: number; height: number};
+const color = (kind: Ink = 'ink') => kind === 'ink' ? boardInk : entityPalette[kind];
+const path = (...commands: (string | number)[]) => commands.join(' ');
+
+function sentence(id: string, pieces: Quote, x: number, y: number, size: number) {
+  const text = highlightedSentence(id, pieces.map(([word]) => word), x, y, [], size);
+  const typed = new Map(pieces.flatMap(([word, kind]) => kind ? [[word, kind] as const] : []));
+  const washes = sentenceTypeHighlights(text, typed).map(wash => {
+    const parent = text.find(stroke => stroke.id === wash.word)!;
+    return {...wash, extent: inkBounds(parent, 1)!, highlightFor: parent.id};
+  });
+  // The final proof layers the wash below lettering; highlightFor provides its drawing dependency.
+  return [...washes, ...text];
+}
+
+function makeMark(id: string, mark: Mark): Piece[] {
+  switch (mark[0]) {
+    case 'text': return [letter(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5]))];
+    case 'box': {
+      const [, text, x, y, width, kind, icon] = mark;
+      return [...(icon ? [symbol(id + '-icon', icon, x, y - 106, 102, color(kind))] : []),
+        enclosure(id + '-rim', x, y, width, 74, color(kind)), letter(id, text, x, y, 37, color(kind))];
+    }
+    case 'quote': return sentence(id, mark[1], mark[2], mark[3], mark[4]);
+    case 'doc': {
+      const [, label, pieces, x, y, width] = mark;
+      const left = x - width / 2, right = x + width / 2, top = y - 67;
+      return [pen(id + '-rim', path('M', left, top, 'H', right - 38, 'L', right, top + 38, 'V', y + 67, 'H', left, 'Z'), boardInk, 6),
+        pen(id + '-fold', path('M', right - 38, top, 'v38h38'), boardInk, 4),
+        leftLabel(id + '-name', label, left + 23, y - 34, 28, entityPalette.award),
+        ...sentence(id + '-quote', pieces, x, y + 23, 36)];
+    }
+    case 'arrow': {
+      const [, d, kind, ink, label] = mark;
+      return [...(label ? [letter(id + '-label', ...label, 36, color(ink))] : []), arrow(id, d, kind, color(ink))];
+    }
+    case 'line': return [pen(id, mark[1], color(mark[2]), 5)];
+    case 'icon': return [symbol(id, mark[1], mark[2], mark[3], mark[4], color(mark[5]))];
+    case 'person': {
+      const [, variant, name, x, y] = mark;
+      return [referenceIllustration(id, variant, x, y, 152, entityPalette.person),
+        letter(id + '-name', name, x, y + 109, 37, entityPalette.person)];
+    }
+    case 'paper': return paperSheet(id, mark[1], mark[2], mark[3], mark[4], mark[5], 145, 37, boardInk);
+    case 'stack': return documentStack(id, mark[1], mark[2], '', mark[3], mark[4]);
+    case 'robot': return computer(id, mark[1], mark[2], mark[3], mark[4]);
+    case 'cross': {
+      const [, x, y, r] = mark;
+      return [judgmentStroke(id + '-down', path('M', x-r, y-r, 'L', x+r, y+r), 8),
+        judgmentStroke(id + '-up', path('M', x+r, y-r, 'L', x-r, y+r), 8)];
+    }
+  }
+}
+
+const bounds = (stroke: Piece): Rect => stroke.extent ?? inkBounds(stroke, 1)!;
+
+function union(boxes: Rect[]): Rect {
+  const x = Math.min(...boxes.map(box => box.x)), y = Math.min(...boxes.map(box => box.y));
+  return {x, y, width: Math.max(...boxes.map(box => box.x + box.width)) - x,
+    height: Math.max(...boxes.map(box => box.y + box.height)) - y};
+}
+
+function audit(groups: ReturnType<typeof part>[], source: Group[], name: string) {
+  const identifiers = groups.flatMap(group => group.ink.map(stroke => stroke.id));
+  if (new Set(identifiers).size !== identifiers.length) throw new Error(name + ': repeated ink ID');
+  const problems = freeDrawingProblems(groups.map(group => ({
+    id: group.id, attachesTo: group.attachesTo,
+    bounds: group.ink.map(stroke => ({id: stroke.id, box: bounds(stroke)})),
+  })));
+  const texts = groups.flatMap(({id, ink}) => ink.filter(stroke => stroke.mark?.kind === 'text')
+    .map(stroke => ({group: id, id: stroke.id, box: bounds(stroke)})));
+  for (const [i, {id, group, box: a}] of texts.entries()) {
+    for (const {id: other, group: otherGroup, box: b} of texts.slice(i + 1)) {
+      if (group !== otherGroup && a.x < b.x + b.width - 2 && b.x < a.x + a.width - 2 &&
+          a.y < b.y + b.height - 2 && b.y < a.y + a.height - 2) problems.push(id + ': overlaps ' + other);
+    }
+  }
+  for (const [id,, ...marks] of source) for (const mark of marks) {
+    if (mark[0] !== 'arrow') continue;
+    const route = mark[1], length = getLength(route);
+    for (let distance = 0; distance < length; distance += 5) {
+      const point = getPointAtLength(route, distance);
+      if (!point) continue;
+      const hit = texts.find(({box: b}) => point.x > b.x + 1 && point.x < b.x + b.width - 1 &&
+        point.y > b.y + 1 && point.y < b.y + b.height - 1);
+      if (hit) { problems.push(id + ': crosses ' + hit.id); break; }
+    }
+  }
+  if (problems.length) throw new Error(name + ': ' + problems.join('; '));
+}
+
+export function chapterDrawing(title: string, chapterNumber: string, heading: string, source?: Group[]) {
+  let strokes: Piece[];
+  if (source) {
+    const groups = source.map(([id, attaches, ...marks]) =>
+      part(id, attaches, ...marks.flatMap((mark, i) => makeMark(id + '-' + i, mark))));
+    audit(groups, source, heading);
+    strokes = groups.flatMap(group => group.ink);
+    const art = union(strokes.map(bounds));
+    const center = art.x + art.width / 2;
+    const titleY = art.y - 67, half = writingWidth(heading, 47) * .51;
+    strokes.unshift(letter('board-heading', heading, center, titleY, 47, entityPalette.award),
+      pen('board-heading-line', path('M', center - half, titleY + 34, 'Q', center,
+        titleY + 41, center + half, titleY + 31), entityPalette.award, 5));
+  } else {
+    strokes = drawTitle({id: 'title', number: chapterNumber, title, point: '', caption: '',
+      narration: undefined, captionParts: undefined, documentSheet: false}, 960, 488, 1.55);
+  }
+  const a = union(strokes.map(bounds));
+  const unit = Math.max(a.width / 1690, a.height / 900, source ? 1 / 1.5 : 1);
+  const width = 1920 * unit, height = 1080 * unit;
+  const size = Math.min(...strokes.flatMap(stroke => stroke.mark?.textSize ? [stroke.mark.textSize / unit] : []));
+  if (size < 32) throw new Error(heading + ': displayed text is only ' + size.toFixed(1) + ' px');
+  const lowContrast = strokes.find(stroke => stroke.mark?.kind === 'text' &&
+    boardContrast(stroke.textColor ?? boardInk, '#fffef8') < 4.5);
+  if (lowContrast) throw new Error(heading + ': low contrast on ' + lowContrast.id);
+  const viewBox = [a.x + (a.width - width) / 2, a.y + (a.height - height) / 2, width, height].join(' ');
+  const svg = renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" lang="ja" role="img" aria-label={heading}
+    width={1920} height={1080} viewBox={viewBox} style={{background: '#fffef8', fontFamily: 'system-ui, sans-serif'}}>
+    {strokes.map(stroke => <Fragment key={stroke.id}>{stroke.draw(1)}</Fragment>)}
+  </svg>);
+  return {svg, smallestText: size, coverage: [a.width / width, a.height / height]};
+}
