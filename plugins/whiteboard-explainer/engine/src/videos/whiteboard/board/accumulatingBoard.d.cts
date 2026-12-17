@@ -29,7 +29,7 @@ export function eraserForFrame(stop: {erase?: string[]}, frame: PreviewFrame, in
 export function narratedPreview(cues: {id: string; start: number; end: number}[], fps: number, ids: string[], targetFps: number):
   Record<string, number>;
 
-export function readingAreas(names: readonly string[], columns: number): Record<string, Point>;
+export function readingAreas(names: readonly string[], columns: number, gutter?: Point): Record<string, Point>;
 export function boardLayoutProblems(areas: Record<string, Point>, order: readonly string[],
   ink: Record<string, {anchor: Point; area?: string; role?: string; bounds?: Camera}>, cues: BoardCue[], titleCenter?: number): string[];
 export function drawingClearanceProblems(

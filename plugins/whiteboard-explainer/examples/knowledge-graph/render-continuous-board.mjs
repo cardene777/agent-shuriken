@@ -26,6 +26,7 @@ const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {maximumEmptyQuadrant} = require(join(engine, 'scripts/board-overview-layout.cjs'));
 const {toolProblems, markerContrast} = require(join(engine, 'src/videos/whiteboard/board/drawingTools.cjs'));
 const {pageArtworkProblems, pageTitleMetrics} = require(join(engine, 'scripts/page-artwork.cjs'));
+const {pageCameraProblems} = require(join(engine, 'scripts/page-camera.cjs'));
 const {pageThreadProblems} = require(join(engine, 'scripts/unit-plan.cjs'));
 const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
 if (number === 3 && !baseline.approved) throw new Error('Approved chapter 3 parts are required');
@@ -86,7 +87,10 @@ const measures = [];
 const pageMeasures = [];
 const {art: unheadedArt} = frameRegions({headed: false});
 const readingArt = {...unheadedArt, height: unheadedArt.height - 43};
-const cameras = plan.stops.map(stop => {
+const pageFinals = new Map(plan.stops.map((stop, i) => [stop.area, i]));
+const pageFrame = stop => plan.stops[pageFinals.get(stop.area)];
+const cameras = plan.stops.map(cue => {
+  const stop = units.length ? pageFrame(cue) : cue;
   if (!plan.wholeCamera) return stop.camera;
   const camera = {...stop.camera, x: stop.camera.x - 110, y: stop.camera.y - 20, width: 2140, height: 1203.75};
   const elements = stop.active.map(id => plan.ink[id]).filter(item => item.area === stop.area);
@@ -133,9 +137,10 @@ try {
     const comparing = ['compare', 'overview'].includes(stop.mode);
     const heading = stop.active.map(id => plan.ink[id]).find(item => item.area === stop.area && item.heading);
     const compactRow = heading?.heading.titleGap !== undefined;
-    const issues = stillProblems({fill, centre, clipped}, {comparison: comparing, centreLimit: .03,
+    const composing = units.length && stop.id !== pageFrame(stop).id;
+    const issues = composing ? (clipped ? ['ink outside the safe area'] : []) : stillProblems({fill, centre, clipped}, {comparison: comparing, centreLimit: .03,
       minHeight: compactRow ? 33 : 50});
-    if (Math.abs(balance.topGap - balance.bottomGap) > .05 * art.height) issues.push('top and bottom gaps differ by over 5%');
+    if (!composing && Math.abs(balance.topGap - balance.bottomGap) > .05 * art.height) issues.push('top and bottom gaps differ by over 5%');
     const captionGap = 980 - box.bottom;
     if (captionGap < 43) issues.push('less than one text line above caption');
     let comparisonText;
@@ -162,18 +167,21 @@ try {
     }
     const onPage = stop.active.filter(id => plan.ink[id].area === stop.area);
     const elements = onPage.map(id => plan.ink[id]);
-    const content = elements.filter(item => !item.heading && !item.headingNote && item.bounds).map(item => item.bounds);
+    const finalElements = units.length ? pageFrame(stop).active.map(id => plan.ink[id]).filter(item => item.area === stop.area) : elements;
+    const content = finalElements.filter(item => !item.heading && !item.headingNote && item.bounds).map(item => item.bounds);
     const headingMetrics = units.length && heading ? pageTitleMetrics(pixels, 1920, 1080,
       (readingHeadingY(heading.anchor.y, content, camera, heading.heading.titleGap) - camera.y) * scale, scale, heading.heading.width, safe.width,
       heading.heading.color) : undefined;
-    if (compactRow && headingMetrics) {
+    if (compactRow && headingMetrics && !composing) {
       const gap = (Math.min(...content.map(item => item.y)) - camera.y) * scale - headingMetrics.underlineBottom;
       headingMetrics.contentGap = gap;
       if (Math.abs(gap - heading.heading.titleGap) > 10) headingMetrics.problems.push('heading-to-card gap differs from the compact row target');
     }
     return {id: stop.id, box, art, fill, centre, captionGap, comparisonText, issues, captionIssues, headingMetrics};
   }
-  for (const [frame, stop] of plan.stops.entries()) {
+  const completed = new Map();
+  async function renderStop(frame, fit) {
+    const stop = plan.stops[frame];
     const file = join(out, stop.id + '.png');
     const trial = join(out, '.trial.png');
     const render = output => {
@@ -182,7 +190,7 @@ try {
     };
     await render(file);
     let result = measure(stop, cameras[frame], file);
-    for (let attempt = 0; attempt < (units.length ? 6 : 3) && result.issues.length; attempt++) {
+    for (let attempt = 0; fit && attempt < (units.length ? 6 : 3) && result.issues.length; attempt++) {
       const old = cameras[frame];
       const candidate = fitRest(old, result.art, result.box, ['compare', 'overview'].includes(stop.mode));
       if (candidate.width < (units.length ? 900 : 1000) || candidate.width > (stop.mode === 'overview' ? 6800 : stop.mode === 'compare' ? 3820 : 2450)) break;
@@ -197,6 +205,16 @@ try {
       result = next;
       await copyFile(trial, file);
     }
+    return result;
+  }
+  if (units.length) {
+    for (const [area, frame] of pageFinals) {
+      completed.set(frame, await renderStop(frame, true));
+      plan.stops.forEach((stop, i) => { if (stop.area === area) cameras[i] = cameras[frame]; });
+    }
+  }
+  for (const [frame, stop] of plan.stops.entries()) {
+    const result = completed.get(frame) ?? await renderStop(frame, !units.length);
     stop.camera = cameras[frame];
     measures.push(result);
     console.log(stop.id + ': ' + [...result.issues, ...result.captionIssues].join(', '));
@@ -365,6 +383,7 @@ const pageArtwork = units.flat().map(stop => ({
     plan.pageGroups[stop.area] ?? [], {scale: 1920 / stop.camera.width, cardRows: plan.cardRows}),
 }));
 if (units.length) {
+  evidence.fixedReadingCameras = !pageCameraProblems(plan.stops, plan.ink).length;
   evidence.pageArtworkConnected = pageArtwork.every(stop => !stop.problems.length);
   evidence.centeredPageTitles = [...measures, ...pageMeasures].every(view =>
     !view.issues.length && (plan.stops.find(stop => stop.id === view.id)?.area === plan.order[0] ||
@@ -406,7 +425,7 @@ try {
 } catch (error) {
   approvalError = error.message;
 }
-await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, pageMeasures, pageArtwork, plan, emptyQuadrant, markers, reviews,
+await writeFile(join(out, 'checks.json'), JSON.stringify({approved: !approvalError, approvalError, measures, pageMeasures, cameraProblems: units.length ? pageCameraProblems(plan.stops, plan.ink) : [], pageArtwork, plan, emptyQuadrant, markers, reviews,
   motionAudit, narratedTiming: !!narration, arrows, distinctRouteProblems, erasers, evidence}, null, 2) + '\n');
 const style = (await readFile(join(project, 'templates/scene-list.html'), 'utf8')).match(/<style>[\s\S]*?<\/style>/u)[0];
 const dir = encodeURIComponent(out.split('/').at(-1));

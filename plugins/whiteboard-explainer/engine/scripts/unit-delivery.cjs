@@ -1,8 +1,11 @@
 const {previewFrames} = require('../src/videos/whiteboard/board/accumulatingBoard.cjs');
 const {speechBoardTiming} = require('./board-speech-plan.cjs');
+const {pageCameraProblems} = require('./page-camera.cjs');
 
 function unitTimeline(proof, clips, phraseRanges, fps) {
   const {stops, paceFrames} = proof.plan;
+  const cameraProblems = pageCameraProblems(stops, proof.plan.ink ?? {});
+  if (cameraProblems.length) throw new Error('Invalid reading cameras: ' + JSON.stringify(cameraProblems));
   const byId = Object.fromEntries(stops.map((stop, i) => [stop.id, paceFrames[i]]));
   const natural = previewFrames(stops, stop => byId[stop.id], stops.length, {});
   const {pointing, settle} = speechBoardTiming(stops, natural, clips, phraseRanges, paceFrames, fps);
@@ -20,7 +23,7 @@ function unitTimeline(proof, clips, phraseRanges, fps) {
     for (let t = 1; t <= 24; t++) {
       const x = t / 24, ease = x * x * (3 - 2 * x);
       const camera = Object.fromEntries(Object.keys(to).map(key => [key, from[key] + (to[key] - from[key]) * ease]));
-      push({i, progress: recap ? 1 : 0, moving: true, camera, recapAreas: recap});
+      push({i, progress: recap ? 1 : 0, moving: true, transition: ease, camera, recapAreas: recap});
     }
   };
   for (const [i, stop] of stops.entries()) {

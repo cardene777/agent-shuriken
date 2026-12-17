@@ -55,12 +55,12 @@ function eraserForFrame(stop, frame, ink) {
 }
 
 const AREA_WIDTH = 1810, AREA_HEIGHT = 1160, CONTENT_HEIGHT = 1100;
-function readingAreas(names, columns) {
+function readingAreas(names, columns, gutter = {x: 0, y: 0}) {
   if (!Number.isInteger(columns) || columns < 1 || !names.length || new Set(names).size !== names.length) {
     throw new Error('A board needs distinct areas and a positive column count');
   }
   return Object.fromEntries(names.map((area, i) =>
-    [area, {x: i % columns * AREA_WIDTH, y: Math.floor(i / columns) * AREA_HEIGHT}]));
+    [area, {x: i % columns * (AREA_WIDTH + gutter.x), y: Math.floor(i / columns) * (AREA_HEIGHT + gutter.y)}]));
 }
 
 function boardLayoutProblems(areas, order, ink, cues, titleCenter) {

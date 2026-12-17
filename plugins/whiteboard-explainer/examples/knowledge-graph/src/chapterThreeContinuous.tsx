@@ -9,10 +9,10 @@ import {makeAccumulatingChapter} from './accumulatingChapter';
 const {boxed, illustrated, illustratedIcon, document, sentence, publication, factTable,
   judgment, pier, flask, discovery, terms} = boardParts;
 const order = ['intro', 'extract', 'lineage', 'wording', 'facts', 'caveat', 'certainty', 'systems', 'aliases'];
-const areas = readingAreas(order, 3);
+const areas = readingAreas(order, 3, {x: 330, y: 340});
 const {cues, ink, addStrokes, place, words, edge, fan, head, cue, teaser, spaceBoxes, bindLabel, labelEdge,
   pointAt, groupPage, ownInk, headingNote, sameCardRow, initialize} = makeAccumulatingChapter(chapterThree, areas, order, undefined,
-  {x: -410, y: -30, width: 6250, height: 3515.625});
+  {x: -550, y: 15, width: 7350, height: 4134.375});
 
 cues.push({id: 'title', area: 'intro', mode: 'read', text: chapterThree.openingCaptions[0], add: [
   words('heading-intro', 'intro', '第3章', 935, 243, 87, '#137e92'),

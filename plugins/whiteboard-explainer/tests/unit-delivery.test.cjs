@@ -6,10 +6,10 @@ const fps = 30;
 const camera = x => ({x, y: 0, width: 1920, height: 1080});
 const recap = {camera: {...camera(1600), width: 3840, height: 2160}, areas: ['first', 'second'], file: 'recap-2.png'};
 const stops = [
-  {id: 'opening', text: 'opening', camera: camera(0)},
-  {id: 'first', text: 'first', camera: camera(1810), pointsTo: [{phrase: 'first', markIds: ['mark']}]},
-  {id: 'second', text: 'second', camera: camera(3620)},
-  {id: 'closing', text: 'closing', camera: camera(5430)},
+  {id: 'opening', area: 'opening', text: 'opening', camera: camera(0)},
+  {id: 'first', area: 'first', text: 'first', camera: camera(1810), pointsTo: [{phrase: 'first', markIds: ['mark']}]},
+  {id: 'second', area: 'second', text: 'second', camera: camera(3620)},
+  {id: 'closing', area: 'closing', text: 'closing', camera: camera(5430)},
 ];
 const proof = {plan: {stops, paceFrames: [3, 12, 54, 14]}, reviews: [
   {stops: ['opening']}, {stops: ['first', 'second'], recap}, {stops: ['closing']},
@@ -30,6 +30,7 @@ test('only the completed split unit pulls back, after speech and drawing settle'
   assert.equal(timeline.pointing.mark.start + timeline.pointing.mark.frames, 21);
   assert.equal(timeline.counts.reduce((sum, count) => sum + count, 0), timeline.length);
   assert.equal(timeline.frames.at(-1).i, stops.length - 1);
+  assert.equal(timeline.frames.findLast(frame => frame.i === stops.length - 1 && frame.moving).transition, 1);
   assert.ok(timeline.views.at(-1).end - timeline.views.at(-1).rest >= 75);
 });
 

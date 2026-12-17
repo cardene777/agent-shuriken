@@ -193,6 +193,12 @@ function checkRetainedVideo(file, board, ledger, voice, checkAudioSilence) {
   const speechSync = JSON.parse(execFileSync('python3', [join(__dirname, 'check-retained-audio.py'), file],
     {input: JSON.stringify({cues, fps, clips}), encoding: 'utf8'}));
   const unitTiming = unitBoard ? checkUnitTiming(file, board, proof, timing, cues, fps) : undefined;
+  const decodedPages = unitBoard ? JSON.parse(execFileSync('python3', [
+    join(__dirname, 'check-page-video.py'), file, board,
+  ], {encoding: 'utf8'})) : undefined;
+  if (decodedPages && (decodedPages.sampleRate < 5 || !decodedPages.settledSamples || decodedPages.problems.length)) {
+    throw new Error('Decoded page camera audit: ' + JSON.stringify(decodedPages));
+  }
   const boardMatch = results.length === proof.measures.length;
   const evidence = {
     titleCard: results[0].id === 'title', headings: boardMatch && proof.evidence.retainedOrder,
@@ -218,13 +224,14 @@ function checkRetainedVideo(file, board, ledger, voice, checkAudioSilence) {
   };
   if (unitBoard) {
     evidence.unitVideoTiming = !!unitTiming;
+    evidence.decodedReadingCameras = !!decodedPages;
     verifyApprovals(ledger, {lowerHalfTimedMarker: unitTiming.markers.length === proof.markers.length &&
       proof.markers.every(marker => marker.contrast >= 4.5 && !marker.problems.length)},
     'sample', {features: ['unit-render']});
   }
   verifyApprovals(ledger, evidence, 'video', {retainedBoard: true, features: unitBoard ? ['unit-render'] : []});
   return {video: file, results, penViews, wipes: timing.wipes.length, captionSamples: results.length,
-    speechSync, closingOverview, unitTiming, evidence};
+    speechSync, closingOverview, unitTiming, decodedPages, evidence};
 }
 
 if (require.main === module) {

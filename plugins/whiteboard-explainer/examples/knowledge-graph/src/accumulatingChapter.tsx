@@ -427,15 +427,20 @@ export function makeAccumulatingChapter(script: ChapterScript, areas: Record<str
       const visible = (pending ? stop.before.filter(id => shot.moving && !shot.sourceWipe || !erased.includes(id)) : stop.active)
         .filter(id => !livePoints.includes(id));
       if (pending && !shot.moving) visible.push(...(stop.duringPan ?? []));
+      const page = shot.sourceWipe && !shot.moving ? plan[shot.i - 1].area : stop.area;
+      const settledPage = wholeCamera && !recap && view !== 'whole' &&
+        (!shot.moving || shot.transition === 1) && stop.mode !== 'overview' && stop.mode !== 'compare';
       const stable = visible.filter(id => (!recap || recap.areas.includes(ink[id].area)) &&
+        (!settledPage || ink[id].area === page) &&
         (!sharedViewLinks.has(id) || shot.moving || stop.mode === 'compare' || stop.mode === 'overview'));
       const {x, y, width} = shot.camera;
       const scale = 1920 / width;
       const area = areas[shot.sourceWipe && !shot.moving ? plan[shot.i - 1].area : stop.area];
-      const window = recap || view === 'whole' && wholeCamera || shot.moving || stop.mode === 'overview' || stop.id.startsWith('title') ? undefined
+      const window = recap || view === 'whole' && wholeCamera || shot.moving && !settledPage || stop.mode === 'overview' || stop.id.startsWith('title') ? undefined
         : stop.mode === 'compare' ? stop.extent : {...area, width: 1810, height: 1100};
       const headingCamera = wholeCamera && window && stop.mode !== 'compare' ? shot.camera : undefined;
-      const content = stop.active.flatMap(id => {
+      const pageStop = wholeCamera ? plan.findLast(item => item.area === stop.area) ?? stop : stop;
+      const content = pageStop.active.flatMap(id => {
         const item = ink[id];
         return item.area === stop.area && !item.heading && !item.headingNote && item.bounds ? [item.bounds] : [];
       });
