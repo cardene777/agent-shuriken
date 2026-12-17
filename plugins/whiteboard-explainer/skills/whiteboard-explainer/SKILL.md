@@ -94,7 +94,7 @@ For a worked example with a drawing above its source sentence, keep the sentence
 
 Give each free-standing icon or mark a `depicts` phrase from the narration under which it appears, or attach the icon to the ink it identifies. Give each teaching arrow a source and a target that are drawn on the sheet, with the arrow's ends close to them.
 
-For stacked lists of parallel items, draw a hand-drawn middle dot immediately before writing each line in the same ink. Align the dots and the starts of the lines in two columns and center the list with the drawing.
+For stacked lists of parallel items, draw a round, filled dot in the same ink immediately before writing each line. Use a diameter of 40–50% of the line's cap height, center it vertically on the text, and leave half a character of space before the first word. Align the dots and the starts of the lines in two columns and center the list with the drawing.
 
 Choose recognizable subjects from the icon set and draw the concrete object when it explains more than a symbol. Use a sheet for a paper, a wrench for a tool, a computer for the reader, and a stack to show a large set of documents.
 

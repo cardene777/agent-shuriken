@@ -3,7 +3,7 @@ import {useMemo} from 'react';
 import {CaptionBand} from '../../engine/src/videos/whiteboard/board/BoardStage';
 import {drawSchedule, inkBounds} from '../../engine/src/videos/whiteboard/board/boardInk';
 import {ActiveDrawingTool, BoardBrushScale, PresentationMarker, writingWidth} from '../../engine/src/videos/whiteboard/kit';
-import {letter} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
+import {boardTextMetrics, letter} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
 import {entityPalette} from '../../engine/src/videos/whiteboard/board/entityPalette';
 import {pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
 import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
@@ -59,6 +59,7 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
       highlightFor: stroke.highlightFor ?? (stroke.tool === kinds.reference ? stroke.id.replace(/-marker$/u, '') : undefined),
       text: stroke.mark?.kind === 'text' ? {
         size: stroke.mark.textSize ?? 0,
+        ...boardTextMetrics(stroke.mark.text ?? '', stroke.mark.textSize ?? 0),
         contrast: boardContrast(stroke.textColor ?? '#283330', '#fffef8'),
       } : undefined,
     })),

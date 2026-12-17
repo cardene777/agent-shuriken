@@ -117,7 +117,7 @@ function learn(w: Words): DrawingPart[] {
       const y = 386 + 70 * i;
       const id = 'example-' + i;
       const {ink} = source(id, w, verb, 111, y, 28, false, false, 'left');
-      return {...part(id, ['merge'], listBullet(ink[0], 28), ...ink), list: 'training-examples'};
+      return {...part(id, ['merge'], listBullet(ink[0]), ...ink), list: 'training-examples'};
     }),
     part('merge', ['result'], ...[386, 456, 526].map((y, i) =>
       arrow('learn-merge-' + i, `M709 ${y} Q816 ${y} 917 ${438 + i * 18}`, 'merge', thing))),

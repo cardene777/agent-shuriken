@@ -70,6 +70,16 @@ export function auditListBullets(geometry, actions) {
           firstWord.bounds.x <= bullet.bounds.x + bullet.bounds.width) {
         throw new Error('List item needs a leading bullet drawn immediately before its first word: ' + list);
       }
+      const dot = bullet.bounds;
+      const line = firstWord.bounds;
+      const {capHeight, firstCharacterWidth} = firstWord.text;
+      const gap = line.x - (dot.x + dot.width);
+      if (![dot.width, dot.height].every(diameter => diameter >= .4 * capHeight && diameter <= .5 * capHeight) ||
+          Math.abs(dot.width - dot.height) > .05 * capHeight ||
+          Math.abs(dot.y + dot.height / 2 - (line.y + line.height / 2)) > 1 ||
+          !(gap >= .43 * firstCharacterWidth && gap <= .57 * firstCharacterWidth)) {
+        throw new Error('List bullet must be round, centered, 40–50% of cap height, and half a character from the text: ' + list);
+      }
       const key = part + ':' + list;
       const rows = lists.get(key) ?? [];
       rows.push({dotX: bullet.bounds.x, textX: firstWord.bounds.x, y: firstWord.bounds.y});

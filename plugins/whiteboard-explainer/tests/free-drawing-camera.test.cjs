@@ -10,15 +10,19 @@ const ink = stroke(100, 240, 900, 560, 32);
 test('stacked list bullets must align and finish immediately before their own line', async () => {
   const {auditListBullets} = await import('../examples/knowledge-graph/free-drawing-camera.mjs');
   const rows = [80, 120].map((y, i) => ({list: 'parallel-lines', strokes: [
-    {id: 'bullet-' + i, bulletFor: 'word-' + i, bounds: {x: 15, y, width: 6, height: 6}},
-    {id: 'word-' + i, ...stroke(40, y, 90, 30, 28)},
+    {id: 'bullet-' + i, bulletFor: 'word-' + i, bounds: {x: 16, y: y + 10, width: 10, height: 10}},
+    {id: 'word-' + i, ...stroke(40, y, 90, 30, 28), text: {size: 28, capHeight: 22.4, firstCharacterWidth: 28}},
   ]}));
   const actions = rows.flatMap(({strokes}, i) => strokes.map(({id}, j) =>
     ({part: 0, id, start: i * 10 + j * 2, end: i * 10 + j * 2 + 1})));
   assert.deepEqual(auditListBullets([rows], actions), [2]);
   assert.throws(() => auditListBullets([rows], actions.map(action => action.id === 'word-0'
     ? {...action, start: action.start + 3} : action)), /immediately before/);
-  rows[1].strokes[1].bounds.x += 6;
+  rows[1].strokes[0].bounds.width = 4;
+  assert.throws(() => auditListBullets([rows], actions), /must be round/);
+  rows[1].strokes[0].bounds.width = 10;
+  rows[1].strokes[0].bounds.x += 3;
+  rows[1].strokes[1].bounds.x += 3;
   assert.throws(() => auditListBullets([rows], actions), /must align/);
 });
 

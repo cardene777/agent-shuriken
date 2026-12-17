@@ -10,7 +10,7 @@
 
 Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
 
-When parallel items form a stack of text lines, draw a middle dot in the same ink immediately before writing each line. Align the dots and the text starts in two columns. Center the list with the drawing.
+When parallel items form a stack of text lines, draw a round, filled dot in the same ink immediately before writing each line. Make the dot 40–50% of the line's cap height across. Center it vertically on the text and leave half a character of space before the first word. Align the dots and the text starts in two columns. Center the list with the drawing.
 
 Before the first stroke, center the completed drawing and its heading on both axes above the caption. Use one fixed frame for the whole drawing if the lettering remains at least 32 px at 1920×1080. An oversized drawing can pan at constant zoom along its declared explanation path between steps, with its heading inside the frame throughout. Keep the camera stationary while writing and while marking a phrase. Wait at least 0.6 seconds after speech and drawing finish before moving. Audit the zoom and heading bounds on every camera frame, compare decoded drawing samples with their proof, and measure centering when the drawing is complete.
 
