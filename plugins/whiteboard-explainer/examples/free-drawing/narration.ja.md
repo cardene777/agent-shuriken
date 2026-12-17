@@ -39,7 +39,7 @@
   "umbrella": "黄色い傘",
   "record": "控え",
   "where": "広場のベンチ",
-  "when": "午後４時",
+  "when": "午後4時",
   "feature": "持ち手に星",
   "spoken": "本人の話",
   "match": "同じ特徴",

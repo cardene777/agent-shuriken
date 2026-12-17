@@ -10,21 +10,22 @@ import {enclosure, pen, type Stroke} from '../../engine/src/videos/whiteboard/pa
 import {writingWidth} from '../../engine/src/videos/whiteboard/kit';
 
 type Rect = {x: number; y: number; width: number; height: number};
-type Piece = Stroke & {extent?: Rect};
+export type Piece = Stroke & {extent?: Rect};
 type Words = Record<string, string>;
 
-function arrow(id: string, d: string, kind = 'straight'): Piece {
+export function arrow(id: string, d: string, kind = 'straight', color = boardInk): Piece {
   const design = designArrow({id, kind, d, target: id});
+  if (design.proof.length < 120) throw new Error(id + ': arrow shaft shorter than 120 px');
   const points = [...design.proof.samples, ...design.proof.wings];
   const x = Math.min(...points.map(point => point.x)) - 6;
   const y = Math.min(...points.map(point => point.y)) - 6;
   return {id, weight: 1, extent: {
     x, y, width: Math.max(...points.map(point => point.x)) + 6 - x,
     height: Math.max(...points.map(point => point.y)) + 6 - y,
-  }, draw: () => <ArrowPart design={design}/>};
+  }, draw: () => <ArrowPart design={design} color={color}/>};
 }
 
-function markedWord(id: string, text: string, x: number, y: number, size: number): Piece[] {
+export function markedWord(id: string, text: string, x: number, y: number, size: number): Piece[] {
   const width = writingWidth(text, size) + 12;
   const height = size * .43;
   const x0 = x - width / 2;
@@ -102,7 +103,8 @@ export function drawings(w: Words): Piece[][] {
     referenceIllustration('receiving-person', 'peep-bun', 1105, 162, 150),
     letter('handover-action', w.returnItem, 1043, 272, 32),
     arrow('hold-branch', 'M533 277 V348 Q532 380 564 380 H771', 'elbow'),
-    judgmentStroke('insufficient-ink', 'M557 324l19 20m1 -23l-21 25', 5),
+    judgmentStroke('insufficient-down', 'M557 324 Q566 333 576 344', 5),
+    judgmentStroke('insufficient-up', 'M577 321 Q569 333 556 346', 5),
     letter('not-yet', w.unmatched, 651, 332, 29, boardAccent),
     enclosure('shelf', 887, 377, 178, 103, boardInk),
     umbrella('shelved-item', 887, 374, .62),
@@ -120,6 +122,9 @@ export function drawings(w: Words): Piece[][] {
 }
 
 export function board(strokes: Piece[], title: string) {
+  if (new Set(strokes.map(stroke => stroke.id)).size !== strokes.length) {
+    throw new Error('Repeated ink identifier: ' + title);
+  }
   const parts = strokes.map(stroke => {
     const rect = stroke.extent ?? inkBounds(stroke, 1);
     if (!rect) throw new Error('Cannot measure ink: ' + stroke.id);

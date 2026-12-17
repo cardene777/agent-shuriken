@@ -7,6 +7,7 @@
     "approvedCorrection": "Separate the known-pair and new-pattern labels from the researchers below by at least one label text height."
   },
   "decisions": [
+    {"id":"explanation-first-free-drawing","decision":"Start from the approved narration. Split at its natural breaks, state each part's structure in one or two lines, and draw that structure once at its natural size. Review the drawings before planning a single view for small drawings or a path across larger ones. Retire page and canvas packing for new drawings.","check":"freeDrawingPlan","phase":"sample","feature":"free-drawing"},
     {"id":"title-card","decision":"Draw the numbered title card with its underline.","check":"titleCard","phase":"proof"},
     {"id":"scene-heading","decision":"Match the chapter one heading reference within 2 px.","check":"headings","phase":"proof","legacyBaseline":true},
     {"id":"pen","decision":"Show a visible pen whose tip follows the continuous stroke.","check":"pen","phase":"proof"},
@@ -45,7 +46,7 @@
     {"id":"named-drawing-tools","decision":"For the earlier board exports only. Use the fine pen for regular ink, the chisel highlighter for references and the red pen for judgments. Match reference spans within 8 px and preserve at least 4.5:1 contrast.","check":"namedDrawingTools","phase":"sample","feature":"focused-board"},
     {"id":"approved-board-pages","decision":"Deliver all three approved board pages as videos. Match each captioned resting view to its approved board still and keep the one-label-height separation above the chapter two researchers.","check":"approvedBoardPages","phase":"video","retainedBoardOnly":true},
     {"id":"caption-area-ownership","decision":"Draw a mark in the area of the caption that introduces it. Center the title over the whole board and introduce a next-chapter teaser only in the last caption and area. Bind labels to their parts. Keep related independent labels one text height apart and sibling boxes at least the taller box's height apart.","check":"captionAreaOwnership","phase":"canvas"},
-    {"id":"one-page-first","decision":"Fit each distinct point in a 16:9 reading page. Separate distinct points before measuring and add continuation pages when a single point cannot fit at reading size.","check":"unitPageFit","phase":"plan"},
+    {"id":"one-page-first","decision":"For existing unit-page exports only. Fit each distinct point in a 16:9 reading page. Separate distinct points before measuring and add continuation pages when a single point cannot fit at reading size.","check":"unitPageFit","phase":"plan"},
     {"id":"one-thread-per-page","decision":"State one point per page. Every drawing element cites a cue belonging to that point. Put separately narrated history, lists and caveats on their own pages regardless of available space.","check":"unitPageThreads","phase":"plan","feature":"point-pages"},
     {"id":"page-local-redraw","decision":"Only erase ink that the cue replaces. Complete the wipe and replacement at reading zoom before moving. Put new units in fresh space.","check":"unitRedraws","phase":"plan"},
     {"id":"unit-recap","decision":"Pull back after the last cue of a multi-page unit and show only its pages. A one-page unit needs no pull-back. Show a chapter recap only if it teaches a stated relationship.","check":"unitPullbacks","phase":"plan"},

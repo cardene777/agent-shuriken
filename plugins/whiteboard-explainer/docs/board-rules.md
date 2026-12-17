@@ -1,6 +1,18 @@
 # Board rules
 
-## Composition first
+## Draw from the explanation
+
+1. Start with the approved narration.
+2. Split it at natural breaks in the explanation.
+3. State each part's structure in one or two lines. Name what relates to what and what changes.
+4. Draw that structure once, freely, at the size and aspect ratio its content needs. Keep a small idea small. Give a branch, comparison or other relationship room to show all the pieces it needs. Give unrelated parts their own drawings.
+5. Review the drawings with their narration. After approval, frame a small drawing in one screen or plan a camera path through a large one in explanation order.
+
+Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
+
+## Checks for earlier export paths
+
+The frame, page layout and continuous-board packing checks in the following sections preserve existing exports. A natural-size drawing has no assigned cell, aspect ratio, viewport fill target, or neighboring drawing to pack against. Apply typography, contact, arrow and ink checks to the drawing itself. Apply screen and timing checks later when an approved drawing is filmed.
 
 Record each approval in the project ledger with a named check and a proof or video phase. Before sharing the output, run the matching phase against the current rendition. A missing check result fails the gate.
 
@@ -24,7 +36,7 @@ Lay out correspondence in aligned rows, growth in tree levels, comparison in mir
 
 Keep neighbours within one text height in a sentence or pattern row. In a compact source-to-pattern comparison, leave at most two text heights between related rows. Start with normal word spacing and enlarge the complete group uniformly up to the first fill limit. If the group misses the fill range, revise its proportions or split the view. Put ×, ✓, =? or ? on its connector, inside its target, or within 24 px of its target. For a verb mismatch, mark the line between the two verbs and use plain ink for the matching slots.
 
-A shared region or part change invalidates the chapter stills. Re-lay out and re-audit every view and create `review/chN-contact.png` before showing the storyboard. Review the contact sheet and view-level diagnostics. Chapter 1 retains its approved legacy renderer, and new chapters use the composition functions. Chapter 2’s approved diagrams are compound artwork with calibrated local bounds so their internal ink and arrows stay together on reflow.
+A shared region or part change invalidates the affected framed stills. Re-lay out and re-audit those views and review `review/chN-contact.png` before sharing the storyboard. Chapter 1 retains its approved renderer. The chapter 2 diagrams in this export path are compound artwork with calibrated local bounds so their internal ink and arrows stay together on reflow.
 
 Compose one illustration, then place overlapping 16:9 camera windows around its ideas. Centre each focal drawing and keep text and marks inside a 5% inset. Connect two lesson drawings that already carry meaning, using a short straight or gently curved arrow. Use the same visible lesson parts again in overlapping views when useful. Keep its ends and shaft fully visible in every resting view that contains it, and at least 12 px from other strokes and text. Use the [drawing parts](parts.md) for recurring marks and the [visual references](references.md) for pacing ideas.
 
@@ -40,7 +52,7 @@ Put each entity's label box directly below its drawing with at most 32 px of ver
 
 Inspect every captioned still, including the opening and the overview, and show the page to the owner before rendering video. The overview shows the grown drawing. Add loose enclosures at that point where needed and show the eraser when wiping obsolete ink.
 
-Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a legacy PNG. For new compositions, also pass measured labels, parts and relation arrows to `scripts/still-layout.cjs` as in the knowledge graph sample. Bounding boxes alone cannot identify an arrow's subject or label.
+Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a framed still from this export path. Pass the measured labels, parts and relation arrows to `scripts/still-layout.cjs` when available. Apply checks such as label clearance and arrow geometry to the artwork before framing it.
 
 ### Chapter review and resting artwork
 
@@ -68,7 +80,7 @@ Every page element links to its main drawing by a line, pointer or visible group
 
 Align corresponding labels and pictures directly. Use a leader when alignment alone leaves the target ambiguous. Measure its entire path at reading zoom and keep it within 120 px. It must clear other strokes and text, except for contact with its own endpoint outlines. Give relation labels 24 px of clearance from each neighboring part’s painted stroke bounds. A card row uses the same card shape and dimensions, equal column spacing, and one shared caption baseline with at least 24 px below each card. For a single compact row, measure the gap from the heading underline to the cards and center the entire group. Keep the row compact when it uses less vertical space than other illustrations.
 
-For new layout comparisons, record the page-density measurements as part of fit. At 1920 × 1080, dark ink may cover up to 12% of the usable body area. Leave at least 48 px between the principal group and both the supporting artwork and the usable area's edge. In each 320 × 190 px corner sample, allow up to 4.5% dark ink. Check the pages of a split individually at reading zoom.
+For comparisons of archived unit layouts, the fit report records page density. It uses at most 12% dark ink in the usable body area and 4.5% in each 320 × 190 px corner, with 48 px around the principal group at 1920 × 1080. The report measures each split page individually.
 
 Pull back after the final cue of a multi-page unit and frame exactly those pages. Continue directly after a one-page unit. A chapter-end pull-back is optional. State what the joint view teaches and omit it when it adds nothing.
 
