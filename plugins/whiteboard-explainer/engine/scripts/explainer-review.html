@@ -70,6 +70,8 @@ tbody tr:last-child>*{border-bottom:0}tbody tr:nth-child(even){background:#fafaf
 .uses{display:flex;flex-wrap:wrap;gap:5px}.page-link{white-space:nowrap;text-decoration:none}
 .video{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:white}
 .video video{width:100%;display:block;aspect-ratio:16/9;background:white}
+.video:fullscreen{display:flex;flex-direction:column;justify-content:center}
+.video:fullscreen video{max-height:calc(100vh - 110px);object-fit:contain}
 .video-controls{display:flex;align-items:center;gap:8px;padding:8px}
 .video-controls input{flex:1;min-width:30px;accent-color:var(--accent)}
 .video-controls output{min-width:5.9rem;text-align:center;color:var(--muted);font-size:.77rem;font-variant-numeric:tabular-nums}
@@ -173,7 +175,8 @@ function viewer(chapter, index) {
     escape(chapter.videos[0].src) + '"></video><div class="video-controls" role="group" aria-label="再生操作">' +
     '<button type="button" data-play aria-label="再生">再生</button>' +
     '<input type="range" min="0" max="0" step="0.1" value="0" aria-label="再生位置">' +
-    '<output aria-live="off"></output><button type="button" data-mute aria-pressed="false">消音</button></div>' +
+    '<output aria-live="off"></output><button type="button" data-mute aria-pressed="false">消音</button>' +
+    '<button type="button" data-fullscreen aria-label="全画面" title="全画面"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4"/></svg></button></div>' +
     '<div class="voice-tabs" role="group" aria-label="声">' + chapter.videos.map((track,i) =>
     '<button type="button" data-track="' + i + '" aria-pressed="' + (i === 0) + '">' + escape(track.label) + '</button>').join('') +
     '</div></section>' : '';
@@ -205,6 +208,7 @@ function render() {
 function prepareControls(video, chapter, index) {
   const play = view.querySelector('[data-play]');
   const mute = view.querySelector('[data-mute]');
+  const fullscreen = view.querySelector('[data-fullscreen]');
   const seek = view.querySelector('.video-controls input');
   const time = view.querySelector('.video-controls output');
   const story = view.querySelector('.story');
@@ -242,6 +246,17 @@ function prepareControls(video, chapter, index) {
     else video.pause();
   });
   mute.addEventListener('click', () => { video.muted = !video.muted; });
+  fullscreen.hidden = !videoPanel.requestFullscreen && !video.webkitEnterFullscreen;
+  fullscreen.addEventListener('click', () => {
+    if (document.fullscreenElement === videoPanel) document.exitFullscreen().catch(() => {});
+    else if (videoPanel.requestFullscreen) videoPanel.requestFullscreen().catch(() => {});
+    else video.webkitEnterFullscreen?.();
+  });
+  videoPanel.addEventListener('fullscreenchange', () => {
+    const label = document.fullscreenElement === videoPanel ? '全画面を閉じる' : '全画面';
+    fullscreen.title = label;
+    fullscreen.setAttribute('aria-label',label);
+  });
   seek.addEventListener('input', () => { video.currentTime = Number(seek.value); });
   for (const event of ['loadedmetadata','timeupdate','play','pause','ended','volumechange','refreshcontrols']) {
     video.addEventListener(event,update);

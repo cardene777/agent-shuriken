@@ -1,5 +1,8 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
+const {mkdtemp, mkdir, readFile, rm, writeFile} = require('node:fs/promises');
+const {tmpdir} = require('node:os');
+const {join} = require('node:path');
 
 function fixture() {
   return ['First', 'Second'].map((title, i) => {
@@ -76,4 +79,26 @@ test('the review includes video tracks only for the configured chapters', async 
   const model = buildReviewModel(fixture(), {}, undefined, {second:tracks});
   assert.deepEqual(model.chapters[0].videos, []);
   assert.deepEqual(model.chapters[1].videos, tracks);
+});
+
+test('each voice uses its own page boundaries for the playing transcript', async () => {
+  const {writeExplainerReview} = await import('../engine/scripts/explainer-review.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'explainer-review-'));
+  try {
+    await mkdir(join(root, 'review'));
+    await mkdir(join(root, 'video'));
+    for (const [suffix, start] of [['', 90], ['-male', 120]]) {
+      const file = join(root, 'video', 'ch1' + suffix + '.mp4');
+      await writeFile(file, '');
+      await writeFile(file + '.narration.json', JSON.stringify({
+        fps: 30, cues: [{id: 'title', start: 1}, {id: 'recap', start}],
+      }));
+    }
+    await writeExplainerReview(root, {}, fixture());
+    const html = await readFile(join(root, 'review', 'index.html'), 'utf8');
+    assert.match(html, /"src":"\.\.\/video\/ch1\.mp4","starts":\[0\.03333333333333333,3\]/u);
+    assert.match(html, /"src":"\.\.\/video\/ch1-male\.mp4","starts":\[0\.03333333333333333,4\]/u);
+  } finally {
+    await rm(root, {recursive: true, force: true});
+  }
 });
