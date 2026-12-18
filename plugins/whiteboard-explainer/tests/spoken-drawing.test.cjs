@@ -54,12 +54,12 @@ test('a nonfinal chapter teaser must continue the preceding emphasis on the same
 });
 
 test('unverified takes require explicit preview permission and remain distinguishable from transcription', () => {
-  const clip = {text: '資料を読みます。', trials: [{status: 'mismatch'}], acoustic: {status: 'mismatch'}};
+  const clip = {text: '文章を読みます。', trials: [{status: 'mismatch'}], acoustic: {status: 'mismatch'}};
   assert.throws(() => narrationQuality({cue: clip}), /Incorrect verified clip/u);
   assert.deepEqual(narrationQuality({cue: clip}, {allowUnverified: true}),
     {transcription: [], unverified: ['cue']});
   const transcript = {...clip, acoustic: {status: 'transcription', transcription: {
-    source: 'offline', transcription: '資料を読みます', targets: ['資料'], accepted: true}}};
+    source: 'offline', transcription: '文章を読みます', targets: ['文章'], accepted: true}}};
   assert.deepEqual(narrationQuality({cue: transcript}), {transcription: ['cue'], unverified: []});
   transcript.acoustic.transcription.targets = ['別の語'];
   assert.throws(() => narrationQuality({cue: transcript}), /Incorrect verified clip/u);

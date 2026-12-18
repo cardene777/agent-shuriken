@@ -6,6 +6,8 @@ Build a storyboard, draw an animated whiteboard, and review it as an offline sce
 
 Start from a public topic or a local implementation with [the two production routes](docs/intake.md). Review the stills before building motion or video.
 
+For an authored series, `render-explainer-stills.mjs` writes the drawings and a single offline chapter review page with narration and sources. After still approval, `render-explainer.mjs` verifies speech, produces a motion proof, renders the approved chapter, and checks the result. The review can switch between the local voice tracks supplied for a chapter. The scaffold below also provides the starter and legacy scene commands.
+
 From the installed plugin directory, run:
 
 ```bash

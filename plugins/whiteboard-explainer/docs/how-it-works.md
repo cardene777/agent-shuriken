@@ -1,6 +1,12 @@
 # How it works
 
-## Project files
+## Authored explainers
+
+The [intake workflow](intake.md) defines the public-topic and local-implementation modes. The still generator reads the chapter plans, artwork, narration and evidence, and writes drawings and one offline review page. The video generator reads the still approval, builds or reuses verified audio and its cue manifest, then renders and checks the chapter. The review page uses the same chapter template before and after delivery.
+
+Initialize shared Node dependencies with `node setup-runtime.mjs <workspace>`. The renderer can use a compatible local Chromium or let Remotion fetch its browser and render binaries. The shared voice setup fetches the pinned runtime and weights and creates references over the local AivisSpeech connection. Synthesis and phoneme checks run locally. Render intermediates are removed on exit or at the next run if the process was interrupted. See the [third-party notices](../NOTICE.md).
+
+## Scaffolded scene format
 
 The scaffold copies the engine and creates `story.json` in a new directory. Every chapter and scene has a unique lowercase ID. A scene contains one or more captions. Each caption has a spoken line, a short board label, and an icon from `src/videos/whiteboard/board/icons.ts`.
 

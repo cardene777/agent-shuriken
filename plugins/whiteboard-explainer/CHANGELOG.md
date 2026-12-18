@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add public-topic and local-implementation workflows with source tracking, an offline chapter review, and still approval before narration and video.
+- Share the Node and voice installations across projects and clear render intermediates on exit or before the next run.
+- Keep one registration per illustration while preserving the rendered strokes and gallery order.
+- Use one chapter player and three-column still grid for still review and delivered video, with speed controls, section numbers and full chapter titles.
+
 - Keep Japanese particles with the preceding text when wrapping chapter titles.
 
 - Require complete sentences in still captions so speech split at a comma fails the editorial check.

@@ -9,9 +9,19 @@ import medal from './reference-assets/medal.json';
 import building from './reference-assets/building-community.json';
 import generatedIllustrations from './generated-illustrations.json';
 
+const {
+  'peep-bun': peepBun,
+  'posted-letter': postedLetter,
+  'reading-stack': readingStack,
+  lectern,
+  'sentence-pattern': sentencePattern,
+  'linked-evidence': linkedEvidence,
+  ...otherGeneratedIllustrations
+} = generatedIllustrations;
+
 const drawings = {
   'peep-bun-head': [...peep16.head.slice(0, 3), 'M90 57h1M78 75q6 5 11 -1'],
-  'peep-bun': [...peep16.head, ...peep16.body],
+  'peep-bun': peepBun,
   'peep-curls': [...peep23.head, ...peep23.body],
   'short-haired-person': [
     'M31 51 C27 40 31 30 40 25 C50 16 67 19 77 24 C89 32 90 47 85 57 M30 42 Q37 29 49 37 Q62 29 79 33 L87 45',
@@ -33,16 +43,8 @@ const drawings = {
     'M11 31 Q26 25 41 32 M11 43 Q26 37 41 44 M11 55 Q26 49 41 56 M11 67 Q26 61 41 68',
     'M60 32 Q77 25 91 32 M60 45 Q75 39 91 45 M60 58 Q75 52 91 58',
   ],
-  'posted-letter': [
-    'M2 27 L87 9 Q93 9 95 15 L104 69 Q104 76 98 78 L12 95 Q7 96 6 89 L0 33 Q0 29 2 27Z',
-    'M4 31 L52 62 Q57 64 62 57 L94 14 M11 90 L40 57 M100 72 L75 51',
-    'M12 17 L51 9 M18 7 L42 2 M87 30 L91 46 L79 49 L75 32Z',
-  ],
-  'reading-stack': [
-    'M13 19 L78 6 L99 24 L98 73 L15 88Z M78 6 L79 27 L99 24',
-    'M7 28 L5 92 L86 79 M1 37 L0 100 L80 88',
-    'M26 35 L66 28 M25 48 L88 37 M26 60 L83 50 M28 71 L73 62',
-  ],
+  'posted-letter': postedLetter,
+  'reading-stack': readingStack,
   'magnifying-glass': [
     'M67 36 C67 55 52 69 34 69 C15 69 1 55 1 36 C1 17 15 2 34 2 C52 2 67 17 67 36Z',
     'M12 35 Q14 20 27 15 M20 19 L28 13',
@@ -63,20 +65,10 @@ const drawings = {
     'M26 46 H91 M14 59 H90 M14 73 H90 M34 43 V85 M55 43 V85 M76 43 V85',
     'M59 63 L65 71 L74 60',
   ],
-  lectern: [
-    'M8 48 L78 48 L96 68 H22 Z M23 68 L31 108 H85 L96 68 M29 108 H87',
-    'M47 48 Q48 17 70 15 M69 10 Q79 8 84 13 Q83 22 71 21Z',
-  ],
-  'sentence-pattern': [
-    'M8 7 H100 V68 H8Z M18 19 H40 V35 H18Z M66 19 H87 V35 H66Z M45 27 H60 M21 47 H89 M21 56 H70',
-  ],
-  'linked-evidence': [
-    'M46 20 Q48 8 59 8 Q71 8 73 20 Q71 30 60 31 Q48 30 46 20Z M39 47 Q40 34 59 35 Q77 34 80 47Z',
-    'M21 58 L39 39 M90 59 L77 39',
-    'M8 67 H29 L28 78 Q24 86 18 86 Q12 86 9 78Z M8 69 H2 Q2 79 10 79 M29 69 H36 Q36 79 28 79 M18 86 V94 M11 94 H26',
-    'M82 76 L98 65 L115 76Z M85 76 V95 H112 V76 M94 80 V91 M103 80 V91 M81 95 H116',
-  ],
-  ...generatedIllustrations,
+  lectern,
+  'sentence-pattern': sentencePattern,
+  'linked-evidence': linkedEvidence,
+  ...otherGeneratedIllustrations,
 };
 
 export type ReferenceDrawing = keyof typeof drawings;
