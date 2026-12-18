@@ -134,7 +134,9 @@ export async function writeExplainerReview(project, intake, panels) {
           const pageStarts = timing?.fps > 0 ? plan.map(part => cues.get(part.lines[0]) / timing.fps) : [];
           const starts = pageStarts.every((value, index) =>
             Number.isFinite(value) && value >= 0 && (!index || value > pageStarts[index - 1])) ? pageStarts : [];
-          tracks.push({label, src:pathLink(relative(review, file)), starts});
+          const pending = timing?.audioQuality?.unverified?.length;
+          tracks.push({label: pending ? label + '（読み未確認 ' + pending + '件）' : label,
+            src:pathLink(relative(review, file)), starts});
           break;
         }
       }

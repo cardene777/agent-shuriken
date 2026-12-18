@@ -76,8 +76,22 @@ function cueInkOrder(strokes, cue, motion) {
     .concat(connectors, labels);
 }
 
-function spokenInkPlan(geometry, paths, markers, annotations, emphasis = {}) {
+function teaserIndex(lines, cue, emphasis) {
+  if (typeof cue !== 'string') throw new Error('Declare a single chapter teaser cue');
+  const index = lines.findIndex(line => line.id === cue);
+  const text = lines[index]?.text ?? '';
+  const teaser = /^(?:次の章では|第[0-9０-９]+章で見ます)|(?:次の章では|第[0-9０-９]+章で見ます)[。！？]?$/u;
+  if (index < 1 || !teaser.test(text) ||
+      (index !== lines.length - 1 && emphasis[cue]?.carryFrom !== lines[index - 1].id)) {
+    throw new Error('A chapter teaser must end the chapter or carry the preceding emphasis: ' + cue);
+  }
+  return index;
+}
+
+function spokenInkPlan(geometry, paths, markers, annotations, emphasis = {}, {closingTeaser, lines = []} = {}) {
   const missing = [], windows = {}, cues = new Set();
+  const teaserAt = closingTeaser === undefined ? -1 : teaserIndex(lines, closingTeaser, emphasis);
+  let teaser;
   for (const [part, path] of paths.entries()) {
     const groups = geometry[part];
     const seen = new Map();
@@ -130,12 +144,22 @@ function spokenInkPlan(geometry, paths, markers, annotations, emphasis = {}) {
         windows[id] = {part, ids, bounds: ink.map(stroke => stroke.bounds),
           ...(carryFrom && {carryFrom}), ...(phrase && {phrase})};
       }
-      if (!draws && !marked && !windows[id]) missing.push({part, id, alreadyDrawn});
+      if (teaserAt !== -1 && id === closingTeaser) {
+        const needs = groups.flatMap(group => group.strokes)
+          .filter(stroke => !stroke.marker && !stroke.headingInk).map(stroke => stroke.id);
+        if (previousCue !== lines[teaserAt - 1].id || !needs.length ||
+            needs.some(stroke => !alreadyDrawn.includes(stroke)) || draws || marked) {
+          throw new Error('A chapter teaser needs the preceding completed drawing: ' + id);
+        }
+        teaser = {cue: id, part, needs};
+      }
+      if (!draws && !marked && !windows[id] && teaser?.cue !== id) missing.push({part, id, alreadyDrawn});
       previousCue = id;
     }
   }
   if (Object.keys(emphasis).some(id => !cues.has(id))) throw new Error('Emphasis refers to an unknown narration cue');
-  return {missing, windows, cues: cues.size};
+  if (teaserAt !== -1 && !teaser) throw new Error('The chapter teaser has no drawing visit');
+  return {missing, windows, cues: cues.size, ...(teaser && {teaser})};
 }
 
 function emphasisRange(cue, clip, fps, phrase, phraseRanges) {
@@ -150,7 +174,19 @@ function emphasisRange(cue, clip, fps, phrase, phraseRanges) {
     end: cue.start + Math.floor(Math.min(last, range[1]) * fps)};
 }
 
-function spokenInkProblems(cues, actions, clips, fps, emphasis = [], phraseRanges = {}) {
+function spokenInkProblems(cues, actions, clips, fps, emphasis = [], phraseRanges = {}, teaser) {
+  if (teaser !== undefined) {
+    const index = teaserIndex(cues.map(cue => ({...cue, text: clips[cue.id]?.text})), teaser.cue,
+      Object.fromEntries(emphasis.map(record => [record.cue, record])));
+    const start = cues[index].start;
+    const next = cues[index + 1]?.start ?? Infinity;
+    if (!Array.isArray(teaser.needs) || !teaser.needs.length ||
+        teaser.needs.some(id => !actions.some(action =>
+          action.part === teaser.part && action.id === id && action.end <= start)) ||
+        actions.some(action => action.start >= start && action.start < next)) {
+      throw new Error('A chapter teaser needs the preceding completed drawing: ' + teaser.cue);
+    }
+  }
   return cues.flatMap((cue, index) => {
     const clip = clips[cue.id];
     const start = cue.start + Math.ceil((clip.speechEdit?.onset ?? 0) * fps);
@@ -175,7 +211,8 @@ function spokenInkProblems(cues, actions, clips, fps, emphasis = [], phraseRange
           action.part === active.part && action.id === id && action.end <= interval.start)))) {
       throw new Error('Emphasis is outside speech or precedes its target: ' + cue.id);
     }
-    return first <= start + fps || active ? [] : [{cue: cue.id, delay: Number.isFinite(first) ? (first - start) / fps : null}];
+    return first <= start + fps || active || teaser?.cue === cue.id ? [] :
+      [{cue: cue.id, delay: Number.isFinite(first) ? (first - start) / fps : null}];
   });
 }
 

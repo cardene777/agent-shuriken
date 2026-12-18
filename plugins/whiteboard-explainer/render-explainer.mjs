@@ -9,9 +9,10 @@ import {requireChapterStepReview, requireIntakeStillApproval} from './engine/scr
 import {checkFreeDrawingVideo} from './engine/scripts/check-free-drawing-video.cjs';
 
 const [workspace, number, voice, action, ...extra] = process.argv.slice(2);
+const draft = extra[0] === '--allow-unverified-preview';
 if (!workspace || !/^[1-9]\d*$/u.test(number ?? '') || !/^[a-z][a-z0-9-]*$/u.test(voice ?? '') ||
-    !['voice', 'proof', 'video', 'check'].includes(action) || extra.length) {
-  throw new Error('Usage: node render-explainer.mjs <workspace> <chapter-number> <voice> voice|proof|video|check');
+    !['voice', 'proof', 'video', 'check'].includes(action) || extra.length > Number(draft) || (draft && action === 'voice')) {
+  throw new Error('Usage: node render-explainer.mjs <workspace> <chapter-number> <voice> voice|proof|video|check [--allow-unverified-preview]');
 }
 const project = await realpath(workspace);
 loadIntake(project);
@@ -30,7 +31,8 @@ if (action === 'check') {
   const video = join(project, 'video', voiceVideoName('ch' + number + '.mp4', voice));
   const {readingTargets, series = []} = JSON.parse(await readFile(join(project, entry.motion), 'utf8'));
   const reviewedChapter = readingTargets ? {...chapter, readingTargets} : chapter;
-  console.log(JSON.stringify(checkFreeDrawingVideo(video, review, reviewedChapter, voice, project, series.length)));
+  console.log(JSON.stringify(checkFreeDrawingVideo(video, review, reviewedChapter, voice, project, series.length,
+    {allowUnverified: draft})));
 } else if (action === 'voice') {
   command('./render-explainer-stills.mjs', project, '--check', '--chapter=' + number);
   await mkdir(audio, {recursive: true, mode: 0o700});
@@ -58,5 +60,5 @@ if (action === 'check') {
     if (!all[number]) await write(file, {...all, [number]: female});
   }
   command('./examples/knowledge-graph/render-free-drawing.mjs', project, report, project, '--reuse-audio',
-    action === 'proof' ? '--proof' : '--render', '--chapter', number, '--voice', voice, '--workspace=' + project);
+    action === 'proof' ? '--proof' : '--render', '--chapter', number, '--voice', voice, '--workspace=' + project, ...extra);
 }

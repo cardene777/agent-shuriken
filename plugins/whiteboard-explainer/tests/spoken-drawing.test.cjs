@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const {narrationQuality} = require('../engine/scripts/narration-quality.cjs');
 const {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditMeasuredSilence, auditSpokenTimeline, spokenInkProblems,
   spokenInkPlan, readingFrames, readingTargetsFor, auditReadingWindows, cueInkOrder} =
   require('../engine/scripts/spoken-drawing.cjs');
@@ -15,6 +16,39 @@ test('a declared explanation order completes each pair with its arrow before the
     ['source', 'first', 'route-first', 'route-first-label', 'second', 'route-second']);
   assert.deepEqual(cueInkOrder(ink, 'other', motion).map(stroke => stroke.id),
     ['source', 'first', 'second', 'route-first', 'route-second', 'route-first-label']);
+});
+
+test('one final next-chapter teaser can hold completed ink without exempting a teaching cue', () => {
+  const lines = [{id: 'recap', text: 'まとめを見ます。'}, {id: 'hint', text: '次の章では、別の例を見ます。'}];
+  const geometry = [[{id: 'board', strokes: [{id: 'drawing'}]}]];
+  const paths = [{lines: [['recap', 'board'], ['hint']]}];
+  const plan = spokenInkPlan(geometry, paths, {}, [], {}, {closingTeaser: 'hint', lines});
+  assert.deepEqual(plan.missing, []);
+  assert.deepEqual(plan.teaser, {cue: 'hint', part: 0, needs: ['drawing']});
+  const cues = [{id: 'recap', start: 0}, {id: 'hint', start: 60}];
+  const clips = Object.fromEntries(lines.map(line => [line.id, {...line, seconds: 2}]));
+  const drawing = [{part: 0, id: 'drawing', start: 1, end: 58}];
+  assert.deepEqual(spokenInkProblems(cues, drawing, clips, 30, [], {}, plan.teaser), []);
+  assert.throws(() => spokenInkProblems(cues, [{...drawing[0], end: 61}], clips, 30, [], {}, plan.teaser),
+    /preceding completed drawing/u);
+  assert.throws(() => spokenInkPlan(geometry, paths, {}, [], {}, {closingTeaser: ['recap', 'hint'], lines}),
+    /single chapter teaser/u);
+  assert.throws(() => spokenInkPlan(geometry, paths, {}, [], {},
+    {closingTeaser: 'hint', lines: [...lines, {id: 'extra', text: '説明に戻ります。'}]}), /must end the chapter/u);
+  assert.throws(() => spokenInkPlan(geometry, paths, {}, [], {},
+    {closingTeaser: 'hint', lines: [lines[0], {...lines[1], text: 'この説明を続けます。'}]}), /must end the chapter/u);
+});
+
+test('unverified takes require explicit preview permission and remain distinguishable from transcription', () => {
+  const clip = {text: '資料を読みます。', trials: [{status: 'mismatch'}], acoustic: {status: 'mismatch'}};
+  assert.throws(() => narrationQuality({cue: clip}), /Incorrect verified clip/u);
+  assert.deepEqual(narrationQuality({cue: clip}, {allowUnverified: true}),
+    {transcription: [], unverified: ['cue']});
+  const transcript = {...clip, acoustic: {status: 'transcription', transcription: {
+    source: 'offline', transcription: '資料を読みます', targets: ['資料'], accepted: true}}};
+  assert.deepEqual(narrationQuality({cue: transcript}), {transcription: ['cue'], unverified: []});
+  transcript.acoustic.transcription.targets = ['別の語'];
+  assert.throws(() => narrationQuality({cue: transcript}), /Incorrect verified clip/u);
 });
 
 test('completed drawings and their reading labels must remain on screen before wiping', () => {

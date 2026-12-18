@@ -9,6 +9,7 @@ const {auditSpokenTimeline, auditReadingWindows, checkRenderedNarration, reading
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
 const {voiceVideoName} = require('./narration.cjs');
+const {narrationQuality} = require('./narration-quality.cjs');
 const {captionId} = require('./story.cjs');
 const {boardFont, minimumBoardContrast} = require('../src/videos/styles-v2/board-typography.cjs');
 const {auditDrawingCameras, captionClearance, centerTolerance, minimumBoardText} = require('./free-drawing-camera.cjs');
@@ -43,10 +44,16 @@ function emphasisPixels(painted, clean, bounds, camera) {
   return changed;
 }
 
-function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__dirname, '..'), expectedReadingGroups) {
+function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__dirname, '..'), expectedReadingGroups,
+  {allowUnverified = false} = {}) {
   const scriptTerms = checkProjectTerms(project, true);
   const report = json(file + '.narration.json');
   const {fps, cues, clips, freeDrawing} = report;
+  const audioQuality = narrationQuality(clips, {allowUnverified});
+  if ((report.audioQuality || audioQuality.transcription.length || audioQuality.unverified.length) &&
+      JSON.stringify(report.audioQuality) !== JSON.stringify(audioQuality)) {
+    throw new Error('Archived narration quality does not match the audio evidence');
+  }
   const proofName = voiceVideoName(`ch${chapter.number}-free-motion.mp4`, voice).slice(0, -4);
   if (report.voice !== voice || freeDrawing.chapter !== chapter.id || freeDrawing.proof !== proofName || fps !== 30) {
     throw new Error('Wrong chapter, spoken track or free-drawing review');
@@ -61,6 +68,17 @@ function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__di
   }
   if (JSON.stringify(plan.emphasis ?? []) !== JSON.stringify(freeDrawing.emphasis ?? [])) {
     throw new Error('Unreviewed temporary emphasis');
+  }
+  if (JSON.stringify(plan.teaser) !== JSON.stringify(freeDrawing.teaser)) {
+    throw new Error('Unreviewed chapter teaser');
+  }
+  if (plan.teaser) {
+    const index = rests.findIndex(rest => rest.id === plan.teaser.cue);
+    const rest = rests[index], before = rests[index - 1];
+    if (!before || rest.part !== plan.teaser.part || before.part !== rest.part ||
+        JSON.stringify(rest.camera) !== JSON.stringify(before.camera)) {
+      throw new Error('A chapter teaser must keep the finished drawing and camera');
+    }
   }
   if (plan.readingOrder || freeDrawing.readingOrder) {
     const groups = plan.readingOrder?.groups;
@@ -145,7 +163,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__di
   }
   for (const [i, line] of lines.entries()) {
     const cue = cues[i], clip = clips[line.id], rest = rests.find(view => view.id === line.id);
-    if (cue.id !== line.id || clip.text !== line.text || clip.trials.at(-1)?.status !== 'match' ||
+    if (cue.id !== line.id || clip.text !== line.text ||
         digest(clip.file) !== clip.sha256 || cue.end - cue.start !== Math.ceil(clip.seconds * fps) ||
         (i > 0 && cue.start < cues[i - 1].end) || !rest ||
         rest.end <= Math.max(cue.end, rest.finished)) {
@@ -259,7 +277,8 @@ function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__di
   const lastSecond = checkClosingOverview(file, folder, {...last, rest: last.finished},
     spokenEndFrame(closing, clips[closing.id], fps), fps, last.id + '.png');
   auditSpokenTimeline(cues, cameraProof.actions, plan.wipes, clips, fps);
-  const idleLines = spokenInkProblems(cues, cameraProof.actions, clips, fps, plan.emphasis ?? [], freeDrawing.phraseRanges);
+  const idleLines = spokenInkProblems(cues, cameraProof.actions, clips, fps, plan.emphasis ?? [],
+    freeDrawing.phraseRanges, plan.teaser);
   if (idleLines.length) throw new Error('No explanatory ink in the first second: ' + JSON.stringify(idleLines));
   const silence = checkRenderedNarration(file, {duration: report.duration, fps,
     opening: cues[0].id === 'title' ? cues[0] : null, actions: cameraProof.actions, wipes: plan.wipes});
@@ -273,7 +292,8 @@ function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__di
     minInkMatch: Math.min(...restResults.map(sample => sample.inkMatch)),
     timedMarkers: freeDrawing.markers.length, wipes: plan.wipes.length, motivatedMoves: plan.moves.length,
     cameraAudit: plan.cameraAudit, drawingSamples: drawingSamples.length, typography,
-    centering, unchangedFinals, crossRatios, readingWindows, speechSync, silence, lastSecond, deliveryFormat: true};
+    centering, unchangedFinals, crossRatios, readingWindows, speechSync, silence, lastSecond, deliveryFormat: true,
+    audioQuality};
 }
 
 function recordedLines(chapter, cues, clips) {

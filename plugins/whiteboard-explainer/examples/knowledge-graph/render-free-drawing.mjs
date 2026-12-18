@@ -17,7 +17,11 @@ const {voice: name, selection} = voiceOption(process.argv.slice(2));
 const workspace = selection.find(arg => arg.startsWith('--workspace='));
 const example = workspace ? resolve(workspace.slice('--workspace='.length)) : bundledExample;
 const reviseFlag = selection.find(arg => arg.startsWith('--revised-parts='));
-const [projectArg, previousArg, outputArg, audio, mode, flag, value] = selection.filter(arg => arg !== reviseFlag && arg !== workspace);
+const draftFlag = '--allow-unverified-preview';
+const draft = selection.includes(draftFlag);
+if (draft && !workspace) throw new Error('Unverified narration is limited to a local preview workspace');
+const [projectArg, previousArg, outputArg, audio, mode, flag, value] =
+  selection.filter(arg => arg !== reviseFlag && arg !== workspace && arg !== draftFlag);
 if (reviseFlag && (mode !== '--proof' || !/^--revised-parts=\d+(?:,\d+)*$/u.test(reviseFlag))) {
   throw new Error('Use --revised-parts=0,1 only when reviewing replacement proof images');
 }
@@ -42,6 +46,7 @@ const {requireChapterStepReview, requireIntakeStillApproval} = require(join(engi
 const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/check-final-drawings.cjs'));
 const {rgbFrame} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {afterPauseEdits, readingTargetsFor, spokenInkPlan, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
+const {narrationQuality} = require(join(engine, 'scripts/narration-quality.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
 const {floatingNodeProblems, drawingClarityProblems} = require(join(engine, 'scripts/free-drawing-nodes.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
@@ -91,10 +96,11 @@ let clips = {};
 for (const {id, text} of lines) {
   const clip = (motion?.clips ?? voice.clips)[id];
   // Kanji and Arabic digits in this count have the same reading.
-  if (!clip || spokenDocumentCount(clip.text) !== text || clip.trials.at(-1)?.status !== 'match' ||
+  if (!clip || spokenDocumentCount(clip.text) !== text ||
       await hash(clip.file) !== clip.sha256) throw new Error('Incorrect verified clip for ' + id);
   clips[id] = {...clip, text};
 }
+const audioQuality = narrationQuality(clips, {allowUnverified: draft});
 const outline = motion ? '' : await readFile(join(example, 'free-drawing.ja.md'), 'utf8');
 const words = motion ? {} : JSON.parse(outline.split('\n```json\n')[1].split('\n```')[0]);
 const headings = motion?.headings ?? [...outline.matchAll(/^## (.+)$/gmu)].map(([, text]) => text);
@@ -132,9 +138,9 @@ try {
     if (!clips[cue]?.text.includes(phrase)) throw new Error('Pointing phrase is missing from ' + cue);
     ((markers[cue] ??= {})[phrase] ??= []).push(id);
   }
-  const emphasis = motion?.emphasis && Object.keys(motion.emphasis).length
-    ? spokenInkPlan(geometry, motion.paths, markers, annotations, motion.emphasis).windows
-    : {};
+  const inkPlan = motion ? spokenInkPlan(geometry, motion.paths, markers, annotations, motion.emphasis,
+    {closingTeaser: motion.closingTeaser, lines}) : {windows: {}};
+  const emphasis = inkPlan.windows;
   const phrases = {};
   const phraseCache = join(cache, 'phrases.json');
   const cached = await json(phraseCache).catch(error => { if (error.code === 'ENOENT') return {}; throw error; });
@@ -180,7 +186,7 @@ try {
       ...(workspace && {connectorLabelsAfterInk: true, sharedArrowLabels: motion.plan.flatMap(part =>
         (part.arrowLabels ?? []).filter(group => group.placement === 'shared').flatMap(group => group.labels))})},
     annotations, markers, readingTargetsFor(chapter, geometry));
-  const idleLines = spokenInkProblems(timeline.cues, timeline.actions, clips, fps, timeline.emphasis, aligned);
+  const idleLines = spokenInkProblems(timeline.cues, timeline.actions, clips, fps, timeline.emphasis, aligned, inkPlan.teaser);
   const bindings = motion?.connectorEnds ?? (await json(join(example, 'connector-ends.json')))[chapter.number];
   const roles = await json(join(example, 'box-roles.json'));
   const nodeAudit = floatingNodeProblems(geometry, bindings, roles[chapter.number]);
@@ -340,6 +346,7 @@ try {
       verifyFinalDrawings(proof, timeline.rests, expectedFinals, rgbFrame, revisedParts);
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers, emphasis: timeline.emphasis,
+      ...(inkPlan.teaser && {teaser: inkPlan.teaser}),
       cameraAudit: timeline.cameraAudit, cameraProof: timeline.cameraProof, unchangedFinals, typography, listBullets,
       readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview, readingArt,
       readingWindows: timeline.readingWindows}, null, 2));
@@ -370,7 +377,9 @@ try {
     const {cues, rests, length, markers, moves, wipes, cameraAudit, cameraProof} = timeline;
     const cameraProofHash = createHash('sha256').update(JSON.stringify(cameraProof)).digest('hex');
     await writeFile(encoded + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
+      ...(audioQuality.transcription.length || audioQuality.unverified.length ? {audioQuality} : {}),
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes, emphasis: timeline.emphasis,
+        ...(inkPlan.teaser && {teaser: inkPlan.teaser}),
         ...(motion && !reviewed && {cueTexts: lines.map(line => line.text)}),
         cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview, readingArt,
         phraseRanges: aligned}}, null, 2) + '\n');

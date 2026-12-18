@@ -73,6 +73,10 @@ For `speech-timing`, pause at the end of each line that introduces a relationshi
 
 For `ink-order`, watch the middle of lines that explain independent pairs in order. Each pair should have its arrow before the next pair starts. Verify both ends are complete before the arrow begins.
 
+Allow one declared next-chapter teaser over the finished recap. The cue must end the chapter or continue the preceding emphasis on the same drawing. Check the wording, completed ink and unchanged camera.
+
+Classify phoneme differences word by word. Verify waveform joins after phrase synthesis. Record an independent local transcription and the exact affected words when it supplies the verification. Mark a track with any remaining mismatches as a local preview and include timestamps for those cues.
+
 For `speech-timing`, verify that each temporary emphasis refers directly to the spoken line and reaches the full related group when needed. When a comparison names an item that is absent, focus an existing benchmark only while the narration names that benchmark. Check the target is fully drawn before the emphasis starts and returns to its approved appearance after speech. Check earlier and later frames for unchanged camera and ink. Record lines that have no relevant target during the preflight.
 
 <a id="completed-reading-window"></a>Use `completed-reading-window` for each diagram or essential label that must be read before erasure. Keep the fully marked drawing for at least 0.8 seconds. The diagram once its content is complete and each set of reading labels must remain legible for at least 0.8 seconds or one second per 12 letters or digits in their respective reading targets, whichever is longer. The encoded checks compare the hold's boundary frames to the proof. [OF-126](owner-feedback.md#of-126)
