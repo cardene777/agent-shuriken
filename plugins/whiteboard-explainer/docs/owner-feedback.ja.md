@@ -150,3 +150,5 @@
 | <a id="of-142"></a>OF-142 | 意味の分からない括弧は外す。残すときは何をまとめるかを示し、枝を対象に届かせる。 | [`complete-visual-groups`](review-points.ja.md#complete-visual-groups) | `visual:bracket-purpose` | 情報を取り出す手法の静止画の再確認 |
 | <a id="of-143"></a>OF-143 | 論文や事例を名指しし、出した所と年を板に書く。何を試してどうなったかを台詞で述べ、数と比較の条件は一次資料で照合する。 | [`named-evidence`](review-points.ja.md#named-evidence) | `research-evidence.cjs`, `still-editorial.cjs`, `visual:source-facts` | 情報を取り出す手法の出典確認 |
 | <a id="of-144"></a>OF-144 | 台本を書く前に手元の調査や確定した比較を探す。使える記録を出典に結び、使わなかった記録には理由を書く。 | [`prior-research`](review-points.ja.md#prior-research) | `research-evidence.cjs` | 情報を取り出す手法の出典確認 |
+| <a id="of-145"></a>OF-145 | 仕組みの直後に検証を置き、残る弱点から次の手法に入る。同じ結果を重ねず、台詞だけで話を追えるか確かめる。 | [`evidence-sequence`](review-points.ja.md#evidence-sequence) | `research-evidence.cjs`, `visual:narration-continuity` | 情報を取り出す手法の構成確認 |
+| <a id="of-146"></a>OF-146 | 手法の絵を使い、棒の長さや数直線で差を示す。出典札は主役を邪魔しない位置にそろえ、同じ構成が続く時は知らせる。 | [`comparison-ink`](review-points.ja.md#comparison-ink) | `board-comparison.cjs`, `research-evidence.cjs` | 情報を取り出す手法の比較図の確認 |

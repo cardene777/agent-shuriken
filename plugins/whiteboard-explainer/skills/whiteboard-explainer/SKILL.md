@@ -11,6 +11,10 @@ Talk to the user in the language they write in.
 
 Before writing the script, look for earlier surveys, evaluations and decisions about the subject. Record what you searched, what each finding supports, and why any record was excluded. Resolve the [research inventory](../../docs/intake.md) before first-viewer review. Open the original paper or product report to verify its names, date, test and outcome. 調査や比較の記録は台本を書く前に探し、使い道か除外理由を記録します。
 
+Put each evidence view directly after the mechanism it tests. Explain what should improve, what was compared, what the result supports and what remains difficult. Introduce the next method from that limitation. Read the narration straight through without the stills during both reviews. 手法のすぐ後に根拠を置き、次の手法が必要になる理由を前の手法の弱点から話します。独立役と初見役は静止画を見る前に台詞だけを続けて読みます。
+
+Reuse a drawing of the actual mechanism. Put the short source tag in a consistent secondary position. Use proportional, zero-based bars for two quantities and a linear number line with marked zero for an interval. With qualitative evidence, draw the difference between the conditions. Review warnings for consecutive drawings that differ only in wording or coordinates. 比べる数は長さが比例する棒にします。推定の範囲は0を示した数直線に描きます。出典札は主役から離れた定位置にそろえ、同じ構成が続く警告を確かめます。
+
 - For a topic, use `start-explainer.mjs topic "<theme>" <working-folder> <slug>`. Research public primary sources such as official documentation and papers. Cite the exact source and section beside the explanation that uses it.
 - For a local implementation, use `start-explainer.mjs local <source-folder> <slug>`. Choose only the code and documentation needed to trace the mechanism. Use the local-source checks and record only relative references to those files. Keep production under the source folder’s Git-ignored `.context/`. List names and verbatim question or answer text to exclude in the local `privacy.json`. Check the narration, artwork and pointing text for these values and credential patterns before showing stills or generating audio. Keep secrets and company data out of the production and its review materials.
 

@@ -1,5 +1,6 @@
 const {readFileSync} = require('node:fs');
 const {join, resolve} = require('node:path');
+const {checkComparisonMarks} = require('./board-comparison.cjs');
 
 const present = value => typeof value === 'string' && Boolean(value.trim());
 
@@ -44,6 +45,31 @@ function checkResearchEvidence(chapter, plan, artwork, intake) {
   }
 }
 
+function checkEvidenceSequence(chapter, plan, artwork) {
+  for (const {part, after, qualitative} of chapter.evidence ?? []) {
+    if (!after) continue;
+    if (chapter.scenes[part - 2]?.id !== after) {
+      throw new Error('Place evidence directly after its explanation: ' + chapter.scenes[part - 1]?.id);
+    }
+    if (!plan[part].chart && !present(qualitative)) throw new Error('Document why the evidence has no numeric chart');
+  }
+  for (const [part, page] of plan.entries()) {
+    if (!page?.chart) continue;
+    const group = artwork[part]?.find(([id]) => id === page.chart.group);
+    if (!group) throw new Error('The numeric comparison must be drawn on part ' + part);
+    checkComparisonMarks(page.chart, group.slice(2 + (page.chart.startMark ?? 0)));
+  }
+}
+
+function repeatedDrawingShapes(artwork) {
+  // Compare group topology and mark kinds so a new icon or caption cannot hide the same layout.
+  const signature = group => JSON.stringify(group.map(([, parents, ...marks]) =>
+    [parents.length, marks.map(mark => mark[0] === 'box' ?
+      [mark[0], Boolean(mark[6]?.pictureKind ?? mark[5])] : mark[0])]));
+  return artwork.flatMap((page, index) => index > 1 && signature(page) === signature(artwork[index - 1]) ?
+    [[index - 1, index]] : []);
+}
+
 if (require.main === module) {
   try {
     if (process.argv.length !== 3) throw new Error('Usage: node research-evidence.cjs <workspace>');
@@ -57,4 +83,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {checkResearchEvidence, checkResearchInventory};
+module.exports = {checkResearchEvidence, checkResearchInventory, checkEvidenceSequence, repeatedDrawingShapes};
