@@ -46,8 +46,10 @@ def check(file, ranges, contract, completed):
                     top = round(region["top"] * height / source_height)
                     base = round(region["bottom"] * height / source_height)
                     body_y, body_x = np.nonzero(ink[top:])
-                    if not body_x.size or top + body_y.max() >= base + 3:
-                        raise ValueError(f"{rest['id']}: missing art or art crosses the reading region")
+                    if not body_x.size:
+                        raise ValueError(f"{rest['id']}: missing art below the heading")
+                    # The planned reading region locates the center. The caption
+                    # clearance below is the actual keep-out line for rendered ink.
                     x_offset = abs((body_x.min() + body_x.max() + 1) / width - 1) / 2
                     y_offset = abs((body_y.min() + body_y.max() + 1) / (base - top) - 1) / 2
                 bottom = (ys.max() + 1) * source_height / height

@@ -161,8 +161,11 @@ try {
   const failing = readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length ||
     connectorEnds.shapeProblems.length || idleLines.length || !fixedHeadings || !mainPictures;
   if (mode === '--audit') {
+    const closing = timeline.rests.at(-1);
     console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit, connectorEnds, nodeAudit,
-      clarity, idleLines, fixedHeadings, mainPictures, artworkReview}));
+      clarity, idleLines, fixedHeadings, mainPictures, artworkReview,
+      closingFrames: timeline.length - closing.finished,
+      actionHash: createHash('sha256').update(JSON.stringify(timeline.actions)).digest('hex')}));
     if (failing) process.exitCode = 1;
   } else {
     if (failing) {

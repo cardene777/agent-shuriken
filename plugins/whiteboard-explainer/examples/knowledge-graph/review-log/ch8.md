@@ -94,3 +94,18 @@
 | 4 | 9 | generator | camera | No open motion findings. | Standalone visual review motion proof: audited 4290 and 4087 frames, retained title card pixels in both voices. | pass |
 | 4 | 9 | generator | ink-order | No open motion findings. | Validated facing ports, note order and illustrated stills. Sampled 95 and 95 images. | pass |
 | 4 | 9 | generator | speech-timing | No open motion findings. | Checked both sets of verified speech boundaries, active markers and first-ink timing. | pass |
+| 3 | 11 | generator | artwork | No open still findings. | Matched every still byte-for-byte with the owner-approved review. | pass |
+| 3 | 11 | generator | lettering | No open still findings. | Matched every still byte-for-byte with the owner-approved review. | pass |
+| 3 | 11 | generator | geometry | No open still findings. | Matched every still byte-for-byte with the owner-approved review. | pass |
+| 3 | 11 | generator | visual-reference | No open still findings. | Matched every still byte-for-byte with the owner-approved review. | pass |
+| 3 | 11 | independent | independent | No open still findings. | Reviewed all current drawings and compared the changed illustrations in the previous round, then confirmed the owner-approved chapter is identical. | pass |
+| 3 | 11 | first-viewer | first-viewer | No open still findings. | Read the owner-approved stills without the script before comparing to the previous version. This chapter is unchanged since that review. | pass |
+| 4 | 10 | generator | camera | No open production blockers in the motion proof. | Checked 4290 female and 4087 male camera frames with fixed framing and matching completed art. | pass |
+| 4 | 10 | generator | ink-order | No open production blockers in the motion proof. | Checked both voice plans and reviewed sample images independently and as a first viewer. Sampled 95 and 95 PNGs. Preserved the owner-approved layout. | pass |
+| 4 | 10 | generator | speech-timing | No open production blockers in the motion proof. | Checked the verified cue boundaries, first ink, markers and eraser schedule in both voice plans. | pass |
+| 5 | 3 | generator | video-evidence | No delivery defects in the current encoded editions. | Both encoded tracks passed the drawing, camera, caption, silence and final hold checks. Reviewed 141 decoded two-second samples. | pass |
+| 5 | 3 | generator | both-voices | No delivery defects in the current encoded editions. | Both editions reuse the verified recordings byte for byte. The decoded speech and captions passed the cue check. | pass |
+| 5 | 3 | generator | regression | No delivery defects in the current encoded editions. | Owner-approved art delivery. The chapter stills match the approved set except the authorized chapter four lectern replacement. | pass |
+| 5 | 3 | generator | review-player | No delivery defects in the current encoded editions. | Verified both tracks at 1920 by 1080 in the review player after seeking to a mid-chapter cue. | pass |
+| 5 | 3 | independent | independent | No release-induced visual defects. | Reviewed both editions from the two-second decoded frames. | pass |
+| 5 | 3 | first-viewer | first-viewer | The conclusion names documents one and two as evidence and does not show the sources used for the identity resolution. | Retained the authorized script and stills and recorded this finding for supervising review. | open |

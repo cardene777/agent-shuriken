@@ -4,29 +4,44 @@
   "stillComparisons": {"what-is-a-graph": 5, "extract-with-rules": 5, "extract-without-patterns": 5, "read-with-learned-models": 9, "extract-with-language-models": 7, "resolve-person-names": 7, "answer-with-graph": 7, "compare-methods": 8},
   "stillApprovals": {
     "read-with-learned-models": {
-      "decision": "waived",
-      "round": 4,
-      "evidence": "The owner authorized the initial chapters through chapter eight without a confirmation step."
+      "decision": "approved",
+      "round": 12,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
     },
     "extract-with-language-models": {
-      "decision": "waived",
-      "round": 2,
-      "evidence": "The owner authorized the initial chapters through chapter eight without a confirmation step."
+      "decision": "approved",
+      "round": 10,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
     },
     "resolve-person-names": {
-      "decision": "waived",
-      "round": 2,
-      "evidence": "The owner authorized the initial chapters through chapter eight without a confirmation step."
+      "decision": "approved",
+      "round": 10,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
     },
     "answer-with-graph": {
-      "decision": "waived",
-      "round": 2,
-      "evidence": "The owner authorized the initial chapters through chapter eight without a confirmation step."
+      "decision": "approved",
+      "round": 10,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
     },
     "compare-methods": {
-      "decision": "waived",
-      "round": 2,
-      "evidence": "The owner authorized the initial chapters through chapter eight without a confirmation step."
+      "decision": "approved",
+      "round": 11,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+    },
+    "what-is-a-graph": {
+      "decision": "approved",
+      "round": 8,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+    },
+    "extract-with-rules": {
+      "decision": "approved",
+      "round": 8,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+    },
+    "extract-without-patterns": {
+      "decision": "approved",
+      "round": 8,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
     }
   },
   "boardReview": {

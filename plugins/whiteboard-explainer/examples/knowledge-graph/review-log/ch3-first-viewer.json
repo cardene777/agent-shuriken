@@ -1,7 +1,7 @@
 {
-  "round": 7,
+  "round": 8,
   "previous": {
-    "round": 6,
+    "round": 7,
     "views": [
       {
         "file": "ch3-free-drawing/title.svg",
@@ -9,39 +9,39 @@
       },
       {
         "file": "ch3-free-drawing/part-1.svg",
-        "sha256": "d9beff1845c5b99d3c50c086d56d4f0959b0232b7e0654d23159585759126953"
+        "sha256": "7ad2dc8ca34d118c8f0a55bec0c5fd054b49a5d114030edb1882b5a2fd0602bb"
       },
       {
         "file": "ch3-free-drawing/part-2.svg",
-        "sha256": "e7d2ed7d0c5509cae8f576083bd92d688ddb9fac0b29ec2ac0430aafa6403eaa"
+        "sha256": "e88fec0053c4f249e4727a300ddd4df7819718e2343e9901545f82f30dc845cc"
       },
       {
         "file": "ch3-free-drawing/part-3.svg",
-        "sha256": "2e98d24b306bde6d25dd6569302552e386bd6df09608acf0b167ad85597171aa"
+        "sha256": "8c6a2e5e1e6c32deffb566808bf580e89ebb2555983a5bce5969682aebce72fc"
       },
       {
         "file": "ch3-free-drawing/part-4.svg",
-        "sha256": "4d0b8425e2b59a1cc0892063b5441d30f9203731000ff0865c1a5dcddcc37f47"
+        "sha256": "ca554acd307ae052b38038a5a0476b7e893f029ada473fb84575576aad81f7f3"
       },
       {
         "file": "ch3-free-drawing/part-5.svg",
-        "sha256": "b9c3dae532b9b0e07c5bca962a8d0010a3944b032bcbf0961ca584641a2dfbfc"
+        "sha256": "909af6531eb83bd786a039b86ce2bceca2d4fe5aa0cb76d36ea493b8b3a87a77"
       },
       {
         "file": "ch3-free-drawing/part-6.svg",
-        "sha256": "169b9b73857c21298024867e8d02eec9b7bb0e38497370c61ba25ae39d5d7585"
+        "sha256": "25d21d661fc9b91e568b1c2a2b996167336ddb4af039aa9c47e6e0ebb451d9e9"
       },
       {
         "file": "ch3-free-drawing/part-7.svg",
-        "sha256": "83f62dc1659aff4daf1755859b09b741fb251342293c11598eae819bcad4b659"
+        "sha256": "184a158e78c629b349aa6354eaa5eda0226401e5b6c8b8aa48987396a5fbb564"
       },
       {
         "file": "ch3-free-drawing/part-8.svg",
-        "sha256": "bd22641eeebab792ffa9d5f33eecf18c719643ecea3528df17ab34cfaff8af71"
+        "sha256": "996f23d1a15a22812403178191ab8e138f25b08bca2bde538c1fb5a02fa346fa"
       },
       {
         "file": "ch3-free-drawing/part-9.svg",
-        "sha256": "a052ff1eaaf7067634c905bf7ebe9f86c30c38020cb0729bf7044fae861be75c"
+        "sha256": "46186d9c9ff7a5846956f5a34bdd85b8bd72f7158603e14ae174b740a0abda79"
       }
     ]
   },
@@ -92,10 +92,6 @@
           "subject": "\u6587\u66f8\u306e\u5c71\u3068\u3001\u4eba\u30fb\u3064\u306a\u304c\u308a\u30fb\u7269\u306e3\u3064\u306e\u7bb1",
           "purpose": "\u6587\u66f8\u304c\u3069\u306e\u3088\u3046\u306a\u5f62\u306e\u7d50\u679c\u306b\u306a\u308b\u304b\u3092\u898b\u305b\u308b"
         }
-      },
-      "comparison": {
-        "result": "clearer",
-        "reason": "\u56f3\u306e\u6a2a\u5e45\u3092\u8a70\u3081\u3066\u4e2d\u592e\u3078\u5bc4\u305b\u3001\u6587\u66f8\u30683\u3064\u306e\u7bb1\u304c\u4e00\u7d9a\u304d\u3067\u898b\u3048\u308b"
       }
     },
     {
@@ -120,10 +116,6 @@
           "subject": "\u6587\u66f8\u3001\u4eba\u7269\u3001\u30d5\u30e9\u30b9\u30b3\u3001\u52d5\u8a5e\u306e\u77e2\u5370",
           "purpose": "\u6587\u304b\u3089\u8a9e\u3092\u62fe\u3044\u3001\u767a\u898b\u3057\u305f\u3092\u77e2\u5370\u306b\u8f09\u305b\u308b\u5bfe\u5fdc\u3092\u793a\u3059"
         }
-      },
-      "comparison": {
-        "result": "clearer",
-        "reason": "\u898b\u51fa\u3057\u304c\u5927\u304d\u304f\u306a\u308a\u3001\u30d4\u30a8\u30fc\u30eb\u30fb\u30ad\u30e5\u30ea\u30fc\u306e\u7d75\u3082\u7537\u6027\u306e\u4eba\u7269\u3068\u3057\u3066\u4ed6\u306e\u5834\u9762\u3068\u305d\u308d\u3063\u305f"
       }
     },
     {
@@ -148,10 +140,6 @@
           "subject": "\u30d0\u30f3\u30b3\u305f\u3061\u306e\u7814\u7a76\u8005\u3092\u793a\u30593\u4eba\u3001\u7814\u7a76\u8ad6\u6587\u306e\u7d192\u679a\u3001\u4eca\u8a66\u305b\u308b\u9053\u5177\u3092\u793a\u3059\u30ed\u30dc\u30c3\u30c8",
           "purpose": "\u7814\u7a76\u306e\u51fa\u767a\u70b9\u3068\u3001\u305d\u306e\u6d41\u308c\u306e\u5148\u3067\u8a66\u305b\u308b\u9053\u5177\u3092\u533a\u5225\u3059\u308b"
         }
-      },
-      "comparison": {
-        "result": "clearer",
-        "reason": "\u7814\u7a76\u8005\u30923\u4eba\u3067\u793a\u3057\u3066\u300c\u30d0\u30f3\u30b3\u305f\u3061\u300d\u3068\u4e00\u81f4\u3057\u3001\u7814\u7a76\u304b\u3089\u30c4\u30fc\u30eb\u3078\u306e\u5217\u3082\u4e2d\u592e\u3078\u5bc4\u3063\u305f"
       }
     },
     {
@@ -176,10 +164,6 @@
           "subject": "\u4eba\u7269\u3001\u30d5\u30e9\u30b9\u30b3\u3001\u7570\u306a\u308b\u52d5\u8a5e\u3092\u4ed8\u3051\u305f3\u672c\u306e\u77e2\u5370",
           "purpose": "\u540c\u3058\u610f\u5473\u306e\u95a2\u4fc2\u304c\u8a00\u8449\u306e\u9055\u3044\u3067\u8907\u6570\u751f\u307e\u308c\u308b\u69d8\u5b50\u3092\u793a\u3059"
         }
-      },
-      "comparison": {
-        "result": "clearer",
-        "reason": "\u898b\u51fa\u3057\u306b\u3042\u3063\u305f\u9ec4\u8272\u306e\u5370\u30923\u672c\u306e\u30e9\u30d9\u30eb\u3078\u79fb\u3057\u3001\u540c\u3058\u610f\u5473\u306e\u7570\u306a\u308b\u52d5\u8a5e\u3092\u898b\u3064\u3051\u3084\u3059\u304f\u306a\u3063\u305f"
       }
     },
     {
@@ -204,15 +188,11 @@
           "subject": "\u65e2\u77e5\u306e3\u8981\u7d20\u30013\u3064\u306e\u4f8b\u6587\u3001\u540c\u3058\u7bb1\u306b\u96c6\u307e\u308b\u77e2\u5370",
           "purpose": "\u65e2\u77e5\u306e\u95a2\u4fc2\u304b\u3089\u4f8b\u6587\u3092\u96c6\u3081\u3066\u540c\u3058\u95a2\u4fc2\u306e\u4f8b\u306b\u3067\u304d\u308b\u3053\u3068\u3092\u793a\u3059"
         }
-      },
-      "comparison": {
-        "result": "clearer",
-        "reason": "\u898b\u51fa\u3057\u304c\u5927\u304d\u304f\u306a\u308a\u3001\u300c\u4e8b\u5b9f\u306e\u8868\u300d\u306e\u88dc\u52a9\u898b\u51fa\u3057\u304c\u6d88\u3048\u3066\u65e2\u77e5\u306e3\u8981\u7d20\u304b\u3089\u4f8b\u6587\u3078\u8996\u7dda\u304c\u9032\u3080"
       }
     },
     {
       "file": "ch3-free-drawing/part-6.svg",
-      "sha256": "c7bb4916912ecbfd6784a92844b80a3b5286c96df20319fb4b00647dba75f5ba",
+      "sha256": "25d21d661fc9b91e568b1c2a2b996167336ddb4af039aa9c47e6e0ebb451d9e9",
       "takeaway": "\u8b1b\u6f14\u3057\u305f\u6587\u306f\u767a\u898b\u306e\u4f8b\u306b\u3067\u304d\u306a\u3044",
       "entry": "\u8d64\u3044\u4e0b\u7dda\u306e\u8b1b\u6f14\u3057\u305f\u3068\u4e0b\u306e\u8d64\u3044\u30d0\u30c4",
       "reason": "\u8b1b\u6f14\u306e\u6f14\u53f0\u304c\u767a\u898b\u306e\u95a2\u4fc2\u3068\u306f\u5225\u306e\u884c\u70ba\u3092\u793a\u3057\u3001\u8d64\u3044\u30d0\u30c4\u3068\u8981\u78ba\u8a8d\u306e\u67a0\u3092\u6b8b\u3057\u3066\u3044\u308b",
@@ -232,15 +212,11 @@
           "subject": "\u8272\u4ed8\u304d\u306e\u4f8b\u6587\u3001\u8d64\u3044\u30d0\u30c4\u30012\u672c\u306e\u95a2\u4fc2\u3001\u30e9\u30b8\u30a6\u30e0\u306e\u30d5\u30e9\u30b9\u30b3\u3001\u8b1b\u6f14\u3092\u793a\u3059\u30de\u30a4\u30af\u4ed8\u304d\u6f14\u53f0\u3001\u8981\u78ba\u8a8d\u306e\u67a0",
           "purpose": "\u767a\u898b\u306b\u4f7f\u3048\u308b\u95a2\u4fc2\u3068\u3001\u8b1b\u6f14\u3057\u305f\u3068\u3044\u3046\u5225\u306e\u95a2\u4fc2\u3092\u56f3\u3068\u8d64\u3044\u5370\u3067\u533a\u5225\u3059\u308b"
         }
-      },
-      "comparison": {
-        "result": "clearer",
-        "reason": "\u8b1b\u6f14\u306e\u6f14\u53f0\u304c\u767a\u898b\u306e\u95a2\u4fc2\u3068\u306f\u5225\u306e\u884c\u70ba\u3092\u793a\u3057\u3001\u8d64\u3044\u30d0\u30c4\u3068\u8981\u78ba\u8a8d\u306e\u67a0\u3092\u6b8b\u3057\u3066\u3044\u308b"
       }
     },
     {
       "file": "ch3-free-drawing/part-7.svg",
-      "sha256": "51ad5dadc2ba5766a64d871fe2b87699312481382a43ea31660e4ee985f2471b",
+      "sha256": "184a158e78c629b349aa6354eaa5eda0226401e5b6c8b8aa48987396a5fbb564",
       "takeaway": "\u4fe1\u983c\u5ea6\u304c\u9ad8\u3044\u7d44\u3092\u518d\u5229\u7528\u3059\u308b\u65b9\u6cd5\u3084\u3001\u7d50\u679c\u3092\u5408\u308f\u305b\u308b\u65b9\u6cd5\u304c\u3042\u308b",
       "entry": "\u4e0a\u306e3\u3064\u306e\u7814\u7a76\u540d\u3068\u305d\u306e\u771f\u4e0b\u306e\u56f3\u6a19",
       "reason": "3\u5217\u306e\u6bd4\u8f03\u3092\u4fdd\u3063\u3066\u898b\u51fa\u3057\u304c\u5927\u304d\u304f\u306a\u308a\u3001\u5de6\u306e\u5faa\u74b0\u3068\u4e2d\u592e\u306e\u5408\u6d41\u3068\u53f3\u306e\u7e26\u77e2\u5370\u3092\u540c\u6642\u306b\u898b\u6bd4\u3079\u3089\u308c\u308b",
@@ -260,15 +236,11 @@
           "subject": "\u7aef\u672b\u30013\u3064\u306e\u6587\u66f8\u3001\u6587\u66f8\u3001\u51e6\u7406\u3092\u793a\u3059\u7e26\u77e2\u5370",
           "purpose": "\u4fe1\u983c\u5ea6\u3092\u6271\u30463\u3064\u306e\u624b\u6cd5\u3092\u4e26\u3079\u3066\u6bd4\u3079\u308b"
         }
-      },
-      "comparison": {
-        "result": "clearer",
-        "reason": "3\u5217\u306e\u6bd4\u8f03\u3092\u4fdd\u3063\u3066\u898b\u51fa\u3057\u304c\u5927\u304d\u304f\u306a\u308a\u3001\u5de6\u306e\u5faa\u74b0\u3068\u4e2d\u592e\u306e\u5408\u6d41\u3068\u53f3\u306e\u7e26\u77e2\u5370\u3092\u540c\u6642\u306b\u898b\u6bd4\u3079\u3089\u308c\u308b"
       }
     },
     {
       "file": "ch3-free-drawing/part-8.svg",
-      "sha256": "d2cc183c7c976eeffb8e6d87d87a63b89cda56f56fc16c1237f802f373a6b034",
+      "sha256": "996f23d1a15a22812403178191ab8e138f25b08bca2bde538c1fb5a02fa346fa",
       "takeaway": "\u5225\u3005\u306e\u6587\u66f8\u306e2\u3064\u306e\u540d\u524d\u3092\u540c\u4e00\u4eba\u7269\u3068\u5224\u65ad\u3059\u308b\u5fc5\u8981\u304c\u3042\u308b",
       "entry": "\u4e2d\u592e\u306e\u8d64\u3044\u7b49\u53f7\u3068\u7591\u554f\u7b26",
       "reason": "\u4eba\u7269\u306e\u7d752\u679a\u304c\u5225\u3005\u306e\u6587\u66f8\u306e\u7d75\u306b\u306a\u308a\u3001\u540c\u3058\u4eba\u306e\u5225\u8868\u8a18\u304c\u5225\u6587\u66f8\u306b\u3042\u308b\u3068\u5206\u304b\u308b",
@@ -288,15 +260,11 @@
           "subject": "\u6587\u66f82\u679a\u3001\u5225\u8868\u8a18\u306e\u7bb1\u3001\u8d64\u3044\u7591\u554f\u4ed8\u304d\u306e\u7b49\u53f7",
           "purpose": "\u540c\u4e00\u4eba\u7269\u304b\u306e\u5224\u5b9a\u304c\u6587\u66f8\u9593\u3067\u5225\u9014\u8981\u308b\u3053\u3068\u3092\u793a\u3059"
         }
-      },
-      "comparison": {
-        "result": "clearer",
-        "reason": "\u4eba\u7269\u306e\u7d752\u679a\u304c\u5225\u3005\u306e\u6587\u66f8\u306e\u7d75\u306b\u306a\u308a\u3001\u540c\u3058\u4eba\u306e\u5225\u8868\u8a18\u304c\u5225\u6587\u66f8\u306b\u3042\u308b\u3068\u5206\u304b\u308b"
       }
     },
     {
       "file": "ch3-free-drawing/part-9.svg",
-      "sha256": "efa32de5c7779311043203124433bb789b5380aa742bdaa2c006b9a3f8a16dfa",
+      "sha256": "46186d9c9ff7a5846956f5a34bdd85b8bd72f7158603e14ae174b740a0abda79",
       "takeaway": "\u6b21\u306f\u6587\u3092\u4e38\u3054\u3068\u8aad\u3093\u3067\u7d44\u3092\u66f8\u304d\u51fa\u3059",
       "entry": "\u4e2d\u592e\u306e\u30e2\u30cb\u30bf\u30fc",
       "reason": "\u56f3\u304c\u4e2d\u592e\u306b\u4e0a\u304c\u308a\u3001\u6587\u66f8\u304b\u3089\u30e2\u30cb\u30bf\u30fc\u3092\u7d4c\u3066\u7d44\u304c\u51fa\u308b\u9806\u3092\u4e00\u5ea6\u306b\u8ffd\u3048\u308b",
@@ -316,10 +284,6 @@
           "subject": "\u6587\u66f8\u3001\u7b11\u9854\u306e\u30e2\u30cb\u30bf\u30fc\u30013\u3064\u306e\u7bb1",
           "purpose": "\u6587\u3092\u8aad\u3093\u3067\u4eba\u30fb\u95a2\u4fc2\u30fb\u7269\u3092\u5f97\u308b\u6b21\u7ae0\u306e\u5165\u53e3\u3092\u793a\u3059"
         }
-      },
-      "comparison": {
-        "result": "clearer",
-        "reason": "\u56f3\u304c\u4e2d\u592e\u306b\u4e0a\u304c\u308a\u3001\u6587\u66f8\u304b\u3089\u30e2\u30cb\u30bf\u30fc\u3092\u7d4c\u3066\u7d44\u304c\u51fa\u308b\u9806\u3092\u4e00\u5ea6\u306b\u8ffd\u3048\u308b"
       }
     }
   ]

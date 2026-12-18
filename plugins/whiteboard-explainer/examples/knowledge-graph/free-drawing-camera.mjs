@@ -6,7 +6,7 @@ import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
 export const fps = 30;
 export const settleFrames = 6;
 export const finalHold = fps;
-const closingUnderSpeech = fps * 1.5;
+const minimumClosingRest = Math.ceil(fps * 2.5);
 
 export const paths = [
   {lines: [['title', 'chapter-title']]},
@@ -214,9 +214,10 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const start = index, speechEnd = start + Math.ceil(clip.seconds * fps);
       const begin = Math.ceil((clip.speechEdit?.onset ?? 0) * fps);
       const readingHold = Math.ceil((chapterMotion?.readingHolds?.[id] ?? 0) * fps);
+      const closingEnd = id === lines.at(-1).id ? spokenEndFrame({start}, clip, fps) + finalHold : null;
       const ends = Math.min(Math.floor((clip.speechEdit?.ends ?? clip.seconds) * fps),
         speechEnd - start - readingHold,
-        id === lines.at(-1).id ? speechEnd - start - closingUnderSpeech : Infinity);
+        closingEnd === null ? Infinity : closingEnd - start - minimumClosingRest);
       const pauses = (clip.speechEdit?.pauses ?? []).map(([a, b]) =>
         ({start: Math.floor(a * fps), end: Math.ceil(b * fps)}));
       const timed = new Map();
@@ -286,9 +287,10 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
           bounds: stroke.bounds, tint: window.id.includes('-type-highlight-')});
       }
       const finished = Math.max(start, ...[...fitted.regular, ...fitted.reservations].map(action => start + action.end));
-      const end = id === lines.at(-1).id
-        ? spokenEndFrame({start}, clip, fps) + finalHold
-        : speechEnd + (whole && lineIndex === visitLines.length - 1 ? 3 : settleFrames);
+      const end = closingEnd ?? speechEnd + (whole && lineIndex === visitLines.length - 1 ? 3 : settleFrames);
+      if (closingEnd !== null && end - finished < minimumClosingRest) {
+        throw new Error('Closing drawing cannot remain complete for 2.5 seconds');
+      }
       const sampleAnnotations = () => {
         for (const note of cueNotes) {
           const first = scheduled.get(note.ink[0]);

@@ -93,3 +93,18 @@
 | 4 | 8 | generator | camera | No open motion findings. | Standalone visual review motion proof: audited 4071 and 3863 frames, retained title card pixels in both voices. | pass |
 | 4 | 8 | generator | ink-order | No open motion findings. | Validated facing ports, note order and illustrated stills. Sampled 108 and 108 images. | pass |
 | 4 | 8 | generator | speech-timing | No open motion findings. | Checked both sets of verified speech boundaries, active markers and first-ink timing. | pass |
+| 3 | 10 | generator | artwork | No open still findings. | Matched every still byte-for-byte with the owner-approved review. | pass |
+| 3 | 10 | generator | lettering | No open still findings. | Matched every still byte-for-byte with the owner-approved review. | pass |
+| 3 | 10 | generator | geometry | No open still findings. | Matched every still byte-for-byte with the owner-approved review. | pass |
+| 3 | 10 | generator | visual-reference | No open still findings. | Matched every still byte-for-byte with the owner-approved review. | pass |
+| 3 | 10 | independent | independent | No open still findings. | Reviewed all current drawings and compared the changed illustrations in the previous round, then confirmed the owner-approved chapter is identical. | pass |
+| 3 | 10 | first-viewer | first-viewer | No open still findings. | Read the owner-approved stills without the script before comparing to the previous version. This chapter is unchanged since that review. | pass |
+| 4 | 9 | generator | camera | No open production blockers in the motion proof. | Checked 4071 female and 3863 male camera frames with fixed framing and matching completed art. | pass |
+| 4 | 9 | generator | ink-order | No open production blockers in the motion proof. | Checked both voice plans and reviewed sample images independently and as a first viewer. Sampled 108 and 108 PNGs. Preserved the owner-approved layout. The award-to-person traversal is explained by narration on the existing approved drawing. | pass |
+| 4 | 9 | generator | speech-timing | No open production blockers in the motion proof. | Checked the verified cue boundaries, first ink, markers and eraser schedule in both voice plans. | pass |
+| 5 | 6 | generator | video-evidence | No delivery defects in the current encoded editions. | Both encoded tracks passed the drawing, camera, caption, silence and final hold checks. Reviewed 133 decoded two-second samples. | pass |
+| 5 | 6 | generator | both-voices | No delivery defects in the current encoded editions. | Both editions reuse the verified recordings byte for byte. The decoded speech and captions passed the cue check. | pass |
+| 5 | 6 | generator | regression | No delivery defects in the current encoded editions. | Owner-approved art delivery. The chapter stills match the approved set except the authorized chapter four lectern replacement. | pass |
+| 5 | 6 | generator | review-player | No delivery defects in the current encoded editions. | Verified both tracks at 1920 by 1080 in the review player after seeking to a mid-chapter cue. | pass |
+| 5 | 6 | independent | independent | No release-induced visual defects. | Reviewed both editions from the two-second decoded frames. | pass |
+| 5 | 6 | first-viewer | first-viewer | The award relation points toward the award. The narration explains following it backward; the direction is less clear from a single frame. | Retained the authorized script and stills and recorded this finding for supervising review. | pass |
