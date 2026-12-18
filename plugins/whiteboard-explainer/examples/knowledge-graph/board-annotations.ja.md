@@ -6,7 +6,7 @@
 ~~~json
 {
   "1": [
-    {"part":2,"ink":"documents/documents-1-note","about":["documents/documents-1"],"cue":"split-answer-caption-3","phrase":"この文書には書かれていません"},
+    {"part":2,"ink":["documents/=documents-1-note","documents/=documents-1-note-leader"],"about":["documents/documents-1"],"cue":"split-answer-caption-3","phrase":"この文書には書かれていません"},
     {"part":4,"ink":["marie/marie-1","place/place-1","matter/matter-1","wife/wife-1","prize/prize-1"],"about":["marie/marie-0","place/place-0","matter/matter-0","wife/wife-0","prize/prize-0"],"cue":"documents-to-graph-caption-3","phrase":"人、場所、賞などの種類を付けます","introduction":true},
     {"part":6,"ink":"prize/prize-1","about":["prize/prize-0"],"cue":"graph-answers-across-documents-caption-1","phrase":"1903年の賞"},
     {"part":7,"ink":"stalled/stalled-3","about":["stalled/stalled-1","stalled/stalled-2"],"cue":"four-stages-caption-2","phrase":"離れたままで"}

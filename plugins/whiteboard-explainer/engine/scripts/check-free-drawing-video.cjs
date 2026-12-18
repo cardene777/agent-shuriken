@@ -14,6 +14,7 @@ const {auditDrawingCameras, captionClearance, centerTolerance, minimumBoardText}
 const {finalDrawingRests, verifyFinalDrawings} = require('./check-final-drawings.cjs');
 const {captionRegion} = require('../src/videos/whiteboard/board/captionLayout.cjs');
 const {checkProjectTerms} = require('./script-terms.cjs');
+const {readingArtworkProblems} = require('./reading-illustrations.cjs');
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -46,8 +47,16 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     }
   }
   if (!plan.connectorEnds?.connectors || plan.connectorEnds.problems.length ||
+      plan.connectorEnds.shapeProblems?.length ||
       JSON.stringify(plan.connectorEnds) !== JSON.stringify(freeDrawing.connectorEnds)) {
     throw new Error('Missing or failing replay of authored connector endpoints');
+  }
+  if (Array.isArray(plan.connectorEnds.shapeProblems)) {
+    const teachingParts = new Set(rests.map(rest => rest.part).filter(Boolean));
+    if (readingArtworkProblems(plan.artworkReview, teachingParts).length ||
+        JSON.stringify(plan.artworkReview) !== JSON.stringify(freeDrawing.artworkReview)) {
+      throw new Error('Missing or failing review of fixed headings and main illustrations');
+    }
   }
   if (!Array.isArray(plan.clarity?.problems) || plan.clarity.problems.length ||
       JSON.stringify(plan.clarity) !== JSON.stringify(freeDrawing.clarity)) {

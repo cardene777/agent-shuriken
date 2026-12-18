@@ -14,8 +14,8 @@ type Words = Record<string, string>;
 const {person, thing, award} = entityPalette;
 
 function label(id: string, text: string, x: number, y: number, width: number, color = boardInk, size = 30,
-  introducesLabel = false): Piece[] {
-  return [enclosure(id + '-border', x, y, width, 58, color),
+  introducesLabel = false, height = 58): Piece[] {
+  return [enclosure(id + '-border', x, y, width, height, color),
     {...letter(id, text, x, y, size, color), ...(introducesLabel && {annotation: true as const})}];
 }
 
@@ -45,7 +45,8 @@ function compactTriple(id: string, subject: string, relation: string, object: st
 
 function opening(w: Words): DrawingPart[] {
   return [
-    part('documents', [], ...documentStack('intro-docs', 130, 100, '', .62),
+    part('documents', [], ...documentStack('intro-docs', 130, 100, '', .62)
+      .map((stroke, i) => i === 0 ? {...stroke, illustrationKind: 'document-stack'} : stroke),
       letter('intro-docs-label', w.documents, 130, 175, 32)),
     part('extraction', ['documents', 'triple'], arrow('intro-result', 'M235 103 H386')),
     part('triple', [], ...label('intro-person', w.person, 450, 100, 100, person),
@@ -93,17 +94,19 @@ function lineage(w: Words): DrawingPart[] {
 
 function ambiguous(w: Words): DrawingPart[] {
   return [
-    part('question', [], ...label('ambiguous-question', w.pierre, 180, 375, 340, person, 32)),
-    part('radium', [], ...label('ambiguous-radium', w.radium, 980, 375, 230, thing, 32)),
+    part('question', [], referenceIllustration('ambiguous-person-picture', 'peep-curls', 180, 228, 155, person),
+      ...label('ambiguous-question', w.pierre, 180, 375, 340, person, 32, false, 105)),
+    part('radium', [], referenceIllustration('ambiguous-flask', 'flask', 980, 233, 145, thing),
+      ...label('ambiguous-radium', w.radium, 980, 375, 230, thing, 32, false, 105)),
     part('discover', ['question', 'radium'],
-      letter('discovered-variant', w.discovered, 608, 205, 40, thing),
-      arrow('variant-one', 'M364 355 Q605 139 851 355', 'arc', thing)),
+      letter('discovered-variant', w.discovered, 608, 201, 40, thing),
+      arrow('variant-one', 'M362 350 Q607.5 105 851 350', 'arc', thing)),
     part('find', ['question', 'radium'],
       letter('found-variant', w.found, 608, 337, 40, thing),
-      arrow('variant-two', 'M364 375 H851', 'straight', thing)),
+      arrow('variant-two', 'M364 375 H855', 'straight', thing)),
     part('identify', ['question', 'radium'],
-      letter('identified-variant', w.identified, 608, 543, 40, thing),
-      arrow('variant-three', 'M364 395 Q605 611 851 395', 'arc', thing)),
+      letter('identified-variant', w.identified, 608, 561, 40, thing),
+      arrow('variant-three', 'M362 400 Q607.5 645 851 400', 'arc', thing)),
     part('prompt', ['identify'],
       {...letter('ambiguous-prompt', w.decide, 608, 623, 40), annotation: true}),
   ];
@@ -121,7 +124,7 @@ function learn(w: Words): DrawingPart[] {
     part('heading', ['fact-table'], letter('fact-heading', w.factTable, 564, 50, 38, award),
       pen('fact-heading-line', 'M480 76 Q564 80 648 75', award, 3.5)),
     part('source-tag', ['heading'],
-      ...paperSheet('mintz-paper', w.mintz, 2009, 776, 36, 194, 108, 24, boardInk, {titleOffset: 0, lineSpacing: 30})),
+      ...paperSheet('mintz-paper', w.mintz, 2009, 785, 36, 212, 108, 26, boardInk, {titleOffset: 0, lineSpacing: 31})),
     part('collect', ['fact-table', 'example-0'], {...pen('collected-list', 'M116 357 Q124 339 160 339 H683 Q718 340 725 357', boardInk, 4), item: 'collected-list', connectorAnchor: true},
       arrow('fact-to-examples', 'M367 218 Q263 249 190 325', 'arc', person),
       arrow('fact-object-to-examples', 'M806 218 Q736 248 630 325', 'arc', thing),
@@ -151,20 +154,21 @@ function caveat(w: Words): DrawingPart[] {
       judgmentStroke('lecture-cross-up', `M${center + 14} 168 L${center - 14} 196`, 6)),
     part('expected-verb', [], ...label('suspect-label', '\u300c\u767a\u898b\u3057\u305f\u300d\u306e\u4f8b\u306b\u5165\u308c\u308b', center, 251, 432, thing, 32)),
     part('person', [], ...label('scored-person', w.pierre, 181, 432, 304, person, 32)),
-    part('object', [], ...label('scored-object', w.radium, 785, 432, 195, thing, 32)),
+    part('object', [], referenceIllustration('scored-flask', 'flask', 984, 367, 137, thing),
+      ...label('scored-object', w.radium, 785, 432, 195, thing, 32)),
     part('certain', ['expected-verb', 'person', 'object'],
-      arrow('certain-arrow', 'M348 419 Q513 352 674 419', 'arc', thing),
+      arrow('certain-arrow', 'M345.00 423.00 Q510.25 355.00 675.50 423.00', 'arc', thing),
       letter('certain-verb', w.discovered, 478, 347, 32, thing),
       enclosure('certain-score-border', 617, 347, 126, 46, thing),
       ...markedWord('certain-score', w.certain, 617, 347, 29),
       leader('certain-assessment-link', 'M617 399 V370', thing)),
     part('verify', ['person', 'object'],
-      arrow('verify-arrow', 'M348 444 Q513 511 674 444', 'arc', boardAccent),
+      arrow('verify-arrow', 'M345.00 441.00 Q510.25 509.00 675.50 441.00', 'arc', boardAccent),
       letter('verify-verb', w.lectured, 472, 519, 32, boardAccent),
       enclosure('verify-score-border', 790, 549, 395, 100, boardAccent),
       letter('verify-score', w.needsCheck, 790, 522, 30, boardAccent),
       letter('verify-context', '\u767a\u898b\u306e\u6839\u62e0\u306f\u5225\u306b\u78ba\u8a8d', 790, 568, 30, thing),
-      leader('verify-assessment-link', 'M635 458 V499', boardAccent)),
+      leader('verify-assessment-link', 'M635 451 V499', boardAccent)),
   ];
 }
 
@@ -172,7 +176,7 @@ function scoring(w: Words): DrawingPart[] {
   const resultY = 488;
   return [
     part('nell', [], letter('nell', 'NELL 2010', 219, 70, 37),
-      symbol('web', 'globe', 219, 165, 92), letter('read-web', w.learnByReading, 219, 239, 31)),
+      referenceIllustration('web', 'desk-computer', 219, 156, 127), letter('read-web', w.learnByReading, 219, 239, 31)),
     part('nell-flow', ['nell', 'nell-result'], arrow('read-to-certain', 'M219 270 V445')),
     part('nell-result', [], ...label('certain-examples', w.high, 219, resultY, 285, thing, 30)),
     part('nell-loop', ['nell-result', 'nell'], arrow('iterate-nell', 'M64 483 C-36 416 -38 171 157 165', 'return'),
@@ -185,7 +189,7 @@ function scoring(w: Words): DrawingPart[] {
         arrow('merge-reading-' + i, `M${x} 269 Q${x} 378 ${540 + i * 40} 445`, 'merge'))),
     part('vault-result', ['nell-result'], ...label('vault-confidence', w.certainty, 580, resultY, 282, thing, 30)),
     part('deepdive', [], letter('deepdive', 'DeepDive', 938, 70, 37),
-      symbol('rule-sheet', 'section', 938, 165, 94),
+      referenceIllustration('rule-sheet', 'reading-stack', 938, 156, 123),
       letter('rules-label', w.rules, 938, 239, 31)),
     part('deepdive-flow', ['deepdive', 'deepdive-result'], arrow('calculate-confidence', 'M938 270 V445')),
     part('deepdive-result', ['vault-result'],
@@ -208,10 +212,11 @@ function names(w: Words): DrawingPart[] {
 
 function next(w: Words): DrawingPart[] {
   return [
-    part('document', [], symbol('whole-document', 'paper', 115, 137, 117),
+    part('document', [], referenceIllustration('whole-document', 'reading-stack', 115, 133, 133),
       letter('whole-document-label', w.readWhole, 115, 238, 30)),
     part('model-input', ['document', 'model'], arrow('model-input', 'M192 133 H325')),
-    part('model', [], ...computer('next-model', 448, 138, 'ready', .7)),
+    part('model', [], ...computer('next-model', 448, 138, 'ready', .7)
+      .map((stroke, i) => i === 0 ? {...stroke, illustrationKind: 'desk-computer'} : stroke)),
     part('model-output', ['model', 'triple'], arrow('model-output', 'M568 133 H700')),
     part('triple', [], ...label('output-subject', w.person, 766, 133, 102, person),
       ...label('output-verb', w.relation, 906, 133, 154),

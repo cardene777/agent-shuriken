@@ -76,3 +76,12 @@
 | 4 | 7 | generator | camera | No motion-proof findings. | Verified 4290 and 4087 frames and all 9 preserved final drawings against the preceding version in both voices. | pass |
 | 4 | 7 | generator | ink-order | No motion-proof findings. | Verified that both bound items exist before drawing each new connector. All boxes have visible links or grouping marks. | pass |
 | 4 | 7 | generator | speech-timing | No motion-proof findings. | Replayed both verified voices and checked all cue and annotation timing. | pass |
+| 3 | 9 | generator | artwork | No open still findings. | Reviewed the main concrete illustrations against the spoken subject and checked their reading size. | pass |
+| 3 | 9 | generator | lettering | No open still findings. | Checked the fixed centered heading and followed each spoken emphasis and document annotation. | pass |
+| 3 | 9 | generator | geometry | No open still findings. | Checked facing ports, curve direction, parallel arrowhead spacing and clearance from text. | pass |
+| 3 | 9 | generator | visual-reference | No open still findings. | Compared completed stills at equal size, repaired flagged regressions and rechecked the changed pages. | pass |
+| 3 | 9 | independent | independent | No open still findings. | Reviewed the eight chapter sheets and examined the flagged stills again after corrections. | pass |
+| 3 | 9 | first-viewer | first-viewer | No revised drawing is harder to read. | Compared 9 views without narration or planning context, then returned to the revised pages. | pass |
+| 4 | 8 | generator | camera | No open motion findings. | Unified review motion proof: audited 4290 and 4087 frames, retained title card pixels in both voices. | pass |
+| 4 | 8 | generator | ink-order | No open motion findings. | Validated facing ports, note order and illustrated stills. Sampled 95 and 95 images. | pass |
+| 4 | 8 | generator | speech-timing | No open motion findings. | Checked both sets of verified speech boundaries, active markers and first-ink timing. | pass |

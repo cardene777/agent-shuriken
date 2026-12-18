@@ -5,6 +5,9 @@ const viewport = {width: 1920, height: 1080, usableHeight: captionRegion.y - cap
 // Allow for painted glyphs and rough strokes outside the layout bounds.
 const centeredInkHeight = 2 * (viewport.usableHeight - 12 - viewport.height / 2);
 const minimumBoardText = 32;
+const readingHeadingY = 154;
+const readingArtTop = 218;
+const readingArtBottom = 947;
 
 function inkEdges(boxes) {
   if (!boxes.length) throw new Error('Cannot frame empty ink');
@@ -24,6 +27,16 @@ function frameBoardInk(bounds, minimumWidth = 0, fill = .81) {
   const {width, height} = viewport;
   return centerAtWidth(bounds, Math.max(minimumWidth, (right - left) / fill,
     (bottom - top) * width / Math.min(height * fill, centeredInkHeight)));
+}
+
+function frameReadingArt({left, top, right, bottom}) {
+  const unit = Math.max((right - left) / 1740, (bottom - top) / (readingArtBottom - readingArtTop));
+  return {x: (left + right - viewport.width * unit) / 2, y: bottom - readingArtBottom * unit,
+    width: viewport.width * unit, height: viewport.height * unit};
+}
+
+function readingHeadingOffset(camera, center) {
+  return Math.abs((center - camera.y) * viewport.width / camera.width - readingHeadingY);
 }
 
 function frameIsCentered(camera, bounds, tolerance = centerTolerance) {
@@ -50,9 +63,19 @@ function planDrawingCamera(strokes, headings, pullBack, title = false) {
     width / minimumBoardText;
   const preferred = frameBoardInk(complete);
   const tight = frameBoardInk(complete, 0, .93);
-  const fixed = title ? frameBoardInk(complete, width) :
-    preferred.width <= readableWidth ? preferred : tight.width <= readableWidth ? tight : null;
+  const fixedHeading = headings.find(stroke => stroke.pageHeading);
+  const body = fixedHeading && inkEdges(strokes.filter(stroke => !stroke.headingInk).map(stroke => stroke.bounds));
+  const readingFrame = body && frameReadingArt(body);
+  const fixed = readingFrame || (title ? frameBoardInk(complete, width) :
+    preferred.width <= readableWidth ? preferred : tight.width <= readableWidth ? tight : null);
   if (!fixed) throw new Error('Finished drawing cannot fit at reading size. Split it into parts.');
+  if (fixedHeading && (fixed.width > readableWidth || !containsBoardInk(fixed, complete))) {
+    throw new Error('Finished drawing cannot fit below the fixed heading at reading size (smallest text ' +
+      (minimumBoardText * readableWidth / fixed.width).toFixed(1) + ' px).');
+  }
+  if (fixedHeading && readingHeadingOffset(fixed, fixedHeading.pageHeading) > 2) {
+    throw new Error('The settled drawing heading moved vertically.');
+  }
   if (!pullBack) return {fixed, heading, complete};
   if (!pullBack.reason?.trim() || !pullBack.strokes?.length) throw new Error('Pull-back needs initial ink and a reason');
   const first = inkEdges([...pullBack.strokes, ...headings].map(stroke => stroke.bounds));
@@ -115,4 +138,4 @@ function auditDrawingCameras(spans, plans, moves, actions = []) {
 }
 
 module.exports = {viewport, captionClearance, centerTolerance, frameIsCentered, minimumBoardText, inkEdges, blendCamera,
-  containsBoardInk, planDrawingCamera, cameraSpans, auditDrawingCameras};
+  containsBoardInk, planDrawingCamera, cameraSpans, auditDrawingCameras, frameReadingArt, readingHeadingY, readingHeadingOffset};

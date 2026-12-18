@@ -32,8 +32,8 @@
     ["person",["source"],["box","マリー・キュリー",300,411,394,"person","person"]],
     ["place",[],["box","パリ大学",1070,341,257,"place"]],
     ["thing",[],["box","放射能",1070,548,223,"thing"]],
-    ["place-edge",["person","place"],["arrow","M511 394 Q710 341 928 341","branch","place",["研究した場所",698,299]]],
-    ["thing-edge",["person","thing"],["arrow","M511 431 Q725 437 944 548","branch","thing",["研究した",727,526]]]
+    ["place-edge",["person","place"],["arrow","M508.00 411.00 Q712.39 334.56 930.50 341.00","branch","place",["研究した場所",698,299]]],
+    ["thing-edge",["person","thing"],["arrow","M508.00 411.00 Q734.89 456.59 947.50 548.00","branch","thing",["研究した",727,526]]]
   ]},
   {"title":"「発見した」に合う型","lines":["2:3-4"],"structure":"原文の「発見した」を示し、「研究した」の型には×を添える。下に「発見した」の型と拾った組を並べる。","art":[
     ["source",[],["doc","文書3","$discovery",695,108,1315]],
@@ -69,7 +69,7 @@
       ["text","を見つけた",936,240,39],["line","M384 134 V203","person"],["line","M738 134 V203","thing"]],
     ["new-source",["pattern"],["quote","$polonium",670,367,40],["text","別の例文",273,314,32,"thing"]],
     ["pair-person",[],["box","マリー・キュリー",306,547,390,"person"]],
-    ["pair-object",[],["box","ポロニウム",807,547,263,"thing"]],
+    ["pair-object",[],["box","ポロニウム",807,547,263,"thing","thing",{"size":37,"height":74,"pictureHeight":130,"pictureAt":[1025,547]}]],
     ["left",["new-source","pair-person"],["line","M306 390 V510","person"]],
     ["right",["new-source","pair-object"],["line","M807 390 V510","thing"]],
     ["relation",["pair-person","pair-object"],["arrow","M515 547 H662","straight","thing",["見つけた",588,492]]]
@@ -77,20 +77,20 @@
   {"title":"組から型を作って次の組を拾う","lines":["3:6"],"structure":"組から型、型から新しい組という二つの矢印で繰り返しを表す。繰り返しを使った論文を下に年代順に添える。","art":[
     ["known",[],["box","組",352,196,200,"person","person"]],
     ["pattern",[],["box","型",949,196,200,"thing","tag"]],
-    ["discover",["known","pattern"],["arrow","M467 177 Q654 50 834 177","arc","thing",["型を作る",650,68]]],
-    ["again",["known","pattern"],["arrow","M834 215 Q651 342 467 215","return","person",["組を拾う",651,328]]],
+    ["discover",["known","pattern"],["arrow","M463 187 Q650.5 40 838 187","arc","thing",["型を作る",650,68]]],
+    ["again",["known","pattern"],["arrow","M838 205 Q650.5 351 463 205","return","person",["組を拾う",651,328]]],
     ["dipre",[],["paper","DIPRE",1998,411,498,270],["text","ブリン",411,612,37]],
     ["snowball",[],["paper","Snowball",2000,896,498,300],["text","アギッチェインとグラバーノ",896,612,36]],
     ["source-rule",["again","dipre","snowball"],["line","M309 425 Q325 384 420 383 H605 Q638 383 651 362 Q664 383 696 383 H886 Q987 383 1015 431","award"]]
   ]},
   {"title":"間違った組が増えるしくみ","lines":["3:7"],"structure":"誤った型から出た組が、次に二つになるところを上から順に示す。矢印はそれぞれの組へ独立して伸ばす。","art":[
-    ["wrong",[],["box","誤った型",650,105,270,"ink"],["cross",837,105,22]],
+    ["wrong",[],["box","誤った型",650,105,270,"ink","paper",{"size":37,"height":74,"pictureHeight":136}],["cross",837,105,22]],
     ["first",[],["box","最初の誤った組",650,336,310,"thing"]],
     ["first-link",["wrong","first"],["arrow","M650 156 V283","straight"]],
     ["left",[],["box","別の誤った組",375,594,310,"thing"]],
     ["right",[],["box","さらに別の組",925,594,310,"thing"]],
-    ["grow-left",["first","left"],["arrow","M601 386 Q540 467 404 543","branch"]],
-    ["grow-right",["first","right"],["arrow","M699 386 Q760 467 896 543","branch"]]
+    ["grow-left",["first","left"],["arrow","M650.00 384.00 Q518.59 475.34 375.00 546.00","branch"]],
+    ["grow-right",["first","right"],["arrow","M650.00 384.00 Q781.41 475.34 925.00 546.00","branch"]]
   ]},
   {"title":"受賞を表す文の型","lines":["4:1"],"structure":"文書2でキュリー夫人、1903年、ノーベル物理学賞を色分けし、人、年、賞の空欄に対応させる。","art":[
     ["source",[],["doc","文書2","$award",685,167,1320]],
@@ -103,10 +103,10 @@
   ]},
   {"title":"別々に残る同じ人の名前","lines":["4:2-3"],"structure":"上の研究と下の受賞には別々の人物名が残り、発見の組も別にある。同じ人かどうかはノードの間に疑問を置き、判定を後の章に残す。","art":[
     ["marie",[],["box","マリー・キュリー",271,173,384,"person"]],
-    ["paris",[],["box","パリ大学",1006,110,245,"place"]],
+    ["paris",[],["box","パリ大学",1006,110,245,"place","place",{"size":37,"height":74,"pictureHeight":135}]],
     ["matter",[],["box","放射能",1006,237,215,"thing"]],
-    ["meet-place",["marie","paris"],["arrow","M477 159 Q649 110 869 110","branch","place",["研究した場所",676,82]]],
-    ["meet-thing",["marie","matter"],["arrow","M477 191 Q676 237 883 237","branch","thing",["研究した",677,258]]],
+    ["meet-place",["marie","paris"],["arrow","M474.00 173.00 Q666.69 100.02 872.50 110.00","branch","place",["研究した場所",676,82]]],
+    ["meet-thing",["marie","matter"],["arrow","M474.00 173.00 Q674.33 246.51 887.50 237.00","branch","thing",["研究した",677,258]]],
     ["wife",[],["box","キュリー夫人",271,418,351,"person"]],
     ["question",["marie","wife"],["dashed-line","M271 209 V381","thing"],["text","＝？",361,298,51,"thing"],
       ["text","後の章で解く",550,298,34]],
@@ -117,7 +117,7 @@
     ["discovery",["pierre","radium"],["arrow","M505 566 H880","straight","thing",["発見した",677,518]]]
   ]},
   {"title":"型にない言い回しは拾えない","lines":["4:4"],"structure":"見つけた型と、型に無い「見いだした」の文を上下で比べる。合わない動詞に×を添え、言い回しを決めずに拾う方法へつなぐ。","art":[
-    ["sentence",[],["quote","$identified",665,123,41]],
+    ["sentence",[],["quote","$identified",665,123,41],["icon","paper",117,123,122]],
     ["different",["sentence"],["line","M880 147 V292","thing"],["cross",936,219,27]],
     ["pattern",["different"],["box","人",362,315,156,"person"],["text","は",490,315,37],
       ["box","物",621,315,157,"thing"],["text","を見つけた",879,315,42],

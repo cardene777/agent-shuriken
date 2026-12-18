@@ -49,7 +49,7 @@
       4,
       "split-relations-2",
       "矢印の種類",
-      "discovered-variant"
+      "board-heading"
     ]
   ],
   "4": [
@@ -57,7 +57,7 @@
       4,
       "write-triples-4",
       "このように",
-      "verb-0-label"
+      "board-heading"
     ]
   ],
   "5": [
@@ -84,6 +84,12 @@
       "names-remain-1",
       "このように",
       "result-0-line-0"
+    ],
+    [
+      9,
+      "check-evidence-4",
+      "不明なら出さない",
+      "unsupported-0"
     ]
   ],
   "6": [
@@ -98,6 +104,24 @@
       "compare-evidence-2",
       "文書1には",
       "d1-0-name"
+    ],
+    [
+      4,
+      "compare-evidence-2",
+      "文書2には",
+      "d2-0-name"
+    ],
+    [
+      5,
+      "compare-evidence-4",
+      "伝記には",
+      "bio-0"
+    ],
+    [
+      5,
+      "compare-evidence-5",
+      "1903年の手紙で",
+      "letter-0"
     ],
     [
       8,
@@ -143,7 +167,9 @@
       5,
       "walk-the-graph-3",
       "まず、問いに出てくる賞を手がかりに",
-      "prize-0"
+      "prize-0",
+      null,
+      "context"
     ],
     [
       5,
@@ -156,14 +182,15 @@
       5,
       "walk-the-graph-5",
       "ここで着くのは",
-      "recipient-0"
+      "recipient-0",
+      null,
+      "context"
     ],
     [
       5,
       "walk-the-graph-6",
       "教材では、パリ大学に着きます",
-      "research-0",
-      "forward"
+      "place-0"
     ],
     [
       6,

@@ -3,7 +3,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {getLength, getPointAtLength} from '@remotion/paths';
 import {inkBounds} from '../../engine/src/videos/whiteboard/board/boardInk';
 import {entityPalette, type EntityKind} from '../../engine/src/videos/whiteboard/board/entityPalette';
-import {referenceIllustration} from '../../engine/src/videos/whiteboard/board/referenceIllustrations';
+import {referenceIllustration, type ReferenceDrawing} from '../../engine/src/videos/whiteboard/board/referenceIllustrations';
 import {boardInk, computer, documentStack, highlightedSentence, judgmentStroke, letter,
   paperSheet, sentenceTypeHighlights, symbol} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
 import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
@@ -12,13 +12,16 @@ import {writingWidth, type IconName} from '../../engine/src/videos/whiteboard/ki
 import {boardContrast, detachedPunctuation} from '../../engine/src/videos/styles-v2/board-typography.cjs';
 import {kinds} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
 import {freeDrawingProblems} from '../../engine/scripts/free-drawing-artwork.cjs';
+import {frameReadingArt, inkEdges, planDrawingCamera, readingHeadingY} from '../../engine/scripts/free-drawing-camera.cjs';
+import {mainIllustrations} from '../../engine/scripts/reading-illustrations.cjs';
 import {arrow, part, type Piece} from '../free-drawing/drawings';
 
 type Ink = EntityKind | 'ink';
 type Quote = Array<[string, EntityKind?]>;
 type Mark =
   | ['text' | 'text-left' | 'introduced-label', string, number, number, number?, Ink?]
-  | ['box', string, number, number, number, Ink?, IconName?, {size: number; height: number}]
+  | ['box', string, number, number, number, Ink?, IconName?,
+    {size: number; height: number; pictureHeight?: number; pictureAt?: [number, number]}]
   | ['quote', Quote, number, number, number]
   | ['doc', string, Quote, number, number, number, string?, number?]
   | ['arrow', string, 'straight' | 'arc' | 'branch' | 'merge' | 'return', Ink?, [string, number, number]?]
@@ -33,6 +36,19 @@ export type Group = [string, string[], ...Mark[]];
 type Rect = {x: number; y: number; width: number; height: number};
 const color = (kind: Ink = 'ink') => kind === 'ink' ? boardInk : entityPalette[kind];
 const path = (...commands: (string | number)[]) => commands.join(' ');
+const illustratedIcons: Partial<Record<IconName, ReferenceDrawing>> = {
+  paper: 'reading-stack', search: 'searching-hand', robot: 'desk-computer',
+  place: 'building', award: 'trophy-cup', thing: 'flask', book: 'open-book', mail: 'posted-letter',
+  person: 'peep-curls', calendar: 'desk-calendar',
+};
+
+function picture(id: string, icon: IconName, x: number, y: number, size: number, ink: string, subject = ''): Piece {
+  const illustration = subject.includes('\u4f1d\u8a18') ? 'open-book' : subject.includes('\u624b\u7d19') ? 'posted-letter'
+    : subject.includes('\u30ce\u30fc\u30d9\u30eb') ? 'medal' : icon === 'graph' && size >= 200 ? 'linked-evidence'
+    : icon === 'person' && (/\u592b\u4eba|\u30de\u30ea\u30fc/u.test(subject))
+      ? 'peep-bun' : illustratedIcons[icon];
+  return illustration ? referenceIllustration(id, illustration, x, y, size, ink) : symbol(id, icon, x, y, size, ink);
+}
 
 function sentence(id: string, pieces: Quote, x: number, y: number, size: number, start = 0) {
   const words = pieces.map(([word]) => word);
@@ -54,9 +70,10 @@ function makeMark(id: string, mark: Mark): Piece[] {
     case 'text-left': return [leftLabel(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5]))];
     case 'introduced-label': return [{...letter(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5])), annotation: true}];
     case 'box': {
-      const [, text, x, y, width, kind, icon, {size, height} = {size: 37, height: 74}] = mark;
+      const [, text, x, y, width, kind, icon, {size, height, pictureHeight = 102, pictureAt} = {size: 37, height: 74}] = mark;
+      const [px, py] = pictureAt ?? [x, y - (height + pictureHeight) / 2 - 14];
       const lines = text.split('\n');
-      return [...(icon ? [symbol(id + '-icon', icon, x, y - height / 2 - 69, 102, color(kind))] : []),
+      return [...(icon ? [picture(id + '-icon', icon, px, py, pictureHeight, color(kind), text)] : []),
         enclosure(id + '-rim', x, y, width, height, color(kind)),
         ...lines.map((line, i) => letter(lines.length === 1 ? id : id + '-line-' + i,
           line, x, y + (i - (lines.length - 1) / 2) * size * 1.12, size, color(kind)))];
@@ -70,11 +87,14 @@ function makeMark(id: string, mark: Mark): Piece[] {
         ...sentence(id + '-quote', pieces.slice(0, breakAfter), x, y - 8, 36),
         ...sentence(id + '-quote', pieces.slice(breakAfter), x, y + 44, 36, breakAfter),
       ] : sentence(id + '-quote', pieces, x, y + 23, 36);
-      return [pen(id + '-rim', path('M', left, top, 'H', right - 38, 'L', right, top + 38, 'V', y + half, 'H', left, 'Z'), boardInk, 6),
+      return [{...pen(id + '-rim', path('M', left, top, 'H', right - 38, 'L', right, top + 38, 'V', y + half, 'H', left, 'Z'), boardInk, 6),
+        illustrationKind: 'source-document'},
         pen(id + '-fold', path('M', right - 38, top, 'v38h38'), boardInk, 4),
-        leftLabel(id + '-name', label, left + 23, top + 33, breakAfter ? 32 : 28, entityPalette.award),
-        ...(note ? [{...leftLabel(id + '-note', note, right - 56 - writingWidth(note, 32), y - 34, 32, entityPalette.thing),
-          annotation: true as const}] : []),
+        leftLabel(id + '-name', label, left + 23, top + 33, 34, entityPalette.award),
+        ...(note ? [{...leftLabel(id + '-note', note, right - 56 - writingWidth(note, 32), y - 25, 32, entityPalette.thing),
+          annotation: true as const, item: id + '-note'},
+        {...pen(id + '-note-leader', path('M', right, y - 25, 'H', right - 56), entityPalette.thing, 4),
+          connector: true as const, connectorRoute: path('M', right, y - 25, 'H', right - 56)}] : []),
         ...text];
     }
     case 'arrow': {
@@ -103,16 +123,19 @@ function makeMark(id: string, mark: Mark): Piece[] {
     case 'scope': return [{...pen(id, mark[1], color(mark[2]), 4), connectorAnchor: true, groupScope: true}];
     case 'underline':
     case 'line': return [pen(id, mark[1], color(mark[2]), 5)];
-    case 'icon': return [symbol(id, mark[1], mark[2], mark[3], mark[4], color(mark[5]))];
+    case 'icon': return [picture(id, mark[1], mark[2], mark[3], mark[4], color(mark[5]))];
     case 'person': {
       const [, variant, name, x, y] = mark;
       return [referenceIllustration(id, variant, x, y, 152, entityPalette.person),
         letter(id + '-name', name, x, y + 109, 37, entityPalette.person)];
     }
-    case 'paper': return paperSheet(id, mark[1], mark[2], mark[3], mark[4], mark[5], 145, 37, boardInk);
-    case 'stack': return documentStack(id, mark[1], mark[2], '', mark[3], mark[4]);
+    case 'paper': return paperSheet(id, mark[1], mark[2], mark[3], mark[4], mark[5], 145, 37, boardInk)
+      .map(stroke => stroke.paperFor ? {...stroke, illustrationKind: 'research-paper'} : stroke);
+    case 'stack': return documentStack(id, mark[1], mark[2], '', mark[3], mark[4])
+      .map((stroke, i) => i === 0 ? {...stroke, illustrationKind: 'document-stack'} : stroke);
     case 'robot': return computer(id, mark[1], mark[2], mark[3], mark[4]).map(stroke =>
-      stroke.id === id + '-question' ? {...stroke, item: stroke.id} : stroke);
+      stroke.id === id + '-question' ? {...stroke, item: stroke.id}
+        : stroke.id === id + '-screen' ? {...stroke, illustrationKind: 'desk-computer'} : stroke);
     case 'cross': {
       const [, x, y, r] = mark;
       return [judgmentStroke(id + '-cross-down', path('M', x-r, y-r, 'L', x+r, y+r), 8),
@@ -160,6 +183,13 @@ function audit(groups: ReturnType<typeof part>[], source: Group[], name: string)
       if (a.x < b.x + b.width - 2 && b.x < a.x + a.width - 2 &&
           a.y < b.y + b.height - 2 && b.y < a.y + a.height - 2) problems.push(id + ': overlaps ' + other);
     }
+    for (const image of groups.flatMap(group => group.ink).filter(stroke => stroke.illustrationKind &&
+        !['source-document', 'research-paper'].includes(stroke.illustrationKind))) {
+      const b = bounds(image);
+      if (a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height) {
+        problems.push(id + ': overlaps illustration ' + image.id);
+      }
+    }
   }
   for (const [id,, ...marks] of source) for (const mark of marks) {
     if (mark[0] !== 'arrow' && mark[0] !== 'line' && mark[0] !== 'dashed-line') continue;
@@ -178,6 +208,18 @@ function audit(groups: ReturnType<typeof part>[], source: Group[], name: string)
   if (problems.length) throw new Error(name + ': ' + problems.join('; '));
 }
 
+export function addReadingHeading(groups: ReturnType<typeof part>[], heading: string) {
+  const frame = frameReadingArt(inkEdges(groups.flatMap(group => group.ink.map(bounds))));
+  const unit = frame.width / 1920;
+  const x = frame.x + 960 * unit, y = frame.y + readingHeadingY * unit;
+  const size = 49 * unit, half = writingWidth(heading, size) * .51;
+  groups.unshift(part('section-heading', [],
+    {...letter('board-heading', heading, x, y, size, entityPalette.award), pageHeading: y, headingInk: true},
+    {...pen('board-heading-line', path('M', x - half, y + 32 * unit, 'Q', x, y + 39 * unit,
+      x + half, y + 30 * unit), entityPalette.award, 5 * unit), headingInk: true}));
+  return groups;
+}
+
 export function chapterDrawingParts(title: string, chapterNumber: string, heading: string, source?: Group[]) {
   if (source) {
     const groups = source.map(([id, attaches, ...marks]) =>
@@ -186,34 +228,37 @@ export function chapterDrawingParts(title: string, chapterNumber: string, headin
           ...(mark[0] === 'line' || mark[0] === 'dashed-line'
             ? {connector: true as const, connectorRoute: mark[1]} : {})})))));
     audit(groups, source, heading);
-    const art = union(groups.flatMap(group => group.ink.map(bounds)));
-    const center = art.x + art.width / 2;
-    const titleY = art.y - 67, half = writingWidth(heading, 47) * .51;
-    groups.unshift(part('section-heading', [], letter('board-heading', heading, center, titleY, 47, entityPalette.award),
-      pen('board-heading-line', path('M', center - half, titleY + 34, 'Q', center,
-        titleY + 41, center + half, titleY + 31), entityPalette.award, 5)));
-    return groups;
+    return addReadingHeading(groups, heading);
   }
   return [part('chapter-title', [], ...drawTitle({id: 'title', number: chapterNumber, title, point: '', caption: '',
     narration: undefined, captionParts: undefined, documentSheet: false}, 960, 488, 1.55))];
 }
 
 export function chapterDrawing(title: string, chapterNumber: string, heading: string, source?: Group[]) {
-  const strokes = chapterDrawingParts(title, chapterNumber, heading, source).flatMap(group => group.ink);
+  return stillDrawing(chapterDrawingParts(title, chapterNumber, heading, source), heading, !source);
+}
+
+export function stillDrawing(groups: ReturnType<typeof part>[], heading: string, title: boolean) {
+  const strokes = groups.flatMap(group => group.ink);
   const a = union(strokes.map(bounds));
-  const unit = Math.max(a.width / 1690, a.height / 900, source ? 1 / 1.6 : 1);
-  const width = 1920 * unit, height = 1080 * unit;
+  const geometry = strokes.map(stroke => ({bounds: bounds(stroke), pageHeading: stroke.pageHeading, headingInk: stroke.headingInk,
+    text: stroke.mark?.textSize ? {size: stroke.mark.textSize} : undefined}));
+  const {fixed} = planDrawingCamera(geometry, geometry.filter(stroke => stroke.headingInk), null, title);
+  const {x, y, width, height} = fixed;
+  const unit = width / 1920;
   const coverage = [a.width / width, a.height / height];
-  if (source && Math.max(...coverage) < .7) throw new Error(heading + ': drawing uses less than 70% of both frame dimensions');
+  if (!title && Math.max(...coverage) < .7) throw new Error(heading + ': drawing uses less than 70% of both frame dimensions');
   const size = Math.min(...strokes.flatMap(stroke => stroke.mark?.textSize ? [stroke.mark.textSize / unit] : []));
   if (size < 32) throw new Error(heading + ': displayed text is only ' + size.toFixed(1) + ' px');
   const lowContrast = strokes.find(stroke => stroke.mark?.kind === 'text' &&
     boardContrast(stroke.textColor ?? boardInk, '#fffef8') < 4.5);
   if (lowContrast) throw new Error(heading + ': low contrast on ' + lowContrast.id);
-  const viewBox = [a.x + (a.width - width) / 2, a.y + (a.height - height) / 2, width, height].join(' ');
+  const viewBox = [x, y, width, height].join(' ');
   const svg = renderToStaticMarkup(<svg xmlns="http://www.w3.org/2000/svg" lang="ja" role="img" aria-label={heading}
     width={1920} height={1080} viewBox={viewBox} style={{background: '#fffef8', fontFamily: 'system-ui, sans-serif'}}>
     {strokes.map(stroke => <Fragment key={stroke.id}>{stroke.draw(1)}</Fragment>)}
   </svg>);
-  return {svg, smallestText: size, coverage};
+  const illustrations = mainIllustrations(strokes.map(stroke => ({id: stroke.id, bounds: bounds(stroke),
+    illustration: stroke.illustrationKind ?? (stroke.paperFor ? 'research-paper' : undefined)})), fixed);
+  return {svg, smallestText: size, coverage, illustrations};
 }

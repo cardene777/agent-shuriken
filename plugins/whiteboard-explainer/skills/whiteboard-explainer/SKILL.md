@@ -17,6 +17,13 @@ Show only artifacts whose required reviews have zero open findings. Show the rev
 
 When the owner finds a defect, index it in both languages with its source, review point, and mechanical or named visual check. Add the missing check or review point before closing the finding. A new defect in an old result opens a new review round.
 
+Share stills for the whole project in one HTML review, with a chapter switch and each drawing beside its spoken lines. Compare revisions at the same display scale. During first-viewer review, ask which document or line each note points to, which words need emphasis, what the main illustration explains, and whether any connector looks forced.
+
+Keep the teaching heading horizontally centered at one screen height across drawings. Only a declared pull-back may move it. Give every teaching drawing a concrete main illustration tied to its subject. At 1920 × 1080 its painted footprint must be at least 76 px wide and 100 px tall. Keep the chapter opening as the title alone.
+
+Connect facing box sides at their centers. Use a horizontal or vertical line or a single curve with no reversal. Keep arrowhead clearance and attach statements of missing evidence to their own document with a visible leader. Mark the words the narration is explaining at their spoken phrase.
+When several distinct relations connect the same two items, use symmetric lanes at least 20 drawing px apart around the facing edge centers. Give each shaft its own arrowhead.
+
 ## Draw the explanation first
 
 1. Start with the approved narration.

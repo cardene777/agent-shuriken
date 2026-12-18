@@ -225,7 +225,13 @@
       "letter-name-0": [
         "letter-0-rim",
         "alias-0-rim"
-      ]
+      ],
+      "letter-date-1": ["letter-0-rim", "letter-date-0"]
+    },
+    "4": {
+      "d1-0-note-leader": ["d1-0-rim", "d1-0-note"],
+      "d1-2": ["d1-1", "d1-0-rim"],
+      "d2-0-note-leader": ["d2-0-rim", "d2-0-note"]
     },
     "7": {
       "shared-award-marie-0": [
@@ -349,7 +355,7 @@
     },
     {
       "part": 4,
-      "ink": "no-date/no-date-0",
+      "ink": ["d1/=d1-0-note", "d1/=d1-0-note-leader"],
       "about": [
         "d1"
       ],
@@ -359,7 +365,7 @@
     },
     {
       "part": 4,
-      "ink": "no-place/no-place-0",
+      "ink": ["d2/=d2-0-note", "d2/=d2-0-note-leader"],
       "about": [
         "d2"
       ],

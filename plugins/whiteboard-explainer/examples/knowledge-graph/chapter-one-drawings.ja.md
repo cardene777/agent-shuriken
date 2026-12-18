@@ -4,7 +4,7 @@
 [
   {"title":"ナレッジグラフとは何か","lines":["title"],"structure":"章の番号と題名を下線付きで一枚に書く。"},
   {"title":"同じ人を手がかりに文書をつなぐ","lines":["opening"],"structure":"別々の文書から同じ人へ矢印を集め、その人から答えにつなぐ。","art":[
-    ["docs",[],["icon","paper",145,145,112],["text","文書1",145,220,35],["icon","paper",145,365,112],["text","文書2",145,440,35]],
+    ["docs",[],["icon","paper",145,145,112],["text","文書1",145,231,35],["icon","paper",145,365,112],["text","文書2",145,451,35]],
     ["person",[],["person","peep-curls","同じ人",650,237]],
     ["join",["docs","person"],["arrow","M218 145 Q421 146 585 216","merge"],["arrow","M218 360 Q407 348 585 267","merge"]],
     ["answer",[],["box","答え",1130,238,172,"place","answer"]],
@@ -26,10 +26,10 @@
     ["source-top",[],["quote","$research",680,100,44]],
     ["source-bottom",["research-thing"],["quote","$award",680,510,44]],
     ["marie",["source-top"],["box","マリー・キュリー",290,296,400,"person"],["introduced-label","人",290,223,34,"person"]],
-    ["place",[],["box","パリ大学",1075,235,240,"place"],["introduced-label","場所",1075,166,34,"place"]],
+    ["place",[],["box","パリ大学",1075,235,240,"place","place",{"size":37,"height":74,"pictureHeight":148,"pictureAt":[1295,245]}],["introduced-label","場所",1075,166,34,"place"]],
     ["matter",[],["box","放射能",1075,387,220,"thing"],["introduced-label","物",1075,318,34,"thing"]],
-    ["research-place",["marie","place"],["arrow","M504 278 Q690 232 940 235","branch","place",["研究した場所",720,206]]],
-    ["research-thing",["marie","matter"],["arrow","M504 312 Q683 385 952 387","branch","thing",["研究した",715,412]]],
+    ["research-place",["marie","place"],["arrow","M501.00 296.00 Q716.77 223.89 944.00 235.00","branch","place",["研究した場所",720,206]]],
+    ["research-thing",["marie","matter"],["arrow","M501.00 296.00 Q714.11 408.17 954.00 387.00","branch","thing",["研究した",715,412]]],
     ["wife",["source-bottom"],["box","キュリー夫人",290,654,350,"person"],["introduced-label","人",290,586,34,"person"]],
     ["prize",["source-bottom"],["box","ノーベル物理学賞",1075,654,402,"award"],["introduced-label","賞",1075,586,34,"award"]],
     ["award-edge",["wife","prize"],["arrow","M478 654 H860","straight","award",["1903年に受けた",671,607]]]
@@ -38,11 +38,11 @@
     ["names",[],["box","マリー・キュリー",240,128,420,"person",null,{"size":45,"height":90}],
       ["box","キュリー夫人",240,285,420,"person",null,{"size":45,"height":90}]],
     ["person",[],["box","マリー・キュリー",815,207,420,"person",null,{"size":45,"height":90}]],
-    ["combine",["names","person"],["arrow","M463 128 Q541 129 592 181","merge","person"],["arrow","M463 285 Q542 285 592 233","merge","person"]],
-    ["place",[],["box","パリ大学",1362,115,272,"place",null,{"size":45,"height":90}]],
+    ["combine",["names","person"],["arrow","M462.00 119.00 Q539.89 137.95 593.00 198.00","merge","person"],["arrow","M462.00 294.00 Q539.78 275.62 593.00 216.00","merge","person"]],
+    ["place",[],["box","パリ大学",1362,115,272,"place","place",{"size":45,"height":90,"pictureHeight":145}]],
     ["award",[],["box","ノーベル物理学賞",1362,322,418,"award",null,{"size":45,"height":90}]],
-    ["place-link",["person","place"],["arrow","M1039 184 Q1116 118 1213 115","branch","place",["研究した場所",1014,108]]],
-    ["award-link",["person","award"],["arrow","M1039 230 Q1100 246 1141 313","branch","award",["1903年に受けた",983,334]]],
+    ["place-link",["person","place"],["arrow","M1036.00 207.00 Q1106.30 123.65 1215.00 115.00","branch","place",["研究した場所",1014,108]]],
+    ["award-link",["person","award"],["arrow","M1036.00 207.00 Q1097.82 256.37 1142.00 322.00","branch","award",["1903年に受けた",983,334]]],
     ["pierre",["names"],["box","ピエール・キュリー",240,456,448,"person",null,{"size":45,"height":90}]],
     ["radium",[],["box","ラジウム",815,456,267,"thing",null,{"size":45,"height":90}]],
     ["discovery",["pierre","radium"],["arrow","M478 456 H668","straight","thing",["発見した",578,399]]]
@@ -51,8 +51,8 @@
     ["prize",[],["box","ノーベル物理学賞",220,379,402,"award","trophy"],["text","1903年の賞",220,453,35,"award"]],
     ["person",[],["box","マリー・キュリー",820,267,375,"person","person"]],
     ["place",[],["box","パリ大学",1370,405,235,"place","globe"]],
-    ["reverse",["prize","person"],["arrow","M434 365 Q517 352 620 282","arc","award",["賞から逆にたどる",577,390]]],
-    ["where",["person","place"],["arrow","M1021 283 Q1124 296 1239 388","arc","place",["研究した場所",1141,214]]]
+    ["reverse",["prize","person"],["arrow","M432.00 379.00 Q447.89 189.56 621.50 267.00","arc","award",["賞から逆にたどる",615,407]]],
+    ["where",["person","place"],["arrow","M1018.50 267.00 Q1152.10 300.29 1241.50 405.00","arc","place",["研究した場所",1141,214]]]
   ]},
   {"title":"4つの作業が答えにつながる","lines":["4:1-3"],"structure":"名前を抜くところから図をたどるところまでを一列で追う。同じ人をまとめる作業の下には、ノードが二つのままでは進めない例を置く。","art":[
     ["extract",[],["box","名前を\n抜き出す",152,235,245,"person","search",{"size":47,"height":144}]],

@@ -33,6 +33,29 @@ test('a finished drawing that fits at reading size has one centered camera inclu
   assert.equal(plan.fixed.x + plan.fixed.width / 2, 550);
 });
 
+test('teaching headings line up despite different sizes and offsets of board ink', () => {
+  const {frameReadingArt, readingHeadingOffset, readingHeadingY, inkEdges} =
+    require('../engine/scripts/free-drawing-camera.cjs');
+  for (const body of [ink, stroke(-200, 412, 310, 400, 42)]) {
+    const frame = frameReadingArt(inkEdges([body.bounds]));
+    const unit = frame.width / 1920;
+    const y = frame.y + readingHeadingY * unit;
+    const title = {...stroke(frame.x + frame.width / 2 - 75, y - 16 * unit, 150, 35 * unit, 49 * unit),
+      pageHeading: y, headingInk: true};
+    assert.ok(readingHeadingOffset(planDrawingCamera([body, title], [title]).fixed, y) < .001);
+    const shifted = {...title, pageHeading: y + 20 * unit};
+    assert.throws(() => planDrawingCamera([body, shifted], [shifted]), /heading moved/u);
+  }
+});
+
+test('a concrete drawing needs readable dimensions at the planned zoom', () => {
+  const {mainIllustrations} = require('../engine/scripts/reading-illustrations.cjs');
+  const picture = {...stroke(300, 400, 100, 140, 0), id: 'lab', illustration: 'flask'};
+  assert.deepEqual(mainIllustrations([picture], {width: 1920}).map(item => item.id), ['lab']);
+  assert.deepEqual(mainIllustrations([picture], {width: 3840}), []);
+  assert.deepEqual(mainIllustrations([{...picture, illustration: undefined}], {width: 1920}), []);
+});
+
 test('settled ink centers on the whole frame and zooms out for the caption clearance', () => {
   const tall = stroke(315, 150, 450, 900, 52);
   const plan = planDrawingCamera([tall], [tall]);

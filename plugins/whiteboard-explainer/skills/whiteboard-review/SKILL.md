@@ -13,6 +13,13 @@ Follow the [production review points](../../docs/review-points.md) and [owner fe
 
 Share drawings only after the visual reviews pass. Record the owner's drawing approval or explicit waiver in `approved.json` before video production. Share videos only after both visual reviews and the delivery gate pass.
 
+Share stills for the whole project in one HTML review, with a chapter switch and each drawing beside its spoken lines. Compare revisions at the same display scale. During first-viewer review, ask which document or line each note points to, which words need emphasis, what the main illustration explains, and whether any connector looks forced.
+
+Keep the teaching heading horizontally centered at one screen height across drawings. Only a declared pull-back may move it. Give every teaching drawing a concrete main illustration tied to its subject. At 1920 × 1080 its painted footprint must be at least 76 px wide and 100 px tall. Keep the chapter opening as the title alone.
+
+Connect facing box sides at their centers. Use a horizontal or vertical line or a single curve with no reversal. Keep arrowhead clearance and attach statements of missing evidence to their own document with a visible leader. Mark the words the narration is explaining at their spoken phrase.
+For parallel relations between the same items, inspect the separate arrowheads and their lanes around the center of each facing side at reading size.
+
 ## Composition first
 
 Match the arrow to what the narration relates. Use the named arrow parts in the parts reference, with the same pen as the drawings and clear space between arrowheads and bound parts. Lay out the chapter’s areas left to right and restart each row at the left. Give new marks to the caption’s area, center the title over the board, and keep the teaser in the final area. Use a single outlined eraser for each wipe, and check its identity and the arrow geometry in the approval ledger.

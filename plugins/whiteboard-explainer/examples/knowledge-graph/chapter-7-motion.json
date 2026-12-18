@@ -151,6 +151,7 @@
         "recipient-0-rim",
         "prize-0-rim"
       ],
+      "received-2": ["received-0-label", "received-1"],
       "research-0": [
         "recipient-0-rim",
         "place-0-rim"

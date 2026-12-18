@@ -4,10 +4,8 @@ import {useMemo} from 'react';
 import {CaptionBand} from '../../engine/src/videos/whiteboard/board/BoardStage';
 import {captionRegion} from '../../engine/src/videos/whiteboard/board/captionLayout.cjs';
 import {drawSchedule, inkBounds} from '../../engine/src/videos/whiteboard/board/boardInk';
-import {ActiveDrawingTool, BoardBrushScale, PresentationMarker, UprightWritingTool, writingWidth} from '../../engine/src/videos/whiteboard/kit';
-import {boardTextMetrics, letter} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
-import {entityPalette} from '../../engine/src/videos/whiteboard/board/entityPalette';
-import {pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
+import {ActiveDrawingTool, BoardBrushScale, PresentationMarker, UprightWritingTool} from '../../engine/src/videos/whiteboard/kit';
+import {boardTextMetrics} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
 import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
 import {BoardWipe} from '../../engine/src/videos/whiteboard/board/BoardWipe';
 import {pointingMarker} from '../../engine/src/videos/whiteboard/board/DrawingTools';
@@ -15,7 +13,7 @@ import {kinds, markerBand, markerContrast} from '../../engine/src/videos/whitebo
 import {boardContrast, boardFont} from '../../engine/src/videos/styles-v2/board-typography.cjs';
 import {part} from '../free-drawing/drawings';
 import {drawings} from './freeDrawing';
-import {chapterDrawingParts, type Group} from './chapterDrawings';
+import {addReadingHeading, chapterDrawingParts, type Group} from './chapterDrawings';
 
 type Rect = {x: number; y: number; width: number; height: number};
 type Action = {part: number; id: string; start: number; end: number};
@@ -25,18 +23,11 @@ type Props = {
   words: Record<string, string>; title: string; chapterLabel: string; headings: string[];
   frames: Frame[]; actions: Action[];
   chapterArt?: Array<Group[] | null>;
-  points?: Array<{part: number; id: string; target: string; trace?: "forward" | "reverse"}>;
+  points?: Array<{part: number; id: string; target: string; trace?: "forward" | "reverse"; emphasis?: 'context'}>;
 };
 
-function readingHeading(text: string, x: number, y: number) {
-  const half = writingWidth(text, 33) * .51;
-  const color = entityPalette.award;
-  return [letter('part-heading', text, x, y, 33, color),
-    pen('part-heading-line', `M${x - half} ${y + 22} Q${x} ${y + 25} ${x + half} ${y + 21}`, color, 3.5)];
-}
-
 function addPointing(drawing: ReturnType<typeof part>[][], points: NonNullable<Props['points']>) {
-  for (const {part: page, id, target, trace} of points) {
+  for (const {part: page, id, target, trace, emphasis} of points) {
     const group = drawing[page]?.find(group => group.ink.some(stroke => stroke.id === target));
     const stroke = group?.ink.find(stroke => stroke.id === target);
     if (trace) {
@@ -63,8 +54,9 @@ function addPointing(drawing: ReturnType<typeof part>[][], points: NonNullable<P
     }
     const band = markerBand(bounds);
     const marker = pointingMarker(id, band.width, band.height);
-    const paint = {...marker, extent: band, highlightFor: target,
-      draw: (progress: number) => <g transform={`translate(${band.x} ${band.y + band.height / 2})`}>{marker.draw(progress)}</g>};
+    const paint = {...marker, extent: band, highlightFor: target, headingInk: stroke.headingInk,
+      draw: (progress: number) => <g opacity={emphasis === 'context' ? .54 : 1}
+        transform={`translate(${band.x} ${band.y + band.height / 2})`}>{marker.draw(progress)}</g>};
     group.ink.unshift(paint);
   }
   return drawing;
@@ -81,13 +73,7 @@ export function videoDrawings(words: Props['words'], title: string, chapterLabel
     narration: undefined, captionParts: undefined,
   }, 960, 488, 1.55))]);
   for (const [i, heading] of headings.entries()) {
-    if (i === 4) continue;
-    const page = art[i + 1];
-    const boxes = page.flatMap(group => group.ink.map(stroke => stroke.extent ?? inkBounds(stroke, 1)!));
-    const top = Math.min(...boxes.map(box => box.y));
-    const left = Math.min(...boxes.map(box => box.x));
-    const right = Math.max(...boxes.map(box => box.x + box.width));
-    page.unshift(part('section-heading', [], ...readingHeading(heading, (left + right) / 2, top - 46)));
+    addReadingHeading(art[i + 1], heading);
   }
   return addPointing(art, points);
 }
@@ -109,6 +95,8 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
     id, list, attachesTo, strokes: drawSchedule(ink, 0).map(({stroke, start, end}) => ({
       id: stroke.id, duration: end - start,
       bounds: stroke.extent ?? inkBounds(stroke, 1),
+      pageHeading: stroke.pageHeading,
+      headingInk: stroke.headingInk,
       marker: stroke.tool === kinds.reference || !!stroke.highlightFor,
       connector: stroke.connector,
       item: stroke.item ?? id,
@@ -121,6 +109,8 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
       judgmentSamples: stroke.tool === kinds.judgment && stroke.path && Array.from({length: 21}, (_, i) =>
         getPointAtLength(stroke.path!.d, getLength(stroke.path!.d) * i / 20)),
       groupScope: stroke.groupScope,
+      illustration: stroke.illustrationKind ?? (stroke.paperFor ? 'research-paper' : undefined),
+      boxOutline: Boolean(stroke.outlinePath && stroke.mark?.kind === 'enclosure' && !stroke.paperFor),
       iconName: stroke.mark?.iconName,
       paperFor: stroke.paperFor,
       sourceText: stroke.mark?.kind === 'text' && stroke.mark.material,

@@ -40,7 +40,8 @@ const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {checkProjectTerms, spokenDocumentCount} = require(join(engine, 'scripts/script-terms.cjs'));
 const scriptTerms = checkProjectTerms(example, true);
 const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
-const {frameIsCentered, minimumBoardText} = require(join(engine, 'scripts/free-drawing-camera.cjs'));
+const {frameIsCentered, minimumBoardText, readingHeadingOffset} = require(join(engine, 'scripts/free-drawing-camera.cjs'));
+const {mainIllustrations} = require(join(engine, 'scripts/reading-illustrations.cjs'));
 const {video: [, filter, ...encode], container} = require(join(engine, 'scripts/browser-encode.json'));
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const reviewed = freeDrawingChapters(example).find(item => item.chapter.number === number);
@@ -80,7 +81,8 @@ const chapterLabel = '\u7b2c' + chapter.number + '\u7ae0';
 const entry = join(example, 'freeDrawingVideo.tsx');
 const pointFile = await readFile(join(example, 'narration-pointing.ja.md'), 'utf8');
 const points = (JSON.parse(pointFile.split('~~~json\n')[1].split('\n~~~')[0])[chapter.number] ?? [])
-  .map(([part, cue, phrase, target, trace], i) => ({part, cue, phrase, target, ...(trace && {trace}), id: 'narration-point-' + i}));
+  .map(([part, cue, phrase, target, trace, emphasis], i) => ({part, cue, phrase, target, ...(trace && {trace}),
+    ...(emphasis && {emphasis}), id: 'narration-point-' + i}));
 const proofName = voiceVideoName(`ch${chapter.number}-free-motion.mp4`, name).slice(0, -4);
 const proof = join(output, 'review', proofName);
 await mkdir(proof, {recursive: true});
@@ -142,17 +144,30 @@ try {
   const clarity = drawingClarityProblems(geometry, bindings);
   if (clarity.problems.length) throw new Error(JSON.stringify(clarity));
   const connectorEnds = checkConnectorEnds(geometry, timeline.actions, bindings);
+  const artworkReview = finalDrawingRests(timeline.rests).filter(rest => rest.part !== 0).map(({part, camera}) => {
+    const strokes = geometry[part].flatMap(group => group.strokes);
+    const heading = strokes.find(stroke => stroke.pageHeading !== undefined);
+    return {part, headingOffset: heading ? readingHeadingOffset(camera, heading.pageHeading) : null,
+      illustrations: mainIllustrations(strokes, camera)};
+  });
+  const fixedHeadings = artworkReview.length === geometry.length - 1 &&
+    artworkReview.every(({headingOffset}) => headingOffset !== null && headingOffset <= 2);
+  const mainPictures = artworkReview.every(({illustrations}) => illustrations.length > 0);
   const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, aligned, fps);
   const headingsAudit = headings.flatMap((heading, i) => {
     const {leading = [], questionHeading} = motion?.headlines[i] ?? {};
     return headingProblems(heading, leading, questionHeading).map(problem => ({heading, problem}));
   });
+  const failing = readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length ||
+    connectorEnds.shapeProblems.length || idleLines.length || !fixedHeadings || !mainPictures;
   if (mode === '--audit') {
-    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit, connectorEnds, nodeAudit, clarity, idleLines}));
-    if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length || idleLines.length) process.exitCode = 1;
+    console.log(JSON.stringify({chapter: chapter.number, voice: name, readingOrder, headingsAudit, connectorEnds, nodeAudit,
+      clarity, idleLines, fixedHeadings, mainPictures, artworkReview}));
+    if (failing) process.exitCode = 1;
   } else {
-    if (readingOrder.problems.length || headingsAudit.length || connectorEnds.problems.length || idleLines.length) {
-      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit, connectorEnds, nodeAudit, clarity, idleLines}));
+    if (failing) {
+      throw new Error(JSON.stringify({chapter: chapter.number, readingOrder, headingsAudit, connectorEnds, nodeAudit, clarity,
+        idleLines, fixedHeadings, mainPictures, artworkReview}));
     }
     await render(timeline, clips, readingOrder, headingsAudit, connectorEnds);
   }
@@ -182,6 +197,9 @@ try {
     visibleReadingOrder: readingOrder.problems.length === 0,
     spokenAnnotations: readingOrder.annotations.length === annotations.length && readingOrder.problems.every(problem => !problem.annotation),
     singleNaturalHeading: headingsAudit.length === 0,
+    fixedReadingHeading: fixedHeadings,
+    mainReadingIllustration: mainPictures,
+    facingConnectorPorts: !connectorEnds.shapeProblems.length,
     chapterStepReview: true,
     ...(mode === '--render' && {ownerStillHandoff: true}),
   }, 'sample', {features: ['free-drawing-delivery', 'step-reviewed-delivery',
@@ -247,7 +265,7 @@ try {
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
       cameraAudit: timeline.cameraAudit, cameraProof: timeline.cameraProof, unchangedFinals, typography, listBullets,
-      readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit}, null, 2));
+      readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');
@@ -276,7 +294,7 @@ try {
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
         ...(motion && !reviewed && {cueTexts: lines.map(line => line.text)}),
-        cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit,
+        cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview,
         phraseRanges: aligned}}, null, 2) + '\n');
     console.log(file);
   }

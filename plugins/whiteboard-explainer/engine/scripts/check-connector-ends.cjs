@@ -1,6 +1,7 @@
 // Leaders touch the ink. Arrowheads retain the deliberate gap used by the arrow part.
 const leaderGap = 5;
 const arrowGap = 22;
+const {rectangleConnectorProblems} = require('./connector-shape.cjs');
 
 function edgeDistance(point, {bounds, outlinePoints}) {
   if (outlinePoints?.length) {
@@ -14,11 +15,14 @@ function edgeDistance(point, {bounds, outlinePoints}) {
 function checkConnectorEnds(geometry, actions, declared) {
   const timeline = new Map(actions.map(action => [action.part + ':' + action.id, action]));
   const problems = [];
+  const shapeProblems = [];
+  let shaped = 0;
   let connectors = 0;
   for (const [part, groups] of geometry.entries()) {
     const bindings = declared[part] ?? {};
     const strokes = groups.flatMap(group => group.strokes);
     const drawn = new Map(strokes.map(stroke => [stroke.id, stroke]));
+    const laneGroups = new Map();
     for (const stroke of strokes) {
       if (!stroke.connector) continue;
       connectors++;
@@ -29,6 +33,19 @@ function checkConnectorEnds(geometry, actions, declared) {
         continue;
       }
       const begin = timeline.get(part + ':' + stroke.id)?.start;
+      const [source, target] = link.map(id => drawn.get(id));
+      if (source?.boxOutline && target?.boxOutline && stroke.routeSamples?.length) {
+        shaped++;
+        const lane = link[3]?.parallelLane;
+        if (lane !== undefined) {
+          const key = JSON.stringify(link.slice(0, 2));
+          if (!laneGroups.has(key)) laneGroups.set(key, []);
+          laneGroups.get(key).push({id: stroke.id, lane});
+        }
+        for (const message of rectangleConnectorProblems(stroke.routeSamples, source.bounds, target.bounds, stroke.arrow, lane)) {
+          shapeProblems.push({part, connector: stroke.id, message});
+        }
+      }
       if (begin === undefined) fail('Connector has no drawing action');
       const membersFor = item => item.item ? strokes.filter(member => member.item === item.item &&
         !member.connector && !member.marker && !member.annotation) : [item];
@@ -59,11 +76,26 @@ function checkConnectorEnds(geometry, actions, declared) {
         }
       }
     }
+    for (const group of laneGroups.values()) {
+      const ordered = group.map(item => item.lane).sort((a, b) => a - b);
+      if (ordered.length < 2 || ordered.some((value, i) => !Number.isFinite(value) ||
+          Math.abs(value + ordered.at(-1 - i)) > 2 ||
+          (i > 0 && value - ordered[i - 1] < 20))) {
+        shapeProblems.push({part, connector: group.map(item => item.id).join(', '),
+          message: 'Parallel relations must share a centered set of distinct ports'});
+      }
+    }
     for (const id of Object.keys(bindings)) {
       if (!drawn.get(id)?.connector) problems.push({part, connector: id, message: 'Declared connector is absent'});
     }
+    for (const stroke of strokes.filter(ink => ink.annotation && /\u8a18\u8f09\u306a\u3057/u.test(ink.text?.content ?? ''))) {
+      const connected = Object.values(bindings).some(([source, target]) =>
+        (target === stroke.id && drawn.get(source)?.item !== stroke.item) ||
+        (source === stroke.id && drawn.get(target)?.item !== stroke.item));
+      if (!connected) problems.push({part, connector: stroke.id, message: 'Omission note has no painted leader to its source'});
+    }
   }
-  return {connectors, problems};
+  return {connectors, problems, shaped, shapeProblems};
 }
 
 module.exports = {checkConnectorEnds};

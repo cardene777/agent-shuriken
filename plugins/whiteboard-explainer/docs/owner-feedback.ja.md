@@ -116,3 +116,8 @@
 | <a id="of-108"></a>OF-108 | 見出し、ノード、文の各箇所で数を検査し、「1つ」「2つ」のように算用数字でそろえる。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の2回目の確認 |
 | <a id="of-109"></a>OF-109 | 動作と判定は札かそろった別の行で分ける。「・」、コロン、空白で項目をつながない。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の2回目の確認 |
 | <a id="of-110"></a>OF-110 | 枠付きの箱は、相手に届く線か、関係する要素を含む囲みか括弧で結ぶ。距離だけで所属を判断できるのは、枠のない短いラベルだけとする。 | [`geometry`](review-points.ja.md#geometry) | `free-drawing-nodes.cjs` | 監修の3回目の確認 |
+| <a id="of-111"></a>OF-111 | 全8章の静止画を1つのHTMLに入れ、章を切り替え、各画と読み上げを横に並べる。 | [`owner-handoff`](review-points.ja.md#owner-handoff) | `chapter-still-index.cjs` | 全8章の静止画を見た本人の指摘 |
+| <a id="of-112"></a>OF-112 | 各頁の見出しは画面の中央、同じ高さに置く。理由を記録した引きだけは位置が動いてよい。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-camera.cjs` | 全8章の静止画を見た本人の指摘 |
+| <a id="of-113"></a>OF-113 | 箱は向き合う辺の中央から、水平・垂直の直線か自然な一曲線で結ぶ。角の接続、斜めの直線、S字は使わない。 | [`geometry`](review-points.ja.md#geometry) | `connector-shape.cjs` | 全8章の静止画を見た本人の指摘 |
+| <a id="of-114"></a>OF-114 | 説明の要点になる語に発話と同時にマーカーを引く。「記載なし」の注記などは、それぞれが指す文書まで線を引く。 | [`ink-order`](review-points.ja.md#ink-order) | `visual:emphasis-and-note-target` | 全8章の静止画を見た本人の指摘 |
+| <a id="of-115"></a>OF-115 | 説明する頁には、主題を表す具体的な手描きの絵を1つ以上置く。画面での大きさと絵が何を伝えるかを確認する。 | [`artwork`](review-points.ja.md#artwork) | `reading-illustrations.cjs` | 全8章の静止画を見た本人の指摘 |

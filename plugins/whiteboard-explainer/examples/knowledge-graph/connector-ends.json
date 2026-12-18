@@ -5,6 +5,9 @@
       "join-1": ["docs-2", "person-0"],
       "result-0": ["person-0", "answer-0-rim"]
     },
+    "2": {
+      "documents-1-note-leader": ["documents-1-rim", "documents-1-note"]
+    },
     "3": {
       "names-2": ["names-0-rim", "names-1-rim"],
       "left-0": ["documents-0-rim", "names-0-rim", "extract-name"],
@@ -115,9 +118,9 @@
       "corenlp-follows": ["reverb-sheet", "corenlp-tool-border"]
     },
     "4": {
-      "variant-one": ["ambiguous-question-border", "ambiguous-radium-border"],
-      "variant-two": ["ambiguous-question-border", "ambiguous-radium-border"],
-      "variant-three": ["ambiguous-question-border", "ambiguous-radium-border"]
+      "variant-one": ["ambiguous-question-border", "ambiguous-radium-border", null, {"parallelLane": -25}],
+      "variant-two": ["ambiguous-question-border", "ambiguous-radium-border", null, {"parallelLane": 0}],
+      "variant-three": ["ambiguous-question-border", "ambiguous-radium-border", null, {"parallelLane": 25}]
     },
     "5": {
       "fact-to-examples": ["fact-table", "collected-list"],
