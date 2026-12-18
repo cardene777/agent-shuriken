@@ -110,3 +110,8 @@
 | <a id="of-102"></a>OF-102 | 色を付けた語の前後も原文を続けて書く。余分な空白と画面上の文字間の空きを検査する。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の再確認（静止画） |
 | <a id="of-103"></a>OF-103 | 目が最初に向かう所と、関係のある内容が一続きに見えるかを答える。読む順が分かりにくい画は差し戻す。 | [`first-viewer`](review-points.ja.md#first-viewer) | `visual:reading-entry` | 監修の再確認（静止画） |
 | <a id="of-104"></a>OF-104 | 1枚ずつ3秒見て、要点、最初に読む位置、引っかかりを書く。引っかかりがなければその画でそう判断した理由を書く。 | [`first-viewer`](review-points.ja.md#first-viewer) | `review-gate.cjs` | 監修の再確認（静止画） |
+| <a id="of-105"></a>OF-105 | 論文の方法を試す道具は図の中で結ぶ。隣り合う箱を互いの注記として認めるだけで済ませない。道具名と説明の2行は左端をそろえる。 | [`geometry`](review-points.ja.md#geometry) | `free-drawing-nodes.cjs` | 監修の2回目の確認 |
+| <a id="of-106"></a>OF-106 | 直す前後の画を並べて初見役が比べる。先の版より伝わりにくくなった直しは採らない。採るときはその画で分かりやすさを保てた理由を書く。 | [`first-viewer`](review-points.ja.md#first-viewer) | `review-gate.cjs` | 監修の2回目の確認 |
+| <a id="of-107"></a>OF-107 | 原文に限らず板の上の全ての文で和文の字間を調べる。画面に出る字は動画と同じブラウザーで確かめる。色や目印で区別しない助詞や句点は文と続けて書く。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の2回目の確認 |
+| <a id="of-108"></a>OF-108 | 見出し、ノード、文の各箇所で数を検査し、「1つ」「2つ」のように算用数字でそろえる。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の2回目の確認 |
+| <a id="of-109"></a>OF-109 | 動作と判定は札かそろった別の行で分ける。「・」、コロン、空白で項目をつながない。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の2回目の確認 |

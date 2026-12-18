@@ -96,3 +96,18 @@ test('every reviewed still needs a specific first glance tied to the current dra
   evidence.views[0].reason = '';
   assert.throws(() => requireFirstGlances(stills, evidence, 2), /reason/);
 });
+
+test('a revision needs a concrete before-and-after judgment for each changed drawing', () => {
+  const old = {file: 'part-1.svg', sha256: 'a'.repeat(64)};
+  const next = {...old, sha256: 'b'.repeat(64)};
+  const view = {...next, result: 'pass', takeaway: 'Methods are related',
+    entry: 'The paper', reason: 'The method is visible'};
+  const record = {round: 2, views: [view]};
+  assert.throws(() => requireFirstGlances([next], record, 2, {compareRevision: true}), /prior drawing hashes/);
+  record.previous = {round: 1, views: [old]};
+  assert.throws(() => requireFirstGlances([next], record, 2, {compareRevision: true}), /at least as clear/);
+  view.comparison = {result: 'worse', reason: 'The tool is detached'};
+  assert.throws(() => requireFirstGlances([next], record, 2, {compareRevision: true}), /at least as clear/);
+  view.comparison = {result: 'clearer', reason: 'The common alignment and arrow connect the method and tool'};
+  assert.doesNotThrow(() => requireFirstGlances([next], record, 2, {compareRevision: true}));
+});

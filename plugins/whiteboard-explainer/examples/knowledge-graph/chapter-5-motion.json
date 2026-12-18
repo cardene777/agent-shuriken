@@ -40,6 +40,7 @@
       "schema"
     ],
     "define-kinds-3": [
+      "define-link",
       "person",
       "place",
       "thing",
@@ -99,7 +100,9 @@
       "received"
     ],
     "check-evidence-3": [
-      "unsupported"
+      "unsupported",
+      "unknown",
+      "dismiss"
     ],
     "check-evidence-4": [
       "instruction"
@@ -231,6 +234,10 @@
       "check-0": [
         "source-0-rim",
         "person-0-rim"
+      ],
+      "unknown-0": [
+        "person-0-rim",
+        "unsupported-0-rim"
       ]
     },
     "10": {
@@ -251,6 +258,12 @@
       "to-name-0": [
         "question-0-rim",
         "wife-0-rim"
+      ]
+    },
+    "4": {
+      "define-link-0": [
+        "rule-0-rim",
+        "schema-0-rim"
       ]
     }
   },

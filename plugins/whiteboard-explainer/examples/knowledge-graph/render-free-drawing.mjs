@@ -139,7 +139,7 @@ try {
   const roles = await json(join(example, 'box-roles.json'));
   const nodeAudit = floatingNodeProblems(geometry, bindings, roles[chapter.number]);
   if (nodeAudit.problems.length) throw new Error(JSON.stringify(nodeAudit));
-  const clarity = drawingClarityProblems(geometry);
+  const clarity = drawingClarityProblems(geometry, bindings);
   if (clarity.problems.length) throw new Error(JSON.stringify(clarity));
   const connectorEnds = checkConnectorEnds(geometry, timeline.actions, bindings);
   const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, aligned, fps);

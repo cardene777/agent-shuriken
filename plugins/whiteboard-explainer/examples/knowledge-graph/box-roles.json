@@ -73,21 +73,21 @@
       "output-object-border",
       "slot",
       "output-verb-border"
+    ],
+    [
+      6,
+      "certain-score-border",
+      "label",
+      "certain-verb"
+    ],
+    [
+      6,
+      "verify-score-border",
+      "label",
+      "verify-verb"
     ]
   ],
   "5": [
-    [
-      4,
-      "rule-0-rim",
-      "heading",
-      "schema-0-rim"
-    ],
-    [
-      4,
-      "schema-0-rim",
-      "label",
-      "rule-0-rim"
-    ],
     [
       4,
       "person-0-rim",
@@ -129,49 +129,49 @@
     [
       6,
       "time-0-rim",
-      "heading",
+      "comparison-cell",
       "year-0-rim"
     ],
     [
       6,
       "year-0-rim",
-      "label",
+      "comparison-cell",
       "time-0-rim"
     ],
     [
       6,
       "city-0-rim",
-      "heading",
+      "comparison-cell",
       "paris-0-rim"
     ],
     [
       6,
       "paris-0-rim",
-      "label",
+      "comparison-cell",
       "city-0-rim"
     ],
     [
       6,
       "research-0-rim",
-      "heading",
+      "comparison-cell",
       "activity-0-rim"
     ],
     [
       6,
       "activity-0-rim",
-      "label",
+      "comparison-cell",
       "research-0-rim"
     ],
     [
       6,
       "alias-0-rim",
-      "heading",
+      "comparison-cell",
       "wife-0-rim"
     ],
     [
       6,
       "wife-0-rim",
-      "label",
+      "comparison-cell",
       "alias-0-rim"
     ],
     [

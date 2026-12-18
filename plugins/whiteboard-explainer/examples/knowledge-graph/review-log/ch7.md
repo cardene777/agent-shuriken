@@ -52,3 +52,12 @@
 | 4 | 4 | generator | camera | No open motion-proof findings. | Checked 3904 and 3697 timeline frames and matched 5 unaffected final frames in both voices. | pass |
 | 4 | 4 | generator | ink-order | No open motion-proof findings. | Verified the authored endpoint geometry, visible labels, ink order and proof stills after the last changes. | pass |
 | 4 | 4 | generator | speech-timing | No open motion-proof findings. | Verified the reused clips, caption spelling, spoken ink onset, and the scheduled markers in both voices. | pass |
+| 3 | 6 | generator | artwork | No remaining findings. | Kept the clear prior structure and checked the new relationships in rendered stills. | pass |
+| 3 | 6 | generator | lettering | No remaining findings. | Checked all Japanese board text, count spelling, and the individual score badges. | pass |
+| 3 | 6 | generator | geometry | No remaining findings. | Checked actual line attachment, aligned labels, and clearance of the red judgment marks. | pass |
+| 3 | 6 | generator | visual-reference | No remaining findings. | Reviewed the new and preceding artwork at the same scale in Chromium. | pass |
+| 3 | 6 | independent | independent | No remaining findings. | Comparison finished for the current frame set. | pass |
+| 3 | 6 | first-viewer | first-viewer | No new still reads worse. | Compared 1 changed drawings with their preceding stills and carried forward 11 matching views. | pass |
+| 4 | 5 | generator | camera | No open motion-proof findings. | Both voice proofs cover 3904 and 3697 frames. 11 untouched final frames match the immediately preceding round in pixels. | pass |
+| 4 | 5 | generator | ink-order | No open motion-proof findings. | Checked bound tool and schema connections, role labels, judgment clearance, and the revised board text against both voice timelines. | pass |
+| 4 | 5 | generator | speech-timing | No open motion-proof findings. | Verified reused clips, pointing order, and no idle line or connector introduced early in either proof. | pass |

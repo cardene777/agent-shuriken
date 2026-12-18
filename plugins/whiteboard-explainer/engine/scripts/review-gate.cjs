@@ -1,6 +1,6 @@
 const {readFileSync} = require('node:fs');
 const {createHash} = require('node:crypto');
-const {join} = require('node:path');
+const {basename, dirname, join, resolve} = require('node:path');
 
 const reviewPoints = [
   ['sources', 'japanese', 'continuity', 'captions'],
@@ -57,22 +57,32 @@ function requireStepReview(text, nextStep, {ledger, chapter} = {}) {
   return rounds[2];
 }
 
-function requireFirstGlances(stills, record, round) {
+function requireFirstGlances(stills, record, round, {compareRevision = false} = {}) {
   if (!Array.isArray(stills) || !stills.length || record.round !== round ||
       !Array.isArray(record.views) || record.views.length !== stills.length) {
     throw new Error('First-viewer evidence must cover each still in the current round');
   }
   const entries = new Map(record.views.map(view => [view.file, view]));
+  const previous = new Map((record.previous?.views ?? []).map(view => [view.file, view.sha256]));
+  if (compareRevision && (!Number.isInteger(record.previous?.round) || record.previous.round >= round ||
+      previous.size !== stills.length || stills.some(still => !/^[a-f0-9]{64}$/u.test(previous.get(still.file) ?? '')))) {
+    throw new Error('A revised still review needs the prior drawing hashes for comparison');
+  }
   for (const {file, sha256} of stills) {
     const view = entries.get(file);
     if (!view || view.sha256 !== sha256 || view.result !== 'pass' ||
         ![view.takeaway, view.entry, view.reason].every(value => typeof value === 'string' && value.trim())) {
       throw new Error('First-viewer must describe the takeaway, reading entry and reason for passing ' + file);
     }
+    if (previous.has(file) && previous.get(file) !== sha256 &&
+        (!['clearer', 'as-clear'].includes(view.comparison?.result) ||
+         typeof view.comparison?.reason !== 'string' || !view.comparison.reason.trim())) {
+      throw new Error('First-viewer must confirm the revised drawing is at least as clear as its predecessor: ' + file);
+    }
   }
 }
 
-function requireReviewedStills(root, log, round) {
+function requireReviewedStills(root, log, round, compareRevision) {
   const chapter = /^(ch[1-9]\d*)\.md$/u.exec(log)?.[1];
   if (!chapter) throw new Error('Expected a numbered chapter review log');
   const review = join(root, 'review');
@@ -80,13 +90,16 @@ function requireReviewedStills(root, log, round) {
   const paths = [...html.matchAll(/<img src="((?:ch[1-9]\d*-free-drawing)\/part-\d+\.svg)"/gu)]
     .map(([, file]) => ({file, sha256: createHash('sha256').update(readFileSync(join(review, file))).digest('hex')}));
   const record = JSON.parse(readFileSync(join(root, 'review-log', chapter + '-first-viewer.json'), 'utf8'));
-  requireFirstGlances(paths, record, round);
+  requireFirstGlances(paths, record, round, {compareRevision});
 }
 
 function requireChapterStepReview(root, log, chapter, nextStep) {
-  const ledger = nextStep >= 5 ? JSON.parse(readFileSync(join(root, 'approved.json'), 'utf8')) : undefined;
+  const ledger = nextStep >= 4 ? JSON.parse(readFileSync(join(root, 'approved.json'), 'utf8')) : undefined;
   const round = requireStepReview(readFileSync(join(root, 'review-log', log), 'utf8'), nextStep, {ledger, chapter});
-  if (nextStep >= 4) requireReviewedStills(root, log, round);
+  if (nextStep >= 4) {
+    const comparisonFrom = ledger?.stillComparisons?.[chapter];
+    requireReviewedStills(root, log, round, Number.isInteger(comparisonFrom) && round >= comparisonFrom);
+  }
 }
 
 if (require.main === module) {
@@ -95,9 +108,14 @@ if (require.main === module) {
     if (!file || !nextStep || Boolean(ledger) !== Boolean(chapter) || extra.length) {
       throw new Error('Usage: node review-gate.cjs <chapter-review-log.md> <next-step> [<approved.json> <chapter-id>]');
     }
-    requireStepReview(readFileSync(file, 'utf8'), Number(nextStep), {
-      chapter, ledger: ledger ? JSON.parse(readFileSync(ledger, 'utf8')) : undefined,
-    });
+    const decisions = ledger ? JSON.parse(readFileSync(ledger, 'utf8')) : undefined;
+    const round = requireStepReview(readFileSync(file, 'utf8'), Number(nextStep), {chapter, ledger: decisions});
+    const log = basename(file);
+    const logDirectory = dirname(resolve(file));
+    if (Number(nextStep) >= 4 && basename(logDirectory) === 'review-log' && /^ch[1-9]\d*\.md$/u.test(log)) {
+      const comparisonFrom = decisions?.stillComparisons?.[chapter];
+      requireReviewedStills(dirname(logDirectory), log, round, Number.isInteger(comparisonFrom) && round >= comparisonFrom);
+    }
     console.log('Previous production steps are clear');
   } catch (error) {
     console.error(error.message);

@@ -151,12 +151,14 @@ function caveat(w: Words): DrawingPart[] {
     part('certain', ['expected-verb', 'person', 'object'],
       arrow('certain-arrow', 'M348 419 Q513 352 674 419', 'arc', thing),
       letter('certain-verb', w.discovered, 478, 347, 32, thing),
-      ...markedWord('certain-score', w.certain, 594, 347, 29)),
+      enclosure('certain-score-border', 617, 347, 126, 46, thing),
+      ...markedWord('certain-score', w.certain, 617, 347, 29)),
     part('verify', ['person', 'object'],
       arrow('verify-arrow', 'M348 444 Q513 511 674 444', 'arc', boardAccent),
       letter('verify-verb', w.lectured, 472, 519, 32, boardAccent),
-      letter('verify-score', w.needsCheck, 605, 519, 29, boardAccent),
-      letter('verify-context', '\u767a\u898b\u306e\u6839\u62e0\u306f\u5225\u306b\u78ba\u8a8d', 825, 528, 30, thing)),
+      enclosure('verify-score-border', 617, 519, 126, 46, boardAccent),
+      letter('verify-score', w.needsCheck, 617, 519, 29, boardAccent),
+      letter('verify-context', '\u767a\u898b\u306e\u6839\u62e0\u306f\u5225\u306b\u78ba\u8a8d', 859, 530, 30, thing)),
   ];
 }
 

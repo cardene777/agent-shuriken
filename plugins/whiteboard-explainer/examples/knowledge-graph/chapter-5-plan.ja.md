@@ -13,7 +13,7 @@
   {"title":"ノードと矢印の種類をそろえる","lines":["align-results-3","align-results-4"],"structure":"文書1の人と場所、文書3の人と物を上下に並べる。関係名と対象の種類が合う二例を示す。"},
   {"title":"元の文に書いてあるか","lines":["check-evidence-1","check-evidence-2","check-evidence-3","check-evidence-4"],"structure":"一枚の文書2を上に置く。下に受賞の矢印を引き、研究先の候補だけに印を付けて出さないことを示す。"},
   {"title":"元の文で根拠を読み直す","lines":["check-evidence-5","check-evidence-6","names-remain-1"],"structure":"取り出した組から、一枚の文書2を参照する。該当する受賞の語をマーカーで示す。"},
-  {"title":"二つの名前は同じ人？","questionHeading":true,"lines":["names-remain-2","names-remain-3","names-remain-4"],"structure":"同じ人の種類に入る二つのノードの間に疑問符を置く。次の章では手がかりを見比べることを示す。"}
+  {"title":"2つの名前は同じ人？","questionHeading":true,"lines":["names-remain-2","names-remain-3","names-remain-4"],"structure":"同じ人の種類に入る二つのノードの間に疑問符を置く。次の章では手がかりを見比べることを示す。"}
 ]
 ~~~
 

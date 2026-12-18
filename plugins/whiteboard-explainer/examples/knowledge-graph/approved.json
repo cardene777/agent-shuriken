@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "stillComparisons": {"what-is-a-graph": 4, "extract-with-rules": 4, "extract-without-patterns": 4, "read-with-learned-models": 8, "extract-with-language-models": 6, "resolve-person-names": 6, "answer-with-graph": 6, "compare-methods": 7},
   "stillApprovals": {
     "read-with-learned-models": {
       "decision": "waived",

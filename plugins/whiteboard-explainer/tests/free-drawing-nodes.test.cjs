@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const {drawingClarityProblems, floatingNodeProblems} = require('../engine/scripts/free-drawing-nodes.cjs');
+const {detachedPunctuation} = require('../engine/src/videos/styles-v2/board-typography.cjs');
 
 function piece(id, x, attributes = {}) {
   return {id, bounds: {x, y: 0, width: 50, height: 30}, ...attributes};
@@ -60,4 +61,33 @@ test('board text checks catch unfinished wording, count spelling, and gaps in qu
   ]}]];
   assert.deepEqual(drawingClarityProblems(geometry).problems.map(item => item.id),
     ['warning', 'three', 'quote-0', 'quote-1']);
+});
+
+test('adjacent illustrated tools need drawn links and independent boxed statements cannot excuse each other', () => {
+  const paper = piece('paper', 0, {paperFor: 'method'});
+  const tool = piece('wrench', 70, {iconName: 'tool'});
+  const groups = [[{id: 'paper', strokes: [paper]}, {id: 'tool', attachesTo: ['paper'], strokes: [tool]}]];
+  assert.match(drawingClarityProblems(groups).problems[0].message, /drawn connection/);
+  groups[0].push({id: 'link', strokes: [piece('link', 32, {connector: true})]});
+  assert.deepEqual(drawingClarityProblems(groups, {0: {link: ['paper', 'wrench']}}).problems, []);
+  const paired = [[{id: 'first', strokes: [piece('first-rim', 0)]}, {id: 'second', strokes: [piece('second-rim', 100)]}]];
+  const declarations = [[0, 'first-rim', 'heading', 'second-rim'], [0, 'second-rim', 'label', 'first-rim']];
+  assert.equal(floatingNodeProblems(paired, {}, declarations).problems.length, 4);
+});
+
+test('all ink labels use digits and normal spacing, and a score is distinct from its action', () => {
+  const geometry = [[{id: 'group', strokes: [
+    piece('heading', 0, {text: {content: '\u4e00\u3064\u306e\u6587', size: 40}}),
+    piece('loose', 75, {text: {content: '\u7269 \u3092 \u767a\u898b\u3057\u305f\u3002', size: 40}}),
+    piece('score', 140, {text: {content: '\u8981\u78ba\u8a8d', size: 40}}),
+    piece('split', 300, {text: {content: '\u5834\u6240\uff1a\u5927\u5b66', size: 40}}),
+    piece('name', 500, {text: {content: '\u30de\u30ea\u30fc\u30fb\u30ad\u30e5\u30ea\u30fc', size: 40}}),
+  ]}]];
+  assert.deepEqual(drawingClarityProblems(geometry).problems.map(problem => problem.id),
+    ['heading', 'loose', 'score', 'split']);
+});
+
+test('a sentence period belongs in the final phrase, not an independent SVG text run', () => {
+  assert.equal(detachedPunctuation(['\u30e9\u30b8\u30a6\u30e0', '\u3092', '\u767a\u898b\u3057\u305f', '\u3002']), true);
+  assert.equal(detachedPunctuation(['\u30e9\u30b8\u30a6\u30e0', '\u3092\u767a\u898b\u3057\u305f\u3002']), false);
 });

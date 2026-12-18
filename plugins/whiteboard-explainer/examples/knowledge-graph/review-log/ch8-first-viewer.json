@@ -1,4 +1,14 @@
-{"round":6, "views":[
+{"round": 7, "previous": {"round": 6, "views": [
+  {"file": "ch8-free-drawing/part-1.svg", "sha256": "6d3cb63c9a5f62bfb4b714fc1d4b16e94f3245d8f372455ce0a5b544d1bcacd3"},
+  {"file": "ch8-free-drawing/part-2.svg", "sha256": "a8d738bc914ad4ac8d8efc5957c8b514262827451f6c8a343171fe3b27ed024a"},
+  {"file": "ch8-free-drawing/part-3.svg", "sha256": "1227f725f90b3e379f1ace3adec46450aa643d1d868d2813711a7bf85ee8c614"},
+  {"file": "ch8-free-drawing/part-4.svg", "sha256": "8be96bb3e1678a91444c123ee36ba0b84dbbdb8197c0c2be6d1bd7511b39af24"},
+  {"file": "ch8-free-drawing/part-5.svg", "sha256": "8286fd5f75d753edaf293e92d0bfed33b8a7c47fa9951899399c8fcc426494ba"},
+  {"file": "ch8-free-drawing/part-6.svg", "sha256": "975bc4720d01940e4be9c43be41ddb7c2f2edad3318394d0cf9f670ed153a3f6"},
+  {"file": "ch8-free-drawing/part-7.svg", "sha256": "705c4b54b9d714500266f8900147c205566d1070399731fcaa55a5bbf6e1086e"},
+  {"file": "ch8-free-drawing/part-8.svg", "sha256": "e09b057dcc5fcffd166714489ff559e32be459e6d9a5aefeb6650cff73418b46"},
+  {"file": "ch8-free-drawing/part-9.svg", "sha256": "c1bfb87b7d3b57263e3ad8e4d6892fd92eaac3a5fdd85428992327bcd2259a5d"}
+]}, "views": [
   {"file": "ch8-free-drawing/part-1.svg", "sha256": "6d3cb63c9a5f62bfb4b714fc1d4b16e94f3245d8f372455ce0a5b544d1bcacd3", "takeaway": "\u65b9\u6cd5\u306e\u6bd4\u3079\u65b9\u3092\u6271\u3046\u7ae0", "entry": "\u4e2d\u592e\u306e\u7ae0\u984c", "reason": "\u4e00\u884c\u306e\u7ae0\u984c\u304c\u5927\u304d\u304f\u3001\u7ae0\u756a\u53f7\u3068\u4e0b\u7dda\u304c\u305d\u308d\u3063\u3066\u3044\u308b\u3002", "result": "pass"},
   {"file": "ch8-free-drawing/part-2.svg", "sha256": "a8d738bc914ad4ac8d8efc5957c8b514262827451f6c8a343171fe3b27ed024a", "takeaway": "\u629c\u304d\u51fa\u3059\u30fb\u540c\u3058\u4eba\u3092\u898b\u5206\u3051\u308b\u30fb\u7b54\u3048\u3092\u63a2\u3059\u3068\u3044\u3046\u4e09\u3064\u306e\u4f5c\u696d", "entry": "\u5de6\u306e\u6587\u66f8\u304b\u3089\u4eba\u7269\u3001\u53f3\u306e\u866b\u773c\u93e1", "reason": "\u4e09\u3064\u306e\u4f5c\u696d\u3092\u540c\u3058\u9ad8\u3055\u3067\u9806\u306b\u793a\u3057\u3001\u4f55\u3092\u5358\u4f4d\u306b\u65b9\u6cd5\u3092\u6bd4\u3079\u308b\u304b\u8aad\u3081\u308b\u3002", "result": "pass"},
   {"file": "ch8-free-drawing/part-3.svg", "sha256": "1227f725f90b3e379f1ace3adec46450aa643d1d868d2813711a7bf85ee8c614", "takeaway": "\u6c7a\u3081\u305f\u578b\u306a\u3089\u5e74\u3068\u8cde\u3092\u53d6\u308c\u3001\u578b\u306e\u5916\u306a\u3089\u62fe\u3048\u306a\u3044", "entry": "\u5de6\u306e\u6587\u304b\u3089\u578b\u306b\u5408\u3046\u4e0a\u679d\u3068\u5408\u308f\u306a\u3044\u4e0b\u679d", "reason": "\u4e0d\u8981\u306a\u00d7\u3092\u9664\u304d\u3001\u4e0b\u679d\u306e\u672b\u5c3e\u300e\u62fe\u3048\u306a\u3044\u300f\u3067\u7d50\u679c\u304c\u5b8c\u7d50\u3059\u308b\u3002\u300e\u578b\u306e\u5916\u300f\u306f\u88dc\u8db3\u306a\u3057\u3067\u3082\u8ffd\u3048\u308b\u3002", "result": "pass"},

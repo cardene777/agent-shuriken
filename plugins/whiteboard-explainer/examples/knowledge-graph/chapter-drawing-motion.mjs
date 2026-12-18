@@ -56,7 +56,7 @@ const entranceOrder = {
     ['example', '', 'slots person place thing type'],
     ['source person place thing', 'place-edge thing-edge'],
     ['source mismatch/mismatch-1*', 'mismatch/mismatch-0*', 'pattern pair-person pair-object read-out'],
-    ['author proposal author-paper', 'tool try'],
+    ['author proposal author-paper', 'tool try method-tool'],
     ['manual', 'known/known-0-rim* known/known-1-rim*', 'known', '', 'example search'],
     ['top pattern', 'new-source pair-person pair-object left right relation'],
     ['known pattern discover again', 'dipre', 'snowball', 'source-rule'],

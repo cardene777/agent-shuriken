@@ -118,7 +118,11 @@ export function drawingGeometry(words: Props['words'], title: string, chapterLab
       routeSamples: stroke.connectorRoute && Array.from({length: 33}, (_, i) =>
         getPointAtLength(stroke.connectorRoute!, getLength(stroke.connectorRoute!) * i / 32)),
       judgment: stroke.tool === kinds.judgment,
+      judgmentSamples: stroke.tool === kinds.judgment && stroke.path && Array.from({length: 21}, (_, i) =>
+        getPointAtLength(stroke.path!.d, getLength(stroke.path!.d) * i / 20)),
       groupScope: stroke.groupScope,
+      iconName: stroke.mark?.iconName,
+      paperFor: stroke.paperFor,
       sourceText: stroke.mark?.kind === 'text' && stroke.mark.material,
       outlinePoints: anchorOutline(stroke),
       annotation: stroke.annotation,

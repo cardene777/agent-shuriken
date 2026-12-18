@@ -58,7 +58,8 @@
       "read-out-0": ["pair-person-0-rim", "pair-object-0-rim"]
     },
     "6": {
-      "author-paper-0": ["author-0", "proposal-0-sheet"]
+      "author-paper-0": ["author-0", "proposal-0-sheet"],
+      "method-tool-0": ["proposal-0-sheet", "tool-1"]
     },
     "7": {
       "known-2": ["known-0-rim", "known-1-rim"],

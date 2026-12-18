@@ -9,7 +9,7 @@ import {boardInk, computer, documentStack, highlightedSentence, judgmentStroke, 
 import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
 import {enclosure, leftLabel, pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
 import {writingWidth, type IconName} from '../../engine/src/videos/whiteboard/kit';
-import {boardContrast} from '../../engine/src/videos/styles-v2/board-typography.cjs';
+import {boardContrast, detachedPunctuation} from '../../engine/src/videos/styles-v2/board-typography.cjs';
 import {kinds} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
 import {freeDrawingProblems} from '../../engine/scripts/free-drawing-artwork.cjs';
 import {arrow, part, type Piece} from '../free-drawing/drawings';
@@ -17,7 +17,7 @@ import {arrow, part, type Piece} from '../free-drawing/drawings';
 type Ink = EntityKind | 'ink';
 type Quote = Array<[string, EntityKind?]>;
 type Mark =
-  | ['text' | 'introduced-label', string, number, number, number?, Ink?]
+  | ['text' | 'text-left' | 'introduced-label', string, number, number, number?, Ink?]
   | ['box', string, number, number, number, Ink?, IconName?, {size: number; height: number}]
   | ['quote', Quote, number, number, number]
   | ['doc', string, Quote, number, number, number, string?, number?]
@@ -35,7 +35,9 @@ const color = (kind: Ink = 'ink') => kind === 'ink' ? boardInk : entityPalette[k
 const path = (...commands: (string | number)[]) => commands.join(' ');
 
 function sentence(id: string, pieces: Quote, x: number, y: number, size: number, start = 0) {
-  const text = highlightedSentence(id, pieces.map(([word]) => word), x, y, [], size)
+  const words = pieces.map(([word]) => word);
+  if (detachedPunctuation(words)) throw new Error(id + ': write Japanese punctuation with the preceding word');
+  const text = highlightedSentence(id, words, x, y, [], size)
     .map((stroke, i) => ({...stroke, id: id + '-' + (start + i)}));
   const typed = new Map(pieces.flatMap(([word, kind]) => kind ? [[word, kind] as const] : []));
   const washes = sentenceTypeHighlights(text, typed, true).map(wash => {
@@ -49,6 +51,7 @@ function sentence(id: string, pieces: Quote, x: number, y: number, size: number,
 function makeMark(id: string, mark: Mark): Piece[] {
   switch (mark[0]) {
     case 'text': return [letter(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5]))];
+    case 'text-left': return [leftLabel(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5]))];
     case 'introduced-label': return [{...letter(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5])), annotation: true}];
     case 'box': {
       const [, text, x, y, width, kind, icon, {size, height} = {size: 37, height: 74}] = mark;

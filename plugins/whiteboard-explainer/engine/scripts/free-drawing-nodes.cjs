@@ -1,8 +1,14 @@
 const {rectGap} = require('./page-artwork.cjs');
 const {documentCountSpelling} = require('./script-terms.cjs');
 
-const nonNodeRoles = new Set(['heading', 'label', 'slot', 'list-item']);
+const nonNodeRoles = new Set(['heading', 'label', 'slot', 'list-item', 'comparison-cell']);
 const maximumGap = 120;
+const rimSuffix = /-(?:rim|border)$/u;
+const japaneseSpacing = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3001\u3002\u300d][\p{Zs}\t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{N}\u3001\u3002\u300c])|\p{N}[\p{Zs}\t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/u;
+const boardDelimiter = /(?:\s\u30fb|\u30fb\s|[\p{L}\p{N}]\s*[:\uff1a]\s*[\p{L}\p{N}]|[\p{Script=Han}\p{Script=Hiragana}]\u30fb[\p{Script=Han}\p{Script=Hiragana}])/u;
+const spelledCount = /(?:[\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+|[\uff10-\uff19]+)\u3064/u;
+const scoreNames = /^(?:\u78ba\u304b|\u8981\u78ba\u8a8d)$/u;
+const entityKinds = /^(?:\u4eba|\u5834\u6240|\u7269|\u8cde|\u5e74)$/u;
 
 function floatingNodeProblems(geometry, bindings, declarations = []) {
   const problems = [];
@@ -13,7 +19,7 @@ function floatingNodeProblems(geometry, bindings, declarations = []) {
     const attached = new Set(Object.entries(bindings[part] ?? {}).flatMap(([connector, ends]) =>
       ink.get(connector)?.connector ? ends.slice(0, 2) : []));
     for (const [id, outline] of ink) {
-      const base = id.replace(/-(?:rim|border)$/u, '');
+      const base = id.replace(rimSuffix, '');
       if (base === id) continue;
       boxes++;
       if (attached.has(id)) continue;
@@ -21,9 +27,18 @@ function floatingNodeProblems(geometry, bindings, declarations = []) {
       const reviewed = declarations.filter(([page, box]) => page === part && box === id);
       const [, , role, subject] = reviewed[0] ?? [];
       const target = ink.get(subject);
+      const mutualLabel = rimSuffix.test(subject ?? '') && ['heading', 'label'].includes(role) &&
+        declarations.some(([page, box, otherRole, anchor]) =>
+          page === part && box === subject && anchor === id && ['heading', 'label'].includes(otherRole));
+      const alignedCell = role !== 'comparison-cell' || (outline.bounds && target?.bounds &&
+        Math.abs(outline.bounds.x - target.bounds.x) <= 8 &&
+        Math.abs(outline.bounds.width - target.bounds.width) <= 8 &&
+        declarations.some(([page, box, otherRole, anchor]) =>
+          page === part && box === subject && anchor === id && otherRole === 'comparison-cell'));
       const valid = reviewed.length === 1 && nonNodeRoles.has(role) && target &&
         !target.marker && !subject.startsWith(base + '-') && subject !== base &&
-        outline.bounds && target.bounds && rectGap(outline.bounds, target.bounds) <= maximumGap;
+        alignedCell && outline.bounds && target.bounds &&
+        rectGap(outline.bounds, target.bounds) <= (mutualLabel ? 36 : maximumGap);
       if (valid) used.add(reviewed[0]);
       else problems.push({part, id, message: 'Box has no bound connection or visibly attached non-node role'});
     }
@@ -37,24 +52,40 @@ function floatingNodeProblems(geometry, bindings, declarations = []) {
 
 function distanceToInk(box, stroke) {
   if (!stroke.bounds) return Infinity;
-  return stroke.routeSamples?.length
-    ? Math.min(...stroke.routeSamples.map(point => rectGap(box, {...point, width: 0, height: 0})))
+  const samples = stroke.routeSamples?.filter(Boolean);
+  return samples?.length
+    ? Math.min(...samples.map(point => rectGap(box, {...point, width: 0, height: 0})))
     : rectGap(box, stroke.bounds);
 }
 
-function drawingClarityProblems(geometry) {
+function drawingClarityProblems(geometry, bindings = {}) {
   const problems = [];
   let checked = 0;
   for (const [part, groups] of geometry.entries()) {
     const byId = new Map(groups.map(group => [group.id, group]));
     const groupsByInk = new Map(groups.flatMap(group => group.strokes.map(stroke => [stroke.id, group])));
     const all = groups.flatMap(group => group.strokes).filter(stroke => !stroke.marker && stroke.bounds);
+    const connected = new Set(Object.entries(bindings[part] ?? {})
+      .filter(([id]) => all.some(stroke => stroke.id === id && stroke.connector))
+      .flatMap(([, ids]) => ids.slice(0, 2)));
     const add = (stroke, message) => problems.push({part, id: stroke.id, message});
     const usable = stroke => !stroke.marker && stroke.bounds && !stroke.judgment;
     for (const group of groups) {
-      if (group.id === 'chapter-title') continue;
       const strokes = group.strokes.filter(stroke => !stroke.marker && stroke.bounds);
       const declared = (group.attachesTo ?? []).flatMap(id => byId.get(id)?.strokes ?? []).filter(usable);
+      const tool = strokes.find(stroke => stroke.iconName === 'tool');
+      if (tool && declared.some(stroke => stroke.paperFor) && !strokes.some(stroke => connected.has(stroke.id))) {
+        add(tool, 'A tool shown with a method needs a drawn connection to the method');
+      }
+      if (tool) {
+        const name = strokes.find(stroke => stroke.text);
+        const captions = groups.filter(candidate => candidate.attachesTo?.includes(group.id) &&
+          !candidate.strokes.some(stroke => stroke.connector))
+          .flatMap(candidate => candidate.strokes.filter(stroke => stroke.text && stroke.bounds));
+        if (name && captions.some(caption => Math.abs(caption.bounds.x - name.bounds.x) > 8)) {
+          add(tool, 'The illustration name and description need the same left edge');
+        }
+      }
       for (const stroke of strokes) {
         const {id, text, bounds, sourceText, judgment} = stroke;
         const content = text?.content?.trim();
@@ -62,18 +93,40 @@ function drawingClarityProblems(geometry) {
           if (/(?:\u3068\u3057\u3066\u3082|\u3053\u3068\u3082|\u3051\u308c\u3069|\u5834\u5408\u3082|\u9055\u3044\u3082|\u9055\u3048\u3082|\u8aa4\u7b54\u3082)[\u3002\uff01!]?$/u.test(content)) {
             add(stroke, 'Board sentence ends before its claim is complete');
           }
-          if (content.match(documentCountSpelling)) {
-            add(stroke, 'Use the caption spelling 3\u3064\u306e\u6587\u66f8');
-          }
         }
-        if (sourceText && /(?:^|[^\x00-\x7f])[\p{Zs}\t]+(?=[^\x00-\x7f]|$)|^[\p{Zs}\t]/u.test(text.content)) {
-          add(stroke, 'Extra space in a Japanese source sentence');
+        if (content && (content.match(documentCountSpelling) || spelledCount.test(content))) {
+          add(stroke, 'Use Arabic digits for enumerated board counts');
         }
+        if (text && (japaneseSpacing.test(text.content) ||
+            (sourceText && /^\p{Zs}|\p{Zs}$/u.test(text.content)) ||
+            boardDelimiter.test(text.content))) {
+          add(stroke, 'Join Japanese prose without inserted spacing or separator marks');
+        }
+        if (content && scoreNames.test(content) && !strokes.some(candidate =>
+          [id + '-rim', id + '-border'].includes(candidate.id)) &&
+          strokes.some(candidate => candidate !== stroke && candidate.text &&
+            Math.abs(bounds.y - candidate.bounds.y) <= (text.size ?? 36) * .65 &&
+            rectGap(bounds, candidate.bounds) < (text.size ?? 36) * 1.5)) {
+          add(stroke, 'A score needs its own badge or a distinct aligned line');
+        }
+        if (judgment && stroke.judgmentSamples?.length) {
+          const crossing = all.find(other => other !== stroke && other.text && stroke.judgmentSamples.some(point =>
+            point && point.x > other.bounds.x + 2 && point.x < other.bounds.x + other.bounds.width - 2 &&
+            point.y > other.bounds.y + 2 && point.y < other.bounds.y + other.bounds.height - 2));
+          if (crossing) add(stroke, 'Judgment mark crosses board text: ' + crossing.id);
+        }
+        if (group.id === 'chapter-title') continue;
         if (!judgment && (!text || sourceText || /-line-\d+$/u.test(id))) continue;
         const arrow = id.endsWith('-label') && strokes.find(candidate =>
           candidate.connector && candidate.id === id.slice(0, -6));
         const ownOutline = strokes.find(candidate => [id + '-rim', id + '-border'].includes(candidate.id));
         if (ownOutline && !judgment) continue;
+        if (content && entityKinds.test(content)) {
+          const subject = [...strokes, ...declared].find(candidate => rimSuffix.test(candidate.id) &&
+            !all.some(other => other.id.startsWith(candidate.id.replace(rimSuffix, '') + '-quote-')) &&
+            rectGap(bounds, candidate.bounds) <= 62);
+          if (!subject) add(stroke, 'A kind label needs to sit by its named node');
+        }
         const rowSlots = strokes.filter(candidate => /-(?:rim|border)$/u.test(candidate.id) &&
           rectGap(bounds, candidate.bounds) <= 112 &&
           Math.abs(bounds.y + bounds.height / 2 - candidate.bounds.y - candidate.bounds.height / 2) <= 14);

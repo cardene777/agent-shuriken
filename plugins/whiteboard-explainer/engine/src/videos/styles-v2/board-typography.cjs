@@ -11,4 +11,8 @@ function boardContrast(ink, paper) {
   return (luminance(channels(paper)) + .05) / (luminance(channels(ink)) + .05);
 }
 
-module.exports = {boardFont, boardContrast, minimumBoardContrast};
+function detachedPunctuation(fragments) {
+  return fragments.some(text => /^[\u3001\u3002]+$/u.test(text));
+}
+
+module.exports = {boardFont, boardContrast, minimumBoardContrast, detachedPunctuation};
