@@ -68,7 +68,7 @@ export function buildReviewModel(panels, settings = {}, localHref = () => null, 
       return {file, digest, spoken, sources:ids, url};
     });
     const closing = pages.at(-1).spoken;
-    const recap = config.recap === undefined ? closing[0] : closing[config.recap - 1];
+    const recap = clean(config.summary) || closing[(config.recap ?? 1) - 1]?.replace(/^まとめると、/u, '');
     const hero = pages[(config.representative ?? firstContent(pages)) - 1];
     if (!recap || !hero) throw new Error('Select an existing recap sentence and representative image');
     return {id:chapter.id, number:chapter.number, name:chapter.title, short:clean(config.short) || chapter.title,

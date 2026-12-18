@@ -50,6 +50,7 @@
 
 `intake.json`の`review.title`に作品の題を入れます。
 `review.chapters`に章の識別子ごとに、タブの短い題`short`、手法名の札`tags`、代表の頁番号`representative`、最後の頁から取るまとめの文番号`recap`を指定できます。
+`review.chapters.<id>.summary`に全体のカードで使う紹介を1文で指定できます。省略した場合はまとめの文を使い、文頭の「まとめると、」を外します。
 頁番号と文番号は1から数えます。
 `review.sources`には、構成で引用した出典ごとに、確かめた資料名`label`、著者や組織`publisher`、年`year`、比較の条件`tested`、結果`result`を書けます。
 確認ページの表示を直した後や動画ができた後は、`--review-only`で確認ページだけを更新します。

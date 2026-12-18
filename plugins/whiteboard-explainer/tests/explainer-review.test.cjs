@@ -31,6 +31,19 @@ test('the review uses one title, a spoken recap and linked evidence for every us
   assert.throws(() => buildReviewModel(panels, {title:'First / Second'}), /joining chapter titles/u);
 });
 
+test('overview summaries override the closing cue without changing the displayed narration', async () => {
+  const {buildReviewModel} = await import('../engine/scripts/explainer-review.mjs');
+  const panels = fixture();
+  const closing = 'まとめると、Closing First.';
+  panels[0].lines[1].text = closing;
+  panels[0].images[1].spoken = [closing];
+  const fallback = buildReviewModel(panels).chapters[0];
+  assert.equal(fallback.recap, 'Closing First.');
+  const custom = buildReviewModel(panels, {chapters:{overview:{summary:'An alternate summary.',recap:3}}}).chapters[0];
+  assert.equal(custom.recap, 'An alternate summary.');
+  assert.deepEqual(custom.pages[1].spoken, [closing]);
+});
+
 test('review generation rejects missing stills, swapped images and altered narration', async () => {
   const {buildReviewModel} = await import('../engine/scripts/explainer-review.mjs');
   const missing = fixture();
