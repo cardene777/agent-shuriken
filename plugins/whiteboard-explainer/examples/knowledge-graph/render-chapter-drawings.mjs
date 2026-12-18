@@ -71,7 +71,7 @@ function reviewPage(chapter, parts, folder) {
     '<!doctype html><html lang="ja"><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
     '<title>' + escape(chapter.title) + '</title>',
-    '<style>' + css + '\n.ink img{width:100%;height:auto}.narration{margin:.4em 0}.structure{font-weight:600}</style>',
+    '<style>' + css + '</style>',
     '<body><main><header><h1>' + escape(chapter.title) + '</h1></header>',
     ...parts.map((part, i) => [
       '<section id="part-' + (i + 1) + '"><h2>' + escape(part.title) + '</h2>',
@@ -165,8 +165,8 @@ try {
     const start = problems.length;
     const chapterArt = isThird ? undefined : parts.map(part => part.art?.map(([id, attachments, ...marks]) =>
       [id, attachments, ...marks.map(resolveQuote)]) ?? null);
-    const points = (pointing[number] ?? []).map(([part, , , target, trace, emphasis], i) => ({
-      part, target, trace, emphasis, id: 'narration-point-' + i}));
+    const points = (pointing[number] ?? []).map(([part, , , target, emphasis], i) => ({
+      part, target, emphasis, id: 'narration-point-' + i}));
     const drawings = videoDrawings(isThird ? thirdWords : {}, chapter.title, `\u7b2c${number}\u7ae0`,
       isThird ? thirdHeadings : parts.map(part => part.title), chapterArt, points);
     const rendered = parts.map((part, i) => {

@@ -127,3 +127,6 @@
 | <a id="of-119"></a>OF-119 | 今の画だけを3秒見て、見出しが読めるか、図がまとまって中央にあるか、絵が何で役立つかを答える。それから前の版と比べる。 | [`first-viewer`](review-points.ja.md#first-viewer) | `review-gate.cjs` | 統合静止画の親レビュー |
 | <a id="of-120"></a>OF-120 | 色を分けない和文の例文は一続きの文字として書く。助詞や句読点の前後に余計な空きを作らない。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-camera.mjs` | 統合静止画の親レビュー |
 | <a id="of-121"></a>OF-121 | 括弧はまとまり全体の外に置き、文字にかけない。×の対象を示すときは必要な短い直線だけ使う。 | [`geometry`](review-points.ja.md#geometry) | `visual:bracket-clearance` | 統合静止画の親レビュー |
+| <a id="of-122"></a>OF-122 | マーカーは読み上げた字の下半分に引き、つなぎ線と隣の行には掛けない。 | [`ink-order`](review-points.ja.md#ink-order) | `visual:marker-clearance` | 統合静止画の親レビュー |
+| <a id="of-123"></a>OF-123 | 絵は示す物のすぐそばに置き、そこで説明に役立たない絵は外す。 | [`artwork`](review-points.ja.md#artwork) | `visual:illustration-meaning` | 統合静止画の親レビュー |
+| <a id="of-124"></a>OF-124 | 和文の述語は、強調を分けない助詞や句点と一続きに書く。 | [`lettering`](review-points.ja.md#lettering) | `visual:predicate-spacing` | 統合静止画の親レビュー |

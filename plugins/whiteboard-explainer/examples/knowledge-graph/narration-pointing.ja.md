@@ -157,15 +157,13 @@
       10,
       "follow-answer-3",
       "賞から矢印を逆に",
-      "received-0",
-      "reverse"
+      "received-0-label"
     ],
     [
       10,
       "follow-answer-4",
       "先へたどります",
-      "studies-0",
-      "forward"
+      "studies-0-label"
     ],
     [
       10,
@@ -192,22 +190,19 @@
       "walk-the-graph-3",
       "まず、問いに出てくる賞を手がかりに",
       "prize-0",
-      null,
       "context"
     ],
     [
       5,
       "walk-the-graph-4",
       "年が1903年のものを選びます",
-      "received-0",
-      "reverse"
+      "received-0-label"
     ],
     [
       5,
       "walk-the-graph-5",
       "ここで着くのは",
       "recipient-0",
-      null,
       "context"
     ],
     [
@@ -276,15 +271,13 @@
       8,
       "return-to-question-4",
       "賞から受賞者へ矢印を逆にたどり",
-      "awarded-0",
-      "reverse"
+      "awarded-0-label"
     ],
     [
       8,
       "return-to-question-4",
       "その人から研究先へ進みます",
-      "place-of-study-0",
-      "forward"
+      "place-of-study-0-label"
     ],
     [
       8,

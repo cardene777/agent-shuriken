@@ -9,7 +9,7 @@ import {boardTextMetrics} from '../../engine/src/videos/whiteboard/board/teachin
 import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
 import {BoardWipe} from '../../engine/src/videos/whiteboard/board/BoardWipe';
 import {pointingMarker} from '../../engine/src/videos/whiteboard/board/DrawingTools';
-import {kinds, markerBand, markerContrast} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
+import {kinds, markerBand, markerContrast, markerPlacementProblems} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
 import {boardContrast, boardFont} from '../../engine/src/videos/styles-v2/board-typography.cjs';
 import {part} from '../free-drawing/drawings';
 import {drawings} from './freeDrawing';
@@ -23,32 +23,15 @@ type Props = {
   words: Record<string, string>; title: string; chapterLabel: string; headings: string[];
   frames: Frame[]; actions: Action[];
   chapterArt?: Array<Group[] | null>;
-  points?: Array<{part: number; id: string; target: string; trace?: "forward" | "reverse"; emphasis?: 'context'}>;
+  points?: Array<{part: number; id: string; target: string; emphasis?: 'context'}>;
 };
 
 function addPointing(drawing: ReturnType<typeof part>[][], points: NonNullable<Props['points']>) {
-  for (const {part: page, id, target, trace, emphasis} of points) {
+  for (const {part: page, id, target, emphasis} of points) {
     const group = drawing[page]?.find(group => group.ink.some(stroke => stroke.id === target));
     const stroke = group?.ink.find(stroke => stroke.id === target);
     if (stroke?.headingInk || group?.id === 'section-heading' || group?.id === 'chapter-title') {
       throw new Error('A narration marker cannot target a heading: ' + target);
-    }
-    if (trace) {
-      if (!group || !stroke?.connectorRoute || !/^M[\d.]+ [\d.]+ H[\d.]+$/u.test(stroke.connectorRoute)) {
-        throw new Error('A traversal mark needs a straight horizontal connector: ' + target);
-      }
-      const route = stroke.connectorRoute;
-      const ends = [getPointAtLength(route, 0), getPointAtLength(route, getLength(route))];
-      const [start, end] = trace === 'reverse' ? ends.reverse() : ends;
-      if (!start || !end) throw new Error('Could not measure traversal: ' + target);
-      const width = Math.abs(end.x - start.x), height = 24;
-      const marker = pointingMarker(id, width, height);
-      group.ink.unshift({...marker, highlightFor: target,
-        extent: {x: Math.min(start.x, end.x), y: start.y - height / 2, width, height},
-        draw: progress => <g transform={`translate(${start.x} ${start.y}) scale(${Math.sign(end.x - start.x)} 1)`}>
-          {marker.draw(progress)}
-        </g>});
-      continue;
     }
     const bounds = stroke?.extent ?? (stroke && inkBounds(stroke, 1));
     if (!group || stroke?.mark?.kind !== 'text' || !bounds ||
@@ -56,6 +39,21 @@ function addPointing(drawing: ReturnType<typeof part>[][], points: NonNullable<P
       throw new Error('Pointing mark requires readable target lettering: ' + target);
     }
     const band = markerBand(bounds);
+    const pageInk = drawing[page].flatMap(({ink}) => ink);
+    const otherText = pageInk.flatMap(candidate => {
+      if (candidate === stroke || candidate.mark?.kind !== 'text') return [];
+      const rect = inkBounds(candidate, 1);
+      return rect ? [rect] : [];
+    });
+    const lines = pageInk.flatMap(candidate => {
+      const route = candidate.connectorRoute ?? (candidate.connector ? candidate.path?.d : undefined);
+      if (!route) return [];
+      const length = getLength(route);
+      return Array.from({length: Math.ceil(length / 3) + 1}, (_, i) =>
+        getPointAtLength(route, Math.min(length, 3 * i))).filter(point => point !== null);
+    });
+    const problems = markerPlacementProblems(band, bounds, otherText, lines);
+    if (problems.length) throw new Error(target + ': ' + problems.join('; '));
     const marker = pointingMarker(id, band.width, band.height);
     const paint = {...marker, extent: band, highlightFor: target, headingInk: stroke.headingInk,
       draw: (progress: number) => <g opacity={emphasis === 'context' ? .54 : 1}

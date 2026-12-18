@@ -580,6 +580,7 @@
         {
           "size": 44,
           "height": 140,
+          "lineSpacing": 63,
           "pictureAt": [267, 364]
         }
       ]
@@ -598,6 +599,7 @@
         {
           "size": 44,
           "height": 140,
+          "lineSpacing": 63,
           "pictureAt": [1221, 364]
         }
       ]

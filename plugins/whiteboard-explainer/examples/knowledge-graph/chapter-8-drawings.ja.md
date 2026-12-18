@@ -1087,7 +1087,7 @@
         276,
         "place",
         "place",
-        {"size": 50, "height": 87, "pictureHeight": 135, "pictureAt": [1420, 563]}
+        {"size": 50, "height": 87, "pictureHeight": 84, "pictureAt": [1420, 518]}
       ]
     ],
     [

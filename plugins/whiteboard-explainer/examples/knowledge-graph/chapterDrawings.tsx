@@ -21,7 +21,7 @@ type Quote = Array<[string, EntityKind?]>;
 type Mark =
   | ['text' | 'text-left' | 'introduced-label', string, number, number, number?, Ink?]
   | ['box', string, number, number, number, Ink?, IconName?,
-    {size: number; height: number; pictureHeight?: number; pictureAt?: [number, number]; pictureKind?: ReferenceDrawing}]
+    {size: number; height: number; lineSpacing?: number; pictureHeight?: number; pictureAt?: [number, number]; pictureKind?: ReferenceDrawing}]
   | ['quote', Quote, number, number, number]
   | ['doc', string, Quote, number, number, number, string?, number?]
   | ['arrow', string, 'straight' | 'arc' | 'branch' | 'merge' | 'return', Ink?, [string, number, number]?]
@@ -78,14 +78,14 @@ function makeMark(id: string, mark: Mark): Piece[] {
     case 'introduced-label': return [{...letter(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5])), annotation: true}];
     case 'box': {
       const [, text, x, y, width, kind, icon,
-        {size, height, pictureHeight = 102, pictureAt, pictureKind} = {size: 37, height: 74}] = mark;
+        {size, height, lineSpacing = size * 1.12, pictureHeight = 102, pictureAt, pictureKind} = {size: 37, height: 74}] = mark;
       const [px, py] = pictureAt ?? [x, y - (height + pictureHeight) / 2 - 14];
       const lines = text.split('\n');
       return [...(pictureKind ? [referenceIllustration(id + '-icon', pictureKind, px, py, pictureHeight, color(kind))]
         : icon ? [picture(id + '-icon', icon, px, py, pictureHeight, color(kind), text)] : []),
         enclosure(id + '-rim', x, y, width, height, color(kind)),
         ...lines.map((line, i) => letter(lines.length === 1 ? id : id + '-line-' + i,
-          line, x, y + (i - (lines.length - 1) / 2) * size * 1.12, size, color(kind)))];
+          line, x, y + (i - (lines.length - 1) / 2) * lineSpacing, size, color(kind)))];
     }
     case 'quote': return sentence(id, mark[1], mark[2], mark[3], mark[4]);
     case 'doc': {

@@ -1,6 +1,17 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {markerBand, markerContrast, toolProblems} = require('../engine/src/videos/whiteboard/board/drawingTools.cjs');
+const {markerBand, markerContrast, markerPlacementProblems, toolProblems} =
+  require('../engine/src/videos/whiteboard/board/drawingTools.cjs');
+
+test('spoken markers stay on the lower half of the intended line and clear of arrows', () => {
+  const text = {x: 10, y: 20, width: 100, height: 40};
+  const marker = markerBand(text);
+  assert.deepEqual(markerPlacementProblems(marker, text, [{x: 10, y: 62, width: 100, height: 40}], []), []);
+  assert.match(markerPlacementProblems(marker, undefined, [], []).join(), /text span/);
+  assert.match(markerPlacementProblems({...marker, y: 32}, text, [], []).join(), /lower half/);
+  assert.match(markerPlacementProblems(marker, text, [{x: 10, y: 55, width: 100, height: 40}], []).join(), /another line/);
+  assert.match(markerPlacementProblems(marker, text, [], [{x: 60, y: 50}]).join(), /connector/);
+});
 
 test('each kind uses its own drawing tool', () => {
   assert.deepEqual(toolProblems({kind: 'ink', tool: 'fine-ink'}), []);

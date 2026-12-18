@@ -1,3 +1,5 @@
+import {detachedPunctuation} from '../../engine/src/videos/styles-v2/board-typography.cjs';
+import {writingWidth} from '../../engine/src/videos/whiteboard/kit';
 import {inkBounds} from '../../engine/src/videos/whiteboard/board/boardInk';
 import {entityPalette} from '../../engine/src/videos/whiteboard/board/entityPalette';
 import {referenceIllustration} from '../../engine/src/videos/whiteboard/board/referenceIllustrations';
@@ -22,14 +24,21 @@ function label(id: string, text: string, x: number, y: number, width: number, co
 function source(id: string, w: Words, verb: string, x: number, y: number, size = 32, about = false, pointNames = true,
   alignment: 'center' | 'left' = 'center') {
   const fragments = [w.pierre, w.particleSubject, w.radium, about ? w.about : w.particleObject, verb, w.period];
-  const words = highlightedSentence(id, pointNames ? fragments : [fragments.join('')], x, y, [], size, alignment);
+  const spans = !pointNames ? [fragments.join('')] : about ? [
+    fragments[0], fragments[1], fragments[2], fragments.slice(3).join(''),
+  ] : fragments;
+  if (about && detachedPunctuation(spans)) throw new Error(id + ': attach punctuation to the predicate');
+  const words = highlightedSentence(id, spans, x, y, [], size, alignment);
   const types = new Map([[w.pierre, 'person'], [w.radium, 'thing']] as const);
   const highlights = pointNames ? sentenceTypeHighlights(words, types) : [];
   const withBounds = highlights.map(stroke => {
     const parent = words.find(word => word.id === stroke.word)!;
     return {...stroke, highlightFor: parent.id, extent: inkBounds(parent, 1)!};
   });
-  return {ink: [...withBounds, ...words], verb: pointNames ? words[4] : words[0]};
+  const predicate = inkBounds(words[about ? 3 : 4] ?? words[0], 1)!;
+  const prefix = about ? writingWidth(w.about, size) : 0;
+  return {ink: [...withBounds, ...words], verb: pointNames ? words[4] : words[0],
+    verbSpan: {...predicate, x: predicate.x + prefix, width: writingWidth(verb, size)}};
 }
 
 function compactTriple(id: string, subject: string, relation: string, object: string, x: number, y: number,
@@ -139,8 +148,7 @@ function learn(w: Words): DrawingPart[] {
 }
 
 function caveat(w: Words): DrawingPart[] {
-  const {ink, verb} = source('lecture-example', w, w.lectured, 445, 94, 36, true);
-  const box = inkBounds(verb, 1)!;
+  const {ink, verbSpan: box} = source('lecture-example', w, w.lectured, 445, 94, 36, true);
   const center = box.x + box.width / 2;
   return [
     part('sentence', [], ...ink),
@@ -151,8 +159,7 @@ function caveat(w: Words): DrawingPart[] {
       judgmentStroke('lecture-cross-up', `M${center + 14} 168 L${center - 14} 196`, 6)),
     part('expected-verb', [], ...label('suspect-label', '\u300c\u767a\u898b\u3057\u305f\u300d\u306e\u4f8b\u306b\u5165\u308c\u308b', center, 251, 432, thing, 32)),
     part('person', [], ...label('scored-person', w.pierre, 181, 432, 304, person, 32)),
-    part('object', [], referenceIllustration('scored-flask', 'flask', 984, 367, 137, thing),
-      ...label('scored-object', w.radium, 785, 432, 195, thing, 32)),
+    part('object', [], ...label('scored-object', w.radium, 785, 432, 195, thing, 32)),
     part('certain', ['expected-verb', 'person', 'object'],
       arrow('certain-arrow', 'M345.00 423.00 Q510.25 355.00 675.50 423.00', 'arc', thing),
       letter('certain-verb', w.discovered, 478, 347, 32, thing),
@@ -162,7 +169,6 @@ function caveat(w: Words): DrawingPart[] {
     part('verify', ['person', 'object'],
       arrow('verify-arrow', 'M345.00 441.00 Q510.25 509.00 675.50 441.00', 'arc', boardAccent),
       letter('verify-verb', w.lectured, 472, 519, 32, boardAccent),
-      referenceIllustration('lecture-lectern', 'lectern', 343, 537, 62, thing),
       enclosure('verify-score-border', 790, 549, 395, 100, boardAccent),
       letter('verify-score', w.needsCheck, 790, 522, 30, boardAccent),
       letter('verify-context', '\u767a\u898b\u306e\u6839\u62e0\u306f\u5225\u306b\u78ba\u8a8d', 790, 568, 30, thing),
