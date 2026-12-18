@@ -31,6 +31,10 @@ if (audio !== '--reuse-audio' || !['--audit', '--proof', '--render'].includes(mo
   throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --audit|--proof|--render [--chapter number] [--voice <name>]');
 }
 const [project, previous, output] = [projectArg, previousArg, outputArg].map(path => resolve(path));
+const concurrency = workspace ? Number(process.env.WHITEBOARD_RENDER_CONCURRENCY ?? 3) : 3;
+if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 3) {
+  throw new Error('WHITEBOARD_RENDER_CONCURRENCY must be between 1 and 3');
+}
 const requireVideoSpace = () => {
   if (!workspace) return;
   const disk = statfsSync(output);
@@ -310,7 +314,7 @@ try {
     const composition = await selectComposition({...browserArgs, id: 'free-drawing', inputProps});
     await mkdir(directory, {recursive: true});
     await renderFrames({...browserArgs, composition, inputProps, outputDir: directory, muted: true,
-      concurrency: 3, imageFormat, ...(imageFormat === 'jpeg' ? {jpegQuality: 97} : {}),
+      concurrency, imageFormat, ...(imageFormat === 'jpeg' ? {jpegQuality: 97} : {}),
       onFrameUpdate: n => {
         if (n % 240 !== 0) return;
         requireVideoSpace();

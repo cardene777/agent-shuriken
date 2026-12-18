@@ -74,6 +74,8 @@ A chapter may declare one `closingTeaser` on its completed recap drawing. It sta
 
 Inspect phoneme differences at the affected word. Correct established alternate spellings only for the named word. For an actual pronunciation difference, vary kana, seed or phrase boundaries. Use the same references and style across stitched phrases. Check the pause, amplitude jump and level at each join. Keep phoneme mismatches distinct from a finding supported by unprompted local transcription of the affected words. For an explicitly authorized local review, `--allow-unverified-preview` permits the nearest remaining take, labels the track in the review player and reports the unresolved cues. Delivery checks still run and the normal verified path rejects that take.
 
+On a memory-constrained machine, finish one model run before loading another or rendering a video. Use `WHITEBOARD_RENDER_CONCURRENCY=1` for local frame rendering when swap is high.
+
 In a new authored drawing, establish both subjects before drawing their connector. Write the connector's label after the ink it names. Write a shared label after both inputs reach the destination. During motion review, inspect the incomplete drawing as well as the finished diagram to catch labels that temporarily float.
 
 Limit a fix to the reported flaw. Run the approved checks on every part, including parts outside the change. The default video check replays every camera transform and compares the decoded video with the proof. Compare every untouched part's completed proof pixels against the approved final-frame reference. Update only the references for parts whose completed artwork the change is meant to alter.
