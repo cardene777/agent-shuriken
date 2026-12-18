@@ -20,8 +20,9 @@ if (await realpath(context) !== context) throw new Error('The .context output fo
 execFileSync(process.execPath, [fileURLToPath(new URL('./scaffold.mjs', import.meta.url)), name]);
 const put = (file, value) => writeFile(join(name, file), JSON.stringify(value, null, 2) + '\n');
 await Promise.all([
-  put('intake.json', mode === 'local' ? {mode, source: folder} : {mode, theme: input}),
+  put('intake.json', {researchReview: true, ...(mode === 'local' ? {mode, source: folder} : {mode, theme: input})}),
   put('story.json', {title: '', chapters: []}),
+  put('research-inventory.json', {locations: [], records: []}),
   copyFile(new URL('./engine/templates/explainer-approvals.json', import.meta.url), join(name, 'approved.json')),
   ...(mode === 'local' ? [put('privacy.json', {privateTerms: [], prohibitedQuotes: []})] : []),
 ]);

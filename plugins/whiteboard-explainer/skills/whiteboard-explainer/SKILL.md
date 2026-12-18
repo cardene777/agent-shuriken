@@ -9,6 +9,8 @@ Talk to the user in the language they write in.
 
 ## Choose the source
 
+Before writing the script, look for earlier surveys, evaluations and decisions about the subject. Record what you searched, what each finding supports, and why any record was excluded. Resolve the [research inventory](../../docs/intake.md) before first-viewer review. Open the original paper or product report to verify its names, date, test and outcome. 調査や比較の記録は台本を書く前に探し、使い道か除外理由を記録します。
+
 - For a topic, use `start-explainer.mjs topic "<theme>" <working-folder> <slug>`. Research public primary sources such as official documentation and papers. Cite the exact source and section beside the explanation that uses it.
 - For a local implementation, use `start-explainer.mjs local <source-folder> <slug>`. Choose only the code and documentation needed to trace the mechanism. Use the local-source checks and record only relative references to those files. Keep production under the source folder’s Git-ignored `.context/`. List names and verbatim question or answer text to exclude in the local `privacy.json`. Check the narration, artwork and pointing text for these values and credential patterns before showing stills or generating audio. Keep secrets and company data out of the production and its review materials.
 
@@ -171,6 +173,8 @@ Keep the default narration as `female`. Use `--voice <name>` for an allowed loca
 When the narration names a method's researchers, draw them large inside the scene, gesturing at or holding a paper with its short title and year. Use symbolic characters with simple expressions and distinct neutral outlines. Keep names clear of shoulders and titles clear of the paper fold. A short speech bubble can clarify the gesture. Give a software tool a wrench and its name. The proof checks that the relevant figures and paper or tool appear in the scene of the naming line.
 
 Use the approved references in `story.json` and the survey for names, dates, titles, and venues. Put full paper titles in the linked references under the relevant stills. Show the researcher and paper beside the method on the board.
+
+Name each study or case in the narration. Say who published it, when, what was tested, what it was compared with and what they observed. Put the method or title, publisher and year on a source tag visibly tied to the test and result. A product report without a measured outcome can establish the demonstrated use. Use numbers only when the primary source identifies the dataset, measure and comparison. 台詞で題か手法名、出した所、年、試したことと結果を述べ、板の出典札を方法と結果に結びます。
 
 Use the scene list in `engine/templates/scene-list.html` as the review handout. Keep its contents sidebar, chapter dropdown, and language switch. Preserve the chapter and scene numbers from their positions in `story.json`, including on partial exports.
 

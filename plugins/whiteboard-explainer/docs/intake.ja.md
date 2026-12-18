@@ -16,6 +16,20 @@
 
 ## 台本から静止画まで
 
+台本を書く前に、題材に近い調査、比較、採用の記録を探します。
+`research-inventory.json`の`locations`に探した先を書き、見つけた記録ごとに`name`、採用か除外かを示す`status`、`reason`、採用した出典のIDを並べる`usedBy`を書きます。
+採用は`used`と参照先を、除外は`excluded`と理由を書きます。
+何も見つからなければ、探した先を記録し、`records`は空にします。
+章のファイルを書いた後、初見役へ渡す前に、プラグインのフォルダで`node engine/scripts/research-evidence.cjs <作業フォルダ>`を実行します。
+
+論文や事例を説明する頁ごとに、章の`evidence`へ`source`、`part`、`name`、`publisher`、`year`、`tested`、`result`、`boardTest`、`boardResult`を書きます。
+最初の説明頁の`part`は1です。
+試したことと結果はその頁の台詞に入れます。
+題か手法名と出した所と年を出典札に書き、試したことと結果の板の字を`boardTest`と`boardResult`に記します。
+説明の横に一次資料へのリンクと該当箇所を置きます。
+論文や事例を個別に説明しない章の`evidence`は空にします。
+新しい作業フォルダでは検査が働き、既存の作業フォルダでは`intake.json`の`researchReview`を有効にすると働きます。
+
 作業フォルダで依存パッケージを入れます。
 `free-drawing-chapters.json`に各章の`story`、`plan`、`artwork`、`motion`、`reviewLog`を記入します。
 `story.json`は題と空の`chapters`を持つ一覧とし、章は個別の章ファイルに置きます。

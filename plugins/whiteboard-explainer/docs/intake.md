@@ -8,6 +8,10 @@ To add a chapter that applies a public method to a local implementation, set `lo
 
 ## Authoring
 
+Before script review, fill in `research-inventory.json` with the locations checked and a record for each earlier survey, test or decision found. Each record has a `name`, `status` (`used` or `excluded`), `reason` and `usedBy` array of source IDs. A used record needs at least one source ID used by the project. An excluded record needs an explanation and an empty array. An empty records array is valid after checking the recorded locations and finding nothing. After writing the chapter files and before first-viewer review, run `node engine/scripts/research-evidence.cjs <workspace>` from the plugin directory.
+
+For each paper or case the chapter teaches, give `chapter.evidence` an entry with `source`, `part` (first teaching page is 1), `name`, `publisher`, `year`, `tested`, `result`, `boardTest` and `boardResult`. Use phrases from the corresponding narration for the test and result. Put the name, publisher, year and shorter test and outcome labels on the board. Keep a source link and exact section beside the explanation. If a chapter teaches no individual studies or cases, use an empty array. New workspaces enable these checks. Existing workspaces can enable them with `researchReview` in `intake.json`.
+
 Install the engine dependencies in the workspace. List one entry per chapter in `free-drawing-chapters.json` with its `story`, `plan`, `artwork`, `motion` and `reviewLog` filenames. Number chapters from 1. Keep `story.json` as the project index with an empty `chapters` array so the authored chapter manifest supplies the chapters.
 
 - The chapter file holds the title, `openingCaptions`, scenes with verbatim cues, and source references. Define field terms in `terms.json` with their first-use cue and definition.

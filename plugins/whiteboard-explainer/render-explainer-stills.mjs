@@ -9,6 +9,7 @@ import {auditLocal, checkChapterRecap, checkPlannedCaption, loadIntake, usesLoca
 import {requireChapterStepReview} from './engine/scripts/review-gate.cjs';
 import {checkProjectTerms} from './engine/scripts/script-terms.cjs';
 import {checkAuthoredIllustrations, checkStillCopy, checkStillLabelGroups} from './engine/scripts/still-editorial.cjs';
+import {checkResearchEvidence, checkResearchInventory} from './engine/scripts/research-evidence.cjs';
 import {headingProblems} from './engine/scripts/free-drawing-reading-order.cjs';
 import {checkConnectorEnds} from './engine/scripts/check-connector-ends.cjs';
 import {drawingClarityProblems, floatingNodeProblems} from './engine/scripts/free-drawing-nodes.cjs';
@@ -24,6 +25,7 @@ if (!entries.length || entries.some((entry, i) => entry.chapter.number !== i + 1
   throw new Error('List the authored chapters in consecutive order, starting at chapter one');
 }
 checkProjectTerms(project, true);
+checkResearchInventory(project, intake, entries.map(entry => entry.chapter));
 const json = async file => JSON.parse(await readFile(join(project, file), 'utf8'));
 const points = await json('pointing.json');
 const roles = await json('box-roles.json');
@@ -49,6 +51,7 @@ try {
     const lines = authoredLines(chapter);
     const motion = await authoredDrawingMotion(project, entry, lines, {}, {local: true});
     checkAuthoredIllustrations(motion.chapterArt);
+    checkResearchEvidence(chapter, motion.plan, motion.chapterArt, intake);
     const scanned = validateSources(project, chapter, motion.plan, motion.chapterArt);
     const recap = checkChapterRecap(motion.plan, motion.chapterArt);
     const captionWidth = Math.max(...lines.map(line => checkPlannedCaption(line.text)));

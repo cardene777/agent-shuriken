@@ -148,3 +148,5 @@
 | <a id="of-140"></a>OF-140 | 質問が何を必要とするかを矢印で示し、補足の対象を線や囲みで示す。比較する方法ごとに入口と結果を描く。 | [`visual-meaning`](review-points.ja.md#visual-meaning) | `check-connector-ends.cjs`, `visual:direction-and-purpose` | 情報を取り出す手法の静止画の確認 |
 | <a id="of-141"></a>OF-141 | 途中の点を通る道筋を最後まで描き、並びの絵と大きさをそろえる。 | [`complete-visual-groups`](review-points.ja.md#complete-visual-groups) | `visual:route-completeness` | 情報を取り出す手法の静止画の再確認 |
 | <a id="of-142"></a>OF-142 | 意味の分からない括弧は外す。残すときは何をまとめるかを示し、枝を対象に届かせる。 | [`complete-visual-groups`](review-points.ja.md#complete-visual-groups) | `visual:bracket-purpose` | 情報を取り出す手法の静止画の再確認 |
+| <a id="of-143"></a>OF-143 | 論文や事例を名指しし、出した所と年を板に書く。何を試してどうなったかを台詞で述べ、数と比較の条件は一次資料で照合する。 | [`named-evidence`](review-points.ja.md#named-evidence) | `research-evidence.cjs`, `still-editorial.cjs`, `visual:source-facts` | 情報を取り出す手法の出典確認 |
+| <a id="of-144"></a>OF-144 | 台本を書く前に手元の調査や確定した比較を探す。使える記録を出典に結び、使わなかった記録には理由を書く。 | [`prior-research`](review-points.ja.md#prior-research) | `research-evidence.cjs` | 情報を取り出す手法の出典確認 |

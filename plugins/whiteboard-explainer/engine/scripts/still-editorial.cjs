@@ -12,6 +12,9 @@ function checkStillCopy(lines, headingsAndLabels, aliases = {}) {
     }
     if (sentenceBoundary.test(text)) throw new Error(id + ': use one sentence per cue');
     if (pictureCommentary.test(text)) throw new Error(id + ': explain the subject instead of describing the diagram');
+    if (/(?:ある|元の|先行の)(?:論文|研究|事例)(?:では|によると)/u.test(text)) {
+      throw new Error(id + ': name the source instead of introducing an unnamed study');
+    }
     const count = text.match(kanjiCount)?.[0];
     if (count) throw new Error(id + ': write quantities with Arabic digits: ' + count);
   }
