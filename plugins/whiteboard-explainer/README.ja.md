@@ -10,14 +10,18 @@
 
 ```bash
 node scaffold.mjs "/path/to/new-explainer" --example knowledge-graph
+node setup-runtime.mjs "/path/to/new-explainer"
 cd "/path/to/new-explainer"
-pnpm install --ignore-scripts
 npm run storyboard
 npm run check:boards
 npm run stills
 ```
 
 `out/review/index.html`を開きます。静止画と一緒に渡すには、`out/review`フォルダを丸ごとコピーします。題材を自分で書く時は`--example knowledge-graph`を外します。日本語の見本では、キュリー夫妻について書かれた3つの短文からグラフを作り、文書をまたぐ問いに答えます。グラフを作って使うまでの4段と、それぞれの手法も描きます。[出典一覧](examples/knowledge-graph/notes.md)を参照できます。
+
+描画の依存パッケージは`~/.local/share/whiteboard-explainer/node`に1組だけ置きます。変更する場合は`WHITEBOARD_NODE_HOME`で指定します。音声の実行環境とモデルと参照音声は、共有の`WHITEBOARD_VOICE_HOME`に置きます。既定は`~/.local/share/whiteboard-explainer/voices`です。手元で使う書き起こしモデルも、その下の`transcription/`に置きます。
+
+`node engine/scripts/scratch.mjs size <作業フォルダー>`で一時データの容量を確認でき、`node engine/scripts/scratch.mjs clean <作業フォルダー>`で終了済みの処理の残りを削除できます。描画処理は終了時にコマ、途中の動画、束ねた描画コードを削除します。削除の対象は`.context/whiteboard-tmp/`内の終了済み処理に限ります。承認した静止画、完成動画、採用した音声、時刻と確認の記録は残します。
 
 場面や章を指定して描画するには、`npm run stills`に`-- --scene <scene-id>`か`-- --chapter <chapter-id>`を渡します。
 同じ確認ページに描画済みの場面が残り、ドロップダウンで章を切り替えられます。

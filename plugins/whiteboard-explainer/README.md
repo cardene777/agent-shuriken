@@ -10,8 +10,8 @@ From the installed plugin directory, run:
 
 ```bash
 node scaffold.mjs "/path/to/new-explainer" --example knowledge-graph
+node setup-runtime.mjs "/path/to/new-explainer"
 cd "/path/to/new-explainer"
-pnpm install --ignore-scripts
 npm run storyboard
 npm run check:boards
 npm run stills
@@ -35,6 +35,10 @@ For Japanese narration, install uv and FFmpeg (including ffprobe), start AivisSp
 ## Requirements and data
 
 The engine uses Node.js 20 or later, pnpm, React, TypeScript, and Remotion. The local dependency install contacts the npm registry. Remotion may download a compatible Chromium browser and render binaries on first use. Set `WHITEBOARD_CHROME` to a compatible local browser executable if one is already available.
+
+`setup-runtime.mjs` reuses one installation in `~/.local/share/whiteboard-explainer/node`. Override it with `WHITEBOARD_NODE_HOME`. The workspace link supports its npm scripts without copying dependencies. Voice setup uses the shared `WHITEBOARD_VOICE_HOME` (default `~/.local/share/whiteboard-explainer/voices`) for the inference environment, models and reference clips. Keep any local transcription model there under `transcription/`.
+
+Use `node engine/scripts/scratch.mjs size <workspace>` to see temporary bytes and `node engine/scripts/scratch.mjs clean <workspace>` to clear abandoned jobs. The production renderer clears its own frames, temporary video and bundle on exit. Cleanup is limited to inactive jobs in `.context/whiteboard-tmp/`. It preserves approved frames, final videos, chosen clips, cue times and review records.
 
 The scaffold copies only plugin files into a new directory. Project commands read `story.json` and the local drawing code. They write the storyboard, review page, stills, and any explicitly requested video under `out/`. The commands do not upload the project or send it to a service. The browser and review pages can use local system fonts.
 

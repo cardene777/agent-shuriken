@@ -1,6 +1,7 @@
 """Tests for the Japanese narration gate. Run with the voice setup Python."""
 
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -13,6 +14,25 @@ sys.path.insert(0, str(PLUGIN / "engine/scripts"))
 from voice_phonemes import phones, reading_verdict, word_phones
 from voice_reading import load_readings, prepare, words
 from voice_render import STYLE, VoiceRuntime, verify_line, voice_profile
+from voice_setup import voice_home
+
+
+class VoiceStorageTest(unittest.TestCase):
+    def test_voice_install_cannot_use_a_project_copy_or_follow_a_scratch_link(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            temporary = root / ".context" / "old-inference"
+            temporary.mkdir(parents=True)
+            with patch.dict(os.environ, {"WHITEBOARD_VOICE_HOME": str(temporary)}):
+                with self.assertRaisesRegex(ValueError, "shared voice installation"):
+                    voice_home()
+            shared = root / "shared"
+            shared.mkdir()
+            with patch.dict(os.environ, {"WHITEBOARD_VOICE_HOME": str(shared)}):
+                self.assertEqual(voice_home(), shared.resolve())
+                (shared / "inference").symlink_to(temporary, target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, "shared voice installation"):
+                    voice_home()
 
 
 class ReadingsTest(unittest.TestCase):

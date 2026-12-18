@@ -7,6 +7,7 @@ import {voiceHome, voiceVideoName} from './engine/scripts/narration.cjs';
 import {loadIntake} from './engine/scripts/explainer-intake.cjs';
 import {requireChapterStepReview, requireIntakeStillApproval} from './engine/scripts/review-gate.cjs';
 import {checkFreeDrawingVideo} from './engine/scripts/check-free-drawing-video.cjs';
+import {finishScratch, startScratch} from './engine/scripts/scratch.mjs';
 
 const [workspace, number, voice, action, ...extra] = process.argv.slice(2);
 const draft = extra[0] === '--allow-unverified-preview';
@@ -39,9 +40,14 @@ if (action === 'check') {
   const input = join(audio, 'ch' + number + '-lines.json');
   const output = join(audio, 'ch' + number + '-clips.json');
   await write(input, authoredLines(chapter));
-  execFileSync(join(voiceHome(), 'inference/bin/python'),
-    [fileURLToPath(new URL('./engine/scripts/voice_render.py', import.meta.url)), '--voice', voice, input, output],
-    {stdio: 'inherit'});
+  const scratch = await startScratch(project);
+  try {
+    execFileSync(join(voiceHome(), 'inference/bin/python'),
+      [fileURLToPath(new URL('./engine/scripts/voice_render.py', import.meta.url)), '--voice', voice, input, output],
+      {stdio: 'inherit', env: {...process.env, WHITEBOARD_SCRATCH: scratch}});
+  } finally {
+    await finishScratch(scratch);
+  }
   await write(report, {voice, clips: JSON.parse(await readFile(output, 'utf8'))});
 } else {
   if (action === 'video') {

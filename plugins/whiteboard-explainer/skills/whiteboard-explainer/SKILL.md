@@ -5,6 +5,17 @@ description: Build a hand-drawn whiteboard explainer with a storyboard, a captio
 
 # Whiteboard Explainer
 
+Use one shared Node installation (`WHITEBOARD_NODE_HOME`) and one shared voice installation
+(`WHITEBOARD_VOICE_HOME`). Keep these outside the workspace. Reuse the existing runtime, model,
+decoder, phoneme recognizer and references. Keep a local transcription model in the same voice
+installation when pronunciation review needs it. Do not create a workspace-specific dependency copy.
+
+Leave frames, temporary encodes, bundles and unused synthesis candidates in the job scratch directory
+under `.context/whiteboard-tmp/`. The render commands clear it when they exit and remove abandoned
+jobs when the next run starts. Inspect or clean this directory with
+`node engine/scripts/scratch.mjs size <workspace>` or `node engine/scripts/scratch.mjs clean <workspace>`.
+Preserve approved stills, final videos, chosen audio, cue records and review records.
+
 Talk to the user in the language they write in.
 
 ## Choose the source
@@ -141,7 +152,7 @@ Keep the text that teaches the method. Show source sentences in full when demons
 1. Before planning any board, follow the `structure` of the `explaining` skill. If `musubi` is available, run `musubi check` before reading and stop if it fails. Open `explaining` by name and read the file it names for `structure`. If it is absent, use one running example and the chapter order below.
 2. Use the source route above to open a workspace. Keep its chapter files and artifacts together.
 3. Record each chapter's question and handoff in its authored story file. Show the problem, the action that solves it, and what changes. Keep captions verbatim to speech. Read the spoken script for jumps, then check what each line lets the viewer see.
-4. Run `pnpm install --ignore-scripts` from the project folder. Use shapes, figures, arrows and markers to show the mechanism of each part. Put explanations and first-use definitions in the narration and captions.
+4. Run `node setup-runtime.mjs <workspace>` from the installed plugin to share one Node dependency installation. Use shapes, figures, arrows and markers to show the mechanism of each part. Put explanations and first-use definitions in the narration and captions.
 5. Render and inspect every natural-size drawing with the [review skill](../whiteboard-review/SKILL.md). Return the unified stills page first.
 6. Record the owner's reviewed chapter, round, page hash and project-specific reference in that workspace's `approved.json`. Reuse the approved drawing parts and compare new chapters against that project's approved frames.
 7. After the owner approves the stills, use `render-explainer.mjs` to create the verified local narration and the two motion proofs. Run the motion review before exporting either video. Run `check:video` and visually review both exports before handing them back.

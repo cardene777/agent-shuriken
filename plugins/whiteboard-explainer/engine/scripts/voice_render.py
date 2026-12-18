@@ -210,7 +210,7 @@ def build(root, voice, lines, output, retain_closest=False):
     results, failures = {}, []
     runtime = recognizer = None
 
-    with tempfile.TemporaryDirectory(dir=cache) as scratch:
+    with tempfile.TemporaryDirectory(dir=os.environ.get("WHITEBOARD_SCRATCH", cache)) as scratch:
         for line in lines:
             try:
                 speech, expected = prepare(line["text"], table)
@@ -241,7 +241,7 @@ def build(root, voice, lines, output, retain_closest=False):
                                            corrections, wav, trials, closest)
                     if verified is False:
                         saved = cache / f"{key}.unverified.wav"
-                        closest.replace(saved)
+                        shutil.copyfile(closest, saved)
                         failures.append(f'{line["id"]}: phonemes differ after four retries')
                         results[line["id"]] = {"text": line["text"], "file": str(saved),
                                                "trials": trials, "acoustic": {"status": "mismatch"}}
@@ -249,10 +249,12 @@ def build(root, voice, lines, output, retain_closest=False):
                     with wave.open(str(wav)) as stream:
                         seconds = stream.getnframes() / stream.getframerate()
                     record = {"seconds": seconds, "sha256": file_digest(wav), "trials": trials}
-                    wav.replace(clip)
-                    staged = wav.with_suffix(".json")
-                    staged.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
-                    staged.replace(metadata)
+                    with tempfile.TemporaryDirectory(dir=cache) as commit_folder:
+                        staged = Path(commit_folder) / "clip"
+                        shutil.copyfile(wav, staged)
+                        staged.replace(clip)
+                        staged.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+                        staged.replace(metadata)
                 verdict = record["trials"][-1]
                 results[line["id"]] = {**record, "text": line["text"], "file": str(clip),
                                        "speechInput": line.get("speechInput"),
@@ -305,7 +307,8 @@ def main():
     args = parser.parse_args()
     root = voice_home()
     os.umask(0o077)
-    os.environ.setdefault("HF_HOME", str(root / "hf"))
+    os.environ["HF_HOME"] = str(root / "hf")
+    os.environ["HF_HUB_CACHE"] = str(root / "hf/hub")
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
     lines = json.loads(args.input.read_text())

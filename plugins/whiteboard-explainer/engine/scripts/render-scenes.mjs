@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, rename, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {renderFrames, selectComposition} from '@remotion/renderer';
@@ -10,6 +10,7 @@ import titles from './check-titles.cjs';
 import narration from './narration.cjs';
 import deliveryCheck from './check-delivery-encode.cjs';
 import {withRenderer} from './render-project.mjs';
+import {finishScratch, startScratch} from './scratch.mjs';
 
 const options = process.argv.slice(2);
 const reuse = options.includes('--reuse-audio');
@@ -31,7 +32,7 @@ const board = videoBoards.find(board => board.id === chapter.id);
 const original = board.timeline;
 const dir = script('../out/video/');
 await mkdir(dir, {recursive: true});
-const staging = await mkdtemp(join(dir, '.render-'));
+const staging = await startScratch(script('../'));
 
 try {
   const output = join(staging, name);
@@ -62,7 +63,7 @@ try {
       const approved = reuse ? ['--reuse-report', narration.sidecar(join(dir, name))] : [];
       execFileSync(python, [script('./voice_render.py'), '--voice', voice, ...approved, input, result], {
         stdio: 'inherit',
-        env: {...process.env, PYTHONDONTWRITEBYTECODE: '1', HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'},
+        env: {...process.env, WHITEBOARD_SCRATCH: staging, PYTHONDONTWRITEBYTECODE: '1', HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'},
       });
     } catch (error) {
       if (error.code === 'ENOENT') throw new Error('Voice setup missing. Run npm run voice:setup.');
@@ -122,6 +123,6 @@ try {
   if (lines.length) await rename(narration.sidecar(output), narration.sidecar(destination));
   if (!scene) await rename(titles.openingReportPath(output), titles.openingReportPath(destination));
 } finally {
-  await rm(staging, {recursive: true, force: true});
+  await finishScratch(staging);
 }
 console.log('Wrote out/video/' + name);

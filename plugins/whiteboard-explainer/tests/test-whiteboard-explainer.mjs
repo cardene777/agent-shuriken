@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
-import {access, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile} from 'node:fs/promises';
+import {access, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -158,7 +158,7 @@ try {
   });
   await check('scaffold-to-scene-list', async () => {
     await setup(fresh);
-    run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts'], fresh);
+    run('node', [path.join(installed, 'setup-runtime.mjs'), fresh], scratch);
     command(fresh, 'typecheck');
     const storyFile = path.join(fresh, 'story.json');
     const story = await json(storyFile);
@@ -211,7 +211,7 @@ try {
   });
   await check('knowledge-graph-example', async () => {
     await setup(example, '--example', 'knowledge-graph');
-    await symlink(path.join(fresh, 'node_modules'), path.join(example, 'node_modules'), 'dir');
+    run('node', [path.join(installed, 'setup-runtime.mjs'), example], scratch);
     const story = await json(path.join(example, 'story.json'));
     assert.equal(story.lang, 'ja');
     assert.deepEqual(story.chapters.map(chapter => chapter.id), ['what-is-a-graph', 'extract-with-rules']);

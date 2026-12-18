@@ -1,8 +1,10 @@
 import {createHash} from 'node:crypto';
-import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, symlink, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {finishScratch, startScratch} from './scratch.mjs';
+import {sharedNode} from './shared-node.mjs';
 
 const flags = new Map();
 for (let index = 2; index < process.argv.length; index += 2) {
@@ -15,7 +17,7 @@ for (let index = 2; index < process.argv.length; index += 2) {
 
 const engine = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const project = resolve(flags.get('--project') ?? engine);
-const require = createRequire(join(project, 'package.json'));
+const {require, modules} = await sharedNode(project);
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const {createElement} = require('react');
 const {renderToStaticMarkup} = require('react-dom/server');
@@ -31,9 +33,10 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const families = {illustrations: 'イラスト', icons: '図標'};
 const registries = Object.fromEntries(await Promise.all(Object.keys(families).map(async family =>
   [family, await readJson(join(engine, 'src/videos/whiteboard/board', 'generated-' + family + '.json'))])));
-const temp = await mkdtemp(join(project, '.parts-gallery-'));
+const temp = await startScratch(project);
 
 try {
+  await symlink(modules, join(temp, 'node_modules'), 'dir');
   const bundle = join(temp, 'gallery.cjs');
   await build({entryPoints: [join(engine, 'src/videos/whiteboard/board/partsGallery.tsx')], outfile: bundle,
     platform: 'node', bundle: true, packages: 'external', jsx: 'automatic', logLevel: 'warning',
@@ -136,5 +139,5 @@ ${sections.join('')}<details id="samples"><summary>組み合わせ例</summary><
     console.log(`Wrote ${output} (${assets.length} definitions)`);
   }
 } finally {
-  await rm(temp, {recursive: true, force: true});
+  await finishScratch(temp);
 }

@@ -1,7 +1,7 @@
 import {execFileSync, spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createReadStream, statfsSync} from 'node:fs';
-import {mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, readdir, rename, symlink, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -9,6 +9,8 @@ import {auditListBullets, cameraTimeline, connectorPhrases, fps, markerPhrases} 
 import {approvedChapterMotion, authoredDrawingMotion, chapterMarkerPhrases, phraseAlignment} from './chapter-drawing-motion.mjs';
 import {readingSeries} from './reading-series.mjs';
 import {checkReadingOrder, headingProblems, resolveAnnotations} from '../../engine/scripts/free-drawing-reading-order.cjs';
+import {finishScratch, startScratch} from '../../engine/scripts/scratch.mjs';
+import {sharedNode} from '../../engine/scripts/shared-node.mjs';
 
 const bundledExample = dirname(fileURLToPath(import.meta.url));
 const engine = resolve(bundledExample, '../../engine');
@@ -41,7 +43,7 @@ const requireVideoSpace = () => {
   if (disk.bavail * disk.bsize < 10_000_000_000) throw new Error('Less than 10 GB of disk space remains');
 };
 requireVideoSpace();
-const require = createRequire(join(project, 'package.json'));
+const {require, modules} = await sharedNode(project);
 const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
@@ -51,6 +53,7 @@ const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/c
 const {rgbFrame} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {afterPauseEdits, readingTargetsFor, spokenInkPlan, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
 const {narrationQuality} = require(join(engine, 'scripts/narration-quality.cjs'));
+const {checkDeliveryEncode} = require(join(engine, 'scripts/check-delivery-encode.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
 const {floatingNodeProblems, drawingClarityProblems} = require(join(engine, 'scripts/free-drawing-nodes.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
@@ -125,11 +128,11 @@ if (workspace) {
 const proofName = voiceVideoName(`ch${chapter.number}-free-motion.mp4`, name).slice(0, -4);
 const proof = join(output, 'review', proofName);
 await mkdir(proof, {recursive: true});
-const scratch = await mkdtemp(join(output, '.free-drawing-'));
-const metadataBundle = await mkdtemp(join(project, '.free-drawing-'));
+const scratch = await startScratch(output);
 let browser;
 try {
-  const module = join(metadataBundle, 'geometry.cjs');
+  await symlink(modules, join(scratch, 'node_modules'), 'dir');
+  const module = join(scratch, 'geometry.cjs');
   await build({entryPoints: [entry], outfile: module, bundle: true, platform: 'node',
     packages: 'external', jsx: 'automatic'});
   const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel, headings, motion?.chapterArt, points);
@@ -305,7 +308,7 @@ try {
   console.log(`${timeline.frames.length} unique frames, ${(timeline.length / fps).toFixed(2)} seconds`);
   const serveUrl = await bundle({entryPoint: entry, outDir: join(scratch, 'bundle'),
     enableCaching: false, webpackOverride: config => ({
-    ...config, resolve: {...config.resolve, modules: [join(project, 'node_modules'), 'node_modules']},
+    ...config, resolve: {...config.resolve, modules: [modules, 'node_modules']},
   })});
   browser = await openBrowser('chrome', {browserExecutable: process.env.WHITEBOARD_CHROME || null});
   const browserArgs = {serveUrl, puppeteerInstance: browser};
@@ -376,6 +379,7 @@ try {
       ffmpeg.once('error', fail);
       ffmpeg.once('exit', code => code === 0 ? ok() : fail(new Error('Video encoding failed: ' + code)));
     });
+    checkDeliveryEncode(encoded);
     await writeFile(encoded + '.opening.json', JSON.stringify({
       opening: [chapterLabel, chapter.title], caption: lines[0].text, sha256: await hash(encoded),
     }) + '\n');
@@ -395,7 +399,9 @@ try {
   }
   }
 } finally {
-  await browser?.close({silent: true});
-  await rm(metadataBundle, {recursive: true});
-  await rm(scratch, {recursive: true});
+  try {
+    await browser?.close({silent: true});
+  } finally {
+    await finishScratch(scratch);
+  }
 }

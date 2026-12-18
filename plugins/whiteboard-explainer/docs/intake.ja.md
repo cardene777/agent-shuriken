@@ -36,7 +36,9 @@
 論文や事例を個別に説明しない章の`evidence`は空にします。
 新しい作業フォルダでは検査が働き、既存の作業フォルダでは`intake.json`の`researchReview`を有効にすると働きます。
 
-作業フォルダで依存パッケージを入れます。
+`node setup-runtime.mjs <作業フォルダー>`で共有の依存パッケージを使います。
+音声の実行環境とモデルは共有の`WHITEBOARD_VOICE_HOME`に置きます。
+途中のコマや動画は`.context/whiteboard-tmp/`に置き、処理の終了時か次の開始時に削除します。
 `free-drawing-chapters.json`に各章の`story`、`plan`、`artwork`、`motion`、`reviewLog`を記入します。
 `story.json`は題と空の`chapters`を持つ一覧とし、章は個別の章ファイルに置きます。
 

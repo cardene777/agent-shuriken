@@ -19,7 +19,8 @@ try {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  await cp(source, staging, {recursive: true});
+  await cp(source, staging, {recursive: true, filter: file =>
+    !['node_modules', '.context', 'out'].includes(path.basename(file))});
   await cp(story, path.join(staging, 'story.json'));
   if (example) {
     await cp(new URL('notes.md', exampleDir), path.join(staging, 'notes.md'));

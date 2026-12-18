@@ -1,6 +1,6 @@
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
-import {mkdir, mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, realpath, symlink, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {authoredLines, freeDrawingChapters} from './engine/scripts/authored-chapter.cjs';
@@ -14,6 +14,8 @@ import {headingProblems} from './engine/scripts/free-drawing-reading-order.cjs';
 import {checkConnectorEnds} from './engine/scripts/check-connector-ends.cjs';
 import {drawingClarityProblems, floatingNodeProblems} from './engine/scripts/free-drawing-nodes.cjs';
 import {writeExplainerReview} from './engine/scripts/explainer-review.mjs';
+import {finishScratch, startScratch} from './engine/scripts/scratch.mjs';
+import {sharedNode} from './engine/scripts/shared-node.mjs';
 
 const [workspace, ...options] = process.argv.slice(2);
 const chapterOption = options.find(option => /^--chapter=[1-9]\d*$/u.test(option));
@@ -58,12 +60,13 @@ async function renderStills() {
 const points = await json('pointing.json');
 const roles = await json('box-roles.json');
 const {preferredLabels} = await json('terms.json');
-const require = createRequire(join(project, 'package.json'));
+const {require, modules} = await sharedNode(project);
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const example = fileURLToPath(new URL('./examples/knowledge-graph/', import.meta.url));
 const chapterLabel = number => '\u7b2c' + number + '\u7ae0';
-const scratch = await mkdtemp(join(project, '.drawing-'));
+const scratch = await startScratch(project);
 try {
+  await symlink(modules, join(scratch, 'node_modules'), 'dir');
   const module = join(scratch, 'drawings.cjs');
   await build({stdin: {contents: "export {videoDrawings,drawingGeometry} from './freeDrawingVideo.tsx'; " +
     "export {stillDrawing} from './chapterDrawings.tsx';", resolveDir: example},
@@ -166,7 +169,7 @@ try {
   }
   console.log('Checked ' + audit.length + ' drawings');
 } finally {
-  await rm(scratch, {recursive: true, force: true});
+  await finishScratch(scratch);
 }
 }
 

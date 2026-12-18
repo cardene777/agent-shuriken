@@ -1,6 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
-import {mkdir, mkdtemp, rm} from 'node:fs/promises';
+import {mkdir} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {renderStill, selectComposition} from '@remotion/renderer';
 import storyModel from './story.cjs';
@@ -11,6 +11,7 @@ import review from './make-pages.cjs';
 import compositionReview from './composition-review.cjs';
 import legacyAudit from './check-still-bitmap.cjs';
 import {withRenderer} from './render-project.mjs';
+import {finishScratch, startScratch} from './scratch.mjs';
 
 const story = storyModel.readStory();
 const selected = storyModel.selectStory(story, process.argv.slice(2), 'stills');
@@ -23,7 +24,7 @@ const chapters = compositionReview.compositionScope(story.chapters, selected.cha
 const scenes = chapters.flatMap(chapter => chapter.scenes);
 const hashes = fingerprints.sceneHashes(story.chapters, revision);
 await mkdir(stillsDir, {recursive: true});
-const staging = await mkdtemp(resolve(stillsDir, '..', '..', '.stills-'));
+const staging = await startScratch(resolve(stillsDir, '../../..'));
 const rendered = [];
 const proofFiles = [];
 try {
@@ -84,5 +85,5 @@ try {
     writeSceneList(story);
   });
 } finally {
-  await rm(staging, {recursive: true, force: true});
+  await finishScratch(staging);
 }
