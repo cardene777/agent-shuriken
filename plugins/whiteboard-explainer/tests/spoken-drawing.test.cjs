@@ -37,6 +37,20 @@ test('one final next-chapter teaser can hold completed ink without exempting a t
     {closingTeaser: 'hint', lines: [...lines, {id: 'extra', text: '説明に戻ります。'}]}), /must end the chapter/u);
   assert.throws(() => spokenInkPlan(geometry, paths, {}, [], {},
     {closingTeaser: 'hint', lines: [lines[0], {...lines[1], text: 'この説明を続けます。'}]}), /must end the chapter/u);
+  assert.throws(() => spokenInkProblems(cues, drawing.concat({part: 0, id: 'extra', start: 72, end: 78}),
+    clips, 30, [], {}, plan.teaser), /preceding completed drawing/u);
+});
+
+test('a nonfinal chapter teaser must continue the preceding emphasis on the same drawing', () => {
+  const geometry = [[{id: 'board', strokes: [{id: 'drawing'}]}]];
+  const paths = [{lines: [['intro', 'board'], ['recap'], ['hint'], ['final']]}];
+  const emphasis = {recap: {targets: ['board'], reason: 'Explain the diagram'},
+    hint: {targets: ['board'], reason: 'Continue the same diagram', carryFrom: 'recap'}};
+  const lines = [{id: 'intro', text: '図を描きます。'}, {id: 'recap', text: '同じ図を振り返ります。'},
+    {id: 'hint', text: 'この使い方は第3章で見ます。'}, {id: 'final', text: '最後に確かめます。'}];
+  const plan = spokenInkPlan(geometry, paths, {}, [], emphasis, {closingTeaser: 'hint', lines});
+  assert.deepEqual(plan.teaser, {cue: 'hint', part: 0, needs: ['drawing']});
+  assert.deepEqual(plan.missing.map(({id}) => id), ['final']);
 });
 
 test('unverified takes require explicit preview permission and remain distinguishable from transcription', () => {
