@@ -2,7 +2,17 @@
 
 本文の既定は48画素です。倍率を変える時は輪郭と文字を一緒に測り、止め画の余白を確かめます。実在の顔を写さず、輪郭としぐさで人物を描き分けます。
 
-同じ部品の静止画をまとめるには `npm run parts-gallery` を使います。
+## イラストと図標の一覧
+
+生成用のプロジェクトで `npm run parts-gallery` を実行すると、現在の絵や図標、組み合わせ例を `out/review/parts.html` にまとめます。
+絵の定義を変えたら一覧も作り直します。定義を足すときは `scripts/parts-gallery-labels.json` に日本語名と何を表すかを書きます。
+
+使いたい絵が登録に無ければ[白板イラスト生成のスキル](../skills/whiteboard-illustration-creation/SKILL.md)を使います。
+正面か真横の線画を生成して中心線を取り出し、`--candidates <file>` で板と同じ描画を確かめます。絵だけで何かを判別でき、承認済みの絵と線や見え方がそろった候補だけを登録します。
+
+ナレッジグラフの例では、プラグインのフォルダーで `node examples/knowledge-graph/render-chapter-drawings.mjs <project> --asset-usage` を実行し、出力を保存します。一覧の命令に `--usage <file>` で渡すと、使われている章と頁の見出しが出ます。この集計は静止画と動画を書き換えません。
+
+`--blind <folder>` で絵に番号だけを付けた用紙を作ります。初見役には用紙だけを渡し、絵だけを見て何かを答えてもらいます。回答を受け取ってから `key.json` で照合します。用紙の `signature` と、番号 `number`、回答原文 `answer`、正誤 `correct` を含む `answers` の配列を `--review <file>` で渡します。単体で判別できなかった絵と、使われていない定義に印が付きます。プラグインの命令を直接使うときは、生成用プロジェクトを `--project <folder>`、出力先を `--output <file>` で指定できます。
 
 ## 外部の線画
 

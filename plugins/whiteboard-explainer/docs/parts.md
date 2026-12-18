@@ -2,7 +2,15 @@
 
 Body text defaults to 48 px. When scaling a drawing, measure its outline and lettering together in the resting view. Use neutral outlines and gestures to distinguish researchers without modelling real faces.
 
-Run `npm run parts-gallery` to render the same parts together.
+## Illustration and icon gallery
+
+Run `npm run parts-gallery` from a scaffolded project to assemble the current illustrations, icons and parts into `out/review/parts.html`. Rebuild the gallery whenever a definition changes. Add its Japanese name and meaning to `scripts/parts-gallery-labels.json` when adding a definition.
+
+Follow [whiteboard illustration creation](../skills/whiteboard-illustration-creation/SKILL.md) when a subject is missing. Preview traced paths in the actual renderer with `--candidates <file>` and use the registration check before sharing the updated gallery.
+
+For the knowledge graph example, run `node examples/knowledge-graph/render-chapter-drawings.mjs <project> --asset-usage` from the plugin folder and save its JSON output. Pass it as `--usage <file>` to the gallery command so every definition lists its chapter and page headings. The usage pass reads the drawings without rewriting stills or video.
+
+Run the gallery command with `--blind <folder>` to produce numbered sheets. Give a first viewer only the sheets and ask them to identify every image without seeing its name or context. After collecting the answers, use `key.json` to match the numbers and keep the literal replies. Pass `--review <file>` with the sheet signature and an `answers` array containing each `number`, `answer` and `correct`. The page marks misidentified pictures and definitions that no page uses. Use `--project <folder>` for an existing scaffold's dependencies when running the plugin script directly, and `--output <file>` to select another output file.
 
 ## Reference illustrations
 

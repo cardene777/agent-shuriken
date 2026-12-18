@@ -3,9 +3,11 @@ import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const [projectArg, ...args] = process.argv.slice(2);
+const [projectArg, ...options] = process.argv.slice(2);
+const usageOnly = options.includes('--asset-usage');
+const args = options.filter(option => option !== '--asset-usage');
 if (!projectArg || args.some(value => !/^[1-9]\d*$/u.test(value))) {
-  throw new Error('Usage: render-chapter-drawings.mjs <scaffolded-project> [chapter-number]');
+  throw new Error('Usage: render-chapter-drawings.mjs <scaffolded-project> [chapter-number] [--asset-usage]');
 }
 
 const project = resolve(projectArg);
@@ -139,6 +141,7 @@ try {
   const {paths} = await import('./free-drawing-camera.mjs');
   const problems = [];
   const chapters = [];
+  const uses = [];
   const numbers = args.length ? args : ['1','2','3','4','5','6','7','8'];
   for (const number of numbers) {
     const reviewed = freeDrawingChapters(example).find(item => item.chapter.number === Number(number));
@@ -169,6 +172,16 @@ try {
       part, target, emphasis, id: 'narration-point-' + i}));
     const drawings = videoDrawings(isThird ? thirdWords : {}, chapter.title, `\u7b2c${number}\u7ae0`,
       isThird ? thirdHeadings : parts.map(part => part.title), chapterArt, points);
+    if (usageOnly) {
+      for (const [index, groups] of drawings.entries()) {
+        const strokes = groups.flatMap(group => group.ink);
+        uses.push({chapter: Number(number), chapterTitle: chapter.title, page: parts[index].title,
+          illustrations: [...new Set(strokes.flatMap(stroke =>
+            'referenceLibrary' in stroke && stroke.illustrationKind ? [stroke.illustrationKind] : []))],
+          icons: [...new Set(strokes.flatMap(stroke => stroke.mark?.iconName ? [stroke.mark.iconName] : []))]});
+      }
+      continue;
+    }
     const rendered = parts.map((part, i) => {
       try {
         const invalidHeading = headingProblems(part.title, [], part.questionHeading);
@@ -192,7 +205,9 @@ try {
     chapters.push({number, title: chapter.title, parts: rendered, folder});
   }
   if (problems.length) throw new Error('\n' + problems.join('\n'));
-  if (!args.length) {
+  if (usageOnly) {
+    console.log(JSON.stringify(uses, null, 2));
+  } else if (!args.length) {
     const page = allChaptersPage(chapters);
     const expected = chapters.map(({number, folder, parts}) => ({
       number, pages: parts.map(({file, spoken}) => ({image: folder + '/' + file, narration: spoken.map(escape)})),

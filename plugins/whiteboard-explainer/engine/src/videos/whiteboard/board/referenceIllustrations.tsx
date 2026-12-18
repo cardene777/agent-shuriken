@@ -7,6 +7,7 @@ import peep23 from './reference-assets/peep-23.json';
 import flask from './reference-assets/flask.json';
 import medal from './reference-assets/medal.json';
 import building from './reference-assets/building-community.json';
+import generatedIllustrations from './generated-illustrations.json';
 
 const drawings = {
   'peep-bun-head': [...peep16.head.slice(0, 3), 'M90 57h1M78 75q6 5 11 -1'],
@@ -75,9 +76,11 @@ const drawings = {
     'M8 67 H29 L28 78 Q24 86 18 86 Q12 86 9 78Z M8 69 H2 Q2 79 10 79 M29 69 H36 Q36 79 28 79 M18 86 V94 M11 94 H26',
     'M82 76 L98 65 L115 76Z M85 76 V95 H112 V76 M94 80 V91 M103 80 V91 M81 95 H116',
   ],
+  ...generatedIllustrations,
 };
 
 export type ReferenceDrawing = keyof typeof drawings;
+export const referenceDrawingNames = Object.keys(drawings) as ReferenceDrawing[];
 
 export const illustrationInkWidth = 4.5;
 
@@ -93,7 +96,7 @@ export function referenceIllustration(
   const paintBleed = illustrationInkWidth + 5;
   return {
     id,
-    referenceLibrary: drawing.startsWith('peep-') ? 'Open Peeps'
+    referenceLibrary: drawing in generatedIllustrations ? 'Board' : drawing.startsWith('peep-') ? 'Open Peeps'
       : ['flask', 'medal', 'building'].includes(drawing) ? 'Tabler' : 'Board',
     illustrationKind: drawing,
     weight: 1.6,

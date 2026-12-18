@@ -92,7 +92,7 @@ For a grouping comparison, run `npm run grouping:proof -- --chapter <chapter-id>
 
 When the plan calls for a chapter recap, add loose open enclosures where they clarify the relationships. Hold the last completed drawing with the pen gone for at least 2.5 seconds and end at least one second after closing speech. Compare the final second with the approved last view. Review the board, every caption stop and the annotated camera path.
 
-Use the named engine parts for researchers, bubbles, papers, stacks, computers, sentences, slots, graph nodes and edges, pairs, result marks, tools, short connectors and labels. Each part's parameters, normal size, drawing order and still are in the [parts reference](../../docs/parts.md) and [Japanese parts reference](../../docs/parts.ja.md). Run `npm run parts-gallery` to render the full set.
+Use the named engine parts for researchers, bubbles, papers, stacks, computers, sentences, slots, graph nodes and edges, pairs, result marks, tools, short connectors and labels. Each part's parameters, normal size, drawing order and still are in the [parts reference](../../docs/parts.md) and [Japanese parts reference](../../docs/parts.ja.md). When the drawing plan needs an unregistered subject, follow [whiteboard illustration creation](../whiteboard-illustration-creation/SKILL.md) before adding it to the board. After changing a definition, regenerate the gallery from the live definitions and chapter artwork.
 
 Keep the text that teaches the method. Show source sentences in full when demonstrating extraction, retain the words in patterns, and write names and kind tags in graph nodes. Use a picture or icon where it gives the viewer information, such as a wrench for a tool.
 
