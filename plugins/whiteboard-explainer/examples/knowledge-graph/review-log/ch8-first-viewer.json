@@ -1,4 +1,4 @@
-{"round": 7, "previous": {"round": 6, "views": [
+{"round": 8, "previous": {"round": 7, "views": [
   {"file": "ch8-free-drawing/part-1.svg", "sha256": "6d3cb63c9a5f62bfb4b714fc1d4b16e94f3245d8f372455ce0a5b544d1bcacd3"},
   {"file": "ch8-free-drawing/part-2.svg", "sha256": "a8d738bc914ad4ac8d8efc5957c8b514262827451f6c8a343171fe3b27ed024a"},
   {"file": "ch8-free-drawing/part-3.svg", "sha256": "1227f725f90b3e379f1ace3adec46450aa643d1d868d2813711a7bf85ee8c614"},

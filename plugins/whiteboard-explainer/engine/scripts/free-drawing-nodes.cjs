@@ -1,14 +1,33 @@
 const {rectGap} = require('./page-artwork.cjs');
 const {documentCountSpelling} = require('./script-terms.cjs');
 
-const nonNodeRoles = new Set(['heading', 'label', 'slot', 'list-item', 'comparison-cell']);
-const maximumGap = 120;
 const rimSuffix = /-(?:rim|border)$/u;
 const japaneseSpacing = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3001\u3002\u300d][\p{Zs}\t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{N}\u3001\u3002\u300c])|\p{N}[\p{Zs}\t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/u;
 const boardDelimiter = /(?:\s\u30fb|\u30fb\s|[\p{L}\p{N}]\s*[:\uff1a]\s*[\p{L}\p{N}]|[\p{Script=Han}\p{Script=Hiragana}]\u30fb[\p{Script=Han}\p{Script=Hiragana}])/u;
 const spelledCount = /(?:[\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341]+|[\uff10-\uff19]+)\u3064/u;
 const scoreNames = /^(?:\u78ba\u304b|\u8981\u78ba\u8a8d)$/u;
 const entityKinds = /^(?:\u4eba|\u5834\u6240|\u7269|\u8cde|\u5e74)$/u;
+
+function outlinesWithinScope(outline, drawnParts, scope) {
+  const {bounds: a} = outline;
+  const {bounds: b} = scope;
+  if (!a || !b || b.height < 12 || b.width < 40) return false;
+  const center = a.x + a.width / 2;
+  const boxUnderBrace = center >= b.x - 6 && center <= b.x + b.width + 6;
+  const gap = Math.min(...[outline, ...drawnParts].filter(piece => piece.bounds)
+    .map(piece => rectGap(piece.bounds, b)));
+  return boxUnderBrace && gap <= 105;
+}
+
+function membersOnSameSide(members, {bounds}) {
+  if (!bounds || members.some(member => !member?.bounds)) return false;
+  const boxes = members.map(member => member.bounds);
+  const bottom = bounds.y + bounds.height;
+  return boxes.every(box => box.y + box.height <= bounds.y + 8) ||
+    boxes.every(box => box.y >= bottom - 8) ||
+    boxes.every(box => box.x >= bounds.x && box.y >= bounds.y &&
+      box.x + box.width <= bounds.x + bounds.width && box.y + box.height <= bottom);
+}
 
 function floatingNodeProblems(geometry, bindings, declarations = []) {
   const problems = [];
@@ -22,30 +41,25 @@ function floatingNodeProblems(geometry, bindings, declarations = []) {
       const base = id.replace(rimSuffix, '');
       if (base === id) continue;
       boxes++;
-      if (attached.has(id)) continue;
       if ([...ink.keys()].some(word => word.startsWith(base + '-quote-'))) continue;
       const reviewed = declarations.filter(([page, box]) => page === part && box === id);
-      const [, , role, subject] = reviewed[0] ?? [];
-      const target = ink.get(subject);
-      const mutualLabel = rimSuffix.test(subject ?? '') && ['heading', 'label'].includes(role) &&
-        declarations.some(([page, box, otherRole, anchor]) =>
-          page === part && box === subject && anchor === id && ['heading', 'label'].includes(otherRole));
-      const alignedCell = role !== 'comparison-cell' || (outline.bounds && target?.bounds &&
-        Math.abs(outline.bounds.x - target.bounds.x) <= 8 &&
-        Math.abs(outline.bounds.width - target.bounds.width) <= 8 &&
-        declarations.some(([page, box, otherRole, anchor]) =>
-          page === part && box === subject && anchor === id && otherRole === 'comparison-cell'));
-      const valid = reviewed.length === 1 && nonNodeRoles.has(role) && target &&
-        !target.marker && !subject.startsWith(base + '-') && subject !== base &&
-        alignedCell && outline.bounds && target.bounds &&
-        rectGap(outline.bounds, target.bounds) <= (mutualLabel ? 36 : maximumGap);
+      if (attached.has(id) && !reviewed.length) continue;
+      const [, , role, scopeId] = reviewed[0] ?? [];
+      const scope = ink.get(scopeId);
+      const members = declarations.filter(([page, , kind, target]) =>
+        page === part && kind === 'scope' && target === scopeId);
+      const sameItem = [...ink.values()].filter(stroke =>
+        stroke.item === outline.item && outline.item && !stroke.groupScope && !stroke.connector);
+      const valid = reviewed.length === 1 && role === 'scope' && scope?.groupScope &&
+        members.length >= 2 && membersOnSameSide(members.map(([, box]) => ink.get(box)), scope) &&
+        outlinesWithinScope(outline, sameItem, scope);
       if (valid) used.add(reviewed[0]);
-      else problems.push({part, id, message: 'Box has no bound connection or visibly attached non-node role'});
+      else problems.push({part, id, message: 'Box needs a bound line or a drawn grouping bracket'});
     }
   }
   for (const declaration of declarations) {
     if (!used.has(declaration)) problems.push({part: declaration[0], id: declaration[1],
-      message: 'Unused, duplicate or invalid non-node role declaration'});
+      message: 'Unused, duplicate or invalid box grouping declaration'});
   }
   return {boxes, problems};
 }

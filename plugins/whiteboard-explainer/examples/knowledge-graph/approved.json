@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "stillComparisons": {"what-is-a-graph": 4, "extract-with-rules": 4, "extract-without-patterns": 4, "read-with-learned-models": 8, "extract-with-language-models": 6, "resolve-person-names": 6, "answer-with-graph": 6, "compare-methods": 7},
+  "stillComparisons": {"what-is-a-graph": 5, "extract-with-rules": 5, "extract-without-patterns": 5, "read-with-learned-models": 9, "extract-with-language-models": 7, "resolve-person-names": 7, "answer-with-graph": 7, "compare-methods": 8},
   "stillApprovals": {
     "read-with-learned-models": {
       "decision": "waived",
@@ -36,7 +36,7 @@
     "approvedCorrection": "Separate the known-pair and new-pattern labels from the researchers below by at least one label text height."
   },
   "decisions": [
-    {"id":"no-floating-nodes","decision":"Give every graph node a bound arrow or leader. Check nodes for bound endpoints and check visible proximity for boxes, stand-alone labels, drawn notes, and judgment marks. Shared grouping must be visible in the result.","check":"noFloatingNodes","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"no-floating-nodes","decision":"Bind each framed box to a drawn arrow or leader, or include it in a drawn bracket or enclosure spanning its group. Proximity alone can only identify short unboxed labels.","check":"noFloatingNodes","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"chapter-step-review","decision":"Review generated narration, structure, drawings, motion and both videos in order. Require an independent reviewer and a first viewer in the current visual review round before advancing beyond drawings or rendered videos.","check":"chapterStepReview","phase":"sample","feature":"step-reviewed-delivery"},
     {"id":"owner-still-handoff","decision":"Share stills after both visual reviewers pass. Record the owner's approval or explicit waiver for the current still review round before rendering videos.","check":"ownerStillHandoff","phase":"sample","feature":"reviewed-still-handoff"},
     {"id":"defined-field-terms","decision":"Use established field terms in narration and on the board. Define each term in plain language at its first spoken use. Check the authored terminology list in story order, reject listed shape substitutes in narration, and keep standalone review copy in plain language before playback.","check":"definedFieldTerms","phase":"sample","feature":"free-drawing-delivery"},

@@ -10,7 +10,9 @@
       "name-b",
       "same",
       "first",
-      "second"
+      "second",
+      "name-from-first",
+      "name-from-second"
     ],
     "names-to-check-1": [
       "marie",
@@ -69,7 +71,11 @@
       "research",
       "activity",
       "alias",
-      "wife"
+      "wife",
+      "year-cell",
+      "place-cell",
+      "work-cell",
+      "alias-cell"
     ],
     "decide-identity-1": [
       "marie",
@@ -102,13 +108,16 @@
     "decide-identity-7": [
       "wife",
       "marie",
-      "match"
+      "match",
+      "match-first",
+      "match-second"
     ],
     "decide-identity-8": [
       "node",
       "sources",
       "merge-first",
-      "merge-second"
+      "merge-second",
+      "keep-originals"
     ],
     "follow-answer-1": [
       "award"
@@ -152,12 +161,20 @@
   "connectorEnds": {
     "1": {
       "first-0": [
-        "record-a-0-rim",
+        "name-a-0-rim",
         "same-0-rim"
       ],
       "second-0": [
-        "record-b-0-rim",
+        "name-b-0-rim",
         "same-0-rim"
+      ],
+      "name-from-first-0": [
+        "record-a-0-rim",
+        "name-a-0-rim"
+      ],
+      "name-from-second-0": [
+        "record-b-0-rim",
+        "name-b-0-rim"
       ]
     },
     "2": {
@@ -246,6 +263,18 @@
       "merge-second-0": [
         "marie-0-rim",
         "node-0-rim"
+      ],
+      "match-first-0": [
+        "wife-0-rim",
+        "match-0-rim"
+      ],
+      "match-second-0": [
+        "match-0-rim",
+        "marie-0-rim"
+      ],
+      "keep-originals-0": [
+        "node-0-rim",
+        "sources-0-rim"
       ]
     },
     "10": {
@@ -266,6 +295,24 @@
       "answer-path-0": [
         "trace-0-rim",
         "answer-0-rim"
+      ]
+    },
+    "6": {
+      "year-cell-0": [
+        "time-0-rim",
+        "year-0-rim"
+      ],
+      "place-cell-0": [
+        "city-0-rim",
+        "paris-0-rim"
+      ],
+      "work-cell-0": [
+        "research-0-rim",
+        "activity-0-rim"
+      ],
+      "alias-cell-0": [
+        "alias-0-rim",
+        "wife-0-rim"
       ]
     }
   },

@@ -7,7 +7,7 @@ function piece(id, x, attributes = {}) {
   return {id, bounds: {x, y: 0, width: 50, height: 30}, ...attributes};
 }
 
-test('a loose note is a floating node even with a nearby group attachment', () => {
+test('a nearby box declaration cannot excuse an unconnected box', () => {
   const geometry = [[
     {strokes: [piece('origin-rim', 0), piece('result-rim', 126), piece('path', 50, {connector: true})]},
     {attachesTo: ['origin'], strokes: [piece('note-rim', 65)]},
@@ -15,14 +15,29 @@ test('a loose note is a floating node even with a nearby group attachment', () =
   ]];
   const bindings = {0: {path: ['origin-rim', 'result-rim']}};
   assert.deepEqual(floatingNodeProblems(geometry, bindings).problems.map(({id}) => id), ['note-rim']);
-  assert.deepEqual(floatingNodeProblems(geometry, bindings, [[0, 'note-rim', 'label', 'origin-rim']]).problems, []);
+  assert.match(floatingNodeProblems(geometry, bindings, [[0, 'note-rim', 'label', 'origin-rim']]).problems[0].message,
+    /drawn grouping bracket/);
 });
 
 test('an undrawn connector or a remote subject cannot justify a box', () => {
   const geometry = [[{strokes: [piece('note-rim', 0), piece('subject', 500)]}]];
   const bindings = {0: {missing: ['note-rim', 'subject']}};
   assert.match(floatingNodeProblems(geometry, bindings, [[0, 'note-rim', 'label', 'subject']]).problems[0].message,
-    /no bound connection/);
+    /drawn grouping bracket/);
+});
+
+test('a drawn bracket groups multiple boxes only when it spans the members', () => {
+  const first = piece('first-rim', 0);
+  const second = piece('second-rim', 150);
+  const bracket = piece('brace', 0, {groupScope: true, bounds: {x: 0, y: 50, width: 200, height: 19}});
+  const declarations = [[0, first.id, 'scope', bracket.id], [0, second.id, 'scope', bracket.id]];
+  const groups = [[{strokes: [first, second, bracket]}]];
+  assert.deepEqual(floatingNodeProblems(groups, {}, declarations).problems, []);
+  bracket.bounds.width = 75;
+  assert.match(floatingNodeProblems(groups, {}, declarations).problems[0].message, /grouping bracket/);
+  bracket.bounds.width = 200;
+  groups[0][0].strokes.pop();
+  assert.match(floatingNodeProblems(groups, {}, declarations).problems[0].message, /grouping bracket/);
 });
 
 test('a warning or judgment uses its own subject, not another nearby box', () => {

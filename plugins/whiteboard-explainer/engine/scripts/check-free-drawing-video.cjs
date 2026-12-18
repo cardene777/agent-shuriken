@@ -49,9 +49,13 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
       JSON.stringify(plan.connectorEnds) !== JSON.stringify(freeDrawing.connectorEnds)) {
     throw new Error('Missing or failing replay of authored connector endpoints');
   }
-  if (!plan.clarity?.checked || plan.clarity.problems.length ||
+  if (!Array.isArray(plan.clarity?.problems) || plan.clarity.problems.length ||
       JSON.stringify(plan.clarity) !== JSON.stringify(freeDrawing.clarity)) {
     throw new Error('Missing or failing board text and label audit');
+  }
+  if (!Array.isArray(plan.nodeAudit?.problems) || plan.nodeAudit.problems.length ||
+      JSON.stringify(plan.nodeAudit) !== JSON.stringify(freeDrawing.nodeAudit)) {
+    throw new Error('Missing or failing visible box grouping audit');
   }
   if (!Array.isArray(plan.listBullets) || (chapter.number === 3 && !plan.listBullets.length) ||
       plan.listBullets.some(count => !Number.isInteger(count) || count < 2)) {

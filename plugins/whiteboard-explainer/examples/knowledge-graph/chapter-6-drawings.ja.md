@@ -9,7 +9,7 @@
       [],
       [
         "box",
-        "1つ目の記録",
+        "記録1",
         256,
         154,
         340,
@@ -26,7 +26,7 @@
       [],
       [
         "box",
-        "もう1つの記録",
+        "記録2",
         1190,
         154,
         370,
@@ -58,27 +58,27 @@
     [
       "first",
       [
-        "record-a",
+        "name-a",
         "same"
       ],
       [
         "arrow",
-        "M427 168 Q489 359 570 534",
+        "M420 291 Q488 400 570 534",
         "arc",
-        "ink"
+        "person"
       ]
     ],
     [
       "second",
       [
-        "record-b",
+        "name-b",
         "same"
       ],
       [
         "arrow",
-        "M1004 168 Q945 359 874 534",
+        "M1026 291 Q949 400 874 534",
         "arc",
-        "ink"
+        "person"
       ]
     ],
     [
@@ -90,7 +90,7 @@
         "box",
         "書かれた名前",
         256,
-        268,
+        285,
         305,
         "person",
         null,
@@ -107,9 +107,9 @@
       ],
       [
         "box",
-        "もう一方の名前",
+        "書かれた名前",
         1190,
-        268,
+        285,
         305,
         "person",
         null,
@@ -117,6 +117,30 @@
           "size": 38,
           "height": 70
         }
+      ]
+    ],
+    [
+      "name-from-first",
+      [
+        "record-a",
+        "name-a"
+      ],
+      [
+        "line",
+        "M256 194 V250",
+        "ink"
+      ]
+    ],
+    [
+      "name-from-second",
+      [
+        "record-b",
+        "name-b"
+      ],
+      [
+        "line",
+        "M1190 194 V250",
+        "ink"
       ]
     ]
   ],
@@ -775,6 +799,54 @@
           "height": 78
         }
       ]
+    ],
+    [
+      "year-cell",
+      [
+        "time",
+        "year"
+      ],
+      [
+        "line",
+        "M458 155 V206",
+        "ink"
+      ]
+    ],
+    [
+      "place-cell",
+      [
+        "city",
+        "paris"
+      ],
+      [
+        "line",
+        "M934 155 V206",
+        "ink"
+      ]
+    ],
+    [
+      "work-cell",
+      [
+        "research",
+        "activity"
+      ],
+      [
+        "line",
+        "M458 439 V490",
+        "ink"
+      ]
+    ],
+    [
+      "alias-cell",
+      [
+        "alias",
+        "wife"
+      ],
+      [
+        "line",
+        "M934 439 V490",
+        "ink"
+      ]
     ]
   ],
   [
@@ -1158,6 +1230,42 @@
         "arc",
         "person"
       ]
+    ],
+    [
+      "match-first",
+      [
+        "wife",
+        "match"
+      ],
+      [
+        "line",
+        "M275 203 V277",
+        "person"
+      ]
+    ],
+    [
+      "match-second",
+      [
+        "match",
+        "marie"
+      ],
+      [
+        "line",
+        "M275 353 V427",
+        "person"
+      ]
+    ],
+    [
+      "keep-originals",
+      [
+        "node",
+        "sources"
+      ],
+      [
+        "line",
+        "M1139 392 V460",
+        "ink"
+      ]
     ]
   ],
   [
@@ -1184,17 +1292,12 @@
         "received"
       ],
       [
-        "box",
+        "text",
         "文書2",
         438,
-        472,
-        203,
-        "ink",
-        null,
-        {
-          "size": 39,
-          "height": 70
-        }
+        460,
+        39,
+        "ink"
       ]
     ],
     [
@@ -1237,17 +1340,12 @@
         "studies"
       ],
       [
-        "box",
+        "text",
         "文書1",
         1146,
-        472,
-        203,
-        "ink",
-        null,
-        {
-          "size": 39,
-          "height": 70
-        }
+        460,
+        39,
+        "ink"
       ]
     ],
     [

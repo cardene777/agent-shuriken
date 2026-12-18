@@ -115,3 +115,4 @@
 | <a id="of-107"></a>OF-107 | 原文に限らず板の上の全ての文で和文の字間を調べる。画面に出る字は動画と同じブラウザーで確かめる。色や目印で区別しない助詞や句点は文と続けて書く。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の2回目の確認 |
 | <a id="of-108"></a>OF-108 | 見出し、ノード、文の各箇所で数を検査し、「1つ」「2つ」のように算用数字でそろえる。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の2回目の確認 |
 | <a id="of-109"></a>OF-109 | 動作と判定は札かそろった別の行で分ける。「・」、コロン、空白で項目をつながない。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-nodes.cjs` | 監修の2回目の確認 |
+| <a id="of-110"></a>OF-110 | 枠付きの箱は、相手に届く線か、関係する要素を含む囲みか括弧で結ぶ。距離だけで所属を判断できるのは、枠のない短いラベルだけとする。 | [`geometry`](review-points.ja.md#geometry) | `free-drawing-nodes.cjs` | 監修の3回目の確認 |

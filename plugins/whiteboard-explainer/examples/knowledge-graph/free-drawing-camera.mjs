@@ -15,7 +15,7 @@ export const paths = [
     ['verb-triples-1', 'quote', 'source'],
     ['verb-triples-2', 'pierre/pierre', 'radium/radium'],
     ['verb-triples-3', 'pierre', 'radium', 'discover'],
-    ['verb-triples-4', 'research', 'prize'],
+    ['verb-triples-4', 'pierre-name-link', 'radium-name-link', 'research', 'prize'],
   ]},
   {lines: [
     ['verb-triples-5', 'textrunner', 'author'], ['verb-triples-6', 'reverb', 'refinement'],

@@ -43,7 +43,10 @@ function checkConnectorEnds(geometry, actions, declared) {
         if (members.some(member => !(timeline.get(part + ':' + member.id)?.end <= begin))) {
           fail(role + ' is still being drawn or is missing: ' + end.id);
         }
-        const gap = edgeDistance(stroke.route[i], end);
+        const anchor = junction && end.routeSamples?.length
+          ? {...end, outlinePoints: end.routeSamples.filter(Boolean)}
+          : end;
+        const gap = edgeDistance(stroke.route[i], anchor);
         if (gap > (stroke.arrow && !junction ? arrowGap : leaderGap)) {
           fail(role + ' misses ' + end.id + ' by ' + gap.toFixed(1) + ' px');
         }

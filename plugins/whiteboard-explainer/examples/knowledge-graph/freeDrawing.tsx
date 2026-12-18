@@ -6,7 +6,7 @@ import {
   resultMark, sentenceTypeHighlights, symbol,
 } from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
 import {enclosure, pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
-import {arrow, markedWord, part, type DrawingPart, type Piece} from '../free-drawing/drawings';
+import {arrow, groupingBrace, leader, markedWord, part, type DrawingPart, type Piece} from '../free-drawing/drawings';
 
 export {board} from '../free-drawing/drawings';
 
@@ -51,7 +51,8 @@ function opening(w: Words): DrawingPart[] {
     part('triple', [], ...label('intro-person', w.person, 450, 100, 100, person),
       ...label('intro-verb', w.relation, 600, 100, 154),
       ...label('intro-object', w.thing, 755, 100, 100, thing),
-      letter('intro-triple-label', w.triples, 600, 175, 32)),
+      groupingBrace('intro-triple-scope', 'M447 138 Q457 154 493 154 H719 Q746 154 758 138'),
+      letter('intro-triple-label', w.triples, 600, 191, 32)),
   ];
 }
 
@@ -64,9 +65,11 @@ function extract(w: Words): DrawingPart[] {
       .map(stroke => ({...stroke, highlightFor: quote.verb.id}))),
     part('source', ['quote'], symbol('source-paper', 'paper', 35, 95, 65)),
     part('pierre', ['quote'], referenceIllustration('pierre', 'peep-curls', 245, 248, 197, person),
-      ...label('pierre-name', w.pierre, 245, 403, 307, person, 30, true)),
+      ...label('pierre-name', w.pierre, 245, 424, 307, person, 30, true)),
     part('radium', ['quote'], referenceIllustration('radium', 'flask', 680, 253, 150, thing),
       ...label('radium-name', w.radium, 680, 403, 196, thing, 30, true)),
+    part('pierre-name-link', ['pierre'], leader('pierre-caption-link', 'M245 347 V395', person)),
+    part('radium-name-link', ['radium'], leader('radium-caption-link', 'M680 328 V374', thing)),
     part('discover', ['pierre', 'radium'], arrow('extract-discover', 'M327 254 Q461 236 612 254', 'arc', thing),
       letter('discover-edge', w.discovered, 469, 207, 38)),
     part('research', ['pierre', 'radium'], ...compactTriple('research', w.marie, w.research, w.radioactivity, 245, 523)),
@@ -142,7 +145,8 @@ function caveat(w: Words): DrawingPart[] {
   return [
     part('sentence', [], ...ink),
     part('mismatch', ['sentence', 'expected-verb'],
-      pen('different-verb-mark', `M${box.x} 127 Q${center} 131 ${box.x+box.width} 127`, boardAccent, 4),
+      {...pen('different-verb-mark', `M${box.x} 127 Q${center} 131 ${box.x+box.width} 127`, boardAccent, 4), item: 'different-verb-mark'},
+      leader('lecture-reject-link', `M${center} 128 V222`, boardAccent),
       judgmentStroke('lecture-cross-down', `M${center - 14} 168 L${center + 14} 196`, 6),
       judgmentStroke('lecture-cross-up', `M${center + 14} 168 L${center - 14} 196`, 6)),
     part('expected-verb', [], ...label('suspect-label', '\u300c\u767a\u898b\u3057\u305f\u300d\u306e\u4f8b\u306b\u5165\u308c\u308b', center, 251, 432, thing, 32)),
@@ -152,13 +156,15 @@ function caveat(w: Words): DrawingPart[] {
       arrow('certain-arrow', 'M348 419 Q513 352 674 419', 'arc', thing),
       letter('certain-verb', w.discovered, 478, 347, 32, thing),
       enclosure('certain-score-border', 617, 347, 126, 46, thing),
-      ...markedWord('certain-score', w.certain, 617, 347, 29)),
+      ...markedWord('certain-score', w.certain, 617, 347, 29),
+      leader('certain-assessment-link', 'M617 399 V370', thing)),
     part('verify', ['person', 'object'],
       arrow('verify-arrow', 'M348 444 Q513 511 674 444', 'arc', boardAccent),
       letter('verify-verb', w.lectured, 472, 519, 32, boardAccent),
-      enclosure('verify-score-border', 617, 519, 126, 46, boardAccent),
-      letter('verify-score', w.needsCheck, 617, 519, 29, boardAccent),
-      letter('verify-context', '\u767a\u898b\u306e\u6839\u62e0\u306f\u5225\u306b\u78ba\u8a8d', 859, 530, 30, thing)),
+      enclosure('verify-score-border', 790, 549, 395, 100, boardAccent),
+      letter('verify-score', w.needsCheck, 790, 522, 30, boardAccent),
+      letter('verify-context', '\u767a\u898b\u306e\u6839\u62e0\u306f\u5225\u306b\u78ba\u8a8d', 790, 568, 30, thing),
+      leader('verify-assessment-link', 'M635 458 V499', boardAccent)),
   ];
 }
 
@@ -210,6 +216,7 @@ function next(w: Words): DrawingPart[] {
     part('triple', [], ...label('output-subject', w.person, 766, 133, 102, person),
       ...label('output-verb', w.relation, 906, 133, 154),
       ...label('output-object', w.thing, 1046, 133, 102, thing),
+      groupingBrace('output-triple-scope', 'M760 178 Q770 192 808 192 H1004 Q1038 192 1052 178'),
       letter('output-description', w.writeTriples, 906, 238, 30)),
   ];
 }

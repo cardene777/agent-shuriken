@@ -55,7 +55,8 @@
       "thing-edge-0": ["person-0-rim", "thing-0-rim"]
     },
     "5": {
-      "read-out-0": ["pair-person-0-rim", "pair-object-0-rim"]
+      "read-out-0": ["pair-person-0-rim", "pair-object-0-rim"],
+      "mismatch-3": ["mismatch-0-cross-down", "mismatch-1-rim"]
     },
     "6": {
       "author-paper-0": ["author-0", "proposal-0-sheet"],
@@ -104,6 +105,8 @@
     },
     "2": {
       "extract-discover": ["pierre", "radium"],
+      "pierre-caption-link": ["pierre", "pierre-name-border"],
+      "radium-caption-link": ["radium", "radium-name-border"],
       "research-relation": ["research-subject-border", "research-object-border"],
       "prize-relation": ["prize-subject-border", "prize-object-border"]
     },
@@ -125,7 +128,10 @@
     },
     "6": {
       "certain-arrow": ["scored-person-border", "scored-object-border"],
-      "verify-arrow": ["scored-person-border", "scored-object-border"]
+      "verify-arrow": ["scored-person-border", "scored-object-border"],
+      "lecture-reject-link": ["different-verb-mark", "suspect-label-border"],
+      "certain-assessment-link": ["certain-arrow", "certain-score-border", "junction"],
+      "verify-assessment-link": ["verify-arrow", "verify-score-border", "junction"]
     },
     "7": {
       "read-to-certain": ["read-web", "certain-examples-border"],

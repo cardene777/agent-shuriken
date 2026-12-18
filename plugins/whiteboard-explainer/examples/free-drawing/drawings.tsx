@@ -22,6 +22,14 @@ export function part(id: string, attachesTo: string[], ...ink: Piece[]): Drawing
   return {id, attachesTo, ink};
 }
 
+export function leader(id: string, path: string, color = boardInk): Piece {
+  return {...pen(id, path, color, 4), connector: true, connectorRoute: path};
+}
+
+export function groupingBrace(id: string, path: string, color = boardInk): Piece {
+  return {...pen(id, path, color, 4), groupScope: true};
+}
+
 export function arrow(id: string, d: string, kind = 'straight', color = boardInk): Piece {
   const design = designArrow({id, kind, d, target: id});
   if (design.proof.length < 120) throw new Error(id + ': arrow shaft shorter than 120 px');
