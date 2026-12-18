@@ -1,7 +1,16 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {checkStillCopy, checkStillLabelGroups} = require('../engine/scripts/still-editorial.cjs');
+const {checkAuthoredIllustrations, checkStillCopy, checkStillLabelGroups} = require('../engine/scripts/still-editorial.cjs');
 const {rectangleConnectorProblems} = require('../engine/scripts/connector-shape.cjs');
+
+test('ambiguous legacy artwork is rejected in newly authored stills', () => {
+  const check = mark => checkAuthoredIllustrations([null, [['item', [], mark]]]);
+  assert.throws(() => check(['box', 'source', 0, 0, 100, 'ink', 'section']), /Part 2, item: legacy artwork section/);
+  assert.throws(() => check(['illustration', 'sentence-pattern']), /legacy artwork sentence-pattern/);
+  assert.throws(() => check(['box', 'note', 0, 0, 100, 'ink', null, {pictureKind: 'sentence-pattern'}]),
+    /legacy artwork sentence-pattern/);
+  assert.doesNotThrow(() => check(['box', 'note', 0, 0, 100, 'ink', null, {pictureKind: 'sticky-note'}]));
+});
 
 test('a cue contains one sentence and uses the preferred term in headings and labels', () => {
   const aliases = {'\u30a2\u30c9\u30ec\u30b9': 'IP\u30a2\u30c9\u30ec\u30b9'};

@@ -47,6 +47,8 @@ For still review, cover the label and ask a first viewer to name what the shape 
 | <a id="relation-label-placement"></a>`relation-label-placement` | Use verb phrases for actions in recap connectors. Align parallel labels on the same side and place a shared label between its converging routes. Check that distinct return arrows keep visible separation at their destination. [OF-136](owner-feedback.md#of-136) |
 | <a id="peer-illustrations"></a>`peer-illustrations` | Set equivalent illustrations at matching size and center each above its own name. [OF-137](owner-feedback.md#of-137) |
 
+<a id="visual-meaning"></a>Use `visual-meaning` on each new still. Ask what the illustration depicts and how it explains the label or action. Check the parts gallery for legacy-only artwork. Before showing a previous version, ask which way each arrow reads, where a modifier attaches, and what each row of a method comparison returns. Verify that each row has its own starting point. [OF-139](owner-feedback.md#of-139) [OF-140](owner-feedback.md#of-140)
+
 ## 4. Motion and camera plan
 
 For several parallel relationships between the same two names, check that the separate ports are symmetric around the facing edge centers and at least 20 px apart in drawing space. The arrowheads must remain distinguishable.

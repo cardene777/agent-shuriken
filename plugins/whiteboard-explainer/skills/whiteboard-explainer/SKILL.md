@@ -98,6 +98,8 @@ Identify diagrams and essential labels the viewer must read before erasure. Reco
 
 Review each line that introduces a relationship against frames at its spoken phrase and at the end of that line. The named participants and the ink that shows their relationship must be visible by the end of the line. In a recap, show the steps the current line summarizes before introducing the next steps.
 
+Before laying out a new drawing, check the parts gallery for artwork marked for existing drawings only. The authored still check rejects those definitions. Select an illustration whose visible details explain its use here. A tool silhouette must show the operation it represents. In a comparison, give each method its own input, action and result. Place qualifiers on their own connector or on a scope that visibly includes exactly the elements they describe.
+
 Use the shared frame regions when planning the approved drawing's camera. Keep the title and caption legible and clear of the artwork shown at that point.
 
 Keep a sentence-like row compact. Neighbours stay within one text height and related source and pattern rows within two. Attach each judgment mark to its target or the line that compares its targets. Follow the [board rules](../../docs/board-rules.md).

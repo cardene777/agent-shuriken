@@ -77,7 +77,7 @@ test('both owner feedback indexes trace each unique ID to a review point and bac
     const index = readFileSync(join(docs, `owner-feedback${locale}.md`), 'utf8');
     const points = readFileSync(join(docs, `review-points${locale}.md`), 'utf8');
     const rows = [...index.matchAll(
-      /<a id="of-(\d+)"><\/a>OF-\1 \| [^|]+ \| \[`([a-z-]+)`\]\([^)]+\) \| `([^`]+)` \| [^|]+ \|/gu,
+      /<a id="of-(\d+)"><\/a>OF-\1 \| [^|]+ \| \[`([a-z-]+)`\]\([^)]+\) \| (`[^`]+`(?:, `[^`]+`)*) \| [^|]+ \|/gu,
     )];
     assert.equal(rows.length, (index.match(/\| <a id="of-/gu) ?? []).length);
     assert.ok(rows.length > 0);
@@ -87,7 +87,9 @@ test('both owner feedback indexes trace each unique ID to a review point and bac
       ids.add(id);
       const target = points.split('\n').find(line => line.includes(`<a id="${point}">`));
       assert.ok(target?.includes(`(owner-feedback${locale}.md#of-${id})`), 'missing trace for ' + id);
-      assert.match(check, /^(?:visual:[a-z-]+|[a-z][a-z.-]+\.[cm]?js|[a-z][a-z._-]+\.py)$/u);
+      for (const [, name] of check.matchAll(/`([^`]+)`/gu)) {
+        assert.match(name, /^(?:visual:[a-z-]+|[a-z][a-z.-]+\.[cm]?js|[a-z][a-z._-]+\.py)$/u);
+      }
     }
     return [...ids];
   });

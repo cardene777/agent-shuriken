@@ -1,3 +1,4 @@
+const legacyIllustrations = require('./legacy-illustrations.json');
 const sentenceEnd = /[\u3002\uff01\uff1f][\u300d\u300f\uff09]*$/u;
 const sentenceBoundary = /[\u3002\uff01\uff1f!?][\u300d\u300f\uff09\u201d"'\s]*[^\u3002\uff01\uff1f!?\u300d\u300f\uff09\u201d"'\s]/u;
 const pictureCommentary = /(?:\u3053\u306e\u56f3\u3067\u306f|\u3053\u306e\u7d75\u3067\u306f)[^\u3002]*(?:\u63cf\u304d\u307e\u3057\u305f|\u5de6\u304b\u3089\u53f3)/u;
@@ -88,4 +89,19 @@ function checkStillLabelGroups(strokes, {arrowLabels = [], illustrationPeers = [
   }
 }
 
-module.exports = {checkStillCopy, checkStillLabelGroups};
+function checkAuthoredIllustrations(artwork) {
+  for (const [part, groups] of artwork.entries()) {
+    for (const [group, , ...marks] of groups ?? []) {
+      for (const mark of marks) {
+        const icon = mark[0] === 'box' ? mark[6] : mark[0] === 'icon' ? mark[1] : null;
+        const illustration = mark[0] === 'box' ? mark[7]?.pictureKind : mark[0] === 'illustration' ? mark[1] : null;
+        const advice = legacyIllustrations.icons[icon] ?? legacyIllustrations.illustrations[illustration];
+        if (advice) {
+          throw new Error('Part ' + (part + 1) + ', ' + group + ': legacy artwork ' + (illustration ?? icon) + '. ' + advice);
+        }
+      }
+    }
+  }
+}
+
+module.exports = {checkStillCopy, checkStillLabelGroups, checkAuthoredIllustrations};

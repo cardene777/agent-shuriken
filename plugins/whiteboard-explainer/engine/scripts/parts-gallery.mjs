@@ -21,6 +21,7 @@ const {createElement} = require('react');
 const {renderToStaticMarkup} = require('react-dom/server');
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
 const labels = await readJson(join(engine, 'scripts/parts-gallery-labels.json'));
+const legacy = await readJson(join(engine, 'scripts/legacy-illustrations.json'));
 const uses = flags.has('--usage') ? await readJson(flags.get('--usage')) : null;
 const candidates = flags.has('--candidates') ? await readJson(flags.get('--candidates')) : null;
 const output = resolve(flags.get('--output') ?? join(project, 'out', 'review', 'parts.html'));
@@ -97,6 +98,7 @@ try {
         const generated = candidates?.[family]?.[id] || registries[family][id];
         const source = !generated && family === 'illustrations' && sources.get(id);
         const states = [
+          legacy[family]?.[id] ? '<span class="pill warning">既存の板書専用</span>' : '',
           uses && !pages.length ? '<span class="pill">未使用</span>' : '',
           grade && !grade.correct ? '<span class="pill warning">初見で判別できず</span>' : '',
         ].join('');

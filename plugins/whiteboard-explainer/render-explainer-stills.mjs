@@ -8,7 +8,7 @@ import {authoredDrawingMotion} from './examples/knowledge-graph/chapter-drawing-
 import {auditLocal, checkChapterRecap, checkPlannedCaption, loadIntake, usesLocalSources, validateSources} from './engine/scripts/explainer-intake.cjs';
 import {requireChapterStepReview} from './engine/scripts/review-gate.cjs';
 import {checkProjectTerms} from './engine/scripts/script-terms.cjs';
-import {checkStillCopy, checkStillLabelGroups} from './engine/scripts/still-editorial.cjs';
+import {checkAuthoredIllustrations, checkStillCopy, checkStillLabelGroups} from './engine/scripts/still-editorial.cjs';
 import {headingProblems} from './engine/scripts/free-drawing-reading-order.cjs';
 import {checkConnectorEnds} from './engine/scripts/check-connector-ends.cjs';
 import {drawingClarityProblems, floatingNodeProblems} from './engine/scripts/free-drawing-nodes.cjs';
@@ -48,6 +48,7 @@ try {
     requireChapterStepReview(project, reviewLog, chapter.id, options.length ? 4 : 3);
     const lines = authoredLines(chapter);
     const motion = await authoredDrawingMotion(project, entry, lines, {}, {local: true});
+    checkAuthoredIllustrations(motion.chapterArt);
     const scanned = validateSources(project, chapter, motion.plan, motion.chapterArt);
     const recap = checkChapterRecap(motion.plan, motion.chapterArt);
     const captionWidth = Math.max(...lines.map(line => checkPlannedCaption(line.text)));

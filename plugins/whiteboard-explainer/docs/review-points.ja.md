@@ -49,6 +49,9 @@
 | <a id="relation-label-placement"></a>`relation-label-placement` | まとめの矢印の札は動作を表す語にします。並ぶ矢印の札は同じ側にそろえ、合流にかかる共通札は線の間に置きます。別の戻り経路は矢先を離し、行き先と向きを見分けられるようにします。 [OF-136](owner-feedback.ja.md#of-136) |
 | <a id="peer-illustrations"></a>`peer-illustrations` | 同じ扱いの絵は大きさをそろえ、それぞれの札の真上に置きます。 [OF-137](owner-feedback.ja.md#of-137) |
 
+<a id="visual-meaning"></a>`visual-meaning`では、新しい絵が何に見え、その絵のどこが名前や動作を伝えるかを尋ねます。一覧で既存の板書専用とした絵は、新しい板書の検査で止めます。[OF-139](owner-feedback.ja.md#of-139) [OF-140](owner-feedback.ja.md#of-140)
+前の版を見る前に、矢印をどちらから読むか、補足が何に掛かるか、比較の各行が何を返すかを聞きます。比較する方法ごとに入口があるかも見ます。
+
 ## 4. 動きと画角
 
 同じ2つの名前を複数の関係で結ぶときは、矢じりが1つに見えないかを確認します。
