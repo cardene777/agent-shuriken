@@ -36,6 +36,8 @@ Use one teaching heading, centered at a fixed screen height in the approved 64 p
 
 Before showing a previous version, show the current still by itself for the three-second first glance. Record whether the heading is readable, whether the drawing reads as a centered group, and what the illustration represents and contributes. Record why no illustration is needed when the diagram stands on its own. A better comparison cannot turn an unsuccessful standalone reading into a pass. Keep Japanese example sentences as continuous text when they have no styled spans. Sample brackets and leaders against text bounds.
 
+At review size, have the first viewer identify where a pictured route starts, passes through and ends. Show complete endpoints and continuous links into each intermediate stop. Match the scale of illustrations that serve parallel roles. Remove any grouping bracket whose purpose is unclear. When the bracket explains a grouping, label the relationship and visibly bind its branches to the members' box edges or drawing outlines.
+
 Connect facing box sides at their centers. Use a horizontal or vertical line or a single curve with no reversal. Keep arrowhead clearance and attach statements of missing evidence to their own document with a visible leader. Mark the words the narration is explaining at their spoken phrase.
 When several distinct relations connect the same two items, use symmetric lanes at least 20 drawing px apart around the facing edge centers. Give each shaft its own arrowhead.
 

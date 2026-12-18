@@ -49,6 +49,8 @@ For still review, cover the label and ask a first viewer to name what the shape 
 
 <a id="visual-meaning"></a>Use `visual-meaning` on each new still. Ask what the illustration depicts and how it explains the label or action. Check the parts gallery for legacy-only artwork. Before showing a previous version, ask which way each arrow reads, where a modifier attaches, and what each row of a method comparison returns. Verify that each row has its own starting point. [OF-139](owner-feedback.md#of-139) [OF-140](owner-feedback.md#of-140)
 
+<a id="complete-visual-groups"></a>For `complete-visual-groups`, identify a pictured route's start, intermediate stops and end in three seconds at review size. Look for clipped or unfinished-looking lines and match the scale of equivalent illustrations. Ask what a bracket groups and where its branches land. A retained bracket needs a purpose label and visible contact with the things it groups. [OF-141](owner-feedback.md#of-141) [OF-142](owner-feedback.md#of-142)
+
 ## 4. Motion and camera plan
 
 For several parallel relationships between the same two names, check that the separate ports are symmetric around the facing edge centers and at least 20 px apart in drawing space. The arrowheads must remain distinguishable.

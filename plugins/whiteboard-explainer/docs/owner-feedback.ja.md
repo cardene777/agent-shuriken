@@ -146,3 +146,5 @@
 | <a id="of-138"></a>OF-138 | 「1枚に1つの話題」のように、台詞中の数量も算用数字で書く。 | [`narration-counts`](review-points.ja.md#narration-counts) | `still-editorial.cjs` | 試験の台本の確認 |
 | <a id="of-139"></a>OF-139 | 意味の分からない代用の絵は、物や動作が分かる絵に替える。前に指摘された絵は登録簿で新規利用を止める。 | [`visual-meaning`](review-points.ja.md#visual-meaning) | `still-editorial.cjs`, `visual:three-second-recognition` | 情報を取り出す手法の静止画の確認 |
 | <a id="of-140"></a>OF-140 | 質問が何を必要とするかを矢印で示し、補足の対象を線や囲みで示す。比較する方法ごとに入口と結果を描く。 | [`visual-meaning`](review-points.ja.md#visual-meaning) | `check-connector-ends.cjs`, `visual:direction-and-purpose` | 情報を取り出す手法の静止画の確認 |
+| <a id="of-141"></a>OF-141 | 途中の点を通る道筋を最後まで描き、並びの絵と大きさをそろえる。 | [`complete-visual-groups`](review-points.ja.md#complete-visual-groups) | `visual:route-completeness` | 情報を取り出す手法の静止画の再確認 |
+| <a id="of-142"></a>OF-142 | 意味の分からない括弧は外す。残すときは何をまとめるかを示し、枝を対象に届かせる。 | [`complete-visual-groups`](review-points.ja.md#complete-visual-groups) | `visual:bracket-purpose` | 情報を取り出す手法の静止画の再確認 |
