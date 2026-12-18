@@ -259,7 +259,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__di
   const lastSecond = checkClosingOverview(file, folder, {...last, rest: last.finished},
     spokenEndFrame(closing, clips[closing.id], fps), fps, last.id + '.png');
   auditSpokenTimeline(cues, cameraProof.actions, plan.wipes, clips, fps);
-  const idleLines = spokenInkProblems(cues, cameraProof.actions, clips, fps, plan.emphasis ?? []);
+  const idleLines = spokenInkProblems(cues, cameraProof.actions, clips, fps, plan.emphasis ?? [], freeDrawing.phraseRanges);
   if (idleLines.length) throw new Error('No explanatory ink in the first second: ' + JSON.stringify(idleLines));
   const silence = checkRenderedNarration(file, {duration: report.duration, fps,
     opening: cues[0].id === 'title' ? cues[0] : null, actions: cameraProof.actions, wipes: plan.wipes});

@@ -106,11 +106,17 @@ function spokenInkPlan(geometry, paths, markers, annotations, emphasis = {}) {
         }
         const ids = ink.map(stroke => stroke.id);
         const carryFrom = record.carryFrom;
+        const phrase = record.phrase;
+        if (phrase !== undefined && (typeof phrase !== 'string' || !phrase.trim() || carryFrom)) {
+          throw new Error('A timed emphasis needs one phrase and cannot carry between cues: ' + id);
+        }
         if (carryFrom !== undefined && (carryFrom !== previousCue ||
+            windows[carryFrom]?.phrase ||
             JSON.stringify(windows[carryFrom]?.ids) !== JSON.stringify(ids))) {
           throw new Error('Continued emphasis must keep the immediately preceding targets: ' + id);
         }
-        windows[id] = {part, ids, bounds: ink.map(stroke => stroke.bounds), ...(carryFrom && {carryFrom})};
+        windows[id] = {part, ids, bounds: ink.map(stroke => stroke.bounds),
+          ...(carryFrom && {carryFrom}), ...(phrase && {phrase})};
       }
       if (!draws && !marked && !windows[id]) missing.push({part, id, alreadyDrawn});
       previousCue = id;
@@ -120,7 +126,19 @@ function spokenInkPlan(geometry, paths, markers, annotations, emphasis = {}) {
   return {missing, windows, cues: cues.size};
 }
 
-function spokenInkProblems(cues, actions, clips, fps, emphasis = []) {
+function emphasisRange(cue, clip, fps, phrase, phraseRanges) {
+  const first = clip.speechEdit?.onset ?? 0;
+  const last = clip.speechEdit?.ends ?? clip.seconds;
+  const range = phrase ? phraseRanges?.[cue.id]?.[phrase] : [first, last];
+  if (!Array.isArray(range) || range.length !== 2 || (phrase && !clip.text?.includes(phrase)) ||
+      range.some(value => !Number.isFinite(value))) {
+    throw new Error('Temporary emphasis has no verified phrase timing: ' + cue.id);
+  }
+  return {start: cue.start + Math.ceil(Math.max(first, range[0]) * fps),
+    end: cue.start + Math.floor(Math.min(last, range[1]) * fps)};
+}
+
+function spokenInkProblems(cues, actions, clips, fps, emphasis = [], phraseRanges = {}) {
   return cues.flatMap((cue, index) => {
     const clip = clips[cue.id];
     const start = cue.start + Math.ceil((clip.speechEdit?.onset ?? 0) * fps);
@@ -139,9 +157,10 @@ function spokenInkProblems(cues, actions, clips, fps, emphasis = []) {
         throw new Error('Continued emphasis changes targets or skips a line: ' + cue.id);
       }
     }
-    if (active && (!active.ids.length || active.start !== start || active.end !== end ||
+    const interval = active && emphasisRange(cue, clip, fps, active.phrase, phraseRanges);
+    if (active && (!active.ids.length || active.start !== interval.start || active.end !== interval.end ||
         active.end <= active.start || active.ids.some(id => !actions.some(action =>
-          action.part === active.part && action.id === id && action.end <= start)))) {
+          action.part === active.part && action.id === id && action.end <= interval.start)))) {
       throw new Error('Emphasis is outside speech or precedes its target: ' + cue.id);
     }
     return first <= start + fps || active ? [] : [{cue: cue.id, delay: Number.isFinite(first) ? (first - start) / fps : null}];
@@ -245,5 +264,5 @@ function checkRenderedNarration(file, report) {
 }
 
 module.exports = {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditSpokenTimeline, auditMeasuredSilence,
-  checkRenderedNarration, spokenInkProblems, spokenInkPlan, inkSelection, readingFrames, diagramReadingFrames,
+  checkRenderedNarration, emphasisRange, spokenInkProblems, spokenInkPlan, inkSelection, readingFrames, diagramReadingFrames,
   readingTargetsFor, auditReadingWindows};

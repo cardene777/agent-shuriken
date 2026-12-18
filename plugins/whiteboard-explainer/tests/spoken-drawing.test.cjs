@@ -67,6 +67,11 @@ test('temporary emphasis names completed existing ink and lasts only for the spo
   assert.deepEqual(spokenInkProblems(cues, [action], clips, 30, [window]), []);
   assert.throws(() => spokenInkProblems(cues, [action], clips, 30, [{...window, end: 148}]), /outside speech/u);
   assert.throws(() => spokenInkProblems(cues, [{...action, end: 64}], clips, 30, [window]), /precedes its target/u);
+  const text = {recall: {...clips.recall, text: '一方、検索だけと比べます。'}};
+  const exact = {recall: {'検索だけ': [1.5, 2.3]}};
+  const phrase = {...window, phrase: '検索だけ', start: 105, end: 129};
+  assert.deepEqual(spokenInkProblems(cues, [action], text, 30, [phrase], exact), []);
+  assert.throws(() => spokenInkProblems(cues, [action], text, 30, [phrase]), /no verified phrase timing/u);
 });
 
 test('the closing hold starts at the end of speech rather than the clip padding', () => {

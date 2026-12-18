@@ -139,6 +139,11 @@ try {
   const phraseCache = join(cache, 'phrases.json');
   const cached = await json(phraseCache).catch(error => { if (error.code === 'ENOENT') return {}; throw error; });
   const spoken = structuredClone(markers);
+  for (const [id, target] of Object.entries(emphasis)) {
+    if (!target.phrase) continue;
+    if (!clips[id]?.text.includes(target.phrase)) throw new Error('Emphasis phrase is absent from ' + id);
+    (spoken[id] ??= {})[target.phrase] ??= [];
+  }
   for (const [id, phrases] of Object.entries(motion ? (motion.spokenConnectors ?? {}) : connectorPhrases)) {
     Object.assign(spoken[id] ??= {}, phrases);
   }
@@ -175,7 +180,7 @@ try {
       ...(workspace && {connectorLabelsAfterInk: true, sharedArrowLabels: motion.plan.flatMap(part =>
         (part.arrowLabels ?? []).filter(group => group.placement === 'shared').flatMap(group => group.labels))})},
     annotations, markers, readingTargetsFor(chapter, geometry));
-  const idleLines = spokenInkProblems(timeline.cues, timeline.actions, clips, fps, timeline.emphasis);
+  const idleLines = spokenInkProblems(timeline.cues, timeline.actions, clips, fps, timeline.emphasis, aligned);
   const bindings = motion?.connectorEnds ?? (await json(join(example, 'connector-ends.json')))[chapter.number];
   const roles = await json(join(example, 'box-roles.json'));
   const nodeAudit = floatingNodeProblems(geometry, bindings, roles[chapter.number]);

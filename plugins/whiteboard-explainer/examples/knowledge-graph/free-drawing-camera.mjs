@@ -1,6 +1,6 @@
 import {auditDrawingCameras, blendCamera, cameraSpans, containsBoardInk, frameIsCentered, inkEdges as edges, planDrawingCamera, readingArtIsCentered}
   from '../../engine/scripts/free-drawing-camera.cjs';
-import {auditReadingWindows, auditSpokenTimeline, diagramReadingFrames, fitSpokenDrawing, inkSelection, readingFrames, spokenEndFrame}
+import {auditReadingWindows, auditSpokenTimeline, diagramReadingFrames, emphasisRange, fitSpokenDrawing, inkSelection, readingFrames, spokenEndFrame}
   from '../../engine/scripts/spoken-drawing.cjs';
 import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
@@ -302,8 +302,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const end = closingEnd ?? speechEnd + (whole && lineIndex === visitLines.length - 1 ? 3 : settleFrames);
       const target = chapterMotion?.emphasis?.[id];
       const highlight = target && {cue:id, part, ...target,
-        start:start + Math.ceil((clip.speechEdit?.onset ?? 0) * fps),
-        end:start + Math.floor((clip.speechEdit?.ends ?? clip.seconds) * fps)};
+        ...emphasisRange({id, start}, clip, fps, target.phrase, phrases)};
       if (highlight) emphasis.push(highlight);
       const nextCue = visitLines[lineIndex + 1]?.[0];
       const continued = highlight && chapterMotion?.emphasis?.[nextCue]?.carryFrom === id ? highlight : null;
