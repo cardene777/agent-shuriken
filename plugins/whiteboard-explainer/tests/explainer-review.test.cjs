@@ -124,7 +124,8 @@ test('the same generated page rejects removal of any shared playback control', a
   }
   assert.throws(() => checkReviewHtml(page.replace(' data-tracks', ''), model, panels), /missing its voice switch/u);
   assert.throws(() => checkReviewHtml(page.replace('id="toc"', 'id="missing"'), model, panels), /contents sidebar/u);
-  assert.throws(() => checkReviewHtml(page.replace('class="stills authored-stills"', ''), model, panels), /stills, narration and sources/u);
+  assert.throws(() => checkReviewHtml(page.replace('class="stills section-stills"', ''), model, panels), /shared section grid/u);
+  assert.throws(() => checkReviewHtml(page.replace('<span class="number">1-1</span>', ''), model, panels), /matching section/u);
 });
 
 test('a second chapter review template is rejected', async () => {

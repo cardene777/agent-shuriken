@@ -89,7 +89,7 @@ const optionList = chapters => [overview, ...chapters.map((chapter, i) =>
 const sourceLink = (source, text) => source.url ? `<a href="${escape(source.url)}">${escape(text)}</a>` : escape(text);
 const sourceLabel = ({label, year}) => year ? `${label} (${year})` : label;
 const partName = (part, index) => part.title || `場面 ${index + 1}`;
-const stillFigure = (page, title, sources) => `<figure><a href="${pathLink(page.file)}" data-still><img src="${pathLink(page.file)}" width="1920" height="1080" loading="lazy" alt="${escape(title)}" data-sha256="${page.digest}"></a><figcaption><ol class="still-lines">${page.spoken.map(line => `<li>${escape(line)}</li>`).join('')}</ol>${page.sources.length ? `<ul class="sources still-sources">${page.sources.map(id => {
+const stillFigure = (page, title, number, sources) => `<figure><a href="${pathLink(page.file)}" data-still><img src="${pathLink(page.file)}" width="1920" height="1080" loading="lazy" alt="${escape(title)}" data-sha256="${page.digest}"></a><figcaption><h3><span class="number">${number}</span> ${escape(title)}</h3><ol class="still-lines">${page.spoken.map(line => `<li>${escape(line)}</li>`).join('')}</ol>${page.sources.length ? `<ul class="sources still-sources">${page.sources.map(id => {
   const source = sources.find(source => source.id === id);
   return `<li>${sourceLink(source, sourceLabel(source))}</li>`;
 }).join('')}</ul>` : ''}</figcaption></figure>`;
@@ -106,9 +106,9 @@ function auxiliarySections({chapters, sources}) {
 function chapterContent(chapter, {plan}, sources, index) {
   const stills = chapter.pages.map((page, i) => {
     const title = partName(plan[i], i);
-    return `<article id="${page.url.slice(1)}"><h3>${escape(title)}</h3><div class="stills authored-stills">${stillFigure(page, title, sources)}</div></article>`;
+    return `<article id="${page.url.slice(1)}">${stillFigure(page, title, chapter.number + '-' + (i + 1), sources)}</article>`;
   }).join('');
-  return `<section data-chapter="${chapter.id}" id="chapter/${chapter.id}"${index ? ' hidden' : ''}><h2><span class="number">第${chapter.number}章</span> ${escape(chapter.name)}</h2><p class="point">${escape(chapter.recap)}</p>${chapterPlayer(chapter.name, chapter.videos, labels.ja)}${stills}</section>`;
+  return `<section data-chapter="${chapter.id}" id="chapter/${chapter.id}"${index ? ' hidden' : ''}><h2><span class="number">第${chapter.number}章</span> ${escape(chapter.name)}</h2><p class="point">${escape(chapter.recap)}</p>${chapterPlayer(chapter.name, chapter.videos, labels.ja)}<div class="stills section-stills">${stills}</div></section>`;
 }
 
 function chapterMenu(chapter, {plan}, index) {
@@ -147,9 +147,11 @@ export function checkReviewHtml(html, model, panels) {
         throw new Error('The chapter player is missing its voice switch');
       }
     } else if (player.includes('<video')) throw new Error('A stills-only review cannot include a player');
-    const articles = [...content.matchAll(/<article id="([^"]+)"><h3>[^]*?<div class="stills authored-stills">([^]*?)<\/div><\/article>/gu)];
+    if (!content.includes('<div class="stills section-stills"><article')) throw new Error('Review stills need the shared section grid');
+    const articles = [...content.matchAll(/<article id="([^"]+)">([^]*?)<\/article>/gu)];
     if (articles.length !== chapter.pages.length || chapter.pages.some((page, i) =>
-      articles[i][1] !== page.url.slice(1) || articles[i][2] !== stillFigure(page, partName(panels[index].plan[i], i), model.sources))) {
+      articles[i][1] !== page.url.slice(1) || articles[i][2] !== stillFigure(page, partName(panels[index].plan[i], i),
+        chapter.number + '-' + (i + 1), model.sources))) {
       throw new Error('Review stills, narration and sources must appear under the matching section');
     }
   }

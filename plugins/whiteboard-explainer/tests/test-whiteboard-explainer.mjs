@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {access, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import vm from 'node:vm';
 
 const plugin = fileURLToPath(new URL('../', import.meta.url));
@@ -188,6 +188,45 @@ try {
     assert.throws(() => command(fresh, 'scene-list', '--chapter', 'missing'), /Unknown chapter: missing/);
   });
   await check('picture-first-and-frame-bounds', checkReadability);
+  await check('rendered chapter review uses numbered, equal-height grid cards and full chapter titles', async () => {
+    const {renderExplainerReview} = await import('../engine/scripts/explainer-review.mjs');
+    const projectRequire = createRequire(path.join(fresh, 'package.json'));
+    const {openBrowser} = projectRequire('@remotion/renderer');
+    const chapter = {id: 'sample', number: 1, title: '公開された資料と手元の実装から仕組みを正確に説明する方法', sources: []};
+    const lines = [1, 2, 3, 4].map(n => ({id:'cue-' + n, text:'Spoken line '.repeat(n)}));
+    const plan = lines.map(({id}, i) => ({lines:[id], title:'Section ' + (i + 1)}));
+    const images = plan.map((part, i) => ({part, file:`ch1-free-drawing/part-${i + 1}.svg`,
+      digest:'a'.repeat(64), spoken:[lines[i].text]}));
+    const file = path.join(scratch, 'layout-review.html');
+    await writeFile(file, await renderExplainerReview([{chapter, lines, plan, images}]));
+    const browser = await openBrowser('chrome', {browserExecutable: process.env.WHITEBOARD_CHROME || null});
+    try {
+      const page = (await browser.pages())[0] ?? await browser.newPage({context:{}, logLevel:'error',
+        indent:false, pageIndex:0, onBrowserLog:null, onLog:() => {}});
+      await page.setViewport({width:1440,height:900,deviceScaleFactor:1});
+      await page.goto({url:pathToFileURL(file).href,timeout:15000});
+      const results = await page.evaluate(() => {
+        const clean = chapterLayoutProblems();
+        const grid = document.querySelector('.section-stills');
+        grid.style.display = 'block';
+        const missingGrid = chapterLayoutProblems();
+        grid.style.display = '';
+        const number = grid.querySelector('h3 .number');
+        number.remove();
+        const missingNumber = chapterLayoutProblems();
+        const picker = document.querySelector('.chapter-picker');
+        picker.style.width = '120px';
+        const truncated = chapterLayoutProblems();
+        return {clean, missingGrid, missingNumber, truncated};
+      });
+      assert.deepEqual(results.clean, []);
+      assert.match(results.missingGrid.join(' '), /shared 3-column grid/);
+      assert.match(results.missingNumber.join(' '), /Missing accent section number/);
+      assert.match(results.truncated.join(' '), /title does not fit/);
+    } finally {
+      await browser.close({silent:true});
+    }
+  });
   await check('scene-and-chapter-selection', checkSelection);
   await check('video-check-samples-intermediate-frames-and-applies-both-thresholds', () => {
     const first = {id: 'outgoing', kind: 'text', opacity: .8, boxes: [{x: 20, y: 0, width: 20, height: 10}]};

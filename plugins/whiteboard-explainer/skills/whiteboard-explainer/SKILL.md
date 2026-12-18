@@ -45,6 +45,8 @@ Share all chapters in the generated `review/index.html`, using the single templa
 
 Use the shared player for play, seek, elapsed time, speed, volume, voice and fullscreen. Use each track's recorded narration cues for sidebar seeking. On a voice change, keep the corresponding spoken position, playback speed and playing or paused state. Check keyboard navigation and seek behavior in a muted headless browser. The generated page check rejects missing controls and a second review template. Use `render-explainer-stills.mjs <workspace> --review-only` to update the page from existing assets.
 
+At 1440 px, measure three equal-width still columns with 14 px gaps in the shared content area. Align images and equalize card height per row. When each section owns one still, place its numbered card beside the others in the same grid. Use the accent section numbers from the chapter and section indices. Measure every closed chapter choice at 1440 px and require its full title on one line. Keep the overview and sources unnumbered.
+
 Compare revisions at the same display scale. During first-viewer review, ask which document or line each note points to, which words need emphasis, what the main illustration explains, and whether any connector looks forced.
 
 Ask a first viewer to identify familiar subjects within three seconds, first with labels covered. Use a recognizable photographic frame for a still image and a screen with a play mark for video. Depict a person or a verification mark for a reviewer. Place equivalent illustrations at matching size above their labels. Put parallel arrow labels on the same side. Put a shared action label between the converging lines. Separate arrowheads when alternative routes return to the same subject.
