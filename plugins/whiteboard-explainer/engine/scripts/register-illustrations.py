@@ -60,11 +60,11 @@ def approved_assets(candidates, review):
             result = review.get(key, {})
             first = result.get("firstViewer", {})
             independent = result.get("independent", {})
-            if not first.get("recognized") or not independent.get("stylePass"):
+            if first.get("recognized") is not True or first.get("usualShape") is not True or independent.get("stylePass") is not True:
                 continue
             if result.get("pathsSha256") != fingerprint(paths):
                 raise ValueError(f"Review is for a different drawing: {key}")
-            if not (first.get("answer") and independent.get("reason") and first.get("reviewer") and
+            if not (first.get("answer") and first.get("shapeReason") and independent.get("reason") and first.get("reviewer") and
                     independent.get("reviewer") and first["reviewer"] != independent["reviewer"]):
                 raise ValueError(f"Need separate recognition and comparison records for {key}")
             accepted.append((family, name, candidate))

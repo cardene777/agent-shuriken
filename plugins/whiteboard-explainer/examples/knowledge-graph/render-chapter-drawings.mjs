@@ -5,9 +5,11 @@ import {fileURLToPath} from 'node:url';
 
 const [projectArg, ...options] = process.argv.slice(2);
 const usageOnly = options.includes('--asset-usage');
-const args = options.filter(option => option !== '--asset-usage');
+const held = options.filter(option => option.startsWith('--hold-illustration='))
+  .map(option => option.slice('--hold-illustration='.length));
+const args = options.filter(option => option !== '--asset-usage' && !option.startsWith('--hold-illustration='));
 if (!projectArg || args.some(value => !/^[1-9]\d*$/u.test(value))) {
-  throw new Error('Usage: render-chapter-drawings.mjs <scaffolded-project> [chapter-number] [--asset-usage]');
+  throw new Error('Usage: render-chapter-drawings.mjs <scaffolded-project> [chapter-number] [--asset-usage] [--hold-illustration=name]');
 }
 
 const project = resolve(projectArg);
@@ -184,13 +186,18 @@ try {
     }
     const rendered = parts.map((part, i) => {
       try {
+        const file = isThird && i === 0 ? 'title.svg' : 'part-' + (i + Number(!isThird)) + '.svg';
+        const spoken = part.lines.flatMap(expand).map(cue => captions.get(cue));
+        if (drawings[i].some(group => group.ink.some(stroke => held.includes(stroke.illustrationKind)))) {
+          console.log('Chapter ' + number + ' ' + file + ': kept for illustration review');
+          return {...part, file, spoken};
+        }
         const invalidHeading = headingProblems(part.title, [], part.questionHeading);
         if (invalidHeading.length) throw new Error(invalidHeading.join('; '));
         const frame = stillDrawing(drawings[i], part.title, i === 0);
         console.log('Chapter ' + number + ' part ' + (i + 1) + ': min ' + frame.smallestText.toFixed(1) +
           ' px, coverage ' + frame.coverage.map(value => (value * 100).toFixed(1) + '%').join(' × '));
-        const file = isThird && i === 0 ? 'title.svg' : 'part-' + (i + Number(!isThird)) + '.svg';
-        return {...part, file, spoken: part.lines.flatMap(expand).map(cue => captions.get(cue)), svg: frame.svg};
+        return {...part, file, spoken, svg: frame.svg};
       } catch (error) {
         problems.push('Chapter ' + number + ' part ' + (i + 1) + ': ' + error.message);
         return null;
@@ -199,7 +206,7 @@ try {
     if (problems.length > start) continue;
     const folder = 'ch' + number + '-free-drawing';
     await mkdir(join(review, folder), {recursive: true});
-    await Promise.all(rendered.map(part =>
+    await Promise.all(rendered.filter(part => part.svg !== undefined).map(part =>
       writeFile(join(review, folder, part.file), ascii(part.svg) + '\n')));
     await writeFile(join(review, folder + '.html'), reviewPage(chapter, rendered, folder));
     chapters.push({number, title: chapter.title, parts: rendered, folder});
