@@ -370,6 +370,7 @@ try {
     await new Promise((ok, fail) => {
       const ffmpeg = spawn('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', concat,
         '-i', wav, '-vf', `fps=${fps},${filter}`, '-frames:v', String(timeline.length), ...encode,
+        ...(concurrency === 1 ? ['-threads:v', '2'] : []),
         '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000', '-c:a', 'aac', '-b:a', '160k', ...container, encoded],
       {stdio: 'inherit'});
       ffmpeg.once('error', fail);
