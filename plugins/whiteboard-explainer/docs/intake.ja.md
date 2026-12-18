@@ -26,6 +26,10 @@
 レビュー後に同じ命令へ`--check`を付け、台本と絵がレビュー時のファイルと一致することを確かめます。
 この頁を本人に見せます。
 
+`terms.json`の`preferredLabels`に、避ける表記と使う表記の組を書きます。
+構成では`arrowLabels`に線と札の識別子を指定し、線の上、下、共通札のいずれかを記します。
+`illustrationPeers`で大きさと位置をそろえる絵と札を組にし、`distinctArrivals`で同じ行き先でも矢先を分ける経路を指定します。
+
 ## 本人が静止画を承認した後
 
 `approved.json`の章の承認に`decision: "approved"`、確認した`round`、承認の根拠を示す`evidence`、`review/chN-free-drawing.html`のハッシュ`reviewSha256`を記録します。

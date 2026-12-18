@@ -15,6 +15,11 @@
 | <a id="script-links"></a>`script-links` | 区切りの前後も含めて続けて音読し、日本語ライティングスキルの接続の決まりで確かめます。理由、対比、具体例、順序が追えるように書き、結論の前にその理由を説明します。台本の段では初見役に読み上げ文だけを渡し、なぜその結論になるかを尋ねます。 [OF-130](owner-feedback.ja.md#of-130) |
 | <a id="captions"></a>`captions` | 読み上げと字幕を同じ文にします。共通の一行字幕で幅を測り、収まらないときは句点で台詞を分けます。 [OF-032](owner-feedback.ja.md#of-032) [OF-033](owner-feedback.ja.md#of-033) [OF-034](owner-feedback.ja.md#of-034) |
 
+| 項目 | 確認 |
+|---|---|
+| <a id="precise-explanation"></a>`precise-explanation` | 読み上げの一区切りを一文にします。図の描き方を語る代わりに、仕組みと理由を話します。数字は説明に役立ち、板書と台詞で値と単位が一致する場合に使います。時刻をそろえる処理と書き出す処理のように、別の操作は順に説明します。まとめを音読し、同じ助詞が重ならないかを確かめます。 [OF-132](owner-feedback.ja.md#of-132) [OF-133](owner-feedback.ja.md#of-133) |
+| <a id="consistent-board-terms"></a>`consistent-board-terms` | 章題、見出し、台詞、板書をまとめて見て、同じ概念の別表記が残っていないか検査します。 [OF-134](owner-feedback.ja.md#of-134) |
+
 ## 2. 区切りと構造
 
 | 項目 | 確認 |
@@ -32,6 +37,16 @@
 | <a id="lettering"></a>`lettering` | 元のゴシック体を使い、文字の大きさと4.5:1以上のコントラストを測ります。見出しは図の内容を短く表します。句点や読点、直下の文との重複を検査します。問いに答える部分では問いを見出しにします。 [OF-028](owner-feedback.ja.md#of-028) [OF-029](owner-feedback.ja.md#of-029) [OF-030](owner-feedback.ja.md#of-030) [OF-031](owner-feedback.ja.md#of-031) [OF-040](owner-feedback.ja.md#of-040) [OF-064](owner-feedback.ja.md#of-064) 板の字は最後まで言い切る。「誤答も」のように述語を落とさない。 [OF-099](owner-feedback.ja.md#of-099) 見出しにはその画で一番伝えたい動作や結論を残す。次章への予告なら、次に何をするかを見出しに出す。 [OF-101](owner-feedback.ja.md#of-101) 色を付けた語の前後も原文を続けて書く。余分な空白と画面上の文字間の空きを検査する。 [OF-102](owner-feedback.ja.md#of-102) 原文に限らず板の上の全ての文で和文の字間を調べる。画面に出る字は動画と同じブラウザーで確かめる。色や目印で区別しない助詞や句点は文と続けて書く。 [OF-107](owner-feedback.ja.md#of-107) 見出し、ノード、文の各箇所で数を検査し、「1つ」「2つ」のように算用数字でそろえる。 [OF-108](owner-feedback.ja.md#of-108) 動作と判定は札かそろった別の行で分ける。「・」、コロン、空白で項目をつながない。 [OF-109](owner-feedback.ja.md#of-109) 各頁の見出しは画面の中央、同じ高さに置く。理由を記録した引きだけは位置が動いてよい。 [OF-112](owner-feedback.ja.md#of-112) 見出しは1つにし、承認済みの大きさで読める字を使う。位置はそろえ、見出しにはマーカーを引かない。 [OF-116](owner-feedback.ja.md#of-116) 色を分けない和文の例文は一続きの文字として書く。助詞や句読点の前後に余計な空きを作らない。 [OF-120](owner-feedback.ja.md#of-120) 和文の述語は、強調を分けない助詞や句点と一続きに書く。 [OF-124](owner-feedback.ja.md#of-124) |
 | <a id="geometry"></a>`geometry` | 描いた線や文字の境界で重なり、浮いた線、別のものに近いラベルを検査します。矢印の先端、接続先、曲がり方を確かめ、合流と分岐は独立した矢印にします。赤い×は長さの等しい二本で描き、丸い箇条書きの点は字面の高さの40〜50%にします。ノードは矢印、引き出し線、囲みか括弧で相手に結びます。表や型の欄は、囲みか括弧で対象と一緒に示します。説明の補足は対象のそばに添えるか、箇条書きにします。 [OF-001](owner-feedback.ja.md#of-001) [OF-011](owner-feedback.ja.md#of-011) [OF-022](owner-feedback.ja.md#of-022) [OF-041](owner-feedback.ja.md#of-041) [OF-042](owner-feedback.ja.md#of-042) [OF-043](owner-feedback.ja.md#of-043) [OF-045](owner-feedback.ja.md#of-045) [OF-047](owner-feedback.ja.md#of-047) [OF-048](owner-feedback.ja.md#of-048) [OF-051](owner-feedback.ja.md#of-051) [OF-052](owner-feedback.ja.md#of-052) [OF-053](owner-feedback.ja.md#of-053) [OF-054](owner-feedback.ja.md#of-054) [OF-055](owner-feedback.ja.md#of-055) [OF-056](owner-feedback.ja.md#of-056) [OF-057](owner-feedback.ja.md#of-057) [OF-060](owner-feedback.ja.md#of-060) [OF-061](owner-feedback.ja.md#of-061) [OF-065](owner-feedback.ja.md#of-065) [OF-066](owner-feedback.ja.md#of-066) [OF-067](owner-feedback.ja.md#of-067) 枠の有無を問わず、文字、絵付きの注記、赤い×の対象が分かること。グループ名で済ませず、実際に描かれた線やノードとの距離を測る。 [OF-098](owner-feedback.ja.md#of-098) 論文の方法を試す道具は図の中で結ぶ。隣り合う箱を互いの注記として認めるだけで済ませない。道具名と説明の2行は左端をそろえる。 [OF-105](owner-feedback.ja.md#of-105) 枠付きの箱は、相手に届く線か、関係する要素を含む囲みか括弧で結ぶ。距離だけで所属を判断できるのは、枠のない短いラベルだけとする。 [OF-110](owner-feedback.ja.md#of-110) 箱は向き合う辺の中央から、水平・垂直の直線か自然な一曲線で結ぶ。角の接続、斜めの直線、S字は使わない。 [OF-113](owner-feedback.ja.md#of-113) 括弧はまとまり全体の外に置き、文字にかけない。×の対象を示すときは必要な短い直線だけ使う。 [OF-121](owner-feedback.ja.md#of-121) |
 | `visual-reference` | 題材ごとの承認済みの見本と並べ、原寸で読みやすさ、主従、線の太さ、絵の質、余白の使い方を確かめます。 |
+
+静止画を確かめるときは、札を隠して初見役に3秒で何の絵か答えてもらいます。
+次に札を見せ、絵が何を表し、そこで必要な理由を聞きます。
+どちらの画で確認したかを記録します。
+
+| 項目 | 確認 |
+|---|---|
+| <a id="quick-recognition"></a>`quick-recognition` | 札を隠しても形で分かり、説明する動作と一致する絵を使います。静止画は写真枠、動画は再生の印のある画面にします。確認する役には人物か確認の印を使います。登録に無い物はイラスト生成スキルで作ります。 [OF-135](owner-feedback.ja.md#of-135) |
+| <a id="relation-label-placement"></a>`relation-label-placement` | まとめの矢印の札は動作を表す語にします。並ぶ矢印の札は同じ側にそろえ、合流にかかる共通札は線の間に置きます。別の戻り経路は矢先を離し、行き先と向きを見分けられるようにします。 [OF-136](owner-feedback.ja.md#of-136) |
+| <a id="peer-illustrations"></a>`peer-illustrations` | 同じ扱いの絵は大きさをそろえ、それぞれの札の真上に置きます。 [OF-137](owner-feedback.ja.md#of-137) |
 
 ## 4. 動きと画角
 

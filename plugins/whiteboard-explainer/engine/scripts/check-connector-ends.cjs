@@ -42,7 +42,8 @@ function checkConnectorEnds(geometry, actions, declared) {
           if (!laneGroups.has(key)) laneGroups.set(key, []);
           laneGroups.get(key).push({id: stroke.id, lane});
         }
-        for (const message of rectangleConnectorProblems(stroke.routeSamples, source.bounds, target.bounds, stroke.arrow, lane)) {
+        for (const message of rectangleConnectorProblems(stroke.routeSamples, source.bounds, target.bounds, stroke.arrow, lane,
+          link[3]?.cornerPorts === true)) {
           shapeProblems.push({part, connector: stroke.id, message});
         }
       }

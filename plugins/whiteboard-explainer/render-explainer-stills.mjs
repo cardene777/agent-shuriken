@@ -8,6 +8,7 @@ import {authoredDrawingMotion} from './examples/knowledge-graph/chapter-drawing-
 import {auditLocal, checkChapterRecap, checkPlannedCaption, loadIntake, validateSources} from './engine/scripts/explainer-intake.cjs';
 import {requireChapterStepReview} from './engine/scripts/review-gate.cjs';
 import {checkProjectTerms} from './engine/scripts/script-terms.cjs';
+import {checkStillCopy, checkStillLabelGroups} from './engine/scripts/still-editorial.cjs';
 import {headingProblems} from './engine/scripts/free-drawing-reading-order.cjs';
 import {checkConnectorEnds} from './engine/scripts/check-connector-ends.cjs';
 import {drawingClarityProblems, floatingNodeProblems} from './engine/scripts/free-drawing-nodes.cjs';
@@ -26,6 +27,7 @@ checkProjectTerms(project, true);
 const json = async file => JSON.parse(await readFile(join(project, file), 'utf8'));
 const points = await json('pointing.json');
 const roles = await json('box-roles.json');
+const {preferredLabels} = await json('terms.json');
 const require = createRequire(join(project, 'package.json'));
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const example = fileURLToPath(new URL('./examples/knowledge-graph/', import.meta.url));
@@ -63,6 +65,9 @@ try {
     const args = [{}, chapter.title, chapterLabel(chapter.number), motion.headings, motion.chapterArt, chapterPoints];
     const groups = videoDrawings(...args);
     const geometry = drawingGeometry(...args);
+    const copy = geometry.flatMap(page => page.flatMap(group => group.strokes
+      .flatMap(stroke => stroke.text ? [stroke.text.content] : [])));
+    checkStillCopy(lines, [chapter.title, chapter.point, ...motion.headings, ...copy], preferredLabels);
     const folders = 'ch' + chapter.number + '-free-drawing';
     const actions = [];
     for (const [part, cues] of motion.paths.entries()) {
@@ -95,6 +100,7 @@ try {
       const violations = headingProblems(heading, [], motion.headlines[i].questionHeading);
       if (violations.length) throw new Error(heading + ' ' + violations.join('; '));
       const part = motion.plan[i];
+      checkStillLabelGroups(geometry[i].flatMap(group => group.strokes), part, motion.connectorEnds[i] ?? {});
       const frame = stillDrawing(group, heading, i === 0);
       if (i && !frame.illustrations.length) throw new Error('A teaching drawing needs a meaningful main illustration: ' + heading);
       const file = folders + '/part-' + (i + 1) + '.svg';

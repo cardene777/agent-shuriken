@@ -137,3 +137,9 @@
 | <a id="of-129"></a>OF-129 | 理解を妨げる初見の指摘は直すか、本人が判断する問いとして未解決にする。 | [`first-viewer`](review-points.ja.md#first-viewer) | `review-gate.cjs` | 動画の初見レビュー |
 | <a id="of-130"></a>OF-130 | 前の文からつなぎ、結果を述べる前になぜそうなるかを説明する。初見役に理由を尋ねる。 | [`script-links`](review-points.ja.md#script-links) | `visual:explanation-continuity` | 本人の台本への指摘 |
 | <a id="of-131"></a>OF-131 | 新しい章の最後に、その章の図をもう一度使って短く振り返る。 | [`chapter-recap`](review-points.ja.md#chapter-recap) | `explainer-intake.cjs` | 本人の台本への指摘 |
+| <a id="of-132"></a>OF-132 | 一区切りを一文にする。静止画の描き方ではなく仕組みと理由を話す。 | [`precise-explanation`](review-points.ja.md#precise-explanation) | `still-editorial.cjs` | 試験の静止画の確認 |
+| <a id="of-133"></a>OF-133 | 根拠の無い秒数を外し、時刻合わせと書き出しを分けて説明する。まとめは音読して助詞の重なりを直す。 | [`precise-explanation`](review-points.ja.md#precise-explanation) | `visual:spoken-meaning` | 試験の静止画の確認 |
+| <a id="of-134"></a>OF-134 | 章題、見出し、台詞、まとめで同じ語を使う。 | [`consistent-board-terms`](review-points.ja.md#consistent-board-terms) | `still-editorial.cjs` | 試験の静止画の確認 |
+| <a id="of-135"></a>OF-135 | 区切り、静止画、再生、照合の役を一目で区別できる形で描く。 | [`quick-recognition`](review-points.ja.md#quick-recognition) | `visual:three-second-recognition` | 試験の静止画の確認 |
+| <a id="of-136"></a>OF-136 | 矢印の札は動作を表し、並ぶ札は同じ側にそろえる。共通札は線の間、別の経路の矢先は離して置く。 | [`relation-label-placement`](review-points.ja.md#relation-label-placement) | `still-editorial.cjs` | 試験の静止画の確認 |
+| <a id="of-137"></a>OF-137 | 同じ扱いの絵は大きさをそろえ、それぞれの札の真上に置く。 | [`peer-illustrations`](review-points.ja.md#peer-illustrations) | `still-editorial.cjs` | 試験の静止画の確認 |

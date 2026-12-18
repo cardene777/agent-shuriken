@@ -34,28 +34,27 @@ function routeShape(samples) {
     diagonal: Math.abs(dx) > portTolerance && Math.abs(dy) > portTolerance};
 }
 
-function rectangleConnectorProblems(samples, source, target, arrow = false, lane = 0) {
+function rectangleConnectorProblems(samples, source, target, arrow = false, lane = 0, cornerPorts = false) {
   const geometry = routeShape(samples);
   const problems = [];
-  const attached = facingPorts(source, target).some(([a, b, axis]) => {
+  const ports = facingPorts(source, target);
+  const pairs = ports.flatMap(start => ports.filter(end => end === start || (cornerPorts && !lane))
+    .map(end => [start, end]));
+  function atPort([a, b, axis], from, to, start) {
     const other = axis === 'x' ? 'y' : 'x';
     const edgeSize = axis === 'x' ? 'height' : 'width';
-    const first = samples[0], last = samples.at(-1);
     const sign = Math.sign(b[axis] - a[axis]);
-    const afterStart = samples[1], beforeEnd = samples.at(-2);
-    function pointsAtSide(start, end) {
-      const advance = (end[axis] - start[axis]) * sign;
-      return advance > 0;
-    }
+    const point = start ? from : to;
+    const port = start ? a : b;
+    const gap = (point[axis] - port[axis]) * sign * (start ? 1 : -1);
     return Math.abs(lane) <= .27 * Math.min(source[edgeSize], target[edgeSize]) &&
-      pointsAtSide(first, afterStart) && pointsAtSide(beforeEnd, last) &&
-      Math.abs(first[other] - a[other] - lane) <= (lane ? 2 : portTolerance) &&
-      Math.abs(last[other] - b[other] - lane) <= (lane ? 2 : portTolerance) &&
-      (first[axis] - a[axis]) * sign >= -portTolerance &&
-      (b[axis] - last[axis]) * sign >= -portTolerance &&
-      Math.abs(first[axis] - a[axis]) <= (arrow ? 22 : portTolerance) &&
-      Math.abs(last[axis] - b[axis]) <= (arrow ? 22 : portTolerance);
-  });
+      (to[axis] - from[axis]) * sign > 0 &&
+      Math.abs(point[other] - port[other] - lane) <= (lane ? 2 : portTolerance) &&
+      gap >= -portTolerance && Math.abs(gap) <= (arrow ? 22 : portTolerance);
+  }
+  const attached = pairs.some(([first, last]) =>
+    atPort(first, samples[0], samples[1], true) &&
+    atPort(last, samples.at(-2), samples.at(-1), false));
   if (!attached) problems.push('use the centers of two facing sides');
   if (geometry.straight && geometry.diagonal) problems.push('replace the straight diagonal with a single arc');
   if (geometry.turns) problems.push('remove the reversal in curvature');

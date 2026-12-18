@@ -1,0 +1,83 @@
+const sentenceBoundary = /[\u3002\uff01\uff1f!?][\u300d\u300f\u201d"'\s]*[^\u3002\uff01\uff1f!?\u300d\u300f\u201d"'\s]/u;
+const pictureCommentary = /(?:\u3053\u306e\u56f3\u3067\u306f|\u3053\u306e\u7d75\u3067\u306f)[^\u3002]*(?:\u63cf\u304d\u307e\u3057\u305f|\u5de6\u304b\u3089\u53f3)/u;
+
+function checkStillCopy(lines, headingsAndLabels, aliases = {}) {
+  for (const {id, text} of lines) {
+    if (sentenceBoundary.test(text)) throw new Error(id + ': use one sentence per cue');
+    if (pictureCommentary.test(text)) throw new Error(id + ': explain the subject instead of describing the diagram');
+  }
+  for (const [alias, preferred] of Object.entries(aliases)) {
+    if (!alias.trim() || typeof preferred !== 'string' || !preferred.trim() || preferred === alias) {
+      throw new Error('Supply distinct terminology aliases and preferred spellings');
+    }
+    if ([...lines.map(line => line.text), ...headingsAndLabels].some(text => text.replaceAll(preferred, '').includes(alias))) {
+      throw new Error('Use ' + preferred + ' consistently instead of ' + alias);
+    }
+  }
+}
+
+function heightAt(arrow, x) {
+  const samples = arrow?.routeSamples ?? [];
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1], b = samples[i];
+    if (a.x !== b.x && x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x)) {
+      return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x);
+    }
+  }
+  return NaN;
+}
+
+function checkStillLabelGroups(strokes, {arrowLabels = [], illustrationPeers = [], distinctArrivals = []}, connectors) {
+  const ink = new Map(strokes.map(stroke => [stroke.id, stroke]));
+  for (const {arrows, labels, placement} of arrowLabels) {
+    if (arrows.length < 2 || new Set(arrows).size !== arrows.length ||
+        !['above', 'below', 'shared'].includes(placement) ||
+        labels.length !== (placement === 'shared' ? 1 : arrows.length) ||
+        arrows.some(id => !ink.get(id)?.connector) || labels.some(id => !ink.get(id)?.text)) {
+      throw new Error('Declare the ink for the complete parallel or shared arrow label group');
+    }
+    if (placement === 'shared') {
+      const target = connectors[arrows[0]]?.[1];
+      if (!target || arrows.some(id => connectors[id]?.[1] !== target)) {
+        throw new Error('A shared label needs a common destination');
+      }
+    }
+    for (const [i, label] of labels.entries()) {
+      const {x, y, height, width} = ink.get(label).bounds;
+      const routes = placement === 'shared' ? arrows : [arrows[i]];
+      for (const position of [x, x + width / 2, x + width]) {
+        const heights = routes.map(id => heightAt(ink.get(id), position));
+        const upper = placement === 'above' ? -Infinity : Math.min(...heights);
+        const lower = placement === 'below' ? Infinity : Math.max(...heights);
+        if (heights.some(value => !Number.isFinite(value)) || y < upper + 4 || y + height > lower - 4) {
+          throw new Error(label + ': keep the label on the declared side of the arrows');
+        }
+      }
+    }
+  }
+  for (const peers of illustrationPeers) {
+    if (peers.length < 2) throw new Error('An illustration set needs at least two peers');
+    const sizes = peers.map(([picture, label]) => {
+      const a = ink.get(picture)?.bounds, b = ink.get(label)?.bounds;
+      if (!a || !b || a.y + a.height > b.y ||
+          Math.abs(a.x + a.width / 2 - b.x - b.width / 2) > 12) {
+        throw new Error(picture + ': center each peer illustration above its own label');
+      }
+      return Math.max(a.width, a.height);
+    });
+    if (Math.max(...sizes) > Math.min(...sizes) * 1.12) {
+      throw new Error('Draw peer illustrations at matching size');
+    }
+  }
+  for (const arrows of distinctArrivals) {
+    const target = connectors[arrows[0]]?.[1];
+    const ends = arrows.map(id => ink.get(id)?.routeSamples?.at(-1));
+    if (arrows.length < 2 || !target || arrows.some(id => connectors[id]?.[1] !== target) ||
+        ends.some((end, i) => !end || ends.slice(0, i).some(previous =>
+          previous && Math.hypot(previous.x - end.x, previous.y - end.y) < 24))) {
+      throw new Error('Separate the arrowheads of alternate return paths');
+    }
+  }
+}
+
+module.exports = {checkStillCopy, checkStillLabelGroups};
