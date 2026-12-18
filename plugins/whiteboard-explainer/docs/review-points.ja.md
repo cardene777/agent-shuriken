@@ -13,7 +13,7 @@
 
 <a id="comparison-legibility"></a>`comparison-legibility`では、図全体が上下中央にあり、見出しと最初の棒の名前が、名前と棒の間の2倍以上離れているかを見ます。棒は太くし、基準を灰色、手法を緑で薄く塗ります。長さが値に比例し、値の文字が軸の幅に収まるかを検査します。絵が手法や測った物を表すかを確かめます。上下に並ぶ絵は、上の箱より自分の箱に近づけます。絵の下の札は絵と軸から24ピクセル以上離します。 [OF-147](owner-feedback.ja.md#of-147)
 
-<a id="structured-review"></a>`structured-review`では、幅1440と390で全体、比較結果の頁、最も語りが長い頁、出典を見ます。ドロップダウンで章の題の全文、枚数、章の順と現在地を確かめます。リンクで開いた時と章をまたいだ時に現在地が変わるか、上下キーと確定キーで選べるか、外側か解除キーで閉じるかを確認します。選択肢が開いている間は左右キーで頁を動かしません。大きい画面では絵と語りを同時に見せ、長い語りは欄内で動かします。狭い画面では絵、語り、一覧の順に並べます。語りは台本と照合し、確認ページだけを直す時は静止画のハッシュを照合します。 [OF-148](owner-feedback.ja.md#of-148)
+<a id="structured-review"></a>`structured-review`では、幅1440と390で章頭、静止画の区切り、全体と出典を確かめます。最初に第1章を開き、章を切り替えると左の目次も替わることを見ます。語りと出典は該当する静止画の下に置き、拡大表示では前後の静止画へ移れます。日本語だけの作品では言語切り替えを隠します。静止画の段では再生欄を省き、残りは動画を付けた後と同じ形にします。 [OF-148](owner-feedback.ja.md#of-148) [OF-149](owner-feedback.ja.md#of-149)
 
 <a id="named-evidence"></a>`named-evidence`では、題か手法名、出した所、年、試したこと、比較相手と結果を一次資料の本文で照合します。台詞で結果の意味を説明し、図では出典の札を試したことに結びます。初見役に、何を使って何が分かったかを聞きます。製品の提供例は比較で測った結果と区別します。 [OF-143](owner-feedback.ja.md#of-143)
 
@@ -100,7 +100,7 @@
 | <a id="video-evidence"></a>`video-evidence` | 両音声の動画から2秒ごとの一覧と、印、注記、消去、移動の直前と直後を抜き出して見ます。板書、字幕、画角固定、他の絵の混入、無音、ペン、最後の画面、再生形式の検査を回します。 [OF-023](owner-feedback.ja.md#of-023) [OF-076](owner-feedback.ja.md#of-076) [OF-077](owner-feedback.ja.md#of-077) [OF-078](owner-feedback.ja.md#of-078) |
 | <a id="both-voices"></a>`both-voices` | 手元の`Irodori`と、制作者が利用を許した承認済みの架空人物の参照音声を使います。両音声の音素、同期、字幕の一致を確かめ、参照音声や重みはコミットしません。 [OF-085](owner-feedback.ja.md#of-085) [OF-086](owner-feedback.ja.md#of-086) |
 | <a id="regression"></a>`regression` | 修正が必要な箇所だけを変更し、全章の全部分を両音声で検査します。触れていない完成画は画素の記録と照合し、以前通った検査も通します。 [OF-091](owner-feedback.ja.md#of-091) [OF-092](owner-feedback.ja.md#of-092) [OF-093](owner-feedback.ja.md#of-093) |
-| <a id="review-player"></a>`review-player` | 確認ページで各章、各音声を再生し、章と音声の切り替え、字幕時刻、動画ファイルを確かめます。一ページに一章を表示します。音声の表記は再生画面に置かず、手元の許諾表記ファイルに記録します。 [OF-087](owner-feedback.ja.md#of-087) [OF-088](owner-feedback.ja.md#of-088) [OF-089](owner-feedback.ja.md#of-089) [OF-090](owner-feedback.ja.md#of-090) |
+| <a id="review-player"></a>`review-player` | 確認ページで各章、各音声を再生し、章と音声の切り替え、字幕時刻、動画ファイルを確かめます。一ページに一章を表示します。音声の表記は再生画面に置かず、手元の許諾表記ファイルに記録します。 [OF-087](owner-feedback.ja.md#of-087) [OF-088](owner-feedback.ja.md#of-088) [OF-089](owner-feedback.ja.md#of-089) [OF-090](owner-feedback.ja.md#of-090) 共通のテンプレートにある再生、位置、時刻、速度、音量、音声、全画面の操作を確かめます。左の目次は音声ごとに記録した開始時刻を使い、音声の切り替え後も対応する語りの位置、速度、再生状態を保ちます。 [OF-149](owner-feedback.ja.md#of-149) |
 
 ## 初見レビューと本人への提示
 

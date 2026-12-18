@@ -53,6 +53,7 @@ JA_ALLOWED=(
   plugins/whiteboard-explainer/engine/scripts/check-animated-chapter.cjs
   plugins/whiteboard-explainer/engine/scripts/check-method-introductions.cjs
   plugins/whiteboard-explainer/engine/scripts/check-retained-video.cjs
+  plugins/whiteboard-explainer/engine/scripts/explainer-review.mjs
   plugins/whiteboard-explainer/engine/scripts/grouping-proof.mjs
   plugins/whiteboard-explainer/engine/scripts/look.mjs
   plugins/whiteboard-explainer/engine/scripts/make-pages.cjs
@@ -81,6 +82,7 @@ JA_ALLOWED=(
   plugins/whiteboard-explainer/examples/knowledge-graph/src/chapterTwoCaptionDesigns.ts
   plugins/whiteboard-explainer/examples/knowledge-graph/src/chapterTwoProof.ts
   plugins/whiteboard-explainer/tests/accumulating-board.test.cjs
+  plugins/whiteboard-explainer/tests/explainer-review.test.cjs
   plugins/whiteboard-explainer/tests/page-artwork.test.cjs
   plugins/whiteboard-explainer/tests/presentation-chrome.test.cjs
   plugins/whiteboard-explainer/tests/test-whiteboard-explainer.mjs
