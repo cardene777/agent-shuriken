@@ -18,14 +18,14 @@ function fixture() {
 test('the review uses one title, a spoken recap and linked evidence for every use', async () => {
   const {buildReviewModel, renderExplainerReview} = await import('../engine/scripts/explainer-review.mjs');
   const panels = fixture();
-  const options = {title:'A collection', chapters:{overview:{short:'Methods'}}};
+  const options = {title:'A collection'};
   const model = buildReviewModel(panels, options);
   assert.equal(model.chapters[0].recap, 'Closing First');
   assert.equal(model.chapters[0].hero.file, 'ch1-free-drawing/part-2.svg');
   assert.deepEqual(model.sources[0].uses.map(use => use.url), ['#chapter/overview/2','#chapter/second/2']);
   const html = await renderExplainerReview(panels, options);
   assert.match(html, /<title>A collection<\/title>/u);
-  assert.match(html, /data-review-tab="chapter\/overview"/u);
+  assert.match(html, /data-review-destination="chapter\/overview"><span>1 First<\/span><span class="navigation-count">2枚/u);
   assert.doesNotMatch(html, /Private plan/);
   assert.equal(buildReviewModel(panels).title, '静止画の確認');
   assert.throws(() => buildReviewModel(panels, {title:'First / Second'}), /joining chapter titles/u);
@@ -57,14 +57,15 @@ test('review generation rejects missing stills, swapped images and altered narra
   assert.throws(() => buildReviewModel(wrong), /narration differs/);
 });
 
-test('review verification rejects a missing tab, a composite heading or author-only notes', async () => {
+test('review verification rejects missing dropdown choices, a composite heading or author-only notes', async () => {
   const {buildReviewModel, checkReviewHtml, renderExplainerReview} = await import('../engine/scripts/explainer-review.mjs');
   const panels = fixture();
   const model = buildReviewModel(panels);
   const page = await renderExplainerReview(panels);
-  for (const tab of ['overview','sources']) {
-    assert.throws(() => checkReviewHtml(page.replace('data-review-tab="' + tab + '"', ''), model, panels), /requires overview and sources/);
+  for (const destination of ['overview','sources']) {
+    assert.throws(() => checkReviewHtml(page.replace('data-review-destination="' + destination + '"', ''), model, panels), /dropdown requires/);
   }
+  assert.throws(() => checkReviewHtml(page.replace('<span>1 First</span>', '<span>1 F</span>'), model, panels), /full titles/);
   assert.throws(() => checkReviewHtml(page.replace('<h1>静止画の確認</h1>', '<h1>First / Second</h1>'), model, panels), /review title/);
   assert.throws(() => checkReviewHtml(page.replace('</main>', 'Private plan for Second</main>'), model, panels), /Author-only notes/);
 });

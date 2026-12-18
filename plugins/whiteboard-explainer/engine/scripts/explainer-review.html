@@ -10,15 +10,27 @@
 h1,h2,h3,p,ol{margin:0}a{color:var(--accent);text-underline-offset:3px}button,select{font:inherit}
 a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 header{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--line)}
-.brand,.tabs,main{max-width:1680px;margin:auto;padding-inline:clamp(16px,2.25vw,36px)}
-.brand{padding-block:15px 9px}h1{font-size:clamp(19px,2vw,27px);line-height:1.4;letter-spacing:.015em}
-.tabs{display:flex;align-items:flex-start;gap:5px;padding-block:4px 9px}
-.chapter-tabs{display:flex;gap:5px;min-width:0;overflow:auto;scrollbar-width:thin}
-.tabs a{display:flex;flex:none;align-items:center;gap:6px;white-space:nowrap;padding:6px 11px;border-radius:9px;text-decoration:none;color:var(--muted);font-size:.86rem;font-weight:650}
-.chapter-tabs a:focus-visible{outline-offset:-2px}
-.tabs a span:first-child{font-variant-numeric:tabular-nums}
-.tabs a:hover,.tabs a[aria-current]{background:var(--wash);color:#463cba}
-.tabs a[aria-current]{box-shadow:inset 0 0 0 1px #d9d5ff}
+.brand,main{max-width:1680px;margin:auto;padding-inline:clamp(16px,2.25vw,36px)}
+.brand{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-block:10px}
+h1{font-size:clamp(19px,2vw,27px);line-height:1.4;letter-spacing:.015em}
+.navigation-picker{position:relative;flex:0 1 34rem;min-width:0}
+.navigation-trigger{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;min-height:40px;
+  border:1px solid #d9d5ff;background:var(--wash);color:#463cba;border-radius:8px;text-align:left;padding:7px 12px;font-size:.9rem;font-weight:650;cursor:pointer}
+.navigation-trigger:hover,.navigation-trigger[aria-expanded=true]{border-color:var(--accent)}
+.navigation-chevron{width:8px;height:8px;flex:none;margin:0 4px 4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.navigation-trigger[aria-expanded=true] .navigation-chevron{transform:rotate(225deg);margin-bottom:-4px}
+.navigation-list{position:absolute;top:calc(100% + 7px);inset-inline:0;max-height:var(--picker-height,70vh);
+  overflow:auto;overscroll-behavior:contain;padding:6px;background:white;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #18192526}
+.navigation-group{list-style:none;padding:0;display:grid;gap:2px}
+.navigation-group+.navigation-group{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.navigation-list a{display:grid;grid-template-columns:minmax(0,1fr) auto 1rem;align-items:center;gap:8px;min-height:39px;padding:6px 9px;
+  border-radius:7px;color:var(--ink);text-decoration:none;font-size:.9rem;line-height:1.4;overflow-wrap:anywhere}
+.navigation-list a:hover,.navigation-list a:focus-visible{background:var(--page);outline-offset:-2px}
+.navigation-list a[aria-current]{background:var(--wash);color:#463cba;font-weight:650}
+.navigation-count{white-space:nowrap;color:var(--muted);font-size:.75rem}
+.navigation-selection{grid-column:3;visibility:hidden}
+[aria-current] .navigation-selection{visibility:visible}
+.navigation-title{overflow-wrap:anywhere}
 main{padding-block:22px 30px}
 main:focus{outline:none}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
@@ -59,21 +71,32 @@ tbody tr:last-child>*{border-bottom:0}tbody tr:nth-child(even){background:#fafaf
 .video video{width:100%;display:block;border-radius:6px}.voice-tabs{display:flex;gap:6px;margin-top:8px}
 @media(max-width:1100px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:880px){main{padding-block:13px 24px}.viewer{display:flex;flex-direction:column}.stage,.story,.rail{width:100%}.stage{order:0}.story{order:1}.rail{order:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:7px}.rail,.story{height:auto;overflow:visible}.thumb{margin:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.tabs a{min-height:40px}.card-copy{padding:10px}.card h2{font-size:.93rem}.card p{font-size:.8rem}.cards{gap:10px}.toolbar{margin-bottom:7px}
+@media(max-width:620px){.brand{display:grid;gap:7px}.navigation-picker{width:100%}}
+@media(max-width:600px){.card-copy{padding:10px}.card h2{font-size:.93rem}.card p{font-size:.8rem}.cards{gap:10px}.toolbar{margin-bottom:7px}
 table,tbody,tr,td,tbody th{display:block;width:auto}table{background:none;border:0;overflow:visible}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 tbody tr,tbody tr:nth-child(even){background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
 tbody th{background:var(--wash);font-size:.95rem}td{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;padding:8px 11px}td::before{content:attr(data-label);color:var(--muted);font-weight:650}}
 </style>
 </head>
 <body>
-<header><div class="brand"><h1>%%TITLE%%</h1></div>
-<nav class="tabs" aria-label="章と出典"><a href="#overview" data-review-tab="overview">全体</a><div class="chapter-tabs">%%NAV%%</div><a href="#sources" data-review-tab="sources">出典</a></nav></header>
+<header><div class="brand"><h1>%%TITLE%%</h1>
+<div class="navigation-picker">
+<button type="button" class="navigation-trigger" aria-expanded="false" aria-controls="review-navigation"><span class="navigation-title">全体</span><span class="navigation-chevron" aria-hidden="true"></span></button>
+<nav class="navigation-list" id="review-navigation" aria-label="確認先を選ぶ" hidden>
+<ul class="navigation-group"><li><a href="#overview" data-review-destination="overview"><span>全体</span><span class="navigation-selection" aria-hidden="true">✓</span></a></li></ul>
+<ul class="navigation-group">%%NAV%%</ul>
+<ul class="navigation-group"><li><a href="#sources" data-review-destination="sources"><span>出典</span><span class="navigation-selection" aria-hidden="true">✓</span></a></li></ul>
+</nav></div></div></header>
 <main id="view" tabindex="-1"></main>
 <script type="application/json" id="review-data">%%DATA%%</script>
 <script>
 const model = JSON.parse(document.getElementById('review-data').textContent);
 const view = document.getElementById('view');
-const nav = document.querySelector('.tabs');
+const picker = document.querySelector('.navigation-picker');
+const nav = document.getElementById('review-navigation');
+const trigger = picker.querySelector('button');
+const pickerTitle = trigger.querySelector('.navigation-title');
+const destinations = [...nav.querySelectorAll('a')];
 const byId = new Map(model.chapters.map(chapter => [chapter.id, chapter]));
 const sourceById = new Map(model.sources.map(source => [source.id, source]));
 const escape = value => String(value).replace(/[&<>"']/gu, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
@@ -81,12 +104,12 @@ const image = (page, alt, loading = '') => '<img src="' + escape(page.file) + '"
   page.digest + '" alt="' + escape(alt) + '"' + (loading ? ' loading="' + loading + '"' : '') + '>';
 const route = () => {
   const hash = location.hash.slice(1);
-  if (hash === 'overview' || hash === 'sources') return {tab:hash};
+  if (hash === 'overview' || hash === 'sources') return {destination:hash};
   const [id, raw] = hash.replace(/^chapter\//u, '').split('/');
   const chapter = byId.get(id);
-  if (!chapter) return {tab:id === 'sources' ? 'sources' : 'overview'};
+  if (!chapter) return {destination:'overview'};
   const candidate = Number(raw);
-  return {tab:'chapter/' + id, chapter, index:Number.isInteger(candidate) ? Math.min(Math.max(candidate - 1, 0), chapter.pages.length - 1) : 0};
+  return {destination:'chapter/' + id, chapter, index:Number.isInteger(candidate) ? Math.min(Math.max(candidate - 1, 0), chapter.pages.length - 1) : 0};
 };
 function overview() {
   return '<div class="cards">' + model.chapters.map(chapter =>
@@ -140,27 +163,42 @@ function viewer(chapter, index) {
     (references ? '<section><h3>出典</h3><ul class="references">' + references + '</ul></section>' : '') + '</aside></div>';
 }
 function render() {
-  const {tab,chapter,index} = route();
-  for (const link of nav.querySelectorAll('a')) {
-    if (link.dataset.reviewTab === tab) link.setAttribute('aria-current','page');
+  const {destination,chapter,index} = route();
+  for (const link of destinations) {
+    if (link.dataset.reviewDestination === destination) {
+      link.setAttribute('aria-current','page');
+      pickerTitle.textContent = link.firstElementChild.textContent;
+    }
     else link.removeAttribute('aria-current');
   }
-  const active = nav.querySelector('[aria-current]');
-  const chapterTabs = active.closest('.chapter-tabs');
-  if (chapterTabs) {
-    const bounds = chapterTabs.getBoundingClientRect();
-    const item = active.getBoundingClientRect();
-    if (item.left < bounds.left || item.right > bounds.right) chapterTabs.scrollLeft += (item.left + item.right - bounds.left - bounds.right) / 2;
-  }
-  view.innerHTML = chapter ? viewer(chapter,index) : tab === 'sources' ? sources() : overview();
+  trigger.setAttribute('aria-label','確認先を選ぶ。現在は' + pickerTitle.textContent);
+  view.innerHTML = chapter ? viewer(chapter,index) : destination === 'sources' ? sources() : overview();
   const rail = view.querySelector('.rail');
   if (rail && matchMedia('(min-width:881px)').matches) rail.scrollTop = rail.querySelector('[aria-current]').offsetTop - rail.offsetTop - 10;
   window.scrollTo(0,0);
+  sizePanes();
 }
 function sizePanes() {
   const height = document.querySelector('header').getBoundingClientRect().height;
   document.documentElement.style.setProperty('--pane-height',Math.max(240,innerHeight - height - 52) + 'px');
+  picker.style.setProperty('--picker-height',Math.max(80,innerHeight - trigger.getBoundingClientRect().bottom - 16) + 'px');
 }
+function setPicker(open, restoreFocus = false) {
+  nav.hidden = !open;
+  trigger.setAttribute('aria-expanded',String(open));
+  if (open) nav.querySelector('[aria-current]').focus();
+  else if (restoreFocus) trigger.focus();
+}
+trigger.addEventListener('click', () => setPicker(nav.hidden));
+nav.addEventListener('click', event => {
+  if (event.target.closest('a')) setPicker(false, true);
+});
+document.addEventListener('click', event => {
+  if (!nav.hidden && !picker.contains(event.target)) setPicker(false, nav.contains(document.activeElement));
+});
+picker.addEventListener('focusout', event => {
+  if (!nav.hidden && event.relatedTarget && !picker.contains(event.relatedTarget)) setPicker(false);
+});
 view.addEventListener('click', event => {
   const button = event.target.closest('[data-track]');
   if (!button) return;
@@ -175,9 +213,28 @@ view.addEventListener('click', event => {
   }, {once:true});
   for (const choice of view.querySelectorAll('[data-track]')) choice.setAttribute('aria-pressed',choice === button);
 });
-window.addEventListener('hashchange', () => { render(); view.focus({preventScroll:true}); });
+window.addEventListener('hashchange', () => { setPicker(false); render(); view.focus({preventScroll:true}); });
 window.addEventListener('resize', sizePanes);
 window.addEventListener('keydown', event => {
+  if (!nav.hidden) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setPicker(false, true);
+    } else if (['ArrowDown','ArrowUp'].includes(event.key)) {
+      event.preventDefault();
+      const index = destinations.indexOf(document.activeElement);
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      destinations[Math.max(0,Math.min(index + step,destinations.length - 1))].focus();
+    } else if (['ArrowLeft','ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+    }
+    return;
+  }
+  if (event.target === trigger && ['ArrowDown','ArrowUp'].includes(event.key)) {
+    event.preventDefault();
+    setPicker(true);
+    return;
+  }
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
       event.target instanceof Element && event.target.closest('video,button,input,select,textarea,[contenteditable]')) return;
   if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
@@ -186,7 +243,6 @@ window.addEventListener('keydown', event => {
   const next = adjacent(chapter,index,event.key === 'ArrowRight' ? 1 : -1);
   if (next) {event.preventDefault(); location.hash = next;}
 });
-sizePanes();
 render();
 </script>
 </body>

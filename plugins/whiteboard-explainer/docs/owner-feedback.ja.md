@@ -153,4 +153,4 @@
 | <a id="of-145"></a>OF-145 | 仕組みの直後に検証を置き、残る弱点から次の手法に入る。同じ結果を重ねず、台詞だけで話を追えるか確かめる。 | [`evidence-sequence`](review-points.ja.md#evidence-sequence) | `research-evidence.cjs`, `visual:narration-continuity` | 情報を取り出す手法の構成確認 |
 | <a id="of-146"></a>OF-146 | 手法の絵を使い、棒の長さや数直線で差を示す。出典札は主役を邪魔しない位置にそろえ、同じ構成が続く時は知らせる。 | [`comparison-ink`](review-points.ja.md#comparison-ink) | `board-comparison.cjs`, `research-evidence.cjs` | 情報を取り出す手法の比較図の確認 |
 | <a id="of-147"></a>OF-147 | 比較図の見出しを離し、太く薄く塗った棒で差を見せ、値を軸の幅に収める。絵を手法や測った物に合わせ、上の箱より自分の箱に近づける。札は絵にも軸にも触れさせない。 | [`comparison-legibility`](review-points.ja.md#comparison-legibility) | `board-comparison.cjs`、`still-editorial.cjs`、絵の意味と図全体の上下中央の目視 | 比較図の静止画の確認 |
-| <a id="of-148"></a>OF-148 | 確認ページは作品の題を置き、全体、章ごとの絵と語り、出典に分ける。作り手向けのメモを語りに混ぜない。 | [`structured-review`](review-points.ja.md#structured-review) | `explainer-review.mjs`、広い画面と狭い画面のブラウザ確認 | 確認ページへの指摘 |
+| <a id="of-148"></a>OF-148 | 確認ページは作品の題を置き、全体、章ごとの絵と語り、出典を1つのドロップダウンで切り替える。章の題は全文を表示する。作り手向けのメモを語りに混ぜない。 | [`structured-review`](review-points.ja.md#structured-review) | `explainer-review.mjs`、広い画面と狭い画面のブラウザ確認 | 確認ページへの指摘 |

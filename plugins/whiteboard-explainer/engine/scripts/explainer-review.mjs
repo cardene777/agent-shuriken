@@ -71,17 +71,27 @@ export function buildReviewModel(panels, settings = {}, localHref = () => null, 
     const recap = clean(config.summary) || closing[(config.recap ?? 1) - 1]?.replace(/^まとめると、/u, '');
     const hero = pages[(config.representative ?? firstContent(pages)) - 1];
     if (!recap || !hero) throw new Error('Select an existing recap sentence and representative image');
-    return {id:chapter.id, number:chapter.number, name:chapter.title, short:clean(config.short) || chapter.title,
+    return {id:chapter.id, number:chapter.number, name:chapter.title,
       pages, recap, hero:{file:hero.file, digest:hero.digest},
       tags:config.tags ?? [...new Set((chapter.evidence ?? []).map(entry => entry.name))], videos:videos[chapter.id] ?? []};
   });
   return {title, chapters, sources:[...sources.values()].filter(source => source.uses.length)};
 }
 
+function chapterChoice(chapter) {
+  return `<li><a href="${chapter.pages[0].url}" data-review-destination="chapter/${chapter.id}"><span>${chapter.number} ${escape(chapter.name)}</span><span class="navigation-count">${chapter.pages.length}枚</span><span class="navigation-selection" aria-hidden="true">✓</span></a></li>`;
+}
+
 export function checkReviewHtml(html, model, panels) {
-  const sameTab = name => html.includes('data-review-tab="' + name + '"');
+  const menu = html.match(/<nav[^>]* id="review-navigation"[^>]*>([^]*?)<\/nav>/u)?.[1];
   const payload = html.match(/<script type="application\/json" id="review-data">([^]*?)<\/script>/u)?.[1];
-  if (!sameTab('overview') || !sameTab('sources')) throw new Error('The review requires overview and sources tabs');
+  if (!html.includes('aria-expanded="false" aria-controls="review-navigation"') ||
+      !menu?.includes('data-review-destination="overview"') || !menu.includes('data-review-destination="sources"')) {
+    throw new Error('The review dropdown requires a trigger and overview and sources choices');
+  }
+  if (!menu.includes(model.chapters.map(chapterChoice).join(''))) {
+    throw new Error('The review dropdown must list chapters in order with full titles and still counts');
+  }
   if (!html.includes('<h1>' + escape(model.title) + '</h1>') || !html.includes('<title>' + escape(model.title) + '</title>')) {
     throw new Error('The review title does not match the configured project title');
   }
@@ -101,7 +111,7 @@ export function checkReviewHtml(html, model, panels) {
 
 export async function renderExplainerReview(panels, settings, localHref, videos) {
   const model = buildReviewModel(panels, settings, localHref, videos);
-  const navigation = model.chapters.map(chapter => `<a href="${chapter.pages[0].url}" data-review-tab="chapter/${chapter.id}"><span>${chapter.number}</span><span>${escape(chapter.short)}</span></a>`).join('');
+  const navigation = model.chapters.map(chapterChoice).join('');
   const html = (await readFile(template, 'utf8')).replace(/%%(TITLE|NAV|DATA)%%/gu, (_, key) =>
     ({TITLE:escape(model.title), NAV:navigation, DATA:asJson(model)})[key]);
   checkReviewHtml(html, model, panels);
