@@ -3,7 +3,7 @@ const {mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, realpathSync}
 const {tmpdir} = require('node:os');
 const {join} = require('node:path');
 const test = require('node:test');
-const {auditLocal, checkChapterRecap, checkPlannedCaption, localSource} =
+const {auditLocal, checkChapterRecap, checkPlannedCaption, localSource, validateSources} =
   require('../engine/scripts/explainer-intake.cjs');
 const {requireIntakeStillApproval} = require('../engine/scripts/review-gate.cjs');
 
@@ -24,6 +24,40 @@ test('select ordinary files without following a private or external path', t => 
   for (const file of ['.hidden/example.md', 'internal/notes.md', '../outside.md', 'link.md']) {
     assert.throws(() => localSource(source, file));
   }
+});
+
+test('topic chapters can cite local files and audit only chapters with local sources', t => {
+  const root = fixture(t);
+  const workspace = join(root, 'topic');
+  const source = join(root, 'source');
+  mkdirSync(workspace);
+  mkdirSync(source);
+  const readme = join(source, 'readme.md');
+  writeFileSync(readme, 'public description');
+  const writeIntake = localReference => writeFileSync(join(workspace, 'intake.json'),
+    JSON.stringify({mode: 'topic', theme: 'x', localReference}));
+  const privacy = join(workspace, 'privacy.json');
+  writeFileSync(privacy, JSON.stringify({privateTerms: ['Secret Name'], prohibitedQuotes: ['internal question']}));
+  const chapter = {sources: [{id: 'id', kind: 'local', file: 'readme.md', anchor: 'Overview'}]};
+  const plan = [{}, {sources: ['id']}];
+  writeIntake(source);
+  assert.ok(validateSources(workspace, chapter, plan, []));
+  assert.throws(() => validateSources(workspace, {...chapter, title: 'Secret Name'}, plan, []),
+    /Local material contains a private term/);
+
+  for (const reference of [null, 'source', readme, join(root, 'missing')]) {
+    writeIntake(reference);
+    assert.throws(() => validateSources(workspace, chapter, plan, []),
+      /A topic localReference must be an absolute folder/);
+  }
+  writeIntake(undefined);
+  assert.throws(() => validateSources(workspace, chapter, plan, []),
+    /Name the localReference folder in intake.json before citing local files/);
+
+  writeIntake(source);
+  rmSync(privacy);
+  const publicChapter = {sources: [{id: 'id', kind: 'paper', url: 'https://example.com/paper', anchor: 'Methods'}]};
+  assert.equal(validateSources(workspace, publicChapter, plan, []), 0);
 });
 
 test('private mentions and quoted questions or answers are blocked without echoing the data', () => {

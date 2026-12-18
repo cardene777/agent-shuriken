@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {authoredLines, freeDrawingChapters} from './engine/scripts/authored-chapter.cjs';
 import {authoredDrawingMotion} from './examples/knowledge-graph/chapter-drawing-motion.mjs';
-import {auditLocal, checkChapterRecap, checkPlannedCaption, loadIntake, validateSources} from './engine/scripts/explainer-intake.cjs';
+import {auditLocal, checkChapterRecap, checkPlannedCaption, loadIntake, usesLocalSources, validateSources} from './engine/scripts/explainer-intake.cjs';
 import {requireChapterStepReview} from './engine/scripts/review-gate.cjs';
 import {checkProjectTerms} from './engine/scripts/script-terms.cjs';
 import {checkStillCopy, checkStillLabelGroups} from './engine/scripts/still-editorial.cjs';
@@ -52,7 +52,7 @@ try {
     const recap = checkChapterRecap(motion.plan, motion.chapterArt);
     const captionWidth = Math.max(...lines.map(line => checkPlannedCaption(line.text)));
     const chapterPoints = points[chapter.number] ?? [];
-    if (intake.mode === 'local') {
+    if (usesLocalSources(intake, chapter)) {
       auditLocal({points: chapterPoints, paths: motion.paths, annotations: motion.annotations,
         markers: motion.markers}, await json('privacy.json'));
     }

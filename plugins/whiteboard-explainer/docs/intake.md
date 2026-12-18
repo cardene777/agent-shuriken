@@ -2,6 +2,8 @@
 
 `node start-explainer.mjs topic "<theme>" <working-folder> <slug>` starts from a subject. Research public primary sources. Record each source under `sources` in the chapter with `id`, `name`, `kind` (`official` or `paper`), HTTPS `url` and an `anchor`. Cite the claims as part of narration review.
 
+To add a chapter that applies a public method to a local implementation, set `localReference` in `intake.json` to the absolute path of the source folder. Cite local sources in that chapter with `kind: "local"`, a `file` relative to the source folder, and an `anchor`, and fill in `privacy.json` for the chapter's privacy audit.
+
 `node start-explainer.mjs local <source-folder> <slug>` starts from a mechanism in code. Read a selected set of ordinary source and documentation files directly. Keep artifacts under the source's Git-ignored `.context/<slug>/`. Record only relative `file` and `anchor` references in `sources`. Exclude hidden and private paths, credentials and logs. Fill `privacy.json` with names to exclude in `privateTerms` and verbatim question or answer passages in `prohibitedQuotes`. Keep that file local. Apply the privacy audit before generating or sharing any output. A pattern and vocabulary audit supplements inspection of the proposed script, diagrams and included references.
 
 ## Authoring

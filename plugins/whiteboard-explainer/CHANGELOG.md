@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Let topic explainers cite local implementation files and apply the privacy audit to chapters that cite them.
+
 - Require independent and first-viewer sign-off on rendered drawings and videos, and record the owner's still approval before rendering.
 
 - Export browser-safe video with the same encoding settings for every chapter and check media headers before delivery.

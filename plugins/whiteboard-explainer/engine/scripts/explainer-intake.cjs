@@ -80,7 +80,21 @@ function auditLocal(data, {privateTerms, prohibitedQuotes}) {
 
 function loadIntake(workspace) {
   const intake = json(join(workspace, 'intake.json'));
-  if (intake.mode === 'topic' && typeof intake.theme === 'string' && intake.theme.trim()) return intake;
+  if (intake.mode === 'topic' && typeof intake.theme === 'string' && intake.theme.trim()) {
+    const {localReference} = intake;
+    if (localReference !== undefined) {
+      let folder;
+      if (typeof localReference === 'string' && isAbsolute(localReference)) {
+        try {
+          folder = statSync(localReference);
+        } catch {
+          // An unavailable path is not a usable reference folder.
+        }
+      }
+      if (!folder?.isDirectory()) throw new Error('A topic localReference must be an absolute folder');
+    }
+    return intake;
+  }
   if (intake.mode !== 'local') throw new Error('Choose topic or local mode');
   requireLocalOutput(intake.source, workspace);
   const context = join(realpathSync(intake.source), '.context');
@@ -88,6 +102,10 @@ function loadIntake(workspace) {
     throw new Error('Local workspace resolves outside .context');
   }
   return intake;
+}
+
+function usesLocalSources(intake, chapter) {
+  return intake.mode === 'local' || chapter.sources?.some(source => source.kind === 'local') === true;
 }
 
 function validateSources(workspace, chapter, plan, artwork) {
@@ -100,8 +118,10 @@ function validateSources(workspace, chapter, plan, artwork) {
     throw new Error('Each teaching part needs known source IDs');
   }
   for (const source of sources) {
-    if (intake.mode === 'local') {
-      localSource(intake.source, source.file);
+    if (intake.mode === 'local' || source.kind === 'local') {
+      const root = intake.mode === 'local' ? intake.source : intake.localReference;
+      if (!root) throw new Error('Name the localReference folder in intake.json before citing local files');
+      localSource(root, source.file);
       if (!source.anchor || source.url) throw new Error('Local sources need a file and a code or document anchor');
     } else {
       if (!['official', 'paper'].includes(source.kind) || new URL(source.url).protocol !== 'https:' || !source.anchor) {
@@ -109,7 +129,7 @@ function validateSources(workspace, chapter, plan, artwork) {
       }
     }
   }
-  return intake.mode === 'local'
+  return usesLocalSources(intake, chapter)
     ? auditLocal({chapter, plan, artwork}, json(join(workspace, 'privacy.json'))) : 0;
 }
 
@@ -144,4 +164,4 @@ function checkChapterRecap(plan, artwork) {
 }
 
 module.exports = {auditLocal, checkChapterRecap, checkPlannedCaption, loadIntake, localSource,
-  requireLocalOutput, validateSources};
+  requireLocalOutput, usesLocalSources, validateSources};
