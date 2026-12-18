@@ -1325,6 +1325,7 @@
         "ink"
       ]
     ],
+    ["reverse-path", ["award", "marie"], ["arrow", "M328 320 Q441 203 553.5 320", "arc", "ink", ["賞から逆にたどる", 441, 215]]],
     [
       "received",
       [

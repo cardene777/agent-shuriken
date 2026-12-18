@@ -81,8 +81,6 @@ score-triples-8
   "found": "見つけた",
   "identified": "見いだした",
   "lectured": "講演した",
-  "certain": "確か",
-  "needsCheck": "要確認",
   "about": "について",
   "particleSubject": "は",
   "particleObject": "を",

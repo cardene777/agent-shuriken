@@ -8,6 +8,48 @@ function spokenEndFrame(cue, clip, fps) {
   return cue.start + Math.ceil((clip.speechEdit?.ends ?? clip.seconds) * fps);
 }
 
+function readingFrames(characters, fps) {
+  return Math.ceil(fps * Math.max(.8, characters / 12));
+}
+
+function readingTargetsFor(chapter, geometry) {
+  const count = words => words.join('').match(/[\p{L}\p{N}]/gu)?.length ?? 0;
+  return Object.fromEntries(Object.entries(chapter.readingTargets ?? {}).map(([cue, {labels = {}, diagram = []}]) => {
+    if (geometry) {
+      for (const [id, text] of Object.entries(labels)) {
+        const matching = geometry.flatMap(part => part.flatMap(group => group.strokes))
+          .filter(stroke => stroke.id === id && stroke.text?.content === text);
+        if (matching.length !== 1) throw new Error('Reading target differs from board lettering: ' + id);
+      }
+    }
+    return [cue, {ink: Object.keys(labels), characters: count(Object.values(labels)), diagramCharacters: count(diagram)}];
+  }));
+}
+
+function diagramReadingFrames(target, fps) {
+  return readingFrames(target.diagramCharacters || 0, fps);
+}
+
+function auditReadingWindows(targets, rests, actions, wipes, duration, fps) {
+  return Object.entries(targets).map(([id, target]) => {
+    const rest = rests.find(candidate => candidate.id === id);
+    if (!rest) throw new Error('Missing reading cue: ' + id);
+    const wipe = wipes.find(event => event.part === rest.part);
+    const until = wipe?.start ?? duration;
+    const ends = target.ink.map(ink => actions.find(action => action.part === rest.part && action.id === ink)?.end);
+    const minimum = readingFrames(target.characters, fps);
+    const visibleFrom = target.ink.length ? Math.max(...ends) : rest.finished;
+    const artFrom = rest.readingInkFinished ?? rest.finished;
+    const diagramMinimum = diagramReadingFrames(target, fps);
+    if (ends.some(end => !Number.isInteger(end)) || !Number.isInteger(visibleFrom) ||
+        until - visibleFrom < minimum || until - artFrom < diagramMinimum || until - rest.finished < readingFrames(0, fps)) {
+      throw new Error('Unreadable hold before erasing ' + id + ' (text ' + (until - visibleFrom) + '/' +
+        minimum + ', diagram ' + (until - artFrom) + '/' + diagramMinimum + ' frames)');
+    }
+    return {id, minimum, visibleFrom, artFrom, diagramMinimum, completeFrom: rest.finished, until};
+  });
+}
+
 function isNarrationInk(id, cue) {
   return cue === 'title' || !/^(?:(?:board|part|section)-)?heading(?:-|$)/u.test(id);
 }
@@ -124,4 +166,4 @@ function checkRenderedNarration(file, report) {
 }
 
 module.exports = {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditSpokenTimeline, auditMeasuredSilence,
-  checkRenderedNarration, spokenInkProblems};
+  checkRenderedNarration, spokenInkProblems, readingFrames, diagramReadingFrames, readingTargetsFor, auditReadingWindows};

@@ -25,6 +25,7 @@
       "url": "https://aclanthology.org/2022.acl-long.395/"
     }
   ],
+  "readingTargets": {"opening": {"diagram": ["\u6587\u66f8\u3068\u983c\u307f\u65b9\u3092\u6e21\u3059", "\u540d\u524d\u3068\u95a2\u4fc2\u304c\u51fa\u308b"]}},
   "scenes": [
     {
       "id": "tell-model",

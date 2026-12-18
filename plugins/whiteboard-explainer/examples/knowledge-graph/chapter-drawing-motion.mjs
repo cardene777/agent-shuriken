@@ -21,7 +21,7 @@ export async function authoredDrawingMotion(example, entry, lines, clips) {
   const plan = await authoredJSON(join(example, entry.plan));
   const art = await authoredJSON(join(example, entry.artwork));
   const quotes = await authoredJSON(join(example, 'chapter-document-drawings.ja.md'));
-  const {cues, markers, connectorEnds, series, annotations = [], readingHolds = {}} =
+  const {cues, markers, connectorEnds, series, annotations = [], readingHolds = {}, spokenConnectors = {}} =
     JSON.parse(await readFile(join(example, entry.motion), 'utf8'));
   const ids = plan.flatMap(drawing => drawing.lines);
   if (art.length !== plan.length || JSON.stringify(ids) !== JSON.stringify(lines.map(line => line.id)) ||
@@ -34,7 +34,7 @@ export async function authoredDrawingMotion(example, entry, lines, clips) {
     headings: plan.map(part => part.title),
     paths: plan.map(part => ({lines: part.lines.map(id => [id, ...cues[id]])})),
     headlines: plan.map(({questionHeading}) => ({questionHeading})),
-    markers, connectorEnds, series, annotations, readingHolds,
+    markers, connectorEnds, series, annotations, readingHolds, spokenConnectors,
   };
 }
 

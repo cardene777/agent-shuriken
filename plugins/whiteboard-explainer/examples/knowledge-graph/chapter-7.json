@@ -33,6 +33,9 @@
       "url": "https://microsoft.github.io/graphrag/index/outputs/"
     }
   ],
+  "readingTargets": {
+    "show-the-sources-5": {"diagram": ["\u30de\u30ea\u30fc\u30fb\u30ad\u30e5\u30ea\u30fc\u3068\u30ad\u30e5\u30ea\u30fc\u592b\u4eba", "\u30de\u30ea\u30fc\u306e\u4f1d\u8a18", "\u30d4\u30a8\u30fc\u30eb\u306e\u624b\u7d19", "\u7167\u5408\u306e\u6839\u62e0"]}
+  },
   "scenes": [
     {
       "id": "search-the-text",

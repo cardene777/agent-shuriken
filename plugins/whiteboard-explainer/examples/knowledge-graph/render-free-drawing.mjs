@@ -33,7 +33,7 @@ const {authoredLines, freeDrawingChapters} = require(join(engine, 'scripts/autho
 const {requireChapterStepReview} = require(join(engine, 'scripts/review-gate.cjs'));
 const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/check-final-drawings.cjs'));
 const {rgbFrame} = require(join(engine, 'scripts/check-presentation.cjs'));
-const {afterPauseEdits, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
+const {afterPauseEdits, readingTargetsFor, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
 const {floatingNodeProblems, drawingClarityProblems} = require(join(engine, 'scripts/free-drawing-nodes.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
@@ -106,7 +106,10 @@ try {
   const phrases = {};
   const phraseCache = join(cache, 'phrases.json');
   const cached = await json(phraseCache).catch(error => { if (error.code === 'ENOENT') return {}; throw error; });
-  const spoken = {...structuredClone(markers), ...(!motion && connectorPhrases)};
+  const spoken = structuredClone(markers);
+  for (const [id, phrases] of Object.entries(motion ? (motion.spokenConnectors ?? {}) : connectorPhrases)) {
+    Object.assign(spoken[id] ??= {}, phrases);
+  }
   for (const {cue, phrase} of annotations) {
     if (!clips[cue]?.text.includes(phrase)) throw new Error('Annotation phrase is missing from ' + cue);
     (spoken[cue] ??= {})[phrase] ??= [];
@@ -135,7 +138,8 @@ try {
       [phrase, range.map(seconds => afterPauseEdits(seconds, unpaced[id].speechEdit ? [] : clips[id].speechEdit?.removed ?? []))]))]));
   const series = motion?.series ?? readingSeries(chapter.number);
   const timeline = cameraTimeline(geometry, lines, clips, aligned,
-    motion && {paths: motion.paths, markers, series, readingHolds: motion.readingHolds}, annotations, markers);
+    motion && {paths: motion.paths, markers, series, readingHolds: motion.readingHolds,
+      spokenConnectors: motion.spokenConnectors}, annotations, markers, readingTargetsFor(chapter, geometry));
   const idleLines = spokenInkProblems(timeline.cues, timeline.actions, clips, fps);
   const bindings = motion?.connectorEnds ?? (await json(join(example, 'connector-ends.json')))[chapter.number];
   const roles = await json(join(example, 'box-roles.json'));
@@ -190,6 +194,7 @@ try {
       typography.minimumSize >= minimumBoardText,
     spokenDrawing: true,
     spokenInkOnset: idleLines.length === 0,
+    completedReadingWindows: true,
     definedFieldTerms: scriptTerms.terms > 0,
     fixedDrawingFrame: timeline.cameraAudit.checkedFrames === timeline.length,
     noFloatingNodes: nodeAudit.problems.length === 0,
@@ -270,7 +275,8 @@ try {
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
       cameraAudit: timeline.cameraAudit, cameraProof: timeline.cameraProof, unchangedFinals, typography, listBullets,
-      readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview, readingArt}, null, 2));
+      readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview, readingArt,
+      readingWindows: timeline.readingWindows}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');

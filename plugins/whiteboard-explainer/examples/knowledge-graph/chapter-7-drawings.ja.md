@@ -572,7 +572,7 @@
       [
         "box",
         "文書1\n研究先を確認",
-        378,
+        253,
         533,
         348,
         "place",
@@ -581,7 +581,7 @@
           "size": 44,
           "height": 140,
           "lineSpacing": 63,
-          "pictureAt": [267, 364]
+          "pictureAt": [142, 364]
         }
       ]
     ],
@@ -591,7 +591,7 @@
       [
         "box",
         "文書2\n受賞者を特定",
-        1110,
+        1235,
         533,
         348,
         "award",
@@ -600,10 +600,14 @@
           "size": 44,
           "height": 140,
           "lineSpacing": 63,
-          "pictureAt": [1221, 364]
+          "pictureAt": [1346, 364]
         }
       ]
     ],
+    ["identity", [], ["box", "マリー・キュリーと\nキュリー夫人は同じ人", 744, 461, 470, "person", null, {"size": 43, "height": 120, "lineSpacing": 52}]],
+    ["identity-evidence", [], ["box", "マリーの伝記\nピエールの手紙", 744, 651, 408, "person", null, {"size": 43, "height": 120, "lineSpacing": 52}]],
+    ["identity-source", ["identity-evidence", "identity"], ["line", "M744 591 V521", "person"], ["text", "照合の根拠", 875, 557, 38, "person"]],
+    ["identity-for-prize", ["identity", "doc2"], ["line", "M979 461 Q1054 461 1061 533", "person"]],
     [
       "place-source",
       [
@@ -612,7 +616,7 @@
       ],
       [
         "arrow",
-        "M378 451 Q546 308 735 221",
+        "M253 451 Q482 308 735 221",
         "arc",
         "place"
       ]
@@ -625,7 +629,7 @@
       ],
       [
         "arrow",
-        "M1110 451 Q942 308 753 221",
+        "M1235 451 Q1006 308 753 221",
         "arc",
         "award"
       ]

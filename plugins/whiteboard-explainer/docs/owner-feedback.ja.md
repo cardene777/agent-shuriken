@@ -130,3 +130,8 @@
 | <a id="of-122"></a>OF-122 | マーカーは読み上げた字の下半分に引き、つなぎ線と隣の行には掛けない。 | [`ink-order`](review-points.ja.md#ink-order) | `visual:marker-clearance` | 統合静止画の親レビュー |
 | <a id="of-123"></a>OF-123 | 絵は示す物のすぐそばに置き、そこで説明に役立たない絵は外す。 | [`artwork`](review-points.ja.md#artwork) | `visual:illustration-meaning` | 統合静止画の親レビュー |
 | <a id="of-124"></a>OF-124 | 和文の述語は、強調を分けない助詞や句点と一続きに書く。 | [`lettering`](review-points.ja.md#lettering) | `visual:predicate-spacing` | 統合静止画の親レビュー |
+| <a id="of-125"></a>OF-125 | 動詞はどの名前を結ぶかで説明する。和文の例と説明の語順が食い違わないかを確かめる。 | [`japanese`](review-points.ja.md#japanese) | `visual:script-example-agreement` | 動画の初見レビュー |
+| <a id="of-126"></a>OF-126 | 完成した図と重要な字を読み終えてから消す。 | [`completed-reading-window`](review-points.ja.md#completed-reading-window) | `check-free-drawing-video.cjs` | 動画の初見レビュー |
+| <a id="of-127"></a>OF-127 | 関係を逆にたどる説明では、元の矢印と逆の向きを示す。 | [`first-viewer`](review-points.ja.md#first-viewer) | `visual:reverse-traversal` | 動画の初見レビュー |
+| <a id="of-128"></a>OF-128 | 個々の関係の出典とは別に、伝記と手紙が名寄せの根拠だとたどれるようにする。 | [`first-viewer`](review-points.ja.md#first-viewer) | `visual:identity-evidence` | 動画の初見レビュー |
+| <a id="of-129"></a>OF-129 | 理解を妨げる初見の指摘は直すか、本人が判断する問いとして未解決にする。 | [`first-viewer`](review-points.ja.md#first-viewer) | `review-gate.cjs` | 動画の初見レビュー |

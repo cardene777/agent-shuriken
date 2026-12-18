@@ -63,10 +63,12 @@
       "answer",
       "doc1",
       "doc2",
+      "identity",
       "place-source",
-      "prize-source"
+      "prize-source",
+      "identity-for-prize"
     ],
-    "show-the-sources-5": [],
+    "show-the-sources-5": ["identity-evidence", "identity-source"],
     "stop-before-drifting-1": [
       "person",
       "place",
@@ -171,6 +173,8 @@
       ]
     },
     "7": {
+      "identity-source-0": ["identity-evidence-0-rim", "identity-0-rim"],
+      "identity-for-prize-0": ["identity-0-rim", "doc2-0-rim"],
       "place-source-0": [
         "doc1-0-rim",
         "answer-0-rim"

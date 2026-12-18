@@ -27,7 +27,7 @@ cues.push({id: 'opening', area: 'intro', mode: 'read', text: chapterThree.openin
 
 const discoveryWords = [...discovery.slice(0, -1), 'を', '発見した', '。'];
 const quote = place('quotation', 'extract', sentence('quotation', discoveryWords, 1410), 991, 446, 1.07);
-const verbMark = pointAt(quote, '名前と名前の間にある動詞', ['発見した']);
+const verbMark = pointAt(quote, '2つの名前を結ぶ動詞', ['発見した']);
 cue(0, 0, 'extract', 'pan', [head(0, 'extract', '', -14), quote]);
 const wordCenter = (text: string) => {
   const {bounds} = ink[quote].text.find(word => word.text === text)!;

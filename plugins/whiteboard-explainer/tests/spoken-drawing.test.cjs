@@ -1,7 +1,30 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditMeasuredSilence, auditSpokenTimeline, spokenInkProblems} =
+const {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditMeasuredSilence, auditSpokenTimeline, spokenInkProblems,
+  readingFrames, readingTargetsFor, auditReadingWindows} =
   require('../engine/scripts/spoken-drawing.cjs');
+
+test('completed drawings and their reading labels must remain on screen before wiping', () => {
+  const targets = readingTargetsFor({readingTargets: {
+    score: {labels: {judgment: '\u8981\u78ba\u8a8d', note: '\u767a\u898b\u306e\u6839\u62e0\u306f\u5225\u306b\u78ba\u8a8d'}},
+    opening: {},
+  }});
+  assert.equal(targets.score.characters, 13);
+  assert.equal(readingFrames(targets.score.characters, 30), 33);
+  const rests = [{id: 'score', part: 6, finished: 156}, {id: 'opening', part: 1, finished: 65}];
+  const actions = [{id: 'judgment', part: 6, end: 143}, {id: 'note', part: 6, end: 147}];
+  const wipes = [{part: 1, start: 89}, {part: 6, start: 180}];
+  assert.equal(auditReadingWindows(targets, rests, actions, wipes, 200, 30).length, 2);
+  assert.throws(() => auditReadingWindows(targets, rests, actions,
+    [wipes[0], {...wipes[1], start: 179}], 200, 30), /Unreadable hold before erasing score/u);
+  assert.throws(() => auditReadingWindows(targets, rests, actions,
+    [{...wipes[0], start: 73}, wipes[1]], 200, 30), /Unreadable hold before erasing opening/u);
+  assert.throws(() => auditReadingWindows(targets, rests, actions.slice(0, 1), wipes, 200, 30), /Unreadable hold/u);
+  const diagram = {opening: {...targets.opening, diagramCharacters: 16}};
+  assert.throws(() => auditReadingWindows(diagram, rests, actions, wipes, 200, 30), /diagram 24\/40 frames/u);
+  const ready = [rests[0], {...rests[1], readingInkFinished: 49}];
+  assert.doesNotThrow(() => auditReadingWindows(diagram, ready, actions, wipes, 200, 30));
+});
 
 test('each spoken line starts explanatory ink within one second of verified voice onset', () => {
   const cue = {id: 'example', start: 60};

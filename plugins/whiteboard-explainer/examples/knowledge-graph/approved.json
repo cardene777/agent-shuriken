@@ -14,19 +14,19 @@
       "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
     },
     "resolve-person-names": {
-      "decision": "approved",
-      "round": 10,
-      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+      "decision": "waived",
+      "round": 11,
+      "evidence": "The supervising instruction explicitly authorizes rendering the targeted revision after independent and first-viewer still checks. Both reviewed the revised still."
     },
     "answer-with-graph": {
-      "decision": "approved",
-      "round": 10,
-      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+      "decision": "waived",
+      "round": 11,
+      "evidence": "The supervising instruction explicitly authorizes rendering the targeted revision after independent and first-viewer still checks. Both reviewed the revised still."
     },
     "compare-methods": {
-      "decision": "approved",
-      "round": 11,
-      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+      "decision": "waived",
+      "round": 12,
+      "evidence": "The supervising instruction explicitly authorizes rendering the targeted revision after independent and first-viewer still checks. Both reviewed the revised still."
     },
     "what-is-a-graph": {
       "decision": "approved",
@@ -39,9 +39,9 @@
       "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
     },
     "extract-without-patterns": {
-      "decision": "approved",
-      "round": 8,
-      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+      "decision": "waived",
+      "round": 9,
+      "evidence": "The supervising instruction explicitly authorizes rendering the targeted revision after independent and first-viewer still checks. Both reviewed the revised still."
     }
   },
   "boardReview": {
@@ -70,6 +70,7 @@
     {"id":"free-drawing-regression","decision":"Limit changes to the reported flaw. Run the approved checks for all parts on every delivery. Match each untouched part's completed frame pixel for pixel to its approved reference.","check":"unchangedFinalDrawings","phase":"video","feature":"free-drawing-delivery"},
     {"id":"speech-driven-drawing","decision":"Keep pen strokes inside narrated lines, speed up only as needed, and keep between-line pauses at or under 0.6 seconds. Default delivery checks measure decoded silence and reject any pen or eraser movement during a silent interval of 0.8 seconds or longer.","check":"spokenDrawing","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"one-second-to-explanatory-ink","decision":"Start explanatory ink within one second of each verified speech onset. Mark existing words when the line refers to them. A section heading alone does not illustrate the spoken line.","check":"spokenInkOnset","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"completed-reading-window","decision":"Hold the fully marked drawing for at least 0.8 seconds before erasing. Hold the diagram and its essential labels for their reading targets, at least 0.8 seconds and one second per 12 letters or digits. Check both ends of the hold on the encoded video.","check":"completedReadingWindows","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"fixed-drawing-camera","decision":"Frame each complete drawing with its heading before the first stroke. Draw everything in its final position. Leave the camera fixed throughout the part. Only an explicitly justified pull-back to fit new ink may change the frame, once, and before drawing that ink.","check":"fixedDrawingFrame","phase":"sample","feature":"free-drawing-delivery"},
     {"id":"explanation-first-free-drawing","decision":"Start from the approved narration. Split at its natural breaks, state each part's structure in one or two lines, and draw that structure once at its natural size. Review the drawings before planning a single view for small drawings or a path across larger ones. Retire page and canvas packing for new drawings.","check":"freeDrawingPlan","phase":"sample","feature":"free-drawing"},
     {"id":"title-card","decision":"Draw the numbered title card with its underline.","check":"titleCard","phase":"proof"},

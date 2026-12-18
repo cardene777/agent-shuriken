@@ -103,3 +103,15 @@
 | 5 | 3 | generator | review-player | No delivery defects in the current encoded editions. | Verified both tracks at 1920 by 1080 in the review player after seeking to a mid-chapter cue. | pass |
 | 5 | 3 | independent | independent | No release-induced visual defects. | Reviewed both editions from the two-second decoded frames. | pass |
 | 5 | 3 | first-viewer | first-viewer | The approved example depicts the irrelevant branch with one hop. The source display does not include the biography and letter used for the earlier identity resolution. | Retained the authorized script and stills and recorded this finding for supervising review. | open |
+| 3 | 11 | generator | artwork | Revised the finding on part 8. | Regenerated the still and compared every other SVG against the approved version. | pass |
+| 3 | 11 | independent | independent | No remaining issue on the revised still. | Inspected the current and previous 1280 by 720 images at equal scale, including the labels and paths. | pass |
+| 3 | 11 | first-viewer | first-viewer | Revised still passes the relevant three-second reading check. | Current image first and predecessor second. Recorded the comparison and hashed evidence for part 8. | pass |
+| 4 | 10 | generator | camera | Reading and evidence revision. | Checked 7601 frames against both fixed camera plans. | pass |
+| 4 | 10 | generator | ink-order | Reading and evidence revision. | Verified source ports, timed emphasis, and sampled the current motion proofs. | pass |
+| 4 | 10 | generator | speech-timing | Reading and evidence revision. | Rechecked verified speech windows, erase boundaries and the reading duration before each wipe. | pass |
+| 5 | 4 | generator | video-evidence | Reading and evidence revision. | Both encoded editions passed video checks. Reviewed 128 two-second samples and decoded the changed moments. | pass |
+| 5 | 4 | generator | both-voices | Reading and evidence revision. | Both editions reuse all verified clips. Decoded speech and captions match. | pass |
+| 5 | 4 | generator | regression | Reading and evidence revision. | The final frames outside this correction match the approved frames. | pass |
+| 5 | 4 | generator | review-player | Reading and evidence revision. | Both voices played after chapter switching and a seek in the local player. | pass |
+| 5 | 4 | independent | independent | Reading and evidence revision. | Compared decoded two-second footage and exact key frames for both voices, including the corrected moments. | pass |
+| 5 | 4 | first-viewer | first-viewer | Reading and evidence revision. | Separated the name match and its references from the numbered documents. Held the completed source path long enough to read. Rechecked both encoded editions after the last correction. | pass |

@@ -1,6 +1,7 @@
 import {auditDrawingCameras, blendCamera, cameraSpans, containsBoardInk, frameIsCentered, inkEdges as edges, planDrawingCamera, readingArtIsCentered}
   from '../../engine/scripts/free-drawing-camera.cjs';
-import {auditSpokenTimeline, fitSpokenDrawing, spokenEndFrame} from '../../engine/scripts/spoken-drawing.cjs';
+import {auditReadingWindows, auditSpokenTimeline, diagramReadingFrames, fitSpokenDrawing, readingFrames, spokenEndFrame}
+  from '../../engine/scripts/spoken-drawing.cjs';
 import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
 export const fps = 30;
@@ -33,8 +34,8 @@ export const paths = [
     ['learn-from-facts-6', 'source-tag'],
   ]},
   {lines: [
-    ['learn-from-facts-7', 'sentence', 'section-heading', 'expected-verb', 'mismatch'],
-    ['score-triples-1', 'person', 'object', 'certain', 'verify'],
+    ['learn-from-facts-7', 'sentence', 'section-heading', 'expected-verb', 'mismatch', 'person', 'object'],
+    ['score-triples-1', 'person', 'object', 'verify/verify-score*', 'verify/verify-context', 'certain', 'verify'],
   ]},
   {whole: true, lines: [
     ['score-triples-2', 'nell', 'nell-result', 'nell-flow', 'nell-loop'],
@@ -46,7 +47,7 @@ export const paths = [
 ];
 
 export const markerPhrases = {
-  'verb-triples-2': {'\u540d\u524d\u3068\u540d\u524d\u306e\u9593\u306b\u3042\u308b\u52d5\u8a5e': ['source-verb-marker']},
+  'verb-triples-2': {'2\u3064\u306e\u540d\u524d\u3092\u7d50\u3076\u52d5\u8a5e': ['source-verb-marker']},
   'verb-triples-3': {
     '\u30d4\u30a8\u30fc\u30eb\u30fb\u30ad\u30e5\u30ea\u30fc': ['discover-sentence-0-type-highlight-0'],
     '\u30e9\u30b8\u30a6\u30e0': ['discover-sentence-2-type-highlight-0'],
@@ -125,10 +126,10 @@ function markerWindows(activePhrases, phrases, chapterMotion, speechBegin, delay
   return windows;
 }
 
-export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, annotations = [], extraMarkers) {
+export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, annotations = [], extraMarkers, readingTargets = {}) {
   const visits = chapterMotion?.paths ?? paths;
   const pointingPhrases = extraMarkers ?? chapterMotion?.markers ?? markerPhrases;
-  const spokenConnectors = chapterMotion ? {} : connectorPhrases;
+  const spokenConnectors = chapterMotion ? (chapterMotion.spokenConnectors ?? {}) : connectorPhrases;
   const frames = [], counts = [], actions = [], cues = [], rests = [], pathSamples = [], markers = [], moves = [], wipes = [], plans = [];
   const byLine = new Map(lines.map(line => [line.id, line.text]));
   let index = 0, lastCamera, lastBounds;
@@ -213,11 +214,15 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const clip = clips[id];
       const start = index, speechEnd = start + Math.ceil(clip.seconds * fps);
       const begin = Math.ceil((clip.speechEdit?.onset ?? 0) * fps);
-      const readingHold = Math.ceil((chapterMotion?.readingHolds?.[id] ?? 0) * fps);
+      const readingTarget = readingTargets[id];
+      if (readingTarget && lineIndex !== visitLines.length - 1) throw new Error('Reading hold must end its drawing: ' + id);
+      const minComplete = readingTarget ? readingFrames(0, fps) : 0;
+      const readingHold = Math.max(minComplete - settleFrames, Math.ceil((chapterMotion?.readingHolds?.[id] ?? 0) * fps));
       const closingEnd = id === lines.at(-1).id ? spokenEndFrame({start}, clip, fps) + finalHold : null;
       const ends = Math.min(Math.floor((clip.speechEdit?.ends ?? clip.seconds) * fps),
         speechEnd - start - readingHold,
         closingEnd === null ? Infinity : closingEnd - start - minimumClosingRest);
+      const bodyEnds = readingTarget ? Math.min(ends, speechEnd - start + settleFrames - diagramReadingFrames(readingTarget, fps)) : ends;
       const pauses = (clip.speechEdit?.pauses ?? []).map(([a, b]) =>
         ({start: Math.floor(a * fps), end: Math.ceil(b * fps)}));
       const timed = new Map();
@@ -251,6 +256,10 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
             pauses.some(pause => window.start < pause.end && window.end > pause.start))) continue;
         const blocked = [...pauses, ...reservations].sort((a, b) => a.start - b.start);
         const deadlines = new Map(windows.map(window => [byId.get(window.id).highlightFor, window.start]));
+        for (const ink of readingTarget?.ink ?? []) {
+          const deadline = speechEnd - start + settleFrames - readingFrames(readingTarget.characters, fps);
+          deadlines.set(ink, Math.min(deadlines.get(ink) ?? deadline, deadline));
+        }
         for (const note of cueNotes) {
           const deadline = annotationWindows.find(window => window.id === note.ink[0]).start;
           for (const stroke of note.subjects) {
@@ -265,7 +274,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
             if (!scheduled.has(stroke.id)) deadlines.set(stroke.id, Math.min(deadlines.get(stroke.id) ?? last, last));
           }
         }
-        const regular = fitSpokenDrawing(selected, {begin, end: ends, reservations: blocked, deadlines, timed, fps,
+        const regular = fitSpokenDrawing(selected, {begin, end: bodyEnds, reservations: blocked, deadlines, timed, fps,
           firstInk: reservations.some(window => window.start <= begin + fps) ? null : {cue: id}});
         if (regular) fitted = {regular, windows, reservations};
       }
@@ -287,6 +296,8 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
           bounds: stroke.bounds, tint: window.id.includes('-type-highlight-')});
       }
       const finished = Math.max(start, ...[...fitted.regular, ...fitted.reservations].map(action => start + action.end));
+      const readingInkFinished = readingTarget ? Math.max(start,
+        ...[...fitted.regular, ...annotationWindows].map(action => start + action.end)) : undefined;
       const end = closingEnd ?? speechEnd + (whole && lineIndex === visitLines.length - 1 ? 3 : settleFrames);
       if (closingEnd !== null && end - finished < minimumClosingRest) {
         throw new Error('Closing drawing cannot remain complete for 2.5 seconds');
@@ -320,7 +331,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
         const ratio = (cross.right - cross.left) / (cross.bottom - cross.top);
         if (crossStrokes.length !== 2 || ratio < .9 || ratio > 1.1) throw new Error('Uneven red cross: ' + id);
       }
-      rests.push({id, decoded: index, frame: frames.length, part, camera, end, finished, bounds, cross});
+      rests.push({id, decoded: index, frame: frames.length, part, camera, end, finished, bounds, cross, readingInkFinished});
       add(camera, part, '', end - index);
       cues.push({id, start, end: speechEnd});
       lastBounds = completeBounds;
@@ -338,7 +349,9 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
   }
   if (cues.map(cue => cue.id).join() !== lines.map(line => line.id).join()) throw new Error('Wrong narration order');
   auditSpokenTimeline(cues, actions, wipes, clips, fps);
+  const readingWindows = auditReadingWindows(readingTargets, rests, actions, wipes, index, fps);
   const cameraProof = {spans: cameraSpans(frames, counts), plans, actions};
   const cameraAudit = auditDrawingCameras(cameraProof.spans, plans, moves, actions);
-  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, cameraAudit, cameraProof, length: index};
+  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, cameraAudit, cameraProof, length: index,
+    ...(readingWindows.length && {readingWindows})};
 }

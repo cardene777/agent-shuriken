@@ -127,7 +127,7 @@
       "marie",
       "received"
     ],
-    "follow-answer-3": [],
+    "follow-answer-3": ["reverse-path"],
     "follow-answer-4": [
       "school",
       "doc1",
@@ -141,6 +141,9 @@
       "trace-path",
       "answer-path"
     ]
+  },
+  "spokenConnectors": {
+    "follow-answer-3": {"\u77e2\u5370\u3092\u9006\u306b\u305f\u3069\u308b\u3068": ["reverse-path-0"]}
   },
   "markers": {
     "compare-evidence-1": {
@@ -283,6 +286,7 @@
       ]
     },
     "10": {
+      "reverse-path-0": ["award-0-rim", "marie-0-rim"],
       "received-0": [
         "marie-0-rim",
         "award-0-rim"

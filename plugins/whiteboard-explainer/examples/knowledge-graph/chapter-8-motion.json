@@ -107,6 +107,8 @@
       "graph",
       "prize",
       "recipient",
+      "identity-evidence",
+      "identity-source",
       "place",
       "match",
       "build",
@@ -231,6 +233,7 @@
       ]
     },
     "8": {
+      "identity-source-0": ["identity-evidence-0-rim", "recipient-0-rim"],
       "prize-start-1": ["prize-0-rim", "prize-start-0"],
       "reverse-path-0": ["prize-0-rim", "recipient-0-rim"],
       "take-0": [

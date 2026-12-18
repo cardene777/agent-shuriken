@@ -110,3 +110,12 @@
 | 5 | 5 | generator | review-player | No delivery defects in the current encoded editions. | Verified both tracks at 1920 by 1080 in the review player after seeking to a mid-chapter cue. | pass |
 | 5 | 5 | independent | independent | No release-induced visual defects. | Reviewed both editions from the two-second decoded frames. | pass |
 | 5 | 5 | first-viewer | first-viewer | The completed opening diagram has about a quarter second before wiping starts. | Retained the authorized script and stills and recorded this finding for supervising review. | open |
+| 4 | 13 | generator | camera | Reading and evidence revision. | Checked 7819 frames against both fixed camera plans. | pass |
+| 4 | 13 | generator | ink-order | Reading and evidence revision. | Verified source ports, timed emphasis, and sampled the current motion proofs. | pass |
+| 4 | 13 | generator | speech-timing | Reading and evidence revision. | Rechecked verified speech windows, erase boundaries and the reading duration before each wipe. | pass |
+| 5 | 6 | generator | video-evidence | Reading and evidence revision. | Both encoded editions passed video checks. Reviewed 132 two-second samples and decoded the changed moments. | pass |
+| 5 | 6 | generator | both-voices | Reading and evidence revision. | Both editions reuse all verified clips. Decoded speech and captions match. | pass |
+| 5 | 6 | generator | regression | Reading and evidence revision. | The final frames outside this correction match the approved frames. | pass |
+| 5 | 6 | generator | review-player | Reading and evidence revision. | Both voices played after chapter switching and a seek in the local player. | pass |
+| 5 | 6 | independent | independent | Reading and evidence revision. | Compared decoded two-second footage and exact key frames for both voices, including the corrected moments. | pass |
+| 5 | 6 | first-viewer | first-viewer | Reading and evidence revision. | Completed the introductory inputs and output sooner so the whole flow can be read before erasure. Rechecked both encoded editions after the last correction. | pass |

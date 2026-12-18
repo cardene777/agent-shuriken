@@ -4,7 +4,8 @@ const {execFileSync} = require('node:child_process');
 const {join} = require('node:path');
 const {authoredLines} = require('./authored-chapter.cjs');
 const {captionMetrics, captionProblems, rgbFrame} = require('./check-presentation.cjs');
-const {auditSpokenTimeline, checkRenderedNarration, spokenEndFrame, spokenInkProblems} = require('./spoken-drawing.cjs');
+const {auditSpokenTimeline, auditReadingWindows, checkRenderedNarration, readingTargetsFor, spokenEndFrame,
+  spokenInkProblems} = require('./spoken-drawing.cjs');
 const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
 const {checkClosingOverview, restMatch} = require('./check-retained-video.cjs');
 const {voiceVideoName} = require('./narration.cjs');
@@ -130,10 +131,17 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     if (errors.length) throw new Error(line.id + ': ' + errors.join(', '));
   }
   const restResults = [], crossRatios = [];
+  const readingWindows = auditReadingWindows(readingTargetsFor(chapter), rests, cameraProof.actions,
+    plan.wipes, Math.round(report.duration * fps), fps);
+  if (JSON.stringify(readingWindows) !== JSON.stringify(plan.readingWindows ?? [])) {
+    throw new Error('Unreviewed completed reading windows');
+  }
   for (const rest of rests) {
     const reference = rgbFrame(join(folder, rest.id + '.png'));
     // Compare the beginning, middle and end of each stationary interval to the clean camera proof.
-    const indexes = [rest.decoded, Math.floor((rest.decoded + rest.end) / 2), rest.end - 1];
+    const reading = readingWindows.find(window => window.id === rest.id);
+    const indexes = [rest.decoded, Math.floor((rest.decoded + rest.end) / 2), rest.end - 1,
+      ...(reading ? [reading.artFrom, reading.completeFrom, reading.until - 1] : [])];
     for (const index of new Set(indexes)) {
       const actual = at(file, index, fps);
       if (rest.cross && index === rest.decoded) {
@@ -225,7 +233,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     minInkMatch: Math.min(...restResults.map(sample => sample.inkMatch)),
     timedMarkers: freeDrawing.markers.length, wipes: plan.wipes.length, motivatedMoves: plan.moves.length,
     cameraAudit: plan.cameraAudit, drawingSamples: drawingSamples.length, typography,
-    centering, unchangedFinals, crossRatios, speechSync, silence, lastSecond, deliveryFormat: true};
+    centering, unchangedFinals, crossRatios, readingWindows, speechSync, silence, lastSecond, deliveryFormat: true};
 }
 
 function recordedLines(chapter, cues, clips) {

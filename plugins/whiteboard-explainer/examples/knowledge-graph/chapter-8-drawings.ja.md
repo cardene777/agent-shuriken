@@ -939,10 +939,10 @@
       [],
       [
         "box",
-        "3つの文書",
-        118,
+        "教材文書",
+        103,
         130,
-        245,
+        275,
         "ink",
         null,
         {
@@ -1049,7 +1049,7 @@
     [
       "reverse-path",
       ["prize", "recipient"],
-      ["arrow", "M310 416 Q432 303 553 416", "arc", "ink", ["逆にたどる", 432, 325]]
+      ["arrow", "M310 416 Q432 303 553 416", "arc", "ink", ["賞から逆にたどる", 432, 325]]
     ],
     [
       "recipient",
@@ -1076,6 +1076,8 @@
         "person"
       ]
     ],
+    ["identity-evidence", [], ["box", "キュリー夫人との名寄せ\nマリーの伝記とピエールの手紙", 759, 649, 585, "person", null, {"size": 37, "height": 128, "lineSpacing": 50}]],
+    ["identity-source", ["identity-evidence", "recipient"], ["line", "M759 585 V471", "person"]],
     [
       "place",
       [],
