@@ -54,8 +54,74 @@ function isNarrationInk(id, cue) {
   return cue === 'title' || !/^(?:(?:board|part|section)-)?heading(?:-|$)/u.test(id);
 }
 
-function spokenInkProblems(cues, actions, clips, fps) {
-  return cues.flatMap(cue => {
+function inkSelection(groups, selectors) {
+  return [...new Map(selectors.flatMap(selector => {
+    const [group, id] = selector.split('/');
+    const strokes = groups.find(candidate => candidate.id === group)?.strokes.filter(stroke =>
+      !id || (id.endsWith('*') ? stroke.id.startsWith(id.slice(0, -1)) : stroke.id === id));
+    if (!strokes?.length) throw new Error('Unknown drawing selection: ' + selector);
+    return strokes.map(stroke => [stroke.id, stroke]);
+  })).values()];
+}
+
+function spokenInkPlan(geometry, paths, markers, annotations, emphasis = {}) {
+  const missing = [], windows = {}, cues = new Set();
+  for (const [part, path] of paths.entries()) {
+    const groups = geometry[part];
+    const seen = new Map();
+    let previousCue;
+    const notes = new Map(annotations.filter(note => note.part === part).flatMap(note =>
+      note.ink.map(id => [id, note.cue])));
+    for (const [id, ...selectors] of path.lines) {
+      cues.add(id);
+      const alreadyDrawn = [...seen.keys()];
+      let draws = false;
+      const strokes = inkSelection(groups, selectors).filter(stroke => !stroke.marker && !notes.has(stroke.id));
+      for (const stroke of strokes) {
+        if (!seen.has(stroke.id)) draws ||= isNarrationInk(stroke.id, id);
+        seen.set(stroke.id, stroke);
+      }
+      for (const note of annotations.filter(note => note.part === part && note.cue === id)) {
+        for (const stroke of inkSelection(groups, note.ink.map(key => {
+          const group = groups.find(item => item.strokes.some(candidate => candidate.id === key));
+          return group?.id + '/' + key;
+        }))) seen.set(stroke.id, stroke);
+        draws = true;
+      }
+      const marked = Object.values(markers[id] ?? {}).some(items => items.length);
+      if (Object.hasOwn(emphasis, id)) {
+        const record = emphasis[id];
+        if (!Array.isArray(record?.targets) || !record.targets.length || !record.reason?.trim()) {
+          throw new Error('Emphasis needs named existing targets and a reason: ' + id);
+        }
+        const ink = inkSelection(groups, record.targets.flatMap(selector => {
+          if (selector.includes('/')) return [selector];
+          return inkSelection(groups, [selector]).filter(stroke => !stroke.marker)
+            .map(stroke => selector + '/' + stroke.id);
+        }));
+        if (!ink.length || ink.some(stroke => stroke.marker || stroke.headingInk || !alreadyDrawn.includes(stroke.id))) {
+          throw new Error('Emphasis must use already drawn board content: ' + id + ' (' +
+            ink.filter(stroke => stroke.marker || stroke.headingInk || !alreadyDrawn.includes(stroke.id))
+              .map(stroke => stroke.id).join(', ') + ')');
+        }
+        const ids = ink.map(stroke => stroke.id);
+        const carryFrom = record.carryFrom;
+        if (carryFrom !== undefined && (carryFrom !== previousCue ||
+            JSON.stringify(windows[carryFrom]?.ids) !== JSON.stringify(ids))) {
+          throw new Error('Continued emphasis must keep the immediately preceding targets: ' + id);
+        }
+        windows[id] = {part, ids, bounds: ink.map(stroke => stroke.bounds), ...(carryFrom && {carryFrom})};
+      }
+      if (!draws && !marked && !windows[id]) missing.push({part, id, alreadyDrawn});
+      previousCue = id;
+    }
+  }
+  if (Object.keys(emphasis).some(id => !cues.has(id))) throw new Error('Emphasis refers to an unknown narration cue');
+  return {missing, windows, cues: cues.size};
+}
+
+function spokenInkProblems(cues, actions, clips, fps, emphasis = []) {
+  return cues.flatMap((cue, index) => {
     const clip = clips[cue.id];
     const start = cue.start + Math.ceil((clip.speechEdit?.onset ?? 0) * fps);
     const end = cue.start + Math.floor((clip.speechEdit?.ends ?? clip.seconds) * fps);
@@ -65,7 +131,20 @@ function spokenInkProblems(cues, actions, clips, fps) {
         first = Math.min(first, action.start);
       }
     }
-    return first <= start + fps ? [] : [{cue: cue.id, delay: Number.isFinite(first) ? (first - start) / fps : null}];
+    const active = emphasis.find(window => window.cue === cue.id);
+    if (active?.carryFrom) {
+      const previous = emphasis.find(window => window.cue === active.carryFrom);
+      if (previous?.cue !== cues[index - 1]?.id || previous?.part !== active.part ||
+          JSON.stringify(previous?.ids) !== JSON.stringify(active.ids)) {
+        throw new Error('Continued emphasis changes targets or skips a line: ' + cue.id);
+      }
+    }
+    if (active && (!active.ids.length || active.start !== start || active.end !== end ||
+        active.end <= active.start || active.ids.some(id => !actions.some(action =>
+          action.part === active.part && action.id === id && action.end <= start)))) {
+      throw new Error('Emphasis is outside speech or precedes its target: ' + cue.id);
+    }
+    return first <= start + fps || active ? [] : [{cue: cue.id, delay: Number.isFinite(first) ? (first - start) / fps : null}];
   });
 }
 
@@ -166,4 +245,5 @@ function checkRenderedNarration(file, report) {
 }
 
 module.exports = {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditSpokenTimeline, auditMeasuredSilence,
-  checkRenderedNarration, spokenInkProblems, readingFrames, diagramReadingFrames, readingTargetsFor, auditReadingWindows};
+  checkRenderedNarration, spokenInkProblems, spokenInkPlan, inkSelection, readingFrames, diagramReadingFrames,
+  readingTargetsFor, auditReadingWindows};

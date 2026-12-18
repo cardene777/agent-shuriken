@@ -1,6 +1,6 @@
 import {execFileSync, spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {createReadStream} from 'node:fs';
+import {createReadStream, statfsSync} from 'node:fs';
 import {mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
@@ -27,6 +27,12 @@ if (audio !== '--reuse-audio' || !['--audit', '--proof', '--render'].includes(mo
   throw new Error('Usage: render-free-drawing.mjs <project> <verified narration.json> <output> --reuse-audio --audit|--proof|--render [--chapter number] [--voice <name>]');
 }
 const [project, previous, output] = [projectArg, previousArg, outputArg].map(path => resolve(path));
+const requireVideoSpace = () => {
+  if (!workspace) return;
+  const disk = statfsSync(output);
+  if (disk.bavail * disk.bsize < 10_000_000_000) throw new Error('Less than 10 GB of disk space remains');
+};
+requireVideoSpace();
 const require = createRequire(join(project, 'package.json'));
 const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
@@ -35,7 +41,7 @@ const {authoredLines, freeDrawingChapters} = require(join(engine, 'scripts/autho
 const {requireChapterStepReview, requireIntakeStillApproval} = require(join(engine, 'scripts/review-gate.cjs'));
 const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/check-final-drawings.cjs'));
 const {rgbFrame} = require(join(engine, 'scripts/check-presentation.cjs'));
-const {afterPauseEdits, readingTargetsFor, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
+const {afterPauseEdits, readingTargetsFor, spokenInkPlan, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
 const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.cjs'));
 const {floatingNodeProblems, drawingClarityProblems} = require(join(engine, 'scripts/free-drawing-nodes.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
@@ -62,7 +68,8 @@ if (workspace) {
   }
   if (mode !== '--audit') requireIntakeStillApproval(example, reviewed.reviewLog, chapterId, round);
   if (mode !== '--audit') {
-    execFileSync(process.execPath, [resolve(engine, '../render-explainer-stills.mjs'), example, '--check'], {stdio: 'inherit'});
+    execFileSync(process.execPath, [resolve(engine, '../render-explainer-stills.mjs'), example,
+      '--check', '--chapter=' + chapterNumber], {stdio: 'inherit'});
   }
 }
 const hash = async path => {
@@ -125,6 +132,9 @@ try {
     if (!clips[cue]?.text.includes(phrase)) throw new Error('Pointing phrase is missing from ' + cue);
     ((markers[cue] ??= {})[phrase] ??= []).push(id);
   }
+  const emphasis = motion?.emphasis && Object.keys(motion.emphasis).length
+    ? spokenInkPlan(geometry, motion.paths, markers, annotations, motion.emphasis).windows
+    : {};
   const phrases = {};
   const phraseCache = join(cache, 'phrases.json');
   const cached = await json(phraseCache).catch(error => { if (error.code === 'ENOENT') return {}; throw error; });
@@ -160,12 +170,12 @@ try {
       [phrase, range.map(seconds => afterPauseEdits(seconds, unpaced[id].speechEdit ? [] : clips[id].speechEdit?.removed ?? []))]))]));
   const series = motion?.series ?? readingSeries(chapter.number);
   const timeline = cameraTimeline(geometry, lines, clips, aligned,
-    motion && {paths: motion.paths, markers, series, readingHolds: motion.readingHolds,
+    motion && {paths: motion.paths, markers, series, emphasis, readingHolds: motion.readingHolds,
       spokenConnectors: motion.spokenConnectors,
       ...(workspace && {connectorLabelsAfterInk: true, sharedArrowLabels: motion.plan.flatMap(part =>
         (part.arrowLabels ?? []).filter(group => group.placement === 'shared').flatMap(group => group.labels))})},
     annotations, markers, readingTargetsFor(chapter, geometry));
-  const idleLines = spokenInkProblems(timeline.cues, timeline.actions, clips, fps);
+  const idleLines = spokenInkProblems(timeline.cues, timeline.actions, clips, fps, timeline.emphasis);
   const bindings = motion?.connectorEnds ?? (await json(join(example, 'connector-ends.json')))[chapter.number];
   const roles = await json(join(example, 'box-roles.json'));
   const nodeAudit = floatingNodeProblems(geometry, bindings, roles[chapter.number]);
@@ -288,7 +298,11 @@ try {
     await mkdir(directory, {recursive: true});
     await renderFrames({...browserArgs, composition, inputProps, outputDir: directory, muted: true,
       concurrency: 3, imageFormat, ...(imageFormat === 'jpeg' ? {jpegQuality: 97} : {}),
-      onFrameUpdate: n => { if (n % 240 === 0) console.log('Rendered ' + n); }});
+      onFrameUpdate: n => {
+        if (n % 240 !== 0) return;
+        requireVideoSpace();
+        console.log('Rendered ' + n);
+      }});
     return (await readdir(directory)).filter(file => /\.(?:png|jpeg)$/u.test(file)).sort().map(file => join(directory, file));
   };
   if (mode === '--proof') {
@@ -318,7 +332,7 @@ try {
     const unchangedFinals = reviewed && !expectedFinals ? 0 :
       verifyFinalDrawings(proof, timeline.rests, expectedFinals, rgbFrame, revisedParts);
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
-      moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
+      moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers, emphasis: timeline.emphasis,
       cameraAudit: timeline.cameraAudit, cameraProof: timeline.cameraProof, unchangedFinals, typography, listBullets,
       readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview, readingArt,
       readingWindows: timeline.readingWindows}, null, 2));
@@ -348,7 +362,7 @@ try {
     const {cues, rests, length, markers, moves, wipes, cameraAudit, cameraProof} = timeline;
     const cameraProofHash = createHash('sha256').update(JSON.stringify(cameraProof)).digest('hex');
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
-      freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
+      freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes, emphasis: timeline.emphasis,
         ...(motion && !reviewed && {cueTexts: lines.map(line => line.text)}),
         cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview, readingArt,
         phraseRanges: aligned}}, null, 2) + '\n');

@@ -17,7 +17,7 @@ import {addReadingHeading, chapterDrawingParts, type Group} from './chapterDrawi
 
 type Rect = {x: number; y: number; width: number; height: number};
 type Action = {part: number; id: string; start: number; end: number};
-type Frame = {camera: Rect; part: number; time: number; caption: string;
+type Frame = {camera: Rect; part: number; time: number; caption: string; emphasis?: string[];
   wipe?: {area: {x: number; y: number; w: number; h: number}; progress: number}};
 type Props = {
   words: Record<string, string>; title: string; chapterLabel: string; headings: string[];
@@ -144,7 +144,11 @@ function Video({words, title, chapterLabel, headings, chapterArt, points, frames
     const nearCaption = !!bounds && (bounds.y + bounds.height - scene.camera.y) * scale > captionRegion.y - 100;
     return <ActiveDrawingTool.Provider key={stroke.id} value={stroke.tool ?? 'fine-ink'}>
       <UprightWritingTool.Provider value={nearCaption}>
-        {stroke.draw(stroke.progressAt?.(amount) ?? amount)}
+        {scene.emphasis?.includes(stroke.id)
+          ? <g style={{filter:'brightness(.68) drop-shadow(0 0 .75px currentColor)'}}>
+            {stroke.draw(stroke.progressAt?.(amount) ?? amount)}
+          </g>
+          : stroke.draw(stroke.progressAt?.(amount) ?? amount)}
       </UprightWritingTool.Provider>
     </ActiveDrawingTool.Provider>;
   }));

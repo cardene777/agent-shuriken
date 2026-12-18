@@ -1,6 +1,6 @@
 import {auditDrawingCameras, blendCamera, cameraSpans, containsBoardInk, frameIsCentered, inkEdges as edges, planDrawingCamera, readingArtIsCentered}
   from '../../engine/scripts/free-drawing-camera.cjs';
-import {auditReadingWindows, auditSpokenTimeline, diagramReadingFrames, fitSpokenDrawing, readingFrames, spokenEndFrame}
+import {auditReadingWindows, auditSpokenTimeline, diagramReadingFrames, fitSpokenDrawing, inkSelection, readingFrames, spokenEndFrame}
   from '../../engine/scripts/spoken-drawing.cjs';
 import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
@@ -131,10 +131,11 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
   const pointingPhrases = extraMarkers ?? chapterMotion?.markers ?? markerPhrases;
   const spokenConnectors = chapterMotion ? (chapterMotion.spokenConnectors ?? {}) : connectorPhrases;
   const frames = [], counts = [], actions = [], cues = [], rests = [], pathSamples = [], markers = [], moves = [], wipes = [], plans = [];
+  const emphasis = [];
   const byLine = new Map(lines.map(line => [line.id, line.text]));
   let index = 0, lastCamera, lastBounds;
-  const add = (camera, part, caption = '', count = 1, wipe) => {
-    frames.push({camera, part, time: index, caption, ...(wipe ? {wipe} : {})});
+  const add = (camera, part, caption = '', count = 1, wipe, highlight) => {
+    frames.push({camera, part, time: index, caption, ...(wipe ? {wipe} : {}), ...(highlight ? {emphasis:highlight.ids} : {})});
     counts.push(count);
     index += count;
   };
@@ -150,13 +151,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
     const scheduled = new Map();
     const headings = art.filter(group => ['heading', 'section-heading', 'chapter-title'].includes(group.id))
       .flatMap(group => group.strokes);
-    const select = selectors => [...new Map(selectors.flatMap(selector => {
-      const [group, strokeId] = selector.split('/');
-      const strokes = art.find(item => item.id === group)?.strokes.filter(stroke => !strokeId ||
-        (strokeId.endsWith('*') ? stroke.id.startsWith(strokeId.slice(0, -1)) : stroke.id === strokeId));
-      if (!strokes?.length) throw new Error('Unknown drawing selection: ' + selector);
-      return strokes.map(stroke => [stroke.id, stroke]);
-    })).values()];
+    const select = selectors => inkSelection(art, selectors);
     if (pullBack && !visitLines.slice(1).some(([id]) => id === pullBack.at)) {
       throw new Error('Pull-back cue must follow the start of the same drawing');
     }
@@ -305,6 +300,14 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const readingInkFinished = readingTarget ? Math.max(start,
         ...[...fitted.regular, ...annotationWindows].map(action => start + action.end)) : undefined;
       const end = closingEnd ?? speechEnd + (whole && lineIndex === visitLines.length - 1 ? 3 : settleFrames);
+      const target = chapterMotion?.emphasis?.[id];
+      const highlight = target && {cue:id, part, ...target,
+        start:start + Math.ceil((clip.speechEdit?.onset ?? 0) * fps),
+        end:start + Math.floor((clip.speechEdit?.ends ?? clip.seconds) * fps)};
+      if (highlight) emphasis.push(highlight);
+      const nextCue = visitLines[lineIndex + 1]?.[0];
+      const continued = highlight && chapterMotion?.emphasis?.[nextCue]?.carryFrom === id ? highlight : null;
+      const spotlightSample = highlight && Math.floor((highlight.start + highlight.end) / 2);
       if (closingEnd !== null && end - finished < minimumClosingRest) {
         throw new Error('Closing drawing cannot remain complete for 2.5 seconds');
       }
@@ -323,14 +326,28 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
           pathSamples.push({id: 'draw-' + id + '-' + age, frame: frames.length, decoded: index});
         }
         sampleAnnotations();
-        add(camera, part, text);
+        if (index === spotlightSample) {
+          pathSamples.push({id: 'emphasis-' + id, frame: frames.length, decoded: index});
+        }
+        const active = highlight && (highlight.carryFrom || index >= highlight.start) &&
+          (continued || index < highlight.end);
+        add(camera, part, text, 1, undefined, active ? highlight : null);
       };
       while (index < Math.min(speechEnd, finished)) drawFrame(caption);
       sampleAnnotations();
       if (readingHold) {
         pathSamples.push({id: 'completed-' + id, frame: frames.length, decoded: index});
       }
-      if (index < speechEnd) add(camera, part, caption, speechEnd - index);
+      if (highlight && index < highlight.start) add(camera, part, caption, highlight.start - index,
+        undefined, highlight.carryFrom ? highlight : null);
+      if (highlight && index < highlight.end) {
+        if (index <= spotlightSample) {
+          if (index < spotlightSample) add(camera, part, caption, spotlightSample - index, undefined, highlight);
+          pathSamples.push({id: 'emphasis-' + id, frame: frames.length, decoded: index});
+        }
+        add(camera, part, caption, highlight.end - index, undefined, highlight);
+      }
+      if (index < speechEnd) add(camera, part, caption, speechEnd - index, undefined, continued);
       const crossStrokes = selected.filter(stroke => /-cross-(down|up)$/u.test(stroke.id));
       const cross = crossStrokes.length ? edges(crossStrokes.map(stroke => stroke.bounds)) : undefined;
       if (cross) {
@@ -338,7 +355,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
         if (crossStrokes.length !== 2 || ratio < .9 || ratio > 1.1) throw new Error('Uneven red cross: ' + id);
       }
       rests.push({id, decoded: index, frame: frames.length, part, camera, end, finished, bounds, cross, readingInkFinished});
-      add(camera, part, '', end - index);
+      add(camera, part, '', end - index, undefined, continued);
       cues.push({id, start, end: speechEnd});
       lastBounds = completeBounds;
     }
@@ -358,6 +375,6 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
   const readingWindows = auditReadingWindows(readingTargets, rests, actions, wipes, index, fps);
   const cameraProof = {spans: cameraSpans(frames, counts), plans, actions};
   const cameraAudit = auditDrawingCameras(cameraProof.spans, plans, moves, actions);
-  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, cameraAudit, cameraProof, length: index,
+  return {frames, counts, actions, cues, rests, pathSamples, markers, moves, wipes, cameraAudit, cameraProof, length: index, emphasis,
     ...(readingWindows.length && {readingWindows})};
 }

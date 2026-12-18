@@ -50,8 +50,8 @@ main:focus{outline:none}
 .thumb:hover,.thumb[aria-current]{border-color:var(--accent)}.thumb[aria-current]{background:var(--wash);color:#463cba}
 .stage{min-width:0}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .position{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.step,.voice-tabs button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;border:1px solid var(--line);background:white;border-radius:8px;padding:4px 11px;color:#463cba;text-decoration:none;font-size:.85rem;font-weight:650}
-.step[href]:hover,.voice-tabs button:hover,.voice-tabs button[aria-pressed=true]{background:var(--wash)}
+.step,.voice-tabs button,.media-choice button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;border:1px solid var(--line);background:white;border-radius:8px;padding:4px 11px;color:#463cba;text-decoration:none;font-size:.85rem;font-weight:650}
+.step[href]:hover,.voice-tabs button:hover,.voice-tabs button[aria-pressed=true],.media-choice button:hover,.media-choice button[aria-pressed=true]{background:var(--wash)}
 .step[aria-disabled=true]{color:#686977;background:transparent}
 .drawing{margin:0;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 4px 18px #18192508}
 .story{background:white;border:1px solid var(--line);border-radius:13px;padding:15px 17px}
@@ -67,8 +67,10 @@ td:last-child a{white-space:nowrap}
 @media(min-width:601px){td:nth-child(3){min-width:74px}td:last-child{min-width:100px}}
 tbody tr:last-child>*{border-bottom:0}tbody tr:nth-child(even){background:#fafafe}
 .uses{display:flex;flex-wrap:wrap;gap:5px}.page-link{white-space:nowrap;text-decoration:none}
-.video{border:1px solid var(--line);border-radius:12px;margin-top:12px;padding:10px;background:white}
-.video video{width:100%;display:block;border-radius:6px}.voice-tabs{display:flex;gap:6px;margin-top:8px}
+.video{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:white}
+.video video{width:100%;display:block;aspect-ratio:16/9;background:white}
+.voice-tabs,.media-choice{display:flex;gap:6px}
+.voice-tabs{padding:8px}.media-choice{margin-bottom:9px}
 @media(max-width:1100px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:880px){main{padding-block:13px 24px}.viewer{display:flex;flex-direction:column}.stage,.story,.rail{width:100%}.stage{order:0}.story{order:1}.rail{order:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:7px}.rail,.story{height:auto;overflow:visible}.thumb{margin:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.brand{display:grid;gap:7px}.navigation-picker{width:100%}}
@@ -152,13 +154,21 @@ function viewer(chapter, index) {
     (i + 1) + '頁"' + (i === index ? ' aria-current="page"' : '') + '><span>' + (i + 1) + '</span>' +
     image(entry, '', 'lazy') + '</a>').join('');
   const references = page.sources.map(id => '<li>' + sourceLink(sourceById.get(id), nameAndYear(sourceById.get(id))) + '</li>').join('');
-  const video = chapter.videos.length ? '<details class="video"><summary>動画</summary><video controls playsinline preload="none" src="' +
-    escape(chapter.videos[0].src) + '"></video><div class="voice-tabs" aria-label="声">' + chapter.videos.map((track,i) =>
-    '<button data-track="' + i + '" aria-pressed="' + (i === 0) + '">' + track.label + '</button>').join('') + '</div></details>' : '';
+  const hasVideo = chapter.videos.length > 0;
+  const showVideo = hasVideo && index === 0;
+  const picker = hasVideo ? '<div class="media-choice" role="group" aria-label="表示を選ぶ">' +
+    '<button type="button" data-media="video" aria-controls="chapter-video" aria-pressed="' + showVideo + '">動画</button>' +
+    '<button type="button" data-media="still" aria-controls="chapter-still" aria-pressed="' + !showVideo + '">静止画</button></div>' : '';
+  const video = hasVideo ? '<section class="video" id="chapter-video"' + (showVideo ? '' : ' hidden') +
+    '><video controls playsinline preload="metadata" poster="' + escape(chapter.pages[0].file) + '" src="' +
+    escape(chapter.videos[0].src) + '"></video><div class="voice-tabs" role="group" aria-label="声">' + chapter.videos.map((track,i) =>
+    '<button type="button" data-track="' + i + '" aria-pressed="' + (i === 0) + '">' + escape(track.label) + '</button>').join('') +
+    '</div></section>' : '';
   return '<div class="viewer"><nav class="rail" aria-label="この章の頁">' + thumbs + '</nav><div class="stage"><div class="toolbar">' +
     step('← 前の頁', -1) + '<span class="position">全' + chapter.pages.length + '頁中 ' + (index + 1) + '頁目</span>' +
-    step('次の頁 →', 1) + '</div><figure class="drawing">' + image(page, '第' + chapter.number + '章の' + (index + 1) + '頁') +
-    '</figure>' + video + '</div><aside class="story" aria-label="語り" tabindex="0"><h2>語り</h2><ol class="spoken">' +
+    step('次の頁 →', 1) + '</div>' + picker + video + '<figure class="drawing" id="chapter-still"' +
+    (showVideo ? ' hidden' : '') + '>' + image(page, '第' + chapter.number + '章の' + (index + 1) + '頁') +
+    '</figure></div><aside class="story" aria-label="語り" tabindex="0"><h2>語り</h2><ol class="spoken">' +
     page.spoken.map(line => '<li>' + escape(line) + '</li>').join('') + '</ol>' +
     (references ? '<section><h3>出典</h3><ul class="references">' + references + '</ul></section>' : '') + '</aside></div>';
 }
@@ -200,6 +210,15 @@ picker.addEventListener('focusout', event => {
   if (!nav.hidden && event.relatedTarget && !picker.contains(event.relatedTarget)) setPicker(false);
 });
 view.addEventListener('click', event => {
+  const media = event.target.closest('[data-media]');
+  if (media) {
+    const showVideo = media.dataset.media === 'video';
+    view.querySelector('#chapter-video').hidden = !showVideo;
+    view.querySelector('#chapter-still').hidden = showVideo;
+    if (!showVideo) view.querySelector('video').pause();
+    for (const choice of view.querySelectorAll('[data-media]')) choice.setAttribute('aria-pressed',choice === media);
+    return;
+  }
   const button = event.target.closest('[data-track]');
   if (!button) return;
   const video = view.querySelector('video');

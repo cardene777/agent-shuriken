@@ -16,8 +16,11 @@ import {drawingClarityProblems, floatingNodeProblems} from './engine/scripts/fre
 import {writeExplainerReview} from './engine/scripts/explainer-review.mjs';
 
 const [workspace, ...options] = process.argv.slice(2);
-if (!workspace || options.length > 1 || options.some(option => !['--check', '--review-only'].includes(option))) {
-  throw new Error('Usage: node render-explainer-stills.mjs <workspace> [--check | --review-only]');
+const chapterOption = options.find(option => /^--chapter=[1-9]\d*$/u.test(option));
+const mode = options.filter(option => option !== chapterOption);
+if (!workspace || mode.length > 1 || mode.some(option => !['--check', '--review-only'].includes(option)) ||
+    (chapterOption && mode[0] !== '--check')) {
+  throw new Error('Usage: node render-explainer-stills.mjs <workspace> [--check [--chapter=N] | --review-only]');
 }
 const project = await realpath(workspace);
 const intake = loadIntake(project);
@@ -25,6 +28,9 @@ const entries = freeDrawingChapters(project);
 if (!entries.length || entries.some((entry, i) => entry.chapter.number !== i + 1)) {
   throw new Error('List the authored chapters in consecutive order, starting at chapter one');
 }
+const selected = chapterOption ? entries.filter(({chapter}) =>
+  chapter.number === Number(chapterOption.split('=')[1])) : entries;
+if (!selected.length) throw new Error('No reviewed stills for ' + chapterOption);
 checkProjectTerms(project, true);
 checkResearchInventory(project, intake, entries.map(entry => entry.chapter));
 const json = async file => JSON.parse(await readFile(join(project, file), 'utf8'));
@@ -64,7 +70,7 @@ try {
   outfile: module, bundle: true, platform: 'node', packages: 'external', jsx: 'automatic'});
   const {drawingGeometry, stillDrawing, videoDrawings} = require(module);
   const panels = [], audit = [];
-  for (const entry of entries) {
+  for (const entry of selected) {
     const {chapter, reviewLog} = entry;
     requireChapterStepReview(project, reviewLog, chapter.id, options.length ? 4 : 3);
     const lines = authoredLines(chapter);

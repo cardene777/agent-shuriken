@@ -24,6 +24,25 @@ const at = (file, index, fps) => execFileSync('ffmpeg', ['-nostdin', '-v', 'erro
   '-i', file, '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
 {maxBuffer: width * height * 3 + 4096});
 
+function emphasisPixels(painted, clean, bounds, camera) {
+  const scale = width / camera.width;
+  let changed = 0;
+  for (const {x, y, width: w, height: h} of bounds) {
+    const left = Math.max(0, Math.floor((x - camera.x) * scale));
+    const top = Math.max(0, Math.floor((y - camera.y) * scale));
+    const right = Math.min(width, Math.ceil((x + w - camera.x) * scale));
+    const bottom = Math.min(captionRegion.y, Math.ceil((y + h - camera.y) * scale));
+    for (let row = top; row < bottom; row++) {
+      for (let col = left; col < right; col++) {
+        const p = (row * width + col) * 3;
+        if (clean[p] + clean[p + 1] + clean[p + 2] -
+            painted[p] - painted[p + 1] - painted[p + 2] > 36) changed++;
+      }
+    }
+  }
+  return changed;
+}
+
 function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__dirname, '..'), expectedReadingGroups) {
   const scriptTerms = checkProjectTerms(project, true);
   const report = json(file + '.narration.json');
@@ -39,6 +58,9 @@ function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__di
   }
   for (const key of ['moves', 'wipes', 'markers', 'cameraAudit', 'typography', 'listBullets', 'readingArt']) {
     if (JSON.stringify(plan[key]) !== JSON.stringify(freeDrawing[key])) throw new Error('Unreviewed ' + key);
+  }
+  if (JSON.stringify(plan.emphasis ?? []) !== JSON.stringify(freeDrawing.emphasis ?? [])) {
+    throw new Error('Unreviewed temporary emphasis');
   }
   if (plan.readingOrder || freeDrawing.readingOrder) {
     const groups = plan.readingOrder?.groups;
@@ -172,7 +194,22 @@ function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__di
       restResults.push(match);
     }
   }
-  const drawingSamples = plan.samples.filter(sample => sample.id.startsWith('draw-'));
+  const drawingSamples = plan.samples.filter(sample => /^(draw|emphasis)-/u.test(sample.id));
+  for (const {cue, start, end, bounds} of plan.emphasis ?? []) {
+    const painted = drawingSamples.find(sample =>
+      sample.id === 'emphasis-' + cue && sample.decoded >= start && sample.decoded < end);
+    let clearedCue = cue;
+    for (const next of plan.emphasis) if (next.carryFrom === clearedCue) clearedCue = next.cue;
+    const clean = rests.find(rest => rest.id === clearedCue);
+    if (!painted || !clean || clean.decoded < end) {
+      throw new Error('Missing visible proof of temporary emphasis: ' + cue);
+    }
+    const paintedFrame = at(file, painted.decoded, fps);
+    const cleanFrame = at(file, clean.decoded, fps);
+    if (emphasisPixels(paintedFrame, cleanFrame, bounds, clean.camera) < 20) {
+      throw new Error('The specified ink does not visibly change during temporary emphasis: ' + cue);
+    }
+  }
   for (const note of plan.readingOrder?.annotations ?? []) {
     const sampleExists = frame => drawingSamples.some(sample =>
       sample.id === 'draw-annotation-' + note.id + '-' + frame && sample.decoded === frame);
@@ -222,7 +259,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__di
   const lastSecond = checkClosingOverview(file, folder, {...last, rest: last.finished},
     spokenEndFrame(closing, clips[closing.id], fps), fps, last.id + '.png');
   auditSpokenTimeline(cues, cameraProof.actions, plan.wipes, clips, fps);
-  const idleLines = spokenInkProblems(cues, cameraProof.actions, clips, fps);
+  const idleLines = spokenInkProblems(cues, cameraProof.actions, clips, fps, plan.emphasis ?? []);
   if (idleLines.length) throw new Error('No explanatory ink in the first second: ' + JSON.stringify(idleLines));
   const silence = checkRenderedNarration(file, {duration: report.duration, fps,
     opening: cues[0].id === 'title' ? cues[0] : null, actions: cameraProof.actions, wipes: plan.wipes});

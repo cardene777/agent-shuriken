@@ -117,7 +117,7 @@
     },
     {
       "id": "one-second-to-explanatory-ink",
-      "decision": "Start explanatory ink within one second of each verified speech onset. Mark existing words when the line refers to them. A section heading alone does not illustrate the spoken line.",
+      "decision": "Start explanatory ink within one second of each verified speech onset. Mark existing words when the line refers to them. An approved drawing may temporarily emphasize already-drawn elements declared for the line, then restore them at rest. Check the targets before synthesis, their visible emphasis during speech, and the finished drawing after speech. The reviewer confirms that the targets illustrate the line.",
       "check": "spokenInkOnset",
       "phase": "sample",
       "feature": "free-drawing-delivery"

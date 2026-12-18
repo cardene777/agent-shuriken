@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import tempfile
 import wave
 
@@ -84,16 +85,61 @@ def override_words(text, expected, trials, corrections):
     return text, [{"word": word.surface, "kana": kana} for word, kana in changes]
 
 
-def verify_line(runtime, recognizer, refs, voice, line, text, expected, corrections, wav, trials):
+def verify_line(runtime, recognizer, refs, voice, line, text, expected, corrections, wav, trials, closest=None):
     groups = [word_phones(word) for word in expected]
 
-    def attempt(spelling, seed, overrides):
-        runtime.synthesize(spelling, refs, seed, wav)
+    def attempt(spelling, seed, overrides, parts=()):
+        if closest and shutil.disk_usage(closest.parent).free < 10_000_000_000:
+            raise OSError("Less than 10 GB of disk space remains")
+        if parts:
+            chunk = wav.with_name("phrase.wav")
+            format = None
+            with wave.open(str(wav), "wb") as combined:
+                for i, part in enumerate(parts):
+                    runtime.synthesize(part, refs, seed, chunk)
+                    with wave.open(str(chunk)) as source:
+                        params = source.getparams()[:3]
+                        if format is None:
+                            format = params
+                            combined.setnchannels(params[0])
+                            combined.setsampwidth(params[1])
+                            combined.setframerate(params[2])
+                        if params != format:
+                            raise ValueError("Phrase synthesis changed the WAV format")
+                        if i:
+                            combined.writeframes(b"\0" * (params[0] * params[1] * round(params[2] * .04)))
+                        combined.writeframes(source.readframes(source.getnframes()))
+            chunk.unlink()
+        else:
+            runtime.synthesize(spelling, refs, seed, wav)
         verdict = {"seed": seed, "voiceInput": spelling, "overrides": overrides,
+                   **({"phraseInputs": parts} if parts else {}),
                    **reading_verdict(recognizer, wav, groups)}
         trials.append(verdict)
         print(json.dumps({"voice": voice, "id": line["id"], **verdict}, ensure_ascii=False), flush=True)
+        if closest and verdict["status"] != "match" and (
+                len(trials) == 1 or distance(verdict) < min(map(distance, trials[:-1]))):
+            shutil.copyfile(wav, closest)
         return verdict["status"] == "match"
+
+    def distance(trial):
+        return sum(max(len(diff["expected"]), len(diff["observed"])) for diff in trial["mismatches"])
+
+    if closest:
+        spelling, overrides = text, []
+        for index, seed in enumerate([BASE_SEED, 3525, BASE_SEED + SEED_STEP, 3525 + SEED_STEP, BASE_SEED + 2 * SEED_STEP]):
+            if index == 2 and not line.get("speechInput"):
+                spelling, overrides = override_words(text, expected, trials, corrections)
+            parts = ()
+            if index == 4 and re.search(r"\d+\.\d+|\d+(?:[%％]|点|ポイント)", line["text"]) and "、" in spelling:
+                midpoint = min((i + 1 for i, char in enumerate(spelling) if char == "、"),
+                               key=lambda i: abs(i - len(spelling) / 2))
+                if min(midpoint, len(spelling) - midpoint) >= 8:
+                    parts = (spelling[:midpoint], spelling[midpoint:])
+            if attempt(spelling, seed, overrides, parts):
+                closest.unlink(missing_ok=True)
+                return True
+        return False
 
     for trial in range(ATTEMPTS):
         if attempt(text, BASE_SEED + trial * SEED_STEP, []):
@@ -104,11 +150,6 @@ def verify_line(runtime, recognizer, refs, voice, line, text, expected, correcti
         for trial in range(6):
             if attempt(text, 3525 + trial * SEED_STEP, []):
                 return
-
-    def distance(trial):
-        return sum(
-            max(len(diff["expected"]), len(diff["observed"])) for diff in trial["mismatches"]
-        )
 
     spelling, overrides = override_words(text, expected, trials, corrections) if not line.get("speechInput") else (text, [])
     if overrides and attempt(spelling, min(trials, key=distance)["seed"], overrides):
@@ -150,7 +191,7 @@ def voice_profile(root, name):
     return style, refs
 
 
-def build(root, voice, lines, output):
+def build(root, voice, lines, output, retain_closest=False):
     table = load_readings()
     style, refs = voice_profile(root, voice)
     assets = root / ASSET_DIR
@@ -195,7 +236,16 @@ def build(root, voice, lines, output):
                         runtime, recognizer = VoiceRuntime(root, style), PhonemeRecognizer(acoustic)
                     wav = Path(scratch) / "line.wav"
                     trials = []
-                    verify_line(runtime, recognizer, refs, voice, line, speech, expected, corrections, wav, trials)
+                    closest = wav.with_name("closest.wav") if retain_closest else None
+                    verified = verify_line(runtime, recognizer, refs, voice, line, speech, expected,
+                                           corrections, wav, trials, closest)
+                    if verified is False:
+                        saved = cache / f"{key}.unverified.wav"
+                        closest.replace(saved)
+                        failures.append(f'{line["id"]}: phonemes differ after four retries')
+                        results[line["id"]] = {"text": line["text"], "file": str(saved),
+                                               "trials": trials, "acoustic": {"status": "mismatch"}}
+                        continue
                     with wave.open(str(wav)) as stream:
                         seconds = stream.getnframes() / stream.getframerate()
                     record = {"seconds": seconds, "sha256": file_digest(wav), "trials": trials}
@@ -210,7 +260,7 @@ def build(root, voice, lines, output):
                                        "acoustic": {"status": verdict["status"], "method": verdict["method"]}}
             except ValueError as error:
                 failures.append(f'{line["id"]}: {error}')
-    if failures:
+    if failures and not retain_closest:
         raise ValueError("\n".join(failures))
     output.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -249,6 +299,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--voice", type=local_voice_name, default=VOICE)
     parser.add_argument("--reuse-report", type=Path)
+    parser.add_argument("--retain-closest", action="store_true")
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
@@ -269,8 +320,11 @@ def main():
                     or clip["trials"][-1]["status"] != "match"):
                 raise ValueError(f'{line["id"]}: approved clip did not pass verification')
     else:
-        build(root, args.voice, lines, args.output)
+        build(root, args.voice, lines, args.output, args.retain_closest)
         clips = json.loads(args.output.read_text())
+        if args.retain_closest and any(
+                clips.get(line["id"], {}).get("acoustic", {}).get("status") != "match" for line in lines):
+            raise ValueError("One or more lines failed the phoneme check. See " + str(args.output))
     time_pointing(root, lines, clips)
     args.output.write_text(json.dumps(clips, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

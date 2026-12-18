@@ -32,7 +32,7 @@ if (action === 'check') {
   const reviewedChapter = readingTargets ? {...chapter, readingTargets} : chapter;
   console.log(JSON.stringify(checkFreeDrawingVideo(video, review, reviewedChapter, voice, project, series.length)));
 } else if (action === 'voice') {
-  command('./render-explainer-stills.mjs', project, '--check');
+  command('./render-explainer-stills.mjs', project, '--check', '--chapter=' + number);
   await mkdir(audio, {recursive: true, mode: 0o700});
   const input = join(audio, 'ch' + number + '-lines.json');
   const output = join(audio, 'ch' + number + '-clips.json');

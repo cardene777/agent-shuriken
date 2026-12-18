@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 PLUGIN = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN / "engine/scripts"))
@@ -167,6 +167,29 @@ class ReadingsTest(unittest.TestCase):
             verify_line(runtime, recognizer, [], "female", line, text, expected, {}, None, trials)
         self.assertEqual(len(trials), 4)
         self.assertTrue(all(not trial["overrides"] for trial in trials))
+
+    def test_bounded_retries_save_the_closest_failed_clip_without_passing_it(self):
+        text, expected = prepare("文書を読みます。", self.table)
+        line = {"id": "missing-word", "text": text, "speechInput": text}
+        runtime, recognizer = Mock(), Mock()
+        recognizer.recognize.side_effect = [
+            ("o y o m i m a s u".split(), None),
+            ("b u N sh o o y o m i m a".split(), None),
+            ("o y o m i m a s u".split(), None),
+            ("o y o m i m a s u".split(), None),
+            ("o y o m i m a s u".split(), None),
+        ]
+        recognizer.split.return_value = []
+        runtime.synthesize.side_effect = lambda _, __, seed, file: file.write_text(str(seed))
+        with TemporaryDirectory() as folder, patch("voice_render.shutil.disk_usage", return_value=Mock(free=20_000_000_000)):
+            wav = Path(folder) / "try.wav"
+            closest = Path(folder) / "closest.wav"
+            trials = []
+            self.assertFalse(verify_line(runtime, recognizer, [], "female", line, text,
+                                         expected, {}, wav, trials, closest))
+            self.assertEqual(len(trials), 5)
+            self.assertTrue(all(trial["status"] == "mismatch" for trial in trials))
+            self.assertEqual(closest.read_text(), "3525")
 
 
 if __name__ == "__main__":

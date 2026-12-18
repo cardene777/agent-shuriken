@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditMeasuredSilence, auditSpokenTimeline, spokenInkProblems,
-  readingFrames, readingTargetsFor, auditReadingWindows} =
+  spokenInkPlan, readingFrames, readingTargetsFor, auditReadingWindows} =
   require('../engine/scripts/spoken-drawing.cjs');
 
 test('completed drawings and their reading labels must remain on screen before wiping', () => {
@@ -42,6 +42,31 @@ test('each spoken line starts explanatory ink within one second of verified voic
 test('quiet cuts preserve spoken boundaries by shifting later phrase times', () => {
   assert.equal(afterPauseEdits(.5, [[0, .25], [1, 2]]), .25);
   assert.equal(afterPauseEdits(3, [[0, .25], [1, 2]]), 1.75);
+});
+
+test('temporary emphasis names completed existing ink and lasts only for the spoken line', () => {
+  const geometry = [[{id: 'paper', strokes: [
+    {id: 'rim', bounds: {x: 20}}, {id: 'marker', marker: true}, {id: 'title', headingInk: true},
+  ]}]];
+  const path = [{lines: [['show', 'paper/rim'], ['recall']]}];
+  const focus = {recall: {targets: ['paper/rim'], reason: 'Refer to the document.'}};
+  assert.deepEqual(spokenInkPlan(geometry, path, {}, [], {}).missing.map(entry => entry.id), ['recall']);
+  const {missing, windows} = spokenInkPlan(geometry, path, {}, [], focus);
+  assert.deepEqual(missing, []);
+  assert.deepEqual(windows.recall.ids, ['rim']);
+  for (const target of ['paper/marker', 'paper/title', 'paper/missing']) {
+    assert.throws(() => spokenInkPlan(geometry, path, {}, [], {
+      recall: {...focus.recall, targets: [target]},
+    }), /already drawn|Unknown drawing selection/u);
+  }
+  assert.throws(() => spokenInkPlan(geometry, path, {}, [], {show: focus.recall}), /already drawn/u);
+  const action = {part: 0, id: 'rim', start: 20, end: 50};
+  const window = {cue: 'recall', ...windows.recall, start: 63, end: 147};
+  const cues = [{id: 'recall', start: 60}];
+  const clips = {recall: {seconds: 3, speechEdit: {onset: .1, ends: 2.9}}};
+  assert.deepEqual(spokenInkProblems(cues, [action], clips, 30, [window]), []);
+  assert.throws(() => spokenInkProblems(cues, [action], clips, 30, [{...window, end: 148}]), /outside speech/u);
+  assert.throws(() => spokenInkProblems(cues, [{...action, end: 64}], clips, 30, [window]), /precedes its target/u);
 });
 
 test('the closing hold starts at the end of speech rather than the clip padding', () => {
