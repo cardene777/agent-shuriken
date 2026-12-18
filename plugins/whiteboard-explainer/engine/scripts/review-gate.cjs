@@ -57,7 +57,7 @@ function requireStepReview(text, nextStep, {ledger, chapter} = {}) {
   return rounds[2];
 }
 
-function requireFirstGlances(stills, record, round, {compareRevision = false} = {}) {
+function requireFirstGlances(stills, record, round, {compareRevision = false, standaloneVisual = false} = {}) {
   if (!Array.isArray(stills) || !stills.length || record.round !== round ||
       !Array.isArray(record.views) || record.views.length !== stills.length) {
     throw new Error('First-viewer evidence must cover each still in the current round');
@@ -74,6 +74,17 @@ function requireFirstGlances(stills, record, round, {compareRevision = false} = 
         ![view.takeaway, view.entry, view.reason].every(value => typeof value === 'string' && value.trim())) {
       throw new Error('First-viewer must describe the takeaway, reading entry and reason for passing ' + file);
     }
+    if (standaloneVisual) {
+      const look = view.firstLook;
+      const picture = look?.illustration;
+      if (look?.beforeComparison !== true ||
+          ![look.heading, look.composition].every(answer =>
+            answer?.result === 'pass' && typeof answer.reason === 'string' && answer.reason.trim()) ||
+          !['relevant', 'none-needed'].includes(picture?.result) ||
+          ![picture.subject, picture.purpose].every(value => typeof value === 'string' && value.trim())) {
+        throw new Error('First-viewer must verify heading, composition and illustration before comparing ' + file);
+      }
+    }
     if (previous.has(file) && previous.get(file) !== sha256 &&
         (!['clearer', 'as-clear'].includes(view.comparison?.result) ||
          typeof view.comparison?.reason !== 'string' || !view.comparison.reason.trim())) {
@@ -82,15 +93,15 @@ function requireFirstGlances(stills, record, round, {compareRevision = false} = 
   }
 }
 
-function requireReviewedStills(root, log, round, compareRevision) {
+function requireReviewedStills(root, log, round, options) {
   const chapter = /^(ch[1-9]\d*)\.md$/u.exec(log)?.[1];
   if (!chapter) throw new Error('Expected a numbered chapter review log');
   const review = join(root, 'review');
   const html = readFileSync(join(review, chapter + '-free-drawing.html'), 'utf8');
-  const paths = [...html.matchAll(/<img src="((?:ch[1-9]\d*-free-drawing)\/part-\d+\.svg)"/gu)]
+  const paths = [...html.matchAll(/<img src="((?:ch[1-9]\d*-free-drawing)\/(?:part-\d+|title)\.svg)"/gu)]
     .map(([, file]) => ({file, sha256: createHash('sha256').update(readFileSync(join(review, file))).digest('hex')}));
   const record = JSON.parse(readFileSync(join(root, 'review-log', chapter + '-first-viewer.json'), 'utf8'));
-  requireFirstGlances(paths, record, round, {compareRevision});
+  requireFirstGlances(paths, record, round, options);
 }
 
 function requireChapterStepReview(root, log, chapter, nextStep) {
@@ -98,7 +109,8 @@ function requireChapterStepReview(root, log, chapter, nextStep) {
   const round = requireStepReview(readFileSync(join(root, 'review-log', log), 'utf8'), nextStep, {ledger, chapter});
   if (nextStep >= 4) {
     const comparisonFrom = ledger?.stillComparisons?.[chapter];
-    requireReviewedStills(root, log, round, Number.isInteger(comparisonFrom) && round >= comparisonFrom);
+    requireReviewedStills(root, log, round, {compareRevision: Number.isInteger(comparisonFrom) && round >= comparisonFrom,
+      standaloneVisual: ledger?.standaloneVisualReview === true});
   }
 }
 
@@ -114,7 +126,9 @@ if (require.main === module) {
     const logDirectory = dirname(resolve(file));
     if (Number(nextStep) >= 4 && basename(logDirectory) === 'review-log' && /^ch[1-9]\d*\.md$/u.test(log)) {
       const comparisonFrom = decisions?.stillComparisons?.[chapter];
-      requireReviewedStills(dirname(logDirectory), log, round, Number.isInteger(comparisonFrom) && round >= comparisonFrom);
+      requireReviewedStills(dirname(logDirectory), log, round, {
+        compareRevision: Number.isInteger(comparisonFrom) && round >= comparisonFrom,
+        standaloneVisual: decisions?.standaloneVisualReview === true});
     }
     console.log('Previous production steps are clear');
   } catch (error) {

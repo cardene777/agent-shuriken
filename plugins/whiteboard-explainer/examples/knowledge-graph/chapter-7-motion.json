@@ -37,10 +37,11 @@
     "walk-the-graph-2": [
       "prize"
     ],
-    "walk-the-graph-3": [],
+    "walk-the-graph-3": ["prize-start"],
     "walk-the-graph-4": [
       "recipient",
-      "received"
+      "received",
+      "reverse-path"
     ],
     "walk-the-graph-5": [],
     "walk-the-graph-6": [
@@ -147,6 +148,8 @@
       ]
     },
     "5": {
+      "prize-start-1": ["prize-start-0", "prize-0-rim"],
+      "reverse-path-0": ["prize-0-rim", "recipient-0-rim"],
       "received-0": [
         "recipient-0-rim",
         "prize-0-rim"

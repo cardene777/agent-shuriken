@@ -93,10 +93,12 @@
         210,
         413,
         "award",
-        "tag",
+        null,
         {
           "size": 41,
-          "height": 136
+          "height": 136,
+          "pictureKind": "sentence-pattern",
+          "pictureHeight": 96
         }
       ]
     ],
@@ -388,7 +390,7 @@
         487,
         334,
         "place",
-        "table",
+        "section",
         {
           "size": 43,
           "height": 88
@@ -1039,6 +1041,17 @@
       ]
     ],
     [
+      "prize-start",
+      ["prize"],
+      ["text", "賞が出発点", 105, 548, 38, "award"],
+      ["line", "M105 469 V529", "award"]
+    ],
+    [
+      "reverse-path",
+      ["prize", "recipient"],
+      ["arrow", "M310 416 Q432 303 553 416", "arc", "ink", ["逆にたどる", 432, 325]]
+    ],
+    [
       "recipient",
       [],
       [
@@ -1055,8 +1068,8 @@
         }
       ],
       [
-        "icon",
-        "person",
+        "illustration",
+        "peep-bun",
         759,
         325,
         85,

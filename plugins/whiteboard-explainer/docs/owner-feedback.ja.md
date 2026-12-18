@@ -121,3 +121,9 @@
 | <a id="of-113"></a>OF-113 | 箱は向き合う辺の中央から、水平・垂直の直線か自然な一曲線で結ぶ。角の接続、斜めの直線、S字は使わない。 | [`geometry`](review-points.ja.md#geometry) | `connector-shape.cjs` | 全8章の静止画を見た本人の指摘 |
 | <a id="of-114"></a>OF-114 | 説明の要点になる語に発話と同時にマーカーを引く。「記載なし」の注記などは、それぞれが指す文書まで線を引く。 | [`ink-order`](review-points.ja.md#ink-order) | `visual:emphasis-and-note-target` | 全8章の静止画を見た本人の指摘 |
 | <a id="of-115"></a>OF-115 | 説明する頁には、主題を表す具体的な手描きの絵を1つ以上置く。画面での大きさと絵が何を伝えるかを確認する。 | [`artwork`](review-points.ja.md#artwork) | `reading-illustrations.cjs` | 全8章の静止画を見た本人の指摘 |
+| <a id="of-116"></a>OF-116 | 見出しは1つにし、承認済みの大きさで読める字を使う。位置はそろえ、見出しにはマーカーを引かない。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-camera.cjs` | 統合静止画の親レビュー |
+| <a id="of-117"></a>OF-117 | 図は見出しの下から字幕の手前までの範囲の上下左右中央に置く。見出しを含めず図の重心を測る。 | [`camera`](review-points.ja.md#camera) | `free-drawing-camera.cjs` | 統合静止画の親レビュー |
+| <a id="of-118"></a>OF-118 | 説明に出る人物の区別と性別を確かめる。絵の中身とここに置く理由が一目で分かる物だけを使う。 | [`artwork`](review-points.ja.md#artwork) | `visual:illustration-meaning` | 統合静止画の親レビュー |
+| <a id="of-119"></a>OF-119 | 今の画だけを3秒見て、見出しが読めるか、図がまとまって中央にあるか、絵が何で役立つかを答える。それから前の版と比べる。 | [`first-viewer`](review-points.ja.md#first-viewer) | `review-gate.cjs` | 統合静止画の親レビュー |
+| <a id="of-120"></a>OF-120 | 色を分けない和文の例文は一続きの文字として書く。助詞や句読点の前後に余計な空きを作らない。 | [`lettering`](review-points.ja.md#lettering) | `free-drawing-camera.mjs` | 統合静止画の親レビュー |
+| <a id="of-121"></a>OF-121 | 括弧はまとまり全体の外に置き、文字にかけない。×の対象を示すときは必要な短い直線だけ使う。 | [`geometry`](review-points.ja.md#geometry) | `visual:bracket-clearance` | 統合静止画の親レビュー |

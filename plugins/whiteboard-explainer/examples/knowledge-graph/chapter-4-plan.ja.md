@@ -64,7 +64,7 @@
     "structure": "人と場所の指定から、文中の二つの固有名へ対応線を引く。"
   },
   {
-    "title": "種類を足すと探す語が増える",
+    "title": "研究の対象も指定できる",
     "lines": [
       "choose-name-types-5",
       "choose-name-types-6"

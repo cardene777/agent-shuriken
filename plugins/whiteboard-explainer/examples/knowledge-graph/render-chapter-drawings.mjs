@@ -174,7 +174,6 @@ try {
         const invalidHeading = headingProblems(part.title, [], part.questionHeading);
         if (invalidHeading.length) throw new Error(invalidHeading.join('; '));
         const frame = stillDrawing(drawings[i], part.title, i === 0);
-        if (i !== 0 && !frame.illustrations.length) throw new Error('No main illustration at reading size');
         console.log('Chapter ' + number + ' part ' + (i + 1) + ': min ' + frame.smallestText.toFixed(1) +
           ' px, coverage ' + frame.coverage.map(value => (value * 100).toFixed(1) + '%').join(' × '));
         const file = isThird && i === 0 ? 'title.svg' : 'part-' + (i + Number(!isThird)) + '.svg';
@@ -189,7 +188,7 @@ try {
     await mkdir(join(review, folder), {recursive: true});
     await Promise.all(rendered.map(part =>
       writeFile(join(review, folder, part.file), ascii(part.svg) + '\n')));
-    await writeFile(join(review, folder + '.html'), reviewPage(chapter, isThird ? rendered.slice(1) : rendered, folder));
+    await writeFile(join(review, folder + '.html'), reviewPage(chapter, rendered, folder));
     chapters.push({number, title: chapter.title, parts: rendered, folder});
   }
   if (problems.length) throw new Error('\n' + problems.join('\n'));

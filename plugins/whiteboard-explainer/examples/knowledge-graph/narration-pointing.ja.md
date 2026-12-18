@@ -49,7 +49,19 @@
       4,
       "split-relations-2",
       "矢印の種類",
-      "board-heading"
+      "discovered-variant"
+    ],
+    [
+      4,
+      "split-relations-2",
+      "矢印の種類",
+      "found-variant"
+    ],
+    [
+      4,
+      "split-relations-2",
+      "矢印の種類",
+      "identified-variant"
     ]
   ],
   "4": [
@@ -57,7 +69,19 @@
       4,
       "write-triples-4",
       "このように",
-      "board-heading"
+      "person-1"
+    ],
+    [
+      4,
+      "write-triples-4",
+      "このように",
+      "verb-label-0"
+    ],
+    [
+      4,
+      "write-triples-4",
+      "このように",
+      "object-1"
     ]
   ],
   "5": [

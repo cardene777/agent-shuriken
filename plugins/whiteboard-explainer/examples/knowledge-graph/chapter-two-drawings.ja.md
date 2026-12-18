@@ -5,7 +5,7 @@
   {"title":"文の型で抜き出す","lines":["title"],"structure":"章の番号と題名を下線付きで一枚に書く。"},
   {"title":"文の型で名前とつながりを拾う","lines":["opening"],"structure":"文書を文の型に当てはめ、名前とつながりを拾うまでを左から右へ並べる。","art":[
     ["source",[],["stack",150,232,0.76,3],["text","文書",150,320,38]],
-    ["pattern",[],["box","文の型",620,228,222,"ink","tag"]],
+    ["pattern",[],["box","文の型",620,228,222,"ink",null,{"size":37,"height":74,"pictureKind":"sentence-pattern","pictureHeight":100}]],
     ["result",[],["box","名前とつながり",1120,228,337,"thing","graph"]],
     ["read",["source","pattern"],["arrow","M280 227 H495","straight"]],
     ["extract",["pattern","result"],["arrow","M745 227 H937","straight","thing"]]
@@ -39,15 +39,15 @@
     ["source",[],["doc","文書3","$discovery",695,108,1315]],
     ["mismatch",["source"],["cross",230,263,22],["box","研究した",423,263,240,"thing"],
       ["text","の型では拾えない",731,263,40,"thing"],
-      ["line","M252 285 Q275 292 303 279","thing"]],
+      ["line","M246 279 H303","thing"]],
     ["pattern",["mismatch"],["box","人",288,410,154,"person"],["text","は",418,410,36],["box","物",548,410,154,"thing"],
       ["text","を発見した",751,410,39],
-      ["scope","M272 458 Q285 480 326 480 H711 Q751 480 763 458","thing"]],
+      ["scope","M199 455 Q212 469 246 469 H819 Q846 469 860 455","thing"]],
     ["pair-person",["pattern"],["box","ピエール・キュリー",400,550,445,"person"]],
     ["pair-object",[],["box","ラジウム",1080,550,221,"thing"]],
     ["read-out",["pair-person","pair-object"],["arrow","M637 550 H956","straight","thing",["発見した",791,501]]]
   ]},
-  {"title":"文の型を見つけて試す","lines":["2:5"],"structure":"ハーストの論文を提案者の横に添え、論文は分類を拾う研究として示す。spaCyは現在型を試せる道具として別に添える。","art":[
+  {"title":"文の型を提案した研究と試す道具","lines":["2:5"],"structure":"ハーストの論文を提案者の横に添え、論文は分類を拾う研究として示す。spaCyは現在型を試せる道具として別に添える。","art":[
     ["author",[],["person","peep-curls","ハースト",175,239]],
     ["proposal",[],["paper","下位語を集める",1992,487,245,350]],
     ["author-paper",["author","proposal"],["line","M226 250 Q270 243 312 244"]],
@@ -56,7 +56,7 @@
     ["method-tool",["proposal","tool"],["arrow","M674 245 H875","straight","ink",["今試すなら",775,200]]]
   ]},
   {"title":"分かっている組で別の文を探す","lines":["3:1-3"],"structure":"ピエール・キュリーとラジウムの分かっている組を起点にする。両方の名で別の文書を探し、見つかった一文を下に置く。","art":[
-    ["manual",["known"],["text","型を書き足す",660,-42,41,"ink"]],
+    ["manual",["known"],["illustration","sentence-pattern",1083,192,68],["text","手で型を足すのは大変",1083,265,32,"ink"]],
     ["known",[],["box","ピエール・キュリー",413,89,443,"person"],["box","ラジウム",969,89,245,"thing"],
       ["line","M634.5 89 Q753 84 846.5 89","thing"],["text","発見した",748,42,37,"thing"]],
     ["example",[],["doc","別の文書","$found",660,455,1265]],
@@ -75,8 +75,8 @@
     ["relation",["pair-person","pair-object"],["arrow","M515 547 H662","straight","thing",["見つけた",588,492]]]
   ]},
   {"title":"組から型を作って次の組を拾う","lines":["3:6"],"structure":"組から型、型から新しい組という二つの矢印で繰り返しを表す。繰り返しを使った論文を下に年代順に添える。","art":[
-    ["known",[],["box","組",352,196,200,"person","person"]],
-    ["pattern",[],["box","型",949,196,200,"thing","tag"]],
+    ["known",[],["box","組",352,196,200,"person"]],
+    ["pattern",[],["box","型",949,196,200,"thing",null,{"size":37,"height":74,"pictureKind":"sentence-pattern","pictureHeight":100}]],
     ["discover",["known","pattern"],["arrow","M463 187 Q650.5 40 838 187","arc","thing",["型を作る",650,68]]],
     ["again",["known","pattern"],["arrow","M838 205 Q650.5 351 463 205","return","person",["組を拾う",651,328]]],
     ["dipre",[],["paper","DIPRE",1998,411,498,270],["text","ブリン",411,612,37]],
@@ -84,7 +84,7 @@
     ["source-rule",["again","dipre","snowball"],["line","M309 425 Q325 384 420 383 H605 Q638 383 651 362 Q664 383 696 383 H886 Q987 383 1015 431","award"]]
   ]},
   {"title":"間違った組が増えるしくみ","lines":["3:7"],"structure":"誤った型から出た組が、次に二つになるところを上から順に示す。矢印はそれぞれの組へ独立して伸ばす。","art":[
-    ["wrong",[],["box","誤った型",650,105,270,"ink","paper",{"size":37,"height":74,"pictureHeight":136}],["cross",837,105,22]],
+    ["wrong",[],["box","誤った型",650,105,270,"ink"],["cross",837,105,22]],
     ["first",[],["box","最初の誤った組",650,336,310,"thing"]],
     ["first-link",["wrong","first"],["arrow","M650 156 V283","straight"]],
     ["left",[],["box","別の誤った組",375,594,310,"thing"]],
@@ -121,7 +121,7 @@
     ["different",["sentence"],["line","M880 147 V292","thing"],["cross",936,219,27]],
     ["pattern",["different"],["box","人",362,315,156,"person"],["text","は",490,315,37],
       ["box","物",621,315,157,"thing"],["text","を見つけた",879,315,42],
-      ["scope","M335 365 Q347 387 389 387 H848 Q898 387 910 365","thing"]],
+      ["scope","M265 365 Q277 387 319 387 H939 Q975 387 994 365","thing"]],
     ["next",["pattern"],["text","次は型を決めずに拾う",710,472,37,"thing"]]
   ]}
 ]

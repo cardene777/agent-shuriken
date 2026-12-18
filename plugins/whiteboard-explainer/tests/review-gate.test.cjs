@@ -111,3 +111,19 @@ test('a revision needs a concrete before-and-after judgment for each changed dra
   view.comparison = {result: 'clearer', reason: 'The common alignment and arrow connect the method and tool'};
   assert.doesNotThrow(() => requireFirstGlances([next], record, 2, {compareRevision: true}));
 });
+
+test('relative improvement cannot substitute for a successful standalone visual read', () => {
+  const previous = {file: 'part-1.svg', sha256: 'a'.repeat(64)};
+  const next = {...previous, sha256: 'b'.repeat(64)};
+  const view = {...next, result: 'pass', takeaway: 'Read the record', entry: 'The heading',
+    reason: 'The diagram reads downward', comparison: {result: 'clearer', reason: 'The new arrow is horizontal'}};
+  const record = {round: 2, previous: {round: 1, views: [previous]}, views: [view]};
+  const options = {compareRevision: true, standaloneVisual: true};
+  assert.throws(() => requireFirstGlances([next], record, 2, options), /before comparing/u);
+  view.firstLook = {beforeComparison: true, heading: {result: 'pass', reason: 'The topic reads first'},
+    composition: {result: 'fail', reason: 'The labels sit against the bottom edge'},
+    illustration: {result: 'relevant', subject: 'A document', purpose: 'It carries the source sentence'}};
+  assert.throws(() => requireFirstGlances([next], record, 2, options), /before comparing/u);
+  view.firstLook.composition = {result: 'pass', reason: 'The document and its result are balanced on both axes'};
+  assert.doesNotThrow(() => requireFirstGlances([next], record, 2, options));
+});

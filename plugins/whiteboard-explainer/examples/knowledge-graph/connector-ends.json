@@ -125,9 +125,9 @@
     "5": {
       "fact-to-examples": ["fact-table", "collected-list"],
       "fact-object-to-examples": ["fact-table", "collected-list"],
-      "learn-merge-0": ["example-0-5", "learned-relation-border"],
-      "learn-merge-1": ["example-1-5", "learned-relation-border"],
-      "learn-merge-2": ["example-2-5", "learned-relation-border"]
+      "learn-merge-0": ["example-0-0", "learned-relation-border"],
+      "learn-merge-1": ["example-1-0", "learned-relation-border"],
+      "learn-merge-2": ["example-2-0", "learned-relation-border"]
     },
     "6": {
       "certain-arrow": ["scored-person-border", "scored-object-border"],

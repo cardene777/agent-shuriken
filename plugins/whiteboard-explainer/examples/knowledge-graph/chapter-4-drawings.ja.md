@@ -355,8 +355,8 @@
         316,
         565,
         "thing",
-        "thing",
-        {"size": 37, "height": 74, "pictureHeight": 145}
+        "chat",
+        {"size": 37, "height": 74, "pictureHeight": 119, "pictureKind": "lectern"}
       ]
     ],
     [

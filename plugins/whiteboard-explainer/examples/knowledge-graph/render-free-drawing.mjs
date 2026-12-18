@@ -40,8 +40,8 @@ const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {checkProjectTerms, spokenDocumentCount} = require(join(engine, 'scripts/script-terms.cjs'));
 const scriptTerms = checkProjectTerms(example, true);
 const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
-const {frameIsCentered, minimumBoardText, readingHeadingOffset} = require(join(engine, 'scripts/free-drawing-camera.cjs'));
-const {mainIllustrations} = require(join(engine, 'scripts/reading-illustrations.cjs'));
+const {frameIsCentered, inkEdges, minimumBoardText, readingHeadingOffset, readingArt, readingArtIsCentered} = require(join(engine, 'scripts/free-drawing-camera.cjs'));
+const {mainIllustrations, readingArtworkProblems} = require(join(engine, 'scripts/reading-illustrations.cjs'));
 const {video: [, filter, ...encode], container} = require(join(engine, 'scripts/browser-encode.json'));
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const reviewed = freeDrawingChapters(example).find(item => item.chapter.number === number);
@@ -152,7 +152,7 @@ try {
   });
   const fixedHeadings = artworkReview.length === geometry.length - 1 &&
     artworkReview.every(({headingOffset}) => headingOffset !== null && headingOffset <= 2);
-  const mainPictures = artworkReview.every(({illustrations}) => illustrations.length > 0);
+  const mainPictures = !readingArtworkProblems(artworkReview, new Set(geometry.slice(1).map((_, i) => i + 1))).length;
   const readingOrder = checkReadingOrder(geometry, timeline.actions, series, annotations, timeline.cues, aligned, fps);
   const headingsAudit = headings.flatMap((heading, i) => {
     const {leading = [], questionHeading} = motion?.headlines[i] ?? {};
@@ -192,7 +192,9 @@ try {
     noFloatingNodes: nodeAudit.problems.length === 0,
     readableDrawingLabels: clarity.problems.length === 0,
     boundDrawnConnectors: connectorEnds.connectors > 0 && !connectorEnds.problems.length,
-    fullFrameCentering: finalDrawingRests(timeline.rests).every(({camera, bounds}) => frameIsCentered(camera, bounds)),
+    fullFrameCentering: finalDrawingRests(timeline.rests).every(({part, camera, bounds}) => part === 0
+      ? frameIsCentered(camera, bounds) : readingArtIsCentered(camera,
+        inkEdges(geometry[part].flatMap(group => group.strokes.filter(stroke => !stroke.headingInk).map(stroke => stroke.bounds))))),
     stackedLists: motion ? true : listBullets.length > 0,
     visibleReadingOrder: readingOrder.problems.length === 0,
     spokenAnnotations: readingOrder.annotations.length === annotations.length && readingOrder.problems.every(problem => !problem.annotation),
@@ -210,7 +212,7 @@ try {
     clips: Object.values(clips).map(clip => clip.sha256)})).digest('hex');
   const review = await readFile(join(example, `review/ch${chapter.number}-free-drawing.html`), 'utf8');
   const approvalArt = [...review.matchAll(/<img src="([^"]+\.svg)"/gu)].map(([, file]) => file);
-  if (approvalArt.length !== geometry.length - (motion ? 0 : 1)) throw new Error('Missing reviewed drawings');
+  if (approvalArt.length !== geometry.length) throw new Error('Missing reviewed drawings');
   if (mode === '--render') {
     const proofFile = join(proof, 'plan.json');
     const approvedPlan = await json(proofFile);
@@ -265,7 +267,7 @@ try {
     await writeFile(join(proof, 'plan.json'), JSON.stringify({key: proofKey, rests: timeline.rests, samples,
       moves: timeline.moves, wipes: timeline.wipes, markers: timeline.markers,
       cameraAudit: timeline.cameraAudit, cameraProof: timeline.cameraProof, unchangedFinals, typography, listBullets,
-      readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview}, null, 2));
+      readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview, readingArt}, null, 2));
   } else {
     const files = await draw(timeline.frames, join(scratch, 'frames'), 'jpeg');
     if (files.length !== timeline.frames.length) throw new Error('Incomplete free-drawing frames');
@@ -294,7 +296,7 @@ try {
     await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes,
         ...(motion && !reviewed && {cueTexts: lines.map(line => line.text)}),
-        cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview,
+        cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview, readingArt,
         phraseRanges: aligned}}, null, 2) + '\n');
     console.log(file);
   }

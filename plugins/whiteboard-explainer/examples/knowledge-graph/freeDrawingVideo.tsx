@@ -30,6 +30,9 @@ function addPointing(drawing: ReturnType<typeof part>[][], points: NonNullable<P
   for (const {part: page, id, target, trace, emphasis} of points) {
     const group = drawing[page]?.find(group => group.ink.some(stroke => stroke.id === target));
     const stroke = group?.ink.find(stroke => stroke.id === target);
+    if (stroke?.headingInk || group?.id === 'section-heading' || group?.id === 'chapter-title') {
+      throw new Error('A narration marker cannot target a heading: ' + target);
+    }
     if (trace) {
       if (!group || !stroke?.connectorRoute || !/^M[\d.]+ [\d.]+ H[\d.]+$/u.test(stroke.connectorRoute)) {
         throw new Error('A traversal mark needs a straight horizontal connector: ' + target);

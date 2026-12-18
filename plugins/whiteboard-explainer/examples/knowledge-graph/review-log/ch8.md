@@ -85,3 +85,12 @@
 | 4 | 8 | generator | camera | No open motion findings. | Unified review motion proof: audited 4290 and 4087 frames, retained title card pixels in both voices. | pass |
 | 4 | 8 | generator | ink-order | No open motion findings. | Validated facing ports, note order and illustrated stills. Sampled 95 and 95 images. | pass |
 | 4 | 8 | generator | speech-timing | No open motion findings. | Checked both sets of verified speech boundaries, active markers and first-ink timing. | pass |
+| 3 | 10 | generator | artwork | No open still findings. | Verified that each illustration depicts the named person, item or action and contributes to the explanation. | pass |
+| 3 | 10 | generator | lettering | No open still findings. | Checked one fixed 64 px heading, clean Japanese example text, and emphasis on content only. | pass |
+| 3 | 10 | generator | geometry | No open still findings. | Centered the art below the heading and checked cross marks, braces and leaders for clearance. | pass |
+| 3 | 10 | generator | visual-reference | No open still findings. | Froze stills for equal-size comparisons and rechecked the final corrections against their predecessors. | pass |
+| 3 | 10 | independent | independent | No open still findings. | Reviewed the fixed heading and separately centered art, then rechecked the final targeted changes. | pass |
+| 3 | 10 | first-viewer | first-viewer | No open still findings. | Read the heading, composition and purpose of the illustration on each of 9 current stills before comparing versions. | pass |
+| 4 | 9 | generator | camera | No open motion findings. | Standalone visual review motion proof: audited 4290 and 4087 frames, retained title card pixels in both voices. | pass |
+| 4 | 9 | generator | ink-order | No open motion findings. | Validated facing ports, note order and illustrated stills. Sampled 95 and 95 images. | pass |
+| 4 | 9 | generator | speech-timing | No open motion findings. | Checked both sets of verified speech boundaries, active markers and first-ink timing. | pass |

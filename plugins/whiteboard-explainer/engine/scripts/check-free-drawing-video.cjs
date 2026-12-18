@@ -36,7 +36,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
   if (plan.key !== freeDrawing.key || JSON.stringify(rests) !== JSON.stringify(freeDrawing.rests)) {
     throw new Error('The rendered video does not use the inspected camera plan');
   }
-  for (const key of ['moves', 'wipes', 'markers', 'cameraAudit', 'typography', 'listBullets']) {
+  for (const key of ['moves', 'wipes', 'markers', 'cameraAudit', 'typography', 'listBullets', 'readingArt']) {
     if (JSON.stringify(plan[key]) !== JSON.stringify(freeDrawing[key])) throw new Error('Unreviewed ' + key);
   }
   if (plan.readingOrder || freeDrawing.readingOrder) {
@@ -219,7 +219,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     {input: JSON.stringify({cues, clips, fps}), encoding: 'utf8'}));
   const centering = JSON.parse(execFileSync('python3', [join(__dirname, 'check-settled-camera.py'), file],
     {input: JSON.stringify({rests, completed: finalRests.map(rest => rest.id), contract: {width, height, captionTop: captionRegion.y,
-      captionClearance, centerTolerance}}), encoding: 'utf8'}));
+      captionClearance, centerTolerance, readingArt: plan.readingArt}}), encoding: 'utf8'}));
   return {duration: report.duration, cues: cues.length, stillViews: rests.length, decodedSamples: restResults.length, scriptTerms,
     maxDriftPixels: Math.max(...restResults.map(sample => sample.edgeDelta)),
     minInkMatch: Math.min(...restResults.map(sample => sample.inkMatch)),

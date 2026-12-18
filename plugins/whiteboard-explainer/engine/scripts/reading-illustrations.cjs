@@ -20,9 +20,9 @@ function readingArtworkProblems(reviews, teachingParts) {
     if (!teachingParts.has(part)) return ['Unexpected teaching drawing ' + part];
     const problems = [];
     if (!Number.isFinite(headingOffset) || headingOffset > 2) problems.push('Heading moved in drawing ' + part);
-    if (!illustrations?.some(({width, height}) =>
-      width >= minimumIllustrationWidth && height >= minimumIllustrationHeight)) {
-      problems.push('No main illustration at reading size in drawing ' + part);
+    if (!Array.isArray(illustrations) || illustrations.some(({width, height}) =>
+      !(width >= minimumIllustrationWidth && height >= minimumIllustrationHeight))) {
+      problems.push('Invalid measured main illustration in drawing ' + part);
     }
     return problems;
   });

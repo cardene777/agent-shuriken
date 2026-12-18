@@ -6,8 +6,8 @@ const viewport = {width: 1920, height: 1080, usableHeight: captionRegion.y - cap
 const centeredInkHeight = 2 * (viewport.usableHeight - 12 - viewport.height / 2);
 const minimumBoardText = 32;
 const readingHeadingY = 154;
-const readingArtTop = 218;
-const readingArtBottom = 947;
+const readingHeadingSize = 64;
+const readingArt = {top: 237, bottom: viewport.usableHeight - 7};
 
 function inkEdges(boxes) {
   if (!boxes.length) throw new Error('Cannot frame empty ink');
@@ -29,10 +29,26 @@ function frameBoardInk(bounds, minimumWidth = 0, fill = .81) {
     (bottom - top) * width / Math.min(height * fill, centeredInkHeight)));
 }
 
-function frameReadingArt({left, top, right, bottom}) {
-  const unit = Math.max((right - left) / 1740, (bottom - top) / (readingArtBottom - readingArtTop));
-  return {x: (left + right - viewport.width * unit) / 2, y: bottom - readingArtBottom * unit,
+function ordinaryBoardText(text) {
+  return text && (!text.content || /[\p{Letter}\p{Number}]/u.test(text.content)) ? text.size : 0;
+}
+
+function frameReadingArt({left, top, right, bottom}, largestBodyText = 0) {
+  const unit = Math.max((right - left) / 1740, (bottom - top) / (readingArt.bottom - readingArt.top),
+    largestBodyText / readingHeadingSize);
+  return {x: (left + right - viewport.width * unit) / 2,
+    y: (top + bottom - (readingArt.top + readingArt.bottom) * unit) / 2,
     width: viewport.width * unit, height: viewport.height * unit};
+}
+
+function readingArtIsCentered(camera, bounds, tolerance = centerTolerance) {
+  const unit = camera.width / viewport.width;
+  const artHeight = (readingArt.bottom - readingArt.top) * unit;
+  const centerY = camera.y + (readingArt.top + readingArt.bottom) * unit / 2;
+  return containsBoardInk(camera, bounds) && bounds.top >= camera.y + readingArt.top * unit - .01 &&
+    bounds.bottom <= camera.y + readingArt.bottom * unit + .01 &&
+    Math.abs((bounds.left + bounds.right) / 2 - camera.x - camera.width / 2) <= tolerance * camera.width &&
+    Math.abs((bounds.top + bounds.bottom) / 2 - centerY) <= tolerance * artHeight;
 }
 
 function readingHeadingOffset(camera, center) {
@@ -64,8 +80,9 @@ function planDrawingCamera(strokes, headings, pullBack, title = false) {
   const preferred = frameBoardInk(complete);
   const tight = frameBoardInk(complete, 0, .93);
   const fixedHeading = headings.find(stroke => stroke.pageHeading);
-  const body = fixedHeading && inkEdges(strokes.filter(stroke => !stroke.headingInk).map(stroke => stroke.bounds));
-  const readingFrame = body && frameReadingArt(body);
+  const bodyStrokes = strokes.filter(stroke => !stroke.headingInk);
+  const body = fixedHeading && inkEdges(bodyStrokes.map(stroke => stroke.bounds));
+  const readingFrame = body && frameReadingArt(body, Math.max(0, ...bodyStrokes.map(stroke => ordinaryBoardText(stroke.text))));
   const fixed = readingFrame || (title ? frameBoardInk(complete, width) :
     preferred.width <= readableWidth ? preferred : tight.width <= readableWidth ? tight : null);
   if (!fixed) throw new Error('Finished drawing cannot fit at reading size. Split it into parts.');
@@ -76,14 +93,19 @@ function planDrawingCamera(strokes, headings, pullBack, title = false) {
   if (fixedHeading && readingHeadingOffset(fixed, fixedHeading.pageHeading) > 2) {
     throw new Error('The settled drawing heading moved vertically.');
   }
-  if (!pullBack) return {fixed, heading, complete};
+  if (fixedHeading && (headings.filter(stroke => stroke.text).length !== 1 ||
+      Math.abs(fixedHeading.text?.size * width / fixed.width - readingHeadingSize) > 1 ||
+      !readingArtIsCentered(fixed, body))) {
+    throw new Error('Reading layout needs one approved-size heading and centered artwork below it.');
+  }
+  if (!pullBack) return {fixed, heading, complete, body};
   if (!pullBack.reason?.trim() || !pullBack.strokes?.length) throw new Error('Pull-back needs initial ink and a reason');
   const first = inkEdges([...pullBack.strokes, ...headings].map(stroke => stroke.bounds));
   const initial = frameBoardInk(first);
   if (initial.width >= fixed.width || containsBoardInk(initial, complete)) {
     throw new Error('Pull-back does not make room for new ink');
   }
-  return {fixed, heading, complete, initial, reason: pullBack.reason};
+  return {fixed, heading, complete, body, initial, reason: pullBack.reason};
 }
 
 const sameCamera = (a, b) => ['x', 'y', 'width', 'height'].every(key => Math.abs(a[key] - b[key]) <= 1e-6);
@@ -138,4 +160,5 @@ function auditDrawingCameras(spans, plans, moves, actions = []) {
 }
 
 module.exports = {viewport, captionClearance, centerTolerance, frameIsCentered, minimumBoardText, inkEdges, blendCamera,
-  containsBoardInk, planDrawingCamera, cameraSpans, auditDrawingCameras, frameReadingArt, readingHeadingY, readingHeadingOffset};
+  containsBoardInk, planDrawingCamera, cameraSpans, auditDrawingCameras, frameReadingArt, readingHeadingY,
+  readingHeadingSize, readingHeadingOffset, readingArt, readingArtIsCentered, ordinaryBoardText};

@@ -346,6 +346,12 @@
       ]
     ],
     [
+      "prize-start",
+      ["prize"],
+      ["text", "賞が出発点", 242, 198, 38, "award"],
+      ["line", "M242 221 V274", "award"]
+    ],
+    [
       "recipient",
       [],
       [
@@ -409,6 +415,11 @@
         "M584 404 V448",
         "award"
       ]
+    ],
+    [
+      "reverse-path",
+      ["prize", "recipient"],
+      ["arrow", "M473.5 311 Q583 190 693 311", "arc", "ink", ["逆にたどる", 583, 205]]
     ],
     [
       "research",

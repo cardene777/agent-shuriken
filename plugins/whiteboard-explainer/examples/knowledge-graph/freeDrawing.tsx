@@ -21,16 +21,15 @@ function label(id: string, text: string, x: number, y: number, width: number, co
 
 function source(id: string, w: Words, verb: string, x: number, y: number, size = 32, about = false, pointNames = true,
   alignment: 'center' | 'left' = 'center') {
-  const words = highlightedSentence(id,
-    [w.pierre, w.particleSubject, w.radium, about ? w.about : w.particleObject, verb, w.period],
-    x, y, [], size, alignment);
+  const fragments = [w.pierre, w.particleSubject, w.radium, about ? w.about : w.particleObject, verb, w.period];
+  const words = highlightedSentence(id, pointNames ? fragments : [fragments.join('')], x, y, [], size, alignment);
   const types = new Map([[w.pierre, 'person'], [w.radium, 'thing']] as const);
   const highlights = pointNames ? sentenceTypeHighlights(words, types) : [];
   const withBounds = highlights.map(stroke => {
     const parent = words.find(word => word.id === stroke.word)!;
     return {...stroke, highlightFor: parent.id, extent: inkBounds(parent, 1)!};
   });
-  return {ink: [...withBounds, ...words], verb: words[4]};
+  return {ink: [...withBounds, ...words], verb: pointNames ? words[4] : words[0]};
 }
 
 function compactTriple(id: string, subject: string, relation: string, object: string, x: number, y: number,
@@ -65,7 +64,7 @@ function extract(w: Words): DrawingPart[] {
       verb.x + verb.width / 2, 94, 39).filter(stroke => stroke.id.endsWith('-marker'))
       .map(stroke => ({...stroke, highlightFor: quote.verb.id}))),
     part('source', ['quote'], symbol('source-paper', 'paper', 35, 95, 65)),
-    part('pierre', ['quote'], referenceIllustration('pierre', 'peep-curls', 245, 248, 197, person),
+    part('pierre', ['quote'], referenceIllustration('pierre', 'short-haired-person', 245, 248, 197, person),
       ...label('pierre-name', w.pierre, 245, 424, 307, person, 30, true)),
     part('radium', ['quote'], referenceIllustration('radium', 'flask', 680, 253, 150, thing),
       ...label('radium-name', w.radium, 680, 403, 196, thing, 30, true)),
@@ -81,7 +80,7 @@ function extract(w: Words): DrawingPart[] {
 function lineage(w: Words): DrawingPart[] {
   return [
     part('textrunner', [], ...paperSheet('textrunner', 'TextRunner', 2007, 180, 348, 230, 150, 32, boardInk)),
-    part('author', ['textrunner'], referenceIllustration('banko', 'peep-bun', 180, 123, 148, person),
+    part('author', ['textrunner'], referenceIllustration('banko', 'research-team', 180, 139, 104, person),
       letter('banko-label', w.banko, 180, 226, 30, person)),
     part('refinement', ['textrunner', 'reverb'], arrow('reverb-follows', 'M309 350 H436')),
     part('reverb', [], ...paperSheet('reverb', 'ReVerb', 2011, 565, 348, 230, 150, 32, boardInk)),
@@ -94,7 +93,7 @@ function lineage(w: Words): DrawingPart[] {
 
 function ambiguous(w: Words): DrawingPart[] {
   return [
-    part('question', [], referenceIllustration('ambiguous-person-picture', 'peep-curls', 180, 228, 155, person),
+    part('question', [], referenceIllustration('ambiguous-person-picture', 'short-haired-person', 180, 228, 155, person),
       ...label('ambiguous-question', w.pierre, 180, 375, 340, person, 32, false, 105)),
     part('radium', [], referenceIllustration('ambiguous-flask', 'flask', 980, 233, 145, thing),
       ...label('ambiguous-radium', w.radium, 980, 375, 230, thing, 32, false, 105)),
@@ -121,9 +120,7 @@ function learn(w: Words): DrawingPart[] {
       ...markedWord('known-person', w.pierre, 367, 161, 29),
       letter('known-relation', w.discovered, 612, 161, 32, thing),
       ...markedWord('known-object', w.radium, 806, 161, 29)),
-    part('heading', ['fact-table'], letter('fact-heading', w.factTable, 564, 50, 38, award),
-      pen('fact-heading-line', 'M480 76 Q564 80 648 75', award, 3.5)),
-    part('source-tag', ['heading'],
+    part('source-tag', ['fact-table'],
       ...paperSheet('mintz-paper', w.mintz, 2009, 785, 36, 212, 108, 26, boardInk, {titleOffset: 0, lineSpacing: 31})),
     part('collect', ['fact-table', 'example-0'], {...pen('collected-list', 'M116 357 Q124 339 160 339 H683 Q718 340 725 357', boardInk, 4), item: 'collected-list', connectorAnchor: true},
       arrow('fact-to-examples', 'M367 218 Q263 249 190 325', 'arc', person),
@@ -165,6 +162,7 @@ function caveat(w: Words): DrawingPart[] {
     part('verify', ['person', 'object'],
       arrow('verify-arrow', 'M345.00 441.00 Q510.25 509.00 675.50 441.00', 'arc', boardAccent),
       letter('verify-verb', w.lectured, 472, 519, 32, boardAccent),
+      referenceIllustration('lecture-lectern', 'lectern', 343, 537, 62, thing),
       enclosure('verify-score-border', 790, 549, 395, 100, boardAccent),
       letter('verify-score', w.needsCheck, 790, 522, 30, boardAccent),
       letter('verify-context', '\u767a\u898b\u306e\u6839\u62e0\u306f\u5225\u306b\u78ba\u8a8d', 790, 568, 30, thing),
@@ -199,9 +197,9 @@ function scoring(w: Words): DrawingPart[] {
 
 function names(w: Words): DrawingPart[] {
   return [
-    part('marie', [], referenceIllustration('marie', 'peep-curls', 190, 175, 222, person),
+    part('marie', [], referenceIllustration('marie', 'reading-stack', 190, 175, 200, person),
       ...label('marie-name', w.marie, 190, 332, 280, person, 30, true)),
-    part('alias', [], referenceIllustration('alias', 'peep-curls', 594, 175, 222, person),
+    part('alias', [], referenceIllustration('alias', 'reading-stack', 594, 175, 200, person),
       ...label('alias-name', w.alias, 594, 332, 280, person, 30, true)),
     part('question', ['marie', 'alias'],
       {...pen('unresolved-link', 'M330 332 Q392 327 454 332', boardInk, 5),

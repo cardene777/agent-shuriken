@@ -1,4 +1,4 @@
-import {auditDrawingCameras, blendCamera, cameraSpans, containsBoardInk, frameIsCentered, inkEdges as edges, planDrawingCamera}
+import {auditDrawingCameras, blendCamera, cameraSpans, containsBoardInk, frameIsCentered, inkEdges as edges, planDrawingCamera, readingArtIsCentered}
   from '../../engine/scripts/free-drawing-camera.cjs';
 import {auditSpokenTimeline, fitSpokenDrawing, spokenEndFrame} from '../../engine/scripts/spoken-drawing.cjs';
 import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
@@ -25,7 +25,7 @@ export const paths = [
     ['split-relations-1', 'question', 'radium', 'discover', 'find', 'identify'], ['split-relations-2', 'prompt'],
   ]},
   {whole: true, lines: [
-    ['learn-from-facts-1', 'heading', 'fact-table/fact-table', 'fact-table/column-one', 'fact-table/column-two'],
+    ['learn-from-facts-1', 'fact-table/fact-table', 'fact-table/column-one', 'fact-table/column-two'],
     ['learn-from-facts-2', 'fact-table'],
     ['learn-from-facts-3', 'example-0', 'collect'],
     ['learn-from-facts-4', 'example-1', 'example-2'],
@@ -65,6 +65,9 @@ export function auditListBullets(geometry, actions) {
     for (const {list, strokes} of groups) {
       if (!list) continue;
       const [bullet, firstWord] = strokes;
+      if (firstWord?.sourceText && strokes.filter(stroke => stroke.sourceText).length !== 1) {
+        throw new Error('Write an unmarked Japanese source sentence as one continuous line: ' + list);
+      }
       const bulletAction = actions.find(action => action.part === part && action.id === bullet?.id);
       const wordAction = actions.find(action => action.part === part && action.id === firstWord?.id);
       if (!firstWord?.text || bullet?.bulletFor !== firstWord.id ||
@@ -107,10 +110,10 @@ function markerWindows(activePhrases, phrases, chapterMotion, speechBegin, delay
   const windows = [];
   for (const [phrase, ids] of Object.entries(activePhrases).sort(([a], [b]) => phrases[a][0] - phrases[b][0])) {
     const [onset, latest] = phrases[phrase].map(seconds => seconds * fps);
-    const earliest = chapterMotion ? Math.round(onset) : Math.ceil(onset);
+    const earliest = chapterMotion || ids.length > 2 ? Math.round(onset) : Math.ceil(onset);
     const first = Math.max(earliest + delay, speechBegin, windows.at(-1)?.end ?? 0);
-    const minimum = chapterMotion ? 2 : 3;
-    const slot = Math.min(ids.length > 2 && chapterMotion ? 2 : ids.length > 1 ? 3 : 8,
+    const minimum = chapterMotion || ids.length > 2 ? 2 : 3;
+    const slot = Math.min(ids.length > 2 ? 2 : ids.length > 1 ? 3 : 8,
       Math.floor((latest - first) / ids.length));
     if (slot < minimum) throw new Error('Too little verified pointing time: ' + phrase);
     for (const [i, id] of ids.entries()) {
@@ -320,7 +323,8 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       cues.push({id, start, end: speechEnd});
       lastBounds = completeBounds;
     }
-    if (!frameIsCentered(camera, plan.complete)) throw new Error('Off-center completed drawing: ' + part);
+    const centered = plan.body ? readingArtIsCentered(camera, plan.body) : frameIsCentered(camera, plan.complete);
+    if (!centered) throw new Error('Off-center completed drawing: ' + part);
     if (whole) {
       // The final cue already shares this camera with the entire drawing.
       rests.push({id: 'part-' + part + '-whole', decoded: index, frame: frames.length, part, camera,

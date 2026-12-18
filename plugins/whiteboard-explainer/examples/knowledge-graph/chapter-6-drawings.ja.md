@@ -406,8 +406,8 @@
         "受賞時期の記載なし"
       ],
       [
-        "icon",
-        "thing",
+        "illustration",
+        "flask",
         900,
         -49,
         146,

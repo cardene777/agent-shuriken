@@ -34,17 +34,21 @@ test('a finished drawing that fits at reading size has one centered camera inclu
 });
 
 test('teaching headings line up despite different sizes and offsets of board ink', () => {
-  const {frameReadingArt, readingHeadingOffset, readingHeadingY, inkEdges} =
+  const {frameReadingArt, readingHeadingOffset, readingHeadingY, readingArtIsCentered, inkEdges} =
     require('../engine/scripts/free-drawing-camera.cjs');
   for (const body of [ink, stroke(-200, 412, 310, 400, 42)]) {
-    const frame = frameReadingArt(inkEdges([body.bounds]));
+    const frame = frameReadingArt(inkEdges([body.bounds]), body.text.size);
     const unit = frame.width / 1920;
     const y = frame.y + readingHeadingY * unit;
-    const title = {...stroke(frame.x + frame.width / 2 - 75, y - 16 * unit, 150, 35 * unit, 49 * unit),
+    const title = {...stroke(frame.x + frame.width / 2 - 75, y - 16 * unit, 150, 35 * unit, 64 * unit),
       pageHeading: y, headingInk: true};
     assert.ok(readingHeadingOffset(planDrawingCamera([body, title], [title]).fixed, y) < .001);
     const shifted = {...title, pageHeading: y + 20 * unit};
     assert.throws(() => planDrawingCamera([body, shifted], [shifted]), /heading moved/u);
+    const short = {...title, text: {size: 40 * unit}};
+    assert.throws(() => planDrawingCamera([body, short], [short]), /approved-size heading/u);
+    assert.ok(readingArtIsCentered(frame, inkEdges([body.bounds])));
+    assert.equal(readingArtIsCentered({...frame, y: frame.y - 40 * unit}, inkEdges([body.bounds])), false);
   }
 });
 

@@ -12,7 +12,7 @@ import {writingWidth, type IconName} from '../../engine/src/videos/whiteboard/ki
 import {boardContrast, detachedPunctuation} from '../../engine/src/videos/styles-v2/board-typography.cjs';
 import {kinds} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
 import {freeDrawingProblems} from '../../engine/scripts/free-drawing-artwork.cjs';
-import {frameReadingArt, inkEdges, planDrawingCamera, readingHeadingY} from '../../engine/scripts/free-drawing-camera.cjs';
+import {frameReadingArt, inkEdges, ordinaryBoardText, planDrawingCamera, readingHeadingSize, readingHeadingY} from '../../engine/scripts/free-drawing-camera.cjs';
 import {mainIllustrations} from '../../engine/scripts/reading-illustrations.cjs';
 import {arrow, part, type Piece} from '../free-drawing/drawings';
 
@@ -21,12 +21,13 @@ type Quote = Array<[string, EntityKind?]>;
 type Mark =
   | ['text' | 'text-left' | 'introduced-label', string, number, number, number?, Ink?]
   | ['box', string, number, number, number, Ink?, IconName?,
-    {size: number; height: number; pictureHeight?: number; pictureAt?: [number, number]}]
+    {size: number; height: number; pictureHeight?: number; pictureAt?: [number, number]; pictureKind?: ReferenceDrawing}]
   | ['quote', Quote, number, number, number]
   | ['doc', string, Quote, number, number, number, string?, number?]
   | ['arrow', string, 'straight' | 'arc' | 'branch' | 'merge' | 'return', Ink?, [string, number, number]?]
   | ['line' | 'dashed-line' | 'underline' | 'scope', string, Ink?]
   | ['icon', IconName, number, number, number, Ink?]
+  | ['illustration', ReferenceDrawing, number, number, number, Ink?]
   | ['person', 'peep-bun' | 'peep-curls', string, number, number]
   | ['paper', string, number, number, number, number]
   | ['stack', number, number, number, number]
@@ -37,17 +38,23 @@ type Rect = {x: number; y: number; width: number; height: number};
 const color = (kind: Ink = 'ink') => kind === 'ink' ? boardInk : entityPalette[kind];
 const path = (...commands: (string | number)[]) => commands.join(' ');
 const illustratedIcons: Partial<Record<IconName, ReferenceDrawing>> = {
-  paper: 'reading-stack', search: 'searching-hand', robot: 'desk-computer',
-  place: 'building', award: 'trophy-cup', thing: 'flask', book: 'open-book', mail: 'posted-letter',
-  person: 'peep-curls', calendar: 'desk-calendar',
+  paper: 'reading-stack', search: 'magnifying-glass', robot: 'desk-computer',
+  book: 'open-book', mail: 'posted-letter', calendar: 'desk-calendar',
 };
 
+const isPierre = (name: string) => /^\u30d4\u30a8\u30fc\u30eb\u30fb\u30ad\u30e5\u30ea\u30fc$/u.test(name);
+const isMarie = (name: string) =>
+  /^(?:\u30de\u30ea\u30fc\u30fb\u30ad\u30e5\u30ea\u30fc|\u30ad\u30e5\u30ea\u30fc\u592b\u4eba)$/u.test(name.split('\n')[0]);
+
 function picture(id: string, icon: IconName, x: number, y: number, size: number, ink: string, subject = ''): Piece {
-  const illustration = subject.includes('\u4f1d\u8a18') ? 'open-book' : subject.includes('\u624b\u7d19') ? 'posted-letter'
-    : subject.includes('\u30ce\u30fc\u30d9\u30eb') ? 'medal' : icon === 'graph' && size >= 200 ? 'linked-evidence'
-    : icon === 'person' && (/\u592b\u4eba|\u30de\u30ea\u30fc/u.test(subject))
-      ? 'peep-bun' : illustratedIcons[icon];
-  return illustration ? referenceIllustration(id, illustration, x, y, size, ink) : symbol(id, icon, x, y, size, ink);
+  let illustration = illustratedIcons[icon];
+  if (icon === 'person') illustration = isPierre(subject) ? 'short-haired-person' : isMarie(subject) ? 'peep-bun' : undefined;
+  if (subject === '\u30d1\u30ea\u5927\u5b66') illustration = 'building';
+  if (icon === 'award' && /\u30ce\u30fc\u30d9\u30eb.*\u8cde$/u.test(subject)) illustration = 'medal';
+  if (icon === 'thing' && /^(?:\u30e9\u30b8\u30a6\u30e0|\u30dd\u30ed\u30cb\u30a6\u30e0)$/u.test(subject)) illustration = 'flask';
+  if (icon === 'graph' && size >= 200) illustration = 'linked-evidence';
+  const fallback = icon === 'place' || icon === 'thing' ? 'tag' : icon === 'award' ? 'trophy' : icon;
+  return illustration ? referenceIllustration(id, illustration, x, y, size, ink) : symbol(id, fallback, x, y, size, ink);
 }
 
 function sentence(id: string, pieces: Quote, x: number, y: number, size: number, start = 0) {
@@ -70,10 +77,12 @@ function makeMark(id: string, mark: Mark): Piece[] {
     case 'text-left': return [leftLabel(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5]))];
     case 'introduced-label': return [{...letter(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5])), annotation: true}];
     case 'box': {
-      const [, text, x, y, width, kind, icon, {size, height, pictureHeight = 102, pictureAt} = {size: 37, height: 74}] = mark;
+      const [, text, x, y, width, kind, icon,
+        {size, height, pictureHeight = 102, pictureAt, pictureKind} = {size: 37, height: 74}] = mark;
       const [px, py] = pictureAt ?? [x, y - (height + pictureHeight) / 2 - 14];
       const lines = text.split('\n');
-      return [...(icon ? [picture(id + '-icon', icon, px, py, pictureHeight, color(kind), text)] : []),
+      return [...(pictureKind ? [referenceIllustration(id + '-icon', pictureKind, px, py, pictureHeight, color(kind))]
+        : icon ? [picture(id + '-icon', icon, px, py, pictureHeight, color(kind), text)] : []),
         enclosure(id + '-rim', x, y, width, height, color(kind)),
         ...lines.map((line, i) => letter(lines.length === 1 ? id : id + '-line-' + i,
           line, x, y + (i - (lines.length - 1) / 2) * size * 1.12, size, color(kind)))];
@@ -124,9 +133,10 @@ function makeMark(id: string, mark: Mark): Piece[] {
     case 'underline':
     case 'line': return [pen(id, mark[1], color(mark[2]), 5)];
     case 'icon': return [picture(id, mark[1], mark[2], mark[3], mark[4], color(mark[5]))];
+    case 'illustration': return [referenceIllustration(id, mark[1], mark[2], mark[3], mark[4], color(mark[5]))];
     case 'person': {
       const [, variant, name, x, y] = mark;
-      return [referenceIllustration(id, variant, x, y, 152, entityPalette.person),
+      return [referenceIllustration(id, isPierre(name) ? 'short-haired-person' : isMarie(name) ? 'peep-bun' : variant, x, y, 152, entityPalette.person),
         letter(id + '-name', name, x, y + 109, 37, entityPalette.person)];
     }
     case 'paper': return paperSheet(id, mark[1], mark[2], mark[3], mark[4], mark[5], 145, 37, boardInk)
@@ -192,9 +202,10 @@ function audit(groups: ReturnType<typeof part>[], source: Group[], name: string)
     }
   }
   for (const [id,, ...marks] of source) for (const mark of marks) {
-    if (mark[0] !== 'arrow' && mark[0] !== 'line' && mark[0] !== 'dashed-line') continue;
+    if (mark[0] !== 'arrow' && mark[0] !== 'line' && mark[0] !== 'dashed-line' &&
+        mark[0] !== 'scope' && mark[0] !== 'underline') continue;
     const route = mark[1], length = getLength(route);
-    if (mark[0] !== 'arrow' && (length < 42 || (route.match(/m/ig) ?? []).length !== 1)) {
+    if ((mark[0] === 'line' || mark[0] === 'dashed-line') && (length < 42 || (route.match(/m/ig) ?? []).length !== 1)) {
       problems.push(id + ': the leader must be one continuous stroke, at least 42 px long');
     }
     for (let distance = 0; distance < length; distance += 5) {
@@ -209,14 +220,17 @@ function audit(groups: ReturnType<typeof part>[], source: Group[], name: string)
 }
 
 export function addReadingHeading(groups: ReturnType<typeof part>[], heading: string) {
-  const frame = frameReadingArt(inkEdges(groups.flatMap(group => group.ink.map(bounds))));
+  const ink = groups.flatMap(group => group.ink);
+  const largestBodyText = Math.max(0, ...ink.map(stroke => stroke.mark?.textSize ?
+    ordinaryBoardText({size: stroke.mark.textSize, content: stroke.mark.text}) : 0));
+  const frame = frameReadingArt(inkEdges(ink.map(bounds)), largestBodyText);
   const unit = frame.width / 1920;
   const x = frame.x + 960 * unit, y = frame.y + readingHeadingY * unit;
-  const size = 49 * unit, half = writingWidth(heading, size) * .51;
+  const size = readingHeadingSize * unit, half = writingWidth(heading, size) * .51;
   groups.unshift(part('section-heading', [],
     {...letter('board-heading', heading, x, y, size, entityPalette.award), pageHeading: y, headingInk: true},
-    {...pen('board-heading-line', path('M', x - half, y + 32 * unit, 'Q', x, y + 39 * unit,
-      x + half, y + 30 * unit), entityPalette.award, 5 * unit), headingInk: true}));
+    {...pen('board-heading-line', path('M', x - half, y + 41 * unit, 'Q', x, y + 48 * unit,
+      x + half, y + 39 * unit), entityPalette.award, 5 * unit), headingInk: true}));
   return groups;
 }
 
@@ -242,7 +256,7 @@ export function stillDrawing(groups: ReturnType<typeof part>[], heading: string,
   const strokes = groups.flatMap(group => group.ink);
   const a = union(strokes.map(bounds));
   const geometry = strokes.map(stroke => ({bounds: bounds(stroke), pageHeading: stroke.pageHeading, headingInk: stroke.headingInk,
-    text: stroke.mark?.textSize ? {size: stroke.mark.textSize} : undefined}));
+    text: stroke.mark?.textSize ? {size: stroke.mark.textSize, content: stroke.mark.text} : undefined}));
   const {fixed} = planDrawingCamera(geometry, geometry.filter(stroke => stroke.headingInk), null, title);
   const {x, y, width, height} = fixed;
   const unit = width / 1920;
