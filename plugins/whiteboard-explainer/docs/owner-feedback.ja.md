@@ -38,7 +38,7 @@
 | <a id="of-030"></a>OF-030 | 続きの見出しを含め、中央の手描き下線と書式をそろえる | [`lettering`](review-points.ja.md#lettering) | `visual:headings` | `1634657a` |
 | <a id="of-031"></a>OF-031 | 板書は元のゴシックで小さい文字も読めるようにする。ヨモギ案は取りやめた | [`lettering`](review-points.ja.md#lettering) | `check-free-drawing-video.cjs` | `71a3b4d8` |
 | <a id="of-032"></a>OF-032 | 字幕は33ピクセルの一行。文字幅に合う余白を取り、操作欄と下端から離す | [`captions`](review-points.ja.md#captions) | `check-presentation.cjs` | `39826cc1` |
-| <a id="of-033"></a>OF-033 | 字幕を発話と同じにし、読点で分割せず二行に折り返さない | [`captions`](review-points.ja.md#captions) | `check-presentation.cjs` | `39826cc1` |
+| <a id="of-033"></a>OF-033 | 字幕を発話と同じにし、読点で分割せず二行に折り返さない | [`captions`](review-points.ja.md#captions) | `check-presentation.cjs`, `still-editorial.cjs` | `39826cc1` |
 | <a id="of-034"></a>OF-034 | 字幕は承認済みの灰色地で4.5対1以上のコントラストを保つ | [`captions`](review-points.ja.md#captions) | `check-presentation.cjs` | `39826cc1` |
 | <a id="of-035"></a>OF-035 | 種類の色を第1章とそろえ、赤は判定か焦点に使う | [`artwork`](review-points.ja.md#artwork) | `check-color-match.cjs` | `62c269f6` |
 | <a id="of-036"></a>OF-036 | 文中の物の色をそろえ、意味のある図標を使う | [`artwork`](review-points.ja.md#artwork) | `visual:color-meaning` | `62c269f6` |

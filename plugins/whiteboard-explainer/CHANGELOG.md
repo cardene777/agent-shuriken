@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Require complete sentences in still captions so speech split at a comma fails the editorial check.
+
 - Let topic explainers cite local implementation files and apply the privacy audit to chapters that cite them.
 
 - Require independent and first-viewer sign-off on rendered drawings and videos, and record the owner's still approval before rendering.

@@ -38,7 +38,7 @@ The review points define how to apply the feedback today. Earlier layout, voice,
 | <a id="of-030"></a>OF-030 | Match the centered underlined heading style, including continuation headings | [`lettering`](review-points.md#lettering) | `visual:headings` | `1634657a` |
 | <a id="of-031"></a>OF-031 | Use original Gothic lettering and keep small board text legible; the Yomogi trial was superseded | [`lettering`](review-points.md#lettering) | `check-free-drawing-video.cjs` | `71a3b4d8` |
 | <a id="of-032"></a>OF-032 | Use one 33 px caption line, fitted with fixed padding above the controls and safe bottom clearance | [`captions`](review-points.md#captions) | `check-presentation.cjs` | `39826cc1` |
-| <a id="of-033"></a>OF-033 | Keep captions verbatim and never split at a comma or wrap to a second line | [`captions`](review-points.md#captions) | `check-presentation.cjs` | `39826cc1` |
+| <a id="of-033"></a>OF-033 | Keep captions verbatim and never split at a comma or wrap to a second line | [`captions`](review-points.md#captions) | `check-presentation.cjs`, `still-editorial.cjs` | `39826cc1` |
 | <a id="of-034"></a>OF-034 | Keep caption contrast at least 4.5:1 with the approved fitted gray background | [`captions`](review-points.md#captions) | `check-presentation.cjs` | `39826cc1` |
 | <a id="of-035"></a>OF-035 | Show type colors consistently with Chapter 1; reserve red for judgment or the stated focus | [`artwork`](review-points.md#artwork) | `check-color-match.cjs` | `62c269f6` |
 | <a id="of-036"></a>OF-036 | Match thing-name highlights and use meaningful icons | [`artwork`](review-points.md#artwork) | `visual:color-meaning` | `62c269f6` |

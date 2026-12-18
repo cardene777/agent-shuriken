@@ -13,11 +13,24 @@ test('a cue contains one sentence and uses the preferred term in headings and la
     '\u3053\u306e\u56f3\u3067\u306f\u5de6\u304b\u3089\u53f3\u3078\u63cf\u304d\u307e\u3057\u305f\u3002'}], []), /diagram/);
 });
 
+test('split speech into separate cues at sentence boundaries', () => {
+  const second = {id: 'second', text: 'B\u3002'};
+  for (const ending of ['\u3001', '\uff0c', '']) {
+    assert.throws(() => checkStillCopy([{id: 'first', text: 'A' + ending}, second], []), {
+      message: 'first: end each cue with a full sentence; split long speech at a full stop, not a comma (OF-033)',
+    });
+  }
+  assert.doesNotThrow(() => checkStillCopy([{id: 'first', text: 'A\u3002'}, second], []));
+  for (const ending of ['\u3002\u300d', '\uff1f\u300f', '\uff01\uff09']) {
+    assert.doesNotThrow(() => checkStillCopy([{id: 'cue', text: 'A' + ending}], []));
+  }
+});
+
 test('explicit quantities in narration use Arabic digits', () => {
-  for (const text of ['\u4e00\u679a\u306b\u4e00\u3064\u306e\u8a71\u984c\u3092\u307e\u3068\u3081\u308c\u3070', '\u4e8c\u679a\u3092\u6bd4\u3079\u308b', '\u5341\u4e8c\u4ef6\u3092\u78ba\u8a8d\u3059\u308b', '\u4e09\u79d2\u3067\u8aad\u3080']) {
+  for (const text of ['\u4e00\u679a\u306b\u4e00\u3064\u306e\u8a71\u984c\u3092\u307e\u3068\u3081\u308c\u3070\u3002', '\u4e8c\u679a\u3092\u6bd4\u3079\u308b\u3002', '\u5341\u4e8c\u4ef6\u3092\u78ba\u8a8d\u3059\u308b\u3002', '\u4e09\u79d2\u3067\u8aad\u3080\u3002']) {
     assert.throws(() => checkStillCopy([{id: 'cue', text}], []), /cue: write quantities with Arabic digits/);
   }
-  for (const text of ['1\u679a\u306b1\u3064\u306e\u8a71\u984c\u3092\u307e\u3068\u3081\u308c\u3070', '12\u4ef6\u3092\u78ba\u8a8d\u3059\u308b', '\u4e00\u679a\u5ca9\u3067\u306f\u306a\u3044', '\u4e00\u4eba\u79f0\u304c\u4e00\u81f4\u3059\u308b']) {
+  for (const text of ['1\u679a\u306b1\u3064\u306e\u8a71\u984c\u3092\u307e\u3068\u3081\u308c\u3070\u3002', '12\u4ef6\u3092\u78ba\u8a8d\u3059\u308b\u3002', '\u4e00\u679a\u5ca9\u3067\u306f\u306a\u3044\u3002', '\u4e00\u4eba\u79f0\u304c\u4e00\u81f4\u3059\u308b\u3002']) {
     assert.doesNotThrow(() => checkStillCopy([{id: 'cue', text}], []));
   }
 });
