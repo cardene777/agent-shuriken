@@ -176,7 +176,7 @@ try {
   const series = motion?.series ?? readingSeries(chapter.number);
   const timeline = cameraTimeline(geometry, lines, clips, aligned,
     motion && {paths: motion.paths, markers, series, emphasis, readingHolds: motion.readingHolds,
-      spokenConnectors: motion.spokenConnectors,
+      spokenConnectors: motion.spokenConnectors, authoredStrokeOrder: motion.authoredStrokeOrder,
       ...(workspace && {connectorLabelsAfterInk: true, sharedArrowLabels: motion.plan.flatMap(part =>
         (part.arrowLabels ?? []).filter(group => group.placement === 'shared').flatMap(group => group.labels))})},
     annotations, markers, readingTargetsFor(chapter, geometry));

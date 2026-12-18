@@ -1,8 +1,21 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditMeasuredSilence, auditSpokenTimeline, spokenInkProblems,
-  spokenInkPlan, readingFrames, readingTargetsFor, auditReadingWindows} =
+  spokenInkPlan, readingFrames, readingTargetsFor, auditReadingWindows, cueInkOrder} =
   require('../engine/scripts/spoken-drawing.cjs');
+
+test('a declared explanation order completes each pair with its arrow before the next pair', () => {
+  const ink = [
+    {id: 'source'}, {id: 'first'}, {id: 'route-first', connector: true},
+    {id: 'route-first-label', text: {content: 'First'}}, {id: 'second'}, {id: 'route-second', connector: true},
+  ].map(stroke => ({...stroke, duration: 6}));
+  const motion = {connectorLabelsAfterInk: true, authoredStrokeOrder: ['paired']};
+  const timing = {begin: 0, end: 40, reservations: [], deadlines: new Map(), timed: new Map(), fps: 30};
+  assert.deepEqual(fitSpokenDrawing(cueInkOrder(ink, 'paired', motion), timing).map(action => action.id),
+    ['source', 'first', 'route-first', 'route-first-label', 'second', 'route-second']);
+  assert.deepEqual(cueInkOrder(ink, 'other', motion).map(stroke => stroke.id),
+    ['source', 'first', 'second', 'route-first', 'route-second', 'route-first-label']);
+});
 
 test('completed drawings and their reading labels must remain on screen before wiping', () => {
   const targets = readingTargetsFor({readingTargets: {

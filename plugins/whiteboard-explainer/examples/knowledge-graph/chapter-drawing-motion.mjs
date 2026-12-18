@@ -21,11 +21,13 @@ export async function authoredDrawingMotion(example, entry, lines, clips, {local
   const plan = await authoredJSON(join(example, entry.plan));
   const art = await authoredJSON(join(example, entry.artwork));
   const quotes = local ? {} : await authoredJSON(join(example, 'chapter-document-drawings.ja.md'));
-  const {cues, markers, connectorEnds, series, annotations = [], readingHolds = {}, spokenConnectors = {}, readingTargets, emphasis = {}} =
+  const {cues, markers, connectorEnds, series, annotations = [], readingHolds = {}, spokenConnectors = {},
+    readingTargets, emphasis = {}, authoredStrokeOrder = []} =
     JSON.parse(await readFile(join(example, entry.motion), 'utf8'));
   const ids = plan.flatMap(drawing => drawing.lines);
   if (art.length !== plan.length || JSON.stringify(ids) !== JSON.stringify(lines.map(line => line.id)) ||
       ids.some(id => !Array.isArray(cues[id])) || Object.keys(cues).length !== lines.length ||
+      !Array.isArray(authoredStrokeOrder) || authoredStrokeOrder.some(id => !ids.includes(id)) ||
       Object.entries(readingHolds).some(([id, seconds]) => !ids.includes(id) || !Number.isFinite(seconds) || seconds <= 0)) {
     throw new Error('The drawing and motion must cover every reviewed caption in order');
   }
@@ -35,7 +37,7 @@ export async function authoredDrawingMotion(example, entry, lines, clips, {local
     headings: plan.map(part => part.title),
     paths: plan.map(part => ({lines: part.lines.map(id => [id, ...cues[id]])})),
     headlines: plan.map(({questionHeading}) => ({questionHeading})),
-    markers, connectorEnds, series, annotations, readingHolds, spokenConnectors, emphasis,
+    markers, connectorEnds, series, annotations, readingHolds, spokenConnectors, emphasis, authoredStrokeOrder,
   };
 }
 

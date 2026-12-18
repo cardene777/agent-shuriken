@@ -64,6 +64,18 @@ function inkSelection(groups, selectors) {
   })).values()];
 }
 
+function cueInkOrder(strokes, cue, motion) {
+  if (!motion || motion.authoredStrokeOrder?.includes(cue)) return strokes;
+  const connectors = strokes.filter(stroke => stroke.connector);
+  const routes = new Set(connectors.map(stroke => stroke.id));
+  const labels = motion.connectorLabelsAfterInk ? strokes.filter(stroke =>
+    stroke.text && (routes.has(stroke.id.replace(/-label$/u, '')) ||
+      motion.sharedArrowLabels?.includes(stroke.id))) : [];
+  const labelIds = new Set(labels.map(stroke => stroke.id));
+  return strokes.filter(stroke => !stroke.connector && !labelIds.has(stroke.id))
+    .concat(connectors, labels);
+}
+
 function spokenInkPlan(geometry, paths, markers, annotations, emphasis = {}) {
   const missing = [], windows = {}, cues = new Set();
   for (const [part, path] of paths.entries()) {
@@ -265,4 +277,4 @@ function checkRenderedNarration(file, report) {
 
 module.exports = {afterPauseEdits, spokenEndFrame, fitSpokenDrawing, auditSpokenTimeline, auditMeasuredSilence,
   checkRenderedNarration, emphasisRange, spokenInkProblems, spokenInkPlan, inkSelection, readingFrames, diagramReadingFrames,
-  readingTargetsFor, auditReadingWindows};
+  readingTargetsFor, auditReadingWindows, cueInkOrder};

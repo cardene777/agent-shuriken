@@ -1,6 +1,6 @@
 import {auditDrawingCameras, blendCamera, cameraSpans, containsBoardInk, frameIsCentered, inkEdges as edges, planDrawingCamera, readingArtIsCentered}
   from '../../engine/scripts/free-drawing-camera.cjs';
-import {auditReadingWindows, auditSpokenTimeline, diagramReadingFrames, emphasisRange, fitSpokenDrawing, inkSelection, readingFrames, spokenEndFrame}
+import {auditReadingWindows, auditSpokenTimeline, cueInkOrder, diagramReadingFrames, emphasisRange, fitSpokenDrawing, inkSelection, readingFrames, spokenEndFrame}
   from '../../engine/scripts/spoken-drawing.cjs';
 import {readingItem} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
@@ -182,15 +182,7 @@ export function cameraTimeline(geometry, lines, clips, phrases, chapterMotion, a
       const selection = !lineIndex && !selectors.includes('section-heading') && art.some(group => group.id === 'section-heading')
         ? ['section-heading', ...selectors] : selectors;
       const strokes = select(selection).filter(stroke => !stroke.marker && !noteIds.has(stroke.id) && !scheduled.has(stroke.id));
-      // Allow both endpoints to be drawn before any connector enters this cue.
-      const connectors = strokes.filter(stroke => stroke.connector);
-      const currentRoutes = new Set(connectors.map(stroke => stroke.id));
-      const attachedLabels = chapterMotion?.connectorLabelsAfterInk ? strokes.filter(stroke =>
-        stroke.text && (currentRoutes.has(stroke.id.replace(/-label$/u, '')) ||
-          chapterMotion.sharedArrowLabels?.includes(stroke.id))) : [];
-      const attachedIds = new Set(attachedLabels.map(stroke => stroke.id));
-      const selected = chapterMotion ? strokes.filter(stroke => !stroke.connector && !attachedIds.has(stroke.id))
-        .concat(connectors, attachedLabels) : strokes;
+      const selected = cueInkOrder(strokes, id, chapterMotion);
       const before = [...scheduled.keys()].map(key => byId.get(key).bounds);
       const cueNotes = partNotes.filter(note => note.cue === id);
       const noteStrokes = cueNotes.flatMap(note => note.ink.map(key => byId.get(key)));
