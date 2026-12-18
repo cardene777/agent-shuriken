@@ -1,4 +1,4 @@
-const {readFileSync} = require('node:fs');
+const {existsSync, readFileSync} = require('node:fs');
 const {createHash} = require('node:crypto');
 const {basename, dirname, join, resolve} = require('node:path');
 
@@ -21,19 +21,23 @@ function requireStillApproval(ledger, chapter, round) {
   }
 }
 
-function requireStepReview(text, nextStep, {ledger, chapter} = {}) {
+function requireStepReview(text, nextStep, {ledger, chapter, intake = false} = {}) {
   if (!Number.isInteger(nextStep) || nextStep < 1 || nextStep > reviewPoints.length + 1) {
     throw new Error('The next step must be between 1 and 6');
   }
-  const states = reviewPoints.map(() => new Map());
+  const points = intake ? reviewPoints.map((list, i) =>
+    i === 0 ? [...list, 'script-links'] : i === 1 ? [...list, 'chapter-recap'] : list) : reviewPoints;
+  const rolesFor = step => visualSteps.has(step) ? reviewers :
+    intake && step === 1 ? ['first-viewer'] : [];
+  const states = points.map(() => new Map());
   const rounds = reviewPoints.map(() => 0);
   for (const line of text.split(/\r?\n/u)) {
     if (!/^\|\s*\d/u.test(line)) continue;
     const [step, round, role, point, finding, fix, result, ...extra] = line.split('|').slice(1, -1).map(field => field.trim());
     const i = Number(step) - 1;
     const number = Number(round);
-    const permitted = role === 'generator' ? reviewPoints[i]?.includes(point) :
-      visualSteps.has(i + 1) && reviewers.includes(role) && role === point;
+    const permitted = role === 'generator' ? points[i]?.includes(point) :
+      rolesFor(i + 1).includes(role) && role === point;
     if (!permitted || !Number.isInteger(number) || number < 1 ||
         number < rounds[i] || !finding || !fix || !/^(pass|open)$/u.test(result) || extra.length) {
       throw new Error('Invalid review row: ' + line);
@@ -44,12 +48,10 @@ function requireStepReview(text, nextStep, {ledger, chapter} = {}) {
     states[i].set(key, {result, round: number});
   }
   for (let i = 0; i < nextStep - 1; i++) {
-    const blocked = reviewPoints[i].filter(point => states[i].get('generator/' + point)?.result !== 'pass');
-    if (visualSteps.has(i + 1)) {
-      for (const role of reviewers) {
-        const state = states[i].get(role + '/' + role);
-        if (state?.result !== 'pass' || state.round !== rounds[i]) blocked.push(role);
-      }
+    const blocked = points[i].filter(point => states[i].get('generator/' + point)?.result !== 'pass');
+    for (const role of rolesFor(i + 1)) {
+      const state = states[i].get(role + '/' + role);
+      if (state?.result !== 'pass' || state.round !== rounds[i]) blocked.push(role);
     }
     if (blocked.length) throw new Error(`Step ${i + 1} is unreviewed or has open findings: ${blocked.join(', ')}`);
   }
@@ -104,14 +106,30 @@ function requireReviewedStills(root, log, round, options) {
   requireFirstGlances(paths, record, round, options);
 }
 
+function requireIntakeStillApproval(root, log, chapter, round) {
+  const ledger = JSON.parse(readFileSync(join(root, 'approved.json'), 'utf8'));
+  const approved = ledger.stillApprovals?.[chapter];
+  requireStillApproval(ledger, chapter, round);
+  if (approved.decision !== 'approved') throw new Error('Record the owner’s explicit still approval');
+  const page = join(root, 'review', basename(log, '.md') + '-free-drawing.html');
+  const digest = createHash('sha256').update(readFileSync(page)).digest('hex');
+  if (approved.reviewSha256 !== digest) {
+    throw new Error('Record the owner’s approval for the reviewed still page and transcript hash');
+  }
+}
+
 function requireChapterStepReview(root, log, chapter, nextStep) {
+  const intake = existsSync(join(root, 'intake.json'));
   const ledger = nextStep >= 4 ? JSON.parse(readFileSync(join(root, 'approved.json'), 'utf8')) : undefined;
-  const round = requireStepReview(readFileSync(join(root, 'review-log', log), 'utf8'), nextStep, {ledger, chapter});
+  const round = requireStepReview(readFileSync(join(root, 'review-log', log), 'utf8'), nextStep,
+    {ledger, chapter, intake});
   if (nextStep >= 4) {
     const comparisonFrom = ledger?.stillComparisons?.[chapter];
     requireReviewedStills(root, log, round, {compareRevision: Number.isInteger(comparisonFrom) && round >= comparisonFrom,
       standaloneVisual: ledger?.standaloneVisualReview === true});
   }
+  if (intake && nextStep >= 5) requireIntakeStillApproval(root, log, chapter, round);
+  return round;
 }
 
 if (require.main === module) {
@@ -120,16 +138,20 @@ if (require.main === module) {
     if (!file || !nextStep || Boolean(ledger) !== Boolean(chapter) || extra.length) {
       throw new Error('Usage: node review-gate.cjs <chapter-review-log.md> <next-step> [<approved.json> <chapter-id>]');
     }
-    const decisions = ledger ? JSON.parse(readFileSync(ledger, 'utf8')) : undefined;
-    const round = requireStepReview(readFileSync(file, 'utf8'), Number(nextStep), {chapter, ledger: decisions});
     const log = basename(file);
     const logDirectory = dirname(resolve(file));
+    const root = dirname(logDirectory);
+    const intake = existsSync(join(root, 'intake.json'));
+    const decisions = ledger ? JSON.parse(readFileSync(ledger, 'utf8')) : undefined;
+    const round = requireStepReview(readFileSync(file, 'utf8'), Number(nextStep),
+      {chapter, ledger: decisions, intake});
     if (Number(nextStep) >= 4 && basename(logDirectory) === 'review-log' && /^ch[1-9]\d*\.md$/u.test(log)) {
       const comparisonFrom = decisions?.stillComparisons?.[chapter];
-      requireReviewedStills(dirname(logDirectory), log, round, {
+      requireReviewedStills(root, log, round, {
         compareRevision: Number.isInteger(comparisonFrom) && round >= comparisonFrom,
         standaloneVisual: decisions?.standaloneVisualReview === true});
     }
+    if (intake && Number(nextStep) >= 5) requireIntakeStillApproval(root, log, chapter, round);
     console.log('Previous production steps are clear');
   } catch (error) {
     console.error(error.message);
@@ -137,4 +159,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {requireStepReview, requireChapterStepReview, requireFirstGlances};
+module.exports = {requireStepReview, requireChapterStepReview, requireFirstGlances, requireIntakeStillApproval};

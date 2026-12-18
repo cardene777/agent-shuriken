@@ -22,6 +22,18 @@ test('a new open finding blocks until a later round closes it', () => {
   assert.throws(() => requireStepReview(open + '\n' + row(2, 'captions'), 2), /Repeated/);
 });
 
+test('new source routes require a causal reading and a planned recap', () => {
+  const setup = {intake: true};
+  const linked = [script, row(1, 'script-links')].join('\n');
+  assert.throws(() => requireStepReview(script, 2, setup), /script-links/);
+  assert.throws(() => requireStepReview(linked, 2, setup), /first-viewer/);
+  const checked = linked + '\n' + entry(1, 1, 'first-viewer', 'first-viewer');
+  assert.doesNotThrow(() => requireStepReview(checked, 2, setup));
+  const plan = [checked, ...['breaks', 'structure', 'scope'].map(point => entry(2, 1, 'generator', point))].join('\n');
+  assert.throws(() => requireStepReview(plan, 3, setup), /chapter-recap/);
+  assert.doesNotThrow(() => requireStepReview(plan + '\n' + entry(2, 1, 'generator', 'chapter-recap'), 3, setup));
+});
+
 const points = (step, names) => names.map(name => entry(step, 1, 'generator', name)).join('\n');
 const visual = (step, round = 1) =>
   ['independent', 'first-viewer'].map(role => entry(step, round, role, role)).join('\n');

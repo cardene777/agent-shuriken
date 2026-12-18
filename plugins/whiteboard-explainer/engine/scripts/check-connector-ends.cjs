@@ -38,7 +38,7 @@ function checkConnectorEnds(geometry, actions, declared) {
         shaped++;
         const lane = link[3]?.parallelLane;
         if (lane !== undefined) {
-          const key = JSON.stringify(link.slice(0, 2));
+          const key = JSON.stringify(link.slice(0, 2).sort());
           if (!laneGroups.has(key)) laneGroups.set(key, []);
           laneGroups.get(key).push({id: stroke.id, lane});
         }

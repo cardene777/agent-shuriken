@@ -135,3 +135,5 @@
 | <a id="of-127"></a>OF-127 | 関係を逆にたどる説明では、元の矢印と逆の向きを示す。 | [`first-viewer`](review-points.ja.md#first-viewer) | `visual:reverse-traversal` | 動画の初見レビュー |
 | <a id="of-128"></a>OF-128 | 個々の関係の出典とは別に、伝記と手紙が名寄せの根拠だとたどれるようにする。 | [`first-viewer`](review-points.ja.md#first-viewer) | `visual:identity-evidence` | 動画の初見レビュー |
 | <a id="of-129"></a>OF-129 | 理解を妨げる初見の指摘は直すか、本人が判断する問いとして未解決にする。 | [`first-viewer`](review-points.ja.md#first-viewer) | `review-gate.cjs` | 動画の初見レビュー |
+| <a id="of-130"></a>OF-130 | 前の文からつなぎ、結果を述べる前になぜそうなるかを説明する。初見役に理由を尋ねる。 | [`script-links`](review-points.ja.md#script-links) | `visual:explanation-continuity` | 本人の台本への指摘 |
+| <a id="of-131"></a>OF-131 | 新しい章の最後に、その章の図をもう一度使って短く振り返る。 | [`chapter-recap`](review-points.ja.md#chapter-recap) | `explainer-intake.cjs` | 本人の台本への指摘 |

@@ -4,6 +4,8 @@ Build a storyboard, draw an animated whiteboard, and review it as an offline sce
 
 ## Quick start
 
+Start from a public topic or a local implementation with [the two production routes](docs/intake.md). Review the stills before building motion or video.
+
 From the installed plugin directory, run:
 
 ```bash

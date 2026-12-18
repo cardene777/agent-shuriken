@@ -10,12 +10,14 @@ import {approvedChapterMotion, authoredDrawingMotion, chapterMarkerPhrases, phra
 import {readingSeries} from './reading-series.mjs';
 import {checkReadingOrder, headingProblems, resolveAnnotations} from '../../engine/scripts/free-drawing-reading-order.cjs';
 
-const example = dirname(fileURLToPath(import.meta.url));
-const engine = resolve(example, '../../engine');
+const bundledExample = dirname(fileURLToPath(import.meta.url));
+const engine = resolve(bundledExample, '../../engine');
 const {voiceOption, voiceVideoName} = createRequire(import.meta.url)(join(engine, 'scripts/narration.cjs'));
 const {voice: name, selection} = voiceOption(process.argv.slice(2));
+const workspace = selection.find(arg => arg.startsWith('--workspace='));
+const example = workspace ? resolve(workspace.slice('--workspace='.length)) : bundledExample;
 const reviseFlag = selection.find(arg => arg.startsWith('--revised-parts='));
-const [projectArg, previousArg, outputArg, audio, mode, flag, value] = selection.filter(arg => arg !== reviseFlag);
+const [projectArg, previousArg, outputArg, audio, mode, flag, value] = selection.filter(arg => arg !== reviseFlag && arg !== workspace);
 if (reviseFlag && (mode !== '--proof' || !/^--revised-parts=\d+(?:,\d+)*$/u.test(reviseFlag))) {
   throw new Error('Use --revised-parts=0,1 only when reviewing replacement proof images');
 }
@@ -30,7 +32,7 @@ const {bundle} = require('@remotion/bundler');
 const {openBrowser, renderFrames, selectComposition} = require('@remotion/renderer');
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const {authoredLines, freeDrawingChapters} = require(join(engine, 'scripts/authored-chapter.cjs'));
-const {requireChapterStepReview} = require(join(engine, 'scripts/review-gate.cjs'));
+const {requireChapterStepReview, requireIntakeStillApproval} = require(join(engine, 'scripts/review-gate.cjs'));
 const {finalDrawingRests, verifyFinalDrawings} = require(join(engine, 'scripts/check-final-drawings.cjs'));
 const {rgbFrame} = require(join(engine, 'scripts/check-presentation.cjs'));
 const {afterPauseEdits, readingTargetsFor, spokenInkProblems} = require(join(engine, 'scripts/spoken-drawing.cjs'));
@@ -38,6 +40,7 @@ const {checkConnectorEnds} = require(join(engine, 'scripts/check-connector-ends.
 const {floatingNodeProblems, drawingClarityProblems} = require(join(engine, 'scripts/free-drawing-nodes.cjs'));
 const {verifyApprovals} = require(join(engine, 'scripts/approved-proofs.cjs'));
 const {checkProjectTerms, spokenDocumentCount} = require(join(engine, 'scripts/script-terms.cjs'));
+const {auditLocal, loadIntake, validateSources} = require(join(engine, 'scripts/explainer-intake.cjs'));
 const scriptTerms = checkProjectTerms(example, true);
 const {boardFont, minimumBoardContrast} = require(join(engine, 'src/videos/styles-v2/board-typography.cjs'));
 const {frameIsCentered, inkEdges, minimumBoardText, readingHeadingOffset, readingArt, readingArtIsCentered} = require(join(engine, 'scripts/free-drawing-camera.cjs'));
@@ -45,13 +48,23 @@ const {mainIllustrations, readingArtworkProblems} = require(join(engine, 'script
 const {video: [, filter, ...encode], container} = require(join(engine, 'scripts/browser-encode.json'));
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const reviewed = freeDrawingChapters(example).find(item => item.chapter.number === number);
-if (number > 3 && !reviewed) throw new Error('No reviewed drawing chapter: ' + number);
+if ((workspace || number > 3) && !reviewed) throw new Error('No reviewed drawing chapter: ' + number);
 const chapterNumber = number ?? 3;
 const chapterId = reviewed?.chapter.id ?? (chapterNumber < 3
   ? (await json(join(example, 'story.json'))).chapters[chapterNumber - 1].id
   : (await json(join(example, 'chapter-three.json'))).id);
-requireChapterStepReview(example, reviewed?.reviewLog ?? `ch${chapterNumber}.md`, chapterId,
+const round = requireChapterStepReview(example, reviewed?.reviewLog ?? `ch${chapterNumber}.md`, chapterId,
   mode === '--render' ? 5 : mode === '--proof' ? 4 : 3);
+if (workspace) {
+  const intake = loadIntake(example);
+  if (intake.mode === 'local' && (project !== example || output !== example)) {
+    throw new Error('Keep local dependencies and output in the reviewed workspace');
+  }
+  if (mode !== '--audit') requireIntakeStillApproval(example, reviewed.reviewLog, chapterId, round);
+  if (mode !== '--audit') {
+    execFileSync(process.execPath, [resolve(engine, '../render-explainer-stills.mjs'), example, '--check'], {stdio: 'inherit'});
+  }
+}
 const hash = async path => {
   const digest = createHash('sha256');
   for await (const chunk of createReadStream(path)) digest.update(chunk);
@@ -62,7 +75,8 @@ const voice = await json(previous);
 if (voice.voice !== name) throw new Error('Verified source belongs to a different voice');
 const cache = join(output, 'audio', voiceVideoName(`ch${number ?? 3}.mp4`, name).slice(0, -4));
 await mkdir(cache, {recursive: true});
-const motion = reviewed ? await authoredDrawingMotion(example, reviewed, authoredLines(reviewed.chapter), voice.clips)
+const motion = reviewed ? await authoredDrawingMotion(example, reviewed, authoredLines(reviewed.chapter), voice.clips,
+  {local: Boolean(workspace)})
   : number && number < 3 ? await approvedChapterMotion(example, engine, number, voice, cache) : null;
 const chapter = motion?.chapter ?? await json(join(example, 'chapter-three.json'));
 const lines = motion?.lines ?? authoredLines(chapter);
@@ -78,11 +92,19 @@ const outline = motion ? '' : await readFile(join(example, 'free-drawing.ja.md')
 const words = motion ? {} : JSON.parse(outline.split('\n```json\n')[1].split('\n```')[0]);
 const headings = motion?.headings ?? [...outline.matchAll(/^## (.+)$/gmu)].map(([, text]) => text);
 const chapterLabel = '\u7b2c' + chapter.number + '\u7ae0';
-const entry = join(example, 'freeDrawingVideo.tsx');
-const pointFile = await readFile(join(example, 'narration-pointing.ja.md'), 'utf8');
-const points = (JSON.parse(pointFile.split('~~~json\n')[1].split('\n~~~')[0])[chapter.number] ?? [])
+const entry = join(bundledExample, 'freeDrawingVideo.tsx');
+const pointFile = workspace ? null : await readFile(join(example, 'narration-pointing.ja.md'), 'utf8');
+const points = workspace ? (await json(join(example, 'pointing.json')))[chapter.number] ?? [] :
+  (JSON.parse(pointFile.split('~~~json\n')[1].split('\n~~~')[0])[chapter.number] ?? [])
   .map(([part, cue, phrase, target, emphasis], i) => ({part, cue, phrase, target,
     ...(emphasis && {emphasis}), id: 'narration-point-' + i}));
+if (workspace) {
+  validateSources(example, chapter, motion.plan, motion.chapterArt);
+  if (loadIntake(example).mode === 'local') {
+    auditLocal({points, motion: {paths: motion.paths, annotations: motion.annotations, markers: motion.markers}},
+      await json(join(example, 'privacy.json')));
+  }
+}
 const proofName = voiceVideoName(`ch${chapter.number}-free-motion.mp4`, name).slice(0, -4);
 const proof = join(output, 'review', proofName);
 await mkdir(proof, {recursive: true});
@@ -94,7 +116,7 @@ try {
   await build({entryPoints: [entry], outfile: module, bundle: true, platform: 'node',
     packages: 'external', jsx: 'automatic'});
   const geometry = require(module).drawingGeometry(words, chapter.title, chapterLabel, headings, motion?.chapterArt, points);
-  const declarations = await readFile(join(example, 'board-annotations.ja.md'), 'utf8');
+  const declarations = motion?.annotations ? null : await readFile(join(example, 'board-annotations.ja.md'), 'utf8');
   const annotations = resolveAnnotations(geometry, motion?.annotations ??
     JSON.parse(declarations.split('~~~json\n')[1].split('\n~~~')[0])[chapter.number]);
   const markers = structuredClone(reviewed ? motion.markers : motion ?
@@ -181,7 +203,10 @@ try {
 
   async function render(timeline, clips, readingOrder, headingsAudit, connectorEnds) {
   const listBullets = auditListBullets(geometry, timeline.actions);
-  const expectedFinals = (await json(join(example, 'approved-final-frames.json')))[chapter.number];
+  const expectedFinals = (await json(join(example, 'approved-final-frames.json')).catch(error => {
+    if (workspace && mode === '--proof' && error.code === 'ENOENT') return {};
+    throw error;
+  }))[chapter.number];
   const typography = {
     family: boardFont,
     minimumContrast: Math.min(...geometry.flatMap(page => page.flatMap(group =>

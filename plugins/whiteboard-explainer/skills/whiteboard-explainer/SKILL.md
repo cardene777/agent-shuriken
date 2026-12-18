@@ -7,13 +7,20 @@ description: Build a hand-drawn whiteboard explainer with a storyboard, a captio
 
 Talk to the user in the language they write in.
 
+## Choose the source
+
+- For a topic, use `start-explainer.mjs topic "<theme>" <working-folder> <slug>`. Research public primary sources such as official documentation and papers. Cite the exact source and section beside the explanation that uses it.
+- For a local implementation, use `start-explainer.mjs local <source-folder> <slug>`. Choose only the code and documentation needed to trace the mechanism. Use the local-source checks and record only relative references to those files. Keep production under the source folder’s Git-ignored `.context/`. List names and verbatim question or answer text to exclude in the local `privacy.json`. Check the narration, artwork and pointing text for these values and credential patterns before showing stills or generating audio. Keep secrets and company data out of the production and its review materials.
+
+Use the same review stages for either entry. See [the two production routes](../../docs/intake.md) for the authored files and commands.
+
 ## Review every generation step
 
 Work one chapter at a time. Generate, review and fix the narration, structure, drawings, motion plan and both rendered videos. Apply the [review points](../../docs/review-points.md) and the [owner feedback index](../../docs/owner-feedback.md). Record each round with its role in `review-log/<chapter>.md`. Pass `scripts/review-gate.cjs` before advancing.
 
 Require independent and first-viewer reviews at steps 3 and 5. Start the first-viewer reviewer without inherited context. Give them only the stills or both videos, their decoded two-second contact sheets and key frames, and the owner feedback checklist. The reviewer watches as a non-engineer encountering the subject for the first time and returns time, perceived meaning and findings. Review every indexed item. Require a three-second first impression for every rendered still from the first viewer. Record its takeaway, reading entry, any remaining problem or a specific reason it passes, and its artwork hash in `review-log/chN-first-viewer.json`. Distinguish a disconnected warning or label from a real annotation. Test whether the heading preserves the main point and whether the evidence reads together. Keep the two roles separate from generation and from each other. If either reviewer cannot inspect the artifacts, leave their point open. After each repair, both review the resulting artifact in the current round. In a revision, give the first viewer the previous and new rendering of every edited drawing at the same scale. Keep the previous design when the new one makes the main point harder to read. Record the comparison and bind it to the previous image hash. Require every framed box to belong to a bound line or a drawn bracket or enclosure. Proximity by itself can only identify a short unboxed label.
 
-Show only artifacts whose required reviews have zero open findings. Fix each substantive first-viewer finding or keep it open and ask the owner to decide whether to retain it. Earlier approval of the artwork does not resolve a later finding about what viewers understand. Show the reviewed stills to the owner before rendering either video. Record the owner's approval or explicit waiver for that chapter in `approved.json`. A waiver allows rendering and leaves both visual reviews mandatory. Use the [handoff and delivery gates](../../docs/review-points.md#owner-handoff).
+Show only artifacts whose required reviews have zero open findings. Fix each substantive first-viewer finding or keep it open and ask the owner to decide whether to retain it. Earlier approval of the artwork does not resolve a later finding about what viewers understand. Show the reviewed stills to the owner before generating audio, motion proofs or video for either voice. Record the owner's approval for the reviewed chapter page and its digest in `approved.json`. Use the [handoff and delivery gates](../../docs/review-points.md#owner-handoff).
 
 When the owner finds a defect, index it in both languages with its source, review point, and mechanical or named visual check. Add the missing check or review point before closing the finding. A new defect in an old result opens a new review round.
 
@@ -28,11 +35,12 @@ When several distinct relations connect the same two items, use symmetric lanes 
 
 ## Draw the explanation first
 
-1. Start with the approved narration.
+1. Start with the narration. Read the sentences aloud in order. Follow the `connecting` reference of the `japanese-writing` skill. Name the cause, contrast, example or next action where the connection would otherwise be implicit. Explain the cause before giving its result. Use a conjunction where it helps and a reference back to the preceding idea where it is clear. Give a first viewer the spoken lines alone and record their answer about why the conclusion follows before setting the structure.
 2. Split it at natural breaks in the explanation.
 3. State each part's structure in one or two lines. Name what relates to what and how it changes.
 4. Make one free whiteboard drawing per part at its natural size and aspect ratio. Give branches and other relationships room when they must be seen together. Keep a simple idea small. Put unrelated material in its own drawing and review each drawing with its narration and structure.
-5. Plan the camera after the drawings are approved. Frame the completed drawing on one screen whenever its lettering remains readable.
+5. End each chapter with a short recap on its own page. Reuse the preceding drawings' subjects and labels to trace what the viewer has just learned. Identify those pages in the plan and run the recap check. Ask the first viewer what the recap helped them remember.
+6. Plan the camera after the drawings are approved. Frame the completed drawing on one screen whenever its lettering remains readable.
 
 Use the field's established terms in narration and on the board. Explain each term once in plain language at its first use. Record each term, its defining phrase and cue in `terms.json`, along with any shape words being replaced. Check narration in chapter order for first use and reject the listed shape words. Keep standalone review copy in the words a viewer knows before pressing play. Timed transcripts can use terms in their spoken order. For example, introduce a name in a frame as a node and then call it a node.
 
@@ -99,12 +107,12 @@ Use the named engine parts for researchers, bubbles, papers, stacks, computers, 
 Keep the text that teaches the method. Show source sentences in full when demonstrating extraction, retain the words in patterns, and write names and kind tags in graph nodes. Use a picture or icon where it gives the viewer information, such as a wrench for a tool.
 
 1. Before planning any board, follow the `structure` of the `explaining` skill. If `musubi` is available, run `musubi check` before reading and stop if it fails. Open `explaining` by name and read the file it names for `structure`. If it is absent, use one running example and the chapter order below.
-2. From this skill, go up two directories to find `scaffold.mjs`. Run `node /path/to/scaffold.mjs ".context/<explainer>"`. Add `--example knowledge-graph` for a scene that turns three public teaching sentences into a graph. Use that same project folder for every scene and chapter.
-3. In `story.json`, record the question and the chapter handoff. Show the problem, the action that solves it, and what changes. Keep captions verbatim to speech. Read the spoken script for jumps, then check what each line lets the viewer see.
+2. Use the source route above to open a workspace. Keep its chapter files and artifacts together.
+3. Record each chapter's question and handoff in its authored story file. Show the problem, the action that solves it, and what changes. Keep captions verbatim to speech. Read the spoken script for jumps, then check what each line lets the viewer see.
 4. Run `pnpm install --ignore-scripts` from the project folder. Use shapes, figures, arrows and markers to show the mechanism of each part. Put explanations and first-use definitions in the narration and captions.
-5. Review the natural-size drawings before preparing motion. See the [chapter 3 example](../../examples/knowledge-graph/review/ch3-free-drawing.html) for a drawing per narration part. When preparing video, run `npm run check:boards -- --chapter <chapter-id>` and inspect the framed stills with the [review skill](../whiteboard-review/SKILL.md).
-6. Record the chapter and revision the owner approves. Before drawing another chapter, open the approved frames and reuse their drawing parts. Compare close views and overviews from both chapters for wrapping, spacing, legibility, stroke order, and the size of the main pictures. The approved standard for the knowledge-graph example is chapter 1 at `e1cebeab`.
-7. Write a video only when the user asks for one. Run `npm run render -- --scene <scene-id>` or `npm run render -- --chapter <chapter-id>` from the project. Before writing an MP4 under `out/video/`, the command checks every ink entrance and samples the selected timeline every 0.25 seconds for readability. Run `npm run check:video` to run those checks by themselves.
+5. Render and inspect every natural-size drawing with the [review skill](../whiteboard-review/SKILL.md). Return the unified stills page first.
+6. Record the owner's reviewed chapter, round, page hash and project-specific reference in that workspace's `approved.json`. Reuse the approved drawing parts and compare new chapters against that project's approved frames.
+7. After the owner approves the stills, use `render-explainer.mjs` to create the verified local narration and the two motion proofs. Run the motion review before exporting either video. Run `check:video` and visually review both exports before handing them back.
 
 For each explanation part, draw the shape of its relation. Use connecting slots, branches, mirror symmetry, or process flow as the idea requires. Let licensed illustrations lead and keep labels next to their subjects.
 

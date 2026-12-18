@@ -1,0 +1,22 @@
+# Starting an explainer
+
+`node start-explainer.mjs topic "<theme>" <working-folder> <slug>` starts from a subject. Research public primary sources. Record each source under `sources` in the chapter with `id`, `name`, `kind` (`official` or `paper`), HTTPS `url` and an `anchor`. Cite the claims as part of narration review.
+
+`node start-explainer.mjs local <source-folder> <slug>` starts from a mechanism in code. Read a selected set of ordinary source and documentation files directly. Keep artifacts under the source's Git-ignored `.context/<slug>/`. Record only relative `file` and `anchor` references in `sources`. Exclude hidden and private paths, credentials and logs. Fill `privacy.json` with names to exclude in `privateTerms` and verbatim question or answer passages in `prohibitedQuotes`. Keep that file local. Apply the privacy audit before generating or sharing any output. A pattern and vocabulary audit supplements inspection of the proposed script, diagrams and included references.
+
+## Authoring
+
+Install the engine dependencies in the workspace. List one entry per chapter in `free-drawing-chapters.json` with its `story`, `plan`, `artwork`, `motion` and `reviewLog` filenames. Number chapters from 1. Keep `story.json` as the project index with an empty `chapters` array so the authored chapter manifest supplies the chapters.
+
+- The chapter file holds the title, `openingCaptions`, scenes with verbatim cues, and source references. Define field terms in `terms.json` with their first-use cue and definition.
+- The Markdown plan and artwork each contain one fenced `~~~json` block. The plan holds each part's title, structure, cue IDs and sources. Include a title card first and a recap last. Set the recap's `recapOf` to the zero-based indices of the teaching pages whose illustrations and labels you reuse. The artwork holds part groups, beginning with `null` for the opening card, followed by groups using the named drawing parts.
+- The motion file assigns groups to cues and binds connector endpoints. `pointing.json` and `box-roles.json` are keyed by chapter number. Add pointing only for an existing word and give its exact spoken phrase.
+- Record each stage in `review-log/chN.md`. At the script stage, review whether each result follows from an explained reason. At composition, check the recap and what earlier artwork it reuses. At stills, record the independent and first-viewer reviews, including the artwork hashes for each first glance.
+
+Run `node render-explainer-stills.mjs <workspace>` to generate the stills and one `review/index.html`. Run it again with `--check` after reviews. That command compares the actual illustrations and transcript with the reviewed files. Share this page before proceeding.
+
+## After the owner approves the stills
+
+Record `decision: "approved"`, the still-review `round`, explicit approval `evidence` and the SHA-256 `reviewSha256` of `review/chN-free-drawing.html` in the chapter's `approved.json` entry. Keep project-specific reference drawings and decisions in that same ledger.
+
+From the plugin directory run `node render-explainer.mjs <workspace> <chapter-number> <voice> voice` for each local reference voice. Run the same command ending in `proof` and review the motion and camera plans. Once stage 4 passes, run it ending in `video` for both voices. Use `check:video` with `WHITEBOARD_REVIEW_DIR` pointing to the workspace's `review/` and complete the independent and first-viewer video review.

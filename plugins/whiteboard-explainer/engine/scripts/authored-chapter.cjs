@@ -19,7 +19,7 @@ function freeDrawingChapters(root = project) {
       }
     }
     const chapter = json(join(root, config.story));
-    if (!Number.isSafeInteger(chapter.number) || chapter.number < 4 || !chapter.id) {
+    if (!Number.isSafeInteger(chapter.number) || chapter.number < 1 || !chapter.id) {
       throw new Error('Invalid free-drawing chapter number or ID');
     }
     return {...config, freeDrawing: true, chapter: {...chapter, approvedStills: `ch${chapter.number}-free-motion`}};
