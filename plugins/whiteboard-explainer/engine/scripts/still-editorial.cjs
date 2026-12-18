@@ -39,7 +39,8 @@ function heightAt(arrow, x) {
   return NaN;
 }
 
-function checkStillLabelGroups(strokes, {arrowLabels = [], illustrationPeers = [], distinctArrivals = []}, connectors) {
+function checkStillLabelGroups(strokes, {arrowLabels = [], illustrationPeers = [], distinctArrivals = [],
+  pictureRows = [], pictureCaptions = []}, connectors) {
   const ink = new Map(strokes.map(stroke => [stroke.id, stroke]));
   for (const {arrows, labels, placement} of arrowLabels) {
     if (arrows.length < 2 || new Set(arrows).size !== arrows.length ||
@@ -88,6 +89,30 @@ function checkStillLabelGroups(strokes, {arrowLabels = [], illustrationPeers = [
         ends.some((end, i) => !end || ends.slice(0, i).some(previous =>
           previous && Math.hypot(previous.x - end.x, previous.y - end.y) < 24))) {
       throw new Error('Separate the arrowheads of alternate return paths');
+    }
+  }
+  for (const rows of pictureRows) {
+    let previous;
+    for (const [picture, label] of rows) {
+      const art = ink.get(picture)?.bounds;
+      const own = ink.get(label)?.bounds;
+      if (!art || !own) throw new Error('Declare the artwork and box of each picture row');
+      const ownGap = own.y - art.y - art.height;
+      const precedingGap = previous ? art.y - previous.y - previous.height : Infinity;
+      if (ownGap < 8 || precedingGap < ownGap + 12) {
+        throw new Error(picture + ': leave a larger gap to the preceding row than to its own box ' +
+          '(own: ' + ownGap.toFixed(1) + 'px, above: ' + precedingGap.toFixed(1) + 'px)');
+      }
+      previous = own;
+    }
+  }
+  for (const [picture, caption, axis] of pictureCaptions) {
+    const art = ink.get(picture)?.bounds;
+    const label = ink.get(caption)?.bounds;
+    const plot = ink.get(axis)?.bounds;
+    if (!art || !label || !plot) throw new Error('Declare the artwork, caption and plot axis');
+    if (label.y - art.y - art.height < 24 || plot.x - label.x - label.width < 24) {
+      throw new Error(caption + ': keep a 24px gap below its illustration and clear of the comparison plot');
     }
   }
 }

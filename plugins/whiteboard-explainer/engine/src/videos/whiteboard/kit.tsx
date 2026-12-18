@@ -260,8 +260,8 @@ export function writingWidth(text: string, size: number) {
   return Array.from(text).reduce((width, char) => width + (/^[\x20-\x7e]$/.test(char) ? .57 : 1), 0) * size;
 }
 
-export function Writing({x, y, size = 52, children, p = 1, color = ink, weight = 690}: Timed & Point & {
-  size?: number; children: string; weight?: number;
+export function Writing({x, y, size = 52, children, p = 1, color = ink, weight = 690, naturalWidth = false}: Timed & Point & {
+  size?: number; children: string; weight?: number; naturalWidth?: boolean;
 }) {
   const clip = useId();
   const uprightTool = useContext(UprightWritingTool);
@@ -274,7 +274,8 @@ export function Writing({x, y, size = 52, children, p = 1, color = ink, weight =
       <rect x={left} y={y - size} width={cursor - left} height={size * 2}/>
     </clipPath></defs>}
     <Label x={x} y={y} fontSize={size} fontWeight={weight} fill={color}
-      textLength={width} lengthAdjust="spacingAndGlyphs" clipPath={p < 1 ? `url(#${clip})` : undefined}>
+      textLength={naturalWidth ? undefined : width} lengthAdjust={naturalWidth ? undefined : 'spacingAndGlyphs'}
+      clipPath={p < 1 ? `url(#${clip})` : undefined}>
       {children}
     </Label>
     {p < 1 && <MarkerTip x={cursor} y={y + Math.sin(p * width / 7) * size * .19} color={color} angle={uprightTool ? -37 : 37}/>}

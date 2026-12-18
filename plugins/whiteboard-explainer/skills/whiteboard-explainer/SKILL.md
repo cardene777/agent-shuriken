@@ -180,6 +180,10 @@ Use the approved references in `story.json` and the survey for names, dates, tit
 
 Name each study or case in the narration. Say who published it, when, what was tested, what it was compared with and what they observed. Put the method or title, publisher and year on a source tag visibly tied to the test and result. A product report without a measured outcome can establish the demonstrated use. Use numbers only when the primary source identifies the dataset, measure and comparison. 台詞で題か手法名、出した所、年、試したことと結果を述べ、板の出典札を方法と結果に結びます。
 
+Use the comparison part for thick, softly filled bars on a common zero scale. Use gray for the baseline and green for the method. Leave at least twice the label-to-bar gap between the chart title and its first label. Keep value labels inside the plot width and center the complete drawing vertically. Have the reviewer identify what the evidence illustration depicts and how it relates to the method or measure. In stacked picture rows, leave more space above each illustration than between it and its own box. Leave separate clearance for captions beside a chart, below their illustration and outside the plot. 棒は0をそろえ、太く描いて薄く塗ります。基準は灰色、手法は緑です。比較図の見出しと最初の棒の名前は、名前と棒の間の2倍以上離します。値は軸の幅に収め、図全体を上下中央に置きます。絵が手法や測った物を表しているかを見ます。上下に並べる絵は、上の箱より自分の箱に近づけます。絵の下の札は絵にも軸にも触れないようにします。
+
+Declare stacked picture rows as `pictureRows` with the illustration and box ink IDs. Declare each plot-side illustration caption as `pictureCaptions` with the illustration, caption and axis ink IDs. Check the drawn bounds during still generation. 上下に並べた絵と箱の線の識別子を`pictureRows`に記録します。比較図の脇に置く絵、札、軸の識別子は`pictureCaptions`に記録します。静止画を作る時に、描いた線と字の外接範囲を使って間隔を検査します。
+
 Use the scene list in `engine/templates/scene-list.html` as the review handout. Keep its contents sidebar, chapter dropdown, and language switch. Preserve the chapter and scene numbers from their positions in `story.json`, including on partial exports.
 
 | Heading | Content immediately beneath it |

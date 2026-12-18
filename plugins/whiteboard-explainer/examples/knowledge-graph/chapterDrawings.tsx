@@ -8,7 +8,7 @@ import {boardInk, computer, documentStack, highlightedSentence, judgmentStroke, 
   paperSheet, sentenceTypeHighlights, symbol} from '../../engine/src/videos/whiteboard/board/teachingDrawingParts';
 import {drawTitle} from '../../engine/src/videos/whiteboard/board/videoTitles';
 import {enclosure, leftLabel, pen} from '../../engine/src/videos/whiteboard/part1/chapterCore';
-import {writingWidth, type IconName} from '../../engine/src/videos/whiteboard/kit';
+import {Writing, writingWidth, type IconName} from '../../engine/src/videos/whiteboard/kit';
 import {boardContrast, detachedPunctuation} from '../../engine/src/videos/styles-v2/board-typography.cjs';
 import {kinds} from '../../engine/src/videos/whiteboard/board/drawingTools.cjs';
 import {freeDrawingProblems} from '../../engine/scripts/free-drawing-artwork.cjs';
@@ -21,11 +21,13 @@ type Quote = Array<[string, EntityKind?]>;
 type Mark =
   | ['text' | 'text-left' | 'introduced-label', string, number, number, number?, Ink?]
   | ['box', string, number, number, number, Ink?, IconName?,
-    {size: number; height: number; lineSpacing?: number; pictureHeight?: number; pictureAt?: [number, number]; pictureKind?: ReferenceDrawing}]
+    {size: number; height: number; lineSpacing?: number; pictureHeight?: number; pictureAt?: [number, number];
+      pictureKind?: ReferenceDrawing; naturalLatin?: boolean}]
   | ['quote', Quote, number, number, number]
   | ['doc', string, Quote, number, number, number, string?, number?]
   | ['arrow', string, 'straight' | 'arc' | 'branch' | 'merge' | 'return', Ink?, [string, number, number]?]
   | ['line' | 'dashed-line' | 'underline' | 'scope', string, Ink?]
+  | ['comparison-bar', string, 'thing' | 'place']
   | ['icon', IconName, number, number, number, Ink?]
   | ['illustration', ReferenceDrawing, number, number, number, Ink?]
   | ['person', 'peep-bun' | 'peep-curls', string, number, number]
@@ -78,14 +80,20 @@ function makeMark(id: string, mark: Mark): Piece[] {
     case 'introduced-label': return [{...letter(id, mark[1], mark[2], mark[3], mark[4] ?? 40, color(mark[5])), annotation: true}];
     case 'box': {
       const [, text, x, y, width, kind, icon,
-        {size, height, lineSpacing = size * 1.12, pictureHeight = 102, pictureAt, pictureKind} = {size: 37, height: 74}] = mark;
+        {size, height, lineSpacing = size * 1.12, pictureHeight = 102,
+          pictureAt, pictureKind, naturalLatin} = {size: 37, height: 74}] = mark;
       const [px, py] = pictureAt ?? [x, y - (height + pictureHeight) / 2 - 14];
       const lines = text.split('\n');
       return [...(pictureKind ? [referenceIllustration(id + '-icon', pictureKind, px, py, pictureHeight, color(kind))]
         : icon ? [picture(id + '-icon', icon, px, py, pictureHeight, color(kind), text)] : []),
         enclosure(id + '-rim', x, y, width, height, color(kind)),
-        ...lines.map((line, i) => letter(lines.length === 1 ? id : id + '-line-' + i,
-          line, x, y + (i - (lines.length - 1) / 2) * lineSpacing, size, color(kind)))];
+        ...lines.map((line, i) => {
+          const lineY = y + (i - (lines.length - 1) / 2) * lineSpacing;
+          const stroke = letter(lines.length === 1 ? id : id + '-line-' + i, line, x, lineY, size, color(kind));
+          return naturalLatin && /^[A-Za-z0-9³]+$/u.test(line) ? {...stroke,
+            draw: progress => <Writing x={x} y={lineY} size={size} p={progress} color={color(kind)} naturalWidth>{line}</Writing>,
+          } : stroke;
+        })];
     }
     case 'quote': return sentence(id, mark[1], mark[2], mark[3], mark[4]);
     case 'doc': {
@@ -128,6 +136,27 @@ function makeMark(id: string, mark: Mark): Piece[] {
           <Fragment key={stroke.id}>
             {stroke.draw(Math.max(0, Math.min(1, (length * progress - start) / (end - start))))}
           </Fragment>)}</>}];
+    }
+    case 'comparison-bar': {
+      const [, route, kind] = mark;
+      const stroke = pen(id, route, color(kind), 4);
+      const extent = inkBounds(stroke, 1)!;
+      const exact = route.match(/^M (\S+) (\S+) H (\S+) v (\S+) H \S+ Z$/u);
+      if (!exact) throw new Error('Expected a rectangular comparison bar: ' + id);
+      const width = Number(exact[3]) - Number(exact[1]);
+      const fill = kind === 'place' ? '#d9eddd' : '#e4e7e8';
+      return [{...stroke, extent, groupScope: true, draw: progress => {
+        if (width <= 0) return null;
+        return <g>
+          <defs><clipPath id={id + '-bar-span'}>
+            <rect x={Number(exact[1])} y={extent.y} width={width} height={extent.height}/>
+          </clipPath></defs>
+          <g clipPath={`url(#${id}-bar-span)`}>
+            {progress > 0.75 && <path d={route} fill={fill} opacity={Math.min(1, (progress - 0.75) * 4)}/>}
+            {stroke.draw(progress)}
+          </g>
+        </g>;
+      }}];
     }
     case 'scope': return [{...pen(id, mark[1], color(mark[2]), 4), connectorAnchor: true, groupScope: true}];
     case 'underline':

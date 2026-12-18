@@ -83,3 +83,18 @@ test('a declared corner route reaches two different facing edges at their center
   assert.match(rectangleConnectorProblems(route, source, target, true).join(), /facing sides/);
   assert.deepEqual(rectangleConnectorProblems(route, source, target, true, 0, true), []);
 });
+
+test('stacked pictures sit nearer their own boxes and plot captions clear both ink and scale', () => {
+  const rows = {pictureRows: [[['art-1', 'box-1'], ['art-2', 'box-2']]]};
+  const first = [box('art-1', 40, 0, 80, 60), box('box-1', 20, 77, 120, 40)];
+  assert.doesNotThrow(() => checkStillLabelGroups([...first,
+    box('art-2', 40, 158, 80, 60), box('box-2', 20, 235, 120, 40)], rows, {}));
+  assert.throws(() => checkStillLabelGroups([...first,
+    box('art-2', 40, 126, 80, 60), box('box-2', 20, 203, 120, 40)], rows, {}), /preceding row/);
+  const caption = {pictureCaptions: [['art', 'caption', 'axis']]};
+  const check = (labelY, axisX) => checkStillLabelGroups([box('art', 0, 0, 80, 60),
+    box('caption', 0, labelY, 100, 30), box('axis', axisX, 42, 130, 100)], caption, {});
+  assert.doesNotThrow(() => check(85, 125));
+  assert.throws(() => check(83, 125), /24px gap/);
+  assert.throws(() => check(85, 123), /24px gap/);
+});

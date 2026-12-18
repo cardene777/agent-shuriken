@@ -4,6 +4,11 @@ const txt = (value, x, y, size = 43) => ['text', String(value), x, y, size];
 const readNumbers = mark => (mark?.[1]?.match(digits) ?? []).map(Number);
 const near = (a, b) => Math.abs(a - b) <= 0.02;
 const positive = value => Number.isFinite(value) && value > 0;
+const barHeight = 64;
+const rowPitch = 174;
+const valueSize = 41;
+const valueWidth = value => Array.from(value).reduce((width, char) =>
+  width + (/^[\x20-\x7e]$/u.test(char) ? .57 : 1), 0) * valueSize + 8;
 
 function comparisonMarks(chart, x, y, width) {
   if (!positive(width) || !Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Invalid chart area');
@@ -13,17 +18,18 @@ function comparisonMarks(chart, x, y, width) {
         rows.some(([label, value]) => !label || !Number.isFinite(value) || value < 0 || value > maximum)) {
       throw new Error('A bar comparison needs a measure, a shared scale and two nonnegative values');
     }
-    return [['text-left', title, x, y - 101, 45],
+    return [['text-left', title, x, y - 135, 45],
       ...rows.flatMap(([label, value], index) => {
-        const rowY = y + index * 168;
+        const rowY = y + index * rowPitch;
         const end = x + width * value / maximum;
         const ink = index ? 'place' : 'thing';
-        return [['text-left', label, x, rowY - 35, 43],
-          ['scope', `M ${x} ${rowY} H ${end} v 35 H ${x} Z`, ink],
-          ['text-left', value + unit, end + 28, rowY + 18, 41]];
+        const valueText = value + unit;
+        return [['text-left', label, x, rowY - 37, 43],
+          ['comparison-bar', `M ${x} ${rowY} H ${end} v ${barHeight} H ${x} Z`, ink],
+          ['text-left', valueText, x + width - valueWidth(valueText), rowY - 37, valueSize]];
       }),
-      ['scope', `M ${x - 13} ${y - 52} V ${y + 247} H ${x + width}`, 'thing'],
-      txt('0から' + maximum + unit, x + width - 110, y + 277, 38)];
+      ['scope', `M ${x - 13} ${y - 106} V ${y + 258} H ${x + width}`, 'thing'],
+      txt('0から' + maximum + unit, x + width - 130, y + 294, 38)];
   }
   const {minimum, maximum, lower, upper, mean, title, unit = ''} = chart;
   if (chart.kind !== 'interval' || !title ||
@@ -50,6 +56,25 @@ function checkComparisonMarks(chart, marks) {
     if (rows.some(([start, , end, , back], i) =>
       !near(end - start, width * chart.rows[i][1] / chart.maximum) || !near(back, start)) ||
       !near(rows[0][0], rows[1][0])) throw new Error('Bar lengths must be proportional and start at the same zero');
+    const [, , , axisEnd] = readNumbers(marks[7]);
+    if (!near(axisEnd, rows[0][0] + width)) throw new Error('The horizontal axis must show the common scale');
+    const [, , , titleY, titleSize] = marks[0];
+    const textHalfHeight = size => size / 2;
+    const titleGap = marks[1][3] - textHalfHeight(marks[1][4]) - titleY - textHalfHeight(titleSize);
+    for (const [index, [start, top, , height]] of rows.entries()) {
+      const [label, bar, value] = marks.slice(1 + index * 3, 4 + index * 3);
+      const labelGap = top - label[3] - textHalfHeight(label[4]);
+      if (labelGap < 12 || (!index && titleGap < 2 * labelGap)) {
+        throw new Error('Leave twice the label-to-bar gap above the first label');
+      }
+      if (bar[0] !== 'comparison-bar' || bar[2] !== (index ? 'place' : 'thing') || height < 58) {
+        throw new Error('Use substantial filled bars in gray and green');
+      }
+      if (value[0] !== 'text-left' || value[4] !== valueSize || value[2] < start ||
+          value[2] + valueWidth(value[1]) > axisEnd + 0.02) {
+        throw new Error('Keep every value label inside the axis width');
+      }
+    }
     return;
   }
   const [x, , right] = readNumbers(marks[1]);
