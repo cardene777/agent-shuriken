@@ -16,6 +16,13 @@ from voice_render import STYLE, VoiceRuntime, verify_line, voice_profile
 
 
 class ReadingsTest(unittest.TestCase):
+    def test_joined_particle_has_the_same_reading_as_a_separate_particle(self):
+        attached = words("読み比べてはいません。")
+        separate = words("読み比べて、はいません。")
+        read = lambda result: [phone for word in result for phone in word_phones(word)]
+        self.assertIn(("ては", "テワ"), [(word.surface, word.reading) for word in attached])
+        self.assertEqual(read(attached), read(separate))
+        self.assertIn("h", read(words("手始めに読みます。")))
     def setUp(self):
         self.table = load_readings()
 

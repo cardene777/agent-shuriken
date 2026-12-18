@@ -145,7 +145,7 @@ function makeMark(id: string, mark: Mark): Piece[] {
       if (!exact) throw new Error('Expected a rectangular comparison bar: ' + id);
       const width = Number(exact[3]) - Number(exact[1]);
       const fill = kind === 'place' ? '#d9eddd' : '#e4e7e8';
-      return [{...stroke, extent, groupScope: true, draw: progress => {
+      return [{...stroke, extent, groupScope: true, preserveFillWhenEmphasized: true, draw: progress => {
         if (width <= 0) return null;
         return <g>
           <defs><clipPath id={id + '-bar-span'}>

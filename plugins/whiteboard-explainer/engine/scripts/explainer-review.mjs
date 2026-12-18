@@ -123,13 +123,18 @@ export async function writeExplainerReview(project, intake, panels) {
   const settings = intake.review ?? {};
   const sourceRoot = intake.localReference ?? intake.source;
   const localHref = file => sourceRoot ? pathLink(relative(review, join(sourceRoot, file))) : null;
-  const videos = Object.fromEntries(await Promise.all(panels.map(async ({chapter}) => {
+  const videos = Object.fromEntries(await Promise.all(panels.map(async ({chapter, plan}) => {
     const tracks = [];
     for (const [suffix, label] of [['', '女性'], ['-male', '男性']]) {
       for (const directory of ['out/video', 'video']) {
         const file = join(project, directory, 'ch' + chapter.number + suffix + '.mp4');
         if (await stat(file).then(value => value.isFile(), () => false)) {
-          tracks.push({label, src:pathLink(relative(review, file))});
+          const timing = await readFile(file + '.narration.json', 'utf8').then(JSON.parse, () => null);
+          const cues = new Map(timing?.cues?.map(cue => [cue.id, cue.start]));
+          const pageStarts = timing?.fps > 0 ? plan.map(part => cues.get(part.lines[0]) / timing.fps) : [];
+          const starts = pageStarts.every((value, index) =>
+            Number.isFinite(value) && value >= 0 && (!index || value > pageStarts[index - 1])) ? pageStarts : [];
+          tracks.push({label, src:pathLink(relative(review, file)), starts});
           break;
         }
       }

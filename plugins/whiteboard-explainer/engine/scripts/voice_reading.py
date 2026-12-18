@@ -58,7 +58,7 @@ def token_reading(token):
     surface = token.surface()
     reading = katakana(token.reading_form())
     if token.part_of_speech()[0] == "助詞":
-        reading = {"は": "ワ", "へ": "エ", "を": "オ"}.get(surface, reading)
+        reading = {"は": "ワ", "へ": "エ", "を": "オ", "ては": "テワ", "では": "デワ"}.get(surface, reading)
     if not re.fullmatch(r"[ァ-ヺー]+", reading):
         raise ValueError(f"No kana reading for {surface!r}: {reading!r}")
     return Word(surface, reading, token.begin(), token.end())

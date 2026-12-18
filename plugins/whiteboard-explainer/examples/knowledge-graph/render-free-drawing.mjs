@@ -271,7 +271,9 @@ try {
     ...(mode === '--render' ? ['reviewed-still-handoff'] : [])]});
   const base = {words, title: chapter.title, chapterLabel, headings, actions: timeline.actions, points,
     ...(motion && {chapterArt: motion.chapterArt})};
+  const drawingComponent = await hash(entry);
   const proofKey = createHash('sha256').update(JSON.stringify({base, geometry, timeline, typography, connectorEnds,
+    drawingComponent,
     clips: Object.values(clips).map(clip => clip.sha256)})).digest('hex');
   const review = await readFile(join(example, `review/ch${chapter.number}-free-drawing.html`), 'utf8');
   const approvalArt = [...review.matchAll(/<img src="([^"]+\.svg)"/gu)].map(([, file]) => file);

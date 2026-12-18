@@ -145,7 +145,8 @@ function Video({words, title, chapterLabel, headings, chapterArt, points, frames
     return <ActiveDrawingTool.Provider key={stroke.id} value={stroke.tool ?? 'fine-ink'}>
       <UprightWritingTool.Provider value={nearCaption}>
         {scene.emphasis?.includes(stroke.id)
-          ? <g style={{filter:'brightness(.68) drop-shadow(0 0 .75px currentColor)'}}>
+          ? <g style={{filter:stroke.preserveFillWhenEmphasized ? 'url(#emphasize-outline)' :
+            'brightness(.54) drop-shadow(0 0 1.35px rgb(38 44 41 / .72))'}}>
             {stroke.draw(stroke.progressAt?.(amount) ?? amount)}
           </g>
           : stroke.draw(stroke.progressAt?.(amount) ?? amount)}
@@ -154,6 +155,13 @@ function Video({words, title, chapterLabel, headings, chapterArt, points, frames
   }));
   return <AbsoluteFill style={{background: '#fffef8', fontFamily: boardFont}}>
     <svg width={1920} height={1080}>
+      <defs><filter id="emphasize-outline" colorInterpolationFilters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0 .13 .32 .75 1"/>
+          <feFuncG type="table" tableValues="0 .13 .32 .75 1"/>
+          <feFuncB type="table" tableValues="0 .13 .32 .75 1"/>
+        </feComponentTransfer>
+      </filter></defs>
       <g transform={`scale(${scale}) translate(${-scene.camera.x} ${-scene.camera.y})`}>
         <PresentationMarker.Provider value>
           <BoardBrushScale.Provider value={Math.min(1, 1.25 / scale)}>

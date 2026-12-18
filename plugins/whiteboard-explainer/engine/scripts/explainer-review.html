@@ -49,9 +49,10 @@ main:focus{outline:none}
 .thumb img{border-radius:4px}.thumb span{display:block;font-size:.72rem;font-weight:720;margin:1px 4px 3px}
 .thumb:hover,.thumb[aria-current]{border-color:var(--accent)}.thumb[aria-current]{background:var(--wash);color:#463cba}
 .stage{min-width:0}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.toolbar[hidden]{display:none}
 .position{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.step,.voice-tabs button,.media-choice button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;border:1px solid var(--line);background:white;border-radius:8px;padding:4px 11px;color:#463cba;text-decoration:none;font-size:.85rem;font-weight:650}
-.step[href]:hover,.voice-tabs button:hover,.voice-tabs button[aria-pressed=true],.media-choice button:hover,.media-choice button[aria-pressed=true]{background:var(--wash)}
+.step,.video-controls button,.voice-tabs button,.media-choice button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;border:1px solid var(--line);background:white;border-radius:8px;padding:4px 11px;color:#463cba;text-decoration:none;font-size:.85rem;font-weight:650}
+.step[href]:hover,.video-controls button:hover,.voice-tabs button:hover,.voice-tabs button[aria-pressed=true],.media-choice button:hover,.media-choice button[aria-pressed=true]{background:var(--wash)}
 .step[aria-disabled=true]{color:#686977;background:transparent}
 .drawing{margin:0;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 4px 18px #18192508}
 .story{background:white;border:1px solid var(--line);border-radius:13px;padding:15px 17px}
@@ -69,6 +70,9 @@ tbody tr:last-child>*{border-bottom:0}tbody tr:nth-child(even){background:#fafaf
 .uses{display:flex;flex-wrap:wrap;gap:5px}.page-link{white-space:nowrap;text-decoration:none}
 .video{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:white}
 .video video{width:100%;display:block;aspect-ratio:16/9;background:white}
+.video-controls{display:flex;align-items:center;gap:8px;padding:8px}
+.video-controls input{flex:1;min-width:30px;accent-color:var(--accent)}
+.video-controls output{min-width:5.9rem;text-align:center;color:var(--muted);font-size:.77rem;font-variant-numeric:tabular-nums}
 .voice-tabs,.media-choice{display:flex;gap:6px}
 .voice-tabs{padding:8px}.media-choice{margin-bottom:9px}
 @media(max-width:1100px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -144,6 +148,12 @@ function adjacent(chapter, index, step) {
   const other = model.chapters[model.chapters.indexOf(chapter) + step];
   return other?.pages.at(step > 0 ? 0 : -1).url;
 }
+function transcript(page) {
+  const references = page.sources.map(id => '<li>' + sourceLink(sourceById.get(id), nameAndYear(sourceById.get(id))) + '</li>').join('');
+  return '<h2>語り</h2><ol class="spoken">' + page.spoken.map(line => '<li>' + escape(line) + '</li>').join('') + '</ol>' +
+    (references ? '<section><h3>出典</h3><ul class="references">' + references + '</ul></section>' : '');
+}
+let requestedStill;
 function viewer(chapter, index) {
   const page = chapter.pages[index];
   const step = (label, direction) => {
@@ -153,24 +163,26 @@ function viewer(chapter, index) {
   const thumbs = chapter.pages.map((entry, i) => '<a class="thumb" href="' + entry.url + '" aria-label="' +
     (i + 1) + '頁"' + (i === index ? ' aria-current="page"' : '') + '><span>' + (i + 1) + '</span>' +
     image(entry, '', 'lazy') + '</a>').join('');
-  const references = page.sources.map(id => '<li>' + sourceLink(sourceById.get(id), nameAndYear(sourceById.get(id))) + '</li>').join('');
   const hasVideo = chapter.videos.length > 0;
-  const showVideo = hasVideo && index === 0;
+  const showVideo = hasVideo && index === 0 && requestedStill !== page.url;
   const picker = hasVideo ? '<div class="media-choice" role="group" aria-label="表示を選ぶ">' +
     '<button type="button" data-media="video" aria-controls="chapter-video" aria-pressed="' + showVideo + '">動画</button>' +
     '<button type="button" data-media="still" aria-controls="chapter-still" aria-pressed="' + !showVideo + '">静止画</button></div>' : '';
   const video = hasVideo ? '<section class="video" id="chapter-video"' + (showVideo ? '' : ' hidden') +
-    '><video controls playsinline preload="metadata" poster="' + escape(chapter.pages[0].file) + '" src="' +
-    escape(chapter.videos[0].src) + '"></video><div class="voice-tabs" role="group" aria-label="声">' + chapter.videos.map((track,i) =>
+    '><video playsinline preload="metadata" poster="' + escape(chapter.pages[0].file) + '" src="' +
+    escape(chapter.videos[0].src) + '"></video><div class="video-controls" role="group" aria-label="再生操作">' +
+    '<button type="button" data-play aria-label="再生">再生</button>' +
+    '<input type="range" min="0" max="0" step="0.1" value="0" aria-label="再生位置">' +
+    '<output aria-live="off"></output><button type="button" data-mute aria-pressed="false">消音</button></div>' +
+    '<div class="voice-tabs" role="group" aria-label="声">' + chapter.videos.map((track,i) =>
     '<button type="button" data-track="' + i + '" aria-pressed="' + (i === 0) + '">' + escape(track.label) + '</button>').join('') +
     '</div></section>' : '';
-  return '<div class="viewer"><nav class="rail" aria-label="この章の頁">' + thumbs + '</nav><div class="stage"><div class="toolbar">' +
+  return '<div class="viewer"><nav class="rail" aria-label="この章の頁">' + thumbs + '</nav><div class="stage"><div class="toolbar"' +
+    (showVideo ? ' hidden' : '') + '>' +
     step('← 前の頁', -1) + '<span class="position">全' + chapter.pages.length + '頁中 ' + (index + 1) + '頁目</span>' +
     step('次の頁 →', 1) + '</div>' + picker + video + '<figure class="drawing" id="chapter-still"' +
     (showVideo ? ' hidden' : '') + '>' + image(page, '第' + chapter.number + '章の' + (index + 1) + '頁') +
-    '</figure></div><aside class="story" aria-label="語り" tabindex="0"><h2>語り</h2><ol class="spoken">' +
-    page.spoken.map(line => '<li>' + escape(line) + '</li>').join('') + '</ol>' +
-    (references ? '<section><h3>出典</h3><ul class="references">' + references + '</ul></section>' : '') + '</aside></div>';
+    '</figure></div><aside class="story" aria-label="語り" tabindex="0">' + transcript(page) + '</aside></div>';
 }
 function render() {
   const {destination,chapter,index} = route();
@@ -183,10 +195,58 @@ function render() {
   }
   trigger.setAttribute('aria-label','確認先を選ぶ。現在は' + pickerTitle.textContent);
   view.innerHTML = chapter ? viewer(chapter,index) : destination === 'sources' ? sources() : overview();
+  const video = view.querySelector('video');
+  if (video) prepareControls(video,chapter,index);
   const rail = view.querySelector('.rail');
   if (rail && matchMedia('(min-width:881px)').matches) rail.scrollTop = rail.querySelector('[aria-current]').offsetTop - rail.offsetTop - 10;
   window.scrollTo(0,0);
   sizePanes();
+}
+function prepareControls(video, chapter, index) {
+  const play = view.querySelector('[data-play]');
+  const mute = view.querySelector('[data-mute]');
+  const seek = view.querySelector('.video-controls input');
+  const time = view.querySelector('.video-controls output');
+  const story = view.querySelector('.story');
+  const videoPanel = view.querySelector('#chapter-video');
+  const stillNavigation = view.querySelector('.toolbar');
+  const pages = [...view.querySelectorAll('.thumb')];
+  let shown = index;
+  const minutes = seconds => {
+    const count = Number.isFinite(seconds) ? Math.floor(seconds) : 0;
+    return Math.floor(count / 60) + ':' + String(count % 60).padStart(2,'0');
+  };
+  const update = () => {
+    play.textContent = video.paused ? '再生' : '一時停止';
+    play.setAttribute('aria-label',play.textContent);
+    mute.setAttribute('aria-pressed',String(video.muted));
+    seek.max = Number.isFinite(video.duration) ? video.duration : 0;
+    seek.value = video.currentTime;
+    seek.disabled = seek.max === '0';
+    seek.setAttribute('aria-valuetext',minutes(video.currentTime));
+    time.textContent = minutes(video.currentTime) + ' / ' + minutes(video.duration);
+    const starts = chapter.videos[Number(video.dataset.track || 0)].starts ?? [];
+    stillNavigation.hidden = !videoPanel.hidden;
+    const current = videoPanel.hidden || !starts.length ? index :
+      Math.max(0,starts.findLastIndex(start => start <= video.currentTime));
+    if (current !== shown) {
+      story.innerHTML = transcript(chapter.pages[current]);
+      story.scrollTop = 0;
+      pages[shown].removeAttribute('aria-current');
+      pages[current].setAttribute('aria-current','page');
+      shown = current;
+    }
+  };
+  play.addEventListener('click', () => {
+    if (video.paused) video.play().catch(() => update());
+    else video.pause();
+  });
+  mute.addEventListener('click', () => { video.muted = !video.muted; });
+  seek.addEventListener('input', () => { video.currentTime = Number(seek.value); });
+  for (const event of ['loadedmetadata','timeupdate','play','pause','ended','volumechange','refreshcontrols']) {
+    video.addEventListener(event,update);
+  }
+  update();
 }
 function sizePanes() {
   const height = document.querySelector('header').getBoundingClientRect().height;
@@ -210,12 +270,20 @@ picker.addEventListener('focusout', event => {
   if (!nav.hidden && event.relatedTarget && !picker.contains(event.relatedTarget)) setPicker(false);
 });
 view.addEventListener('click', event => {
+  const thumb = event.target.closest('.thumb');
+  if (thumb) {
+    requestedStill = thumb.hash;
+    if (requestedStill === location.hash) view.querySelector('[data-media="still"]')?.click();
+    return;
+  }
   const media = event.target.closest('[data-media]');
   if (media) {
     const showVideo = media.dataset.media === 'video';
     view.querySelector('#chapter-video').hidden = !showVideo;
     view.querySelector('#chapter-still').hidden = showVideo;
-    if (!showVideo) view.querySelector('video').pause();
+    const player = view.querySelector('video');
+    if (!showVideo) player.pause();
+    player.dispatchEvent(new Event('refreshcontrols'));
     for (const choice of view.querySelectorAll('[data-media]')) choice.setAttribute('aria-pressed',choice === media);
     return;
   }
@@ -225,6 +293,7 @@ view.addEventListener('click', event => {
   const {chapter} = route();
   const time = video.currentTime;
   const wasPlaying = !video.paused;
+  video.dataset.track = button.dataset.track;
   video.src = chapter.videos[Number(button.dataset.track)].src;
   video.addEventListener('loadedmetadata', () => {
     video.currentTime = Math.min(time,video.duration);
