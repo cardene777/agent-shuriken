@@ -13,10 +13,11 @@ import {checkResearchEvidence, checkResearchInventory, checkEvidenceSequence, re
 import {headingProblems} from './engine/scripts/free-drawing-reading-order.cjs';
 import {checkConnectorEnds} from './engine/scripts/check-connector-ends.cjs';
 import {drawingClarityProblems, floatingNodeProblems} from './engine/scripts/free-drawing-nodes.cjs';
+import {writeExplainerReview} from './engine/scripts/explainer-review.mjs';
 
 const [workspace, ...options] = process.argv.slice(2);
-if (!workspace || options.length > 1 || options.some(option => option !== '--check')) {
-  throw new Error('Usage: node render-explainer-stills.mjs <workspace> [--check]');
+if (!workspace || options.length > 1 || options.some(option => !['--check', '--review-only'].includes(option))) {
+  throw new Error('Usage: node render-explainer-stills.mjs <workspace> [--check | --review-only]');
 }
 const project = await realpath(workspace);
 const intake = loadIntake(project);
@@ -27,16 +28,34 @@ if (!entries.length || entries.some((entry, i) => entry.chapter.number !== i + 1
 checkProjectTerms(project, true);
 checkResearchInventory(project, intake, entries.map(entry => entry.chapter));
 const json = async file => JSON.parse(await readFile(join(project, file), 'utf8'));
+const review = join(project, 'review');
+if (options.includes('--review-only')) {
+  const panels = await Promise.all(entries.map(async entry => {
+    const {chapter} = entry;
+    const lines = authoredLines(chapter);
+    const motion = await authoredDrawingMotion(project, entry, lines, {}, {local:true});
+    const images = await Promise.all(motion.plan.map(async (part, index) => {
+      const file = 'ch' + chapter.number + '-free-drawing/part-' + (index + 1) + '.svg';
+      const svg = await readFile(join(review, file));
+      return {file, part, digest: createHash('sha256').update(svg).digest('hex'),
+        spoken: part.lines.map(id => lines.find(line => line.id === id)?.text)};
+    }));
+    return {chapter, lines, images, plan:motion.plan};
+  }));
+  await writeExplainerReview(project, intake, panels);
+  console.log('Wrote review for ' + panels.reduce((count, panel) => count + panel.images.length, 0) + ' drawings');
+} else {
+  await renderStills();
+}
+
+async function renderStills() {
 const points = await json('pointing.json');
 const roles = await json('box-roles.json');
 const {preferredLabels} = await json('terms.json');
 const require = createRequire(join(project, 'package.json'));
 const {build} = createRequire(require.resolve('@remotion/bundler'))('esbuild');
 const example = fileURLToPath(new URL('./examples/knowledge-graph/', import.meta.url));
-const escape = value => String(value).replace(/[&<>"']/gu, char =>
-  ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[char]);
 const chapterLabel = number => '\u7b2c' + number + '\u7ae0';
-const review = join(project, 'review');
 const scratch = await mkdtemp(join(project, '.drawing-'));
 try {
   const module = join(scratch, 'drawings.cjs');
@@ -133,18 +152,21 @@ try {
         }
       }
     }
-    panels.push({chapter, images});
+    panels.push({chapter, images, lines, plan:motion.plan});
   }
   if (!options.length) {
-    await writeFile(join(review, 'index.html'), renderStillPage(panels));
+    await writeExplainerReview(project, intake, panels);
     await writeFile(join(review, 'stills-checks.json'), JSON.stringify(audit, null, 2) + '\n');
   }
   console.log('Checked ' + audit.length + ' drawings');
 } finally {
   await rm(scratch, {recursive: true, force: true});
 }
+}
 
 function renderStillPage(panels) {
+  const escape = value => String(value).replace(/[&<>"']/gu, char =>
+    ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[char]);
   const title = panels.map(({chapter}) => chapter.title).join(' / ');
   return `<!doctype html>
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

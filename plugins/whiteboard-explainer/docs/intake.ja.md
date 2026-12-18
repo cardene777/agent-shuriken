@@ -47,6 +47,12 @@
 - `review-log/chN.md`で各段を確認します。静止画は独立役と初見役が、理由が追える台詞か、図が読み取れるか、まとめが章の助けになるかを確かめます。
 
 `node render-explainer-stills.mjs <作業フォルダ>`で各頁を描き、全章を`review/index.html`にまとめます。
+
+`intake.json`の`review.title`に作品の題を入れます。
+`review.chapters`に章の識別子ごとに、タブの短い題`short`、手法名の札`tags`、代表の頁番号`representative`、最後の頁から取るまとめの文番号`recap`を指定できます。
+頁番号と文番号は1から数えます。
+`review.sources`には、構成で引用した出典ごとに、確かめた資料名`label`、著者や組織`publisher`、年`year`、比較の条件`tested`、結果`result`を書けます。
+確認ページの表示を直した後や動画ができた後は、`--review-only`で確認ページだけを更新します。
 レビュー後に同じ命令へ`--check`を付け、台本と絵がレビュー時のファイルと一致することを確かめます。
 この頁を本人に見せます。
 

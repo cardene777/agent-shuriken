@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>%%TITLE%%</title>
+<style>
+:root{color-scheme:light;--ink:#181925;--muted:#555663;--line:#e8e8ee;--surface:#fff;--page:#f7f7f9;--accent:#5b52e0;--wash:#eeedff}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+h1,h2,h3,p,ol{margin:0}a{color:var(--accent);text-underline-offset:3px}button,select{font:inherit}
+a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+header{position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand,.tabs,main{max-width:1680px;margin:auto;padding-inline:clamp(16px,2.25vw,36px)}
+.brand{padding-block:15px 9px}h1{font-size:clamp(19px,2vw,27px);line-height:1.4;letter-spacing:.015em}
+.tabs{display:flex;align-items:flex-start;gap:5px;padding-block:4px 9px}
+.chapter-tabs{display:flex;gap:5px;min-width:0;overflow:auto;scrollbar-width:thin}
+.tabs a{display:flex;flex:none;align-items:center;gap:6px;white-space:nowrap;padding:6px 11px;border-radius:9px;text-decoration:none;color:var(--muted);font-size:.86rem;font-weight:650}
+.chapter-tabs a:focus-visible{outline-offset:-2px}
+.tabs a span:first-child{font-variant-numeric:tabular-nums}
+.tabs a:hover,.tabs a[aria-current]{background:var(--wash);color:#463cba}
+.tabs a[aria-current]{box-shadow:inset 0 0 0 1px #d9d5ff}
+main{padding-block:22px 30px}
+main:focus{outline:none}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.card{display:flex;flex-direction:column;color:inherit;text-decoration:none;border:1px solid var(--line);border-radius:14px;background:white;overflow:hidden;min-width:0;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:#b3adfb;box-shadow:0 3px 13px #18192512}
+.card>img,.thumb img,.drawing img{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#fffef8}
+.card>img{border-bottom:1px solid var(--line)}.card-copy{display:grid;gap:6px;padding:10px 14px 12px}
+.card h2{font-size:1.01rem;line-height:1.32}.card p{font-size:.87rem;color:var(--muted)}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-size:.75rem}
+.chapter-number{display:inline-grid;place-items:center;border-radius:7px;min-width:26px;min-height:26px;background:var(--wash);color:#463cba;font-weight:750}
+.tags,.references{padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px;list-style:none}
+.tags li{background:var(--page);border-radius:5px;padding:2px 6px;font-size:.71rem}
+.viewer{display:grid;grid-template-columns:clamp(104px,10vw,150px) minmax(0,1fr) clamp(275px,24vw,350px);gap:16px;align-items:start}
+.rail,.story{height:var(--pane-height,680px);min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.rail{padding:2px 7px 2px 2px}.thumb{display:block;padding:5px;border:1px solid var(--line);border-radius:9px;background:white;color:var(--muted);text-decoration:none;margin-bottom:7px}
+.thumb img{border-radius:4px}.thumb span{display:block;font-size:.72rem;font-weight:720;margin:1px 4px 3px}
+.thumb:hover,.thumb[aria-current]{border-color:var(--accent)}.thumb[aria-current]{background:var(--wash);color:#463cba}
+.stage{min-width:0}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.position{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.step,.voice-tabs button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;border:1px solid var(--line);background:white;border-radius:8px;padding:4px 11px;color:#463cba;text-decoration:none;font-size:.85rem;font-weight:650}
+.step[href]:hover,.voice-tabs button:hover,.voice-tabs button[aria-pressed=true]{background:var(--wash)}
+.step[aria-disabled=true]{color:#686977;background:transparent}
+.drawing{margin:0;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 4px 18px #18192508}
+.story{background:white;border:1px solid var(--line);border-radius:13px;padding:15px 17px}
+.story h2,.story h3{font-size:.86rem;margin-bottom:9px}
+.spoken{padding-inline-start:1.5rem;font-size:clamp(16px,1.23vw,18px);line-height:1.74}
+.spoken li{padding-left:3px;margin-bottom:10px}.spoken li::marker{color:#5146c3;font-size:.82em;font-weight:750}
+.story section{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+.references a,.references span,.page-link{display:inline-block;border-radius:6px;border:1px solid var(--line);padding:2px 7px;font-size:.77rem;overflow-wrap:anywhere}
+table{width:100%;border-collapse:separate;border-spacing:0;background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:.875rem}
+th,td{text-align:left;padding:11px 12px;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+thead th{background:var(--wash);color:#383077;font-size:.81rem}
+td:last-child a{white-space:nowrap}
+@media(min-width:601px){td:nth-child(3){min-width:74px}td:last-child{min-width:100px}}
+tbody tr:last-child>*{border-bottom:0}tbody tr:nth-child(even){background:#fafafe}
+.uses{display:flex;flex-wrap:wrap;gap:5px}.page-link{white-space:nowrap;text-decoration:none}
+.video{border:1px solid var(--line);border-radius:12px;margin-top:12px;padding:10px;background:white}
+.video video{width:100%;display:block;border-radius:6px}.voice-tabs{display:flex;gap:6px;margin-top:8px}
+@media(max-width:1100px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:880px){main{padding-block:13px 24px}.viewer{display:flex;flex-direction:column}.stage,.story,.rail{width:100%}.stage{order:0}.story{order:1}.rail{order:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:7px}.rail,.story{height:auto;overflow:visible}.thumb{margin:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tabs a{min-height:40px}.card-copy{padding:10px}.card h2{font-size:.93rem}.card p{font-size:.8rem}.cards{gap:10px}.toolbar{margin-bottom:7px}
+table,tbody,tr,td,tbody th{display:block;width:auto}table{background:none;border:0;overflow:visible}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+tbody tr,tbody tr:nth-child(even){background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+tbody th{background:var(--wash);font-size:.95rem}td{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;padding:8px 11px}td::before{content:attr(data-label);color:var(--muted);font-weight:650}}
+</style>
+</head>
+<body>
+<header><div class="brand"><h1>%%TITLE%%</h1></div>
+<nav class="tabs" aria-label="章と出典"><a href="#overview" data-review-tab="overview">全体</a><div class="chapter-tabs">%%NAV%%</div><a href="#sources" data-review-tab="sources">出典</a></nav></header>
+<main id="view" tabindex="-1"></main>
+<script type="application/json" id="review-data">%%DATA%%</script>
+<script>
+const model = JSON.parse(document.getElementById('review-data').textContent);
+const view = document.getElementById('view');
+const nav = document.querySelector('.tabs');
+const byId = new Map(model.chapters.map(chapter => [chapter.id, chapter]));
+const sourceById = new Map(model.sources.map(source => [source.id, source]));
+const escape = value => String(value).replace(/[&<>"']/gu, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+const image = (page, alt, loading = '') => '<img src="' + escape(page.file) + '" width="1920" height="1080" data-sha256="' +
+  page.digest + '" alt="' + escape(alt) + '"' + (loading ? ' loading="' + loading + '"' : '') + '>';
+const route = () => {
+  const hash = location.hash.slice(1);
+  if (hash === 'overview' || hash === 'sources') return {tab:hash};
+  const [id, raw] = hash.replace(/^chapter\//u, '').split('/');
+  const chapter = byId.get(id);
+  if (!chapter) return {tab:id === 'sources' ? 'sources' : 'overview'};
+  const candidate = Number(raw);
+  return {tab:'chapter/' + id, chapter, index:Number.isInteger(candidate) ? Math.min(Math.max(candidate - 1, 0), chapter.pages.length - 1) : 0};
+};
+function overview() {
+  return '<div class="cards">' + model.chapters.map(chapter =>
+    '<a class="card" href="' + chapter.pages[0].url + '">' + image(chapter.hero, '', 'lazy') +
+    '<div class="card-copy"><div class="meta"><span class="chapter-number" aria-label="第' + chapter.number + '章">' + chapter.number +
+    '</span><span>' + chapter.pages.length + '枚</span></div><h2>' + escape(chapter.name) + '</h2><p>' +
+    escape(chapter.recap) + '</p>' + (chapter.tags.length ? '<ul class="tags">' +
+      chapter.tags.map(tag => '<li>' + escape(tag) + '</li>').join('') + '</ul>' : '') + '</div></a>').join('') + '</div>';
+}
+const nameAndYear = source => escape(source.label) + (source.year && !source.label.includes(source.year)
+  ? ' <span>' + escape(source.year) + '年</span>' : '');
+function sourceLink(source, text) {
+  return source.url ? '<a href="' + escape(source.url) + '" target="_blank" rel="noopener noreferrer">' + text + '</a>' : '<span>' + text + '</span>';
+}
+function sources() {
+  const columns = ['手法と資料','著者や組織','年','比較の条件','結果','掲載頁','原文'];
+  const rows = model.sources.map(source => {
+    const pages = source.uses.map(({chapter,page,url}) =>
+      '<a class="page-link" href="' + url + '">' + chapter + '章 ' + page + '頁</a>').join('');
+    const data = [escape(source.publisher),escape(source.year),escape(source.tested),escape(source.result),
+      '<div class="uses">' + pages + '</div>',source.url ? sourceLink(source,'原文を開く') : ''];
+    return '<tr><th scope="row">' + escape(source.label) + '</th>' +
+      data.map((value,i) => '<td data-label="' + columns[i + 1] + '"><div>' + (value || '—') + '</div></td>').join('') + '</tr>';
+  }).join('');
+  return '<table aria-label="出典"><thead><tr>' + columns.map(name => '<th scope="col">' + name + '</th>').join('') +
+    '</tr></thead><tbody>' + rows + '</tbody></table>';
+}
+function adjacent(chapter, index, step) {
+  if (chapter.pages[index + step]) return chapter.pages[index + step].url;
+  const other = model.chapters[model.chapters.indexOf(chapter) + step];
+  return other?.pages.at(step > 0 ? 0 : -1).url;
+}
+function viewer(chapter, index) {
+  const page = chapter.pages[index];
+  const step = (label, direction) => {
+    const href = adjacent(chapter, index, direction);
+    return href ? '<a class="step" href="' + href + '">' + label + '</a>' : '<span class="step" aria-disabled="true">' + label + '</span>';
+  };
+  const thumbs = chapter.pages.map((entry, i) => '<a class="thumb" href="' + entry.url + '" aria-label="' +
+    (i + 1) + '頁"' + (i === index ? ' aria-current="page"' : '') + '><span>' + (i + 1) + '</span>' +
+    image(entry, '', 'lazy') + '</a>').join('');
+  const references = page.sources.map(id => '<li>' + sourceLink(sourceById.get(id), nameAndYear(sourceById.get(id))) + '</li>').join('');
+  const video = chapter.videos.length ? '<details class="video"><summary>動画</summary><video controls playsinline preload="none" src="' +
+    escape(chapter.videos[0].src) + '"></video><div class="voice-tabs" aria-label="声">' + chapter.videos.map((track,i) =>
+    '<button data-track="' + i + '" aria-pressed="' + (i === 0) + '">' + track.label + '</button>').join('') + '</div></details>' : '';
+  return '<div class="viewer"><nav class="rail" aria-label="この章の頁">' + thumbs + '</nav><div class="stage"><div class="toolbar">' +
+    step('← 前の頁', -1) + '<span class="position">全' + chapter.pages.length + '頁中 ' + (index + 1) + '頁目</span>' +
+    step('次の頁 →', 1) + '</div><figure class="drawing">' + image(page, '第' + chapter.number + '章の' + (index + 1) + '頁') +
+    '</figure>' + video + '</div><aside class="story" aria-label="語り" tabindex="0"><h2>語り</h2><ol class="spoken">' +
+    page.spoken.map(line => '<li>' + escape(line) + '</li>').join('') + '</ol>' +
+    (references ? '<section><h3>出典</h3><ul class="references">' + references + '</ul></section>' : '') + '</aside></div>';
+}
+function render() {
+  const {tab,chapter,index} = route();
+  for (const link of nav.querySelectorAll('a')) {
+    if (link.dataset.reviewTab === tab) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  const active = nav.querySelector('[aria-current]');
+  const chapterTabs = active.closest('.chapter-tabs');
+  if (chapterTabs) {
+    const bounds = chapterTabs.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    if (item.left < bounds.left || item.right > bounds.right) chapterTabs.scrollLeft += (item.left + item.right - bounds.left - bounds.right) / 2;
+  }
+  view.innerHTML = chapter ? viewer(chapter,index) : tab === 'sources' ? sources() : overview();
+  const rail = view.querySelector('.rail');
+  if (rail && matchMedia('(min-width:881px)').matches) rail.scrollTop = rail.querySelector('[aria-current]').offsetTop - rail.offsetTop - 10;
+  window.scrollTo(0,0);
+}
+function sizePanes() {
+  const height = document.querySelector('header').getBoundingClientRect().height;
+  document.documentElement.style.setProperty('--pane-height',Math.max(240,innerHeight - height - 52) + 'px');
+}
+view.addEventListener('click', event => {
+  const button = event.target.closest('[data-track]');
+  if (!button) return;
+  const video = view.querySelector('video');
+  const {chapter} = route();
+  const time = video.currentTime;
+  const wasPlaying = !video.paused;
+  video.src = chapter.videos[Number(button.dataset.track)].src;
+  video.addEventListener('loadedmetadata', () => {
+    video.currentTime = Math.min(time,video.duration);
+    if (wasPlaying) video.play().catch(() => {});
+  }, {once:true});
+  for (const choice of view.querySelectorAll('[data-track]')) choice.setAttribute('aria-pressed',choice === button);
+});
+window.addEventListener('hashchange', () => { render(); view.focus({preventScroll:true}); });
+window.addEventListener('resize', sizePanes);
+window.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      event.target instanceof Element && event.target.closest('video,button,input,select,textarea,[contenteditable]')) return;
+  if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+  const {chapter,index} = route();
+  if (!chapter) return;
+  const next = adjacent(chapter,index,event.key === 'ArrowRight' ? 1 : -1);
+  if (next) {event.preventDefault(); location.hash = next;}
+});
+sizePanes();
+render();
+</script>
+</body>
+</html>

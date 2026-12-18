@@ -25,6 +25,8 @@ Install the engine dependencies in the workspace. List one entry per chapter in 
 
 Run `node render-explainer-stills.mjs <workspace>` to generate the stills and one `review/index.html`. Run it again with `--check` after reviews. That command compares the actual illustrations and transcript with the reviewed files. Share this page before proceeding.
 
+Set the project title in `intake.json` under `review.title`. Use `review.chapters` keyed by chapter ID for the optional short tab title (`short`), method names (`tags`), representative page number (`representative`) and sentence number within the closing page (`recap`). Page and sentence numbers start at 1. Use `review.sources` keyed by the sources already cited in the plan to add their verified `label`, `publisher`, `year`, `tested` and `result` strings. Cite only details already confirmed in the evidence report or narration. After changing the presentation or adding delivered videos, run with `--review-only` to regenerate the index without rewriting the stills or the chapter approval pages.
+
 ## After the owner approves the stills
 
 Record `decision: "approved"`, the still-review `round`, explicit approval `evidence` and the SHA-256 `reviewSha256` of `review/chN-free-drawing.html` in the chapter's `approved.json` entry. Keep the reviewed narration revision and the hashes of the exact displayed page and stills with the decision.
