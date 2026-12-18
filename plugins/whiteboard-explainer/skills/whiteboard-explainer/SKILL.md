@@ -80,7 +80,7 @@ Finish lettering before starting a marker or a colored name wash. Start the mark
 
 Declare ordered peer items and draw each item to completion in its visible reading order. Use the numbers, the top-to-bottom or left-to-right arrangement, or the timeline. If speech visits those items in another order, draw the full series first and follow the spoken order with the marker. Audit the actual stroke schedule against the declared series.
 
-When a line explains several independent relationships in order, finish each pair and its arrow before moving to the next pair. Record the stroke order in `authoredStrokeOrder` for those cues and check the rendered drawing in the middle of the line. The connector endpoint and label checks still apply.
+When a line explains several independent relationships in order, finish each pair and its arrow before moving to the next pair. Put the strokes in that order in `cues` and include the cue ID in `authoredStrokeOrder`. Check the rendered drawing in the middle of the line. The connector endpoint and label checks still apply.
 
 Declare the subject and spoken phrase for each supplementary annotation and each label taught separately from its drawing. Finish the subject's artwork and text first. Start introduced labels at the verified phrase onset or within 0.15 seconds after it. Write related labels in reading order before the phrase ends. Audit the complete schedule and compare frames before and after the pen work.
 
