@@ -1,7 +1,7 @@
 import {execFileSync, spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createReadStream, statfsSync} from 'node:fs';
-import {mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -350,24 +350,28 @@ try {
     execFileSync('python3', [join(engine, 'scripts/voice_mix.py'), mix, wav]);
     await mkdir(join(output, 'video'), {recursive: true});
     const file = join(output, 'video', voiceVideoName('ch' + chapter.number + '.mp4', name));
+    const encoded = join(scratch, 'delivery.mp4');
     await new Promise((ok, fail) => {
       const ffmpeg = spawn('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', concat,
         '-i', wav, '-vf', `fps=${fps},${filter}`, '-frames:v', String(timeline.length), ...encode,
-        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000', '-c:a', 'aac', '-b:a', '160k', ...container, file],
+        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000', '-c:a', 'aac', '-b:a', '160k', ...container, encoded],
       {stdio: 'inherit'});
       ffmpeg.once('error', fail);
       ffmpeg.once('exit', code => code === 0 ? ok() : fail(new Error('Video encoding failed: ' + code)));
     });
-    await writeFile(file + '.opening.json', JSON.stringify({
-      opening: [chapterLabel, chapter.title], caption: lines[0].text, sha256: await hash(file),
+    await writeFile(encoded + '.opening.json', JSON.stringify({
+      opening: [chapterLabel, chapter.title], caption: lines[0].text, sha256: await hash(encoded),
     }) + '\n');
     const {cues, rests, length, markers, moves, wipes, cameraAudit, cameraProof} = timeline;
     const cameraProofHash = createHash('sha256').update(JSON.stringify(cameraProof)).digest('hex');
-    await writeFile(file + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
+    await writeFile(encoded + '.narration.json', JSON.stringify({voice: name, fps, duration: length / fps, clips, cues,
       freeDrawing: {chapter: chapter.id, proof: proofName, key: proofKey, rests, markers, moves, wipes, emphasis: timeline.emphasis,
         ...(motion && !reviewed && {cueTexts: lines.map(line => line.text)}),
         cameraAudit, cameraProofHash, typography, listBullets, readingOrder, headingsAudit, connectorEnds, clarity, nodeAudit, artworkReview, readingArt,
         phraseRanges: aligned}}, null, 2) + '\n');
+    await rename(encoded + '.opening.json', file + '.opening.json');
+    await rename(encoded + '.narration.json', file + '.narration.json');
+    await rename(encoded, file);
     console.log(file);
   }
   }
