@@ -19,6 +19,7 @@ Before each step, run `node scripts/review-gate.cjs <log> <next-step>` in the sc
 |---|---|
 | <a id="precise-explanation"></a>`precise-explanation` | Each cue contains one complete sentence. Describe the cause or mechanism in the narration. Use numbers only when useful and consistent with the drawing. Explain distinct operations in order, such as matching the timing before exporting the combined result. Check the recap for repeated phrasing. [OF-132](owner-feedback.md#of-132) [OF-133](owner-feedback.md#of-133) |
 | <a id="consistent-board-terms"></a>`consistent-board-terms` | Audit the title, headings, spoken cues and board labels for project terminology alternatives. [OF-134](owner-feedback.md#of-134) |
+| <a id="narration-counts"></a>`narration-counts` | Use Arabic digits for explicit counts anywhere in a spoken cue. Check counts with Japanese counters while preserving established words and names. [OF-138](owner-feedback.md#of-138) |
 
 ## 2. Parts and structure
 

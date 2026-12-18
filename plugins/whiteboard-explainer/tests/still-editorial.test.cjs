@@ -13,6 +13,15 @@ test('a cue contains one sentence and uses the preferred term in headings and la
     '\u3053\u306e\u56f3\u3067\u306f\u5de6\u304b\u3089\u53f3\u3078\u63cf\u304d\u307e\u3057\u305f\u3002'}], []), /diagram/);
 });
 
+test('explicit quantities in narration use Arabic digits', () => {
+  for (const text of ['\u4e00\u679a\u306b\u4e00\u3064\u306e\u8a71\u984c\u3092\u307e\u3068\u3081\u308c\u3070', '\u4e8c\u679a\u3092\u6bd4\u3079\u308b', '\u5341\u4e8c\u4ef6\u3092\u78ba\u8a8d\u3059\u308b', '\u4e09\u79d2\u3067\u8aad\u3080']) {
+    assert.throws(() => checkStillCopy([{id: 'cue', text}], []), /cue: write quantities with Arabic digits/);
+  }
+  for (const text of ['1\u679a\u306b1\u3064\u306e\u8a71\u984c\u3092\u307e\u3068\u3081\u308c\u3070', '12\u4ef6\u3092\u78ba\u8a8d\u3059\u308b', '\u4e00\u679a\u5ca9\u3067\u306f\u306a\u3044', '\u4e00\u4eba\u79f0\u304c\u4e00\u81f4\u3059\u308b']) {
+    assert.doesNotThrow(() => checkStillCopy([{id: 'cue', text}], []));
+  }
+});
+
 const arrow = (id, from, to) => ({id, connector: true, routeSamples: [from, to]});
 const box = (id, x, y, width, height) => ({id, bounds: {x, y, width, height}});
 const label = (id, y) => ({...box(id, 25, y, 20, 12), text: {content: 'action'}});

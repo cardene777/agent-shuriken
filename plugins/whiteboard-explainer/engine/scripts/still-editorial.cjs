@@ -1,10 +1,14 @@
 const sentenceBoundary = /[\u3002\uff01\uff1f!?][\u300d\u300f\u201d"'\s]*[^\u3002\uff01\uff1f!?\u300d\u300f\u201d"'\s]/u;
 const pictureCommentary = /(?:\u3053\u306e\u56f3\u3067\u306f|\u3053\u306e\u7d75\u3067\u306f)[^\u3002]*(?:\u63cf\u304d\u307e\u3057\u305f|\u5de6\u304b\u3089\u53f3)/u;
+// Match explicit quantities with counters rather than numeral characters inside words.
+const kanjiCount = /[\u3007\u96f6\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343\u4e07\u5104\u5146]+(?:\u3064|\u679a(?!\u5ca9|\u7d75)|\u4eba(?!\u79f0|\u524d|\u3072\u3068\u308a)|\u500b|\u4ef6|\u56de(?!\u8ee2|\u308a)|\u7ae0|\u518a|\u7a2e\u985e|\u79d2|\u5206\u9593|\u6642\u9593|\u65e5\u9593|\u9031\u9593|\u304b\u6708|\u30f6\u6708|\u5e74\u9593)/u;
 
 function checkStillCopy(lines, headingsAndLabels, aliases = {}) {
   for (const {id, text} of lines) {
     if (sentenceBoundary.test(text)) throw new Error(id + ': use one sentence per cue');
     if (pictureCommentary.test(text)) throw new Error(id + ': explain the subject instead of describing the diagram');
+    const count = text.match(kanjiCount)?.[0];
+    if (count) throw new Error(id + ': write quantities with Arabic digits: ' + count);
   }
   for (const [alias, preferred] of Object.entries(aliases)) {
     if (!alias.trim() || typeof preferred !== 'string' || !preferred.trim() || preferred === alias) {

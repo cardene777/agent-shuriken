@@ -19,6 +19,7 @@
 |---|---|
 | <a id="precise-explanation"></a>`precise-explanation` | 読み上げの一区切りを一文にします。図の描き方を語る代わりに、仕組みと理由を話します。数字は説明に役立ち、板書と台詞で値と単位が一致する場合に使います。時刻をそろえる処理と書き出す処理のように、別の操作は順に説明します。まとめを音読し、同じ助詞が重ならないかを確かめます。 [OF-132](owner-feedback.ja.md#of-132) [OF-133](owner-feedback.ja.md#of-133) |
 | <a id="consistent-board-terms"></a>`consistent-board-terms` | 章題、見出し、台詞、板書をまとめて見て、同じ概念の別表記が残っていないか検査します。 [OF-134](owner-feedback.ja.md#of-134) |
+| <a id="narration-counts"></a>`narration-counts` | 台詞の途中も含め、数量は「1枚」「1つ」のように算用数字で書きます。助数詞が付く数量を検査し、熟語や固有名詞の表記は保ちます。 [OF-138](owner-feedback.ja.md#of-138) |
 
 ## 2. 区切りと構造
 

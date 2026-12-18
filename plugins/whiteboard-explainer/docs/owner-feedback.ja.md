@@ -143,3 +143,4 @@
 | <a id="of-135"></a>OF-135 | 区切り、静止画、再生、照合の役を一目で区別できる形で描く。 | [`quick-recognition`](review-points.ja.md#quick-recognition) | `visual:three-second-recognition` | 試験の静止画の確認 |
 | <a id="of-136"></a>OF-136 | 矢印の札は動作を表し、並ぶ札は同じ側にそろえる。共通札は線の間、別の経路の矢先は離して置く。 | [`relation-label-placement`](review-points.ja.md#relation-label-placement) | `still-editorial.cjs` | 試験の静止画の確認 |
 | <a id="of-137"></a>OF-137 | 同じ扱いの絵は大きさをそろえ、それぞれの札の真上に置く。 | [`peer-illustrations`](review-points.ja.md#peer-illustrations) | `still-editorial.cjs` | 試験の静止画の確認 |
+| <a id="of-138"></a>OF-138 | 「1枚に1つの話題」のように、台詞中の数量も算用数字で書く。 | [`narration-counts`](review-points.ja.md#narration-counts) | `still-editorial.cjs` | 試験の台本の確認 |
