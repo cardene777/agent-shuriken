@@ -6,25 +6,32 @@ import {authoredLines, freeDrawingChapters} from './engine/scripts/authored-chap
 import {voiceHome, voiceVideoName} from './engine/scripts/narration.cjs';
 import {loadIntake} from './engine/scripts/explainer-intake.cjs';
 import {requireChapterStepReview, requireIntakeStillApproval} from './engine/scripts/review-gate.cjs';
+import {checkFreeDrawingVideo} from './engine/scripts/check-free-drawing-video.cjs';
 
 const [workspace, number, voice, action, ...extra] = process.argv.slice(2);
 if (!workspace || !/^[1-9]\d*$/u.test(number ?? '') || !/^[a-z][a-z0-9-]*$/u.test(voice ?? '') ||
-    !['voice', 'proof', 'video'].includes(action) || extra.length) {
-  throw new Error('Usage: node render-explainer.mjs <workspace> <chapter-number> <voice> voice|proof|video');
+    !['voice', 'proof', 'video', 'check'].includes(action) || extra.length) {
+  throw new Error('Usage: node render-explainer.mjs <workspace> <chapter-number> <voice> voice|proof|video|check');
 }
 const project = await realpath(workspace);
 loadIntake(project);
 const entry = freeDrawingChapters(project).find(item => item.chapter.number === Number(number));
 if (!entry) throw new Error('No authored chapter ' + number);
 const {chapter, reviewLog} = entry;
-const round = requireChapterStepReview(project, reviewLog, chapter.id, action === 'video' ? 5 : 4);
+const round = requireChapterStepReview(project, reviewLog, chapter.id, ['video', 'check'].includes(action) ? 5 : 4);
 requireIntakeStillApproval(project, reviewLog, chapter.id, round);
 const command = (relative, ...args) => execFileSync(process.execPath,
   [fileURLToPath(new URL(relative, import.meta.url)), ...args], {stdio: 'inherit'});
 const audio = join(project, 'audio', voice);
 const report = join(audio, 'ch' + number + '.narration.json');
 const write = (file, value) => writeFile(file, JSON.stringify(value, null, 2) + '\n');
-if (action === 'voice') {
+if (action === 'check') {
+  const review = join(project, 'review');
+  const video = join(project, 'video', voiceVideoName('ch' + number + '.mp4', voice));
+  const {readingTargets, series = []} = JSON.parse(await readFile(join(project, entry.motion), 'utf8'));
+  const reviewedChapter = readingTargets ? {...chapter, readingTargets} : chapter;
+  console.log(JSON.stringify(checkFreeDrawingVideo(video, review, reviewedChapter, voice, project, series.length)));
+} else if (action === 'voice') {
   command('./render-explainer-stills.mjs', project, '--check');
   await mkdir(audio, {recursive: true, mode: 0o700});
   const input = join(audio, 'ch' + number + '-lines.json');

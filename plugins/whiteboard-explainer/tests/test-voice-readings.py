@@ -36,6 +36,13 @@ class ReadingsTest(unittest.TestCase):
         self.assertEqual(prepare("今日まで", table)[1][0].reading, "コンニチマデ")
         self.assertEqual(prepare("今日は", table)[1][0].reading, "キョウ")
 
+    def test_domain_name_preserves_display_spelling_and_includes_dot_in_reading(self):
+        text = "example.com\u3092\u8abf\u3079\u307e\u3059\u3002"
+        speech, expected = prepare(text, self.table)
+        self.assertEqual(speech, text)
+        self.assertEqual(expected[0].surface, "example.com")
+        self.assertEqual(expected[0].reading, "\u30a8\u30b0\u30b6\u30f3\u30d7\u30eb\u30c9\u30c3\u30c8\u30b3\u30e0")
+
     def test_example_captions_keep_their_written_spelling(self):
         chapters = json.loads((PLUGIN / "examples/knowledge-graph/story.json").read_text())["chapters"]
         lines = []

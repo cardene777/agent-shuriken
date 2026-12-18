@@ -59,6 +59,8 @@ For several parallel relationships between the same two names, check that the se
 
 ## 5. Rendered video
 
+For `speech-timing`, pause at the end of each line that introduces a relationship. Verify that its named participants and the ink joining them are both visible. In a recap, check the steps shown against the current narration before the next steps appear.
+
 <a id="completed-reading-window"></a>Use `completed-reading-window` for each diagram or essential label that must be read before erasure. Keep the fully marked drawing for at least 0.8 seconds. The diagram once its content is complete and each set of reading labels must remain legible for at least 0.8 seconds or one second per 12 letters or digits in their respective reading targets, whichever is longer. The encoded checks compare the hold's boundary frames to the proof. [OF-126](owner-feedback.md#of-126)
 
 | Point | Review |

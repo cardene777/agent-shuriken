@@ -58,6 +58,8 @@ Let narration set the drawing time. Start and finish the pen work inside the spo
 
 Start a relevant stroke, label or marker within one second of the onset of each spoken line. When a line refers to existing lettering, mark those words as the matching phrase is spoken. A section heading by itself does not cover an explanation. Audit all lines in both voices, using verified speech onsets.
 
+In a new authored drawing, establish both subjects before drawing their connector. Write the connector's label after the ink it names. Write a shared label after both inputs reach the destination. During motion review, inspect the incomplete drawing as well as the finished diagram to catch labels that temporarily float.
+
 Limit a fix to the reported flaw. Run the approved checks on every part, including parts outside the change. The default video check replays every camera transform and compares the decoded video with the proof. Compare every untouched part's completed proof pixels against the approved final-frame reference. Update only the references for parts whose completed artwork the change is meant to alter.
 
 Use the original system Gothic stack (`system-ui, sans-serif`) for board text, including chapter titles, headings, labels, boxes and example sentences. Set the font size and weight for readability and keep at least 4.5:1 contrast. Keep the shared caption bar and its type unchanged.
@@ -93,6 +95,8 @@ Update the pen on every frame at fractional stroke progress. Follow the actual c
 The chapter-one pen pace check and added drawing holds apply to earlier retained-board exports. For new free drawings, use the spoken-time rules above. Reuse verified local WAV clips and use a verified speech boundary when a caption is one part of an existing recording. Compare the decoded audio to those clips and the resting frames to the approved stills.
 
 Identify diagrams and essential labels the viewer must read before erasure. Record them as `readingTargets`. Hold the fully marked drawing for at least 0.8 seconds. Give the diagram and its essential text the greater of 0.8 seconds and one second per 12 letters or digits in their respective reading targets, rounded up to a frame. The diagram's reading time begins once its content is complete. A timed highlight may still be added during that hold. Start the necessary ink earlier in its spoken interval. Check the completed drawing at the start and end of the hold in the encoded video. Leave a visible route when the narration follows a graph edge in reverse. Attach any source of an identity merge to the named person or the answer it supports, independently of the sources for the individual graph edges.
+
+Review each line that introduces a relationship against frames at its spoken phrase and at the end of that line. The named participants and the ink that shows their relationship must be visible by the end of the line. In a recap, show the steps the current line summarizes before introducing the next steps.
 
 Use the shared frame regions when planning the approved drawing's camera. Keep the title and caption legible and clear of the artwork shown at that point.
 

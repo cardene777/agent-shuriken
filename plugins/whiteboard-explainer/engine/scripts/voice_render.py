@@ -179,7 +179,7 @@ def build(root, voice, lines, output):
                             token for word in expected for token in word_phones(word)]:
                         raise ValueError("Speech spelling changes the approved reading")
                 named_readings = {word.surface: table["expected"][word.surface] for word in expected
-                                  if word.surface.isascii() and word.surface.isalpha()
+                                  if re.fullmatch(r"[A-Za-z]+(?:\.[A-Za-z]+)*", word.surface)
                                   and word.surface in table["expected"]}
                 corrections = {**named_readings, **table["overrides"].get(line["text"], {})}
                 expected_phones = " ".join(token for word in expected for token in word_phones(word))

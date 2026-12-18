@@ -161,7 +161,10 @@ try {
   const series = motion?.series ?? readingSeries(chapter.number);
   const timeline = cameraTimeline(geometry, lines, clips, aligned,
     motion && {paths: motion.paths, markers, series, readingHolds: motion.readingHolds,
-      spokenConnectors: motion.spokenConnectors}, annotations, markers, readingTargetsFor(chapter, geometry));
+      spokenConnectors: motion.spokenConnectors,
+      ...(workspace && {connectorLabelsAfterInk: true, sharedArrowLabels: motion.plan.flatMap(part =>
+        (part.arrowLabels ?? []).filter(group => group.placement === 'shared').flatMap(group => group.labels))})},
+    annotations, markers, readingTargetsFor(chapter, geometry));
   const idleLines = spokenInkProblems(timeline.cues, timeline.actions, clips, fps);
   const bindings = motion?.connectorEnds ?? (await json(join(example, 'connector-ends.json')))[chapter.number];
   const roles = await json(join(example, 'box-roles.json'));
@@ -170,6 +173,23 @@ try {
   const clarity = drawingClarityProblems(geometry, bindings);
   if (clarity.problems.length) throw new Error(JSON.stringify(clarity));
   const connectorEnds = checkConnectorEnds(geometry, timeline.actions, bindings);
+  if (workspace) {
+    const actions = new Map(timeline.actions.map(action => [action.part + ':' + action.id, action]));
+    for (const [part, groups] of geometry.entries()) {
+      const action = id => actions.get(part + ':' + id);
+      const requireDrawnBefore = (arrow, label) => {
+        if (!(action(arrow)?.end <= action(label)?.start)) throw new Error('Arrow label precedes its ink: ' + label);
+      };
+      for (const stroke of groups.flatMap(group => group.strokes)) {
+        if (stroke.connector && action(stroke.id + '-label')) requireDrawnBefore(stroke.id, stroke.id + '-label');
+      }
+      for (const group of motion.plan[part]?.arrowLabels ?? []) {
+        if (group.placement === 'shared') {
+          for (const arrow of group.arrows) requireDrawnBefore(arrow, group.labels[0]);
+        }
+      }
+    }
+  }
   const artworkReview = finalDrawingRests(timeline.rests).filter(rest => rest.part !== 0).map(({part, camera}) => {
     const strokes = geometry[part].flatMap(group => group.strokes);
     const heading = strokes.find(stroke => stroke.pageHeading !== undefined);

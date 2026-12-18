@@ -24,8 +24,8 @@ const at = (file, index, fps) => execFileSync('ffmpeg', ['-nostdin', '-v', 'erro
   '-i', file, '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
 {maxBuffer: width * height * 3 + 4096});
 
-function checkFreeDrawingVideo(file, review, chapter, voice) {
-  const scriptTerms = checkProjectTerms(join(__dirname, '..'), true);
+function checkFreeDrawingVideo(file, review, chapter, voice, project = join(__dirname, '..'), expectedReadingGroups) {
+  const scriptTerms = checkProjectTerms(project, true);
   const report = json(file + '.narration.json');
   const {fps, cues, clips, freeDrawing} = report;
   const proofName = voiceVideoName(`ch${chapter.number}-free-motion.mp4`, voice).slice(0, -4);
@@ -41,7 +41,9 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     if (JSON.stringify(plan[key]) !== JSON.stringify(freeDrawing[key])) throw new Error('Unreviewed ' + key);
   }
   if (plan.readingOrder || freeDrawing.readingOrder) {
-    if (!plan.readingOrder?.groups || plan.readingOrder.problems.length || !Array.isArray(plan.headingsAudit) ||
+    const groups = plan.readingOrder?.groups;
+    const correctGroups = expectedReadingGroups === undefined ? groups > 0 : groups === expectedReadingGroups;
+    if (!correctGroups || plan.readingOrder.problems.length || !Array.isArray(plan.headingsAudit) ||
         plan.headingsAudit.length || JSON.stringify(plan.readingOrder) !== JSON.stringify(freeDrawing.readingOrder) ||
         JSON.stringify(plan.headingsAudit) !== JSON.stringify(freeDrawing.headingsAudit)) {
       throw new Error('Missing or failing reading-order and heading review');
@@ -67,7 +69,8 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
       JSON.stringify(plan.nodeAudit) !== JSON.stringify(freeDrawing.nodeAudit)) {
     throw new Error('Missing or failing visible box grouping audit');
   }
-  if (!Array.isArray(plan.listBullets) || (chapter.number === 3 && !plan.listBullets.length) ||
+  if (!Array.isArray(plan.listBullets) ||
+      (project === join(__dirname, '..') && chapter.number === 3 && !plan.listBullets.length) ||
       plan.listBullets.some(count => !Number.isInteger(count) || count < 2)) {
     throw new Error('Missing proof of the stacked board lists');
   }
@@ -87,7 +90,7 @@ function checkFreeDrawingVideo(file, review, chapter, voice) {
     throw new Error('Unverified camera transform or pull-back during narration');
   }
   const finalRests = finalDrawingRests(rests);
-  const expectedFinals = json(join(__dirname, '..', 'approved-final-frames.json'))[chapter.number];
+  const expectedFinals = json(join(project, 'approved-final-frames.json'))[chapter.number];
   const unchangedFinals = verifyFinalDrawings(folder, rests, expectedFinals);
   if (unchangedFinals !== plan.unchangedFinals || unchangedFinals !== cameraProof.plans.length) {
     throw new Error('Incomplete comparison with approved final frames');
