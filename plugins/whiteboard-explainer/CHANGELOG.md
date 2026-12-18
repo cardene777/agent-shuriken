@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep Japanese particles with the preceding text when wrapping chapter titles.
+
 - Require complete sentences in still captions so speech split at a comma fails the editorial check.
 
 - Let topic explainers cite local implementation files and apply the privacy audit to chapters that cite them.

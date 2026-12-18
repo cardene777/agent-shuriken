@@ -789,6 +789,16 @@ try {
       assert.match(checkBoardContent(narrated, {ink: [long]}, range).join(' '), /short board label/);
     `], example);
   });
+  await check('chapter title wrapping keeps particles on the preceding line', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {titleLines} = require('./scripts/board-model.cjs');
+      const title = '語と意味の2つで探して順位をまとめる';
+      const lines = titleLines({title}).filter(line => line.role === 'title').map(line => line.text);
+      assert.ok(lines.every(line => !/^(?:から|まで|より|[をにがはのとでへもや])/u.test(line)));
+      assert.deepEqual(lines, ['語と意味の2つで探して順位を', 'まとめる']);
+    `], example);
+  });
   await check('the chapter title opens the video and scene headings stay in the scene list', () => {
     const verifyTitles = `
       const assert = require('node:assert/strict');

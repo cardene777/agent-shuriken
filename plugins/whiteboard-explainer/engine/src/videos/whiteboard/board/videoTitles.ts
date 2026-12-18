@@ -40,6 +40,7 @@ type Title = ReturnType<typeof titleBoards>['opening'];
 
 const words = new Intl.Segmenter('ja', {granularity: 'word'});
 const lineStartPunctuation = /^[\u3001\u3002\u300d\u300f\uff09\uff01\uff1f,.!?)]/u;
+const lineStartParticle = /^(?:から|まで|より|[をにがはのとでへもや])/u;
 
 function wrap(text: string, limit: number) {
   const lines: string[] = [];
@@ -51,12 +52,20 @@ function wrap(text: string, limit: number) {
     while (end > 1 && lineStartPunctuation.test(chars[end])) end--;
     const hardBreak = chars.slice(0, end).join('').length;
     let cut = hardBreak;
-    for (const {index} of words.segment(rest)) {
+    let afterParticle = -1;
+    for (const {index, segment} of words.segment(rest)) {
       if (index > hardBreak) break;
       const left = rest.slice(0, index).trimEnd();
       const right = rest.slice(index).trimStart();
-      if (writingWidth(left, 1) >= limit / 2 && writingWidth(right, 1) >= 5 &&
-          !lineStartPunctuation.test(right)) cut = index;
+      if (writingWidth(left, 1) < limit / 2 || lineStartPunctuation.test(right)) continue;
+      if (writingWidth(right, 1) < 5 && index !== afterParticle) continue;
+      const particle = right.match(lineStartParticle)?.[0];
+      if (particle) {
+        // Attaching a standalone particle can leave a final word shorter than the usual minimum.
+        if (segment === particle) afterParticle = index + segment.length;
+        continue;
+      }
+      cut = index;
     }
     lines.push(rest.slice(0, cut).trimEnd());
     rest = rest.slice(cut).trimStart();
