@@ -80,7 +80,7 @@ function teaserIndex(lines, cue, emphasis) {
   if (typeof cue !== 'string') throw new Error('Declare a single chapter teaser cue');
   const index = lines.findIndex(line => line.id === cue);
   const text = lines[index]?.text ?? '';
-  const teaser = /^(?:次の章では|第[0-9０-９]+章で見ます)|(?:次の章では|第[0-9０-９]+章で見ます)[。！？]?$/u;
+  const teaser = /^(?:\u6b21\u306e\u7ae0\u3067\u306f|\u7b2c[0-9０-９]+\u7ae0\u3067\u898b\u307e\u3059)|(?:\u6b21\u306e\u7ae0\u3067\u306f|\u7b2c[0-9０-９]+\u7ae0\u3067\u898b\u307e\u3059)[。！？]?$/u;
   if (index < 1 || !teaser.test(text) ||
       (index !== lines.length - 1 && emphasis[cue]?.carryFrom !== lines[index - 1].id)) {
     throw new Error('A chapter teaser must end the chapter or carry the preceding emphasis: ' + cue);

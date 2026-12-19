@@ -40,7 +40,7 @@ type Title = ReturnType<typeof titleBoards>['opening'];
 
 const words = new Intl.Segmenter('ja', {granularity: 'word'});
 const lineStartPunctuation = /^[\u3001\u3002\u300d\u300f\uff09\uff01\uff1f,.!?)]/u;
-const lineStartParticle = /^(?:から|まで|より|[をにがはのとでへもや])/u;
+const lineStartParticle = /^(?:\u304b\u3089|\u307e\u3067|\u3088\u308a|[\u3092\u306b\u304c\u306f\u306e\u3068\u3067\u3078\u3082\u3084])/u;
 
 function wrap(text: string, limit: number) {
   const lines: string[] = [];

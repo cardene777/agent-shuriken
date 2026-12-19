@@ -12,7 +12,7 @@ function checkStillCopy(lines, headingsAndLabels, aliases = {}) {
     }
     if (sentenceBoundary.test(text)) throw new Error(id + ': use one sentence per cue');
     if (pictureCommentary.test(text)) throw new Error(id + ': explain the subject instead of describing the diagram');
-    if (/(?:ある|元の|先行の)(?:論文|研究|事例)(?:では|によると)/u.test(text)) {
+    if (/(?:\u3042\u308b|\u5143\u306e|\u5148\u884c\u306e)(?:\u8ad6\u6587|\u7814\u7a76|\u4e8b\u4f8b)(?:\u3067\u306f|\u306b\u3088\u308b\u3068)/u.test(text)) {
       throw new Error(id + ': name the source instead of introducing an unnamed study');
     }
     const count = text.match(kanjiCount)?.[0];

@@ -19,7 +19,7 @@ test('a declared explanation order completes each pair with its arrow before the
 });
 
 test('one final next-chapter teaser can hold completed ink without exempting a teaching cue', () => {
-  const lines = [{id: 'recap', text: 'まとめを見ます。'}, {id: 'hint', text: '次の章では、別の例を見ます。'}];
+  const lines = [{id: 'recap', text: '\u307e\u3068\u3081\u3092\u898b\u307e\u3059。'}, {id: 'hint', text: '\u6b21\u306e\u7ae0\u3067\u306f、\u5225\u306e\u4f8b\u3092\u898b\u307e\u3059。'}];
   const geometry = [[{id: 'board', strokes: [{id: 'drawing'}]}]];
   const paths = [{lines: [['recap', 'board'], ['hint']]}];
   const plan = spokenInkPlan(geometry, paths, {}, [], {}, {closingTeaser: 'hint', lines});
@@ -34,9 +34,9 @@ test('one final next-chapter teaser can hold completed ink without exempting a t
   assert.throws(() => spokenInkPlan(geometry, paths, {}, [], {}, {closingTeaser: ['recap', 'hint'], lines}),
     /single chapter teaser/u);
   assert.throws(() => spokenInkPlan(geometry, paths, {}, [], {},
-    {closingTeaser: 'hint', lines: [...lines, {id: 'extra', text: '説明に戻ります。'}]}), /must end the chapter/u);
+    {closingTeaser: 'hint', lines: [...lines, {id: 'extra', text: '\u8aac\u660e\u306b\u623b\u308a\u307e\u3059。'}]}), /must end the chapter/u);
   assert.throws(() => spokenInkPlan(geometry, paths, {}, [], {},
-    {closingTeaser: 'hint', lines: [lines[0], {...lines[1], text: 'この説明を続けます。'}]}), /must end the chapter/u);
+    {closingTeaser: 'hint', lines: [lines[0], {...lines[1], text: '\u3053\u306e\u8aac\u660e\u3092\u7d9a\u3051\u307e\u3059。'}]}), /must end the chapter/u);
   assert.throws(() => spokenInkProblems(cues, drawing.concat({part: 0, id: 'extra', start: 72, end: 78}),
     clips, 30, [], {}, plan.teaser), /preceding completed drawing/u);
 });
@@ -46,22 +46,22 @@ test('a nonfinal chapter teaser must continue the preceding emphasis on the same
   const paths = [{lines: [['intro', 'board'], ['recap'], ['hint'], ['final']]}];
   const emphasis = {recap: {targets: ['board'], reason: 'Explain the diagram'},
     hint: {targets: ['board'], reason: 'Continue the same diagram', carryFrom: 'recap'}};
-  const lines = [{id: 'intro', text: '図を描きます。'}, {id: 'recap', text: '同じ図を振り返ります。'},
-    {id: 'hint', text: 'この使い方は第3章で見ます。'}, {id: 'final', text: '最後に確かめます。'}];
+  const lines = [{id: 'intro', text: '\u56f3\u3092\u63cf\u304d\u307e\u3059。'}, {id: 'recap', text: '\u540c\u3058\u56f3\u3092\u632f\u308a\u8fd4\u308a\u307e\u3059。'},
+    {id: 'hint', text: '\u3053\u306e\u4f7f\u3044\u65b9\u306f\u7b2c3\u7ae0\u3067\u898b\u307e\u3059。'}, {id: 'final', text: '\u6700\u5f8c\u306b\u78ba\u304b\u3081\u307e\u3059。'}];
   const plan = spokenInkPlan(geometry, paths, {}, [], emphasis, {closingTeaser: 'hint', lines});
   assert.deepEqual(plan.teaser, {cue: 'hint', part: 0, needs: ['drawing']});
   assert.deepEqual(plan.missing.map(({id}) => id), ['final']);
 });
 
 test('unverified takes require explicit preview permission and remain distinguishable from transcription', () => {
-  const clip = {text: '文章を読みます。', trials: [{status: 'mismatch'}], acoustic: {status: 'mismatch'}};
+  const clip = {text: '\u6587\u7ae0\u3092\u8aad\u307f\u307e\u3059。', trials: [{status: 'mismatch'}], acoustic: {status: 'mismatch'}};
   assert.throws(() => narrationQuality({cue: clip}), /Incorrect verified clip/u);
   assert.deepEqual(narrationQuality({cue: clip}, {allowUnverified: true}),
     {transcription: [], unverified: ['cue']});
   const transcript = {...clip, acoustic: {status: 'transcription', transcription: {
-    source: 'offline', transcription: '文章を読みます', targets: ['文章'], accepted: true}}};
+    source: 'offline', transcription: '\u6587\u7ae0\u3092\u8aad\u307f\u307e\u3059', targets: ['\u6587\u7ae0'], accepted: true}}};
   assert.deepEqual(narrationQuality({cue: transcript}), {transcription: ['cue'], unverified: []});
-  transcript.acoustic.transcription.targets = ['別の語'];
+  transcript.acoustic.transcription.targets = ['\u5225\u306e\u8a9e'];
   assert.throws(() => narrationQuality({cue: transcript}), /Incorrect verified clip/u);
 });
 
@@ -128,9 +128,9 @@ test('temporary emphasis names completed existing ink and lasts only for the spo
   assert.deepEqual(spokenInkProblems(cues, [action], clips, 30, [window]), []);
   assert.throws(() => spokenInkProblems(cues, [action], clips, 30, [{...window, end: 148}]), /outside speech/u);
   assert.throws(() => spokenInkProblems(cues, [{...action, end: 64}], clips, 30, [window]), /precedes its target/u);
-  const text = {recall: {...clips.recall, text: '一方、検索だけと比べます。'}};
-  const exact = {recall: {'検索だけ': [1.5, 2.3]}};
-  const phrase = {...window, phrase: '検索だけ', start: 105, end: 129};
+  const text = {recall: {...clips.recall, text: '\u4e00\u65b9、\u691c\u7d22\u3060\u3051\u3068\u6bd4\u3079\u307e\u3059。'}};
+  const exact = {recall: {'\u691c\u7d22\u3060\u3051': [1.5, 2.3]}};
+  const phrase = {...window, phrase: '\u691c\u7d22\u3060\u3051', start: 105, end: 129};
   assert.deepEqual(spokenInkProblems(cues, [action], text, 30, [phrase], exact), []);
   assert.throws(() => spokenInkProblems(cues, [action], text, 30, [phrase]), /no verified phrase timing/u);
 });

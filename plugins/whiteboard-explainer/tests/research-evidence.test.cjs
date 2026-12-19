@@ -45,7 +45,7 @@ test('the linked still and spoken study need their named attribution and measure
 });
 
 test('an unnamed introduction to a study fails even after a transition phrase', () => {
-  assert.throws(() => checkStillCopy([{id: 'c1', text: '一方、元の論文では精度が上がりました。'}], []),
+  assert.throws(() => checkStillCopy([{id: 'c1', text: '\u4e00\u65b9、\u5143\u306e\u8ad6\u6587\u3067\u306f\u7cbe\u5ea6\u304c\u4e0a\u304c\u308a\u307e\u3057\u305f。'}], []),
     /unnamed study/);
-  assert.doesNotThrow(() => checkStillCopy([{id: 'c1', text: '田中らの2024年の論文では、精度が上がりました。'}], []));
+  assert.doesNotThrow(() => checkStillCopy([{id: 'c1', text: '\u7530\u4e2d\u3089\u306e2024\u5e74\u306e\u8ad6\u6587\u3067\u306f、\u7cbe\u5ea6\u304c\u4e0a\u304c\u308a\u307e\u3057\u305f。'}], []));
 });

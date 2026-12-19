@@ -45,6 +45,7 @@ npm run stills
 
 - [ホワイトボード解説](skills/whiteboard-explainer/SKILL.md)は、話の順と板を作り、確認用のページを書き出します。
 - [ホワイトボード確認](skills/whiteboard-review/SKILL.md)は、構成と字幕ごとの静止画を調べます。
+- [イラストの作成](skills/whiteboard-illustration-creation/SKILL.md)は、新しい絵の候補を作り、線に変換して、確認を通した絵を登録します。
 
 ## 必要な道具と扱うデータ
 

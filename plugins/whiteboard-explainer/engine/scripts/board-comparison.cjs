@@ -29,7 +29,7 @@ function comparisonMarks(chart, x, y, width) {
           ['text-left', valueText, x + width - valueWidth(valueText), rowY - 37, valueSize]];
       }),
       ['scope', `M ${x - 13} ${y - 106} V ${y + 258} H ${x + width}`, 'thing'],
-      txt('0から' + maximum + unit, x + width - 130, y + 294, 38)];
+      txt('0\u304b\u3089' + maximum + unit, x + width - 130, y + 294, 38)];
   }
   const {minimum, maximum, lower, upper, mean, title, unit = ''} = chart;
   if (chart.kind !== 'interval' || !title ||
@@ -45,7 +45,7 @@ function comparisonMarks(chart, x, y, width) {
     horizontal(at(lower), y, at(upper), 'place'),
     tick(lower, y - 17, 34, 'place'), tick(upper, y - 17, 34, 'place'),
     tick(mean, y - 14, 28, 'place'), txt(signed(lower), at(lower), y - 49),
-    txt(signed(upper), at(upper), y - 49), txt('平均 ' + signed(mean) + unit, at(mean), y - 49)];
+    txt(signed(upper), at(upper), y - 49), txt('\u5e73\u5747 ' + signed(mean) + unit, at(mean), y - 49)];
 }
 
 function checkComparisonMarks(chart, marks) {

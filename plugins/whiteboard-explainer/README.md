@@ -33,6 +33,7 @@ For Japanese narration, install uv and FFmpeg (including ffprobe), start AivisSp
 
 - [Whiteboard Explainer](skills/whiteboard-explainer/SKILL.md) plans the story, builds the boards, and writes the review page.
 - [Whiteboard Review](skills/whiteboard-review/SKILL.md) checks the outline and each caption still.
+- [Whiteboard Illustration Creation](skills/whiteboard-illustration-creation/SKILL.md) draws, traces and reviews new illustration parts before registration.
 
 ## Requirements and data
 

@@ -26,7 +26,7 @@ Run `node setup-runtime.mjs <workspace>` to reuse the shared Node installation. 
 Run `node render-explainer-stills.mjs <workspace>` to generate the stills and one `review/index.html`. Run it again with `--check` after reviews. That command compares the actual illustrations and transcript with the reviewed files. Share this page before proceeding.
 
 Set the project title in `intake.json` under `review.title`. Use `review.chapters` keyed by chapter ID for method names (`tags`), representative page number (`representative`) and sentence number within the closing page (`recap`). Page and sentence numbers start at 1. The review dropdown uses the full chapter title and shows the still count beside each chapter. Use `review.sources` keyed by the sources already cited in the plan to add their verified `label`, `publisher`, `year`, `tested` and `result` strings. Cite only details already confirmed in the evidence report or narration. After changing the presentation or adding delivered videos, run with `--review-only` to regenerate the index without rewriting the stills or the chapter approval pages.
-Set an optional one-sentence `review.chapters.<id>.summary` for the overview card. Otherwise the card uses the selected closing sentence (the first by default) without an opening 「まとめると、」.
+Set an optional one-sentence `review.chapters.<id>.summary` for the overview card. Otherwise the card uses the selected closing sentence (the first by default) with the Japanese recap lead-in removed.
 
 ## After the owner approves the stills
 

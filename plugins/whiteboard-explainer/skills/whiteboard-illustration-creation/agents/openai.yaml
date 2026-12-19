@@ -1,0 +1,7 @@
+interface:
+  display_name: "Whiteboard Illustration Creation"
+  short_description: "Create and review a new part for a whiteboard drawing."
+  default_prompt: "Use $whiteboard-illustration-creation to draw and review a new part for this whiteboard."
+
+policy:
+  allow_implicit_invocation: true

@@ -6,6 +6,7 @@
 - Share the Node and voice installations across projects and clear render intermediates on exit or before the next run.
 - Keep one registration per illustration while preserving the rendered strokes and gallery order.
 - Use one chapter player and three-column still grid for still review and delivered video, with speed controls, section numbers and full chapter titles.
+- List the skill for creating and reviewing illustration parts in both agent catalogs and readmes.
 
 - Keep Japanese particles with the preceding text when wrapping chapter titles.
 
