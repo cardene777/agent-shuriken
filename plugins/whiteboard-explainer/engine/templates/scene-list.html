@@ -18,6 +18,7 @@
   .section-heading .section-title,.toc a > span:last-child{min-width:0;word-break:normal;line-break:strict;text-wrap:balance;overflow-wrap:anywhere}
   .section-title:lang(ja),.toc a > span:last-child:lang(ja){word-break:auto-phrase}
   .section-title[data-word-break],.toc a > span[data-word-break]:last-child{word-break:keep-all}
+  .japanese-compound{white-space:nowrap}
   h4{font-size:.82rem;font-weight:650;font-variant-numeric:tabular-nums;color:var(--accent)}
   .number{color:var(--accent);font-weight:700;margin-right:.5em}
   .point{margin-top:6px;max-width:68ch;color:var(--secondary);font-size:.93rem}
@@ -424,16 +425,41 @@
   const sectionTitleSelector = '.section-heading .section-title';
   const sidebarTitleSelector = 'a[data-scope="scene"] > span:last-child';
   const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja') : null;
-  function addJapaneseWordBreaks() {
-    if (!graphemes) return;
-    const words = new Intl.Segmenter('ja', {granularity: 'word'});
+  const words = graphemes && new Intl.Segmenter('ja', {granularity: 'word'});
+  const compoundWord = /\p{Script=Han}+\p{Script=Hiragana}+\p{Script=Han}+/u;
+
+  function japaneseCompounds(value) {
+    const tokens = words ? [...words.segment(value)] : [];
+    const ranges = tokens.filter(({segment}) => compoundWord.test(segment))
+      .map(({index, segment}) => ({start: index, end: index + segment.length}));
+    // The dictionary can split inflected compounds. Join a stem ending in
+    // okurigana to the next kanji and its okurigana, across no particle or clause ending.
+    const runs = [...value.matchAll(/\p{Script=Han}+|\p{Script=Hiragana}+/gu)];
+    const stemEnd = /[\u3044\u3048\u304d\u304e\u3051\u3052\u3057\u3058\u305b\u3061\u3066\u306d\u3073\u3079\u307f\u3081\u308a\u308c]$/u;
+    const boundary = /(?:\u304c|\u3092|\u306f|\u306e|\u3078|\u3082|\u3084|\u306b|\u3068|\u3067|\u304b\u3089|\u307e\u3067|\u3088\u308a)$/u;
+    for (let i = 0; i + 3 < runs.length; i++) {
+      const [left, join, right, tail] = runs.slice(i, i + 4);
+      if (!/\p{Script=Han}/u.test(left[0]) || !/\p{Script=Han}/u.test(right[0]) ||
+          tail.index !== right.index + right[0].length || join.index !== left.index + left[0].length ||
+          right.index !== join.index + join[0].length || !stemEnd.test(join[0]) || boundary.test(join[0])) continue;
+      const start = left.index;
+      const end = tail.index + tail[0].length;
+      if (!ranges.some(range => start < range.end && range.start < end)) ranges.push({start, end});
+    }
+    return ranges.sort((a, b) => a.start - b.start);
+  }
+
+  function addJapaneseWordBreaks(fallback = !CSS.supports('word-break', 'auto-phrase')) {
     const titles = document.querySelectorAll(sectionTitleSelector + ', #toc ' + sidebarTitleSelector);
     for (const title of titles) {
       if (!title.matches(':lang(ja)')) continue;
+      const value = title.textContent;
+      const compounds = japaneseCompounds(value);
       const groups = [];
-      for (const {segment, isWordLike} of words.segment(title.textContent)) {
-        // Keep punctuation and short Japanese particles with the preceding word.
-        if (groups.length && (!isWordLike || /^[\u3041-\u3096]$/u.test(segment))) {
+      for (const {segment, isWordLike} of fallback && words ? words.segment(value) : []) {
+        // A separately segmented kana suffix still belongs to the preceding kanji.
+        const followsKanji = /\p{Script=Han}$/u.test(groups.at(-1) ?? '') && /^\p{Script=Hiragana}+$/u.test(segment);
+        if (groups.length && (followsKanji || !isWordLike || /^[\u3041-\u3096]$/u.test(segment))) {
           groups[groups.length - 1] += segment;
         } else {
           groups.push(segment);
@@ -443,16 +469,43 @@
         const tail = groups.pop();
         groups[groups.length - 1] += tail;
       }
-      title.replaceChildren(...groups.flatMap((group, index) => index ? [document.createElement('wbr'), group] : [group]));
-      title.dataset.wordBreak = '';
+      const breaks = [];
+      let offset = 0;
+      for (const group of groups.slice(0, -1)) {
+        offset += group.length;
+        if (!compounds.some(({start, end}) => start < offset && offset < end)) breaks.push(offset);
+      }
+      const content = document.createDocumentFragment();
+      let cursor = 0;
+      function appendText(end) {
+        while (breaks.length && breaks[0] <= end) {
+          const cut = breaks.shift();
+          content.append(value.slice(cursor, cut), document.createElement('wbr'));
+          cursor = cut;
+        }
+        content.append(value.slice(cursor, end));
+        cursor = end;
+      }
+      for (const {start, end} of compounds) {
+        appendText(start);
+        const word = document.createElement('span');
+        word.className = 'japanese-compound';
+        word.textContent = value.slice(start, end);
+        content.append(word);
+        cursor = end;
+      }
+      appendText(value.length);
+      title.replaceChildren(content);
+      title.toggleAttribute('data-word-break', fallback && Boolean(words));
     }
   }
-  if (!CSS.supports('word-break', 'auto-phrase')) addJapaneseWordBreaks();
+  addJapaneseWordBreaks();
 
   function titleLineBoxes(title) {
     const lines = [];
     const nodes = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
+    let origin = 0;
     for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
       const segments = graphemes?.segment(node.data) ?? [...node.data].map(segment => ({segment}));
       let offset = 0;
@@ -467,10 +520,13 @@
         if (line && Math.abs(rect.top - line.top) < 2) {
           line.left = Math.min(line.left, rect.left);
           line.length++;
+          line.end = origin + offset;
         } else {
-          lines.push({top: rect.top, left: rect.left, length: 1});
+          lines.push({top: rect.top, left: rect.left, length: 1,
+            start: origin + offset - segment.length, end: origin + offset});
         }
       }
+      origin += node.data.length;
     }
     return lines;
   }
@@ -504,9 +560,16 @@
     }
     const {group} = sceneMenus.get(active.dataset.chapter);
     for (const title of [...active.querySelectorAll(sectionTitleSelector), ...group.querySelectorAll(sidebarTitleSelector)]) {
+      if (!title.matches(':lang(ja)')) continue;
       const lines = titleLineBoxes(title);
-      if (title.matches(':lang(ja)') && lines.length > 1 && lines.at(-1).length < 3) {
+      if (lines.length > 1 && lines.at(-1).length < 3) {
         problems.push('Short last line in Japanese title: ' + title.textContent.trim());
+      }
+      const compounds = japaneseCompounds(title.textContent);
+      for (const {start, end} of compounds) {
+        if (lines.slice(1).some(line => start < line.start && line.start < end)) {
+          problems.push('Line break inside Japanese compound: ' + title.textContent.slice(start, end));
+        }
       }
     }
     const sectionGrid = active.querySelector('.section-stills');

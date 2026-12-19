@@ -195,7 +195,8 @@ try {
     const {openBrowser} = projectRequire('@remotion/renderer');
     const chapter = {id: 'sample', number: 1, title: '公開された文献と手元の実装から仕組みを正確に説明する方法', sources: []};
     const lines = [1, 2, 3, 4].map(n => ({id:'cue-' + n, text:'Spoken line '.repeat(n)}));
-    const plan = lines.map(({id}, i) => ({lines:[id], title:(i + 1) + 'つの文書を並べて異なる答えを見つける'}));
+    const compounds = ['\u554f\u3044\u5408\u308f\u305b', '\u7d44\u307f\u5408\u308f\u305b', '\u53d6\u308a\u51fa\u3059', '\u66f8\u304d\u63db\u3048\u308b'];
+    const plan = lines.map(({id}, i) => ({lines:[id], title:(i + 1) + 'つの文書にある' + compounds[i] + 'の方法を見つける'}));
     const images = plan.map((part, i) => ({part, file:`ch1-free-drawing/part-${i + 1}.svg`,
       digest:'a'.repeat(64), spoken:[lines[i].text]}));
     const file = path.join(scratch, 'layout-review.html');
@@ -225,6 +226,28 @@ try {
         });
         assert.deepEqual(wrapping.clean, []);
         assert.match(wrapping.shortTail.join(' '), /Short last line in Japanese title/);
+        const compoundWrapping = await page.evaluate(() => {
+          const titles = '.section-title, #toc a[data-scope="scene"] > span:last-child';
+          const before = [...document.querySelectorAll(titles)].map(title => title.textContent);
+          const nativeWords = [...document.querySelectorAll('.japanese-compound')].map(word => word.textContent);
+          addJapaneseWordBreaks(true);
+          const after = [...document.querySelectorAll(titles)].map(title => title.textContent);
+          const fallbackWords = [...document.querySelectorAll('.japanese-compound')].map(word => word.textContent);
+          const clean = chapterLayoutProblems();
+          const word = document.querySelector('.section-title .japanese-compound');
+          const value = word.textContent;
+          word.replaceWith(value.slice(0, 2), document.createElement('br'), value.slice(2));
+          const broken = chapterLayoutProblems();
+          addJapaneseWordBreaks(false);
+          return {before, after, nativeWords, fallbackWords, clean, broken};
+        });
+        assert.deepEqual(compoundWrapping.before, compoundWrapping.after);
+        for (const word of compounds) {
+          assert.ok(compoundWrapping.nativeWords.includes(word));
+          assert.ok(compoundWrapping.fallbackWords.includes(word));
+        }
+        assert.deepEqual(compoundWrapping.clean, []);
+        assert.match(compoundWrapping.broken.join(' '), /Line break inside Japanese compound/);
       }
       await page.setViewport({width:1440,height:900,deviceScaleFactor:1});
       const results = await page.evaluate(() => {
