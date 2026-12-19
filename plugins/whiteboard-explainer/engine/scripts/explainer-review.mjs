@@ -89,7 +89,7 @@ const optionList = chapters => [overview, ...chapters.map((chapter, i) =>
 const sourceLink = (source, text) => source.url ? `<a href="${escape(source.url)}">${escape(text)}</a>` : escape(text);
 const sourceLabel = ({label, year}) => year ? `${label} (${year})` : label;
 const partName = (part, index) => part.title || `場面 ${index + 1}`;
-const stillFigure = (page, title, number, sources) => `<figure><a href="${pathLink(page.file)}" data-still><img src="${pathLink(page.file)}" width="1920" height="1080" loading="lazy" alt="${escape(title)}" data-sha256="${page.digest}"></a><figcaption><h3><span class="number">${number}</span> ${escape(title)}</h3><ol class="still-lines">${page.spoken.map(line => `<li>${escape(line)}</li>`).join('')}</ol>${page.sources.length ? `<ul class="sources still-sources">${page.sources.map(id => {
+const stillFigure = (page, title, number, sources) => `<figure><a href="${pathLink(page.file)}" data-still><img src="${pathLink(page.file)}" width="1920" height="1080" loading="lazy" alt="${escape(title)}" data-sha256="${page.digest}"></a><figcaption><h3 class="section-heading"><span class="number">${number}</span> <span class="section-title">${escape(title)}</span></h3><ol class="still-lines">${page.spoken.map(line => `<li>${escape(line)}</li>`).join('')}</ol>${page.sources.length ? `<ul class="sources still-sources">${page.sources.map(id => {
   const source = sources.find(source => source.id === id);
   return `<li>${sourceLink(source, sourceLabel(source))}</li>`;
 }).join('')}</ul>` : ''}</figcaption></figure>`;

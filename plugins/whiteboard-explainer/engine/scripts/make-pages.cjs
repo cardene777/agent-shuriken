@@ -273,7 +273,8 @@ function writeSceneList(story, requireNarration = false) {
         '></a><figcaption><h4>' + time + '</h4><p>' +
         (caption.narration ? escape(caption.narration) : sentence(caption.text)) + '</p></figcaption></figure>';
     }).join('');
-    return '<article id="scene-' + scene.id + '"><h3>' + numbered(scene.number, scene.title) + '</h3>' +
+    return '<article id="scene-' + scene.id + '"><h3 class="section-heading"><span class="number">' +
+      scene.number + '</span> <span class="section-title">' + heading(scene.title) + '</span></h3>' +
       point(scene.point) + '<div class="stills">' + stills + '</div></article>';
   };
   const panels = visible.map((chapter, i) => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '"' + (i ? ' hidden' : '') + '>' +

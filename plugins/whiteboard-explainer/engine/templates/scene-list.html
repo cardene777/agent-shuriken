@@ -13,6 +13,11 @@
   h1{font-size:clamp(1.18rem,2.3vw,1.56rem);line-height:1.35;letter-spacing:-.03em}
   h2{font-size:clamp(1.45rem,3vw,2rem);line-height:1.25;letter-spacing:-.025em}
   h3{font-size:1.15rem;line-height:1.4}
+  .section-heading{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start;gap:.5em}
+  .section-heading .number{margin:0;white-space:nowrap}
+  .section-heading .section-title,.toc a > span:last-child{min-width:0;word-break:normal;line-break:strict;text-wrap:balance;overflow-wrap:anywhere}
+  .section-title:lang(ja),.toc a > span:last-child:lang(ja){word-break:auto-phrase}
+  .section-title[data-word-break],.toc a > span[data-word-break]:last-child{word-break:keep-all}
   h4{font-size:.82rem;font-weight:650;font-variant-numeric:tabular-nums;color:var(--accent)}
   .number{color:var(--accent);font-weight:700;margin-right:.5em}
   .point{margin-top:6px;max-width:68ch;color:var(--secondary);font-size:.93rem}
@@ -42,8 +47,8 @@
   .toc{max-height:calc(100vh - 40px);overflow:auto;background:#fff;border:1px solid var(--border);border-radius:16px;padding:17px 12px 12px;box-shadow:var(--shadow)}
   .toc h2{font-weight:700;font-size:.94rem;letter-spacing:0;padding:0 8px 13px;margin:0 0 7px;border-bottom:1px solid var(--border)}
   .toc ol{list-style:none;margin:0;padding:0}
-  .toc a{display:flex;align-items:center;gap:10px;min-height:38px;padding:7px 8px;border-radius:8px;color:var(--secondary);text-decoration:none;overflow-wrap:anywhere;font-size:.86rem}
-  .scene-marker{width:7px;height:7px;flex:none;border-radius:50%;background:#b8b7c5}
+  .toc a{display:flex;align-items:start;gap:10px;min-height:38px;padding:7px 8px;border-radius:8px;color:var(--secondary);text-decoration:none;font-size:.86rem}
+  .scene-marker{width:7px;height:7px;flex:none;margin-top:calc((1lh - 7px)/2);border-radius:50%;background:#b8b7c5}
   .toc a:hover{background:var(--band);color:inherit}
   .toc a:hover .scene-marker,.toc a[aria-current] .scene-marker{background:var(--accent)}
   .toc a[aria-current]{background:var(--tint);color:#4338b8;font-weight:680}
@@ -416,6 +421,60 @@
   window.addEventListener('popstate', () => jump(location.hash));
   jump(location.hash);
 
+  const sectionTitleSelector = '.section-heading .section-title';
+  const sidebarTitleSelector = 'a[data-scope="scene"] > span:last-child';
+  const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja') : null;
+  function addJapaneseWordBreaks() {
+    if (!graphemes) return;
+    const words = new Intl.Segmenter('ja', {granularity: 'word'});
+    const titles = document.querySelectorAll(sectionTitleSelector + ', #toc ' + sidebarTitleSelector);
+    for (const title of titles) {
+      if (!title.matches(':lang(ja)')) continue;
+      const groups = [];
+      for (const {segment, isWordLike} of words.segment(title.textContent)) {
+        // Keep punctuation and short Japanese particles with the preceding word.
+        if (groups.length && (!isWordLike || /^[\u3041-\u3096]$/u.test(segment))) {
+          groups[groups.length - 1] += segment;
+        } else {
+          groups.push(segment);
+        }
+      }
+      if (groups.length > 1 && [...graphemes.segment(groups.at(-1).trim())].length < 3) {
+        const tail = groups.pop();
+        groups[groups.length - 1] += tail;
+      }
+      title.replaceChildren(...groups.flatMap((group, index) => index ? [document.createElement('wbr'), group] : [group]));
+      title.dataset.wordBreak = '';
+    }
+  }
+  if (!CSS.supports('word-break', 'auto-phrase')) addJapaneseWordBreaks();
+
+  function titleLineBoxes(title) {
+    const lines = [];
+    const nodes = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+      const segments = graphemes?.segment(node.data) ?? [...node.data].map(segment => ({segment}));
+      let offset = 0;
+      for (const {segment} of segments) {
+        range.setStart(node, offset);
+        offset += segment.length;
+        range.setEnd(node, offset);
+        if (!segment.trim()) continue;
+        const rect = range.getBoundingClientRect();
+        if (!rect.width) continue;
+        const line = lines.at(-1);
+        if (line && Math.abs(rect.top - line.top) < 2) {
+          line.left = Math.min(line.left, rect.left);
+          line.length++;
+        } else {
+          lines.push({top: rect.top, left: rect.left, length: 1});
+        }
+      }
+    }
+    return lines;
+  }
+
   function chapterLayoutProblems() {
     const problems = [];
     const active = sections.find(section => !section.hidden);
@@ -430,11 +489,24 @@
     const articles = [...active.querySelectorAll('article')];
     for (const [index, article] of articles.entries()) {
       const label = article.querySelector('h3 .number');
+      const title = article.querySelector(sectionTitleSelector);
       // Older partial exports can begin at a later scene index.
       const match = new RegExp('^' + number + '-(\\d+)$').exec(label?.textContent.trim() ?? '');
       if (!match || (active.querySelector('.section-stills') && Number(match[1]) !== index + 1) ||
           getComputedStyle(label).color === getComputedStyle(article.querySelector('h3')).color) {
         problems.push('Missing accent section number at section ' + (index + 1));
+      }
+      const lines = title && titleLineBoxes(title);
+      if (!lines?.length || !label || Math.abs(label.getBoundingClientRect().top - title.getBoundingClientRect().top) > 2 ||
+          lines.some(line => Math.abs(line.left - lines[0].left) > 2)) {
+        problems.push('Section title does not hang under its first line at section ' + (index + 1));
+      }
+    }
+    const {group} = sceneMenus.get(active.dataset.chapter);
+    for (const title of [...active.querySelectorAll(sectionTitleSelector), ...group.querySelectorAll(sidebarTitleSelector)]) {
+      const lines = titleLineBoxes(title);
+      if (title.matches(':lang(ja)') && lines.length > 1 && lines.at(-1).length < 3) {
+        problems.push('Short last line in Japanese title: ' + title.textContent.trim());
       }
     }
     const sectionGrid = active.querySelector('.section-stills');

@@ -62,7 +62,7 @@ function checkChapterFilter(html, chapters) {
     .map(([, id, attributes, contents]) => ({
       dataset: {chapter: id},
       hidden: /\bhidden\b/.test(attributes),
-      titles: [...contents.matchAll(/<h3><span class="number">[^<]+<\/span> ([^<]+)<\/h3>/g)].map(([, title]) => title),
+      titles: [...contents.matchAll(/<h3 class="section-heading"><span class="number">[^<]+<\/span> <span class="section-title">([^<]+)<\/span><\/h3>/g)].map(([, title]) => title),
       scrollIntoView() {},
       querySelectorAll() { return []; },
       closest() { return this; },
@@ -108,6 +108,7 @@ function checkChapterFilter(html, chapters) {
       querySelectorAll: selector => selector === '[data-player]' ? [] : panels,
     },
     location,
+    CSS: {supports: () => true},
     history: {pushState(_, __, hash) { location.hash = hash; }},
     window: {addEventListener(event, listener) { navigation[event] = listener; }, scrollTo() {}},
   });
@@ -188,13 +189,13 @@ try {
     assert.throws(() => command(fresh, 'scene-list', '--chapter', 'missing'), /Unknown chapter: missing/);
   });
   await check('picture-first-and-frame-bounds', checkReadability);
-  await check('rendered chapter review uses numbered, equal-height grid cards and full chapter titles', async () => {
+  await check('rendered chapter review uses numbered grid cards and balanced titles', async () => {
     const {renderExplainerReview} = await import('../engine/scripts/explainer-review.mjs');
     const projectRequire = createRequire(path.join(fresh, 'package.json'));
     const {openBrowser} = projectRequire('@remotion/renderer');
     const chapter = {id: 'sample', number: 1, title: '公開された文献と手元の実装から仕組みを正確に説明する方法', sources: []};
     const lines = [1, 2, 3, 4].map(n => ({id:'cue-' + n, text:'Spoken line '.repeat(n)}));
-    const plan = lines.map(({id}, i) => ({lines:[id], title:'Section ' + (i + 1)}));
+    const plan = lines.map(({id}, i) => ({lines:[id], title:(i + 1) + 'つの文書を並べて異なる答えを見つける'}));
     const images = plan.map((part, i) => ({part, file:`ch1-free-drawing/part-${i + 1}.svg`,
       digest:'a'.repeat(64), spoken:[lines[i].text]}));
     const file = path.join(scratch, 'layout-review.html');
@@ -210,6 +211,22 @@ try {
         indent:false, pageIndex:0, onBrowserLog:null, onLog:() => {}});
       await page.setViewport({width:1440,height:900,deviceScaleFactor:1});
       await page.goto({url:pathToFileURL(file).href,timeout:15000});
+      for (const width of [1440, 390]) {
+        await page.setViewport({width,height:900,deviceScaleFactor:1});
+        const wrapping = await page.evaluate(() => {
+          document.querySelector('#toc').setAttribute('data-open', '');
+          const clean = chapterLayoutProblems();
+          const title = document.querySelector('#toc a[data-scope="scene"] > span:last-child');
+          const original = title.textContent;
+          title.replaceChildren(original.slice(0, -1), document.createElement('br'), original.slice(-1));
+          const shortTail = chapterLayoutProblems();
+          title.textContent = original;
+          return {clean, shortTail};
+        });
+        assert.deepEqual(wrapping.clean, []);
+        assert.match(wrapping.shortTail.join(' '), /Short last line in Japanese title/);
+      }
+      await page.setViewport({width:1440,height:900,deviceScaleFactor:1});
       const results = await page.evaluate(() => {
         const clean = chapterLayoutProblems();
         const grid = document.querySelector('.section-stills');
