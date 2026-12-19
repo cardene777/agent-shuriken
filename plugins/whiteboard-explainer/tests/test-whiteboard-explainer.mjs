@@ -192,12 +192,17 @@ try {
     const {renderExplainerReview} = await import('../engine/scripts/explainer-review.mjs');
     const projectRequire = createRequire(path.join(fresh, 'package.json'));
     const {openBrowser} = projectRequire('@remotion/renderer');
-    const chapter = {id: 'sample', number: 1, title: '公開された資料と手元の実装から仕組みを正確に説明する方法', sources: []};
+    const chapter = {id: 'sample', number: 1, title: '公開された文献と手元の実装から仕組みを正確に説明する方法', sources: []};
     const lines = [1, 2, 3, 4].map(n => ({id:'cue-' + n, text:'Spoken line '.repeat(n)}));
     const plan = lines.map(({id}, i) => ({lines:[id], title:'Section ' + (i + 1)}));
     const images = plan.map((part, i) => ({part, file:`ch1-free-drawing/part-${i + 1}.svg`,
       digest:'a'.repeat(64), spoken:[lines[i].text]}));
     const file = path.join(scratch, 'layout-review.html');
+    await mkdir(path.join(scratch, 'ch1-free-drawing'));
+    for (const image of images) {
+      await writeFile(path.join(scratch, image.file),
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><rect width="1920" height="1080" fill="white"/></svg>');
+    }
     await writeFile(file, await renderExplainerReview([{chapter, lines, plan, images}]));
     const browser = await openBrowser('chrome', {browserExecutable: process.env.WHITEBOARD_CHROME || null});
     try {
