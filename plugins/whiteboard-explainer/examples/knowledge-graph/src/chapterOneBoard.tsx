@@ -89,7 +89,7 @@ cue(1, 3, 'graph', 'read', [
 cue(1, 4, 'graph', 'read', [edge('discovery', 'graph', 'straight', ['pierre', 'right'], ['radium', 'left'],
   '発見した', colors.thing, 57)], {reuse: ['pierre']});
 cue(1, 5, 'graph', 'compare', [], {
-  compare: ['source', 'graph'], evidence: '2つの文書が1人の箱でつながりました',
+  compare: ['source', 'graph'], evidence: '2つの文書が同じ人のノードでつながりました',
   extent: {x: 185, y: 111, width: 3335, height: 925},
   reuse: ['quote-one', 'quote-two', 'merged-person', 'marie-to-prize', 'studied-at'],
 });

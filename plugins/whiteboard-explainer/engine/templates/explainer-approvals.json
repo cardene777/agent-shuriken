@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "standaloneVisualReview": true,
+  "stillApprovals": {},
+  "decisions": [
+    {
+      "id": "no-floating-nodes",
+      "decision": "Bind each framed box to a drawn arrow or leader, or include it in a drawn bracket or enclosure spanning its group. Proximity alone can only identify short unboxed labels.",
+      "check": "noFloatingNodes",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "chapter-step-review",
+      "decision": "Review generated narration, structure, drawings, motion and both videos in order. Require an independent reviewer and a first viewer in the current visual review round before advancing beyond drawings or rendered videos.",
+      "check": "chapterStepReview",
+      "phase": "sample",
+      "feature": "step-reviewed-delivery"
+    },
+    {
+      "id": "owner-still-handoff",
+      "decision": "Show both-reviewed stills and record the owner\u2019s approval for the current round before producing motion or video.",
+      "check": "ownerStillHandoff",
+      "phase": "sample",
+      "feature": "reviewed-still-handoff"
+    },
+    {
+      "id": "defined-field-terms",
+      "decision": "Use established field terms in narration and on the board. Define each term in plain language at its first spoken use. Check the authored terminology list in story order, reject listed shape substitutes in narration, and keep standalone review copy in plain language before playback.",
+      "check": "definedFieldTerms",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "gothic-board-lettering",
+      "decision": "Use the original system Gothic for board headings, labels, boxes and source text, with the authored sizes and weights and at least 4.5:1 contrast. Keep subtitles in the existing face.",
+      "check": "boardLettering",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "visible-group-reading-order",
+      "decision": "Draw visibly ordered peers in their numbered, row, column, or timeline order. Complete their lettering before pointing to them at the corresponding spoken phrases.",
+      "check": "visibleReadingOrder",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "annotation-after-complete-subject",
+      "decision": "Finish the complete subject before writing a separately introduced label or supplementary annotation. Begin introduced labels within 0.15 seconds after the verified spoken phrase starts. Finish the labels in reading order within that phrase, lift the pen in pauses, and check frames before and after.",
+      "check": "spokenAnnotations",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "readable-drawing-labels",
+      "decision": "Attach labels and judgments to the ink they qualify. Finish board phrases, match the caption spelling for counts, and keep Japanese quotations free of inserted gaps.",
+      "check": "readableDrawingLabels",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "one-natural-heading",
+      "decision": "Name the part with a short natural heading. Use the opening question as the sole headline when the part answers it. Preserve the main point of the part. Review paraphrases by eye and fail on Japanese commas, full stops, a repeated heading, or a separate leading question.",
+      "check": "singleNaturalHeading",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "fixed-reading-heading",
+      "decision": "Use one centered 64 px teaching heading at the same screen height. Ordinary body labels cannot be larger. A declared pull-back may shift the heading. Narration markers cannot target headings.",
+      "check": "fixedReadingHeading",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "reading-size-illustration",
+      "decision": "Measure a relevant main illustration and verify its purpose and recognizability on each teaching drawing.",
+      "check": "mainReadingIllustration",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "facing-connector-ports",
+      "decision": "Connect the centers of facing box sides with a horizontal or vertical line or a single curved stroke without reversing its curvature.",
+      "check": "facingConnectorPorts",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "authored-connector-ends",
+      "decision": "Declare the exact source and target ink for each connector. Both items must be complete when the connector starts. Leaders touch their items and arrowheads keep the approved small gap. A copied name must come from its own source document.",
+      "check": "boundDrawnConnectors",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "full-frame-centering",
+      "decision": "Center teaching artwork below its fixed heading within 1.5% of each axis of the reserved art area. Center the opening card on the whole frame. Keep 24 px above the subtitle band and verify all decoded settled frames.",
+      "check": "fullFrameCentering",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "stacked-list-bullets",
+      "decision": "Draw a round, filled ink dot before writing each parallel list line. Set its diameter to 40\u201350% of the line's cap height, center it vertically on the text, and leave half a character of space. Align the left edges and center the list with the drawing.",
+      "check": "stackedLists",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "speech-driven-drawing",
+      "decision": "Keep pen strokes inside narrated lines, speed up only as needed, and keep between-line pauses at or under 0.6 seconds. Default delivery checks measure decoded silence and reject any pen or eraser movement during a silent interval of 0.8 seconds or longer.",
+      "check": "spokenDrawing",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "one-second-to-explanatory-ink",
+      "decision": "Start explanatory ink within one second of each verified speech onset. Mark existing words when the line refers to them. An approved drawing may temporarily emphasize already-drawn elements declared for the line, then restore them at rest. Check the targets before synthesis, their visible emphasis during speech, and the finished drawing after speech. The reviewer confirms that the targets illustrate the line.",
+      "check": "spokenInkOnset",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "completed-reading-window",
+      "decision": "Hold the fully marked drawing for at least 0.8 seconds before erasing. Hold the diagram and its essential labels for their reading targets, at least 0.8 seconds and one second per 12 letters or digits. Check both ends of the hold on the encoded video.",
+      "check": "completedReadingWindows",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    },
+    {
+      "id": "fixed-drawing-camera",
+      "decision": "Frame each complete drawing with its heading before the first stroke. Draw everything in its final position. Leave the camera fixed throughout the part. Only an explicitly justified pull-back to fit new ink may change the frame, once, and before drawing that ink.",
+      "check": "fixedDrawingFrame",
+      "phase": "sample",
+      "feature": "free-drawing-delivery"
+    }
+  ]
+}

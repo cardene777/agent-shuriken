@@ -1,10 +1,12 @@
-const {existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync} = require('node:fs');
+const {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync} = require('node:fs');
 const {join, resolve} = require('node:path');
 const {readStory, captionId, selectStory, chapterVideoName} = require('./story.cjs');
 const {escape} = require('./make-page.cjs');
 const {compositionRevision, sceneHashes} = require('./scene-hashes.cjs');
 const {chapterNumber, FPS, headingText, sceneBoard, sceneNumber} = require('./board-model.cjs');
 const {authoredLines, withAuthoredChapter} = require('./authored-chapter.cjs');
+const {isVoiceName} = require('./narration.cjs');
+const {labels, chapterPlayer, sceneListPage, assertSingleSceneListTemplate} = require('./scene-list.cjs');
 
 const folder = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '..', 'out', 'review');
 const stillsDir = join(folder, 'stills');
@@ -20,18 +22,29 @@ const chapterVideo = (story, index) => {
 };
 const voiceReport = src => src && existsSync(join(folder, src + '.narration.json'))
   ? JSON.parse(readFileSync(join(folder, src + '.narration.json'), 'utf8')) : null;
-const labels = {
-  en: {chapter: 'Chapter', language: 'Language',
-    toc: 'Contents', paper: 'Paper', implementation: 'Implementation', previous: 'Previous', next: 'Next', close: 'Close', play: 'Play', pause: 'Pause', seek: 'Position',
-    speed: 'Playback speed', volume: 'Volume', fullscreen: 'Full screen', exitFullscreen: 'Exit full screen'},
-  ja: {chapter: '\u7ae0', language: '\u8a00\u8a9e',
-    toc: '\u76ee\u6b21', paper: '\u8ad6\u6587', implementation: '\u5b9f\u88c5',
-    previous: '\u524d\u3078', next: '\u6b21\u3078', close: '\u9589\u3058\u308b',
-    play: '\u518d\u751f', pause: '\u4e00\u6642\u505c\u6b62', seek: '\u518d\u751f\u4f4d\u7f6e',
-    speed: '\u518d\u751f\u901f\u5ea6', volume: '\u97f3\u91cf',
-    fullscreen: '\u5168\u753b\u9762', exitFullscreen: '\u5168\u753b\u9762\u3092\u7d42\u4e86'},
-};
-const template = readFileSync(join(__dirname, '..', 'templates', 'scene-list.html'), 'utf8');
+const playbackCues = report => report?.fps > 0 ? report.cues.map(({id, start, end}) =>
+  ({id, start: start / report.fps, end: end / report.fps})) : [];
+
+function localTracks(chapter) {
+  const {video, report} = chapter;
+  if (!video || !report?.cues?.length) return [];
+  const prefix = video.slice('../video/'.length, -'.mp4'.length) + '-';
+  const files = readdirSync(join(folder, '../video'), {withFileTypes: true});
+  return files.filter(file => (file.isFile() || file.isSymbolicLink()) &&
+    file.name.startsWith(prefix) && file.name.endsWith('.mp4')).sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap(file => {
+      const name = file.name.slice(prefix.length, -'.mp4'.length);
+      const src = '../video/' + file.name;
+      if (!isVoiceName(name) || name === 'female' || !existsSync(join(folder, src))) return [];
+      const alternative = voiceReport(src);
+      if (alternative?.voice !== name || !(alternative.fps > 0) || alternative.cues?.length !== report.cues.length ||
+          !report.cues.every(({id}, index) => alternative.cues[index].id === id &&
+            typeof report.clips?.[id]?.text === 'string' && alternative.clips?.[id]?.text === report.clips[id].text)) return [];
+      const cues = playbackCues(alternative);
+      return cues.every(({start, end}, index) => Number.isFinite(start) && Number.isFinite(end) &&
+        start >= (cues[index - 1]?.end ?? 0) && end > start) ? [{name, src, cues}] : [];
+    });
+}
 const heading = value => escape(headingText(value));
 const timestamp = frame => {
   const seconds = Math.floor(frame / FPS);
@@ -94,7 +107,7 @@ function reviewPresentation(html) {
   return /<details class="chapter-picker" id="chapter">\s*<summary aria-label="[^"]+" aria-controls="chapter-options">/.test(html) &&
     /<div class="language-switch" role="group" aria-label="[^"]+">/.test(html) &&
     [...html.matchAll(/<button type="button" data-language="(ja|en)" lang="\1" aria-pressed="(true|false)">/g)].length === 2 &&
-    !/<footer\b|data-label="review"|<select id="(?:chapter|language)"/.test(html);
+    !/<footer\b|data-label="review"|<select id="(?:chapter|language)"|\btrack-credit\b/.test(html);
 }
 
 function reviewPageEvidence(html, story) {
@@ -112,6 +125,11 @@ function finishedUnitArtwork(directory, chapter) {
 }
 
 function chapterBoardLink(directory, chapter, lang) {
+  const freeDrawing = `ch${chapter.number}-free-drawing.html`;
+  if (chapter.report?.freeDrawing && existsSync(join(directory, freeDrawing))) {
+    const label = lang === 'ja' ? '説明ごとの白板を見る' : 'View the drawings by explanation';
+    return `<p class="board-review"><a href="${freeDrawing}">${label}</a></p>`;
+  }
   const filename = `ch${chapter.number}-board.html`;
   if (chapter.unitArtwork && existsSync(join(directory, filename))) {
     const label = lang === 'ja' ? '説明ごとの白板を見る' : 'View the teaching pages';
@@ -176,7 +194,9 @@ function writeSceneList(story, requireNarration = false) {
       const original = story.chapters[chapter.number - 1];
       const report = chapter.report;
       const expected = report?.retainedBoard ? retainedReviewLines(chapter) :
-        original.approvedStills ? authoredLines(original) : narrationLines(story, original);
+        original.approvedStills ? authoredLines(original) :
+          report?.freeDrawing ? require('./check-free-drawing-video.cjs').recordedLines(original, report.cues, report.clips) :
+            narrationLines(story, original);
       if (!chapter.video || report?.voice !== 'female' || !(report.fps > 0) ||
         JSON.stringify(report.cues?.map(cue => cue.id)) !== JSON.stringify(expected.map(line => line.id)) ||
         !expected.every(line => report.clips?.[line.id]?.text === line.text)) {
@@ -193,28 +213,8 @@ function writeSceneList(story, requireNarration = false) {
     ? value.trimEnd().replace(/[.!?\uff01\uff1f]$/u, '') + '\u3002' : value);
   const point = value => value ? '<p class="point">' + sentence(value) + '</p>' : '';
   const numbered = (number, title) => '<span class="number">' + number + '</span> ' + heading(title);
-  const chapterPlayer = chapter => {
-    if (!chapter.video) return '';
-    const report = chapter.report;
-    const cues = report?.fps > 0 ? report.cues.map(({id, start, end}) =>
-      ({id, start: start / report.fps, end: end / report.fps})) : [];
-    const video = '<video playsinline preload="metadata" width="1920" height="1080" data-cues="' +
-      escape(JSON.stringify(cues)) + '" src="' + escape(chapter.video) + '"></video>';
-    const button = (action, label, icon) => '<button type="button" data-' + action + ' aria-label="' +
-      ui[label] + '" title="' + ui[label] + '">' + icon + '</button>';
-    return '<div class="chapter-player" tabindex="0" data-player aria-label="' +
-      escape(chapter.title) + '"><div class="video-stage">' + video +
-      '</div><div class="playback">' + button('play', 'play', '&#9654;') +
-      '<input data-seek type="range" min="0" max="0" step="any" aria-label="' + ui.seek + '">' +
-      '<output data-position></output><details class="speed-picker" data-speed><summary aria-label="' + ui.speed +
-      ' 1×"><span data-speed-value>1×</span><svg class="chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">' +
-      '<path d="m5 8 5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '</svg></summary><ol class="speed-options">' +
-      [.5, .75, 1, 1.25, 1.5, 2].map(speed => '<li><button type="button" data-rate="' + speed +
-        '" aria-pressed="' + (speed === 1) + '">' + speed + '×</button></li>').join('') +
-      '</ol></details><input data-volume type="range" min="0" max="1" step=".01" value="1" aria-label="' + ui.volume +
-      '" title="' + ui.volume + '">' + button('fullscreen', 'fullscreen', '&#x26F6;') + '</div></div>';
-  };
+  const renderPlayer = chapter => chapterPlayer(chapter.title, chapter.video
+    ? [{name: 'female', src: chapter.video, cues: playbackCues(chapter.report)}, ...localTracks(chapter)] : [], ui);
   const options = visible.map(({id, number, title}, i) =>
     '<li><a href="#chapter-' + id + '" data-chapter-option="' + id + '" data-number="' + number + '"' +
     (i ? '' : ' aria-current="page"') + '><span class="chapter-badge" aria-hidden="true">' + number +
@@ -226,7 +226,7 @@ function writeSceneList(story, requireNarration = false) {
   const contents = visible.map(({id, number, title, scenes, report}, i) =>
     '<div data-toc-chapter="' + id + '"' + (i ? ' hidden' : '') + '><h2>' + number + '. ' + heading(title) +
     '</h2><ol>' + scenes.map((scene, j) => '<li><a href="#scene-' + scene.id + '" data-scope="scene"' +
-      ' data-start="' + cueStart(scene, report) + '"' +
+      ' data-start="' + cueStart(scene, report) + '" data-cue="' + escape(reviewId(scene, 0)) + '"' +
       (j ? '' : ' aria-current="location"') + '><span class="scene-marker" aria-hidden="true"></span><span>' +
       heading(scene.title) + '</span></a></li>').join('') + '</ol></div>').join('');
   const sourceLinks = sources => sources?.length ? '<ul class="sources">' + sources.map(source => {
@@ -244,6 +244,12 @@ function writeSceneList(story, requireNarration = false) {
     const retained = report?.retainedBoard;
     const stills = scene.captions.flatMap((caption, index) => {
       const id = reviewId(scene, index);
+      if (scene.approvedStills && report?.freeDrawing?.proof === `ch${number}-free-motion`) {
+        const file = report.freeDrawing.proof + '/' + id + '.png';
+        if (!existsSync(join(folder, file))) throw new Error('Missing free-drawing still: ' + file);
+        return '<figure><a href="' + file + '" data-still><img src="' + file + '" width="1920" height="1080" loading="lazy" alt="' +
+          escape(caption.text) + '"></a><figcaption><p>' + escape(caption.text) + '</p></figcaption></figure>';
+      }
       const unitStop = unitArtwork?.stops.get(id);
       if (unitStop) {
         const file = `${unitArtwork.folder}/${id}.png`;
@@ -267,18 +273,19 @@ function writeSceneList(story, requireNarration = false) {
         '></a><figcaption><h4>' + time + '</h4><p>' +
         (caption.narration ? escape(caption.narration) : sentence(caption.text)) + '</p></figcaption></figure>';
     }).join('');
-    return '<article id="scene-' + scene.id + '"><h3>' + numbered(scene.number, scene.title) + '</h3>' +
+    return '<article id="scene-' + scene.id + '"><h3 class="section-heading"><span class="number">' +
+      scene.number + '</span> <span class="section-title">' + heading(scene.title) + '</span></h3>' +
       point(scene.point) + '<div class="stills">' + stills + '</div></article>';
   };
   const panels = visible.map((chapter, i) => '<section data-chapter="' + chapter.id + '" id="chapter-' + chapter.id + '"' + (i ? ' hidden' : '') + '>' +
     '<h2>' + numbered(chapterNumber(chapter.number, lang), chapter.title) + '</h2>' + point(chapter.point) +
-    chapterPlayer(chapter) + chapterBoardLink(folder, chapter, lang) + sourceLinks(chapter.sources) +
+    renderPlayer(chapter) + chapterBoardLink(folder, chapter, lang) + sourceLinks(chapter.sources) +
     chapter.scenes.map(scene => scenePanel(scene, chapter)).join('') + '</section>').join('\n');
   const first = visible[0];
-  const slots = {...ui, lang, title: heading(story.title), options, contents, panels,
-    firstChapterNumber: first?.number, firstChapterTitle: first ? heading(first.title) : '',
-    labels: JSON.stringify(labels), englishSelected: lang === 'en', japaneseSelected: lang === 'ja'};
-  const html = template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
+  assertSingleSceneListTemplate();
+  const html = sceneListPage({lang, title: heading(story.title), options, contents, panels,
+    firstChapterNumber: first?.number, firstChapterTitle: first ? heading(first.title) : ''});
+  require('./script-terms.cjs').checkProjectTerms(join(__dirname, '..'), false, html);
   if (!reviewChapterPages(html, visible.length)) throw new Error('Review must start with exactly one chapter');
   if (!reviewMenuFormat(html, story)) throw new Error('Review sidebar must match the active chapter and its scene titles');
   if (!reviewPresentation(html)) throw new Error('Review needs the chapter disclosure and language buttons');

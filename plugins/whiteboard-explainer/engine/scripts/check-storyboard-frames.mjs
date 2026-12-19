@@ -1,10 +1,11 @@
 import {execFileSync} from 'node:child_process';
-import {mkdtemp, rm, readFile} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {renderStill, selectComposition} from '@remotion/renderer';
 import {withRenderer} from './render-project.mjs';
+import {finishScratch, startScratch} from './scratch.mjs';
 
 const require = createRequire(import.meta.url);
 const {animatedPlan} = require('./check-animated-chapter.cjs');
@@ -145,7 +146,7 @@ const positions = beats.map((beat, index) => {
 });
 const frames = positions.flat();
 const video = decode(file, frames);
-const scratch = await mkdtemp(join(tmpdir(), 'whiteboard-frame-check-'));
+const scratch = await startScratch(fileURLToPath(new URL('../', import.meta.url)));
 const problems = [];
 let offset = 0;
 try {
@@ -174,7 +175,7 @@ try {
     }
   });
 } finally {
-  await rm(scratch, {recursive: true, force: true});
+  await finishScratch(scratch);
 }
 if (problems.length) {
   console.error(problems.join('\n'));

@@ -75,6 +75,7 @@ def refs(root):
 
 def assets(root):
     from huggingface_hub import hf_hub_download, snapshot_download
+    from huggingface_hub.errors import LocalEntryNotFoundError
     from voice_phonemes import FILES, MODEL as PHONEME_MODEL, REVISION
 
     refs(root)
@@ -91,12 +92,23 @@ def assets(root):
     if not all((phonemes / name).is_file() for name in FILES):
         snapshot_download(PHONEME_MODEL, revision=REVISION, allow_patterns=FILES, local_dir=phonemes)
     # SilentCipher's runtime looks up the default revision in the same local cache.
-    snapshot_download("sony/silentcipher")
+    try:
+        snapshot_download("sony/silentcipher", local_files_only=True)
+    except LocalEntryNotFoundError:
+        snapshot_download("sony/silentcipher")
 
 
 def voice_home():
     default = Path.home() / ".local/share/whiteboard-explainer/voices"
-    return Path(os.environ.get("WHITEBOARD_VOICE_HOME", default)).expanduser().resolve()
+    root = Path(os.environ.get("WHITEBOARD_VOICE_HOME", default)).expanduser().resolve()
+    current = Path.cwd().resolve()
+    projects = (path for path in (current, *current.parents)
+                if (path / "intake.json").is_file() or (path / "story.json").is_file())
+    if (".context" in root.parts or any(root.is_relative_to(project) for project in projects)
+            or any(".context" in (root / name).resolve().parts
+                   for name in ("inference", ASSET_DIR, "phoneme-asr", "transcription", REF_DIR, "hf"))):
+        raise ValueError("Set WHITEBOARD_VOICE_HOME to the shared voice installation outside project scratch space.")
+    return root
 
 
 def main():
@@ -118,10 +130,15 @@ def main():
     python = venv / "bin/python"
     if not python.is_file():
         subprocess.run(["uv", "venv", "--python", "3.12", str(venv)], check=True)
-    subprocess.run(["uv", "pip", "install", "--python", str(python), SOURCE,
-                    DACVAE, "torch==2.10.0", "torchaudio==2.10.0", "onnxruntime==1.23.2",
-                    "sudachipy==0.7.0", "sudachidict-core==20261015"], check=True)
-    env = {**os.environ, "HF_HOME": str(root / "hf"), "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1",
+    packages = [SOURCE, DACVAE, "torch==2.10.0", "torchaudio==2.10.0", "onnxruntime==1.23.2",
+                "sudachipy==0.7.0", "sudachidict-core==20261015"]
+    stamp = venv / ".whiteboard-packages.json"
+    package_list = json.dumps(packages)
+    if not stamp.is_file() or stamp.read_text() != package_list:
+        subprocess.run(["uv", "pip", "install", "--python", str(python), *packages], check=True)
+        stamp.write_text(package_list)
+    env = {**os.environ, "HF_HOME": str(root / "hf"), "HF_HUB_CACHE": str(root / "hf/hub"),
+           "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1",
            "PYTHONDONTWRITEBYTECODE": "1"}
     subprocess.run([str(python), __file__, "--assets"], env=env, check=True)
 

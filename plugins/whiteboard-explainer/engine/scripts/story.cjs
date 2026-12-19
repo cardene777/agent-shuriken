@@ -97,8 +97,8 @@ function readStory() {
           text(source.authors, 'Source authors');
           text(source.venue, 'Source venue');
           if (source.year === undefined) throw new Error('A paper needs a publication year');
-        } else if (source.kind === 'implementation') {
-          if (source.detail !== undefined) text(source.detail, 'Implementation detail');
+        } else if (source.kind === 'implementation' || source.kind === 'reference') {
+          if (source.detail !== undefined) text(source.detail, 'Source detail');
         } else {
           throw new Error('Unknown source kind: ' + source.kind);
         }

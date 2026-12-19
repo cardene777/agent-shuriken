@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {pageArtworkProblems, pageTitleMetrics} = require('../engine/scripts/page-artwork.cjs');
+const {freeDrawingProblems} = require('../engine/scripts/free-drawing-artwork.cjs');
 
 const bounds = (x, y, width, height) => ({x, y, width, height});
 test('label ink is checked against artwork belonging to other elements', () => {
@@ -27,6 +28,20 @@ test('raw strokes and detached pieces fail, even beside a valid main group', () 
   ink.stroke.requires = ['sentence', 'stack'];
   assert.deepEqual(pageArtworkProblems(ink, Object.keys(ink), ['sentence']), []);
   assert.match(pageArtworkProblems(ink, ['sentence', 'stroke'], ['sentence']).join(), /attachment not visible \(stack\)/);
+});
+
+test('free drawings reject disconnected parts, remote attachments and stray strokes inside a part', () => {
+  const piece = (id, x) => ({id, box: bounds(x, 0, 20, 20)});
+  const table = {id: 'table', bounds: [piece('outline', 0)], attachesTo: []};
+  const source = {id: 'source', bounds: [piece('paper', 200)], attachesTo: []};
+
+  assert.deepEqual(freeDrawingProblems([table, source]), ['source: disconnected from the main group']);
+  source.attachesTo = ['table'];
+  assert.deepEqual(freeDrawingProblems([table, source]), ['source: ink is too far from its attachment (table)']);
+  source.bounds = [piece('paper', 52), piece('stray', 300)];
+  assert.deepEqual(freeDrawingProblems([table, source]), ['source: detached ink (stray)']);
+  source.bounds.pop();
+  assert.deepEqual(freeDrawingProblems([table, source]), []);
 });
 
 test('relation labels need 24 rendered pixels from the painted stroke bounds', () => {

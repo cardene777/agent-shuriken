@@ -2,7 +2,7 @@ import {createElement} from 'react';
 import {getLength, getTangentAtLength} from '@remotion/paths';
 import {enclosure, icon, label, leftLabel, pen, type Stroke} from '../part1/chapterCore';
 import {kinds} from './drawingTools.cjs';
-import {PathArrow, Trace, arrowGeometry, arrowStrokePath, boxBoundary, writingWidth, type IconName, type Point} from '../kit';
+import {MarkerTip, PathArrow, Trace, arrowGeometry, arrowStrokePath, boxBoundary, writingWidth, type IconName, type Point} from '../kit';
 import {researcherCharacter, type PictureInk} from './pictureStoryboard';
 import {sourceHighlightColor, SourceHighlight, type EntityKind} from './entityPalette';
 
@@ -25,6 +25,39 @@ export type ConnectorStroke = Stroke & {connector: {from: Point; to: Point}; hea
 
 export function letter(id: string, text: string, x: number, y: number, size = bodySize, color = boardInk) {
   return label(id, text, x, y, size, color);
+}
+
+export function boardTextMetrics(text: string, size: number) {
+  return {capHeight: size * .8, firstCharacterWidth: writingWidth(Array.from(text)[0] ?? '', size)};
+}
+
+export function listBullet(firstWord: Stroke): Stroke & {bulletFor: string} {
+  const {textLeft, textSize, text, y} = firstWord.mark!;
+  if (textLeft === undefined || !textSize || !text) throw new Error('A list item needs a left-aligned first word');
+  const {capHeight, firstCharacterWidth} = boardTextMetrics(text, textSize);
+  const r = capHeight * .45 / 2;
+  const x = textLeft - firstCharacterWidth / 2 - r;
+  const color = firstWord.textColor ?? boardInk;
+  const d = [
+    'M', x + r, y,
+    'C', x + r, y + .56 * r, x + .52 * r, y + r, x, y + r,
+    'C', x - .56 * r, y + r, x - r, y + .51 * r, x - r, y,
+    'C', x - r, y - .57 * r, x - .54 * r, y - r, x, y - r,
+    'C', x + .58 * r, y - r, x + r, y - .52 * r, x + r, y, 'Z',
+  ].join(' ');
+  return {
+    id: firstWord.id + '-bullet', bulletFor: firstWord.id, weight: 1,
+    path: {d, width: 0}, inkLength: 2 * r,
+    draw: progress => {
+      if (progress <= 0) return null;
+      const scale = Math.sqrt(Math.min(progress, 1));
+      const dot = createElement('path', {d, fill: color, 'data-list-bullet': '',
+        transform: progress < 1 ? 'translate(' + x * (1 - scale) + ' ' + y * (1 - scale) + ') scale(' + scale + ')' : undefined});
+      return progress < 1
+        ? createElement('g', null, dot, createElement(MarkerTip, {x, y, color}))
+        : dot;
+    },
+  };
 }
 
 export function extractedValue(id: string, text: string, at: Point, from: Point, size = bodySize) {
@@ -118,8 +151,8 @@ export function computer(id: string, x: number, y: number, expression: 'question
 }
 
 export function highlightedSentence(id: string, words: readonly string[], x: number, y: number,
-  highlighted: readonly string[] = [], size = bodySize) {
-  let left = x - writingWidth(words.join(''), size) / 2;
+  highlighted: readonly string[] = [], size = bodySize, alignment: 'left' | 'center' = 'center') {
+  let left = alignment === 'left' ? x : x - writingWidth(words.join(''), size) / 2;
   return words.map((word, i) => {
     const stroke = leftLabel(id + '-' + i, word, left, y, size, highlighted.includes(word) ? boardAccent : boardInk);
     stroke.mark!.material = true;
@@ -128,7 +161,7 @@ export function highlightedSentence(id: string, words: readonly string[], x: num
   });
 }
 
-export function sentenceTypeHighlights(words: readonly Stroke[], kinds: ReadonlyMap<string, EntityKind>) {
+export function sentenceTypeHighlights(words: readonly Stroke[], kinds: ReadonlyMap<string, EntityKind>, showTip = false) {
   return words.flatMap(word => {
     const {text = '', textSize: size, textLeft: left, y} = word.mark!;
     if (size === undefined || left === undefined) return [];
@@ -144,7 +177,7 @@ export function sentenceTypeHighlights(words: readonly Stroke[], kinds: Readonly
         draw: (progress: number) => createElement(SourceHighlight, {
           left: left + offset, y, width, size, color: sourceHighlightColor(kind),
           progress: Math.max(0, Math.min(1, progress * ratio - offset / width)),
-          showTip: false,
+          showTip,
         }),
       }];
     });

@@ -13,6 +13,12 @@
   h1{font-size:clamp(1.18rem,2.3vw,1.56rem);line-height:1.35;letter-spacing:-.03em}
   h2{font-size:clamp(1.45rem,3vw,2rem);line-height:1.25;letter-spacing:-.025em}
   h3{font-size:1.15rem;line-height:1.4}
+  .section-heading{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start;gap:.5em}
+  .section-heading .number{margin:0;white-space:nowrap}
+  .section-heading .section-title,.toc a > span:last-child{min-width:0;word-break:normal;line-break:strict;text-wrap:balance;overflow-wrap:anywhere}
+  .section-title:lang(ja),.toc a > span:last-child:lang(ja){word-break:auto-phrase}
+  .section-title[data-word-break],.toc a > span[data-word-break]:last-child{word-break:keep-all}
+  .japanese-compound{white-space:nowrap}
   h4{font-size:.82rem;font-weight:650;font-variant-numeric:tabular-nums;color:var(--accent)}
   .number{color:var(--accent);font-weight:700;margin-right:.5em}
   .point{margin-top:6px;max-width:68ch;color:var(--secondary);font-size:.93rem}
@@ -21,12 +27,12 @@
   button,summary{cursor:pointer}
   :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   .controls{display:flex;align-items:center;gap:12px;min-width:0}
-  .chapter-picker{position:relative;width:248px;min-width:0}
+  .chapter-picker{position:relative;width:clamp(248px,38vw,550px);min-width:0}
   .chapter-picker summary{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 12px 6px 7px;border:1px solid var(--border);border-radius:12px;background:white;box-shadow:var(--shadow);list-style:none;font-size:.9rem;font-weight:650}
   summary::-webkit-details-marker{display:none}
   .chapter-picker summary:hover,.chapter-picker[open] summary{border-color:#bdb8f7}
   .chapter-badge{display:grid;flex:none;place-items:center;width:29px;height:29px;border-radius:8px;background:var(--tint);color:var(--accent);font-size:.82rem;font-weight:700}
-  .chapter-current{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chapter-current{min-width:0;overflow-wrap:anywhere}
   .chevron{width:16px;height:16px;flex:none;margin-inline-start:auto;color:var(--secondary)}
   details[open] .chevron{transform:rotate(180deg)}
   .chapter-options{position:absolute;z-index:5;right:0;top:calc(100% + 8px);width:max-content;min-width:100%;max-width:min(26rem,calc(100vw - 36px));margin:0;padding:6px;list-style:none;background:white;border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 32px #18192520}
@@ -42,8 +48,8 @@
   .toc{max-height:calc(100vh - 40px);overflow:auto;background:#fff;border:1px solid var(--border);border-radius:16px;padding:17px 12px 12px;box-shadow:var(--shadow)}
   .toc h2{font-weight:700;font-size:.94rem;letter-spacing:0;padding:0 8px 13px;margin:0 0 7px;border-bottom:1px solid var(--border)}
   .toc ol{list-style:none;margin:0;padding:0}
-  .toc a{display:flex;align-items:center;gap:10px;min-height:38px;padding:7px 8px;border-radius:8px;color:var(--secondary);text-decoration:none;overflow-wrap:anywhere;font-size:.86rem}
-  .scene-marker{width:7px;height:7px;flex:none;border-radius:50%;background:#b8b7c5}
+  .toc a{display:flex;align-items:start;gap:10px;min-height:38px;padding:7px 8px;border-radius:8px;color:var(--secondary);text-decoration:none;font-size:.86rem}
+  .scene-marker{width:7px;height:7px;flex:none;margin-top:calc((1lh - 7px)/2);border-radius:50%;background:#b8b7c5}
   .toc a:hover{background:var(--band);color:inherit}
   .toc a:hover .scene-marker,.toc a[aria-current] .scene-marker{background:var(--accent)}
   .toc a[aria-current]{background:var(--tint);color:#4338b8;font-weight:680}
@@ -66,6 +72,8 @@
   [data-volume]{width:65px}
   [data-position]{font-size:.82rem;font-variant-numeric:tabular-nums}
   .chapter-player:fullscreen{--player-radius:0px;--player-inset-radius:0px;display:flex;flex-direction:column;justify-content:center;border:0;margin:0;background:#10181b}
+  .track-switch{display:flex;gap:2px;padding:2px;background:#f7f7f9;border-radius:9px}
+  .track-switch button[aria-pressed="true"]{background:#eeeafd;color:#4138b4}
   .chapter-player:fullscreen .video-stage{flex:1;min-height:0;aspect-ratio:auto;background:#10181b}
   .chapter-player:fullscreen video{object-fit:contain}
   article{margin-top:24px}
@@ -83,6 +91,27 @@
   .viewer img{max-height:72vh;background:var(--band)}
   .viewer-controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin:10px 0 0}
   .viewer-controls button:disabled{opacity:.5}
+  .layout-wide{display:block}
+  .chapter-extra:first-child a,.chapter-extra:last-child a{border-top:1px solid var(--border)}
+  .chapter-extra .chapter-badge:empty,[data-current-number]:empty{display:none}
+  .chapter-options{max-height:min(70vh,36rem);overflow:auto}
+  .chapter-recaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:16px;margin-top:16px}
+  .chapter-recaps a{display:block;color:inherit;text-decoration:none}
+  .chapter-recaps img{object-fit:contain}
+  .chapter-recaps figcaption h3{color:#4338b8}
+  .evidence-wrap{overflow:auto;margin-top:16px;border:1px solid var(--border);border-radius:12px;background:white}
+  .evidence-table{width:100%;border-collapse:collapse;text-align:left;font-size:.9rem}
+  .evidence-table th,.evidence-table td{padding:10px 13px;border-bottom:1px solid var(--border);vertical-align:top}
+  .evidence-table th{background:#eeedf5}
+  .evidence-table tbody tr:last-child td{border-bottom:0}
+  .evidence-table :is(th,td):last-child{white-space:nowrap}
+  .evidence-table a,.still-sources a{color:#4338b8}
+  .evidence-uses a{white-space:nowrap}
+  .section-stills > article{display:flex;min-width:0;margin:0}
+  .section-stills figure{width:100%}
+  .section-stills h3{margin-bottom:.4em}
+  .still-lines{padding-inline-start:1.5em;margin:0}
+  .still-lines li+li{margin-top:.25rem}
   @media(max-width:1050px){.stills{--columns:2}}
   @media(max-width:860px){
     header{align-items:flex-start;flex-direction:column;gap:12px;padding:14px 0}
@@ -111,7 +140,7 @@
       </summary>
       <ol class="chapter-options" id="chapter-options">{{options}}</ol>
     </details>
-    <div class="language-switch" role="group" aria-label="{{language}}">
+    <div class="language-switch" role="group" aria-label="{{language}}"{{languageHidden}}>
       <button type="button" data-language="ja" lang="ja" aria-pressed="{{japaneseSelected}}">&#26085;&#26412;&#35486;</button>
       <button type="button" data-language="en" lang="en" aria-pressed="{{englishSelected}}">English</button>
     </div>
@@ -188,6 +217,10 @@
     const rates = [...speed.querySelectorAll('[data-rate]')];
     const volume = player.querySelector('[data-volume]');
     const position = player.querySelector('[data-position]');
+    const trackSwitch = player.querySelector('[data-tracks]');
+    const tracks = trackSwitch ? [...trackSwitch.querySelectorAll('[data-track]')] : [];
+    let selectedTrack = tracks[0];
+    let pendingTrack;
     const time = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
     function update() {
       const ui = labels[document.documentElement.lang];
@@ -199,6 +232,7 @@
       play.textContent = video.paused ? '\u25b6' : '\u275a\u275a';
       setLabel(play, video.paused ? ui.play : ui.pause);
       setLabel(fullscreen, document.fullscreenElement === player ? ui.exitFullscreen : ui.fullscreen);
+      trackSwitch?.setAttribute('aria-label', ui.voice);
       seek.setAttribute('aria-label', ui.seek);
       const multiplier = video.playbackRate + '\u00d7';
       if (speedValue.textContent !== multiplier) speedValue.textContent = multiplier;
@@ -217,6 +251,44 @@
     function togglePlay() {
       if (video.paused) video.play().catch(update);
       else video.pause();
+    }
+    function chooseTrack(track) {
+      if (track === selectedTrack) return;
+      const cues = JSON.parse(video.dataset.cues);
+      const now = pendingTrack?.time ?? video.currentTime;
+      const cue = cues.findLast(cue => cue.start <= now);
+      const targetCues = JSON.parse(track.dataset.cues);
+      const target = targetCues.find(item => item.id === cue?.id);
+      const fraction = cue && cue.end > cue.start ? Math.min(1, (now - cue.start) / (cue.end - cue.start)) : 0;
+      pendingTrack = {
+        time: target ? target.start + fraction * (target.end - target.start) : now,
+        play: pendingTrack?.play ?? !video.paused,
+        rate: pendingTrack?.rate ?? video.playbackRate,
+      };
+      selectedTrack = track;
+      for (const choice of tracks) choice.setAttribute('aria-pressed', String(choice === track));
+      for (const link of sceneMenus.get(section.dataset.chapter).links) {
+        link.dataset.start = targetCues.find(item => item.id === link.dataset.cue)?.start ?? '';
+      }
+      video.dataset.cues = track.dataset.cues;
+      video.src = track.dataset.source;
+      video.load();
+    }
+    if (trackSwitch) {
+      for (const track of tracks) track.addEventListener('click', () => chooseTrack(track));
+      player.addEventListener('keydown', event => {
+        if (event.key.toLowerCase() !== 'v' || event.altKey || event.ctrlKey || event.metaKey) return;
+        chooseTrack(tracks[(tracks.indexOf(selectedTrack) + 1) % tracks.length]);
+        event.preventDefault();
+      });
+      video.addEventListener('loadedmetadata', () => {
+        if (!pendingTrack) return;
+        const {time, play, rate} = pendingTrack;
+        pendingTrack = undefined;
+        video.currentTime = Math.min(time, video.duration);
+        video.playbackRate = rate;
+        if (play && !section.hidden) video.play().catch(update);
+      });
     }
     play.addEventListener('click', togglePlay);
     player.querySelector('.video-stage').addEventListener('click', togglePlay);
@@ -241,13 +313,27 @@
       if (document.fullscreenElement === player) document.exitFullscreen().catch(update);
       else player.requestFullscreen?.().catch(update);
     });
+    player.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input, summary, .speed-options')) return;
+      const key = event.key.toLowerCase();
+      if (key === 'k' || (key === ' ' && event.target === player)) togglePlay();
+      else if (key === 'f') fullscreen.click();
+      else if (key === 'm') video.muted = !video.muted;
+      else if (key === 'arrowleft' || key === 'arrowright') {
+        if (!Number.isFinite(video.duration)) return;
+        video.currentTime = Math.min(video.duration, Math.max(0, video.currentTime + (key === 'arrowleft' ? -5 : 5)));
+      } else return;
+      event.preventDefault();
+    });
     for (const event of ['loadedmetadata', 'timeupdate', 'play', 'pause', 'ended', 'seeked', 'ratechange', 'volumechange']) {
       video.addEventListener(event, update);
     }
     document.addEventListener('fullscreenchange', update);
     players.push({update, section, seekScene(link) {
       const start = sceneStart(link);
-      if (start !== '') video.currentTime = Number(start);
+      if (start === '') return;
+      if (pendingTrack) pendingTrack.time = Number(start);
+      else video.currentTime = Number(start);
     }});
     update();
   }
@@ -262,9 +348,15 @@
   const sections = [...document.querySelectorAll('main > section[data-chapter]')];
 
   function show(id) {
+    const hasMenu = sceneMenus.has(id);
+    if (sections.some(section => section.dataset.chapter.startsWith('review-'))) {
+      document.querySelector('.rail').hidden = !hasMenu;
+      document.querySelector('.layout').classList.toggle('layout-wide', !hasMenu);
+    }
     for (const section of sections) {
       section.hidden = section.dataset.chapter !== id;
-      sceneMenus.get(section.dataset.chapter).group.hidden = section.hidden;
+      const menu = sceneMenus.get(section.dataset.chapter);
+      if (menu) menu.group.hidden = section.hidden;
       if (section.hidden) for (const video of section.querySelectorAll('video')) video.pause();
     }
     for (const link of options) {
@@ -281,7 +373,7 @@
     players.find(player => player.section.dataset.chapter === id)?.update();
   }
 
-  function jump(hash) {
+  function jump(hash, keepPlayer = false) {
     const target = document.getElementById(hash.slice(1));
     const section = target?.closest('main > section[data-chapter]') ?? sections[0];
     show(section.dataset.chapter);
@@ -289,8 +381,13 @@
       const {links} = sceneMenus.get(section.dataset.chapter);
       const link = links.find(item => item.hash === hash);
       if (link) {
-        players.find(player => player.section === section)?.seekScene(link);
+        const player = players.find(player => player.section === section);
+        player?.seekScene(link);
         markScene(links, link);
+        if (keepPlayer && player) {
+          window.scrollTo(0, 0);
+          return;
+        }
       }
       target.scrollIntoView();
     } else {
@@ -298,11 +395,11 @@
     }
   }
 
-  function visit(link, event) {
+  function visit(link, event, keepPlayer = false) {
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
     event.preventDefault();
     if (location.hash !== link.hash) history.pushState(null, '', link.hash);
-    jump(link.hash);
+    jump(link.hash, keepPlayer);
     return true;
   }
 
@@ -313,7 +410,7 @@
   });
   bindDisclosure(chapter, options);
   toc.addEventListener('click', event => {
-    if (!visit(event.target.closest('a'), event)) return;
+    if (!visit(event.target.closest('a'), event, true)) return;
     toc.removeAttribute('data-open');
     toggle.setAttribute('aria-expanded', 'false');
   });
@@ -324,6 +421,183 @@
   window.addEventListener('hashchange', () => jump(location.hash));
   window.addEventListener('popstate', () => jump(location.hash));
   jump(location.hash);
+
+  const sectionTitleSelector = '.section-heading .section-title';
+  const sidebarTitleSelector = 'a[data-scope="scene"] > span:last-child';
+  const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ja') : null;
+  const words = graphemes && new Intl.Segmenter('ja', {granularity: 'word'});
+  const compoundWord = /\p{Script=Han}+\p{Script=Hiragana}+\p{Script=Han}+/u;
+
+  function japaneseCompounds(value) {
+    const tokens = words ? [...words.segment(value)] : [];
+    const ranges = tokens.filter(({segment}) => compoundWord.test(segment))
+      .map(({index, segment}) => ({start: index, end: index + segment.length}));
+    // The dictionary can split inflected compounds. Join a stem ending in
+    // okurigana to the next kanji and its okurigana, across no particle or clause ending.
+    const runs = [...value.matchAll(/\p{Script=Han}+|\p{Script=Hiragana}+/gu)];
+    const stemEnd = /[\u3044\u3048\u304d\u304e\u3051\u3052\u3057\u3058\u305b\u3061\u3066\u306d\u3073\u3079\u307f\u3081\u308a\u308c]$/u;
+    const boundary = /(?:\u304c|\u3092|\u306f|\u306e|\u3078|\u3082|\u3084|\u306b|\u3068|\u3067|\u304b\u3089|\u307e\u3067|\u3088\u308a)$/u;
+    for (let i = 0; i + 3 < runs.length; i++) {
+      const [left, join, right, tail] = runs.slice(i, i + 4);
+      if (!/\p{Script=Han}/u.test(left[0]) || !/\p{Script=Han}/u.test(right[0]) ||
+          tail.index !== right.index + right[0].length || join.index !== left.index + left[0].length ||
+          right.index !== join.index + join[0].length || !stemEnd.test(join[0]) || boundary.test(join[0])) continue;
+      const start = left.index;
+      const end = tail.index + tail[0].length;
+      if (!ranges.some(range => start < range.end && range.start < end)) ranges.push({start, end});
+    }
+    return ranges.sort((a, b) => a.start - b.start);
+  }
+
+  function addJapaneseWordBreaks(fallback = !CSS.supports('word-break', 'auto-phrase')) {
+    const titles = document.querySelectorAll(sectionTitleSelector + ', #toc ' + sidebarTitleSelector);
+    for (const title of titles) {
+      if (!title.matches(':lang(ja)')) continue;
+      const value = title.textContent;
+      const compounds = japaneseCompounds(value);
+      const groups = [];
+      for (const {segment, isWordLike} of fallback && words ? words.segment(value) : []) {
+        // A separately segmented kana suffix still belongs to the preceding kanji.
+        const followsKanji = /\p{Script=Han}$/u.test(groups.at(-1) ?? '') && /^\p{Script=Hiragana}+$/u.test(segment);
+        if (groups.length && (followsKanji || !isWordLike || /^[\u3041-\u3096]$/u.test(segment))) {
+          groups[groups.length - 1] += segment;
+        } else {
+          groups.push(segment);
+        }
+      }
+      if (groups.length > 1 && [...graphemes.segment(groups.at(-1).trim())].length < 3) {
+        const tail = groups.pop();
+        groups[groups.length - 1] += tail;
+      }
+      const breaks = [];
+      let offset = 0;
+      for (const group of groups.slice(0, -1)) {
+        offset += group.length;
+        if (!compounds.some(({start, end}) => start < offset && offset < end)) breaks.push(offset);
+      }
+      const content = document.createDocumentFragment();
+      let cursor = 0;
+      function appendText(end) {
+        while (breaks.length && breaks[0] <= end) {
+          const cut = breaks.shift();
+          content.append(value.slice(cursor, cut), document.createElement('wbr'));
+          cursor = cut;
+        }
+        content.append(value.slice(cursor, end));
+        cursor = end;
+      }
+      for (const {start, end} of compounds) {
+        appendText(start);
+        const word = document.createElement('span');
+        word.className = 'japanese-compound';
+        word.textContent = value.slice(start, end);
+        content.append(word);
+        cursor = end;
+      }
+      appendText(value.length);
+      title.replaceChildren(content);
+      title.toggleAttribute('data-word-break', fallback && Boolean(words));
+    }
+  }
+  addJapaneseWordBreaks();
+
+  function titleLineBoxes(title) {
+    const lines = [];
+    const nodes = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let origin = 0;
+    for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+      const segments = graphemes?.segment(node.data) ?? [...node.data].map(segment => ({segment}));
+      let offset = 0;
+      for (const {segment} of segments) {
+        range.setStart(node, offset);
+        offset += segment.length;
+        range.setEnd(node, offset);
+        if (!segment.trim()) continue;
+        const rect = range.getBoundingClientRect();
+        if (!rect.width) continue;
+        const line = lines.at(-1);
+        if (line && Math.abs(rect.top - line.top) < 2) {
+          line.left = Math.min(line.left, rect.left);
+          line.length++;
+          line.end = origin + offset;
+        } else {
+          lines.push({top: rect.top, left: rect.left, length: 1,
+            start: origin + offset - segment.length, end: origin + offset});
+        }
+      }
+      origin += node.data.length;
+    }
+    return lines;
+  }
+
+  function chapterLayoutProblems() {
+    const problems = [];
+    const active = sections.find(section => !section.hidden);
+    if (!active || !sceneMenus.has(active.dataset.chapter)) return problems;
+    const badge = summary.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(currentTitle);
+    const glyphs = text.getBoundingClientRect();
+    if (currentTitle.scrollWidth > currentTitle.clientWidth + 1 || glyphs.right > badge.right ||
+        (innerWidth === 1440 && text.getClientRects().length !== 1)) problems.push('Chapter picker title does not fit');
+    const number = currentNumber.textContent.trim();
+    const articles = [...active.querySelectorAll('article')];
+    for (const [index, article] of articles.entries()) {
+      const label = article.querySelector('h3 .number');
+      const title = article.querySelector(sectionTitleSelector);
+      // Older partial exports can begin at a later scene index.
+      const match = new RegExp('^' + number + '-(\\d+)$').exec(label?.textContent.trim() ?? '');
+      if (!match || (active.querySelector('.section-stills') && Number(match[1]) !== index + 1) ||
+          getComputedStyle(label).color === getComputedStyle(article.querySelector('h3')).color) {
+        problems.push('Missing accent section number at section ' + (index + 1));
+      }
+      const lines = title && titleLineBoxes(title);
+      if (!lines?.length || !label || Math.abs(label.getBoundingClientRect().top - title.getBoundingClientRect().top) > 2 ||
+          lines.some(line => Math.abs(line.left - lines[0].left) > 2)) {
+        problems.push('Section title does not hang under its first line at section ' + (index + 1));
+      }
+    }
+    const {group} = sceneMenus.get(active.dataset.chapter);
+    for (const title of [...active.querySelectorAll(sectionTitleSelector), ...group.querySelectorAll(sidebarTitleSelector)]) {
+      if (!title.matches(':lang(ja)')) continue;
+      const lines = titleLineBoxes(title);
+      if (lines.length > 1 && lines.at(-1).length < 3) {
+        problems.push('Short last line in Japanese title: ' + title.textContent.trim());
+      }
+      const compounds = japaneseCompounds(title.textContent);
+      for (const {start, end} of compounds) {
+        if (lines.slice(1).some(line => start < line.start && line.start < end)) {
+          problems.push('Line break inside Japanese compound: ' + title.textContent.slice(start, end));
+        }
+      }
+    }
+    const sectionGrid = active.querySelector('.section-stills');
+    const grids = sectionGrid ? [sectionGrid] : [...active.querySelectorAll('article .stills')];
+    if (!grids.length && articles.length) problems.push('Missing shared still grid');
+    const columns = innerWidth <= 540 ? 1 : innerWidth <= 1050 ? 2 : 3;
+    for (const grid of grids) {
+      const css = getComputedStyle(grid);
+      const expectedWidth = Math.min(grid.parentElement.clientWidth, 1050);
+      const cards = [...grid.querySelectorAll('figure')];
+      const box = grid.getBoundingClientRect();
+      const bad = css.display !== 'grid' || css.gridTemplateColumns.split(' ').length !== columns ||
+        Math.abs(box.width - expectedWidth) > 2 || Math.abs(parseFloat(css.columnGap) - 14) > 1;
+      if (bad) problems.push('Stills do not use the shared ' + columns + '-column grid');
+      for (let i = 0; i < cards.length; i += columns) {
+        const row = cards.slice(i, i + columns);
+        const first = row[0].getBoundingClientRect();
+        const imageTop = row[0].querySelector('img').getBoundingClientRect().top;
+        if (row.some((card, j) => {
+          const rect = card.getBoundingClientRect();
+          return Math.abs(rect.width - first.width) > 1 || Math.abs(rect.height - first.height) > 1 ||
+            Math.abs(rect.left - first.left - j * (first.width + 14)) > 1 ||
+            Math.abs(card.querySelector('img').getBoundingClientRect().top - imageTop) > 1;
+        })) problems.push('Still cards are not aligned in row ' + (1 + i / columns));
+      }
+    }
+    return problems;
+  }
 
   for (const button of languages) button.addEventListener('click', () => {
     const lang = button.dataset.language;

@@ -34,6 +34,8 @@ export function pathSamples(d: string) {
 export const PresentationMarker = createContext(false);
 export const SmoothMarkerPath = createContext(false);
 export const ActiveDrawingTool = createContext<DrawingTool>('fine-ink');
+export const BoardBrushScale = createContext(1);
+export const UprightWritingTool = createContext(false);
 
 export function MarkerTip({x, y, color, angle = -48, tool: requestedTool}: Point &
   {color: string; angle?: number; tool?: DrawingTool}) {
@@ -65,6 +67,7 @@ function Brush({
 }: Pen & {samples: Point[]; curve?: string}) {
   const smoothPath = useContext(SmoothMarkerPath);
   const smooth = useContext(PresentationMarker) || smoothPath;
+  width *= useContext(BoardBrushScale);
   if (p <= 0) return null;
   const distance = (samples.length - 1) * clamp(p);
   const index = Math.floor(distance);
@@ -257,10 +260,11 @@ export function writingWidth(text: string, size: number) {
   return Array.from(text).reduce((width, char) => width + (/^[\x20-\x7e]$/.test(char) ? .57 : 1), 0) * size;
 }
 
-export function Writing({x, y, size = 52, children, p = 1, color = ink, weight = 690}: Timed & Point & {
-  size?: number; children: string; weight?: number;
+export function Writing({x, y, size = 52, children, p = 1, color = ink, weight = 690, naturalWidth = false}: Timed & Point & {
+  size?: number; children: string; weight?: number; naturalWidth?: boolean;
 }) {
   const clip = useId();
+  const uprightTool = useContext(UprightWritingTool);
   if (p <= 0) return null;
   const width = writingWidth(children, size);
   const left = x - width / 2 - 3;
@@ -270,10 +274,11 @@ export function Writing({x, y, size = 52, children, p = 1, color = ink, weight =
       <rect x={left} y={y - size} width={cursor - left} height={size * 2}/>
     </clipPath></defs>}
     <Label x={x} y={y} fontSize={size} fontWeight={weight} fill={color}
-      textLength={width} lengthAdjust="spacingAndGlyphs" clipPath={p < 1 ? `url(#${clip})` : undefined}>
+      textLength={naturalWidth ? undefined : width} lengthAdjust={naturalWidth ? undefined : 'spacingAndGlyphs'}
+      clipPath={p < 1 ? `url(#${clip})` : undefined}>
       {children}
     </Label>
-    {p < 1 && <MarkerTip x={cursor} y={y + Math.sin(p * width / 7) * size * .19} color={color} angle={37}/>}
+    {p < 1 && <MarkerTip x={cursor} y={y + Math.sin(p * width / 7) * size * .19} color={color} angle={uprightTool ? -37 : 37}/>}
   </>;
 }
 

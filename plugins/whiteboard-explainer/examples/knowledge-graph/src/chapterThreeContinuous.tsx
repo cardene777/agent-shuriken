@@ -27,7 +27,7 @@ cues.push({id: 'opening', area: 'intro', mode: 'read', text: chapterThree.openin
 
 const discoveryWords = [...discovery.slice(0, -1), 'を', '発見した', '。'];
 const quote = place('quotation', 'extract', sentence('quotation', discoveryWords, 1410), 991, 446, 1.07);
-const verbMark = pointAt(quote, '名前と名前の間にある動詞', ['発見した']);
+const verbMark = pointAt(quote, '2つの名前を結ぶ動詞', ['発見した']);
 cue(0, 0, 'extract', 'pan', [head(0, 'extract', '', -14), quote]);
 const wordCenter = (text: string) => {
   const {bounds} = ink[quote].text.find(word => word.text === text)!;
@@ -105,7 +105,7 @@ cue(2, 6, 'caveat', 'pan', [
 cue(3, 0, 'certainty', 'pan', [
   head(3, 'certainty', '', -17), place('rated-pierre', 'certainty', pier('rated-pierre'), 515, 550, .86),
   place('rated-radium', 'certainty', flask('rated-radium'), 1375, 568, .90),
-  words('score', 'certainty', '組ごとの確かさ', 950, 303, 70),
+  words('score', 'certainty', '組ごとの信頼度', 950, 303, 70),
 ]);
 const systemCard = (id: string, title: string, year: number | null, purpose: string, column: number) => {
   const x = 315 + column * 590;
@@ -116,9 +116,9 @@ const systemCard = (id: string, title: string, year: number | null, purpose: str
 };
 const nell = systemCard('nell', 'NELL', 2010, '次の学びに使う', 0);
 const vault = systemCard('vault', 'Knowledge Vault', 2014, '読み方を合わせる', 1);
-const deepdive = systemCard('deepdive', 'DeepDive', null, '確かさを計算する', 2);
+const deepdive = systemCard('deepdive', 'DeepDive', null, '信頼度を計算する', 2);
 sameCardRow(nell, vault, deepdive);
-cue(3, 1, 'systems', 'pan', [head(3, 'systems', '-systems', 115, 0, '確かさの使い方', 72), ...nell]);
+cue(3, 1, 'systems', 'pan', [head(3, 'systems', '-systems', 115, 0, '信頼度の使い方', 72), ...nell]);
 cue(3, 2, 'systems', 'read', [...vault]);
 cue(3, 3, 'certainty', 'return', [
   edge('rated-discovery', 'certainty', 'relation', ['rated-pierre', 'right', -27], ['rated-radium', 'left', -27],

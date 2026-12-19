@@ -336,7 +336,7 @@ if (require.main === module) {
   const {join, resolve} = require('node:path');
   const {readStory, selectStory} = require('./story.cjs');
   const {videoBoards, FPS, sceneRange, timeNarration} = require('./board-model.cjs');
-  const {voiceOption, narrationLines, narrationTiming, videoName, sidecar, trackDuration} = require('./narration.cjs');
+  const {voiceOption, narrationLines, narrationTiming, videoName, voiceVideoName, sidecar, trackDuration} = require('./narration.cjs');
   const {verifyRenderedOpening} = require('./check-titles.cjs');
   const {checkDeliveryEncode} = require('./check-delivery-encode.cjs');
   const args = process.argv.slice(2);
@@ -348,14 +348,28 @@ if (require.main === module) {
       const {boardReview} = JSON.parse(readFileSync(ledger, 'utf8'));
       const review = process.env.WHITEBOARD_REVIEW_DIR ? resolve(process.env.WHITEBOARD_REVIEW_DIR) : join(__dirname, '../out/review');
       const outputs = Object.keys(boardReview?.chapters ?? {}).map((id, index) => ({
-        id, file: join(review, '../video', `ch${index + 1}.mp4`),
+        id, file: join(review, '../video', voiceVideoName(`ch${index + 1}.mp4`, voice)),
         board: join(review, `ch${index + 1}${boardReview.unitBoards?.[id] ? '-unit' : ''}-board`),
       })).filter(({id}) => !selection.length || id === selection[1]);
-      if (outputs.length && outputs.every(({file}) => existsSync(sidecar(file)) &&
-        JSON.parse(readFileSync(sidecar(file), 'utf8')).retainedBoard)) {
+      const boardReport = file => existsSync(sidecar(file)) && JSON.parse(readFileSync(sidecar(file), 'utf8'));
+      if (outputs.length && outputs.every(({file}) => {
+        const report = boardReport(file);
+        return report?.retainedBoard || report?.freeDrawing;
+      })) {
         const {checkRetainedVideo} = require('./check-retained-video.cjs');
-        for (const {file, board} of outputs) {
-          console.log(JSON.stringify(checkRetainedVideo(file, board, ledger, voice, checkAudioSilence)));
+        for (const {file, board, id} of outputs) {
+          if (boardReport(file).freeDrawing) {
+            const authored = require('./authored-chapter.cjs').authoredChapter(id)?.chapter;
+            const chapters = readStory().chapters;
+            const configured = chapters.findIndex(chapter => chapter.id === id);
+            const chapter = authored?.id === id ? authored :
+              configured >= 0 ? {...chapters[configured], number: configured + 1} : null;
+            if (chapter?.id !== id) throw new Error('Missing authored chapter for free drawing: ' + id);
+            const {checkFreeDrawingVideo} = require('./check-free-drawing-video.cjs');
+            console.log(JSON.stringify(checkFreeDrawingVideo(file, review, chapter, voice)));
+          } else {
+            console.log(JSON.stringify(checkRetainedVideo(file, board, ledger, voice, checkAudioSilence)));
+          }
         }
         return;
       }
@@ -363,7 +377,7 @@ if (require.main === module) {
     const {authoredChapter, checkAuthoredVideo} = require('./authored-chapter.cjs');
     const authored = authoredChapter();
     if (!visualOnly && selection[0] === '--chapter' && selection.length === 2 && authored?.chapter.id === selection[1]) {
-      const filename = `ch${authored.chapter.number}.mp4`;
+      const filename = voiceVideoName(`ch${authored.chapter.number}.mp4`, voice);
       checkAuthoredVideo(authored, join(__dirname, '../out/video', filename), join(__dirname, '../out/review'), voice, checkAudioSilence);
       return;
     }

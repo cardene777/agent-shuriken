@@ -5,12 +5,14 @@ import {createRequire} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const [projectArg, stillsArg, previousArg, outArg, numberArg] = process.argv.slice(2);
+const source = dirname(fileURLToPath(import.meta.url));
+const engine = resolve(source, '../../engine');
+const {voiceOption, voiceVideoName} = createRequire(import.meta.url)(join(engine, 'scripts/narration.cjs'));
+const {voice, selection} = voiceOption(process.argv.slice(2));
+const [projectArg, stillsArg, previousArg, outArg, numberArg] = selection;
 const modules = ['chapterOneBoard', 'chapterTwoBoard', 'chapterThreeContinuous'];
 const number = Number(numberArg), chapterModule = modules[number - 1];
 if (!chapterModule || !outArg) throw new Error('Pass PROJECT BOARD_STILLS VERIFIED_VIDEO_DIR OUTPUT_DIR CHAPTER_NUMBER');
-const source = dirname(fileURLToPath(import.meta.url));
-const engine = resolve(source, '../../engine');
 const [project, stills, previous, out] = [projectArg, stillsArg, previousArg, outArg].map(path => resolve(path));
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const require = createRequire(join(project, 'package.json'));
@@ -82,8 +84,7 @@ try {
 const images = (await readdir(pictures)).filter(file => file.endsWith('.jpeg') || file.endsWith('.jpg')).sort();
 if (images.length !== shots.length) throw new Error('Incomplete board frame sequence');
 const stops = proof.plan.stops;
-const voice = 'female';
-const name = 'ch' + number + '.mp4';
+const name = voiceVideoName('ch' + number + '.mp4', voice);
 const cadence = {fps, frames: current.paceFrames};
 if (timingOnly) {
   const reportFile = join(out, name + '.narration.json');

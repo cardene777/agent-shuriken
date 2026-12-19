@@ -1,0 +1,297 @@
+{
+  "cues": {
+    "title": [
+      "chapter-title"
+    ],
+    "opening": [
+      "docs",
+      "model",
+      "result",
+      "read",
+      "extract"
+    ],
+    "whole-sentence-1": [
+      "person",
+      "radium"
+    ],
+    "whole-sentence-2": [
+      "discovered"
+    ],
+    "whole-sentence-3": [
+      "lectured"
+    ],
+    "whole-sentence-4": [
+      "source/source-0-rim*",
+      "source/source-0-fold*",
+      "source/source-0-name*"
+    ],
+    "whole-sentence-5": [
+      "source"
+    ],
+    "whole-sentence-6": [
+      "relation",
+      "read-context"
+    ],
+    "write-triples-1": [
+      "source"
+    ],
+    "write-triples-2": [
+      "person/person-0-rim*",
+      "person/person-1*",
+      "object/object-0-rim*",
+      "object/object-1*",
+      "verb-label"
+    ],
+    "write-triples-3": [
+      "person/person-0*",
+      "object/object-0*",
+      "person-link",
+      "object-link",
+      "verb"
+    ],
+    "write-triples-4": [],
+    "write-triples-5": [
+      "paper"
+    ],
+    "write-triples-6": [
+      "source",
+      "result",
+      "contrast"
+    ],
+    "choose-name-types-1": [
+      "source/source-0-rim*",
+      "source/source-0-fold*"
+    ],
+    "choose-name-types-2": [
+      "source"
+    ],
+    "choose-name-types-3": [
+      "requested",
+      "person/person-0-rim*",
+      "person/person-1*",
+      "place/place-0-rim*",
+      "place/place-1*",
+      "apply-request"
+    ],
+    "choose-name-types-4": [
+      "person/person-0*",
+      "place/place-0*",
+      "person-link",
+      "place-link"
+    ],
+    "choose-name-types-5": [
+      "request",
+      "output",
+      "extract"
+    ],
+    "choose-name-types-6": [
+      "paper"
+    ],
+    "choose-name-types-7": [
+      "person",
+      "place",
+      "unknown",
+      "from-person",
+      "to-place"
+    ],
+    "choose-output-1": [
+      "source",
+      "names",
+      "names-from"
+    ],
+    "choose-output-2": [
+      "triples",
+      "triples-from"
+    ],
+    "choose-output-3": [
+      "result",
+      "source",
+      "back"
+    ],
+    "choose-output-4": [
+      "request",
+      "model",
+      "ask"
+    ],
+    "choose-output-5": [
+      "documents",
+      "output",
+      "read",
+      "respond"
+    ]
+  },
+  "readingHolds": {
+    "choose-output-3": 0.8
+  },
+  "markers": {
+    "write-triples-3": {
+      "\u30d4\u30a8\u30fc\u30eb\u30fb\u30ad\u30e5\u30ea\u30fc": [
+        "source-0-0-type-highlight-0"
+      ],
+      "\u30e9\u30b8\u30a6\u30e0": [
+        "source-0-2-type-highlight-0"
+      ]
+    },
+    "choose-name-types-4": {
+      "\u30de\u30ea\u30fc\u30fb\u30ad\u30e5\u30ea\u30fc": [
+        "source-0-quote-0-type-highlight-0"
+      ],
+      "\u30d1\u30ea\u5927\u5b66": [
+        "source-0-quote-2-type-highlight-0"
+      ]
+    },
+    "whole-sentence-6": {
+      "\u540d\u524d\u306e\u524d\u5f8c": [
+        "source-0-quote-0-type-highlight-0",
+        "source-0-quote-2-type-highlight-0"
+      ]
+    }
+  },
+  "connectorEnds": {
+    "1": {
+      "read-0": [
+        "docs-0-top",
+        "model-0-rim"
+      ],
+      "extract-0": [
+        "model-0-rim",
+        "result-0-rim"
+      ]
+    },
+    "2": {
+      "discovered-0": [
+        "person-0-rim",
+        "radium-0-rim"
+      ],
+      "lectured-0": [
+        "person-0-rim",
+        "radium-0-rim"
+      ]
+    },
+    "3": {
+      "read-context-0": [
+        "source-0-rim",
+        "relation-0-rim"
+      ]
+    },
+    "4": {
+      "person-link-0": [
+        "source-0-0",
+        "person-0-rim"
+      ],
+      "object-link-0": [
+        "source-0-2",
+        "object-0-rim"
+      ],
+      "verb-0": [
+        "person-0-rim",
+        "object-0-rim"
+      ]
+    },
+    "5": {
+      "contrast-0": [
+        "source-0-rim",
+        "result-0-rim"
+      ]
+    },
+    "6": {
+      "person-link-0": [
+        "source-0-rim",
+        "person-0-rim"
+      ],
+      "place-link-0": [
+        "source-0-rim",
+        "place-0-rim"
+      ],
+      "apply-request-0": [
+        "requested-0-rim",
+        "source-0-rim"
+      ]
+    },
+    "7": {
+      "extract-0": [
+        "request-0-rim",
+        "output-0-rim"
+      ]
+    },
+    "8": {
+      "from-person-0": [
+        "person-0-rim",
+        "unknown-0"
+      ],
+      "to-place-0": [
+        "unknown-0",
+        "place-0-rim"
+      ]
+    },
+    "9": {
+      "names-from-0": [
+        "source-0-rim",
+        "names-0-rim"
+      ],
+      "triples-from-0": [
+        "source-0-rim",
+        "triples-0-rim"
+      ]
+    },
+    "10": {
+      "back-0": [
+        "result-1-rim",
+        "source-0-rim"
+      ]
+    },
+    "11": {
+      "ask-0": [
+        "request-0-rim",
+        "model-0-rim"
+      ],
+      "read-0": [
+        "documents-0-top",
+        "model-0-rim"
+      ],
+      "respond-0": [
+        "model-0-rim",
+        "output-0-rim"
+      ]
+    }
+  },
+  "series": [
+    {
+      "part": 1,
+      "name": "opening flow",
+      "axis": "x",
+      "items": [
+        "docs",
+        "model",
+        "result"
+      ]
+    },
+    {
+      "part": 4,
+      "name": "slot outlines in sentence order",
+      "axis": "x",
+      "items": [
+        "person/=person-0-rim",
+        "object/=object-0-rim"
+      ]
+    },
+    {
+      "part": 6,
+      "name": "ordered names",
+      "axis": "x",
+      "items": [
+        "person/=person-0",
+        "place/=place-0"
+      ]
+    },
+    {
+      "part": 9,
+      "name": "two output choices",
+      "axis": "y",
+      "items": [
+        "names",
+        "triples"
+      ]
+    }
+  ]
+}

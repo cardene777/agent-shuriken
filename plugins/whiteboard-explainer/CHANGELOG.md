@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- Add public-topic and local-implementation workflows with source tracking, an offline chapter review, and still approval before narration and video.
+- Share the Node and voice installations across projects and clear render intermediates on exit or before the next run.
+- Keep one registration per illustration while preserving the rendered strokes and gallery order.
+- Use one chapter player and three-column still grid for still review and delivered video, with speed controls, section numbers and full chapter titles.
+- List the skill for creating and reviewing illustration parts in both agent catalogs and readmes.
+
+- Keep Japanese particles with the preceding text when wrapping chapter titles.
+
+- Require complete sentences in still captions so speech split at a comma fails the editorial check.
+
+- Let topic explainers cite local implementation files and apply the privacy audit to chapters that cite them.
+
+- Require independent and first-viewer sign-off on rendered drawings and videos, and record the owner's still approval before rendering.
+
 - Export browser-safe video with the same encoding settings for every chapter and check media headers before delivery.
 
 - Keep the original drawing cadence by extending frames past short speech cues and auditing the shifted audio and captions.

@@ -73,7 +73,7 @@ function systems(id: string, y: number, scale: number) {
   const items = [
     ['NELL', 2010, 360, '次の学びに使う'],
     ['Knowledge Vault', 2014, 575, '読み方を合わせる'],
-    ['DeepDive', null, 400, '確かさを計算する'],
+    ['DeepDive', null, 400, '信頼度を計算する'],
   ] as const;
   return items.flatMap(([name, year, width, note], i) => {
     const x = 397 + i * 563;
@@ -84,7 +84,7 @@ function systems(id: string, y: number, scale: number) {
 }
 
 function systemsBand() {
-  const items = [['NELL', '次の学びに使う'], ['Knowledge Vault', '読み方を合わせる'], ['DeepDive', '確かさを計算する']];
+  const items = [['NELL', '次の学びに使う'], ['Knowledge Vault', '読み方を合わせる'], ['DeepDive', '信頼度を計算する']];
   return items.flatMap(([title, note], i) => {
     const x = 487 + i * 473;
     return [words('u5a-system-' + i, 'page', title, x, 817, 54),
@@ -121,7 +121,7 @@ const reviews: Review[] = [
     single: art('u5a', 3, pair('u5a', 455, true, .86), systemsBand()),
     split: [
       art('u5b1', 3, pair('u5b1', 583, true)),
-      art('u5b2', 3, systems('u5b2-systems', 565, .99), [], '確かさの使い方'),
+      art('u5b2', 3, systems('u5b2-systems', 565, .99), [], '信頼度の使い方'),
     ]},
 ];
 

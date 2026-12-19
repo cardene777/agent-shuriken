@@ -1,0 +1,377 @@
+{
+  "cues": {
+    "title": [
+      "chapter-title"
+    ],
+    "opening": [
+      "take",
+      "join",
+      "answer",
+      "organize",
+      "use"
+    ],
+    "choose-extraction-1": [
+      "regular",
+      "pattern",
+      "take",
+      "use-rule",
+      "get-match"
+    ],
+    "choose-extraction-2": [
+      "different",
+      "miss",
+      "get-miss",
+      "reject",
+      "variant-in"
+    ],
+    "choose-extraction-3": [],
+    "choose-extraction-4": [
+      "examples",
+      "model",
+      "test"
+    ],
+    "choose-extraction-5": [
+      "result",
+      "warning",
+      "extract"
+    ],
+    "choose-extraction-6": [
+      "check",
+      "verify"
+    ],
+    "choose-extraction-7": [
+      "original",
+      "schema",
+      "model",
+      "input",
+      "instruction"
+    ],
+    "choose-extraction-8": [
+      "field",
+      "output",
+      "caution",
+      "proposal"
+    ],
+    "choose-extraction-9": [
+      "verify"
+    ],
+    "join-evidence-1": [
+      "record-a",
+      "record-b",
+      "compare",
+      "check-a",
+      "check-b"
+    ],
+    "join-evidence-2": [
+      "same",
+      "reject",
+      "merge"
+    ],
+    "join-evidence-3": [
+      "review",
+      "hold"
+    ],
+    "choose-retrieval-1": [
+      "documents",
+      "search",
+      "reply",
+      "retrieve",
+      "generate"
+    ],
+    "choose-retrieval-2": [
+      "missing",
+      "missed-path",
+      "cross"
+    ],
+    "choose-retrieval-3": [],
+    "choose-retrieval-4": [
+      "graph",
+      "passage",
+      "model",
+      "pass-graph",
+      "pass-evidence"
+    ],
+    "choose-retrieval-5": [
+      "joined",
+      "answer",
+      "warning"
+    ],
+    "choose-retrieval-6": [],
+    "return-to-question-1": [
+      "documents",
+      "extract",
+      "take"
+    ],
+    "return-to-question-2": [
+      "join",
+      "graph",
+      "prize",
+      "recipient",
+      "identity-evidence",
+      "identity-source",
+      "place",
+      "match",
+      "build",
+      "awarded",
+      "place-of-study",
+      "graph-result",
+      "diagram"
+    ],
+    "return-to-question-3": [],
+    "return-to-question-4": ["prize-start", "reverse-path"],
+    "return-to-question-5": [
+      "document-one",
+      "document-two"
+    ]
+  },
+  "markers": {},
+  "connectorEnds": {
+    "1": {
+      "organize-0": [
+        "take-0-rim",
+        "join-0-rim"
+      ],
+      "use-0": [
+        "join-0-rim",
+        "answer-0-rim"
+      ]
+    },
+    "2": {
+      "use-rule-0": [
+        "regular-0-rim",
+        "pattern-0-rim"
+      ],
+      "get-match-0": [
+        "pattern-0-rim",
+        "take-0-rim"
+      ],
+      "get-miss-0": [
+        "different-0-rim",
+        "miss-0-rim"
+      ],
+      "variant-in-0": [
+        "regular-0-rim",
+        "different-0-rim"
+      ]
+    },
+    "3": {
+      "test-0": [
+        "examples-0-rim",
+        "model-0-rim"
+      ],
+      "extract-0": [
+        "model-0-rim",
+        "result-0-rim"
+      ],
+      "verify-0": [
+        "result-0-rim",
+        "check-0-rim"
+      ]
+    },
+    "4": {
+      "input-0": [
+        "original-0-rim",
+        "model-0-rim"
+      ],
+      "instruction-0": [
+        "schema-0-rim",
+        "model-0-rim"
+      ],
+      "proposal-0": [
+        "model-0-rim",
+        "output-0-rim"
+      ],
+      "verify-0": [
+        "output-0-rim",
+        "original-0-rim"
+      ]
+    },
+    "5": {
+      "check-a-0": [
+        "record-a-0-rim",
+        "compare-0-rim"
+      ],
+      "check-b-0": [
+        "record-b-0-rim",
+        "compare-0-rim"
+      ],
+      "merge-0": [
+        "compare-0-rim",
+        "same-0-rim"
+      ],
+      "hold-0": [
+        "compare-0-rim",
+        "review-0-rim"
+      ]
+    },
+    "6": {
+      "retrieve-0": [
+        "documents-0-rim",
+        "search-0-rim"
+      ],
+      "generate-0": [
+        "search-0-rim",
+        "reply-0-rim"
+      ],
+      "missed-path-0": [
+        "search-0-rim",
+        "missing-1"
+      ]
+    },
+    "7": {
+      "pass-graph-0": [
+        "graph-0-rim",
+        "model-0-rim"
+      ],
+      "pass-evidence-0": [
+        "passage-0-rim",
+        "model-0-rim"
+      ],
+      "answer-0": [
+        "model-0-rim",
+        "joined-0-rim"
+      ]
+    },
+    "8": {
+      "identity-source-0": ["identity-evidence-0-rim", "recipient-0-rim"],
+      "prize-start-1": ["prize-0-rim", "prize-start-0"],
+      "reverse-path-0": ["prize-0-rim", "recipient-0-rim"],
+      "take-0": [
+        "documents-0-rim",
+        "extract-0-rim"
+      ],
+      "match-0": [
+        "extract-0-rim",
+        "join-0-rim"
+      ],
+      "build-0": [
+        "join-0-rim",
+        "graph-0-rim"
+      ],
+      "awarded-0": [
+        "recipient-0-rim",
+        "prize-0-rim"
+      ],
+      "place-of-study-0": [
+        "recipient-0-rim",
+        "place-0-rim"
+      ],
+      "diagram-0": [
+        "graph-0-rim",
+        "graph-result-0"
+      ]
+    }
+  },
+  "series": [
+    {
+      "part": 1,
+      "name": "work stages",
+      "axis": "x",
+      "items": [
+        "take",
+        "join",
+        "answer"
+      ]
+    },
+    {
+      "part": 2,
+      "name": "matching rule",
+      "axis": "x",
+      "items": [
+        "regular",
+        "pattern",
+        "take"
+      ]
+    },
+    {
+      "part": 2,
+      "name": "unmatched wording",
+      "axis": "x",
+      "items": [
+        "different",
+        "miss"
+      ]
+    },
+    {
+      "part": 3,
+      "name": "extraction trial",
+      "axis": "x",
+      "items": [
+        "examples",
+        "model",
+        "result"
+      ]
+    },
+    {
+      "part": 4,
+      "name": "script and schema",
+      "axis": "y",
+      "items": [
+        "original",
+        "schema"
+      ]
+    },
+    {
+      "part": 5,
+      "name": "records",
+      "axis": "y",
+      "items": [
+        "record-a",
+        "record-b"
+      ]
+    },
+    {
+      "part": 6,
+      "name": "document retrieval",
+      "axis": "x",
+      "items": [
+        "documents",
+        "search",
+        "reply"
+      ]
+    },
+    {
+      "part": 7,
+      "name": "graph and evidence",
+      "axis": "y",
+      "items": [
+        "graph",
+        "passage"
+      ]
+    },
+    {
+      "part": 8,
+      "name": "build route",
+      "axis": "x",
+      "items": [
+        "documents",
+        "extract",
+        "join",
+        "graph"
+      ]
+    }
+  ],
+  "annotations": [
+    {
+      "part": 8,
+      "ink": "document-one/=document-one-0",
+      "about": [
+        "place"
+      ],
+      "cue": "return-to-question-5",
+      "phrase": "3\u3064\u306e\u6559\u6750\u6587\u66f8\u3067",
+      "introduction": true
+    },
+    {
+      "part": 8,
+      "ink": "document-two/=document-two-0",
+      "about": [
+        "prize"
+      ],
+      "cue": "return-to-question-5",
+      "phrase": "\u4f5c\u3063\u305f\u56f3\u3067\u306f",
+      "introduction": true
+    }
+  ],
+  "readingHolds": {}
+}

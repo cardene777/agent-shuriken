@@ -1,0 +1,155 @@
+{
+  "1": {
+    "1": {
+      "join-0": ["docs-0", "person-0"],
+      "join-1": ["docs-2", "person-0"],
+      "result-0": ["person-0", "answer-0-rim"]
+    },
+    "2": {
+      "documents-1-note-leader": ["documents-1-rim", "documents-1-note"]
+    },
+    "3": {
+      "names-2": ["names-0-rim", "names-1-rim"],
+      "left-0": ["documents-0-rim", "names-0-rim", "extract-name"],
+      "right-0": ["documents-1-rim", "names-1-rim", "extract-name"]
+    },
+    "4": {
+      "research-place-0": ["marie-0-rim", "place-0-rim"],
+      "research-thing-0": ["marie-0-rim", "matter-0-rim"],
+      "award-edge-0": ["wife-0-rim", "prize-0-rim"]
+    },
+    "5": {
+      "combine-0": ["names-0-rim", "person-0-rim"],
+      "combine-1": ["names-1-rim", "person-0-rim"],
+      "place-link-0": ["person-0-rim", "place-0-rim"],
+      "award-link-0": ["person-0-rim", "award-0-rim"],
+      "discovery-0": ["pierre-0-rim", "radium-0-rim"]
+    },
+    "6": {
+      "reverse-0": ["prize-0-rim", "person-0-rim"],
+      "where-0": ["person-0-rim", "place-0-rim"]
+    },
+    "7": {
+      "a-0": ["extract-0-rim", "types-0-rim"],
+      "b-0": ["types-0-rim", "merge-0-rim"],
+      "c-0": ["merge-0-rim", "read-0-rim"],
+      "stalled-4": ["merge-0-rim", "stalled-0"]
+    },
+    "8": {
+      "handoff-0": ["documents-2", "names-0-rim"]
+    }
+  },
+  "2": {
+    "1": {
+      "read-0": ["source-0-top", "pattern-0-rim"],
+      "extract-0": ["pattern-0-rim", "result-0-rim"]
+    },
+    "2": {
+      "more-0": ["small-2", "large-0-sheet-4"],
+      "delegate-0": ["large-0-top", "reader-0-screen"]
+    },
+    "3": {
+      "person-0": ["example-0-rim", "slots-0-rim"],
+      "place-0": ["example-0-rim", "slots-2-rim"],
+      "thing-0": ["example-0-rim", "slots-4-rim"]
+    },
+    "4": {
+      "place-edge-0": ["person-0-rim", "place-0-rim"],
+      "thing-edge-0": ["person-0-rim", "thing-0-rim"]
+    },
+    "5": {
+      "read-out-0": ["pair-person-0-rim", "pair-object-0-rim"],
+      "mismatch-3": ["mismatch-0-cross-down", "mismatch-1-rim"]
+    },
+    "6": {
+      "author-paper-0": ["author-0", "proposal-0-sheet"],
+      "method-tool-0": ["proposal-0-sheet", "tool-1"]
+    },
+    "7": {
+      "known-2": ["known-0-rim", "known-1-rim"],
+      "search-0": ["known-2", "example-0-rim", "junction"]
+    },
+    "8": {
+      "pattern-4": ["top-0-0", "pattern-0-rim"],
+      "pattern-5": ["top-0-2", "pattern-2-rim"],
+      "left-0": ["new-source-0-0", "pair-person-0-rim"],
+      "right-0": ["new-source-0-2", "pair-object-0-rim"],
+      "relation-0": ["pair-person-0-rim", "pair-object-0-rim"]
+    },
+    "9": {
+      "discover-0": ["known-0-rim", "pattern-0-rim"],
+      "again-0": ["pattern-0-rim", "known-0-rim"],
+      "source-rule-0": ["dipre-0-sheet", "snowball-0-sheet"]
+    },
+    "10": {
+      "first-link-0": ["wrong-0-rim", "first-0-rim"],
+      "grow-left-0": ["first-0-rim", "left-0-rim"],
+      "grow-right-0": ["first-0-rim", "right-0-rim"]
+    },
+    "11": {
+      "person-0": ["source-0-rim", "slots-0-rim"],
+      "time-0": ["source-0-rim", "slots-2-rim"],
+      "award-0": ["source-0-rim", "slots-4-rim"]
+    },
+    "12": {
+      "meet-place-0": ["marie-0-rim", "paris-0-rim"],
+      "meet-thing-0": ["marie-0-rim", "matter-0-rim"],
+      "question-0": ["marie-0-rim", "wife-0-rim"],
+      "award-0": ["wife-0-rim", "prize-0-rim"],
+      "discovery-0": ["pierre-0-rim", "radium-0-rim"]
+    },
+    "13": {
+      "different-0": ["sentence-0-3", "pattern-3"]
+    }
+  },
+  "3": {
+    "1": {
+      "intro-result": ["intro-docs-top", "intro-person-border"]
+    },
+    "2": {
+      "extract-discover": ["pierre", "radium"],
+      "pierre-caption-link": ["pierre", "pierre-name-border"],
+      "radium-caption-link": ["radium", "radium-name-border"],
+      "research-relation": ["research-subject-border", "research-object-border"],
+      "prize-relation": ["prize-subject-border", "prize-object-border"]
+    },
+    "3": {
+      "reverb-follows": ["textrunner-sheet", "reverb-sheet"],
+      "corenlp-follows": ["reverb-sheet", "corenlp-tool-border"]
+    },
+    "4": {
+      "variant-one": ["ambiguous-question-border", "ambiguous-radium-border", null, {"parallelLane": -25}],
+      "variant-two": ["ambiguous-question-border", "ambiguous-radium-border", null, {"parallelLane": 0}],
+      "variant-three": ["ambiguous-question-border", "ambiguous-radium-border", null, {"parallelLane": 25}]
+    },
+    "5": {
+      "fact-to-examples": ["fact-table", "collected-list"],
+      "fact-object-to-examples": ["fact-table", "collected-list"],
+      "learn-merge-0": ["example-0-0", "learned-relation-border"],
+      "learn-merge-1": ["example-1-0", "learned-relation-border"],
+      "learn-merge-2": ["example-2-0", "learned-relation-border"]
+    },
+    "6": {
+      "certain-arrow": ["scored-person-border", "scored-object-border"],
+      "verify-arrow": ["scored-person-border", "scored-object-border"],
+      "lecture-reject-link": ["different-verb-mark", "suspect-label-border"],
+      "certain-assessment-link": ["certain-arrow", "certain-score-border", "junction"],
+      "verify-assessment-link": ["verify-arrow", "verify-score-border", "junction"]
+    },
+    "7": {
+      "read-to-certain": ["read-web", "certain-examples-border"],
+      "iterate-nell": ["certain-examples-border", "web"],
+      "merge-reading-0": ["kv-read", "vault-confidence-border"],
+      "merge-reading-1": ["kv-read", "vault-confidence-border"],
+      "merge-reading-2": ["kv-read", "vault-confidence-border"],
+      "calculate-confidence": ["rules-label", "deepdive-confidence-border"]
+    },
+    "8": {
+      "unresolved-link": ["marie-name-border", "alias-name-border"]
+    },
+    "9": {
+      "model-input": ["whole-document", "next-model-screen"],
+      "model-output": ["next-model-screen", "output-subject-border"]
+    }
+  }
+}

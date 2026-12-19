@@ -1,10 +1,26 @@
 import {openEnclosure} from './continuousSheet';
 import {inkBounds} from './boardInk';
-import {referenceIllustration} from './referenceIllustrations';
+import {referenceDrawingNames, referenceIllustration} from './referenceIllustrations';
+import {iconNames} from '../kit';
 import {blackboardEraser, bubble, computer, connector, documentStack, graphEdge, graphNode, highlightedSentence, letter,
   pairMark, paperSheet, patternSlot, researcher, resultMark, symbol, toolPart} from './teachingDrawingParts';
 
 export const galleryFrame = {width: 960, height: 540};
+export const assetNames = {illustrations: referenceDrawingNames, icons: iconNames};
+
+export function AssetGalleryDrawing({family, id}: {family: 'illustrations'; id: typeof referenceDrawingNames[number]} |
+  {family: 'icons'; id: typeof iconNames[number]}) {
+  const stroke = family === 'illustrations' ? referenceIllustration('sample', id, 180, 112, 158)
+    : symbol('sample', id, 180, 112, 136);
+  const box = inkBounds(stroke, 1)!;
+  const scale = Math.min(300 / box.width, 170 / box.height);
+  return <svg xmlns="http://www.w3.org/2000/svg" width={360} height={224} viewBox="0 0 360 224">
+    <rect width={360} height={224} fill="#fffef8"/>
+    <g transform={`translate(${180 - scale * (box.x + box.width / 2)} ${112 - scale * (box.y + box.height / 2)}) scale(${scale})`}>
+      {stroke.draw(1)}
+    </g>
+  </svg>;
+}
 export const galleryEntries = [
   {id: 'researcher', ja: '研究者', en: 'Researcher'},
   {id: 'bubble', ja: '吹き出し', en: 'Speech bubble'},

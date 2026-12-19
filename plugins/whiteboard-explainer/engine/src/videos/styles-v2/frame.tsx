@@ -1,6 +1,6 @@
 import {Easing, interpolate} from 'remotion';
 import type {ReactNode, SVGProps} from 'react';
-
+import {boardFont} from './board-typography.cjs';
 
 export const progress = (frame: number, start: number, end: number, ease = Easing.linear) =>
   interpolate(frame, [start, end], [0, 1], {
@@ -12,7 +12,7 @@ export const settle = Easing.bezier(0.22, 0.65, 0.25, 1);
 
 export const Stage = ({children, background}: {children: ReactNode; background: string}) => (
   <svg width={1920} height={1080} viewBox="0 0 1920 1080"
-    style={{display: 'block', background, fontFamily: 'system-ui, sans-serif'}}>
+    style={{display: 'block', background, fontFamily: boardFont}}>
     {children}
   </svg>
 );

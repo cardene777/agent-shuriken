@@ -9,7 +9,7 @@ Versions follow semantic versioning, as [Releasing](docs/releasing.md) describes
 
 ### Added
 
-- The whiteboard-explainer plugin, which builds a hand-drawn explainer with an offline scene list and renders individual scenes on request
+- The whiteboard-explainer plugin, which turns a public topic or local implementation into hand-drawn chapters with an offline review and optional narrated video
 
 - The sync-anthropic-docs plugin, which tracks Anthropic's public Claude Code changelog, Claude Code and API documentation, and blog, then reports exact agent instruction updates without changing or filing anything unless asked
 - The launchd-status plugin, which shows whether each launchd job on a Mac ran, how it ended, and when it runs next, read-only from its plist, launchd status, and logs

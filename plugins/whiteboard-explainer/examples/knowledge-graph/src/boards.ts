@@ -139,7 +139,7 @@ const sceneSteps: [typeof questionScene, BoardSlide['steps'][]][] = [
   ]],
   [construction, [
     [draw(['alias', 'prize', 'radioactivity', 'marie'], 4.8, 'つなぐために'), hold()],
-    [draw(['university', 'pierre', 'radium'], 3.5), draw('arrows', 1.3, '箱と箱'), hold()],
+    [draw(['university', 'pierre', 'radium'], 3.5), draw('arrows', 1.3, 'ノードどうし'), hold()],
     [camera(graphView, 1.35), draw(['separate-kinds-people', 'kind-pierre'], .5, '人、場所'),
       draw(['kind-place', 'kind-prize', 'kind-radioactivity', 'kind-radium'], 1.5), hold()],
     [erase('alias', 'marie', 'arrows', 'separate-kinds-people'), draw('graph', 4.1, '同じ人', .7), hold()],

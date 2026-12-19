@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import tempfile
 import wave
 
@@ -28,11 +29,11 @@ def file_digest(path):
 
 
 class VoiceRuntime:
-    def __init__(self, root):
+    def __init__(self, root, style=STYLE):
         import torch
         from irodori_tts.inference_runtime import InferenceRuntime, RuntimeKey, SamplingRequest, save_wav
 
-        self.request, self.save_wav = SamplingRequest, save_wav
+        self.request, self.save_wav, self.style = SamplingRequest, save_wav, style
         torch.set_num_threads(4)
         self.runtime = InferenceRuntime.from_key(RuntimeKey(
             checkpoint=str(root / ASSET_DIR / "model.safetensors"),
@@ -46,7 +47,7 @@ class VoiceRuntime:
     def synthesize(self, text, refs, seed, wav):
         # Irodori v5 takes speaker identity from either references or a voice caption.
         result = self.runtime.synthesize(self.request(
-            text=text, style_caption=STYLE,
+            text=text, style_caption=self.style,
             ref_wavs=[str(ref) for ref in refs], seed=seed, num_steps=STEPS,
         ))
         self.save_wav(wav, result.audio.float(), result.sample_rate)
@@ -84,16 +85,61 @@ def override_words(text, expected, trials, corrections):
     return text, [{"word": word.surface, "kana": kana} for word, kana in changes]
 
 
-def verify_line(runtime, recognizer, refs, voice, line, text, expected, corrections, wav, trials):
+def verify_line(runtime, recognizer, refs, voice, line, text, expected, corrections, wav, trials, closest=None):
     groups = [word_phones(word) for word in expected]
 
-    def attempt(spelling, seed, overrides):
-        runtime.synthesize(spelling, refs, seed, wav)
+    def attempt(spelling, seed, overrides, parts=()):
+        if closest and shutil.disk_usage(closest.parent).free < 10_000_000_000:
+            raise OSError("Less than 10 GB of disk space remains")
+        if parts:
+            chunk = wav.with_name("phrase.wav")
+            format = None
+            with wave.open(str(wav), "wb") as combined:
+                for i, part in enumerate(parts):
+                    runtime.synthesize(part, refs, seed, chunk)
+                    with wave.open(str(chunk)) as source:
+                        params = source.getparams()[:3]
+                        if format is None:
+                            format = params
+                            combined.setnchannels(params[0])
+                            combined.setsampwidth(params[1])
+                            combined.setframerate(params[2])
+                        if params != format:
+                            raise ValueError("Phrase synthesis changed the WAV format")
+                        if i:
+                            combined.writeframes(b"\0" * (params[0] * params[1] * round(params[2] * .04)))
+                        combined.writeframes(source.readframes(source.getnframes()))
+            chunk.unlink()
+        else:
+            runtime.synthesize(spelling, refs, seed, wav)
         verdict = {"seed": seed, "voiceInput": spelling, "overrides": overrides,
+                   **({"phraseInputs": parts} if parts else {}),
                    **reading_verdict(recognizer, wav, groups)}
         trials.append(verdict)
         print(json.dumps({"voice": voice, "id": line["id"], **verdict}, ensure_ascii=False), flush=True)
+        if closest and verdict["status"] != "match" and (
+                len(trials) == 1 or distance(verdict) < min(map(distance, trials[:-1]))):
+            shutil.copyfile(wav, closest)
         return verdict["status"] == "match"
+
+    def distance(trial):
+        return sum(max(len(diff["expected"]), len(diff["observed"])) for diff in trial["mismatches"])
+
+    if closest:
+        spelling, overrides = text, []
+        for index, seed in enumerate([BASE_SEED, 3525, BASE_SEED + SEED_STEP, 3525 + SEED_STEP, BASE_SEED + 2 * SEED_STEP]):
+            if index == 2 and not line.get("speechInput"):
+                spelling, overrides = override_words(text, expected, trials, corrections)
+            parts = ()
+            if index == 4 and re.search(r"\d+\.\d+|\d+(?:[%％]|点|ポイント)", line["text"]) and "、" in spelling:
+                midpoint = min((i + 1 for i, char in enumerate(spelling) if char == "、"),
+                               key=lambda i: abs(i - len(spelling) / 2))
+                if min(midpoint, len(spelling) - midpoint) >= 8:
+                    parts = (spelling[:midpoint], spelling[midpoint:])
+            if attempt(spelling, seed, overrides, parts):
+                closest.unlink(missing_ok=True)
+                return True
+        return False
 
     for trial in range(ATTEMPTS):
         if attempt(text, BASE_SEED + trial * SEED_STEP, []):
@@ -105,11 +151,6 @@ def verify_line(runtime, recognizer, refs, voice, line, text, expected, correcti
             if attempt(text, 3525 + trial * SEED_STEP, []):
                 return
 
-    def distance(trial):
-        return sum(
-            max(len(diff["expected"]), len(diff["observed"])) for diff in trial["mismatches"]
-        )
-
     spelling, overrides = override_words(text, expected, trials, corrections) if not line.get("speechInput") else (text, [])
     if overrides and attempt(spelling, min(trials, key=distance)["seed"], overrides):
         return
@@ -120,9 +161,39 @@ def verify_line(runtime, recognizer, refs, voice, line, text, expected, correcti
                      + json.dumps(best["mismatches"], ensure_ascii=False))
 
 
-def build(root, voice, lines, output):
+def local_voice_name(name):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", name):
+        raise ValueError("Invalid local voice name")
+    return name
+
+
+def voice_profile(root, name):
+    local_voice_name(name)
+    if name == VOICE:
+        return STYLE, [root / REF_DIR / VOICE / clip for clip in REFERENCE_FILES]
+    folder = root / name
+    settings = folder / "voice.json"
+    if not settings.is_file():
+        raise ValueError(f"Missing settings for local voice {name}: {settings}")
+    profile = json.loads(settings.read_text(encoding="utf-8"))
+    if not isinstance(profile, dict):
+        raise ValueError(f"Invalid settings for local voice {name}")
+    style = profile.get("styleCaption")
+    filenames = profile.get("referenceClips", list(REFERENCE_FILES))
+    if (not isinstance(style, str) or not style.strip() or not isinstance(filenames, list)
+            or len(filenames) != 3 or any(not isinstance(clip, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*\.wav", clip) for clip in filenames)
+            or len(set(filenames)) != 3):
+        raise ValueError(f"Local voice {name} needs styleCaption and three distinct WAV filenames")
+    refs = [folder / clip for clip in filenames]
+    if not all(ref.is_file() for ref in refs):
+        raise ValueError(f"Missing three WAV references for local voice {name}: {folder}")
+    return style, refs
+
+
+def build(root, voice, lines, output, retain_closest=False):
     table = load_readings()
-    refs = [root / REF_DIR / voice / name for name in REFERENCE_FILES]
+    style, refs = voice_profile(root, voice)
     assets = root / ASSET_DIR
     acoustic = root / "phoneme-asr"
     if not all(path.is_file() for path in [
@@ -132,14 +203,14 @@ def build(root, voice, lines, output):
         raise ValueError("Voice assets are missing. Run npm run voice:setup.")
     fingerprint = [
         CACHE_VERSION, CODE_REVISION, MODEL_REVISION, REVISION,
-        voice, (None, BASE_SEED), STYLE, SEED_STEP, ATTEMPTS, STEPS, *map(file_digest, refs),
+        voice, (None, BASE_SEED), style, SEED_STEP, ATTEMPTS, STEPS, *map(file_digest, refs),
     ]
     cache = root / "clips"
     cache.mkdir(mode=0o700, parents=True, exist_ok=True)
     results, failures = {}, []
     runtime = recognizer = None
 
-    with tempfile.TemporaryDirectory(dir=cache) as scratch:
+    with tempfile.TemporaryDirectory(dir=os.environ.get("WHITEBOARD_SCRATCH", cache)) as scratch:
         for line in lines:
             try:
                 speech, expected = prepare(line["text"], table)
@@ -149,7 +220,7 @@ def build(root, voice, lines, output):
                             token for word in expected for token in word_phones(word)]:
                         raise ValueError("Speech spelling changes the approved reading")
                 named_readings = {word.surface: table["expected"][word.surface] for word in expected
-                                  if word.surface.isascii() and word.surface.isalpha()
+                                  if re.fullmatch(r"[A-Za-z]+(?:\.[A-Za-z]+)*", word.surface)
                                   and word.surface in table["expected"]}
                 corrections = {**named_readings, **table["overrides"].get(line["text"], {})}
                 expected_phones = " ".join(token for word in expected for token in word_phones(word))
@@ -162,17 +233,28 @@ def build(root, voice, lines, output):
                         or record["trials"][-1]["status"] != "match"
                         or record["trials"][-1]["expected"] != expected_phones):
                     if runtime is None:
-                        runtime, recognizer = VoiceRuntime(root), PhonemeRecognizer(acoustic)
+                        runtime, recognizer = VoiceRuntime(root, style), PhonemeRecognizer(acoustic)
                     wav = Path(scratch) / "line.wav"
                     trials = []
-                    verify_line(runtime, recognizer, refs, voice, line, speech, expected, corrections, wav, trials)
+                    closest = wav.with_name("closest.wav") if retain_closest else None
+                    verified = verify_line(runtime, recognizer, refs, voice, line, speech, expected,
+                                           corrections, wav, trials, closest)
+                    if verified is False:
+                        saved = cache / f"{key}.unverified.wav"
+                        shutil.copyfile(closest, saved)
+                        failures.append(f'{line["id"]}: phonemes differ after four retries')
+                        results[line["id"]] = {"text": line["text"], "file": str(saved),
+                                               "trials": trials, "acoustic": {"status": "mismatch"}}
+                        continue
                     with wave.open(str(wav)) as stream:
                         seconds = stream.getnframes() / stream.getframerate()
                     record = {"seconds": seconds, "sha256": file_digest(wav), "trials": trials}
-                    wav.replace(clip)
-                    staged = wav.with_suffix(".json")
-                    staged.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
-                    staged.replace(metadata)
+                    with tempfile.TemporaryDirectory(dir=cache) as commit_folder:
+                        staged = Path(commit_folder) / "clip"
+                        shutil.copyfile(wav, staged)
+                        staged.replace(clip)
+                        staged.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+                        staged.replace(metadata)
                 verdict = record["trials"][-1]
                 results[line["id"]] = {**record, "text": line["text"], "file": str(clip),
                                        "speechInput": line.get("speechInput"),
@@ -180,7 +262,7 @@ def build(root, voice, lines, output):
                                        "acoustic": {"status": verdict["status"], "method": verdict["method"]}}
             except ValueError as error:
                 failures.append(f'{line["id"]}: {error}')
-    if failures:
+    if failures and not retain_closest:
         raise ValueError("\n".join(failures))
     output.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -217,14 +299,16 @@ def time_pointing(root, lines, clips):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--voice", choices=(VOICE,), default=VOICE)
+    parser.add_argument("--voice", type=local_voice_name, default=VOICE)
     parser.add_argument("--reuse-report", type=Path)
+    parser.add_argument("--retain-closest", action="store_true")
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     root = voice_home()
     os.umask(0o077)
-    os.environ.setdefault("HF_HOME", str(root / "hf"))
+    os.environ["HF_HOME"] = str(root / "hf")
+    os.environ["HF_HUB_CACHE"] = str(root / "hf/hub")
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
     lines = json.loads(args.input.read_text())
@@ -239,8 +323,11 @@ def main():
                     or clip["trials"][-1]["status"] != "match"):
                 raise ValueError(f'{line["id"]}: approved clip did not pass verification')
     else:
-        build(root, args.voice, lines, args.output)
+        build(root, args.voice, lines, args.output, args.retain_closest)
         clips = json.loads(args.output.read_text())
+        if args.retain_closest and any(
+                clips.get(line["id"], {}).get("acoustic", {}).get("status") != "match" for line in lines):
+            raise ValueError("One or more lines failed the phoneme check. See " + str(args.output))
     time_pointing(root, lines, clips)
     args.output.write_text(json.dumps(clips, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

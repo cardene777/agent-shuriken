@@ -1,6 +1,44 @@
 # Board rules
 
-## Composition first
+## Draw from the explanation
+
+1. Start with the approved narration.
+2. Split it at natural breaks in the explanation.
+3. State each part's structure in one or two lines. Name what relates to what and what changes.
+4. Draw that structure once, freely, at the size and aspect ratio its content needs. Keep a small idea small. Give a branch, comparison or other relationship room to show all the pieces it needs. Give unrelated parts their own drawings.
+5. Review the drawings with their narration. After approval, plan settled views that fit at reading size.
+
+Use established field terms in speech and on the board. At first use, define each term in plain language, then use it consistently. Record the chapter, cue and defining phrase in `terms.json` and list any words that describe the drawn shape in place of the term. The script check walks the narration in order, requires the first mention to be in the defining cue and flags the listed shape words. Use plain language in standalone review headings, leads and other copy visible before playback. Keep the original wording in caption transcripts. For example, introduce a framed name as a node.
+
+Declare labels that the narration introduces separately, such as the kind of a node, along with their subjects and introducing phrase. Finish the subjects first. Start the labels during the phrase, no more than 0.15 seconds after its onset. Finish them in reading order before the phrase ends. Review the frame just before the first stroke and the one after the last stroke.
+
+Show each drawing at its natural size. Check for unintended overlaps against painted bounds, orphan strokes, labels closer to another subject than their own, changes of direction in a sequence, arrow geometry and text contrast. Use the shared licensed illustrations, ink, marker and judgment pen. A camera note may describe which relationships to reveal without setting the artwork's size.
+
+When parallel items form a stack of text lines, draw a round, filled dot in the same ink immediately before writing each line. Make the dot 40–50% of the line's cap height across. Center it vertically on the text and leave half a character of space before the first word. Align the dots and the text starts in two columns. Center the list with the drawing.
+
+Frame the finished part and its heading before the first stroke. Draw each item at its final position and hold the same camera through the entire drawing, including pauses between narrated steps. The sole exception is a single pull-back to fit new ink that would fall outside the current frame. Record what needs room and complete the move before starting the new ink. If the complete drawing cannot fit at a readable size, split it into parts.
+
+Center finished ink on the whole 16:9 frame to within 1.5% of each axis. Leave at least 24 px above the caption band and keep board text at least 32 px at 1920×1080. Check caption clearance and drift on every decoded settled frame, including intermediate states. The camera stays fixed while an intermediate composition is still incomplete.
+
+Schedule pen work during the line it illustrates. Lift the pen in longer gaps within that line. Use normal stroke durations when they fit and accelerate only to fit readable animation into the available speech. If that cannot fit, distribute the work over consecutive lines that discuss the same item. Place the wipe in the pause or at the start of the following line. Keep the gap between lines at 0.6 seconds or less. Trim long quiet spans when reusing verified audio and preserve the speech samples. Complete the closing drawing while the narration is still speaking so it can hold through the final second.
+
+Start a stroke, label, or marker relevant to the current line within one second of its spoken onset. Use a marker on existing words when the line refers back. Check both voices with the verified speech boundaries. Section headings alone do not satisfy this check.
+
+The default video check aligns actions to speech and measures the decoded audio at −40 dB. A silent span of at least 0.8 seconds fails when the pen or eraser moves. A silent span over one second fails outside the opening title and last second. Start the final hold at the measured end of speech, excluding quiet clip padding. Allow two frames of timing tolerance only for the silence that reaches the end of the encoded audio.
+
+Scope every fix to the reported flaw and run the approved checks on every part before delivery. The default video check replays all recorded camera transforms. It checks every part's completed proof with the pixel hash in `approved-final-frames.json` and compares the emitted video to the proof. Keep the approved reference from the previous revision for every untouched part. Refresh only the approved reference for a part whose final appearance is intentionally changed.
+
+Set board text in the original system Gothic stack (`system-ui, sans-serif)), including chapter titles, headings, labels, box text and example sentences. Use the authored font sizes and weights and keep the contrast against the board at least 4.5:1. Use the existing shared caption type and bar.
+
+Draw the chapter number and title alone using the shared title component. Wipe the title and confirm a clean frame before speaking the first content line. Use the single outlined eraser between separate drawings and start the next illustration in place.
+
+Finish writing a label before drawing either its marker or its colored wash. Align the mark onset to the verified phrase within 0.15 seconds. Declare each connector's two ink anchors in the drawing data. Place an extracted name beside or below its own document as soon as it appears. A later document must never sit between an earlier source and its label. Check every intermediate drawing state against the stroke timeline. Both endpoint items must be complete before a leader or arrow begins. A leader touches its declared items and an arrow keeps the shared small clearance, except at an explicitly bound junction. Check that a name drawn from a document occurs in that same document. Give each split or merge branch its own arrow. Draw a red cross with two strokes of equal length and measure its rendered width and height. Review the full contact sheet before encoding and check the decoded last second against the final still.
+
+In the chapter 3 example, run `render-free-drawing.mjs <project> <verified-narration.json> <output> --reuse-audio --proof` to generate the sheets. After reviewing them, use `--render` in place of `--proof`. The renderer checks the reused audio against the verified clip hashes.
+
+## Checks for earlier export paths
+
+The frame, page layout and continuous-board packing checks in the following sections preserve existing exports. A natural-size drawing has no assigned cell, aspect ratio, viewport fill target, or neighboring drawing to pack against. Apply typography, contact, arrow and ink checks to the drawing itself. Apply screen and timing checks later when an approved drawing is filmed.
 
 Record each approval in the project ledger with a named check and a proof or video phase. Before sharing the output, run the matching phase against the current rendition. A missing check result fails the gate.
 
@@ -10,7 +48,7 @@ Connect a tree's parent bottom center to the child top center. Use facing edge c
 
 Sample every drawing frame at fractional progress along the original curve. The pen follows its tangent. Compare turns between adjacent pen-tip positions against turns on the source stroke. An intended corner in the ink permits the corresponding turn.
 
-Keep the chapter one drawing cadence within 5% in every scene, including imported artwork. If speech ends first, add only the silence needed to finish drawing before the next view. Shift later cues and their captions together. Hide the caption when its cue ends, and verify the exported audio and captions at the shifted times.
+For the earlier retained-board delivery path, keep the chapter one drawing cadence within 5% in every scene, including imported artwork. If speech ends first, add only the silence needed to finish drawing before the next view. Shift later cues and their captions together. Hide the caption when its cue ends, and verify the exported audio and captions at the shifted times.
 
 For the preserved chapter one export, identify ledger checks that inherit approved legacy artwork. Verify the preserved pixels independently of the new pen and audit its actual captions, title, eraser events and drawing schedule.
 
@@ -24,7 +62,7 @@ Lay out correspondence in aligned rows, growth in tree levels, comparison in mir
 
 Keep neighbours within one text height in a sentence or pattern row. In a compact source-to-pattern comparison, leave at most two text heights between related rows. Start with normal word spacing and enlarge the complete group uniformly up to the first fill limit. If the group misses the fill range, revise its proportions or split the view. Put ×, ✓, =? or ? on its connector, inside its target, or within 24 px of its target. For a verb mismatch, mark the line between the two verbs and use plain ink for the matching slots.
 
-A shared region or part change invalidates the chapter stills. Re-lay out and re-audit every view and create `review/chN-contact.png` before showing the storyboard. Review the contact sheet and view-level diagnostics. Chapter 1 retains its approved legacy renderer, and new chapters use the composition functions. Chapter 2’s approved diagrams are compound artwork with calibrated local bounds so their internal ink and arrows stay together on reflow.
+A shared region or part change invalidates the affected framed stills. Re-lay out and re-audit those views and review `review/chN-contact.png` before sharing the storyboard. Chapter 1 retains its approved renderer. The chapter 2 diagrams in this export path are compound artwork with calibrated local bounds so their internal ink and arrows stay together on reflow.
 
 Compose one illustration, then place overlapping 16:9 camera windows around its ideas. Centre each focal drawing and keep text and marks inside a 5% inset. Connect two lesson drawings that already carry meaning, using a short straight or gently curved arrow. Use the same visible lesson parts again in overlapping views when useful. Keep its ends and shaft fully visible in every resting view that contains it, and at least 12 px from other strokes and text. Use the [drawing parts](parts.md) for recurring marks and the [visual references](references.md) for pacing ideas.
 
@@ -40,11 +78,11 @@ Put each entity's label box directly below its drawing with at most 32 px of ver
 
 Inspect every captioned still, including the opening and the overview, and show the page to the owner before rendering video. The overview shows the grown drawing. Add loose enclosures at that point where needed and show the eraser when wiping obsolete ink.
 
-Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a legacy PNG. For new compositions, also pass measured labels, parts and relation arrows to `scripts/still-layout.cjs` as in the knowledge graph sample. Bounding boxes alone cannot identify an arrow's subject or label.
+Use `npm run check:stills -- <still.png>` for safe area, fill and centering on a framed still from this export path. Pass the measured labels, parts and relation arrows to `scripts/still-layout.cjs` when available. Apply checks such as label clearance and arrow geometry to the artwork before framing it.
 
 ### Chapter review and resting artwork
 
-A review opens to one chapter. Switch chapters with the keyboard-accessible header disclosure and change the interface language with segmented buttons. The sidebar shows only the open chapter title, as `1. Chapter title`, and its unnumbered scene links. A dot highlights the current scene as playback advances or seeks. Scene links seek the active voice and open the scene. Hidden chapter players pause. Keep narration attribution in the plugin notice and follow any additional publication terms.
+A review opens to one chapter. Switch chapters with the keyboard-accessible header disclosure and change the interface language with segmented buttons. The sidebar shows only the open chapter title, as `1. Chapter title`, and its unnumbered scene links. A dot highlights the current scene as playback advances or seeks. Scene links seek the active voice and open the scene. Hidden chapter players pause. Use notice files for narration attribution. Keep the review page clear of voice credits.
 
 Use the shared directed connector. Its nominal wings are 30 px long at a 60-degree opening at 1920 × 1080. The end tangent controls both wings, with the tip stopping 5 px before the target port. Keep both wings outside boxes and check that both appear in the finished image. Close signpost outlines, including the bottom edge. Compare the first, checkpoint and last resting frames against the still, using small regions so a missing edge or illustration cannot hide in the overall ink count. When leaving a narration cue, wait for it to finish before wiping its final view.
 
@@ -68,7 +106,7 @@ Every page element links to its main drawing by a line, pointer or visible group
 
 Align corresponding labels and pictures directly. Use a leader when alignment alone leaves the target ambiguous. Measure its entire path at reading zoom and keep it within 120 px. It must clear other strokes and text, except for contact with its own endpoint outlines. Give relation labels 24 px of clearance from each neighboring part’s painted stroke bounds. A card row uses the same card shape and dimensions, equal column spacing, and one shared caption baseline with at least 24 px below each card. For a single compact row, measure the gap from the heading underline to the cards and center the entire group. Keep the row compact when it uses less vertical space than other illustrations.
 
-For new layout comparisons, record the page-density measurements as part of fit. At 1920 × 1080, dark ink may cover up to 12% of the usable body area. Leave at least 48 px between the principal group and both the supporting artwork and the usable area's edge. In each 320 × 190 px corner sample, allow up to 4.5% dark ink. Check the pages of a split individually at reading zoom.
+For comparisons of archived unit layouts, the fit report records page density. It uses at most 12% dark ink in the usable body area and 4.5% in each 320 × 190 px corner, with 48 px around the principal group at 1920 × 1080. The report measures each split page individually.
 
 Pull back after the final cue of a multi-page unit and frame exactly those pages. Continue directly after a one-page unit. A chapter-end pull-back is optional. State what the joint view teaches and omit it when it adds nothing.
 
@@ -84,7 +122,13 @@ At a method introduction, name the researcher, year and paper in the narration. 
 
 ## Use the sheet
 
-Everything enters by being drawn. Write the group's heading and underline first. Use `draw` for its content from top to bottom and left to right, or in the order the narration introduces it. Finish each box with its icon, text, and tag before starting the next. Add a kind tag later when the narration introduces it then. Finish each outline, underline, joining line, and arrow in one continuous movement. Draw each arrow from the source box edge through the head at the target edge, then write its label before the next arrow. Draw icons and highlights too. Use `camera` to show other parts of the sheet and use a targeted eraser sweep when the drawing changes. You can move a word that is already on the board into a node as you draw its box. A `replace` step or an opacity change cannot add new ink.
+Write a short, natural heading that identifies what the drawing shows. When the drawing answers an opening question, make that question the sole headline. The heading check catches repeated words presented as two headlines or a question below a separate heading. Review paraphrases and phrasing by eye.
+
+Everything enters by being drawn. Write the group's heading and underline first. Declare each visibly ordered series and use `draw` in number, row, column or timeline order. Finish each peer before starting the next. When the narration visits the items in a different order, draw the entire series first and mark each item at the relevant spoken phrase. The schedule check names every series whose drawn order differs from its reading order.
+
+Give each supplementary annotation a complete subject and a matching phrase from the narration. Finish the subject before writing the note, and begin writing within 0.15 seconds of the verified onset of that phrase. Audit the note against both the subject strokes and the recorded cue. A name that identifies an item belongs to the item itself.
+
+Finish each box with its icon, text, and tag before starting the next. Add a kind tag later when the narration introduces it then. Finish each outline, underline, joining line, and arrow in one continuous movement. Draw each arrow from the source box edge through the head at the target edge, then write its label before the next arrow. Draw icons and highlights too. Use `camera` to show other parts of the sheet and use a targeted eraser sweep when the drawing changes. You can move a word that is already on the board into a node as you draw its box. A `replace` step or an opacity change cannot add new ink.
 
 Hold the camera on the current page while explaining it and revisiting any earlier ink. Pan to fresh space when the next teaching unit starts. For a correction, sweep away the affected ink and draw its replacement in place. Erase each affected arrow in full with its head, label, and any highlight. Draw the whole arrow again and then its label.
 

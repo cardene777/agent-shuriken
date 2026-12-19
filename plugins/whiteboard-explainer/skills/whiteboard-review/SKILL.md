@@ -7,6 +7,25 @@ description: Review a whiteboard explainer storyboard and its offline scene list
 
 Talk to the user in the language they write in.
 
+## Independent and first-viewer review
+
+Give a first viewer the spoken lines alone at the narration stage. Ask what connects each idea to the next and why the result follows. Record this separately from the blind stills review. Check whether the chapter recap uses drawings the viewer has already seen and brings the explanation together. Use the same review points for a researched topic and a local implementation.
+
+Follow the [production review points](../../docs/review-points.md) and [owner feedback index](../../docs/owner-feedback.md). Drawings and rendered videos each need both reviewer roles, with zero open findings in the current round. The first viewer starts without the generation context and receives the rendered stills or both voiced videos with two-second grids and key frames. Give that reviewer the feedback index and withhold the script, plan and review log. For each image, ask what a first-time viewer understands in three seconds, where the eye starts, and what is confusing. Record a specific reason even when there is no finding. Trace marks and labels to what they mean on the painted board, read the headlines for the actual point, and check uninterrupted quotations and complete Japanese phrases. Record time for video findings and bind the still findings to the files in `review-log/chN-first-viewer.json`. In a revision, give the first viewer the previous and new rendering of every edited drawing at the same scale. Keep the previous design when the new one makes the main point harder to read. Record the comparison and bind it to the previous image hash. Require every framed box to belong to a bound line or a drawn bracket or enclosure. Proximity by itself can only identify a short unboxed label.
+
+Share drawings only after the visual reviews pass. Record the owner's approval for the reviewed page and its digest in `approved.json` before generating speech, motion proofs or video. Share videos only after both visual reviews and the delivery gate pass.
+
+Share stills for the whole project in one HTML review, with a chapter switch and each drawing beside its spoken lines. Compare revisions at the same display scale. During first-viewer review, ask which document or line each note points to, which words need emphasis, what the main illustration explains, and whether any connector looks forced.
+
+For each substantive first-viewer finding, require a fix that the reviewer checks again or an open question for the owner. Prior approval of stills does not close a later comprehension or timing finding. Ask how long the finished drawing and each essential label can be read before the wipe. Check whether a reverse traversal has a visible direction and whether the sources for identity and for individual relationships can each be traced.
+
+Use one teaching heading, centered at a fixed screen height in the approved 64 px type. Keep ordinary body text at or below that size. Center the drawing in both axes of the area below the heading and above the caption clearance. Only a declared pull-back may move the heading. Point narration markers at board content, never at a heading. Draw an illustration only when its subject and purpose are immediately apparent. Use the established depiction for a named person and verify its identity and gender against the explanation. Keep the chapter opening as the title alone.
+
+Before showing a previous version, show the current still by itself for the three-second first glance. Record whether the heading is readable, whether the drawing reads as a centered group, and what the illustration represents and contributes. Record why no illustration is needed when the diagram stands on its own. A better comparison cannot turn an unsuccessful standalone reading into a pass. Keep Japanese example sentences as continuous text when they have no styled spans. Sample brackets and leaders against text bounds.
+
+Connect facing box sides at their centers. Use a horizontal or vertical line or a single curve with no reversal. Keep arrowhead clearance and attach statements of missing evidence to their own document with a visible leader. Mark the words the narration is explaining at their spoken phrase.
+For parallel relations between the same items, inspect the separate arrowheads and their lanes around the center of each facing side at reading size.
+
 ## Composition first
 
 Match the arrow to what the narration relates. Use the named arrow parts in the parts reference, with the same pen as the drawings and clear space between arrowheads and bound parts. Lay out the chapter’s areas left to right and restart each row at the left. Give new marks to the caption’s area, center the title over the board, and keep the teaser in the final area. Use a single outlined eraser for each wipe, and check its identity and the arrow geometry in the approval ledger.

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
-import {access, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile} from 'node:fs/promises';
+import {access, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import vm from 'node:vm';
 
 const plugin = fileURLToPath(new URL('../', import.meta.url));
@@ -62,7 +62,7 @@ function checkChapterFilter(html, chapters) {
     .map(([, id, attributes, contents]) => ({
       dataset: {chapter: id},
       hidden: /\bhidden\b/.test(attributes),
-      titles: [...contents.matchAll(/<h3><span class="number">[^<]+<\/span> ([^<]+)<\/h3>/g)].map(([, title]) => title),
+      titles: [...contents.matchAll(/<h3 class="section-heading"><span class="number">[^<]+<\/span> <span class="section-title">([^<]+)<\/span><\/h3>/g)].map(([, title]) => title),
       scrollIntoView() {},
       querySelectorAll() { return []; },
       closest() { return this; },
@@ -108,6 +108,7 @@ function checkChapterFilter(html, chapters) {
       querySelectorAll: selector => selector === '[data-player]' ? [] : panels,
     },
     location,
+    CSS: {supports: () => true},
     history: {pushState(_, __, hash) { location.hash = hash; }},
     window: {addEventListener(event, listener) { navigation[event] = listener; }, scrollTo() {}},
   });
@@ -158,7 +159,7 @@ try {
   });
   await check('scaffold-to-scene-list', async () => {
     await setup(fresh);
-    run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts'], fresh);
+    run('node', [path.join(installed, 'setup-runtime.mjs'), fresh], scratch);
     command(fresh, 'typecheck');
     const storyFile = path.join(fresh, 'story.json');
     const story = await json(storyFile);
@@ -188,6 +189,89 @@ try {
     assert.throws(() => command(fresh, 'scene-list', '--chapter', 'missing'), /Unknown chapter: missing/);
   });
   await check('picture-first-and-frame-bounds', checkReadability);
+  await check('rendered chapter review uses numbered grid cards and balanced titles', async () => {
+    const {renderExplainerReview} = await import('../engine/scripts/explainer-review.mjs');
+    const projectRequire = createRequire(path.join(fresh, 'package.json'));
+    const {openBrowser} = projectRequire('@remotion/renderer');
+    const chapter = {id: 'sample', number: 1, title: '公開された文献と手元の実装から仕組みを正確に説明する方法', sources: []};
+    const lines = [1, 2, 3, 4].map(n => ({id:'cue-' + n, text:'Spoken line '.repeat(n)}));
+    const compounds = ['\u554f\u3044\u5408\u308f\u305b', '\u7d44\u307f\u5408\u308f\u305b', '\u53d6\u308a\u51fa\u3059', '\u66f8\u304d\u63db\u3048\u308b'];
+    const plan = lines.map(({id}, i) => ({lines:[id], title:(i + 1) + 'つの文書にある' + compounds[i] + 'の方法を見つける'}));
+    const images = plan.map((part, i) => ({part, file:`ch1-free-drawing/part-${i + 1}.svg`,
+      digest:'a'.repeat(64), spoken:[lines[i].text]}));
+    const file = path.join(scratch, 'layout-review.html');
+    await mkdir(path.join(scratch, 'ch1-free-drawing'));
+    for (const image of images) {
+      await writeFile(path.join(scratch, image.file),
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><rect width="1920" height="1080" fill="white"/></svg>');
+    }
+    await writeFile(file, await renderExplainerReview([{chapter, lines, plan, images}]));
+    const browser = await openBrowser('chrome', {browserExecutable: process.env.WHITEBOARD_CHROME || null});
+    try {
+      const page = (await browser.pages())[0] ?? await browser.newPage({context:{}, logLevel:'error',
+        indent:false, pageIndex:0, onBrowserLog:null, onLog:() => {}});
+      await page.setViewport({width:1440,height:900,deviceScaleFactor:1});
+      await page.goto({url:pathToFileURL(file).href,timeout:15000});
+      for (const width of [1440, 390]) {
+        await page.setViewport({width,height:900,deviceScaleFactor:1});
+        const wrapping = await page.evaluate(() => {
+          document.querySelector('#toc').setAttribute('data-open', '');
+          const clean = chapterLayoutProblems();
+          const title = document.querySelector('#toc a[data-scope="scene"] > span:last-child');
+          const original = title.textContent;
+          title.replaceChildren(original.slice(0, -1), document.createElement('br'), original.slice(-1));
+          const shortTail = chapterLayoutProblems();
+          title.textContent = original;
+          return {clean, shortTail};
+        });
+        assert.deepEqual(wrapping.clean, []);
+        assert.match(wrapping.shortTail.join(' '), /Short last line in Japanese title/);
+        const compoundWrapping = await page.evaluate(() => {
+          const titles = '.section-title, #toc a[data-scope="scene"] > span:last-child';
+          const before = [...document.querySelectorAll(titles)].map(title => title.textContent);
+          const nativeWords = [...document.querySelectorAll('.japanese-compound')].map(word => word.textContent);
+          addJapaneseWordBreaks(true);
+          const after = [...document.querySelectorAll(titles)].map(title => title.textContent);
+          const fallbackWords = [...document.querySelectorAll('.japanese-compound')].map(word => word.textContent);
+          const clean = chapterLayoutProblems();
+          const word = document.querySelector('.section-title .japanese-compound');
+          const value = word.textContent;
+          word.replaceWith(value.slice(0, 2), document.createElement('br'), value.slice(2));
+          const broken = chapterLayoutProblems();
+          addJapaneseWordBreaks(false);
+          return {before, after, nativeWords, fallbackWords, clean, broken};
+        });
+        assert.deepEqual(compoundWrapping.before, compoundWrapping.after);
+        for (const word of compounds) {
+          assert.ok(compoundWrapping.nativeWords.includes(word));
+          assert.ok(compoundWrapping.fallbackWords.includes(word));
+        }
+        assert.deepEqual(compoundWrapping.clean, []);
+        assert.match(compoundWrapping.broken.join(' '), /Line break inside Japanese compound/);
+      }
+      await page.setViewport({width:1440,height:900,deviceScaleFactor:1});
+      const results = await page.evaluate(() => {
+        const clean = chapterLayoutProblems();
+        const grid = document.querySelector('.section-stills');
+        grid.style.display = 'block';
+        const missingGrid = chapterLayoutProblems();
+        grid.style.display = '';
+        const number = grid.querySelector('h3 .number');
+        number.remove();
+        const missingNumber = chapterLayoutProblems();
+        const picker = document.querySelector('.chapter-picker');
+        picker.style.width = '120px';
+        const truncated = chapterLayoutProblems();
+        return {clean, missingGrid, missingNumber, truncated};
+      });
+      assert.deepEqual(results.clean, []);
+      assert.match(results.missingGrid.join(' '), /shared 3-column grid/);
+      assert.match(results.missingNumber.join(' '), /Missing accent section number/);
+      assert.match(results.truncated.join(' '), /title does not fit/);
+    } finally {
+      await browser.close({silent:true});
+    }
+  });
   await check('scene-and-chapter-selection', checkSelection);
   await check('video-check-samples-intermediate-frames-and-applies-both-thresholds', () => {
     const first = {id: 'outgoing', kind: 'text', opacity: .8, boxes: [{x: 20, y: 0, width: 20, height: 10}]};
@@ -211,7 +295,7 @@ try {
   });
   await check('knowledge-graph-example', async () => {
     await setup(example, '--example', 'knowledge-graph');
-    await symlink(path.join(fresh, 'node_modules'), path.join(example, 'node_modules'), 'dir');
+    run('node', [path.join(installed, 'setup-runtime.mjs'), example], scratch);
     const story = await json(path.join(example, 'story.json'));
     assert.equal(story.lang, 'ja');
     assert.deepEqual(story.chapters.map(chapter => chapter.id), ['what-is-a-graph', 'extract-with-rules']);
@@ -789,6 +873,16 @@ try {
       assert.match(checkBoardContent(narrated, {ink: [long]}, range).join(' '), /short board label/);
     `], example);
   });
+  await check('chapter title wrapping keeps particles on the preceding line', () => {
+    run('node', ['-e', `
+      const assert = require('node:assert/strict');
+      const {titleLines} = require('./scripts/board-model.cjs');
+      const title = '語と意味の2つで探して順位をまとめる';
+      const lines = titleLines({title}).filter(line => line.role === 'title').map(line => line.text);
+      assert.ok(lines.every(line => !/^(?:から|まで|より|[をにがはのとでへもや])/u.test(line)));
+      assert.deepEqual(lines, ['語と意味の2つで探して順位を', 'まとめる']);
+    `], example);
+  });
   await check('the chapter title opens the video and scene headings stay in the scene list', () => {
     const verifyTitles = `
       const assert = require('node:assert/strict');
@@ -1149,11 +1243,29 @@ try {
     assert.doesNotMatch(narrated, /data-voice|data-choice|aria-keyshortcuts="V"/);
     assert.match(narrated, /data-cues="[^"]*&quot;end&quot;:2[^"]*" src="\.\.\/video\/ch2\.mp4"/);
     assert.doesNotMatch(narrated, /<footer>[^<]*(?:Irodori-TTS|AivisSpeech|ACML)/);
+    const withCues = {voice: 'female', fps: 30, cues: [{id: 'caption-1', start: 0, end: 60}],
+      clips: {'caption-1': {text: 'Same narration'}}};
+    await writeFile(path.join(videoDir, 'ch2.mp4.narration.json'), JSON.stringify(withCues));
+    await writeFile(path.join(videoDir, 'ch2-local.mp4'), video);
+    const alternative = path.join(videoDir, 'ch2-local.mp4.narration.json');
+    await writeFile(alternative, JSON.stringify({...withCues, voice: 'local',
+      cues: [{id: 'caption-1', start: 30, end: 150}]}));
+    command(fresh, 'scene-list');
+    const switchable = await readFile(index, 'utf8');
+    assert.match(switchable, /data-track="female"[^>]*aria-pressed="true"/);
+    assert.match(switchable, /data-track="local"[^>]*&quot;end&quot;:5[^>]*aria-pressed="false"/);
+    assert.doesNotMatch(switchable, /track-credit|Irodori-TTS|AivisSpeech|ACML/);
+    await writeFile(alternative, JSON.stringify({...withCues, voice: 'local', clips: {'caption-1': {text: 'Old script'}}}));
+    command(fresh, 'scene-list');
+    assert.doesNotMatch(await readFile(index, 'utf8'), /data-track="local"/);
   });
-  await check('accept only the supported reference voice', () => {
+  await check('local voice names preserve the default and cannot traverse paths', () => {
     assert.equal(voiceOption([]).voice, 'female');
     assert.equal(voiceOption(['--voice', 'female']).voice, 'female');
-    assert.throws(() => voiceOption(['--voice', 'unsupported']), /Use --voice female/);
+    assert.deepEqual(voiceOption(['--voice', 'narrator-2', '--chapter', 'example']),
+      {voice: 'narrator-2', selection: ['--chapter', 'example']});
+    assert.throws(() => voiceOption(['--voice', '../outside']), /local name/);
+    assert.throws(() => voiceOption(['--voice', 'first', '--voice', 'second']), /one --voice/);
   });
   await check('privacy-check-detects-blocked-words', async () => {
     assert.ok(await exists(audit), 'the privacy audit command is missing');

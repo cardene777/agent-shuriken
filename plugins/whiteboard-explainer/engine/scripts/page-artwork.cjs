@@ -172,4 +172,4 @@ function pageTitleMetrics(pixels, width, height, anchorY, scale, titleWidth, saf
   return {offset, underlineWidth, underlineBottom, problems};
 }
 
-module.exports = {pageArtworkProblems, pageTitleMetrics};
+module.exports = {pageArtworkProblems, pageTitleMetrics, rectGap};

@@ -1,16 +1,82 @@
 {
   "version": 1,
+  "standaloneVisualReview": true,
+  "stillComparisons": {"what-is-a-graph": 5, "extract-with-rules": 5, "extract-without-patterns": 5, "read-with-learned-models": 9, "extract-with-language-models": 7, "resolve-person-names": 7, "answer-with-graph": 7, "compare-methods": 8},
+  "stillApprovals": {
+    "read-with-learned-models": {
+      "decision": "approved",
+      "round": 12,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+    },
+    "extract-with-language-models": {
+      "decision": "approved",
+      "round": 10,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+    },
+    "resolve-person-names": {
+      "decision": "waived",
+      "round": 11,
+      "evidence": "The supervising instruction explicitly authorizes rendering the targeted revision after independent and first-viewer still checks. Both reviewed the revised still."
+    },
+    "answer-with-graph": {
+      "decision": "waived",
+      "round": 11,
+      "evidence": "The supervising instruction explicitly authorizes rendering the targeted revision after independent and first-viewer still checks. Both reviewed the revised still."
+    },
+    "compare-methods": {
+      "decision": "waived",
+      "round": 12,
+      "evidence": "The supervising instruction explicitly authorizes rendering the targeted revision after independent and first-viewer still checks. Both reviewed the revised still."
+    },
+    "what-is-a-graph": {
+      "decision": "approved",
+      "round": 8,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+    },
+    "extract-with-rules": {
+      "decision": "approved",
+      "round": 8,
+      "evidence": "The owner approved the revised stills for all eight chapters and selected option B, the speaker at a lectern. The cleanup and chapter four placement passed the requested independent and first-viewer checks."
+    },
+    "extract-without-patterns": {
+      "decision": "waived",
+      "round": 9,
+      "evidence": "The supervising instruction explicitly authorizes rendering the targeted revision after independent and first-viewer still checks. Both reviewed the revised still."
+    }
+  },
   "boardReview": {
     "revision": "6949b2fb",
-    "chapters": {"what-is-a-graph": 21, "extract-with-rules": 35, "extract-without-patterns": 26},
+    "chapters": {"what-is-a-graph": 21, "extract-with-rules": 35, "extract-without-patterns": 26, "read-with-learned-models": 26, "extract-with-language-models": 27, "resolve-person-names": 26, "answer-with-graph": 24, "compare-methods": 25},
     "unitBoards": {"extract-without-patterns": "be1b9ed0"},
+    "freeDrawings": {"extract-without-patterns": {"revision":"11b280b8","drawings":9}},
     "approvedCorrection": "Separate the known-pair and new-pattern labels from the researchers below by at least one label text height."
   },
   "decisions": [
+    {"id":"no-floating-nodes","decision":"Bind each framed box to a drawn arrow or leader, or include it in a drawn bracket or enclosure spanning its group. Proximity alone can only identify short unboxed labels.","check":"noFloatingNodes","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"chapter-step-review","decision":"Review generated narration, structure, drawings, motion and both videos in order. Require an independent reviewer and a first viewer in the current visual review round before advancing beyond drawings or rendered videos.","check":"chapterStepReview","phase":"sample","feature":"step-reviewed-delivery"},
+    {"id":"owner-still-handoff","decision":"Share stills after both visual reviewers pass. Record the owner's approval or explicit waiver for the current still review round before rendering videos.","check":"ownerStillHandoff","phase":"sample","feature":"reviewed-still-handoff"},
+    {"id":"defined-field-terms","decision":"Use established field terms in narration and on the board. Define each term in plain language at its first spoken use. Check the authored terminology list in story order, reject listed shape substitutes in narration, and keep standalone review copy in plain language before playback.","check":"definedFieldTerms","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"gothic-board-lettering","decision":"Use the original system Gothic for board headings, labels, boxes and source text, with the authored sizes and weights and at least 4.5:1 contrast. Keep subtitles in the existing face.","check":"boardLettering","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"visible-group-reading-order","decision":"Draw visibly ordered peers in their numbered, row, column, or timeline order. Complete their lettering before pointing to them at the corresponding spoken phrases.","check":"visibleReadingOrder","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"annotation-after-complete-subject","decision":"Finish the complete subject before writing a separately introduced label or supplementary annotation. Begin introduced labels within 0.15 seconds after the verified spoken phrase starts. Finish the labels in reading order within that phrase, lift the pen in pauses, and check frames before and after.","check":"spokenAnnotations","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"readable-drawing-labels","decision":"Attach labels and judgments to the ink they qualify. Finish board phrases, match the caption spelling for counts, and keep Japanese quotations free of inserted gaps.","check":"readableDrawingLabels","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"one-natural-heading","decision":"Name the part with a short natural heading. Use the opening question as the sole headline when the part answers it. Preserve the main point of the part. Review paraphrases by eye and fail on Japanese commas, full stops, a repeated heading, or a separate leading question.","check":"singleNaturalHeading","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"fixed-reading-heading","decision":"Use one centered 64 px teaching heading at the same screen height. Ordinary body labels cannot be larger. A declared pull-back may shift the heading. Narration markers cannot target headings.","check":"fixedReadingHeading","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"reading-size-illustration","decision":"Illustrate the concrete subject the narration needs. Use the appropriate character for a named person. Never add a picture to satisfy a per-page quota. Verify recognition and purpose for every drawing in the first-viewer review.","check":"mainReadingIllustration","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"facing-connector-ports","decision":"Connect the centers of facing box sides with a horizontal or vertical line or a single curved stroke without reversing its curvature.","check":"facingConnectorPorts","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"authored-connector-ends","decision":"Declare the exact source and target ink for each connector. Both items must be complete when the connector starts. Leaders touch their items and arrowheads keep the approved small gap. A copied name must come from its own source document.","check":"boundDrawnConnectors","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"full-frame-centering","decision":"Center teaching artwork below its fixed heading within 1.5% of each axis of the reserved art area. Center the opening card on the whole frame. Keep 24 px above the subtitle band and verify all decoded settled frames.","check":"fullFrameCentering","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"stacked-list-bullets","decision":"Draw a round, filled ink dot before writing each parallel list line. Set its diameter to 40–50% of the line's cap height, center it vertically on the text, and leave half a character of space. Align the left edges and center the list with the drawing.","check":"stackedLists","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"free-drawing-regression","decision":"Limit changes to the reported flaw. Run the approved checks for all parts on every delivery. Match each untouched part's completed frame pixel for pixel to its approved reference.","check":"unchangedFinalDrawings","phase":"video","feature":"free-drawing-delivery"},
+    {"id":"speech-driven-drawing","decision":"Keep pen strokes inside narrated lines, speed up only as needed, and keep between-line pauses at or under 0.6 seconds. Default delivery checks measure decoded silence and reject any pen or eraser movement during a silent interval of 0.8 seconds or longer.","check":"spokenDrawing","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"one-second-to-explanatory-ink","decision":"Start explanatory ink within one second of each verified speech onset. Mark existing words when the line refers to them. A section heading alone does not illustrate the spoken line.","check":"spokenInkOnset","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"completed-reading-window","decision":"Hold the fully marked drawing for at least 0.8 seconds before erasing. Hold the diagram and its essential labels for their reading targets, at least 0.8 seconds and one second per 12 letters or digits. Check both ends of the hold on the encoded video.","check":"completedReadingWindows","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"fixed-drawing-camera","decision":"Frame each complete drawing with its heading before the first stroke. Draw everything in its final position. Leave the camera fixed throughout the part. Only an explicitly justified pull-back to fit new ink may change the frame, once, and before drawing that ink.","check":"fixedDrawingFrame","phase":"sample","feature":"free-drawing-delivery"},
+    {"id":"explanation-first-free-drawing","decision":"Start from the approved narration. Split at its natural breaks, state each part's structure in one or two lines, and draw that structure once at its natural size. Review the drawings before planning a single view for small drawings or a path across larger ones. Retire page and canvas packing for new drawings.","check":"freeDrawingPlan","phase":"sample","feature":"free-drawing"},
     {"id":"title-card","decision":"Draw the numbered title card with its underline.","check":"titleCard","phase":"proof"},
     {"id":"scene-heading","decision":"Match the chapter one heading reference within 2 px.","check":"headings","phase":"proof","legacyBaseline":true},
     {"id":"pen","decision":"Show a visible pen whose tip follows the continuous stroke.","check":"pen","phase":"proof"},
-    {"id":"fixed-pen-cadence","decision":"Match chapter one pen speed within 5% and allow drawing to finish before cutting. Add the required pause after speech.","check":"fixedPenCadence","phase":"video"},
+    {"id":"fixed-pen-cadence","decision":"For the earlier retained-board delivery path, match chapter one pen speed within 5% and allow drawing to finish before cutting.","check":"fixedPenCadence","phase":"video"},
     {"id":"browser-delivery","decision":"Deliver a fast-start MP4 with a browser-safe H.264 profile, yuv420p video, AAC sound and a duration-based size limit.","check":"browserDelivery","phase":"video"},
     {"id":"empty-start","decision":"Draw the title and each new view from empty.","check":"emptyStart","phase":"proof","legacyBaseline":true},
     {"id":"eraser","decision":"Remove artwork visibly with an outlined eraser.","check":"eraserProof","phase":"proof"},
@@ -28,7 +94,7 @@
     {"id":"entity-colors","decision":"Use the shared type ink and source highlights. Reserve red for judgments or the one focus and maintain text contrast of at least 4.5:1.","check":"entityColors","phase":"proof","legacyBaseline":true},
     {"id":"review-chapter-pages","decision":"Show exactly one chapter at a time with chapter navigation, one narrated video per chapter and playback controls below it.","check":"reviewChapterPages","phase":"proof"},
     {"id":"review-menu-format","decision":"Show only the open chapter in the sidebar. Number its title and mark its unnumbered scene links with dots.","check":"reviewMenuFormat","phase":"proof"},
-    {"id":"review-presentation","decision":"Use a labelled chapter disclosure and segmented language buttons. Keep the scene-list eyebrow and narration footer out of the review.","check":"reviewPresentation","phase":"proof"},
+    {"id":"review-presentation","decision":"Use a labelled chapter disclosure and segmented language buttons. Put narration credits in notice files only and keep the scene-list eyebrow out of the review.","check":"reviewPresentation","phase":"proof"},
     {"id":"arrowheads","decision":"Keep symmetric arrow wings fully visible on the true terminal tangent and clear of boxes.","check":"arrowheads","phase":"proof","legacyBaseline":true},
     {"id":"complete-rest","decision":"Keep every part complete through the final resting frame. Erase only after the corresponding narration ends.","check":"completeRest","phase":"video","legacyBaseline":true},
     {"id":"closing-overview-hold","decision":"Hold the reviewed final view without a pen for at least 2.5 seconds and end at least one second after closing speech. Check every decoded frame of the last second against the approved closing overview or single page.","check":"closingOverview","phase":"video","retainedBoardOnly":true},
@@ -45,7 +111,7 @@
     {"id":"named-drawing-tools","decision":"For the earlier board exports only. Use the fine pen for regular ink, the chisel highlighter for references and the red pen for judgments. Match reference spans within 8 px and preserve at least 4.5:1 contrast.","check":"namedDrawingTools","phase":"sample","feature":"focused-board"},
     {"id":"approved-board-pages","decision":"Deliver all three approved board pages as videos. Match each captioned resting view to its approved board still and keep the one-label-height separation above the chapter two researchers.","check":"approvedBoardPages","phase":"video","retainedBoardOnly":true},
     {"id":"caption-area-ownership","decision":"Draw a mark in the area of the caption that introduces it. Center the title over the whole board and introduce a next-chapter teaser only in the last caption and area. Bind labels to their parts. Keep related independent labels one text height apart and sibling boxes at least the taller box's height apart.","check":"captionAreaOwnership","phase":"canvas"},
-    {"id":"one-page-first","decision":"Fit each distinct point in a 16:9 reading page. Separate distinct points before measuring and add continuation pages when a single point cannot fit at reading size.","check":"unitPageFit","phase":"plan"},
+    {"id":"one-page-first","decision":"For existing unit-page exports only. Fit each distinct point in a 16:9 reading page. Separate distinct points before measuring and add continuation pages when a single point cannot fit at reading size.","check":"unitPageFit","phase":"plan"},
     {"id":"one-thread-per-page","decision":"State one point per page. Every drawing element cites a cue belonging to that point. Put separately narrated history, lists and caveats on their own pages regardless of available space.","check":"unitPageThreads","phase":"plan","feature":"point-pages"},
     {"id":"page-local-redraw","decision":"Only erase ink that the cue replaces. Complete the wipe and replacement at reading zoom before moving. Put new units in fresh space.","check":"unitRedraws","phase":"plan"},
     {"id":"unit-recap","decision":"Pull back after the last cue of a multi-page unit and show only its pages. A one-page unit needs no pull-back. Show a chapter recap only if it teaches a stated relationship.","check":"unitPullbacks","phase":"plan"},

@@ -6,6 +6,24 @@ function markerBand(target) {
   return {x: target.x, y: target.y + target.height - height, width: target.width, height};
 }
 
+function markerPlacementProblems(mark, target, otherText, routePoints) {
+  if (!target) return ['marker lacks a text span'];
+  const problems = [];
+  const expected = markerBand(target);
+  if (Object.keys(expected).some(key => Math.abs(mark[key] - expected[key]) > 1)) {
+    problems.push('marker must stay in the lower half of its spoken text');
+  }
+  const right = mark.x + mark.width, bottom = mark.y + mark.height;
+  if (otherText.some(box => box.x < right - 5 && box.x + box.width > mark.x + 5 &&
+      box.y < bottom && box.y + box.height > mark.y)) {
+    problems.push('marker crosses another line of text');
+  }
+  if (routePoints.some(({x, y}) => x > mark.x - 2 && x < right + 2 && y > mark.y - 2 && y < bottom + 2)) {
+    problems.push('marker crosses a connector');
+  }
+  return problems;
+}
+
 function markerContrast(ink, paper = '#fffef8') {
   const rgb = hex => hex.slice(1).match(/../g).map(component => parseInt(component, 16) / 255);
   const tint = rgb(highlighter.color);
@@ -31,4 +49,4 @@ function toolProblems({kind, tool, mark, target, textColor, scale = 1}) {
   return problems;
 }
 
-module.exports = {kinds, highlighter, markerBand, markerContrast, toolProblems};
+module.exports = {kinds, highlighter, markerBand, markerContrast, markerPlacementProblems, toolProblems};

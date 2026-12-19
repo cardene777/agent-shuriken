@@ -1,20 +1,48 @@
 """Tests for the Japanese narration gate. Run with the voice setup Python."""
 
 import json
+import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 PLUGIN = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN / "engine/scripts"))
 
 from voice_phonemes import phones, reading_verdict, word_phones
 from voice_reading import load_readings, prepare, words
-from voice_render import STYLE, VoiceRuntime, verify_line
+from voice_render import STYLE, VoiceRuntime, verify_line, voice_profile
+from voice_setup import voice_home
+
+
+class VoiceStorageTest(unittest.TestCase):
+    def test_voice_install_cannot_use_a_project_copy_or_follow_a_scratch_link(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            temporary = root / ".context" / "old-inference"
+            temporary.mkdir(parents=True)
+            with patch.dict(os.environ, {"WHITEBOARD_VOICE_HOME": str(temporary)}):
+                with self.assertRaisesRegex(ValueError, "shared voice installation"):
+                    voice_home()
+            shared = root / "shared"
+            shared.mkdir()
+            with patch.dict(os.environ, {"WHITEBOARD_VOICE_HOME": str(shared)}):
+                self.assertEqual(voice_home(), shared.resolve())
+                (shared / "inference").symlink_to(temporary, target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, "shared voice installation"):
+                    voice_home()
 
 
 class ReadingsTest(unittest.TestCase):
+    def test_joined_particle_has_the_same_reading_as_a_separate_particle(self):
+        attached = words("読み比べてはいません。")
+        separate = words("読み比べて、はいません。")
+        read = lambda result: [phone for word in result for phone in word_phones(word)]
+        self.assertIn(("ては", "テワ"), [(word.surface, word.reading) for word in attached])
+        self.assertEqual(read(attached), read(separate))
+        self.assertIn("h", read(words("手始めに読みます。")))
     def setUp(self):
         self.table = load_readings()
 
@@ -34,6 +62,13 @@ class ReadingsTest(unittest.TestCase):
         self.assertEqual(prepare("今日まで", table)[0], "今日まで")
         self.assertEqual(prepare("今日まで", table)[1][0].reading, "コンニチマデ")
         self.assertEqual(prepare("今日は", table)[1][0].reading, "キョウ")
+
+    def test_domain_name_preserves_display_spelling_and_includes_dot_in_reading(self):
+        text = "example.com\u3092\u8abf\u3079\u307e\u3059\u3002"
+        speech, expected = prepare(text, self.table)
+        self.assertEqual(speech, text)
+        self.assertEqual(expected[0].surface, "example.com")
+        self.assertEqual(expected[0].reading, "\u30a8\u30b0\u30b6\u30f3\u30d7\u30eb\u30c9\u30c3\u30c8\u30b3\u30e0")
 
     def test_example_captions_keep_their_written_spelling(self):
         chapters = json.loads((PLUGIN / "examples/knowledge-graph/story.json").read_text())["chapters"]
@@ -107,6 +142,7 @@ class ReadingsTest(unittest.TestCase):
 
     def test_v5_references_use_style_captions(self):
         runtime = VoiceRuntime.__new__(VoiceRuntime)
+        runtime.style = STYLE
         runtime.request, runtime.runtime, runtime.save_wav = Mock(), Mock(), Mock()
         runtime.synthesize("文章です。", ["one.wav", "two.wav", "three.wav"], 53, None)
         request = runtime.request.call_args.kwargs
@@ -114,6 +150,22 @@ class ReadingsTest(unittest.TestCase):
         self.assertEqual(request["num_steps"], 40)
         self.assertNotIn("voice_caption", request)
         self.assertEqual(request["style_caption"], STYLE)
+
+    def test_local_profile_reads_its_own_style_and_ordered_references(self):
+        with TemporaryDirectory() as folder:
+            home = Path(folder)
+            profile = home / "test-voice"
+            profile.mkdir()
+            names = ["short.wav", "medium.wav", "long.wav"]
+            for name in names:
+                (profile / name).touch()
+            config = profile / "voice.json"
+            config.write_text(json.dumps({"styleCaption": "Read calmly", "referenceClips": names}))
+            self.assertEqual(voice_profile(home, "test-voice"), ("Read calmly", [profile / name for name in names]))
+            self.assertEqual(voice_profile(home, "female")[0], STYLE)
+            config.write_text(json.dumps({"styleCaption": "Read calmly", "referenceClips": ["../outside.wav", *names[1:]]}))
+            with self.assertRaisesRegex(ValueError, "distinct WAV filenames"):
+                voice_profile(home, "test-voice")
 
     def test_four_original_seeds_before_a_local_override(self):
         table = {**self.table, "expected": {**self.table["expected"], "明日": "あした"}}
@@ -142,6 +194,29 @@ class ReadingsTest(unittest.TestCase):
             verify_line(runtime, recognizer, [], "female", line, text, expected, {}, None, trials)
         self.assertEqual(len(trials), 4)
         self.assertTrue(all(not trial["overrides"] for trial in trials))
+
+    def test_bounded_retries_save_the_closest_failed_clip_without_passing_it(self):
+        text, expected = prepare("文書を読みます。", self.table)
+        line = {"id": "missing-word", "text": text, "speechInput": text}
+        runtime, recognizer = Mock(), Mock()
+        recognizer.recognize.side_effect = [
+            ("o y o m i m a s u".split(), None),
+            ("b u N sh o o y o m i m a".split(), None),
+            ("o y o m i m a s u".split(), None),
+            ("o y o m i m a s u".split(), None),
+            ("o y o m i m a s u".split(), None),
+        ]
+        recognizer.split.return_value = []
+        runtime.synthesize.side_effect = lambda _, __, seed, file: file.write_text(str(seed))
+        with TemporaryDirectory() as folder, patch("voice_render.shutil.disk_usage", return_value=Mock(free=20_000_000_000)):
+            wav = Path(folder) / "try.wav"
+            closest = Path(folder) / "closest.wav"
+            trials = []
+            self.assertFalse(verify_line(runtime, recognizer, [], "female", line, text,
+                                         expected, {}, wav, trials, closest))
+            self.assertEqual(len(trials), 5)
+            self.assertTrue(all(trial["status"] == "mismatch" for trial in trials))
+            self.assertEqual(closest.read_text(), "3525")
 
 
 if __name__ == "__main__":

@@ -213,7 +213,7 @@
     {
       "name": "whiteboard-explainer",
       "source": "./plugins/whiteboard-explainer",
-      "description": "Plan, draw, and review hand-drawn whiteboard explainers with an offline scene list and optional per-scene video rendering"
+      "description": "Plan and illustrate public topics or local implementations, review chapters offline, and render narrated whiteboard videos"
     }
   ]
 }

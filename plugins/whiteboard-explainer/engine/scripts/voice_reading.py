@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from functools import lru_cache
 import json
+import os
 from pathlib import Path
 import re
 import unicodedata
@@ -57,7 +58,7 @@ def token_reading(token):
     surface = token.surface()
     reading = katakana(token.reading_form())
     if token.part_of_speech()[0] == "助詞":
-        reading = {"は": "ワ", "へ": "エ", "を": "オ"}.get(surface, reading)
+        reading = {"は": "ワ", "へ": "エ", "を": "オ", "ては": "テワ", "では": "デワ"}.get(surface, reading)
     if not re.fullmatch(r"[ァ-ヺー]+", reading):
         raise ValueError(f"No kana reading for {surface!r}: {reading!r}")
     return Word(surface, reading, token.begin(), token.end())
@@ -77,7 +78,8 @@ def ends_in_verb_u(surface):
     return tokens[-1].part_of_speech()[0] == "動詞"
 
 
-def load_readings(path=READINGS):
+def load_readings(path=None):
+    path = path if path is not None else Path(os.environ.get("WHITEBOARD_VOICE_READINGS") or READINGS)
     table = json.loads(path.read_text(encoding="utf-8"))
     if set(table) == {"avoid", "speak"}:
         # Existing projects used one table for both roles. Retain its expected readings.

@@ -1,6 +1,12 @@
 # How it works
 
-## Project files
+## Authored explainers
+
+The [intake workflow](intake.md) defines the public-topic and local-implementation modes. The still generator reads the chapter plans, artwork, narration and evidence, and writes drawings and one offline review page. The video generator reads the still approval, builds or reuses verified audio and its cue manifest, then renders and checks the chapter. The review page uses the same chapter template before and after delivery.
+
+Initialize shared Node dependencies with `node setup-runtime.mjs <workspace>`. The renderer can use a compatible local Chromium or let Remotion fetch its browser and render binaries. The shared voice setup fetches the pinned runtime and weights and creates references over the local AivisSpeech connection. Synthesis and phoneme checks run locally. Render intermediates are removed on exit or at the next run if the process was interrupted. See the [third-party notices](../NOTICE.md).
+
+## Scaffolded scene format
 
 The scaffold copies the engine and creates `story.json` in a new directory. Every chapter and scene has a unique lowercase ID. A scene contains one or more captions. Each caption has a spoken line, a short board label, and an icon from `src/videos/whiteboard/board/icons.ts`.
 
@@ -37,6 +43,10 @@ The still and video commands bundle locally and run a Chromium browser on the sa
 
 `python3 scripts/conte.py rule-pattern` writes editable SVG storyboard panels for that scene. `python3 scripts/subset-font.py /path/to/font.ttf` uses an existing FontTools installation with WOFF2 support to write a subset of a local font to `out/story-font.woff2`. The default board uses system fonts.
 
+## Visual review records
+
+The gate reads the chapter Markdown review log and, before video production and delivery, the owner's still decision in `approved.json`. Each chapter entry in `stillApprovals` has a `decision` of `approved` or `waived`, the approved still review `round`, and a short `evidence` description of the owner's decision. This record is local to the project. The gate neither sends media nor launches the reviewer. The production skill gives reviewers the local artifacts and records their results. See the [review points](review-points.md) and [owner feedback index](owner-feedback.md).
+
 ## Narration
 
 In Japanese, use *tsūru* for software and services and *raiburari* for libraries in captions, narration, board labels, and credits. Reserve *dōgu* for physical implements. The story check flags software names followed by *to iu dōgu*. See the [Japanese wording guidance](how-it-works.ja.md).
@@ -50,6 +60,12 @@ The local HuBERT recognizer compares phonemes across the whole line, then across
 Run `npm run voice:setup` once with local AivisSpeech running to download the pinned Irodori-TTS v5 Small model, codec, SilentCipher watermark, and HuBERT phoneme model. The narration uses three synthetic Rinne Eru (Normal) references. See [NOTICE.md](../NOTICE.md) for attribution.
 
 Use references from fictional voices that are not modeled on real people, or from speakers who have explicitly consented. Irodori-TTS requires consent for voice cloning, and ACML 1.0 prohibits impersonation.
+
+To render with a local voice, pass `--voice <name>`. Use a name of up to 64 lowercase ASCII letters, digits, hyphens or underscores, starting with a letter or digit. Put the three WAVs and `voice.json` in `~/.local/share/whiteboard-explainer/voices/<name>`. `WHITEBOARD_VOICE_HOME` overrides the base directory. Set `"styleCaption"` to the delivery instructions and optionally set `"referenceClips"` to three WAV filenames in order. The filename defaults are `1.wav`, `3.wav` and `4.wav`. Keep profiles, reference clips, model weights and renders outside Git. The default voice remains `female`.
+
+A named render appends `-<name>` to its MP4 filename. Use the same `--voice <name>` for `check:video` and for reuse of verified audio. The review generator offers alternate tracks when a local MP4 has a matching narration report and the same cue IDs and text as the default track. Switching tracks preserves the position within the current cue.
+
+The retained-board and free-drawing renderers also accept `--voice <name>` and use that voice's verified narration report. Generate and inspect a separate free-drawing proof for each voice because the timing can differ. Keep local voice attribution in a local `NOTICE.md` alongside the outputs.
 
 Use `check:video -- --visual-only` to check drawings before audio exists. The timeline follows measured speech lengths and includes short gaps between lines and scenes. The mix targets −16 LUFS and contains speech and silence.
 
