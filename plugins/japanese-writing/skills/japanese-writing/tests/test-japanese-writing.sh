@@ -319,6 +319,122 @@ verb_lookup_rules() {
 # The rules point writers to the verb lookup and the short-text references.
 check "the rules say when to look up the usual verbs of a noun" "verb_lookup_rules"
 
+# The 14 common operations the table of standard labels has to cover.
+LABEL_OPERATIONS="Add Edit Delete Save Cancel Close Search Copy Send Update Settings Share Undo Retry"
+
+# label_table <file>: one line per row of the table of standard labels, as the operation, the label,
+# the native word the script points at, and the glossaries the row follows, separated by tabs.
+label_table() {
+  python3 - "$1" <<'PY'
+import re, sys
+rows, inside = [], False
+for line in open(sys.argv[1], encoding="utf-8").read().splitlines():
+    if not line.lstrip().startswith("|"):
+        inside = False
+        continue
+    cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+    if not inside:
+        inside = len(cells) == 4 and cells[0] in ("操作", "Operation")
+        continue
+    if len(cells) == 4 and re.fullmatch(r":?-+:?", cells[0]) is None:
+        rows.append(cells)
+for cells in rows:
+    print("\t".join(cells))
+PY
+}
+
+# label_row <file> <operation>: the rows of the table whose first cell is the operation or begins with
+# the operation and a space.
+label_row() {
+  label_table "$1" | awk -F '\t' -v operation="$2" '$1 == operation || index($1, operation " ") == 1'
+}
+
+# The Japanese and the English table hold the same labels: each of the 14 operations in one row, with a
+# label and at least one glossary that the notices list.
+label_table_complete() {
+  local ja="$SKILL_DIR/references/short-text.md" en="$SKILL_DIR/references/short-text.en.md" file operation row
+  [ -f "$ja" ] && [ -f "$en" ] || return 1
+  [ -n "$(label_table "$ja")" ] && [ "$(label_table "$ja" | cut -f2,3)" = "$(label_table "$en" | cut -f2,3)" ] || return 1
+  for file in "$ja" "$en"; do
+    for operation in $LABEL_OPERATIONS; do
+      row="$(label_row "$file" "$operation")"
+      [ -n "$row" ] && [ "$(printf '%s\n' "$row" | wc -l | tr -d ' ')" = 1 ] || return 1
+      [ -n "$(printf '%s' "$row" | cut -f2)" ] || return 1
+      printf '%s' "$row" | cut -f4 | grep -qE 'Microsoft Terminology Collection|Android' || return 1
+    done
+  done
+}
+check "the short-text table gives each common operation a standard label and the glossary it follows" "label_table_complete"
+
+# 追加, 編集, and 削除 are the labels the owner asked for where 足す, 直す, and 消す had shipped.
+label_table_labels() {
+  local ja="$SKILL_DIR/references/short-text.md" pair operation label native row
+  for pair in "Add:追加:足す" "Edit:編集:直す" "Delete:削除:消す" "Save:保存:" "Cancel:キャンセル:" "Close:閉じる:" \
+    "Search:検索:" "Copy:コピー:" "Send:送信:" "Update:更新:" "Settings:設定:" "Share:共有:" "Undo:元に戻す:" "Retry:再試行:"; do
+    operation="${pair%%:*}"
+    label="${pair#*:}"
+    native="${label#*:}"
+    label="${label%%:*}"
+    row="$(label_row "$ja" "$operation")"
+    [ "$(printf '%s' "$row" | cut -f2)" = "$label" ] || return 1
+    [ -z "$native" ] || printf '%s' "$row" | cut -f3 | grep -qF "\`$native\`" || return 1
+  done
+}
+check "the short-text table names 追加, 編集, and 削除 for the three native verbs it replaces" "label_table_labels"
+
+# The rule sends a listed operation to the table and keeps a native word for an operation the table lacks.
+label_rule() {
+  python3 - "$SKILL_DIR/references/short-text.md" "$SKILL_DIR/references/short-text.en.md" <<'PY'
+import re, sys
+ja, en = (open(path, encoding="utf-8").read() for path in sys.argv[1:])
+section = lambda text, title: next((part for part in re.split(r"^## ", text, flags=re.M) if part.startswith(title)), "")
+buttons_ja, buttons_en = section(ja, "ボタンとタブ"), section(en, "Buttons and tabs")
+table_ja, table_en = section(ja, "操作の標準のラベル"), section(en, "Standard labels for operations")
+ok = (
+    all((buttons_ja, buttons_en, table_ja, table_en))
+    and "表のラベルを使う" in buttons_ja
+    and re.search(r"`やり直す`[^\n]*表に無い操作にだけ", buttons_ja)
+    and "2字の漢語か" not in ja
+    and re.search(r"use the label (?:in|from) the table", buttons_en)
+    and re.search(r"`やり直す`[^\n]*only for an operation the table (?:lacks|does not list)", buttons_en)
+    and all(word in table_ja for word in ("ボタン", "メニュー", "確認", "通知"))
+    and all(word in table_en for word in ("button", "menu item", "confirmation", "notification"))
+)
+sys.exit(0 if ok else 1)
+PY
+}
+check "the short-text rule uses the table for a listed operation and a native word only for an unlisted one" "label_rule"
+
+label_notices() {
+  local n="$PLUGIN_DIR/THIRD_PARTY_NOTICES.md" want
+  [ -f "$n" ] || return 1
+  for want in 'Microsoft Terminology Collection' 'Android Open Source Project' 'Apache License, Version 2.0' \
+    '`skills/japanese-writing/references/short-text.md`' 'core/res/res/values-ja/strings.xml'; do
+    grep -qF -- "$want" "$n" || return 1
+  done
+}
+check "the notices list each glossary of the label table with its license" "label_notices"
+
+# The table and the new finding are a new release: both manifests agree on a version above 0.4.0, and
+# the changelog section that names the table is a released one.
+label_release() {
+  python3 - "$PLUGIN_DIR" <<'PY'
+import json, pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+versions = {json.loads((root / folder / "plugin.json").read_text(encoding="utf-8"))["version"] for folder in (".claude-plugin", ".codex-plugin")}
+if len(versions) != 1:
+    sys.exit(1)
+version = tuple(int(part) for part in versions.pop().split("."))
+sections = re.split(r"^## \[", (root / "CHANGELOG.md").read_text(encoding="utf-8"), flags=re.M)[1:]
+entry = next((part for part in sections if re.search(r"^- .*standard Japanese labels", part, flags=re.M)), None)
+if entry is None or entry.startswith("Unreleased]"):
+    sys.exit(1)
+released = tuple(int(part) for part in entry.split("]", 1)[0].split("."))
+sys.exit(0 if version >= released > (0, 4, 0) else 1)
+PY
+}
+check "the plugin version went up with the table of standard labels" "label_release"
+
 # The name of the private workflow these files came from, split so that this file does not hold it.
 W1=ik
 W2=kan
@@ -418,6 +534,11 @@ if ! command -v uv >/dev/null 2>&1; then
   sk "suspects finds no 照らす or 指紋 in the human-written texts" "uv is not installed"
   sk "suspects points at every form of 照らす" "uv is not installed"
   sk "suspects points at metaphor words outside running prose" "uv is not installed"
+  sk "suspects points at 足す, 直す, and 消す as a whole label" "uv is not installed"
+  sk "suspects points at a label that ends with を足す, を直す, or を消す" "uv is not installed"
+  sk "suspects reads headings, table cells, and short lines for label words" "uv is not installed"
+  sk "suspects leaves やり直す and 取り消す alone" "uv is not installed"
+  sk "suspects finds no label word in the short-text reference" "uv is not installed"
   sk "suspects checks only metaphor words outside running prose" "uv is not installed"
   sk "word_pairs reads a noun, its particle, and the next verb" "uv is not installed"
   sk "word_pairs builds the same tables twice from the same sources" "uv is not installed"
@@ -566,6 +687,75 @@ MD
   short_out="$(run_script "$RUN" suspects "$T/short.md" 2>/dev/null)"
   check "suspects checks only metaphor words outside running prose" \
     'printf "%s\n" "$short_out" | grep -q "^L5 \[比喩の動詞\] 照ら" && ! printf "%s\n" "$short_out" | grep -qE "^L(6|9) \[" && ! printf "%s\n" "$short_out" | grep -qE "^L(5|6|9|10) \[(短い断定|サ変名詞で止めた文|受け身の働きかけ|目的の断片)\]" && ! printf "%s\n" "$short_out" | grep -q "^L13 \[比喩の"'
+
+  # A native verb that is a whole label stands where the table of references/short-text.md has a label.
+  cat > "$T/labels-whole.md" <<'MD'
+足す
+
+直す
+
+消す
+MD
+  labels_whole_out="$(run_script "$RUN" suspects "$T/labels-whole.md" 2>"$T/labels-whole.err")"
+  labels_whole_status=$?
+  check "suspects points at 足す, 直す, and 消す as a whole label" \
+    '[ "$labels_whole_status" = 0 ] && printf "%s\n" "$labels_whole_out" | grep -q "^L1 \[ラベルの和語\] 足す" && printf "%s\n" "$labels_whole_out" | grep -q "^L3 \[ラベルの和語\] 直す" && printf "%s\n" "$labels_whole_out" | grep -q "^L5 \[ラベルの和語\] 消す" && printf "%s\n" "$labels_whole_out" | grep -q "ラベルの和語 3"'
+
+  # The same verbs after を at the end of a label.
+  cat > "$T/labels-object.md" <<'MD'
+タスクを足す
+
+内容を直す
+
+ログを消す
+MD
+  labels_object_out="$(run_script "$RUN" suspects "$T/labels-object.md" 2>/dev/null)"
+  check "suspects points at a label that ends with を足す, を直す, or を消す" \
+    'printf "%s\n" "$labels_object_out" | grep -q "^L1 \[ラベルの和語\] 足す" && printf "%s\n" "$labels_object_out" | grep -q "^L3 \[ラベルの和語\] 直す" && printf "%s\n" "$labels_object_out" | grep -q "^L5 \[ラベルの和語\] 消す"'
+
+  # Headings and table cells are read whatever their length, other lines only up to 15 characters, and
+  # a sentence that ends with a full stop is not a label. Inline code is not read.
+  cat > "$T/labels-places.md" <<'MD'
+# 完了したタスクを一覧から消す
+
+| 操作 | ボタン |
+|---|---|
+| 追加 | 一覧の最後に、新しいタスクを足す |
+| 編集 | `直す` |
+
+- 行を足す
+- 一覧の下から順に、終わったタスクを消す
+利用者は、設定の画面で古い記録を消す
+古い記録を消す。
+MD
+  labels_places_out="$(run_script "$RUN" suspects "$T/labels-places.md" 2>/dev/null)"
+  check "suspects reads headings, table cells, and short lines for label words" \
+    'printf "%s\n" "$labels_places_out" | grep -q "^L1 \[ラベルの和語\] 消す" && printf "%s\n" "$labels_places_out" | grep -q "^L5 \[ラベルの和語\] 足す" && printf "%s\n" "$labels_places_out" | grep -q "^L8 \[ラベルの和語\] 足す" && ! printf "%s\n" "$labels_places_out" | grep -qE "^L(6|9|10|11) \[ラベルの和語\]"'
+
+  # やり直す and 取り消す end with the same characters and are labels of their own.
+  cat > "$T/labels-plain.md" <<'MD'
+# 操作を取り消す
+
+| 操作 | ボタン |
+|---|---|
+| 1つ戻す | 取り消す |
+| もう一度行う | やり直す |
+
+やり直す
+
+取り消す
+
+最初からやり直す
+MD
+  labels_plain_out="$(run_script "$RUN" suspects "$T/labels-plain.md" 2>"$T/labels-plain.err")"
+  labels_plain_status=$?
+  check "suspects leaves やり直す and 取り消す alone" \
+    '[ "$labels_plain_status" = 0 ] && printf "%s\n" "$labels_plain_out" | grep -q "ラベルの和語 0" && ! printf "%s\n" "$labels_plain_out" | grep -q "\[ラベルの和語\]"'
+
+  short_text_out="$(run_script "$RUN" suspects "$RUN/references/short-text.md" 2>/dev/null)"
+  # The reference names the three native verbs in inline code, so its own table is not pointed at.
+  check "suspects finds no label word in the short-text reference" \
+    'printf "%s\n" "$short_text_out" | grep -q "ラベルの和語 0"'
 
   # grep reads no \t as a tab, so the patterns of the pair rows use a real tab.
   TAB=$'\t'
