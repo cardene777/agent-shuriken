@@ -5,6 +5,8 @@ Versions follow semantic versioning: a major release changes how the plugin is c
 
 ## [Unreleased]
 
+- format formats an edited file only when the file was already in the formatter's shape before the edit. A file the project never formatted is left as the agent wrote it, with one line that says it was skipped, so a small edit no longer rewrites the whole file
+
 ## [0.4.0] - 2026-12-02
 
 - css-vars tells the agent when tracked style, markup, or script files keep the old value of a CSS custom property changed by a commit, and `AGENT_NOTICES_CSS_VARS=off` turns it off
